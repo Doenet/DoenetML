@@ -491,6 +491,26 @@ impl<'a> Planning<'a> {
         let Some((sub, body)) = self.rd.body_rows(t, e) else {
             unreachable!("a repeat has a body template")
         };
+        // Items that are content: as many as its item has cases, the
+        // item planned as the choice it is (ADR 0144).
+        if let Some(first) = body.first()
+            && let Body::Choice(cid) = first.body
+            && self.rd.choice(cid).by_iteration
+        {
+            self.rd.dast.attr(el, "for");
+            let n = self.rd.choice(cid).branches.len();
+            let own_type = self.rd.own_row(t, e).component_type;
+            let mut wiring = ElemWiring::of(own_type);
+            wiring.set_public_sources(prop::repeat_for::Props {
+                count: Source::constant(n as f64),
+                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                values: repeat_values(),
+                products: repeat_products(),
+                hide: self.repeat_hide(t, e),
+            });
+            self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
+            return Ok(());
+        }
         // A literal list in `for` (`for="1 2 3"`): an anonymous static
         // list (ADR 0074).
         if let Some(kind) = super::literal_for(&self.rd, &row) {

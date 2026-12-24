@@ -54,9 +54,11 @@ component! {
         x3: z,
         // Its value is its coordinates (#4544).
         value: coords,
+        // The current core's alias.
+        numDimensionsForConstraints: numDimensions,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     // What gives its value besides its `(a, b)` content.
     value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
@@ -154,9 +156,10 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // A type planned as this one without a third coordinate of its own (an
-    // endpoint, an equilibrium point) has two (#2989).
-    let any_dims = component_type.prop_index("z").is_some();
+    // A type planned as this one but a point (an endpoint, an equilibrium
+    // point) has two coordinates (#2989), its `z` the blank its planner
+    // gives it.
+    let any_dims = component_type == ComponentType::Point;
     // What gives every coordinate, as the current core reads them:
     // `coords`, else `xs`, else the content, which a copy then shares;
     // `x`, `y` and `z` override each. A point has as many coordinates as
@@ -577,7 +580,29 @@ pub(crate) fn constrain(
             crate::limits::MAX_WIDE_VEC_IN
         )));
     }
-    let op = VecOp::Constrain { n_in: n_in as u8 };
+    let n_in = n_in as u8;
+    // Constraints that each hold a coordinate apart (a grid, a graph's
+    // bounds): each coordinate constrained alone, the other missing, which
+    // they leave alone, so neither reads the other, as in the current
+    // core: `(1, $Q.x)` with `<constrainToGraph/>` (CORE-REQUESTS row 175).
+    let apart = constraints.iter().all(|c| {
+        c.cases.is_empty()
+            && matches!(
+                c.component_type,
+                ComponentType::ConstrainToGrid | ComponentType::ConstrainToGraph
+            )
+    });
+    if apart {
+        let mut xs = program.args.clone();
+        xs[1] = Arg::Const(NO_VALUE);
+        let mut ys = program.args;
+        ys[0] = Arg::Const(NO_VALUE);
+        let ox = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 1 }, xs);
+        let oy = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 2 }, ys);
+        let used = Wire::computed(OpSpec::Max, vec![ox[2], oy[2]]);
+        return Ok([Wire::own(ox[0]), Wire::own(oy[1]), used]);
+    }
+    let op = VecOp::Constrain { n_in, axis: 0 };
     let out = wiring.hidden_vector_args(op, program.args);
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }

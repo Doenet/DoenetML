@@ -399,6 +399,7 @@ impl Outlining<'_> {
             follows: None,
             follow_pick: None,
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -669,6 +670,7 @@ impl Outlining<'_> {
             follows: None,
             follow_pick: None,
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -728,9 +730,9 @@ impl Outlining<'_> {
                 }
                 _ => p,
             };
-            let (rt, re) = self
-                .rd()
-                .static_target(&self.ar, t, p)
+            let known = self.choice_extend_target.take();
+            let (rt, re) = known
+                .or_else(|| self.rd().static_target(&self.ar, t, p))
                 .ok_or_else(refused)?;
             if pending.contains(&(rt, re)) && depth < 16 {
                 self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);

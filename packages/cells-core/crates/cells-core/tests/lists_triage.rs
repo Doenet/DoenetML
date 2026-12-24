@@ -199,3 +199,65 @@ fn an_entry_of_an_empty_list_as_a_coordinate_is_a_blank() {
         );
     }
 }
+
+/// A list input bound to a list whose only content is one list, as deep as
+/// they nest, or to a list holding another list input, writes an entry of
+/// any count to the list held, and the other list input's items where they
+/// stand (#4106).
+#[test]
+fn a_list_input_writes_through_a_wrapper_of_one_list() {
+    for (doenet, input, entry, read) in [
+        (
+            r#"<list name="w"><list name="ml" type="math">1 2</list></list><mathInput list name="i">$w</mathInput><p name="p">$ml</p>"#,
+            "i",
+            "5, 6, 7",
+            "5, 6, 7",
+        ),
+        (
+            r#"<list name="w"><list><list name="ml" type="math">1 2</list></list></list><mathInput list name="i">$w</mathInput><p name="p">$ml</p>"#,
+            "i",
+            "3, 4, 5",
+            "3, 4, 5",
+        ),
+        (
+            r#"<list name="ml" type="math">1 2</list><list name="w"><list extend="$ml"/></list><mathInput list name="i">$w</mathInput><p name="p">$ml</p>"#,
+            "i",
+            "8",
+            "8",
+        ),
+        (
+            r#"<mathInput list name="mj" prefill="1, 2"/><list name="w" type="math">1 $mj</list><mathInput list name="i">$w</mathInput><p name="p">$mj</p>"#,
+            "i",
+            "4, 5, 6",
+            "5, 6",
+        ),
+    ] {
+        let mut doc = load(doenet).unwrap();
+        let c = doc.resolve_path(input).unwrap();
+        let h = doc.parse_math_for(c, entry).unwrap();
+        let cell = doc.cell(input, "expr").unwrap();
+        doc.request(&[Request { cell, value: h }]);
+        assert_eq!(text(&doc, "p"), read, "{doenet}");
+    }
+}
+
+/// A copy of a list of its own pieces, or of a list holding one, has a list
+/// of its own: a list input bound to the copy writes the copy alone, and
+/// one bound to the original leaves the copy as it is (#4106).
+#[test]
+fn a_copy_of_a_list_of_its_own_pieces_has_its_own() {
+    for doenet in [
+        r#"<list name="ml" type="math">1 2</list><list name="c" copy="$ml"/><mathInput list name="i">$c</mathInput><mathInput list name="iw">$ml</mathInput><p name="p">$ml|$c</p>"#,
+        r#"<list name="w"><list name="ml" type="math">1 2</list></list><list name="c" copy="$w"/><mathInput list name="i">$c</mathInput><mathInput list name="iw">$w</mathInput><p name="p">$ml|$c</p>"#,
+    ] {
+        let mut doc = load(doenet).unwrap();
+        assert_eq!(text(&doc, "p"), "1, 2|1, 2", "{doenet}");
+        for (input, entry) in [("i", "9"), ("iw", "5, 6, 7")] {
+            let c = doc.resolve_path(input).unwrap();
+            let h = doc.parse_math_for(c, entry).unwrap();
+            let cell = doc.cell(input, "expr").unwrap();
+            doc.request(&[Request { cell, value: h }]);
+        }
+        assert_eq!(text(&doc, "p"), "5, 6, 7|9", "{doenet}");
+    }
+}

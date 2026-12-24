@@ -1808,7 +1808,7 @@ impl<'a> SourceReader<'a> {
                 })
                 && let Some(x) = self.through_group_of_one_ref(ar, cur_t, e, &mut steps)?
             {
-                at = At::Elem(x);
+                at = x;
             }
             // `$l[k].value[j]`: an entry's value is the entry, so the
             // indices after it index inside the entry, as `$l[k][j]`
@@ -2232,6 +2232,21 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // Collections whose items differ: the every-branch
+                        // error sealing gives, boxing what holds it.
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && self.iface_items_differ(*cid, path, m, &display).is_some()
+                        {
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: Vec::new(),
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
@@ -2267,6 +2282,21 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // Collections whose items differ: the every-branch
+                        // error sealing gives, boxing what holds it.
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && self.iface_items_differ(*cid, path, m, &display).is_some()
+                        {
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: Vec::new(),
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
@@ -2973,8 +3003,43 @@ impl<'a> SourceReader<'a> {
                     // group's error, at the reference (NAMES-1.3).
                     && self.written_entries(cur_t, x) != Some(0)
                 {
-                    steps.push(Step::Elem(x));
-                    at = At::Elem(x);
+                    // A conditional copying one the group references
+                    // (`<group>$cc</group>`, made a copy of it case by
+                    // case): the index reads into the one it copies.
+                    let followed = match self.outlined(cur_t).elems[x.index()] {
+                        Elem {
+                            body: Body::Choice(c),
+                            extend: Some(p),
+                            ..
+                        } if self.choice(c).reactive => {
+                            let plan = &ar.refs[p.index()];
+                            match plan.steps.last() {
+                                Some(&Step::Elem(y))
+                                    if plan.hops == 0
+                                        && plan.prop.is_none()
+                                        && plan.entries.is_empty()
+                                        && plan
+                                            .steps
+                                            .iter()
+                                            .all(|s| matches!(s, Step::Elem(_))) =>
+                                {
+                                    Some((plan.steps.clone(), y))
+                                }
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    match followed {
+                        Some((path, y)) => {
+                            steps = path;
+                            at = At::Elem(y);
+                        }
+                        None => {
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                        }
+                    }
                 }
                 // `$s[1][2]`: a pick whose every option holds one component,
                 // of types that join, stands for it, and the index reads
@@ -3002,15 +3067,17 @@ impl<'a> SourceReader<'a> {
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
                     && let def = self.choice(cid)
                     && (def.reactive || def.num_to_select == Some(1))
-                    // A conditional with no `<else>` shows nothing at times.
-                    && (!def.reactive || def.conditions.iter().any(Option::is_none))
+                    // A conditional with no `<else>` shows nothing at times,
+                    // the missing value then (#4584).
                     && !def.branches.is_empty()
                     && def.branches.iter().all(|&b| self.one_elem(b).is_some())
-                    // Points, whose coordinates the index reads; a pick of a
-                    // number or a math is still `$s[1]`, the pick.
+                    // A conditional's case of any type the cases join in
+                    // (#4584); points, whose coordinates the index reads,
+                    // of a select: a pick of a number or a math is still
+                    // `$s[1]`, the pick.
                     && self
                         .branches_type(&def.branches)
-                        .is_some_and(|ty| ty.plays(Role::ListPoint))
+                        .is_some_and(|ty| def.reactive || ty.plays(Role::ListPoint))
                 {
                     let b = def.branches[0];
                     let x = self.one_elem(b).expect("each branch holds one");
@@ -4106,7 +4173,7 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
         steps: &mut Vec<Step>,
-    ) -> Result<Option<ElemId>> {
+    ) -> Result<Option<At>> {
         let el = &self.outlined(t).elems[e.index()];
         if !el.component_type.plays(Role::Group)
             || !matches!(el.body, Body::Plain)
@@ -4128,15 +4195,34 @@ impl<'a> SourceReader<'a> {
         let node = self.outlined(t).ref_children[id.index()].node;
         let q = self.plan_ref_naming(ar, t, e, node)?;
         let plan = &ar.refs[q.index()];
-        let plain = plan.hops == 0
-            && plan.prop.is_none()
-            && plan.entries.is_empty()
-            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
-        let Some(&Step::Elem(x)) = plan.steps.last().filter(|_| plain) else {
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return Ok(None);
+        }
+        // A bare `$s` of a select that picks one is its pick: an index
+        // after the group reads into it as after `$s[1]` (CHOICES-1.8,
+        // #4584).
+        if let [
+            elems @ ..,
+            Step::Elem(sx),
+            Step::Item(Collection::Picks, ip),
+        ] = &plan.steps[..]
+            && elems.iter().all(|s| matches!(s, Step::Elem(_)))
+            && ip.constant_value() == Some(1)
+            && let Body::Choice(cid) = self.outlined(t).elems[sx.index()].body
+            && !self.choice(cid).reactive
+            && self.choice(cid).num_to_select == Some(1)
+        {
+            *steps = plan.steps.clone();
+            return Ok(Some(At::SelectPick(cid)));
+        }
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return Ok(None);
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
             return Ok(None);
         };
         *steps = plan.steps.clone();
-        Ok(Some(x))
+        Ok(Some(At::Elem(x)))
     }
 
     /// The iteration a `<group>` `e` of template `t` extends
@@ -4246,6 +4332,13 @@ impl<'a> SourceReader<'a> {
             }
         }
         (kinds.len() > 1).then(|| kinds.join(", "))
+    }
+
+    /// The node of the list whose pieces element `e` of template `t`
+    /// copies, when outlining settled it as a list of its own of them
+    /// (#4106).
+    pub(in crate::compile) fn copied_list(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
+        self.settled.copied_lists.get(&(t, e)).copied()
     }
 
     /// The reference adder `e` of template `t` has to the count of the
@@ -4527,6 +4620,8 @@ impl<'a> SourceReader<'a> {
             // A container a copy or extend reads is copied case by case
             // by outlining (#3840); read whole anywhere else, refused here.
             && !(case_copy && ty.container())
+            && !(case_copy && self.iface_collection(*cid, id).is_some())
+            && !self.iface_all_collections(*cid, id)
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -4600,7 +4695,11 @@ impl<'a> SourceReader<'a> {
         // Every case's stands as one type that is no value (a paragraph,
         // a group of two): one that is a value is read through the
         // interface's stand-in, and cases that differ are refused there.
-        if self.iface_stand_type(*cid, path)?.copyable() {
+        // Collections of one item type, whatever their tags, are copied
+        // case by case too (ADR 0143, decision 3).
+        if self.iface_collection(*cid, path).is_none()
+            && self.iface_stand_type(*cid, path)?.copyable()
+        {
             return None;
         }
         let xs: Option<Vec<ElemId>> = self
@@ -4733,6 +4832,145 @@ impl<'a> SourceReader<'a> {
             (Some(&Child::Elem(x)), None) => Some(x),
             _ => None,
         }
+    }
+
+    /// The item type element `x` of template `t` is a collection of, in a
+    /// branch interface (ADR 0143, decision 2): a typed list's item type, a
+    /// repeat's iteration's one component's, a select of several's
+    /// options' one component's, joined; through a group of one. None for
+    /// what is no collection.
+    pub(in crate::compile) fn collection_item(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<ComponentType> {
+        let x = self.stood_for(t, x);
+        let el = &self.outlined(t).elems[x.index()];
+        if let Some(i) = el.component_type.list_item_type() {
+            return Some(i);
+        }
+        let one_type = |b: TemplateId| self.one_elem(b).map(|y| self.stand_type_of(b, y, 0));
+        match el.body {
+            Body::Repeat { template } => one_type(template),
+            Body::Choice(c) => {
+                let def = self.choice(c);
+                if def.reactive || def.num_to_select == Some(1) {
+                    return None;
+                }
+                let types: Vec<ComponentType> = def
+                    .branches
+                    .iter()
+                    .map(|&b| one_type(b))
+                    .collect::<Option<_>>()?;
+                crate::components::types::join(&types)
+            }
+            _ => None,
+        }
+    }
+
+    /// A group of one component, through any number of them: that
+    /// component; else `x` itself.
+    fn stood_for(&self, t: TemplateId, mut x: ElemId) -> ElemId {
+        for _ in 0..8 {
+            let el = &self.outlined(t).elems[x.index()];
+            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+                break;
+            }
+            let mut one = None;
+            for c in &el.children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return x,
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => break,
+            }
+        }
+        x
+    }
+
+    /// The item type every branch's element named `id` of choice `cid` is a
+    /// collection of, joined (a number beside a math a math), when every
+    /// branch's is a collection (ADR 0143, decision 2).
+    pub(in crate::compile) fn iface_collection(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+    ) -> Option<ComponentType> {
+        if id.is_empty() {
+            return None;
+        }
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => self.collection_item(b, x),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        crate::components::types::join(&types)
+    }
+
+    /// Whether every branch's element named `id` of choice `cid` is a
+    /// collection, whatever its item type: sealing compares them by their
+    /// items (ADR 0143, decision 2), so outlining refuses none of them.
+    fn iface_all_collections(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        !id.is_empty()
+            && self
+                .choice(cid)
+                .branches
+                .iter()
+                .all(|&b| match self.iface_hit(b, id) {
+                    NameHit::One(x) => self.collection_item(b, x).is_some(),
+                    _ => false,
+                })
+    }
+
+    /// The every-branch error for reference `m` (written `display`) to
+    /// interface name `id` of choice `cid`, whose branches' collections
+    /// hold items of types that join at nothing, read by index (ADR 0143,
+    /// decision 2): None when they join, or are not all collections.
+    fn iface_items_differ(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        m: NodeId,
+        display: &dyn std::fmt::Display,
+    ) -> Option<Error> {
+        if !self.iface_all_collections(cid, id) || self.iface_collection(cid, id).is_some() {
+            return None;
+        }
+        let def = self.choice(cid);
+        let items: Vec<ComponentType> = def
+            .branches
+            .iter()
+            .filter_map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => self.collection_item(b, x),
+                _ => None,
+            })
+            .collect();
+        let i0 = *items.first()?;
+        let i1 = *items
+            .iter()
+            .find(|&&i| crate::components::types::join(&[i0, i]).is_none())?;
+        let what = if def.reactive { "case" } else { "option" };
+        let choice = self.elem_label(def.at.0, def.at.1);
+        let name = self.names().path_text(id);
+        Some(Error::NameTypeChangesWithBranch {
+            written: format!("${display}"),
+            choice: choice.clone(),
+            name: name.clone(),
+            reason: format!(
+                "`{name}` is a collection of `<{}>` in one {what} of `{choice}` and of `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                i0.tag(),
+                i1.tag(),
+            ),
+            mark: m,
+        })
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {

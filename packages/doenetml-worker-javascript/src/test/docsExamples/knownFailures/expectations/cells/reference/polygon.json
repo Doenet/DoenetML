@@ -14,13 +14,11 @@
         ]
     },
     "reference/polygon.mdx#819587e7bd": {
-        "ref": "#3013, #3847, #4110",
-        "reason": "addChildren and deleteChildren do nothing, a collect can't be read as the polygon's vertices, and anchor is refused on a callAction",
+        "ref": "#3013, #3847",
+        "reason": "addChildren and deleteChildren do nothing, and a collect can't be read as the polygon's vertices",
         "fails": [
             "after the load: $poly.numVertices is",
-            "after step 2 (click): $poly.numVertices is",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-8,-8)\\\"\"",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(7,-8)\\\"\""
+            "after step 2 (click): $poly.numVertices is"
         ]
     }
 }

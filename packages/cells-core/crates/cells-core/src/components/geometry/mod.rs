@@ -6,6 +6,9 @@
 //! offset (`pair`), and the limits on a polygon's vertices.
 
 use super::define::*;
+use crate::compile::api::*;
+use crate::components::ComponentType;
+use crate::error::Result;
 
 pub(crate) mod angle;
 pub mod circle;
@@ -82,12 +85,47 @@ pub(crate) mod attract_to {
         /// `constraints` group (ADR 0080).
         tags: ["attractTo"],
         flags: [owned],
+        // Where it is named, its attributes read back, as the current
+        // core's (`named_in_owner`): its threshold, as written, else a
+        // fiftieth of the graph's scale when measured in it, else half a
+        // unit, as its point reads it.
+        props {
+            threshold: by_planner,
+            relativeToGraphScales: by_planner { boolean },
+        }
         attributes {
             threshold: Scalar,
             relativeToGraphScales: Bool(false),
         }
         children: Value,
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let default = if a.relativeToGraphScales && ctx.parent_in_graph() {
+            0.02
+        } else {
+            0.5
+        };
+        let mut wiring = ElemWiring::of(ComponentType::AttractTo);
+        wiring.set_planned(Planned {
+            threshold: super::read_back(a.threshold, default),
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
+    }
+}
+
+/// A constraint's attribute read back as a prop where it is named in its
+/// point (`named_in_owner`): as written, else `default`, as its point
+/// reads it.
+fn read_back(source: Option<Source>, default: f64) -> Wire {
+    match source {
+        Some(s) => s.into(),
+        None => Wire::constant(default),
     }
 }
 
@@ -122,6 +160,17 @@ pub(crate) mod attract_to_grid {
         /// `constraints` group (ADR 0080).
         tags: ["attractToGrid"],
         flags: [owned],
+        // Where it is named, its attributes read back, as the current
+        // core's (`named_in_owner`), with its point's defaults.
+        props {
+            dx: by_planner,
+            dy: by_planner,
+            xOffset: by_planner,
+            yOffset: by_planner,
+            xThreshold: by_planner,
+            yThreshold: by_planner,
+            includeGridlines: by_planner { boolean },
+        }
         attributes {
             dx: Scalar,
             dy: Scalar,
@@ -132,6 +181,23 @@ pub(crate) mod attract_to_grid {
             includeGridlines: Flag(false),
         }
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let g = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::AttractToGrid);
+        wiring.set_planned(Planned {
+            dx: super::read_back(g.dx, 1.0),
+            dy: super::read_back(g.dy, 1.0),
+            xOffset: super::read_back(g.xoffset, 0.0),
+            yOffset: super::read_back(g.yoffset, 0.0),
+            xThreshold: super::read_back(g.xthreshold, 0.2),
+            yThreshold: super::read_back(g.ythreshold, 0.2),
+            includeGridlines: g.includeGridlines.into(),
+        });
+        Ok(wiring)
     }
 }
 
@@ -226,6 +292,11 @@ pub(crate) mod attract_to_constraint {
         /// constraint's (ADR 0080).
         tags: ["attractToConstraint"],
         flags: [owned],
+        // Where it is named, its threshold read back, as the current
+        // core's (`named_in_owner`): as written, else half a unit.
+        props {
+            threshold: by_planner,
+        }
         attributes {
             threshold: Scalar,
         }
@@ -244,6 +315,17 @@ pub(crate) mod attract_to_constraint {
             ],
         },
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::AttractToConstraint);
+        wiring.set_planned(Planned {
+            threshold: super::read_back(a.threshold, 0.5),
+        });
+        Ok(wiring)
     }
 }
 
