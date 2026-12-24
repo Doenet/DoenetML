@@ -79,6 +79,14 @@ describe("the standalone bundle's worker", () => {
                 "https://cdn.example/pkg@1/doenet-standalone.js",
             ),
         ).toBe("https://cdn.example/pkg@1/doenetml-worker/cells-worker.js");
+        expect(
+            cellsWorkerUrlBeside(
+                "https://cdn.example/pkg@1/doenet-standalone.js",
+                "AbCd1234/cells_wasm_bg.wasm",
+            ),
+        ).toBe(
+            "https://cdn.example/pkg@1/doenetml-worker/AbCd1234/cells_wasm_bg.wasm",
+        );
         expect(cellsWorkerUrlBeside(undefined)).toBeNull();
     });
 

@@ -23,6 +23,7 @@ import {
 } from "./_math-slots";
 import { useCoreAction } from "./_core-action";
 import { sizeToCss, type Size } from "./_size";
+import { asText } from "./_view-values";
 
 type TextInputData = {
     props: {
@@ -61,7 +62,7 @@ export const TextInput: BasicComponent<TextInputData> = ({ node, htmlId }) => {
     // the expression it is a gap in ("x = blank + 3"), as a mathInput.
     const shortDescription = useShortDescriptionOrPlacement(ownLabelProps);
     const labelProps =
-        shortDescription && !ownLabelProps.shortDescription?.trim()
+        shortDescription && !asText(ownLabelProps.shortDescription)?.trim()
             ? { ...ownLabelProps, shortDescription }
             : ownLabelProps;
     // On a graph, as JSXGraph draws it: one line, and a relative width,
