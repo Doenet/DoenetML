@@ -1710,13 +1710,11 @@ impl<'a> Planning<'a> {
     /// attributes say, and a matrix's row or column as its matrix's do.
     pub(super) fn read_opts_of(&self, t: TemplateId, e: ElemId) -> Option<crate::sym::ParseOpts> {
         let row = self.rd.own_row(t, e);
-        let around = if matches!(
-            row.component_type,
-            ComponentType::MatrixRow | ComponentType::MatrixColumn
-        ) {
+        // A line of a matrix is a list its matrix alone makes.
+        let around = if row.component_type.def().flags.internal {
             self.rd
                 .enclosing_row(t, e)
-                .filter(|(_, _, m)| m.component_type == ComponentType::Matrix)
+                .filter(|(_, _, m)| m.component_type.def().flags.matrix)
                 .map_or(NodeId::NONE, |(_, _, m)| m.node)
         } else {
             NodeId::NONE
