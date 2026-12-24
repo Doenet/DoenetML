@@ -9,6 +9,9 @@ list. A red listed here is not yours to chase.
 _fixing_ (a fix is in progress), _fixed in `sha`_ (fixed, to be confirmed on the next pass) or
 _decided_ (an accepted divergence, with its reference).
 
+**Owner** is a stream's number. Since 15:45 UTC on 2026-12-24 a number means the fresh stream of that
+number, not the retired session that had it.
+
 **Confirmed** is the time (UTC) and tip of the last integrator pass that saw the red.
 
 A red you see that isn't here may come from stale builds. For example, the select spec showing
@@ -22,18 +25,17 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `principles/interaction.md` INTERACTION-1.1/1.8 "an entry equal to the value a math input already has ends the following of its prefill": **fails**. b keeps following a's prefill after an equal entry | 6daa03187 (bridge). Reverting only `document.ts` and `bridge/properties.ts` makes it pass. Stream 4's follow-up (#4042 comment 8032697545) fixes it but brings back saving.md ×2 | stream 4 (the corrected diff) / stream 6 | routed | 2026-12-24 13:20, 88b0c9f8b |
-| PreTeXt `reference/subsetOfRealsInput.mdx#956fc3c8b9`, `#47f5d3f93d`: `<m>S = $S</m>` of an empty subset exports `S = 0`, not `S = \varnothing` | b967550e5 (#3731), bisected natively | stream 17 | routed fix-first | 2026-12-24 15:20, 55c972576 |
-| `tags/feedback.md` "a choice's own feedbacks is a list…" and "the answer's feedbacks follow the award awarded": cells-no-entry at `$c1.feedbacks[1]`… ("one value, with no entries"); after submit, "first: ⟦cells-no-entry⟧" | ed42cc937 (#4547), bisected natively | stream 13 | routed fix-first | 2026-12-24 15:20, 55c972576 |
-| `principles/names.md` "an index after an entry of a list indexes the entry's value…": doenet-w0104 at `$vl[2].value[1]` ("unknown reference '$vl.value'") | 92c7afd85 (#2989), bisected natively | stream 7 | routed fix-first | 2026-12-24 15:20, 55c972576 |
-| `principles/actions.md` "a target that is a group of several, a repeat or a repeatForSequence…": btn shows "⟦cells-action-never-acts⟧", expected "⟦⟧ ⟦⟧ ⟦⟧" | cd8772f7f (#1568, an error box gets its code). Reverting only `document.ts` clears the drift | cd8772f7f's session (archived): orchestrator to assign | routed | 2026-12-24 15:20, 55c972576 |
-| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is not drawn | not bisected (the same natively at both ends: bridge or view side) | — | open | 2026-12-24 15:20, 55c972576 |
-| `references.md` "a group made from a collection, by extend, copy or copyWithState…": after step 1 shows `1, 2\|1` in two slots that should be error boxes | 50f7f70a7 (#3893) | stream 3 (fix in progress) | routed | 2026-12-24 13:20, 88b0c9f8b |
-| `inheritance.md` "a reference to a named reference is hidden as that reference is…" and `repeats.md` "an extend or a copy of an iteration holding one repeat…" | 50f7f70a7 (#3893), bisected | stream 3 (fix in progress) | routed | 2026-12-24 13:20, 88b0c9f8b |
-| `choices.md` "an index after a one-pick select or a conditional reaches into…", `lists.md` "an index after a pick, a case or an iteration holding one component…": doenet-e0095 | not bisected (needs steps) | stream 10 | routed by the orchestrator | 2026-12-24 13:20, 88b0c9f8b |
-| `lists.md` "an entry of a list whose value is a list is one coordinate of a point…": `( NaN, 9 )`, at load too | 4001277d8 (#4315), bisected natively by stream 7 | stream 2 | routed by stream 7 | 2026-12-24 15:20, 55c972576 |
-| `diagnostics.md` "an index past the picks…": cells-no-entry "$s makes 2 picks" at `$s[3]` | 447bf29b4 | stream 10 | routed | 2026-12-24 13:20, 88b0c9f8b |
-| docs `reference/polygon.mdx#819587e7bd` expectation: cells-unsupported "a collect read as points" | e944f2afe | stream 11 | routed | 2026-12-24 13:20, 88b0c9f8b |
+| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is hidden; before, it was drawn at blank coordinates | ec18ecf8e (#4166), bisected on wasm; its parent draws P. In the core, not the bridge | stream 12 (suggested to the orchestrator) | routed | 2026-12-24 17:09, f990f6e0f |
+| Perf gate counts: one more 32-byte allocation for each element a load makes (breadth-10000 `load_allocs` 502785 → 512785), in 32 or more counts | 0ca15e0c7, bisected natively: `components` collects a `Vec` where the count was enough. Not re-recorded. Apart from it, 8c95e090c adds a fixed 24 bytes to a load, to be re-recorded once the fix lands | 0ca15e0c7's session (session_019Xq7C1C6Rg6j6Tbxq3msYs) | routed | 2026-12-24 18:10, f990f6e0f |
+| The error box of `doenet-e0101` says "`{$reference}` names nothing: nothing named `{$field}`…" literally: the core sends the code without its args. Parity document `principles/answers.md:465` (recorded as `dom:p` in ee5def8f1, whose note says so) | visible since cd8772f7f, which says a box by its code and args | orchestrator to assign (stream 2 or 10) | routed | 2026-12-24 16:43, f0130d572 |
+
+## Pass 22 (f0130d572, then f990f6e0f)
+
+Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no unmarked failure and 2 drifts, all on f990f6e0f; doenetml-core 271/271, JS cases 5473/5473 and the parity lock on f0130d572 (1 new difference, the `doenet-e0101` row, recorded since in ee5def8f1). PreTeXt 1837/1838: `concepts/references.mdx#30d80f2a14` is the same now, its records removed in a28c0135d. Perf: the counts row above; no time limit was passed in both of two runs.
+
+Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked). Cleared 1 stale marker line (values.md).
+
+A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
 ## Pass 21 (55c972576)
 
@@ -92,11 +94,8 @@ integrator clears them.
 
 | Case | Since | Owner | Status |
 | --- | --- | --- | --- |
-| `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`) | fc9420adf | stream 11 | routed |
-| `lists.md` "a list operator's results are read as its entries by each kind of parent…" (`cells-arity-mismatch` at `<list type="number">$which</list>`) | 5477df1d0 | stream 11 | routed |
-| `lists.md` "in a shuffle, a hidden repeat around an item…" (`cells-arity-mismatch` at a shuffle of a hidden `repeatForSequence`) | likely 5477df1d0 | stream 11 | routed |
-| `tags/polygon.md`, `tags/lineSegment.md` "an index from an input reaches…" and `tags/conditionalContent.md` "what is entered in an extend's case…" (shows `( ＿, ＿ )` where ＿ is expected) | likely 7b3196d15 or f63ea24c3 (#3447, #2989) | unassigned | to bisect |
-| `lists.md` "what is typed in an entry of a reference to a group holding a collect of inputs…" (`cells-unsupported` at `$al1b`) | surfaced by 9d22872b3; cause is #3868 linking | stream 3 | owned (the marker has no duplicate lines) |
+| `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`, `.fixed`, `.styleNumber`…) | fc9420adf | stream 11 | routed; still so on f990f6e0f |
+| `tags/polygon.md` "an index from an input reaches a vertex…" and `tags/lineSegment.md` "an index from an input reaches an endpoint…": an index that names nothing shows `( ＿, ＿ )`, not ＿ | 004446ecd (#4313), bisected on wasm. It fixed the steps in range, which gave the first coordinate only; its parent gave ＿ out of range | stream 12 (suggested to the orchestrator) | routed; still so on f990f6e0f |
 
 ## Cleared in pass 13 (28cae2274)
 
