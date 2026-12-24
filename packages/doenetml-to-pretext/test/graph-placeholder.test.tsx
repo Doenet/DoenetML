@@ -18,13 +18,13 @@ vi.mock("@doenet/utils/prefigure", () => ({
     }),
 }));
 
-function xml(props: Record<string, unknown>) {
+function xml(props: Record<string, unknown>, name = "graph") {
     const store = configureStore({
         reducer: { dast: dastReducer, global: globalReducer },
     });
     const node = {
         type: "element",
-        name: "graph",
+        name,
         children: [],
         data: { id: 1, props },
     } as any;
@@ -37,7 +37,11 @@ function xml(props: Record<string, unknown>) {
     );
 }
 
-describe("a graph with no PreFigure XML", () => {
+describe("a graph or a chart with no PreFigure XML", () => {
+    it("is nothing for a chart, as in the viewer", () => {
+        expect(xml({ shortDescription: "sales" }, "chart")).toBe("");
+    });
+
     it("is a placeholder named by its short description, as text", () => {
         expect(xml({ shortDescription: "x < y & z" })).toBe(
             "<p>[Graph: x &#x3C; y &#x26; z]</p>",
@@ -51,9 +55,17 @@ describe("a graph with no PreFigure XML", () => {
         );
     });
 
-    it("keeps the XML the core sends", () => {
-        expect(xml({ prefigureXML: "<diagram></diagram>" })).toContain(
-            "<diagram></diagram>",
+    it("keeps the XML the core sends, with its short description", () => {
+        expect(
+            xml({
+                prefigureXML: "<diagram></diagram>",
+                shortDescription: " x < y ",
+            }),
+        ).toBe(
+            '<image><shortdescription>x &#x3C; y</shortdescription><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram></diagram></prefigure></image>',
+        );
+        expect(xml({ prefigureXML: "<diagram></diagram>" })).toBe(
+            '<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram></diagram></prefigure></image>',
         );
     });
 });

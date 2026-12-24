@@ -3313,6 +3313,22 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// How many references attribute `name` of the element's child
+    /// `child` writes (`ref="$P $Q"`: 2); 0 when it isn't written.
+    pub(crate) fn child_attr_references(&self, child: &Inner, name: &str) -> usize {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return 0;
+        }
+        let d = self.p.rd.dast;
+        d.attr_peek(node, name).map_or(0, |a| {
+            d.attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                .count()
+        })
+    }
+
     /// A warning at the element's child `child`, which it is about, its
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
