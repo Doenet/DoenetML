@@ -1741,38 +1741,6 @@ expectedFailures:
             - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
-    cells:
-        ref: "#3852, #4593, #4735"
-        reason: "a math or a point made from a property of several values is no error, and shows the tuple or the first vertex; numItems after a property is refused (cells-path-too-deep); a list made from vertices counts NaN"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: q2 shows'
-            - 'after the load: no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
-            - 'after the load: no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
-            - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P1.xs\"/>" quoting ["$P1.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P2.xs\"/>" quoting ["$P2.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P3.xs\"/>" quoting ["$P3.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P4.xs\"/>" quoting ["$P4.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P5.xs\"/>" quoting ["$P5.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P6.xs\"/>" quoting ["$P6.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
-            - 'after step 1 (reload): q shows'
-            - 'after step 1 (reload): q2 shows'
-            - 'after step 1 (reload): no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P1.xs\"/>" quoting ["$P1.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P2.xs\"/>" quoting ["$P2.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P3.xs\"/>" quoting ["$P3.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P4.xs\"/>" quoting ["$P4.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P5.xs\"/>" quoting ["$P5.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P6.xs\"/>" quoting ["$P6.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
 ```
 
 ### LISTS-2.3: a collection is indexed by item; a name or property after it is its own
