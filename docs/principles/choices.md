@@ -5188,30 +5188,16 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
     cells:
         ref: "#3075, #4742, #4745"
-        reason: "each repeat but the one past the picks is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
+        reason: "a repeat made from a name one branch lacks is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
         fails:
             - 'after the load: no error at "$sec2.ss[3].rq"'
-            - 'after the load: no error at "$cx.x.y"'
-            - 'after the load: no error at "$cr.rr.x.y"'
             - 'after the load: no error at "$cl.rl"'
-            - 'after the load: no error at "$su.rr"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
             - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
-            - 'after step 1 (reload): no error at "$cx.x.y"'
-            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
             - 'after step 1 (reload): no error at "$cl.rl"'
-            - 'after step 1 (reload): no error at "$su.rr"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
             - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
             - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
 ```
 
 ```yaml case
@@ -7058,32 +7044,6 @@ expectedFailures:
             - 'after step 7 (load): no error at "$s[4].n"'
             - 'after step 8 (load): p shows'
             - 'after step 8 (load): no error at "$g[5]"'
-    cells:
-        ref: "#4584, #4728"
-        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type, or e0095 where the options hold lists or a setup), and one after a conditional is e0095"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
-            - 'after the load: unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeatForSequence>'
-            - "after step 1 (load): p shows"
-            - "after step 2 (load): p shows"
-            - "after step 3 (load): p shows"
-            - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <repeat>'
-            - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
-            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
-            - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
-            - "after step 6 (load): p shows"
-            - "after step 7 (load): p shows"
-            - "after step 8 (load): p shows"
-            - "after step 9 (load): p shows"
-            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[2]"'
-            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[2]"'
-            - 'after step 7 (load): unexpected error doenet-e0095 at "$s[2]"'
-            - 'after step 8 (load): unexpected error doenet-e0095 at "$g[2]"'
-            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[1]"'
-            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[2]"'
 ```
 
 ---

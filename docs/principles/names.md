@@ -640,12 +640,11 @@ expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' },
 expectedFailures:
     cells:
         ref: "#4544, #4546, #3445, #2989"
-        reason: "an index after an entry of a list of points is a blank, a list of vectors of one coordinate is unsupported, and an index into a repeat's item is not indexable"
+        reason: "an index after an entry of a list of points is a blank, and an index after `value` of an entry of a list of vectors is an error"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: k shows'
-            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
+            - "after the load: p shows"
+            - "after the load: k shows"
+            - 'after the load: unexpected error doenet-w0104 at "$vl[2].value[1]"'
 ```
 
 ```yaml case
@@ -1001,12 +1000,6 @@ expectedFailures:
             - 'after the load: no error at "$tl[2][3]"'
             - 'after the load: no error at "$pl[2].xs[3]"'
             - 'after the load: no error at "$pl[3].coords[1]"'
-    cells:
-        ref: "#3496"
-        reason: "an index past the end of a point's coordinates, a property or a list of points is an error at the reference, but shows a blank, not its error box"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
 ```
 
 ```yaml case
@@ -1046,12 +1039,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$M[1][0]"'
             - 'after the load: unexpected warning doenet-w0104 at "$tl[1][0]"'
             - 'after the load: unexpected warning doenet-w0104 at "$tl[1].value[0]"'
-    cells:
-        ref: "#4552"
-        reason: "the box of a bad index in a path follows the paragraph, a blank in its place"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
 ```
 
 ```yaml case
@@ -1173,23 +1160,46 @@ expectedFailures:
             - 'after step 8 (typeMath): unexpected warning doenet-w0100 at "$tl[2][1]"'
     cells:
         ref: "#4545, #3816, #3462"
-        reason: "an index that names nothing in bindValueTo is an error at the input, not at the reference, and the input is a box an entry can't reach; one into an entry of a list of numbers or texts is no error"
+        reason: "an index into an entry of a list of numbers or texts is no error, so an entry in the input bound to it changes the list"
         fails:
-            - 'after the load: no error at "$P.x[1]"'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
-            - 'after the load: unexpected error cells-no-entry at "<mathInput name=\"w3\"'
             - 'after step 1 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "<mathInput name=\"w3\" bindValueTo=\"$P.x[1]\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
             - 'after step 1 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
             - 'after step 2 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-no-entry at "<mathInput name=\"w3\" bindValueTo=\"$P.x[1]\"/>"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
             - 'after step 2 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
+            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$P.x[1]"'
+            - 'after step 2 (typeMath): unexpected error cells-no-entry at "$P.x[1]"'
+            - 'after step 3 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 3 (typeMath): unexpected error cells-no-entry at "$P.x[1]"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 3 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
+            - 'after step 4 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 4 (typeMath): unexpected error cells-no-entry at "$P.x[1]"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 4 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
+            - 'after step 5 (typeMath): unexpected error cells-no-entry at "$tt[1][3]"'
+            - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 5 (typeMath): unexpected error cells-no-entry at "$P.x[1]"'
+            - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 5 (typeMath): unexpected error cells-no-entry at "$ml[1][3]"'
+            - 'after step 6 (typeText): unexpected error cells-no-entry at "$tt[1][3]"'
+            - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$P[1][1]"'
+            - 'after step 6 (typeText): unexpected error cells-no-entry at "$P.x[1]"'
+            - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
+            - 'after step 6 (typeText): unexpected error cells-no-entry at "$ml[1][3]"'
+            - "after step 7 (typeMath): p shows"
+            - 'after step 7 (typeMath): no error at "$nl[2][1]"'
+            - 'after step 7 (typeMath): no error at "$tl[2][1]"'
+            - "after step 8 (typeMath): p shows"
+            - 'after step 8 (typeMath): no error at "$nl[2][1]"'
+            - 'after step 8 (typeMath): no error at "$tl[2][1]"'
 ```
 
 ```yaml case
@@ -2879,12 +2889,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4533"
-        reason: "the cycle isn't found: other errors, at the sequence and the repeat"
+        reason: "the cycle through a sequence is reported at the sequence, not at the reference, and the one through a repeat is another error"
         fails:
             - 'after the load: no error at "$a[1]"'
-            - 'after the load: no error at "$b[3]"'
             - 'after the load: no error at "$c"'
-            - 'after the load: unexpected error cells-no-entry at "<sequence length=\"$b[3]\"/>": ''$b[3]'' can '
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
             - 'after the load: unexpected error doenet-e0005 at "<sequence length=\"$a[1]\"/>"'
 ```

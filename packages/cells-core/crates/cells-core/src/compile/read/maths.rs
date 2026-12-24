@@ -158,6 +158,19 @@ impl SourceReader<'_> {
         // A `<math>`'s own text is one value, where a list outside
         // brackets is a type mismatch (LISTS-1.7).
         let one_value = mt.read.is_some() || ar.one_value_math;
+        // One holding an input and nothing else has no value of its own to
+        // show: it is the error box, marked at the input (REFERENCES-1.11).
+        if one_value
+            && let ([_], &[m]) = (&mt.toks[..], &mt.macros[..])
+            && self.dast.kind(m) == NodeKind::Element
+            && self.value_elem(t, m).is_none()
+            && let Some(error) = self.input_in_value(m)
+        {
+            return Err(Error::AtNode {
+                mark: m,
+                error: Box::new(error),
+            });
+        }
         self.resolve_tokens_at(ar, t, scope, &mt.toks, &mt.macros, 0, &binds, one_value)
     }
 
@@ -380,6 +393,8 @@ impl SourceReader<'_> {
             {
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &boolean_as_number(&display))
+            } else if let Some(p) = ar.own_hide_as_number(p) {
+                p
             } else if one_value
                 && !ar.booleans_in_math
                 // A reference, or a list written there (`2<sequence/>`,

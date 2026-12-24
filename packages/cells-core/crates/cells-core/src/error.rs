@@ -408,24 +408,32 @@ pub enum Error {
     /// no entry reads the missing value instead (ADR 0041).
     #[error("'${0}' names nothing: an index is a number, or a reference to one")]
     BadIndex(String),
+    /// A literal index below 1 (DIAGNOSTICS-2.7).
+    #[error("'${0}' names nothing: an index counts from 1")]
+    IndexBelowOne(String),
+    /// A literal index past an end the DoenetML fixes (DIAGNOSTICS-2.7).
+    #[error("'${0}' names nothing: the index is past the end")]
+    IndexPastEnd(String),
     /// A reference indexes a component that is neither a repeat nor a collect.
     #[error(
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
-    /// An index past what an iteration holds, by place among its
-    /// components (`$r[1][3]` of an iteration of two): no entry, an
-    /// error that says how many it holds (DIAGNOSTICS-2.7, #3811).
-    #[error("'${0}' is past what the iteration holds: {1}, so the index names nothing")]
-    PastIteration(String, String),
-    /// An index after a group of several, written or made from an
-    /// iteration (`$g[3]` of `<group extend="$r[1]"/>`): a group of
-    /// several has no entries, so it names nothing, an error that says
-    /// what it holds (DIAGNOSTICS-2.7, #3811).
+    /// An index into a wrapper holding several components: a group
+    /// (`$g[2]`), or an iteration of a repeat (`$r[1][2]`). It has no
+    /// entries, so the index names nothing, an error that says to name the
+    /// component (LISTS-2.4, DIAGNOSTICS-2.7, #3811, #4713).
     #[error(
-        "'${0}' indexes a group that holds {1}: a group of several has no entries, so the index names nothing; name the component you mean"
+        "'${written}' names nothing: {holds}, and an index does not pick one of them. Name the component you mean, as in '${instead}'"
     )]
-    IndexIntoGroup(String, String),
+    IndexIntoSeveral {
+        /// The reference as written.
+        written: String,
+        /// What holds them: "the `<group>` holds 2 components".
+        holds: String,
+        /// The reference by a name.
+        instead: String,
+    },
     /// An index on a component whose entries are reached through a prop
     /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
     /// nothing, a warning (NAMES-1.3, `doenet-w0182`).
@@ -470,6 +478,17 @@ pub enum Error {
         /// The attribute's name, as written.
         attr: String,
         /// What is wrong with it.
+        error: Box<Error>,
+    },
+    /// `error`, which boxes the element it fails in but is marked at the
+    /// node inside it that causes it: a reference that names nothing
+    /// (DIAGNOSTICS-2.7), an input that is all a value tag holds
+    /// (REFERENCES-1.11).
+    #[error("{error}")]
+    AtNode {
+        /// The node it is marked at.
+        mark: crate::dast::NodeId,
+        /// What is wrong there.
         error: Box<Error>,
     },
     /// A `<collect>`'s `componentType` is not a known tag.
