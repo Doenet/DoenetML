@@ -436,6 +436,61 @@ in a new profile. A cell on the page is the median of its runs, with the
 fastest and slowest under it. The pages are the viewer alone
 (`?editor=0&src=`) and the editor page.
 
+## The TTI layer
+
+How long a student waits, over a phone's network, until a document on
+the prototype viewer can be used; and where that time goes. Scripts in
+`browser/tti/`, run by hand (not part of a run, nothing written to
+`results/`): their records go to `.bench/tti/`, ignored by git.
+
+**Server.** `browser/tti/serve.mjs` (port `TTI_PORT`, 4180) serves as a
+deployed host would: brotli at quality 11, precompressed at startup (a few
+minutes), an ETag and a 304 on revalidation, the content-hashed files of
+the bench page and the standalone build `immutable`, everything else
+`no-cache`. It serves the bench page (`browser/rust-viewer/dist`, or
+`PAGE_DIR`), the cells worker (`packages/doenetml-worker/dist-cells`, or
+`WORKER_DIR`, to try another build of the wasm), the prototype's
+standalone build, the pages in `browser/tti/`, and the documents of
+`common.mjs` under `/doc/`. MathJax comes from jsDelivr, as in production,
+so the machine needs the network. Measure release builds only, built fresh
+in the order of [Builds](#builds).
+
+**Networks.** CDP's `Network.emulateNetworkConditions`: `none`, `fast4g`
+(9 Mbit/s down, 1.5 up, 170 ms) and `slow4g` (1.6 down, 0.75 up, 150 ms).
+It delays each request, not packets (no TCP slow start, no HTTP/2
+head-of-line), so its times are a lower bound for a real network.
+`CPU=4` slows the CPU as well.
+
+**Visits.** `browser/tti/tti.mjs`: each document × network, `RUNS` times
+(3), each in a new browser profile visited `VISITS` times: `cold`, then
+`warm` (the HTTP cache full, files revalidated or immutable) and `hot`.
+An init script records, from navigation: the entry module evaluated, the
+wasm's fetch and compile, the core's first view in the store (`render`),
+FCP and LCP, the first MathJax typeset (`math1`), long tasks, the worker's
+messages each way, and the Resource Timing of every request, the
+worker's included (the waterfall).
+
+**TTI.** The document is armed when its `arm` element (in `common.mjs`:
+the first input, or the graph's SVG) is in the page and the core's first
+view is in the store; the script then uses it: a real key typed into the
+input, or a `movePoint` dispatched as the renderer does. `key→ans` is how
+long until the core's answer is painted, and TTI is the frame after
+arming plus `key→ans`: the first moment a student's input is answered. A
+document with no `arm` is interactive at its first render. TTI does not
+wait for MathJax: math typeset late is reported as `math1`, apart.
+
+**Reading it.** `python3 browser/tti/analyze.py [file] --table` gives the
+medians per document × network × visit; `--waterfall` each visit's
+requests in order, with their start, end, bytes and cache.
+
+**Explaining it.** `trace.mjs` traces a cold visit per document (Chrome
+trace of every thread) and sums each thread's time by phase (parse,
+compile, script, wasm, layout, GC); `coverage.mjs` takes V8's coverage of
+the standalone embed's eager chunk (`browser/tti/embed.html`) over the
+documents and a keystroke each, and maps the bytes never run to source
+modules through its sourcemap; `multi.mjs` loads `n` viewers in iframes
+on one page (`multi.html`) and lists the requests that repeat.
+
 ## Budgets
 
 Product goals, not gates (the only gate is CI's bundle size check,

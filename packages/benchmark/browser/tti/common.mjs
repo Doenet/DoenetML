@@ -1,0 +1,96 @@
+// What the TTI layer's scripts share: where things are, the documents and
+// how each is interacted with, the networks, and a browser launcher.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { chromium } from "@playwright/test";
+import {
+    fixtureText,
+    loadFixture,
+    packageRoot,
+    repoRoot,
+} from "../../src/fixtures.mjs";
+
+export { repoRoot, packageRoot };
+export const PORT = Number(process.env.TTI_PORT ?? 4180);
+export const BASE = `http://localhost:${PORT}`;
+/** The documents' text, written for the server's /doc/ (gitignored). */
+export const docDir = resolve(packageRoot, "fixtures/generated/tti");
+/** Where the scripts write their records (gitignored). */
+export const outDir = resolve(packageRoot, ".bench/tti");
+
+/**
+ * The documents, and what TTI waits for and does in each: `arm`, the
+ * element whose presence (with the core's first view in the store) makes
+ * the page ready for input; `interact`, a real key typed into it, or a
+ * `movePoint` dispatched as a renderer would. No `arm`: TTI is the first
+ * render. `settle`: how long to wait after TTI for MathJax.
+ */
+export const DOCS = {
+    "sample-headed-text": {},
+    "sample-quadratic-inputs": {
+        arm: '[id="a_input"]',
+        interact: { type: "key", key: "2" },
+    },
+    "sample-triangle-medians": {
+        arm: ".jxgbox svg",
+        interact: { type: "move", target: "A", x: -4, y: 5 },
+    },
+    lesson: { arm: '[id="mi1_input"]', interact: { type: "key", key: "2" } },
+    homework: {
+        arm: '[id="p3.mi_input"]',
+        interact: { type: "key", key: "2" },
+    },
+    textbook: {
+        arm: '[id="set1.p3.mi_input"]',
+        interact: { type: "key", key: "2" },
+        settle: 3000,
+    },
+};
+
+/** Write every document's text where the server serves it. */
+export function writeDocs() {
+    mkdirSync(docDir, { recursive: true });
+    for (const name of Object.keys(DOCS))
+        writeFileSync(
+            resolve(docDir, `${name}.doenet`),
+            fixtureText(loadFixture(name)),
+        );
+}
+
+/** For CDP's `Network.emulateNetworkConditions`: latency in ms, bytes/s.
+ * It shapes each request, not packets (no slow start): a lower bound. */
+export const NETWORKS = {
+    none: null,
+    fast4g: {
+        latency: 170,
+        downloadThroughput: 9e6 / 8,
+        uploadThroughput: 1.5e6 / 8,
+    },
+    slow4g: {
+        latency: 150,
+        downloadThroughput: 1.6e6 / 8,
+        uploadThroughput: 750e3 / 8,
+    },
+};
+
+/** Chromium (`BENCH_CHROMIUM` as in the browser layer), through the
+ * machine's proxy when it has one: MathJax comes from jsDelivr. */
+export function launch() {
+    const proxy = process.env.HTTPS_PROXY;
+    return chromium.launch({
+        ...(process.env.BENCH_CHROMIUM
+            ? { executablePath: process.env.BENCH_CHROMIUM }
+            : {}),
+        ...(proxy
+            ? { proxy: { server: proxy, bypass: "localhost,127.0.0.1" } }
+            : {}),
+    });
+}
+
+/** A context that trusts the proxy's certificate authority. */
+export function newContext(browser) {
+    return browser.newContext({
+        ignoreHTTPSErrors: !!process.env.HTTPS_PROXY,
+        viewport: { width: 1000, height: 800 },
+    });
+}

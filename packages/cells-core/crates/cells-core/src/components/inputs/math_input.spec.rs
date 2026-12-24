@@ -13,6 +13,14 @@ spec! {
     // Its size read as a matrix's (#2996): a tuple is a column.
     // Its entries as a list (#2996): a tuple's, a list itself, anything
     // else one item.
+    // Its function names read back as written, nothing where none is.
+    case "its function names read back" {
+        doenet r#"<mathInput name="mi" additionalFunctionNames="foo bar" removedFunctionNames="sin"><label>a</label></mathInput>
+                  <mathInput name="mj" resetFunctionNames="abc, de"><label>b</label></mathInput>
+                  <text name="o">[$mi.additionalFunctionNames] [$mi.removedFunctionNames] [$mi.resetFunctionNames] [$mj.resetFunctionNames]</text>"#;
+        expect { "o.value" = "[foo, bar] [sin] [] [abc, de]" }
+    }
+
     case "list is its entries as a list" {
         doenet r#"<mathInput name="mi" prefill="(4,5)"/><mathInput name="mj" prefill="x+1"/>
                   <list name="l">$mi.list</list><list name="k">$mj.list</list>"#;

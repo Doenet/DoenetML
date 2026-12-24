@@ -28,6 +28,8 @@ export const PREFIGURE_CODES = new Set([
 
 export interface OracleCase {
     source: "test" | "docs";
+    /** The test file it was recorded from, or `docs`: the summary's split. */
+    family?: string;
     name: string;
     doenetML: string;
     theme?: string;
@@ -114,9 +116,10 @@ function xmlCauses(js: string, cells: string): string[] {
 
 export function compareCase(
     c: OracleCase,
-    js: { xmls: string[]; warnings: DiagnosticRecord[] },
+    js: { xmls: string[]; annotated?: boolean[]; warnings: DiagnosticRecord[] },
     cells: {
         xmls: string[];
+        annotated?: boolean[];
         warnings: DiagnosticRecord[];
         loadErrors: number;
         loadErrorCodes?: string[];
@@ -136,6 +139,14 @@ export function compareCase(
             xmlSame = false;
             causes.push(...xmlCauses(jsXmls[i], cellsXmls[i]));
         }
+    }
+    if (
+        xmlSame &&
+        JSON.stringify(js.annotated ?? []) !==
+            JSON.stringify(cells.annotated ?? [])
+    ) {
+        xmlSame = false;
+        causes.push("hasAuthorAnnotations differs");
     }
     const jsWarnings = js.warnings.map(warningKey).sort();
     const cellsWarnings = cells.warnings.map(warningKey).sort();
@@ -182,6 +193,15 @@ export function summarize(outcomes: OracleOutcome[]) {
             of: of.length,
         };
     };
+    const families: Record<string, { identical: number; of: number }> = {};
+    for (const o of compared) {
+        const f = (families[o.case.family ?? o.case.source] ??= {
+            identical: 0,
+            of: 0,
+        });
+        f.of++;
+        if (o.status === "identical") f.identical++;
+    }
     const causes = new Map<string, number>();
     for (const o of outcomes) {
         for (const cause of o.causes ?? []) {
@@ -197,6 +217,7 @@ export function summarize(outcomes: OracleOutcome[]) {
         of: compared.length,
         tests: bySource("test"),
         docs: bySource("docs"),
+        families,
         jsThrows: outcomes.filter((o) => o.status === "js-throws").length,
         noJsGraph: outcomes.filter((o) => o.status === "no-js-graph").length,
         causes: Object.fromEntries([...causes].sort((a, b) => b[1] - a[1])),
