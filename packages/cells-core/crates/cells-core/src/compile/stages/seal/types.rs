@@ -1269,6 +1269,15 @@ impl<'s, 'a> Types<'s, 'a> {
                 PropSel::Derived { op, .. } if crate::components::derived::up_flag(op) => {
                     cells.types[0] = cells.types[0].join(PortType::Num);
                 }
+                // A flag counted as 1 or 0.
+                PropSel::Derived { op, .. }
+                    if matches!(
+                        crate::components::derived::DERIVED[op as usize].spec,
+                        OpSpec::Truthy
+                    ) =>
+                {
+                    cells.types[0] = cells.types[0].join(PortType::Num);
+                }
                 PropSel::Derived { op, .. } => {
                     let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
                     else {

@@ -150,6 +150,10 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        // An answer's record of several responses (#3706).
+        if self.record_responses(ar, t, p).is_some() {
+            return true;
+        }
         if self.names_a_list(ar, t, p) {
             return !self.draws_one(ar, t, p);
         }

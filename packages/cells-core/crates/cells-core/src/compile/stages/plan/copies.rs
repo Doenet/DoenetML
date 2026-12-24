@@ -14,8 +14,8 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// and type, never its plan (ADR 0029).
 impl<'a> Planning<'a> {
     /// Whether reference `p` names an answer's boolean response record
-    /// (`$a.submittedResponse`, `$a.currentResponses.bi`), missing before
-    /// the first submission (ANSWERS-1.2). Only a boolean one: any other
+    /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
+    /// or its input's, missing before the first submission (ANSWERS-1.2). Only a boolean one: any other
     /// is no boolean, a type mismatch (VALUES-1.2).
     pub(super) fn reads_response(&self, t: TemplateId, p: RefId) -> bool {
         self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
@@ -23,7 +23,12 @@ impl<'a> Planning<'a> {
                 .rd
                 .static_target(&self.ar, t, p)
                 .is_some_and(|(rt, x)| {
-                    self.rd.own_row(rt, x).component_type == crate::components::Role::Response.ty()
+                    let ty = self.rd.own_row(rt, x).component_type;
+                    ty == crate::components::Role::Response.ty()
+                        || (ty.def().machinery == Some(crate::components::Machinery::Answer)
+                            && self.ar.refs[p.index()]
+                                .prop
+                                .is_none_or(|rp| rp.is("submitted")))
                 })
     }
 
