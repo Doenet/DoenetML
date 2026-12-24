@@ -4,7 +4,7 @@ S	!a
 S	$(the-base) y
 S	$(the-base)+y
 N	$5
-! unexpected '''	'-_^
+! unexpected '_'	'-_^
 S	( cellN0  +  cellN1 ,  cellN2 )
 S	( cellN0  +  cellN1 , 1)
 N	( cellN0  + 1)
@@ -177,7 +177,7 @@ S	(1,2)
 S	(1,2) +  cellN0  cellN1
 S	(1,2) union (3,4)
 S	(1,2) union [3,4]
-! unexpected '''	(1,2)'
+S	(1,2)'
 S	(1,2)+(3,4)
 S	(1,2),(3,4)
 S	(1,2)^T
@@ -329,7 +329,7 @@ S	(a+bi)(c+di)
 S	(a+c,b+d)
 S	(a,2,3)
 S	(a,b)
-! unexpected '''	(a,b)'
+S	(a,b)'
 S	(a,b)^T
 S	(a,b,c)
 S	(a,b,c)^T
@@ -1225,12 +1225,12 @@ S	⟨ cellN0 , x⟩
 N	⟨ cellN0 ⟩
 S	⟨1, 2⟩
 S	⟨1,2⟩
-! unexpected '''	⟨1,2⟩'
+S	⟨1,2⟩'
 S	⟨1,2⟩^T
 S	⟨5,6⟩
 S	⟨a,b,c⟩
 S	⟨a,b⟩
-! unexpected '''	⟨a,b⟩'
+S	⟨a,b⟩'
 S	⟨a,b⟩^T
 S	⟨p,q⟩
 S	⟨r,s,t⟩

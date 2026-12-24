@@ -161,6 +161,7 @@ impl<'c> Stamp<'c> {
                 };
                 self.set(s, def);
             }
+            self.row_of.insert(Comp::Made(m), (c, k));
             kids.push(Comp::Made(m));
         }
         kids

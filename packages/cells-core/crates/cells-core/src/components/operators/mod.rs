@@ -209,7 +209,7 @@ pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
     let tag = ctx.component_type().tag().to_string();
     ctx.warn_with(
         "doenet-w0268",
-        &format!("<{tag}> has no items to compute from."),
+        &format!("`<{tag}>` has no items to compute from."),
         &[("component", tag.clone())],
     );
 }

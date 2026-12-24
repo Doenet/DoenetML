@@ -605,6 +605,7 @@ component_types! {
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
     TextPieces => operators::split::pieces::DEFINITION,
+    Iterates => structure::function_iterates::shown::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
@@ -2929,7 +2930,11 @@ mod tests {
         // in space (#2989).
         // `operand_rows`: a sort's operands, whose settings its rows show by
         // (#3857).
-        const PLAN_CTX_METHODS: usize = 205;
+        // `ref_elem_type`: the type of what a reference names, whose props
+        // count the iterates it lists (#3645).
+        // `shows_nothing_at_times`: a `<boolean>` of a conditional with no
+        // else is false while no case is shown (VALUES-1.3, #3015).
+        const PLAN_CTX_METHODS: usize = 207;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

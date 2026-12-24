@@ -12,7 +12,7 @@ pub enum Error {
     #[error("invalid binary DAST: {0}")]
     WireFormat(String),
     /// The source uses a tag (or `<division type>`) this core has no component for.
-    #[error("Invalid component type: `<{0}>`.")]
+    #[error("Invalid component type: `<{0}>`")]
     UnsupportedTag(String),
     /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
     /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
@@ -252,7 +252,8 @@ pub enum Error {
     ExtendsSeveral {
         /// The `extend` reference.
         referent: String,
-        /// The tag of the collection it names, or "property".
+        /// The tag of the collection it names, in code marks, or
+        /// "property".
         kind: String,
         /// The tag of the extending element.
         component_type: String,
@@ -632,7 +633,9 @@ pub enum Error {
         kinds: String,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
-    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    #[error(
+        "type=\"{0}\" names no type of list: write one of \"math\", \"number\", \"text\", \"boolean\" or \"content\", or the tag of an object, such as \"point\". The type is decided from the items"
+    )]
     ListTypeUnknown(String),
     /// An action whose target can never take a change, as the DoenetML
     /// alone shows: fixed, or computed with no way back (#4120,
@@ -890,6 +893,9 @@ pub enum Error {
         written: String,
         /// How many components it holds, and what to write.
         reason: String,
+        /// The values that fill the code's message, as the current core
+        /// sends them.
+        args: Vec<(&'static str, String)>,
     },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.

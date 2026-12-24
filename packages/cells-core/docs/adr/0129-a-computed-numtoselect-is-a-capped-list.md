@@ -188,3 +188,11 @@ a collect written among other items makes, one value each; text beside a
 list of every item, wherever the collection is written and however many it
 holds. A `<sort>`, a `<shuffle>` and the cumulative operators keep the cap
 of 32 items, showing none past it.
+
+2026-12-24: a cap is an error where the DoenetML fixes a count past it.
+Each element that reads the first 32 items of a collection records the
+port of its count (`ElemWiring::caps`), and the check refuses the element
+where that count is a constant past the cap (`check_capped`). A count a
+reader's input gives is known only as the document runs, where no
+diagnostic is given (ADR 0013): such an element shows no items, or the
+missing value, never some of them.

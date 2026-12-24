@@ -1827,3 +1827,38 @@ fn a_graph_setting_ignored_and_an_empty_style_setting_are_told() {
         assert_eq!(found, codes, "{src}");
     }
 }
+
+/// DIAGNOSTICS-1.3, VALUES-1.4, #4164: what a reader never meets, or a copy
+/// named by its source, isn't reported; each boolean read as a number is
+/// warned about; and an equation with no variable left is no line.
+#[test]
+fn unnamed_components_booleans_as_numbers_and_empty_equations_are_told() {
+    for (src, codes) in [
+        (r#"<graph/>"#, vec!["doenet-a0001"]),
+        (r#"<setup><graph/><answer>x</answer></setup>"#, vec![]),
+        (
+            r#"<p hide><textInput/></p><textInput hide="false"/>"#,
+            vec!["doenet-a0003"],
+        ),
+        (
+            r#"<graph name="g"><shortDescription>A</shortDescription></graph><graph name="h" extend="$g"/><graph copy="$h"/>"#,
+            vec![],
+        ),
+        (
+            r#"<graph name="g" decorative/><graph extend="$g"/><graph extend="$g" decorative="false"/>"#,
+            vec!["doenet-a0001"],
+        ),
+        (
+            r#"<boolean name="a">true</boolean><boolean>$a$a = true</boolean>"#,
+            vec!["doenet-w0203", "doenet-w0203"],
+        ),
+        (
+            r#"<graph decorative><line>1 = 2</line><line>x = x</line><line>y = x</line></graph>"#,
+            vec!["doenet-w0004", "doenet-w0004"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}

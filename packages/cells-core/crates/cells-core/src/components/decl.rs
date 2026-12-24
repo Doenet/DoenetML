@@ -586,6 +586,9 @@ pub enum Role {
     /// shows as (#2988): its pieces, one text each, as many as the text
     /// holds, a count that rebuilds when it changes (ADR 0032).
     TextPieces,
+    /// What a `$ref` child naming a `<functionIterates>`, its `iterates` or
+    /// its `allIteratesWithInitial` shows as (#3645): one math each.
+    Iterates,
     /// As [`Role::WrittenTexts`], of booleans.
     WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
@@ -683,6 +686,7 @@ impl Role {
         Role::CappedNumberValues,
         Role::WrittenTexts,
         Role::TextPieces,
+        Role::Iterates,
         Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
