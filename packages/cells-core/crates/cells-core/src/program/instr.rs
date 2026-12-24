@@ -2739,14 +2739,14 @@ mod arity {
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
                     SymKind::BooleanWord => 142,
-                    SymKind::EntryInside => 143,
+                    SymKind::EntryInside => 144,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 172;
+    const N_TAGS: usize = 173;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

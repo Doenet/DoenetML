@@ -132,6 +132,12 @@ fn an_entry_of_a_value_that_is_a_scalar_is_blank() {
             "1, ＿, 3",
         ),
         (M, "$m[1]|$m[$i]|$m.value[1]|$m", "＿|＿|＿|5"),
+        // A math of a scalar math holds that scalar.
+        (
+            r#"<math name="m">5</math><math name="c">$m</math>"#,
+            "$c[1]|$c",
+            "＿|5",
+        ),
         // A list input holding one entry is a list, an extend of one too.
         (
             r#"<mathInput name="m" list prefill="3"/><mathInput name="n" extend="$m"/>"#,
