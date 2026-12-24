@@ -18,6 +18,31 @@ crate::index::index_type! {
     pub(crate) struct ExprId;
 }
 
+/// Expressions of one arena, a bit for each up to the last: for a mark many
+/// may bear, which a hash set would keep whole.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ExprSet(Vec<u64>);
+
+impl ExprSet {
+    pub(crate) fn insert(&mut self, id: ExprId) {
+        let word = id.index() / 64;
+        if word >= self.0.len() {
+            self.0.resize(word + 1, 0);
+        }
+        self.0[word] |= 1 << (id.index() % 64);
+    }
+
+    pub(crate) fn contains(&self, id: &ExprId) -> bool {
+        self.0
+            .get(id.index() / 64)
+            .is_some_and(|w| w >> (id.index() % 64) & 1 == 1)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// A math expression, a node of an [`Arena`]: over reference plans in the
 /// compile, over slots in a build.
 #[derive(Debug, Clone, PartialEq)]

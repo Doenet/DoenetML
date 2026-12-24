@@ -736,7 +736,7 @@ pub(super) struct Stamp<'c> {
     pub(super) instantiated: FxMap<(ExprId, TemplateId), ExprId>,
     /// The cell leaves of `x` that read a value that is math, or a text,
     /// where a coordinate may read one (`Plans::coord_maths`).
-    pub(super) math_leaves: crate::fx::HashSet<ExprId>,
+    pub(super) math_leaves: crate::compile::ir::expr::ExprSet,
     /// Each node of `x` lowered, to its node; NONE before it is.
     pub(super) lowered: Vec<GraphNode>,
     /// Whether the element whose ports are being stamped shares its math.
