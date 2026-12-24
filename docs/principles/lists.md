@@ -11254,12 +11254,6 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
-expectedFailures:
-    cells:
-        ref: "#4278"
-        reason: "an index into a list at an entry a reference gives, with an element written after it, reads the reference's whole list"
-        fails:
-            - 'after the load: $l[3] is'
 ```
 
 ```yaml case
