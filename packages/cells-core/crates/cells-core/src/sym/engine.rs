@@ -2583,7 +2583,7 @@ fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
 }
 
 /// `f(x)` for a named function of one argument.
-fn apply(f: &str, x: Expr) -> Expr {
+pub(crate) fn apply(f: &str, x: Expr) -> Expr {
     Expr::Apply(Box::new(Expr::sym(f)), vec![x])
 }
 
