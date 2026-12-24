@@ -115,6 +115,9 @@ describe("the worker's handshake", () => {
             docId: "doc",
         });
         expect(terminate).toHaveBeenCalledTimes(1);
+        // As wedged: a worker shared with other documents takes no more
+        // cores, so a retry doesn't land on it.
+        expect(terminate).toHaveBeenCalledWith(true);
         expect(store.instance.worker).toBeUndefined();
         expect(phases).toEqual(["stateLoad", "handshake"]);
         expect(worker.setSource).not.toHaveBeenCalled();
@@ -188,6 +191,33 @@ describe("the worker's handshake", () => {
         expect(worker.setSource).toHaveBeenCalledTimes(1);
         expect(worker.returnDast).toHaveBeenCalledTimes(1);
         expect(coreSelector(store.getState()).inErrorState).toBe(false);
+    });
+
+    it("on a page running more handshakes than cores, ends a hung one as busy, not wedged (#1711)", async () => {
+        config.coreBootMaxAttempts = 1;
+        config.coreHandshakeWatchdogMs = 50;
+        config.__doenetTestCoreInitHook = (phase: string) =>
+            phase === "handshake" ? new Promise(() => {}) : undefined;
+        const cores = vi
+            .spyOn(navigator, "hardwareConcurrency", "get")
+            .mockReturnValue(1);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            // Two documents' handshakes at once, on one core.
+            const first = storeWith(fakeWorker());
+            const second = storeWith(fakeWorker());
+            await Promise.all([load(first.store), load(second.store)]);
+            // Ended, but a shared worker under them goes on taking cores.
+            expect(first.terminate.mock.calls).toEqual([[false]]);
+            expect(second.terminate.mock.calls).toEqual([[false]]);
+            // One alone on the same core is taken for wedged.
+            const alone = storeWith(fakeWorker());
+            await load(alone.store);
+            expect(alone.terminate.mock.calls).toEqual([[true]]);
+        } finally {
+            cores.mockRestore();
+            warn.mockRestore();
+        }
     });
 
     it("fails at once, without retrying, a handshake that fails rather than hangs", async () => {

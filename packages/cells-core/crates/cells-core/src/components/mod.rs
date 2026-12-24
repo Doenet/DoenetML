@@ -1668,19 +1668,9 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
-            // A math's expression, where it has no `expr` of its own: its
-            // default where that is a math (a math choice input's
-            // `selectedValue`, #3731).
-            (_, Some(r))
-                if name == "expr"
-                    && self.prop_index(name).is_none()
-                    && self
-                        .prop_type(r)
-                        .and_then(|t| t.value_kind())
-                        .is_some_and(|k| k == crate::compile::api::ValueKind::Math) =>
-            {
-                Some(r)
-            }
+            // A math's expression: a math choice input's `selectedValue`,
+            // its default (#3731).
+            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
             _ => Some(name),
         }
     }

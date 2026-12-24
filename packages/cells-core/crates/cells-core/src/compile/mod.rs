@@ -465,7 +465,8 @@ fn plan_and_check<T>(
             // (CHOICES-1.5).
             if let Error::NameMissingInBranch { mark, .. }
             | Error::NameTypeChangesWithBranch { mark, .. }
-            | Error::IndexIntoBranches { mark, .. } = &f.error
+            | Error::IndexIntoBranches { mark, .. }
+            | Error::ResponseTypesUndecided { mark, .. } = &f.error
                 && node.is_some()
             {
                 errors.push(Diagnostic::error(Some(*mark), &f.error));
@@ -652,6 +653,7 @@ impl Compiler {
             styles: Arc::default(),
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
+            style_overrides: std::mem::take(&mut planned.style_overrides),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
