@@ -2742,11 +2742,33 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `p`, an element written among this element's children (a `<group>`
     /// of one, then what it holds): what hides that operand here (#2982).
     /// None for one a `$ref` names, which is shown wherever its source is
-    /// hidden, and for any path but one of elements.
+    /// hidden, and for any path but one of elements. An entry of a list
+    /// written there (a `<shuffle>`'s inside a `<sort>`, #4178) is hidden
+    /// by that entry's hide too.
     pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
         let r = &self.p.ar.refs[p.index()];
+        let entry = match &r.entries[..] {
+            [] => None,
+            [e] if e.width == 1 => Some(e.index.constant_value()?),
+            _ => return None,
+        };
+        if let Some(k) = entry {
+            let mut whole = r.clone();
+            whole.entries = Vec::new();
+            let whole = self.p.ar.push_ref(whole);
+            let n = self.static_entries(whole)?;
+            let k = usize::try_from(k).ok().filter(|k| (1..=n).contains(k))?;
+            let mut list = self.p.ar.refs[p.index()].clone();
+            list.entries = Vec::new();
+            list.prop = None;
+            let list = self.p.ar.push_ref(list);
+            let mut out = self.path_hides(list)?;
+            if let Some(hides) = self.entry_hides(list, n) {
+                out.extend(hides.get(k - 1).copied());
+            }
+            return Some(out);
+        }
         if r.hops != 0
-            || !r.entries.is_empty()
             || (r.node != NodeId::NONE
                 && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro)
             || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
@@ -3008,8 +3030,14 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Reference `p`, naming a value list whose only content is one list
     /// (`<list><list>1 2</list></list>`), as one naming the list it holds,
-    /// as deep as they nest; None for any other (#4106).
-    pub(crate) fn through_one_list(&mut self, p: RefId) -> Option<RefId> {
+    /// as deep as they nest (#4106); then, where that list's only content is
+    /// one reference to an element of a type `follows` takes, as that
+    /// reference. None for any other.
+    pub(crate) fn through_one_list(
+        &mut self,
+        p: RefId,
+        follows: impl Fn(ComponentType) -> bool,
+    ) -> Option<RefId> {
         use crate::components::values::over_value::is_over_value;
         let mut plan = self.p.ar.refs[p.index()].clone();
         if plan.prop.is_some()
@@ -3055,6 +3083,35 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             x = *k;
             plan.steps.push(Step::Elem(x));
+        }
+        // A list whose only content is one reference to what `follows` says
+        // (`<list>$s</list>` of a `<sequence>`): what it names (#3178).
+        let row = rd.referent_row(rt, x);
+        if row.node != NodeId::NONE
+            && row.extend.is_none()
+            && is_list(row.component_type)
+            && d.attrs(row.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"))
+        {
+            let mut one = None;
+            let only = d.children(row.node).iter().all(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n).trim().is_empty(),
+                NodeKind::Macro if one.is_none() => {
+                    one = Some(n);
+                    true
+                }
+                _ => false,
+            });
+            if only
+                && let Some(m) = one
+                && let Ok(q) = rd.plan_ref_naming(&mut self.p.ar, rt, row.name_scope, m)
+            {
+                self.p.ar.ref_mut(q).hops += plan.hops;
+                let ty = self.reference_type(q).ok().flatten();
+                if ty.is_some_and(&follows) {
+                    return Some(q);
+                }
+            }
         }
         (plan.steps.len() > before).then(|| self.p.ar.push_ref(plan))
     }

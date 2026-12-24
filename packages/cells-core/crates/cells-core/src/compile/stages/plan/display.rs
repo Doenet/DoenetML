@@ -539,6 +539,25 @@ impl Planning<'_> {
         if !has_setting {
             return Ok(None);
         }
+        // A math input's own defaults (10 digits, no small number as zero)
+        // are no setting it writes: a reader takes none, and goes on to
+        // its own default, as the current core's sole child passes on no
+        // default (#3630). An extend may write its settings elsewhere.
+        if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
+            && crate::components::has_own_display_defaults(ty)
+        {
+            let node = self.rd.outlined_elem(rt, re)?.node;
+            let written = |n: &str| d.attr(node, n).is_some();
+            let written = match name {
+                "displayDigits" | "displayDecimals" => {
+                    written("displayDigits") || written("displayDecimals")
+                }
+                _ => written(name),
+            };
+            if !written && !written_extend(d, node) {
+                return Ok(None);
+            }
+        }
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
         // A plan the compile spells: the reader takes the setting not
         // given, not the default an author's `$m.displayDigits` reads
@@ -1169,4 +1188,10 @@ fn echo_kind(echo: crate::components::derived::Echo) -> Option<ValueKind> {
     } else {
         Some(ValueKind::Number)
     }
+}
+
+/// Whether the element at `node` extends or copies another, whose
+/// settings it may take.
+fn written_extend(d: &crate::dast::Dast, node: NodeId) -> bool {
+    d.attr(node, "extend").is_some() || d.attr(node, "copy").is_some()
 }
