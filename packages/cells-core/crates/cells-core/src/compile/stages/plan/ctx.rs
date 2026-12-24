@@ -1527,7 +1527,8 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Refuses coordinates of which more than a point has are there
     /// whatever its live lists hold (`(1, 2, 3, 4, $s)`): each entry that
-    /// is no list, and the entries of a list the DoenetML fixes.
+    /// is no list, and the entries of a list the DoenetML fixes. An info
+    /// where a reader's entry decides whether there are.
     fn refuse_too_many(&mut self, scope: ElemId, nodes: &[NodeId]) -> Result<()> {
         let n_refs = self.p.ar.refs.len();
         let (toks, _) = self
@@ -1535,6 +1536,7 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .math_tokens(&mut self.p.ar, self.t, scope, nodes)?;
         let mut least = 0;
+        let mut live = Vec::new();
         for part in expr::bracket_parts(&toks).map_or(vec![], |(_, parts)| parts) {
             least += match part[..] {
                 [Token::Cell(p)] => {
@@ -1542,6 +1544,9 @@ impl<'a> PlanCtx<'_, 'a> {
                     if rd.names_a_collect(&self.p.ar, self.t, p)
                         || rd.names_iterations(&self.p.ar, self.t, p, false)
                     {
+                        let node = self.p.ar.refs[p.index()].node;
+                        let count = rd.count_from_input(&self.p.ar, self.t, p);
+                        live.extend(count.map(|count| (node, count)));
                         0
                     } else if rd.names_a_list(&self.p.ar, self.t, p) {
                         self.fixed_entries(p)?.map_or(0, |refs| refs.len())
@@ -1551,6 +1556,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 _ => 1,
             };
+        }
+        // A list whose count a reader gives may give more than the point
+        // has, as the document runs: an info from the start (ADR 0013).
+        for (node, count) in live {
+            let display = self.p.rd.dast.macro_display(node);
+            let shown = match display.starts_with('<') {
+                true => display,
+                false => format!("${display}"),
+            };
+            let most = crate::limits::MAX_POINT_DIMS;
+            self.p.ar.report(Diagnostic::info(
+                "cells-unsupported",
+                Some(node),
+                format!(
+                    "how many items `{shown}` has is read from `${count}`, which a reader enters: while there are more than {most} coordinates, which this core does not support, each shows a blank"
+                ),
+            ));
         }
         self.p.ar.truncate_refs(n_refs);
         match least > crate::limits::MAX_POINT_DIMS {

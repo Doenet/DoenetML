@@ -6559,10 +6559,9 @@ expectedFailures:
             - 'after the load: no warning at "$oneI"'
     cells:
         ref: "#4458"
-        reason: "a number, a boolean, an attribute and an index read it as its entry, with no warning"
+        reason: "a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$oneN"'
             - 'after the load: no warning at "$oneB"'
             - 'after the load: no warning at "$oneD"'
             - 'after the load: no warning at "$oneI"'
@@ -6631,7 +6630,6 @@ expectedFailures:
         reason: "a text holding the empty results shows ＿, not nothing, and a number reading them has no warning (the math, the sum and the list are right)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$emptyN"'
 ```
 
 ```yaml case
@@ -9282,11 +9280,10 @@ doenetML: |
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
 expectedFailures:
     cells:
-        ref: "#4315, #4681"
-        reason: "a number of brackets holding a list is an error; an evaluation in a math is refused"
+        ref: "#4681"
+        reason: "an evaluation in a math is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<number>($l, 7)</number>"'
             - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 

@@ -470,11 +470,13 @@ impl<'a> Planning<'a> {
             .get(pi)
             .and_then(|def| component_type.prop_type(def.name))
             .is_some_and(PropType::is_number);
-        // `i` is the imaginary unit: `i^2` is a number, -1, which only the
-        // engine finds, as it does for `<math>i^2</math>`'s.
+        // A number only the engine finds: of math no operators compute
+        // (`i^2`, -1, with `i` the imaginary unit; `sum(3, 4)`), and of a
+        // list in brackets or a function's parentheses, its items there
+        // (`($l, 7)`, `max($l)`; LISTS-2.9, #4315).
         if let Source::Flow(Flow::Math(id)) = source
             && (shows_number || declared_number)
-            && self.ar.arena.is_complex(id)
+            && (!self.ar.arena.is_numeric(id) || self.reads_list_in_brackets(t, id))
         {
             let held = Port::table(component_type.prop_defs().len() + hidden.len());
             hidden.push(Source::sym_expr(id, crate::program::Post::None));
@@ -648,10 +650,14 @@ impl<'a> Planning<'a> {
                 self.ar.type_mix(node, &message)
             }
             // A repeat, a select of several or a group holding a repeat is
-            // several components, not the one value a `<number>` reads: a
-            // type mismatch, the blank (LISTS-1.7, #3015), as in a math.
+            // several components, and a list, whatever its count, several
+            // values, not the one a `<number>` reads: a type mismatch, the
+            // blank (LISTS-1.7, #3015, #4315), as in a math.
             ChildValue::Reference(p)
-                if shows_number && self.rd.names_several_whole(&self.ar, t, *p) =>
+                if shows_number
+                    && (self.rd.names_several_whole(&self.ar, t, *p)
+                        || self.rd.names_a_collect(&self.ar, t, *p)
+                        || self.rd.names_a_list_value(&self.ar, t, *p)) =>
             {
                 let node = self.ar.refs[p.index()].node;
                 let message = list_in_math(&self.rd.dast.macro_display(node));
@@ -692,6 +698,10 @@ impl<'a> Planning<'a> {
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
+                // A number's text is one value, where a list outside
+                // brackets is a type mismatch, as in a `<math>` (LISTS-1.7).
+                let one = self.ar.one_value_math || shows_number;
+                let was_one = std::mem::replace(&mut self.ar.one_value_math, one);
                 let r = if scientific {
                     self.rd
                         .scientific_math_text(&v.nodes)
@@ -700,6 +710,7 @@ impl<'a> Planning<'a> {
                     self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
                 };
                 self.ar.booleans_in_math = was;
+                self.ar.one_value_math = was_one;
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
@@ -710,6 +721,19 @@ impl<'a> Planning<'a> {
                     r => Source::math(r?),
                 }
             }
+        })
+    }
+
+    /// Whether expression `id`, of math text read from template `t`, reads
+    /// a list in brackets, where it is its items (LISTS-2.9).
+    fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+        let mut leaves = Vec::new();
+        self.ar.arena.cell_leaves(id, &mut leaves);
+        leaves.into_iter().any(|p| {
+            self.ar.list_brackets.contains_key(&p)
+                && (self.rd.names_a_list_value(&self.ar, t, p)
+                    || self.rd.names_iterations(&self.ar, t, p, false)
+                    || self.rd.names_a_collect(&self.ar, t, p))
         })
     }
 
