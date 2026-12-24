@@ -169,6 +169,24 @@ describe("a graph's axes", () => {
         expect(y.defaultTicks.visProp.majorheight).toBe(12);
         expect(y.defaultTicks.visProp.drawlabels).toBe(false);
     });
+    test("count their tick labels in a scale factor, as DoenetViewer's do", () => {
+        // `xTickScaleFactor="pi"`, as the view sends it: a math tree.
+        const board = drawGraph({
+            xTickScaleFactor: "pi",
+            yTickScaleFactor: null,
+        });
+        const [x, y] = axes(board) as any[];
+        expect(x.defaultTicks.visProp.scale).toBeCloseTo(Math.PI);
+        expect(x.defaultTicks.visProp.scalesymbol).toBe("π");
+        expect(y.defaultTicks.visProp.scale).toBe(1);
+        // Only a positive constant is a scale.
+        const display = (f: unknown) =>
+            axisAttributes("x", displayOf({ xTickScaleFactor: f })) as any;
+        expect(display(["*", 2, "pi"]).ticks.scale).toBeCloseTo(2 * Math.PI);
+        expect(display(["-", 3]).ticks.scale).toBeUndefined();
+        expect(display("x").ticks.scale).toBeUndefined();
+        expect(display(null).ticks.scale).toBeUndefined();
+    });
 });
 
 describe("a graph's grid", () => {
