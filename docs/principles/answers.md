@@ -4118,16 +4118,6 @@ doenetML: |
 expect: { diagnostics: &d [{ level: info, marks: '<mathInput name="mi" extend="$cc"/>' }] }
 steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "＿ 0" }, { name: s, shows: "1" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4457"
-        reason: "an input made from a conditionalContent is refused, so the answer has no response and earns credit"
-        fails:
-            - 'after the load: no info at "<mathInput name=\"mi\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
-            - "after step 1 (submit): p shows"
-            - 'after step 1 (submit): no info at "<mathInput name=\"mi\" extend=\"$cc\"/>"'
-            - 'after step 1 (submit): unexpected error doenet-e0065 at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
