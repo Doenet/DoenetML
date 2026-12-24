@@ -69,8 +69,6 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0083": "sends no attribute, source (principles/references.md)",
     "doenet-e0084": "sends no source (principles/references.md)",
     "doenet-e0091": "sends no source, what (principles/types.md)",
-    "doenet-e0092":
-        "sends no input, inputType, type, typeWritten (principles/answers.md)",
     "doenet-e0093":
         "sends no branch, container, hasName, kind, name, ordinal, reference (principles/choices.md)",
     "doenet-e0094":
@@ -99,14 +97,13 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-w0008":
         "sends no first, firstCount, firstNames, remove, second, secondCount (tags/vector.md)",
     "doenet-w0018": "sends no component (principles/lists.md)",
-    "doenet-w0078": "sends no type (principles/answers.md)",
     "doenet-w0104": "sends no hasSuggestion (principles/actions.md)",
     "doenet-w0107":
         "sends no children, componentType, rowOfTabular (principles/answers.md)",
     "doenet-w0182":
         "sends no component, property, reference, suggestion (principles/lists.md)",
     "doenet-w0197":
-        "sends no attribute, componentType, kind, suggestion (principles/answers.md)",
+        "sends no kind where an attribute's name is in another case: the warning is the shared parser's (packages/parser, attribute-name-case.ts), as the current core sends it, and the entry's default branch is the one meant (principles/names.md)",
     "doenet-w0204":
         "sends no isSectionNumber, operator, source (principles/properties.md)",
     "doenet-w0213": "sends no item, kind (principles/choices.md)",

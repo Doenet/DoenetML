@@ -193,9 +193,16 @@ impl Outlining<'_> {
                         let error = Error::ListTypeUnknown(written).at_attr("type");
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
                     }
-                    if let Some(t) = s.case_warning {
+                    if let Some((t, written)) = s.case_warning {
                         self.ar.warnings.push(Diagnostic {
                             attribute: Some("type".into()),
+                            args: crate::diagnostics::texts([
+                                ("kind", "value".to_string()),
+                                ("attribute", "type".to_string()),
+                                ("suggestion", t.clone()),
+                                ("value", written),
+                                ("componentType", "list".to_string()),
+                            ]),
                             ..Diagnostic::warning(
                                 "doenet-w0197",
                                 Some(node),

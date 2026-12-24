@@ -135,7 +135,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
         el: NodeId,
-    ) -> Vec<(&'static str, String)> {
+    ) -> Vec<(&'static str, String, Vec<(&'static str, String)>)> {
         let Some(a) = self.dast.attr_peek(el, "type") else {
             return Vec::new();
         };
@@ -147,7 +147,11 @@ impl SourceReader<'_> {
             return Vec::new();
         }
         let Some(written) = self.written_answer_type(el) else {
-            return vec![("doenet-w0078", format!("Invalid type for answer: {raw}"))];
+            return vec![(
+                "doenet-w0078",
+                format!("Invalid type for answer: {raw}"),
+                vec![("type", raw.clone())],
+            )];
         };
         let mut out = Vec::new();
         if trimmed != lower {
@@ -156,6 +160,13 @@ impl SourceReader<'_> {
                 format!(
                     "Names are case-sensitive: write `type=\"{lower}\"`, not `type=\"{trimmed}\"`, on an `<answer>`. It is applied for now, but will be an error in a later release."
                 ),
+                vec![
+                    ("kind", "value".to_string()),
+                    ("attribute", "type".to_string()),
+                    ("suggestion", lower.clone()),
+                    ("value", trimmed.to_string()),
+                    ("componentType", "answer".to_string()),
+                ],
             ));
         }
         let input = match self.answer_inputs_kind(t, e, el) {
@@ -185,6 +196,12 @@ impl SourceReader<'_> {
                     name(input),
                     name(written),
                 ),
+                vec![
+                    ("typeWritten", trimmed.to_string()),
+                    ("input", tag.to_string()),
+                    ("inputType", name(input).to_string()),
+                    ("type", name(written).to_string()),
+                ],
             ));
         }
         out
