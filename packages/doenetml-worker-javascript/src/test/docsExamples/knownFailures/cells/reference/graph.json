@@ -1,6 +1,0 @@
-{
-    "reference/graph.mdx#f804fe76fa": {
-        "ref": "#3002",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <image> in this core: nothing reads it, so the tag is made without it"
-    }
-}
