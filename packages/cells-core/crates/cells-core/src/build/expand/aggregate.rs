@@ -396,6 +396,7 @@ impl<'c> Builder<'c> {
             );
             self.copy_into(copy, c);
             self.collect_style(copy, c, comp, inst);
+            self.collect_flags(copy, c, comp, inst);
             self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
@@ -440,6 +441,40 @@ impl<'c> Builder<'c> {
         };
         let s = self.slot(copy, pi);
         self.set_source(s, BuiltSource::Alias(around));
+    }
+
+    /// The collect's flags on its copy `copy` of `of`, where `of` writes
+    /// none ([`Plans::collect_flags`], as the template graph asks): each is
+    /// set while its source's or the collect's is, and holds the copy.
+    fn collect_flags(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
+        let i = self.comp_instance[of.index()];
+        if i.is_none() {
+            return;
+        }
+        let source = self.instances[i.index()];
+        for flag in self.compiled.plans.collect_flags(
+            self.compiled.dast,
+            (source.template, source.elem),
+            (inst.template, inst.elem),
+        ) {
+            let s = self.slot(copy, flag.port);
+            let set = match flag.of {
+                None => BuiltSource::Const(1.0),
+                Some(at) => {
+                    let (Some(own), Some(around)) = (
+                        self.slot_or_const(of, flag.port),
+                        self.slot_or_const(collect, at),
+                    ) else {
+                        continue;
+                    };
+                    self.op_source(OpSpec::Max, &[own, around])
+                }
+            };
+            self.set_source(s, set);
+            if let Some(spares) = flag.spares {
+                self.entry_flags.push((copy, s, spares));
+            }
+        }
     }
 
     /// Give `copy`, a bare copy of collect `collect`, copies of what the
