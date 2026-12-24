@@ -324,6 +324,18 @@ pub(crate) fn plan_list_as(
         if !trailing {
             return Err(collection_not_last());
         }
+        // One left whole, its iterations no one value each (`$v+1` with no
+        // tag around it): as one number it would be no value at all.
+        if kind == EntryKind::Number
+            && entries
+                .iter()
+                .any(|entry| matches!(entry, ListEntry::Ref(p) if ctx.items_count(*p).is_some()))
+        {
+            return Err(crate::error::Error::Unsupported(
+                "a <repeat> or <collect> in a list of numbers whose items are not each one value: write each in a <number>"
+                    .into(),
+            ));
+        }
         (entries, counts)
     } else {
         // A repeat or a collect before other items, in a list of numbers:

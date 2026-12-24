@@ -9,6 +9,19 @@
 use super::Outlining;
 use crate::compile::*;
 
+/// The type a list of type `ty` written as a whole has: a list of texts or
+/// booleans holds what is written, a text (#4107), any other a math value.
+/// None for a type no list written whole has.
+fn whole_type(ty: ComponentType) -> Option<ComponentType> {
+    if ty == Role::TextValues.ty() || ty == Role::WrittenTexts.ty() {
+        Some(Role::WrittenTexts.ty())
+    } else if ty == Role::BooleanValues.ty() || ty == Role::WrittenBooleans.ty() {
+        Some(Role::WrittenBooleans.ty())
+    } else {
+        ty.over_value()
+    }
+}
+
 /// Outlining, a list over a math value: reads the name table and the type
 /// of what the one reference names, and writes the element's type and its
 /// body.
@@ -19,7 +32,7 @@ impl Outlining<'_> {
     /// reference among its children, and no attribute but `name` beside.
     /// Such an element is settled once names resolve.
     pub(super) fn may_be_over_value(&self, el: NodeId, component_type: ComponentType) -> bool {
-        if component_type.over_value().is_none() {
+        if whole_type(component_type).is_none() {
             return false;
         }
         let d = self.dast;
@@ -54,9 +67,19 @@ impl Outlining<'_> {
     pub(super) fn settle_over_values(&mut self) {
         let mut settled = self.settle_written_lists();
         settled.extend(self.settle_spatial_point_lists(&settled));
-        for (t, e) in std::mem::take(&mut self.over_values) {
-            if self.settle_over_value(t, e) {
-                settled.insert((t, e));
+        // One may extend another written after it, so until none settles.
+        let mut left = std::mem::take(&mut self.over_values);
+        loop {
+            let before = left.len();
+            left.retain(|&(t, e)| {
+                let made = self.settle_over_value(t, e);
+                if made {
+                    settled.insert((t, e));
+                }
+                !made
+            });
+            if left.is_empty() || left.len() == before {
+                break;
             }
         }
         if !settled.is_empty() {
@@ -542,16 +565,7 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[x.index()];
-            // A list of texts or booleans written whole holds what is
-            // written, a text (#4107).
-            let written_over = if el.component_type == Role::TextValues.ty() {
-                Some(Role::WrittenTexts.ty())
-            } else if el.component_type == Role::BooleanValues.ty() {
-                Some(Role::WrittenBooleans.ty())
-            } else {
-                None
-            };
-            let Some(over) = el.component_type.over_value().or(written_over) else {
+            let Some(over) = whole_type(el.component_type) else {
                 continue;
             };
             // Its own pieces alone: text, no reference, element or extend,
@@ -663,7 +677,7 @@ impl Outlining<'_> {
         for _ in 0..16 {
             let el = &self.outlined(t).elems[at.index()];
             if el.node == NodeId::NONE
-                || el.component_type.over_value().is_none()
+                || whole_type(el.component_type).is_none()
                 || !d.attrs(el.node).all(|a| {
                     let n = d.attr_name(a);
                     matches!(n, "name" | "type") || crate::dast::is_extend_attr(n)
@@ -702,11 +716,7 @@ impl Outlining<'_> {
             if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
                 break;
             }
-            if self.outlined(t).elems[src.index()]
-                .component_type
-                .over_value()
-                .is_none()
-            {
+            if whole_type(self.outlined(t).elems[src.index()].component_type).is_none() {
                 break;
             }
             at = src;
@@ -755,9 +765,12 @@ impl Outlining<'_> {
         }
         let el = &self.outlined(t).elems[e.index()];
         let (node, name_scope, ty) = (el.node, el.name_scope, el.component_type);
-        let Some(over) = ty.over_value() else {
+        let Some(over) = whole_type(ty) else {
             return false;
         };
+        // One of texts or booleans is over the text another holds, not over
+        // a math.
+        let of_text = ty.over_value().is_none();
         // Its one reference: its `extend`, else its child.
         let d = self.dast;
         let m = match d.attr_peek(node, "extend") {
@@ -777,7 +790,8 @@ impl Outlining<'_> {
         };
         // One entry of a point list (`$l.points[$n]`): a list of it, or
         // of none, by the index (ADR 0074).
-        if let Some(entry) = ty.over_entry()
+        if !of_text
+            && let Some(entry) = ty.over_entry()
             && d.attr_peek(node, "extend").is_some()
             && self.names_point_entry(p)
         {
@@ -797,11 +811,15 @@ impl Outlining<'_> {
             if plan.hops == 0
                 && plan.prop.is_none()
                 && plan.entries.is_empty()
-                && crate::components::values::over_value::is_over_value(
-                    self.outlined(t).elems[x.index()].component_type,
-                ))
+                && {
+                    let source = self.outlined(t).elems[x.index()].component_type;
+                    match of_text {
+                        true => source == over,
+                        false => crate::components::values::over_value::is_over_value(source),
+                    }
+                })
         };
-        if !extends_over_value && !self.names_math_value(t, p) {
+        if !extends_over_value && (of_text || !self.names_math_value(t, p)) {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);

@@ -164,6 +164,19 @@ impl SourceReader<'_> {
         self.one_component(&self.outlined(t).children, t)
     }
 
+    /// The reference that is all template `t` holds, blank text aside.
+    fn bare_reference(&self, t: TemplateId) -> Option<NodeId> {
+        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            c => !self.never_shown(t, c),
+        });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let child = self.outlined(t).ref_children[id.index()];
+        child.owner.is_none().then_some(child.node)
+    }
+
     /// The one type every branch is, each branch holding one component.
     pub(in crate::compile) fn branches_type(
         &self,
@@ -250,7 +263,7 @@ impl SourceReader<'_> {
         // The element the path is at, whose own props a named prop may be
         // (a collect's `count`), where `ty` is what is written in it.
         let mut own: Option<ComponentType> = None;
-        for step in &plan.steps {
+        for (k, step) in plan.steps.iter().enumerate() {
             own = None;
             match step {
                 Step::Nothing => return Typed::Missing,
@@ -268,6 +281,21 @@ impl SourceReader<'_> {
                     t = *template;
                     cur = None;
                     ty = self.template_type(t);
+                    // An iteration that is one bare reference (`$v`), named
+                    // whole: what that reference reads (CORE-REQUESTS row 3).
+                    if ty.is_none()
+                        && k + 1 == plan.steps.len()
+                        && plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && let Some(id) = self.bare_reference(t)
+                    {
+                        // Planned apart: the iteration's own plan reports it.
+                        let mut apart = Arenas::default();
+                        return match self.plan_ref_naming(&mut apart, t, ROOT_SCOPE, id) {
+                            Ok(q) => self.ref_type(&apart, t, q),
+                            Err(_) => Typed::Unknown,
+                        };
+                    }
                 }
                 Step::Item(Collection::Gathered, _) => {
                     let Some(Body::Collect { component_type }) =

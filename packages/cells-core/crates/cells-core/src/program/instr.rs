@@ -623,6 +623,12 @@ pub enum SymKind {
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,
+    /// The list of the expressions the items of the text of input 0 are
+    /// ([`SplitBy::ListEntry`](crate::program::text_ops::SplitBy)), each
+    /// read as [`SymKind::TextAsMath`] reads a text; the missing value for a
+    /// missing text: a list of texts written as a whole, read by a list
+    /// input. Its inverse writes the list asked, as text.
+    TextListAsMath,
     /// [`SymKind::TextAsMath`] of a text as one shows a math, its Unicode
     /// subscripts and superscripts read back (`x²/2` is `x^2/2`): a
     /// choice's text a choice input bound to a math compares, as the
@@ -1634,7 +1640,7 @@ impl SymKind {
             } => 0b10,
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1).
-            SymKind::TextAsMath => 1,
+            SymKind::TextAsMath | SymKind::TextListAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
@@ -1762,6 +1768,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
@@ -1854,6 +1861,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
@@ -2078,6 +2086,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::BooleanWord) => 1,
             OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
+            OpSpec::Sym(SymKind::TextListAsMath) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::EntryAsMath { .. }) => 4,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
@@ -2466,6 +2475,7 @@ mod arity {
             OpSpec::Sym(SymKind::BooleanWord),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
+            OpSpec::Sym(SymKind::TextListAsMath),
             OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::EntryAsMath {
                 split: true,
@@ -2778,6 +2788,7 @@ mod arity {
                     SymKind::SplitJoined => 129,
                     SymKind::DelimitedLatex => 130,
                     SymKind::ShownTextAsMath => 132,
+                    SymKind::TextListAsMath => 148,
                     SymKind::PiecewisePieces => 133,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
@@ -2796,7 +2807,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 176;
+    const N_TAGS: usize = 177;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

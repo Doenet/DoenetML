@@ -257,6 +257,16 @@ pub(super) fn entry_ports(
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
             }
+            // A text is the expression it writes (REFERENCES-2.2).
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Text) => {
+                let text = wiring.hidden(Source::reference(*q));
+                Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
+            }
+            // A boolean is no number (VALUES-1.4).
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Boolean) => {
+                let message = ctx.boolean_as_number(*q);
+                ctx.type_mix(Some(*q), &message)
+            }
             ListEntry::Ref(q) => Source::reference(*q),
             other => {
                 let id = ctx

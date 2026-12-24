@@ -286,3 +286,71 @@ fn an_entry_of_a_boolean_sequence_shows_as_a_boolean() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "false|false");
 }
+
+/// An iteration that is one bare reference is an entry of a typed list, of
+/// the kind the reference reads (CORE-REQUESTS row 3); one that is no single
+/// value is refused, not a missing number.
+#[test]
+fn a_typed_list_of_a_repeats_bare_values() {
+    for (list, shown) in [
+        (
+            r#"<list name="l" type="number"><repeat for="1 2 3" valueName="v">$v</repeat></list>"#,
+            "1, 2, 3",
+        ),
+        (
+            r#"<list name="l" type="number">5 <repeat for="1 2" indexName="i">$i</repeat> 6</list>"#,
+            "5, 1, 2, 6",
+        ),
+        (
+            r#"<list name="l" type="text"><repeat for="a b" type="text" valueName="v">$v</repeat></list>"#,
+            "a, b",
+        ),
+        (
+            r#"<repeat name="r" for="1 2" valueName="v">$v</repeat><list name="l" type="number">$r</list>"#,
+            "1, 2",
+        ),
+        (
+            r#"<sort name="l"><repeat for="3 1 2" valueName="v">$v</repeat></sort>"#,
+            "1, 2, 3",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load_unpruned(list).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("l").unwrap()),
+            shown,
+            "{list}"
+        );
+    }
+    let doc = load(r#"<list type="number"><repeat for="1 2" valueName="v">$v+1</repeat></list>"#)
+        .unwrap();
+    assert_eq!(doc.diagnostics()[0].code, "cells-unsupported");
+}
+
+/// A text among maths is the expression it writes, not the number its
+/// string is held by (REFERENCES-2.2): an entry of a tuple, and a list
+/// input's.
+#[test]
+fn a_text_lists_entries_read_as_maths() {
+    let texts = r#"<list name="m" type="text">x y</list><list name="w"><text>x</text><text>y</text></list>"#;
+    for (reader, shown) in [
+        (r#"<math name="r">($m[1], $m[2])</math>"#, "(x, y)"),
+        (r#"<mathInput name="r" list>$m</mathInput>"#, "x, y"),
+        (r#"<mathInput name="r" list>$w</mathInput>"#, "x, y"),
+        (
+            r#"<mathInput name="r" list>$m[1] $m[2]</mathInput>"#,
+            "x, y",
+        ),
+        (
+            r#"<list name="e" extend="$m"/><mathInput name="r" list>$e</mathInput>"#,
+            "x, y",
+        ),
+    ] {
+        let doc = load(&format!("{texts}{reader}")).unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("r").unwrap()),
+            shown,
+            "{reader}"
+        );
+    }
+}
