@@ -3223,6 +3223,59 @@ impl<'a> PlanCtx<'_, 'a> {
         crate::compile::tuple_dims(pieces.get(k as usize - 1)?)
     }
 
+    /// The text written for `entry` of a list of values: a piece of text; the
+    /// content of a `<number>`, a `<math>` or a `<text>`, text alone; or its
+    /// piece of a referenced list so written (`$l` of `<list>3 1</list>`).
+    /// None where the DoenetML doesn't write it so.
+    pub(crate) fn entry_written(&mut self, entry: &ListEntry) -> Option<String> {
+        let p = match entry {
+            ListEntry::Text(_, text) => return Some(text.trim().to_string()),
+            ListEntry::Math(_) => return None,
+            ListEntry::Ref(p) => *p,
+        };
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let k = match &plan.entries[..] {
+            [] => None,
+            [one] => Some(usize::try_from(one.index.constant_value()?).ok()?),
+            _ => return None,
+        };
+        let whole_list = |rp: &RefProp| matches!(rp.sel, PropSel::At(PropAt::List));
+        if plan.then.is_some()
+            || plan.prop.is_some_and(|rp| !whole_list(&rp))
+            || plan.prop.is_some() != k.is_some()
+        {
+            return None;
+        }
+        plan.prop = None;
+        plan.entries.clear();
+        let q = self.p.ar.push_ref(plan);
+        let node = self.ref_written_row(q)?.node;
+        let (text, _) = self.ref_written_content(q)?;
+        let d = self.p.rd.dast;
+        // What gives it another value than its text, or reads that otherwise.
+        let otherwise = [
+            "extend",
+            "copy",
+            "format",
+            "splitSymbols",
+            "functionSymbols",
+            "parseScientificNotation",
+            "maxNumber",
+        ];
+        if otherwise.iter().any(|a| d.attr_peek(node, a).is_some()) {
+            return None;
+        }
+        match (d.str(node), k) {
+            ("number" | "integer" | "math" | "text", None) => Some(text.trim().to_string()),
+            ("list" | "numberList" | "mathList" | "textList", Some(k)) => {
+                crate::components::values::list::split_pieces(&text)
+                    .into_iter()
+                    .nth(k.checked_sub(1)?)
+            }
+            _ => None,
+        }
+    }
+
     /// The tag written for the element reference `p` names by a path of
     /// names alone (a `<subsection>` of the section type): None for any
     /// other reference, or an element written nowhere.

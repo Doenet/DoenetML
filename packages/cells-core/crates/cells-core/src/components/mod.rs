@@ -2882,7 +2882,9 @@ mod tests {
         // `live_coords`: a point's or a vector's coordinates with a list among
         // them whose count follows a value; `names_a_listed_tuple`: a math of
         // such a tuple named by them (#4315).
-        const PLAN_CTX_METHODS: usize = 197;
+        // `entry_written`: what the DoenetML writes for a list's entry, read to
+        // warn of a search's items written out of order (#4352, #4179).
+        const PLAN_CTX_METHODS: usize = 198;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

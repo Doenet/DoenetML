@@ -165,13 +165,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <searchSorted target="4"><math>1</math><math>x</math><math>9</math></searchSorted> }
         - { level: warning, marks: <searchSorted target="4">$ml</searchSorted> }
-expectedFailures:
-    cells:
-        ref: "#4352"
-        reason: "no warning that an x between numbers, as components or in a list referenced, is out of order"
-        fails:
-            - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>x</math><math>9</math></searchSorted>"'
-            - 'after the load: no warning at "<searchSorted target=\"4\">$ml</searchSorted>"'
 ```
 
 ```yaml case
@@ -183,13 +176,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <searchSorted type="text" target="cherry">$tl</searchSorted> }
         - { level: warning, marks: <searchSorted target="80">$scores</searchSorted> }
-expectedFailures:
-    cells:
-        ref: "#4179"
-        reason: "items from a reference to a list written out of order give 0 with no warning"
-        fails:
-            - 'after the load: no warning at "<searchSorted type=\"text\" target=\"cherry\">$tl</searchSorted>"'
-            - 'after the load: no warning at "<searchSorted target=\"80\">$scores</searchSorted>"'
 ```
 
 ```yaml case
@@ -254,14 +240,6 @@ expect:
         - { level: warning, marks: <searchSorted target="2">$e</searchSorted> }
 expectedFailures:
     js:
-        ref: "#4181"
-        reason: "no items written is an info, i0049, not a warning"
-        fails:
-            - 'after the load: no warning at "<searchSorted target=\"2\"/>"'
-            - 'after the load: no warning at "<searchSorted target=\"2\">$e</searchSorted>"'
-            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"2\"/>"'
-            - 'after the load: unexpected info doenet-i0049 at "<searchSorted target=\"2\">$e</searchSorted>"'
-    cells:
         ref: "#4181"
         reason: "no items written is an info, i0049, not a warning"
         fails:

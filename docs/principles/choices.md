@@ -2622,9 +2622,9 @@ expectedFailures:
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
     cells:
         ref: "#3811, #4596"
-        reason: "a group made from an iteration, or from a name in branches, is refused (cells-uncopyable-type), and an index after it is cells-not-indexable"
+        reason: "in a case, a group made from an iteration holding a repeat fails the whole document (cells-banned)"
         fails:
-            - 'does not load: Error: ''$cc.x'' names a component with an error of its own, so this cannot be planned from it'
+            - "does not load: Error: not allowed: a copy of a repeat must name one repeat written in the source"
 ```
 
 ```yaml case
@@ -6639,15 +6639,6 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$s2[1]"'
             - 'after step 2 (load): unexpected error doenet-e0095 at "<math extend=\"$s2[1]\"/>"'
-    cells:
-        ref: "#3893, #4584"
-        reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: no error at "$s2[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s2[1]"'
-            - 'after the load: unexpected error cells-unsupported at "$s2[1]"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case

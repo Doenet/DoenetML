@@ -341,6 +341,9 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        // The options a container copy was just made of (`<group
+        // extend="$s"/>`), as those written.
+        self.wrap_indexed_refs();
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
