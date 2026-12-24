@@ -7080,28 +7080,30 @@ expectedFailures:
             - 'after step 8 (load): no error at "$g[5]"'
     cells:
         ref: "#4584, #4728"
-        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type), a setup in an option counts as a component (cells-unsupported), and one after a conditional is cells-not-indexable"
+        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type, or e0095 where the options hold lists or a setup), and one after a conditional is e0095"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
             - 'after the load: unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeatForSequence>'
-            - 'after step 1 (load): p shows'
-            - 'after step 2 (load): p shows'
-            - 'after step 3 (load): p shows'
+            - "after step 1 (load): p shows"
+            - "after step 2 (load): p shows"
+            - "after step 3 (load): p shows"
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <repeat>'
             - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
-            - 'after step 4 (load): p shows'
-            - 'after step 4 (load): no error at "$s[4]"'
             - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
-            - 'after step 6 (load): p shows'
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[1]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): p shows'
-            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): p shows'
-            - "after step 8 (load): unexpected error cells-not-indexable at \"$g[2]\": '$g' is"
-            - 'after step 9 (load): p shows'
+            - "after step 6 (load): p shows"
+            - "after step 7 (load): p shows"
+            - "after step 8 (load): p shows"
+            - "after step 9 (load): p shows"
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 2 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 6 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 7 (load): unexpected error doenet-e0095 at "$s[2]"'
+            - 'after step 8 (load): unexpected error doenet-e0095 at "$g[2]"'
+            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[1]"'
+            - 'after step 9 (load): unexpected error doenet-e0095 at "$s[2]"'
 ```
 
 ---
