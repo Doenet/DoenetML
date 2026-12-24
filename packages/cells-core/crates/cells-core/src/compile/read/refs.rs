@@ -3850,7 +3850,10 @@ impl<'a> SourceReader<'a> {
                         // reference (DIAGNOSTICS-2.7, #3075). Written as
                         // content, it is boxed; in a tag's attribute, the
                         // tag is still made, reading the blank.
-                        if let Some(n) = def.num_to_select
+                        // A select of one pick stands for what it shows, so
+                        // an index into it reads into the pick (LISTS-2.4):
+                        // no count of picks bounds it.
+                        if let Some(n) = def.num_to_select.filter(|&n| n >= 2)
                             && def.follows.is_none()
                             && let Some(k) = ip.constant_value()
                             && k > i64::from(n)
@@ -3860,10 +3863,7 @@ impl<'a> SourceReader<'a> {
                                 display: label.to_string(),
                                 entry: k,
                                 referent: format!("${label}"),
-                                has: match n {
-                                    1 => "makes 1 pick".into(),
-                                    n => format!("makes {n} picks"),
-                                },
+                                has: format!("makes {n} picks"),
                             };
                             if !self.settled.attr_owner.contains_key(&m) {
                                 return Err(error);

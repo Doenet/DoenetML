@@ -652,6 +652,7 @@ impl Compiler {
             styles: Arc::default(),
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
+            style_overrides: std::mem::take(&mut planned.style_overrides),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
