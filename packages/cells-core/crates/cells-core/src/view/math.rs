@@ -586,7 +586,7 @@ const BOOLEAN_OPERATORS: [&str; 12] = [
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::super::graph::math_number;
 
     #[test]
     fn a_tuple_entry_has_six_significant_digits() {
