@@ -91,7 +91,7 @@ spec! {
         doenet r#"<math name="m">x+1</math><text name="t">$m</text>
                   <mathInput name="mi" prefill="y^2"><label>m</label></mathInput>
                   <text name="u">$mi</text>"#;
-        expect { "t.value" = "x + 1", "u.value" = "y^2" }
+        expect { "t.value" = "x + 1", "u.value" = "y²" }
         request { "mi.expr" = "2z" }
         expect { "u.value" = "2 z" }
     }

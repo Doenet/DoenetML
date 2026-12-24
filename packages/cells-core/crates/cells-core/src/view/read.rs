@@ -322,7 +322,14 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     // read where the copy is) says for itself: its source's, read with
     // the source's attributes, is not its (CORE-REQUESTS row 166).
     let own = r.prop_cell(c, "hide").map(|cell| (cell, r.cell(cell)));
-    if own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const))
+    // A capped list's row (ADR 0129) is hidden past its own live length,
+    // whatever its source's is: a module copy's list attribute (ADR 0117,
+    // amended) holds its own count of entries, not its original's.
+    let capped_row = doc
+        .parent(c)
+        .is_some_and(|p| doc.component_type(p).live_len().is_some());
+    if !capped_row
+        && own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const))
         && let Some(source) = copied_row(doc, c)
     {
         return hidden_by_hide(r, source);

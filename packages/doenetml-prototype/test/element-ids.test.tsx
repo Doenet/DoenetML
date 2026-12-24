@@ -17,6 +17,7 @@ import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import {
     Element,
+    loadAllLazyRenderers,
     loadGraphRenderers,
     loadPrefigureRenderers,
 } from "../src/renderers";
@@ -83,6 +84,7 @@ beforeAll(async () => {
     // by, load when one is first drawn; this test draws at once, so it
     // loads them first.
     await loadGraphRenderers();
+    await loadAllLazyRenderers();
     await loadPrefigureRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),

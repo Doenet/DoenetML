@@ -2009,6 +2009,19 @@ impl ComponentType {
         def.flags.owned && def.owner.is_some_and(|o| !o.def().children.built())
     }
 
+    /// Whether an element of the type, only its owner's, is also built
+    /// where it is written with a name, never drawn, for references to
+    /// read its props (an attraction's `threshold`, CORE-REQUESTS row 198;
+    /// ADR 0080, amended): its owner still reads it as written.
+    pub fn named_in_owner(self) -> bool {
+        matches!(
+            self,
+            ComponentType::AttractTo
+                | ComponentType::AttractToGrid
+                | ComponentType::AttractToConstraint
+        )
+    }
+
     /// Why an element of an owned type standing free is refused: what owns
     /// it (`an <award> outside an <answer>`), or that only its owner makes
     /// it.
@@ -2672,7 +2685,16 @@ mod tests {
         // (CORE-REQUESTS row 187).
         // `blank_valueless_leaf`: a reference that is a math to a component
         // with no value a math reads is a warning and the blank (#4513).
-        const PLAN_CTX_METHODS: usize = 177;
+        // `parent_in_graph`: whether a constraint named in its point
+        // (`named_in_owner`) has its point in a graph (CORE-REQUESTS row
+        // 198).
+        // `is_module_attr`: a module's list attribute is a capped list
+        // (ADR 0117, amended).
+        // `through_one_list`: a list input bound to a list whose only content
+        // is one list writes that list (#4106).
+        // `copied_list_pieces`: a copy of a list of its own pieces has a list
+        // of its own, of those pieces (#4106).
+        const PLAN_CTX_METHODS: usize = 181;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
