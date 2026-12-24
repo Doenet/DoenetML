@@ -1312,6 +1312,20 @@ pub(crate) const DERIVED: &[Derived] = &[
         "functionSymbols",
         "f, g",
     ),
+    // A math input's function names, as written (the current core's
+    // lists, nothing where none is written).
+    echo_words(&[ComponentType::MathInput], "additionalFunctionNames", ""),
+    echo_words(&[ComponentType::MathInput], "removedFunctionNames", ""),
+    echo_words(&[ComponentType::MathInput], "resetFunctionNames", ""),
+    // A derivative's one derivative, by its function's first variable
+    // (`derivVariables` written is refused).
+    echo(&[ComponentType::Derivative], "numDerivatives", "1"),
+    shape_row(
+        &[ComponentType::Derivative],
+        "derivVariables",
+        SymKind::EntriesList,
+        &["variable"],
+    ),
     // How a function's formula is simplified and whether expanded (as
     // `curve::post_code` reads them): `full` unless written otherwise.
     echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),

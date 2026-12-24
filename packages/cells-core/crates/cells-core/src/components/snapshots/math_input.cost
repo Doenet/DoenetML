@@ -1,3 +1,4 @@
+its function names read back: cells 42 · essential 14 · constant 20 · instrs 8 · components 6
 list is its entries as a list: cells 43 · essential 14 · constant 14 · instrs 15 · components 8
 numRows and numColumns read its value as a matrix: cells 24 · essential 7 · constant 11 · instrs 6 · components 4
 a prefill is read with the input's options: cells 45 · essential 21 · constant 12 · instrs 12 · components 4
