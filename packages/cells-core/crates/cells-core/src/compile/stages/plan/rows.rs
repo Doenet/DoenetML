@@ -64,6 +64,12 @@ impl<'a> Rows<'a> {
         self.whole.settled().records.contains_key(&sub)
     }
 
+    /// Whether `e` is a sort or a shuffle a list names whole whose
+    /// operands are all points, as outlining settled it.
+    pub(super) fn orders_only_points(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.settled().point_orders.contains(&(t, e))
+    }
+
     /// The items of the repeat whose body is `sub` when they are several
     /// references' records (CHOICES-1.5), as outlining settled them.
     pub(super) fn record_set(&self, sub: TemplateId) -> Option<&'a RecordSet> {

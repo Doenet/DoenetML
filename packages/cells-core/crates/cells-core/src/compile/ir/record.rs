@@ -1092,7 +1092,7 @@ impl Reader<'_> {
     /// `component_type`, reads its content as, one math value (LISTS-1.7):
     /// `doenet-e0098`, saying what to write instead
     /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
-    /// keeps its commas. An attribute's is [`Self::attr_commas`].
+    /// keeps its commas. An attribute's is `Reader::attr_commas`.
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
         let d = self.dast;
         if let Some(fix) = component_type.content_one_value()
@@ -1828,6 +1828,10 @@ impl Reader<'_> {
                         Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
                             v = self.plan_coord(ar, t, id, &toks()?);
                         }
+                        // Its text, references and all, is kept already.
+                        Source::Flow(Flow::Math(id)) => {
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
                         // A math named: the math where it gives no number,
                         // as in the content (`($m, 2)`).
                         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
@@ -2071,7 +2075,11 @@ impl Reader<'_> {
                     attr: decl.name.into(),
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
-                AttrValue::Ref(self.plan_ref(ar, t, scope, m)?)
+                let p = self.plan_ref(ar, t, scope, m)?;
+                if decl.name == "bindValueTo" {
+                    self.name_chosen(ar, t, p);
+                }
+                AttrValue::Ref(p)
             }
             // A component, not a prop of one; the compile records it on the
             // plan as well (`Planning::plan_links`).

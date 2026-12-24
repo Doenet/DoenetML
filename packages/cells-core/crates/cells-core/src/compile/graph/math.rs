@@ -316,6 +316,28 @@ impl<'c> Stamp<'c> {
         Def::op(GraphOp::Template(template), leaves)
     }
 
+    /// The value of coordinate `id`, math with references, read as math, as
+    /// a build makes it.
+    pub(super) fn coord_math(&mut self, id: ExprId, t: TemplateId) -> GraphNode {
+        let math = self.sym_source(id, Post::None, t);
+        let math = self.value(t, math);
+        self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![math])
+    }
+
+    /// Whether coordinate `id`, math with references, reads a value that is
+    /// math, or a text, as a build asks it.
+    pub(super) fn is_math_coord(&mut self, id: ExprId, t: TemplateId) -> bool {
+        if !self.c.plans.coord_maths.contains(&id) {
+            return false;
+        }
+        let mut plans = Vec::new();
+        self.c.plans.arena.cell_leaves(id, &mut plans);
+        plans.into_iter().any(|p| {
+            let (n, _) = self.one_ref(p, t);
+            self.value_type(n) == PortType::Text || self.math_target(n).is_some()
+        })
+    }
+
     /// The leaf nodes of reference leaves `plans`, in order, appended to
     /// `leaves` with whether each is a math leaf: one per occurrence, or,
     /// where a reference names a value of several cells (ADR 0089), one

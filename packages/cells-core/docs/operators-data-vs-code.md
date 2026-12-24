@@ -318,7 +318,10 @@ optimization level; only their compile time does.
 
 The release profile (`Cargo.toml`) builds at opt-level 3 with fat LTO.
 `wasm-pack` adds `wasm-opt -O`, and V8 then compiles the wasm again,
-first with Liftoff and then with TurboFan.
+first with Liftoff and then with TurboFan. (The measurements here were
+taken at opt-level 3. The shipped wasm has since been built with
+`[profile.wasm-release]`, the release profile at opt-level `s`, while
+native builds stay at 3: #4042, comment 8039602214.)
 
 ### Real documents' operator mix
 

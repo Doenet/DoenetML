@@ -230,6 +230,9 @@ impl<'a> Remap<'a> {
                 if let Some(text) = text.or_else(|| ar.sym_text.get(&id).cloned()) {
                     ar.sym_text.insert(new, text);
                 }
+                if ar.coord_maths.contains(&id) {
+                    ar.coord_maths.insert(new);
+                }
                 new
             }
         };
@@ -336,7 +339,10 @@ impl<'a> Remap<'a> {
         for s in &mut plan.props {
             self.source(ar, s);
         }
-        for p in [&mut plan.from, &mut plan.extend].into_iter().flatten() {
+        for p in [&mut plan.from, &mut plan.extend, &mut plan.settings_entry]
+            .into_iter()
+            .flatten()
+        {
             *p = self.reference(ar, *p);
         }
         for (_, p) in &mut plan.links {
@@ -349,6 +355,7 @@ impl<'a> Remap<'a> {
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
                 EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
+                EntryOf::Operand(p) => Some((k, EntryOf::Operand(self.reference(ar, p)))),
             })
             .collect();
         for by in &mut plan.hold.0 {

@@ -754,6 +754,8 @@ impl ComponentType {
             AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
+                // Its text in a blank cell: text, not an input's math.
+                ("prefill", Is(Text)),
                 ("math", Is(Math)),
                 ("number", Is(Number)),
                 ("inHeader", Is(Boolean)),

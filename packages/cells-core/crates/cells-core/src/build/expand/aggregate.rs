@@ -348,6 +348,14 @@ impl<'c> Builder<'c> {
             .collect()
     }
 
+    /// The components among `c`'s children but the setups, which are no
+    /// components of a wrapper (LISTS-2.4), as the template graph has it.
+    pub(in crate::build) fn shown_child_comps(&self, c: CompIdx) -> Vec<CompIdx> {
+        let mut all = self.child_comps(c);
+        all.retain(|&k| !self.components.component_type[k.index()].is_aside());
+        all
+    }
+
     /// Expand a collect: its children are copies of what it
     /// gathers, and its count is how many.
     pub(in crate::build) fn expand_collect(&mut self, comp: CompIdx) -> Result<()> {

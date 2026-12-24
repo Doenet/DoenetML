@@ -37,7 +37,7 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
-        let chain = self.settings_chain(c);
+        let chain = self.settings_chain(c, &mut reads);
         // A `<round>`'s 14 digits, its own or its value's source's in a
         // list (LISTS-1.5, #4658), where no setting says otherwise.
         if chain
@@ -115,7 +115,8 @@ impl Document {
     /// or a row made for a reference or element in a list, the component
     /// it shows and its referents, as the current core's prop copies
     /// shadow their owner's settings (ADR 0107).
-    fn settings_chain(&self, c: CompIdx) -> Vec<CompIdx> {
+    /// `reads` takes the cells that say which operand a sort's entry is.
+    fn settings_chain(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Vec<CompIdx> {
         let mut chain = Vec::new();
         let from_each = |start: Option<CompIdx>, chain: &mut Vec<CompIdx>| {
             let mut k = start;
@@ -138,6 +139,16 @@ impl Document {
                     rows.push(row);
                 }
                 chain.extend_from_slice(&rows);
+                // The operand a sort's entry is: what is written on it
+                // before the sort's own where it is written in the sort.
+                let operand = rows
+                    .iter()
+                    .find_map(|&row| Some((self.parent(row)?, self.operand_of(row, reads)?)));
+                if let Some((sort, of)) = operand
+                    && self.parent(of) == Some(sort)
+                {
+                    chain.push(of);
+                }
                 from_each(Some(list), &mut chain);
                 for &row in &rows {
                     from_each(self.components.referent(row), &mut chain);
@@ -149,26 +160,35 @@ impl Document {
                     .find_map(|&row| self.entry_source(row))
                     .filter(|source| !chain.contains(source))
                 {
-                    chain.extend(self.settings_chain(source));
+                    chain.extend(self.settings_chain(source, reads));
+                }
+                if let Some((_, of)) = operand {
+                    chain.extend(self.settings_chain(of, reads));
                 }
             }
             None => from_each(Some(c), &mut chain),
         }
-        // One entry of a list (`$l[2]`): what the entry shows by.
+        // One entry of a list (`$l[2]`, `$l[$i]`): what the entry shows by.
         let entry = chain.iter().find_map(|at| {
             let shown = &self.components;
             shown
                 .entry_of
                 .get(at)
                 .or_else(|| shown.row_of_entry.get(at))
+                .map(|&(of, j)| (of, j as usize))
+                .or_else(|| {
+                    let &(of, base, cell) = shown.entry_by_cell.get(at)?;
+                    reads.push(cell);
+                    let k = self.cells[cell.index()] + base as f64;
+                    (k >= 1.0 && k.fract() == 0.0).then(|| (of, k as usize - 1))
+                })
         });
-        if let Some(&(of, j)) = entry
-            && self.component_type(of).live_len().is_none()
-            && let Some(source) = self.component_children(of).nth(j as usize)
+        if let Some((of, j)) = entry
+            && let Some(source) = self.component_children(of).nth(j)
             && self.entry_list(source) == Some(of)
             && !chain.contains(&source)
         {
-            chain.extend(self.settings_chain(source));
+            chain.extend(self.settings_chain(source, reads));
         }
         // A copy of a prop, after its own and its referents', its owner's
         // (ADR 0107).
@@ -179,7 +199,7 @@ impl Document {
         // or a copy of a prop (`$ev.number` of an item of a repeat over a
         // list, whose settings are the entry's).
         if let Some(owner) = owner.filter(|o| !chain.contains(o)) {
-            chain.extend(self.settings_chain(owner));
+            chain.extend(self.settings_chain(owner, reads));
         }
         chain
     }
@@ -211,7 +231,20 @@ impl Document {
     /// named or written in the list whole gives it (`$r` of a repeat).
     fn entry_source(&self, c: CompIdx) -> Option<CompIdx> {
         if let Some(&(of, j)) = self.components.hidden_with.get(&c) {
-            return self.entry_component(of, &mut { j });
+            // One row that stands for all of several components (a repeat
+            // before another piece): by their settings where all agree.
+            let whole = self.component_type(of).lists_items()
+                && self.components.settings_from.get(&c) == Some(&of)
+                && {
+                    let mut each = self
+                        .component_children(of)
+                        .map(|k| self.display_settings(k).0);
+                    let first = each.next();
+                    each.any(|d| Some(d) != first)
+                };
+            return (!whole)
+                .then(|| self.entry_component(of, &mut { j }))
+                .flatten();
         }
         let list = self.parent(c)?;
         let pieces = self.components.pieces.get(&list)?;
@@ -228,6 +261,27 @@ impl Document {
             }
         }
         None
+    }
+
+    /// The operand row `c` of a list that orders them itself (a `<sort>`)
+    /// shows now, by the list's order.
+    fn operand_of(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Option<CompIdx> {
+        let list = self.parent(c)?;
+        let operands = self.components.operands.get(&list)?;
+        let k = self.component_children(list).position(|x| x == c)?;
+        let order = *self.prop_cells(list, "componentOrder")?.get(k)?;
+        reads.push(order);
+        let at = self.cells[order.index()];
+        if at.is_nan() || at < 1.0 {
+            return None;
+        }
+        match (*operands.get(at as usize - 1)?)? {
+            (of, None) => Some(of),
+            (of, Some(j)) => self
+                .component_children(of)
+                .nth(j as usize)
+                .filter(|&row| self.entry_list(row) == Some(of)),
+        }
     }
 
     /// The component that is entry `j` (0-based) of `c` read whole into a

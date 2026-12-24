@@ -1007,6 +1007,47 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` with its entries as a matrix ([`Engine::as_matrix`]) those of
+    /// `d`, its shape kept; none for a `d` of another size.
+    pub fn with_matrix(&mut self, h: Handle, d: Handle) -> Option<Handle> {
+        if self.matrix_size(h) != self.matrix_size(d) {
+            return None;
+        }
+        let d = self.as_matrix(d);
+        let Expr::Matrix(m) = &self.exprs[d.index()] else {
+            return None;
+        };
+        let e = match &self.exprs[h.index()] {
+            Expr::Matrix(_) => return Some(d),
+            e => with_vector_entries(e, m.entries().to_vec())?,
+        };
+        Some(self.push(e))
+    }
+
+    /// `h` with its rows, or with `cols` its columns
+    /// ([`Engine::matrix_lines`]), those listed in `d`, each a matrix of
+    /// one row or column or a vector of as many entries; its shape kept,
+    /// none for another size.
+    pub fn with_matrix_lines(&mut self, h: Handle, d: Handle, cols: bool) -> Option<Handle> {
+        let (r, c) = self.matrix_size(h);
+        let (n, len) = if cols { (c, r) } else { (r, c) };
+        let lines = Self::list_items(&self.exprs[d.index()])?;
+        let lines: Vec<Vec<Expr>> = lines.iter().map(vector_entries).collect();
+        if lines.len() != n as usize || lines.iter().any(|l| l.len() != len as usize) {
+            return None;
+        }
+        let at = |i: u32, j: u32| {
+            let (line, k) = if cols { (j, i) } else { (i, j) };
+            lines.get(line as usize)?.get(k as usize).cloned()
+        };
+        let entries: Option<Vec<Expr>> = (0..r)
+            .flat_map(|i| (0..c).map(move |j| (i, j)))
+            .map(|(i, j)| at(i, j))
+            .collect();
+        let m = self.push(Expr::Matrix(me::Mat::new(r, c, entries?)?));
+        self.with_matrix(h, m)
+    }
+
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
     /// each a matrix of one row; with `cols`, of its columns, each a matrix
     /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
@@ -1500,6 +1541,21 @@ impl Engine {
         Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
     }
 
+    /// Whether the value `h` holds has entries an author's index names
+    /// (NAMES-1.3): a list's, tuple's, vector's or array's, or a matrix's
+    /// rows. A scalar's and the blank's do not.
+    pub fn has_entries(&self, h: Handle) -> bool {
+        let e = &self.exprs[h.index()];
+        rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether `h` holds a scalar that is not the blank: a value an
+    /// author's index names nothing of, so none is written through it. The
+    /// blank takes what is typed as its first entry.
+    pub fn is_scalar_value(&self, h: Handle) -> bool {
+        !self.has_entries(h) && !matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
     /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
     fn entry_at(k: f64, n: usize) -> Option<usize> {
@@ -1684,8 +1740,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
-        // A statistic passes over an item with no finite value.
-        if let Reduction::Statistic(_) = op {
+        // A statistic passes over an item with no finite value, and a
+        // position is one of any item.
+        if matches!(
+            op,
+            Reduction::Statistic(_)
+                | Reduction::ArgMin
+                | Reduction::ArgMax
+                | Reduction::IndexOf
+                | Reduction::SearchSorted { .. }
+        ) {
             let vs = self.values_of(&xs);
             let v = op.eval(&vs);
             return if v.is_nan() {

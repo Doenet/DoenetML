@@ -394,12 +394,12 @@ impl Func {
         )
     }
 
-    /// Whether `n` arguments are allowed: `min` and `max` take two or more.
+    /// Whether `n` arguments are allowed: `min` and `max` take any but none.
     /// (`log(x, b)` and `round(x, n)` are the engine's, kept as written,
     /// as the current core keeps them: `Lowering::expr`.)
     pub(crate) fn takes(self, n: usize) -> bool {
         match self {
-            Func::Min | Func::Max => n >= 2,
+            Func::Min | Func::Max => n >= 1,
             Func::Clamp => n == 3,
             Func::Mod | Func::Atan2 | Func::NPr | Func::NCr | Func::NthRoot => n == 2,
             _ => n == 1,

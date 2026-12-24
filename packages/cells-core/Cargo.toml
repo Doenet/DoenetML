@@ -19,3 +19,18 @@ debug = 1
 # (crates/cells-wasm/Cargo.toml).
 lto = "fat"
 codegen-units = 1
+
+# The shipped wasm (`pkg/`, scripts/build-wasm.mjs) is built for size: at
+# "s" it is 14% smaller at brotli (2.44 MB to 2.10 MB) and loads 10-31%
+# faster on the sir, homework and venn documents, with the compute-heavy sir
+# drag about unchanged (33.7 ms to 34.1 ms median, slower in 3 of 8
+# interleaved pairs). "z" saves 27% but makes that drag about 5 ms slower
+# (Doenet/DoenetML#4042, comments 8023569157 and 8039602214).
+#
+# Only the wasm: natively "s" loads 1.25-1.5x slower, so the native release
+# build, which the performance gate (scripts/perf-gate.sh) and the
+# benchmarks measure, stays at opt-level 3. The gate's times and counts are
+# therefore of opt-level 3, while the wasm a page loads is "s".
+[profile.wasm-release]
+inherits = "release"
+opt-level = "s"

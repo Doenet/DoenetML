@@ -72,10 +72,11 @@ struct Outlining<'a> {
     /// While set, a choice outlined registers no branch names: a rebuilt
     /// one's are its referent's, already registered (#3767).
     no_branch_names: bool,
-    /// While set, the element a choice is rebuilt for (an extend or a
-    /// copy of a reactive choice, #3767): its own written condition and
-    /// children join its referent's.
-    choice_own: Option<NodeId>,
+    /// What the copies the choice outlined next is made through write on
+    /// it; None for one outlined as written.
+    choice_made: Option<choice::ChoiceMade>,
+    /// That of each choice made so, for one made from it.
+    choices_made: HashMap<(TemplateId, ElemId), choice::ChoiceMade>,
     /// The choice an extend being rebuilt names, where its path names
     /// none by itself (a case copy's, ADR 0143 decision 3).
     choice_extend_target: Option<(TemplateId, ElemId)>,
@@ -250,7 +251,8 @@ impl<'a> Outlining<'a> {
             repeat_copies: Vec::new(),
             choice_extends: Vec::new(),
             no_branch_names: false,
-            choice_own: None,
+            choice_made: None,
+            choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
             shown_names: HashSet::default(),
@@ -369,6 +371,7 @@ impl<'a> Outlining<'a> {
         self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
+        crate::trace::span("drawn refs").run(|| self.make_drawn_refs());
         crate::trace::span("over iterations").run(|| self.settle_over_iterations());
         crate::trace::span("answer children").run(|| self.add_answer_children());
         self.settled.answers_outlined = true;
@@ -1689,7 +1692,7 @@ impl<'a> Outlining<'a> {
     /// The children `nodes` of an element, outlined. With `keep_blank`
     /// (an element whose type keeps them, [`blank_text`]), whitespace-only
     /// text stays as written, as the current core keeps it (ADR 0096).
-    fn add_children(
+    pub(super) fn add_children(
         &mut self,
         t: TemplateId,
         owner: Option<ElemId>,

@@ -149,6 +149,18 @@ impl<'c> Stamp<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // A choice input that selects several is the list of the values
+        // chosen (#3691), as the build places it.
+        let bare_list = match &at {
+            At::Comp(c @ Comp::Elem(rt, re)) if prop.is_none() && !entries => {
+                let ty = self.component_type(*c);
+                let plan = self.c.plans.templates[rt.index()].plan(*re);
+                crate::components::bare_sequence(ty, |pi| plan.props.get(pi).cloned())
+                    .map(|sel| RefProp::of(ty, sel))
+            }
+            _ => None,
+        };
+        let prop = prop.or(bare_list);
         // An entry shows hidden by its own hide.
         if let (true, At::Comp(list), Some(rp)) = (entries, &at, &prop)
             && rp.sel == PropSel::At(PropAt::List)
@@ -224,6 +236,14 @@ impl<'c> Stamp<'c> {
                         }
                     }
                     None => counted,
+                };
+                // Read bare, none chosen shows as one blank.
+                let live = match live {
+                    Some(n) if bare_list.is_some() => {
+                        let one = self.constant(1.0);
+                        Some(self.op(t, OpSpec::Max, vec![n, one]))
+                    }
+                    live => live,
                 };
                 let held = targets
                     .first()
@@ -358,6 +378,8 @@ impl<'c> Stamp<'c> {
                         .map(|digits| self.slot(*c, digits)),
                     _ => None,
                 };
+                // Or an entry of a list that decides its entries are
+                // booleans (a sort's), as the build has it.
                 let boolean = match &at {
                     At::Comp(Comp::Elem(rt_t, re)) => {
                         prop.of.prop_by_element(prop.sel)
@@ -365,7 +387,10 @@ impl<'c> Stamp<'c> {
                                 == Some(Role::BooleanValue.ty())
                     }
                     _ => false,
-                };
+                } || matches!(&at, At::Comp(c)
+                    if prop.sel == PropSel::At(PropAt::List)
+                        && !self.c.plans.refs[p.index()].entries.is_empty()
+                        && self.shape(*c).own == Some(crate::components::EntryKind::Boolean));
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
                 // where it holds one, as the build places it.

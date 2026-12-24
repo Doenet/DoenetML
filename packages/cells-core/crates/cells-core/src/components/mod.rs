@@ -1232,9 +1232,14 @@ impl ComponentType {
     }
 
     /// The table position of the live length of the value `sel` names
-    /// read whole: a point's count of coordinates, else a capped list's.
+    /// read whole: a point's count of coordinates, a named sequence's own,
+    /// else a capped list's.
     pub(crate) fn live_value(self, sel: Option<PropSel>) -> Option<usize> {
-        sel.and_then(|sel| self.parts_count(sel))
+        let sequence = |sel| match ListShape::new(self, None).live_of(sel)? {
+            Live::Prop(live) => Some(live),
+            Live::Counted { .. } => None,
+        };
+        sel.and_then(|sel| self.parts_count(sel).or_else(|| sequence(sel)))
             .or_else(|| self.live_len())
     }
 
@@ -2276,7 +2281,8 @@ impl ComponentType {
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
 /// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
-/// a text, a list or a keyword written empty is a value of its own. One
+/// a text, a list or a keyword written empty is a value of its own, but a
+/// style's setting on what it styles. One
 /// holding only `spaces` is written empty, a boolean's too
 /// (ATTRIBUTES-1.1, #4588).
 pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
@@ -2284,6 +2290,14 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    // A style's number and its settings, on what they style: a style's own
+    // definition reads its own (#4229, #4199).
+    if !tag.to_ascii_lowercase().starts_with("style")
+        && (attr.eq_ignore_ascii_case("styleNumber")
+            || (ty.draws_in_style_colors() && crate::style::is_setting(attr)))
+    {
+        return true;
+    }
     let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
     if spaces
         && (attr.eq_ignore_ascii_case("isResponse")
@@ -2323,6 +2337,22 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
         }
         _ => false,
     }
+}
+
+/// The named sequence a bare reference to a component of type `ty` reads
+/// whole, `prop` its planned props: the values chosen of a choice input
+/// that selects several (choiceInput.select-multiple, #3691). None for any
+/// other, whose bare reference is one value.
+pub(crate) fn bare_sequence(
+    ty: ComponentType,
+    prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
+) -> Option<PropSel> {
+    use crate::compile::api::{Leaf, Source};
+    if !is_choice_input(ty) {
+        return None;
+    }
+    matches!(prop(ty.prop_index("selectMultiple")?)?, Source::Leaf(Leaf::Const(v)) if v == 1.0)
+        .then(|| ty.resolve_prop("selectedValues"))?
 }
 
 /// Of a copy of a choice input that aliases its referent's ports (a bare
@@ -2888,12 +2918,18 @@ mod tests {
         // such a tuple named by them (#4315).
         // `entry_written`: what the DoenetML writes for a list's entry, read to
         // warn of a search's items written out of order (#4352, #4179).
+        // `names_capped`: which capped list a reference names whole, a named
+        // sequence of a live length (`$ci.selectedValues`) among them (#3691).
         // `own_prop_named`: which of its element's own props a reference
         // names, so a vector's displacement from its own end is no cycle
         // (#4387).
         // `list_as_one_value`: a `<boolean>` of a list is false, with a
         // warning (LISTS-2.8, #4458).
-        const PLAN_CTX_METHODS: usize = 202;
+        // `names_three`: a segment placed by a midpoint of three coordinates is
+        // in space (#2989).
+        // `operand_rows`: a sort's operands, whose settings its rows show by
+        // (#3857).
+        const PLAN_CTX_METHODS: usize = 205;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

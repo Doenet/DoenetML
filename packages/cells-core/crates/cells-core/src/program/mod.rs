@@ -649,7 +649,7 @@ impl Program {
             Op::RSub(a, b) => Some(('-', b, Some(a))),
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
             Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
-            Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
+            Op::Copy(a) | Op::Shown(a) | Op::NumberOrMath(a, _) => Some(('=', a, None)),
             _ => None,
         };
         let out = ins.out;
@@ -994,6 +994,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::Entry => {
             out[0] = handle(v(0))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::EntryInside => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.has_entries(h))
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
@@ -1430,6 +1436,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsMath
         | SymKind::BooleanWord
         | SymKind::ShownTextAsMath
+        | SymKind::EntryAsMath { .. }
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
@@ -2119,6 +2126,40 @@ fn run_text(
                 engine
                     .math_of_text(&crate::sym::display::unicode_to_super_subscripts(text))
                     .to_value()
+            };
+        }
+        SymKind::EntryAsMath {
+            split,
+            scientific,
+            union_from_u,
+        } => {
+            let text = |k: usize| {
+                texts
+                    .as_deref()
+                    .and_then(|t| t.get(v(k)))
+                    .filter(|_| !is_missing(v(k)))
+            };
+            let latex = text(1).unwrap_or("");
+            let words = |t: &str| t.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+            let remove_strings = words(text(2).unwrap_or(""));
+            let removed = crate::sym::latex_input::remove_strings(latex, &remove_strings);
+            out[0] = if is_missing(v(0)) || removed == latex {
+                v(0)
+            } else {
+                let opts = crate::sym::ParseOpts {
+                    latex: true,
+                    no_split: !split,
+                    scientific,
+                    function_symbols: text(3).map(words),
+                    input_latex: Some(crate::sym::InputLatex {
+                        remove_strings,
+                        union_from_u,
+                    }),
+                    ..Default::default()
+                };
+                engine
+                    .parse_as(latex, Some(&opts))
+                    .map_or(v(0), |h| h.to_value())
             };
         }
         SymKind::LatexAsMath => {
