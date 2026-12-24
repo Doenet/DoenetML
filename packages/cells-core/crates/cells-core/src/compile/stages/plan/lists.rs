@@ -725,6 +725,12 @@ impl<'a> Planning<'a> {
                     ListPiece::Text(_) | ListPiece::Math(_) => 1,
                     ListPiece::Reference(q) | ListPiece::Element(q) => {
                         match self.splice_within(t, *q, visiting, points) {
+                            // The entries of a value not told to hold them
+                            // (`$m.list`): no count.
+                            Splice::Value if is_entries_list(self.ar.refs[q.index()].prop) => {
+                                visiting.pop();
+                                return None;
+                            }
                             Splice::Value | Splice::Nothing => 1,
                             Splice::Entries(k) => k,
                         }
@@ -1867,6 +1873,9 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // A list in the piece's brackets is its items there, as in a
+        // `<math>`'s (LISTS-2.9).
+        crate::compile::read::note_brackets(&mut self.ar, &toks);
         let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
         let text = match self.piece_read_opts(t, e, frags) {
             Some(opts) => SymText::SpelledAs(spelled, Box::new(opts)),

@@ -207,7 +207,7 @@ fn plan_over(
             let list = SymKind::LiveList {
                 n: crate::limits::byte(pieces.len()),
                 width: 1,
-                tuple: false,
+                bracket: crate::sym::Bracketed::None,
                 kinds: 0,
             };
             return Ok((
