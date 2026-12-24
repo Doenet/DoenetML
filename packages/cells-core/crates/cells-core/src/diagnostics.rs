@@ -317,6 +317,19 @@ impl Error {
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
             Error::UnusableParameters { args, .. } => args.iter().cloned().collect(),
+            Error::SelectVariantOptionCount {
+                variant,
+                options,
+                num_to_select,
+            } => BTreeMap::from([
+                ("variantName", variant.clone()),
+                ("numOptions", options.to_string()),
+                ("numToSelect", num_to_select.to_string()),
+            ]),
+            Error::SelectVariantWithoutOptions(variant)
+            | Error::SelectVariantNotPossible(variant) => {
+                BTreeMap::from([("variantName", variant.clone())])
+            }
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }

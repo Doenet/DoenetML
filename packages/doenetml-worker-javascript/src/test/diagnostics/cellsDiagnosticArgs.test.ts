@@ -32,10 +32,6 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0002": "sends no hasSuggestion (principles/answers.md)",
     "doenet-e0004":
         "sends no attribute, componentType, hasSuggestion (principles/diagnostics.md)",
-    "doenet-e0032":
-        "sends no numOptions, numToSelect, variantName (tags/select.md)",
-    "doenet-e0033": "sends no variantName (principles/choices.md)",
-    "doenet-e0034": "sends no variantName (tags/select.md)",
     "doenet-e0055": "sends no name (principles/names.md)",
     "doenet-e0056": "sends no sourceIsList (principles/references.md)",
     "doenet-e0057":
