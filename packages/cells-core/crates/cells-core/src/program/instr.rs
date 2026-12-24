@@ -796,6 +796,13 @@ pub enum SymKind {
     /// free symbol). A `<line>` whose equation is a math value, a math
     /// input's.
     LineCoeffs,
+    /// The best-fit line through the points the list input 0 holds, a
+    /// tuple each: its coefficients `(m, -1, k)`, as
+    /// [`VecOp::BestFitLine`](crate::program::VecOp::BestFitLine) fits
+    /// them, through any number of points; missing with none that is two
+    /// numbers. A `<bestFitLine>` over a collect whose count changes
+    /// (#3847). One-way.
+    FitPoints,
     // A piecewise function's formula (ADR 0104).
     /// The cases a `<piecewiseFunction>` shows (ADR 0104): input 0 its
     /// variable (a math cell), then [`PIECE_CELLS`] per piece as
@@ -1516,7 +1523,7 @@ impl SymKind {
             SymKind::Order { n, .. } => n as usize,
             SymKind::Tally { k, .. } => k as usize,
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
-            SymKind::LineCoeffs => 3,
+            SymKind::LineCoeffs | SymKind::FitPoints => 3,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
             SymKind::ParseLength => 2,
             SymKind::MatchPattern { .. } => 2,
@@ -2028,6 +2035,7 @@ impl OpSpec {
             ) => *n as usize,
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
+            OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
             OpSpec::Sym(SymKind::SequenceTermsLeft { n_exclude, count }) => {
                 3 + *n_exclude as usize + !*count as usize
@@ -2419,6 +2427,7 @@ mod arity {
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
+            OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::ExtractMath {
@@ -2692,13 +2701,14 @@ mod arity {
                     SymKind::ParseLength => 139,
                     SymKind::PlaceMath { .. } => 136,
                     SymKind::Bracketed { .. } => 140,
+                    SymKind::FitPoints => 141,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 169;
+    const N_TAGS: usize = 170;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

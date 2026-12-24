@@ -1711,11 +1711,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"A\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"C\"'
-    cells:
-        ref: "#3444, #3075"
-        reason: "a vector given a head, a tail and a displacement is a blank while its head is"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case

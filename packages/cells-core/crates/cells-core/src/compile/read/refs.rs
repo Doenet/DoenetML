@@ -2642,7 +2642,22 @@ impl<'a> SourceReader<'a> {
                             }
                             let index = d.part_indices(last).next().expect("an index");
                             let index = self.plan_entry_index(ar, t, scope, index, display)?;
-                            if index.constant_value().is_some_and(|k| k < 1) {
+                            // The input it records, of one value.
+                            let one = self
+                                .settled
+                                .value_responses
+                                .get(&(cur_t, e))
+                                .into_iter()
+                                .flatten()
+                                .find(|&&(_, r)| r == x)
+                                .and_then(|&(p, _)| self.static_target(ar, cur_t, p))
+                                .or_else(|| {
+                                    let made = self.settled.answer_responses.get(&(cur_t, e))?;
+                                    let &((hops, i), _) = made.iter().find(|(_, r)| *r == x)?;
+                                    Some((self.template_up(cur_t, hops), i))
+                                })
+                                .is_some_and(|(it, i)| self.holds_one_entry(ar, it, i));
+                            if one || index.constant_value().is_some_and(|k| k < 1) {
                                 return Err(Error::NoResponse(display.to_string()));
                             }
                             if self.response_is_text(ar, cur_t, e, x) {
@@ -4739,6 +4754,10 @@ impl<'a> SourceReader<'a> {
                         .is_some_and(|v| p.sel == v)
                 });
             if !value_entry && (prop.is_some() || !entries.is_empty()) {
+                return Err(none());
+            }
+            // One value has no entry, not itself nor a blank.
+            if value_entry && self.holds_one_entry(ar, cur_t, x) {
                 return Err(none());
             }
             let name = if submitted { "submitted" } else { "response" };
