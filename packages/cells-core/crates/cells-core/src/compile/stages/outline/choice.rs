@@ -613,6 +613,17 @@ impl Outlining<'_> {
     }
 }
 
+/// What an option holds, for a bare reference to its pick.
+enum Copied {
+    /// One component, of this type.
+    Type(ComponentType),
+    /// What outlining can't tell: a `$ref` through an index, a property or
+    /// a branch, or to nothing.
+    Unknown,
+    /// Nothing, several components, or text.
+    Several,
+}
+
 /// Outlining, extends and copies of a reactive choice (#3767).
 impl Outlining<'_> {
     /// Rebuild each extend or copy of a reactive choice from its referent's
@@ -627,15 +638,25 @@ impl Outlining<'_> {
         for &(t, e) in &pending {
             self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
         }
-        for (t, id) in std::mem::take(&mut self.work.macros) {
-            match self.choice_ref(t, id, false) {
-                Some((e, p)) => {
-                    self.replace_ref_child(t, id, e);
-                    self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+        // One in a branch so rebuilt is met in the next round (a case that
+        // names another conditional, #3015).
+        let mut kept = Vec::new();
+        loop {
+            let round = std::mem::take(&mut self.work.macros);
+            if round.is_empty() {
+                break;
+            }
+            for (t, id) in round {
+                match self.choice_ref(t, id, false) {
+                    Some((e, p)) => {
+                        self.replace_ref_child(t, id, e);
+                        self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+                    }
+                    None => kept.push((t, id)),
                 }
-                None => self.work.macros.push((t, id)),
             }
         }
+        self.work.macros = kept;
     }
 
     /// Each bare `$ref` child that waited for the container copies it
@@ -658,11 +679,11 @@ impl Outlining<'_> {
     }
 
     /// The extend a bare `$ref` child `id` makes when it names a reactive
-    /// choice or a select of several (no prop, no index): an element of
+    /// choice, or a select whose pick no one component stands for (no prop,
+    /// no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    /// `late`, once the container copies are made, a select of several
-    /// alone.
+    /// `late`, once the container copies are made, a select alone.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
@@ -699,25 +720,16 @@ impl Outlining<'_> {
             };
             // A `<group>` is looked through, never rebuilt. A select of
             // several is shown again with its picks (ADR 0140); one of one
-            // stands in as its pick, where each option holds one component
-            // of one type a reference copies, and else is shown again too
-            // (#3893).
-            let def = &self.settled.choices[cid.index()];
-            let stands_in = def.num_to_select == Some(1)
-                && def
-                    .branches
-                    .iter()
-                    .all(|&b| self.rd().one_elem(b).is_some())
-                && self
-                    .rd()
-                    .branches_type(&def.branches)
-                    .is_some_and(|ty| ty.copyable());
-            let kind = if late {
-                !def.reactive && def.num_to_select != Some(1)
+            // stands in as its pick, where one component can.
+            let component_type = el.component_type;
+            let reactive = self.settled.choices[cid.index()].reactive;
+            let kind = if reactive {
+                !late
             } else {
-                def.reactive || !stands_in
+                !self.pick_stands_in(cid)
             };
-            (kind && !el.component_type.plays(Role::Group)).then_some((p, el.component_type))
+            (kind && !component_type.plays(Role::Group) && !self.within_choice(t, rt, re))
+                .then_some((p, component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
@@ -729,6 +741,96 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         self.work.to_plan.push((t, e));
         Some((e, p))
+    }
+
+    /// Whether template `t` is under choice `re` of template `rt`, or under
+    /// one made from the same DoenetML: shown again there, it would hold
+    /// itself without end.
+    fn within_choice(&self, mut t: TemplateId, rt: TemplateId, re: ElemId) -> bool {
+        let source = self.source_node(rt, re);
+        while let Some((pt, pe)) = self.outlined(t).parent {
+            if (pt, pe) == (rt, re)
+                || (source != NodeId::NONE && self.source_node(pt, pe) == source)
+            {
+                return true;
+            }
+            t = pt;
+        }
+        false
+    }
+
+    /// Whether one component stands for the pick of select `cid`, named
+    /// bare: it picks one, and each option holds one component that can be
+    /// copied, all of one type as far as outlining tells, and no text
+    /// beside it, or text alone. Of any other, a part would be lost or
+    /// nothing shown, so it is shown again whole (#3015).
+    fn pick_stands_in(&mut self, cid: ChoiceId) -> bool {
+        let def = &self.settled.choices[cid.index()];
+        if def.num_to_select != Some(1) || def.branches.is_empty() {
+            return false;
+        }
+        let branches = def.branches.clone();
+        let words = |c: &Child| matches!(c, Child::Text(_));
+        if branches
+            .iter()
+            .all(|&b| self.outlined(b).children.iter().all(words))
+        {
+            return true;
+        }
+        let mut first = None;
+        branches.into_iter().all(|b| {
+            let children = self.outlined(b).children.clone();
+            match self.one_copied(b, &children, 0) {
+                Copied::Type(ty) => ty.copyable() && *first.get_or_insert(ty) == ty,
+                Copied::Unknown => true,
+                Copied::Several => false,
+            }
+        })
+    }
+
+    /// What `children`, of template `t`, hold, looking through a group, a
+    /// pick or a case of one, and through a `$ref`.
+    fn one_copied(&mut self, t: TemplateId, children: &[Child], depth: u32) -> Copied {
+        let d = self.dast;
+        let mut kept = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()));
+        let (Some(one), None) = (kept.next(), kept.next()) else {
+            return Copied::Several;
+        };
+        let (et, e) = match *one {
+            Child::Text(_) => return Copied::Several,
+            Child::Elem(e) => (t, e),
+            Child::Macro(id) => {
+                let RefChild { node, owner, .. } = self.outlined(t).ref_children[id.index()];
+                let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+                let n = self.ar.refs.len();
+                let target = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, node)
+                    .ok()
+                    .filter(|p| self.ar.refs[p.index()].prop.is_none())
+                    .and_then(|p| self.rd().static_target(&self.ar, t, p));
+                self.ar.truncate_refs(n);
+                match target {
+                    Some(at) => at,
+                    None => return Copied::Unknown,
+                }
+            }
+        };
+        let row = &self.outlined(et).elems[e.index()];
+        let ty = row.component_type;
+        if !ty.plays(Role::Group) || depth > 16 {
+            return Copied::Type(ty);
+        }
+        if row.extend.is_some() {
+            return Copied::Unknown;
+        }
+        // A group's own `hide` is kept by showing it whole.
+        if row.node != NodeId::NONE && d.attr_peek(row.node, "hide").is_some() {
+            return Copied::Several;
+        }
+        let held = row.children.clone();
+        self.one_copied(et, &held, depth + 1)
     }
 
     /// Choice `e` of template `t` extending prop `p` (`<feedback
