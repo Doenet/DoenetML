@@ -459,6 +459,29 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// The value of coordinate `expr`, math with references, read as math:
+    /// the number it is, or the symbolic number that shows it.
+    pub(in crate::build) fn coord_math(&mut self, expr: ExprId, scope: ScopeId) -> Result<SlotId> {
+        let math = self.sym_source(expr, Post::None, scope)?;
+        let math = self.anon_slot(math, scope);
+        Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[math], scope))
+    }
+
+    /// Whether coordinate `expr`, math with references, reads a value that
+    /// is math, or a text, the math it writes.
+    pub(in crate::build) fn is_math_coord(&mut self, expr: ExprId, scope: ScopeId) -> bool {
+        if !self.compiled.plans.coord_maths.contains(&expr) {
+            return false;
+        }
+        let mut plans = Vec::new();
+        self.compiled.plans.arena.cell_leaves(expr, &mut plans);
+        plans.into_iter().any(|p| {
+            self.one_ref(p, scope).is_ok_and(|s| {
+                self.value_type(s) == ValueType::Text || self.math_target(s).is_some()
+            })
+        })
+    }
+
     /// The slot a `$ref` inside math lowered to numbers names: one cell. A
     /// text is the number it writes, read in the tick
     /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as the template graph

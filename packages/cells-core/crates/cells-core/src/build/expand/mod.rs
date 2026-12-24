@@ -3010,7 +3010,18 @@ impl<'c> Builder<'c> {
                         // Its own cell: `lower` gives a shared constant.
                         BuiltSource::Const(v)
                     } else if self.arena.is_numeric(id) {
-                        BuiltSource::Alias(self.lower(id, inst.scope))
+                        let number = self.lower(id, inst.scope);
+                        if self.is_math_coord(*expr, inst.scope) {
+                            // Its number, or its math where a math it reads
+                            // gives none (#4070).
+                            let math = self.coord_math(*expr, inst.scope)?;
+                            self.op_source(OpSpec::NumberOrMath, &[number, math])
+                        } else {
+                            BuiltSource::Alias(number)
+                        }
+                    } else if self.compiled.plans.coord_maths.contains(expr) {
+                        // Math with a symbol of its own, `2$m+c`.
+                        BuiltSource::Alias(self.coord_math(*expr, inst.scope)?)
                     } else {
                         // A coordinate that is no number, `a`, is the
                         // symbolic number of its expression, which shows

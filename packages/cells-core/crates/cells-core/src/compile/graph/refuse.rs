@@ -180,6 +180,9 @@ impl Graph for Cells<'_> {
             &self.g.defs[node.index()],
             Def::Op(op) if matches!(
                 **op,
+                GraphOp::Spec(OpSpec::NumberOrMath)
+            ) || matches!(
+                **op,
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.reads_fallback()
             )
         )

@@ -230,6 +230,9 @@ impl<'a> Remap<'a> {
                 if let Some(text) = text.or_else(|| ar.sym_text.get(&id).cloned()) {
                     ar.sym_text.insert(new, text);
                 }
+                if ar.coord_maths.contains(&id) {
+                    ar.coord_maths.insert(new);
+                }
                 new
             }
         };
