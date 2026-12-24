@@ -1425,8 +1425,43 @@ pub(crate) mod clamp_number {
             createVectors: On,
             createIntervals: On,
         }
+        refuses: impossible,
         children: Value,
         planner: Props,
+    }
+
+    /// The error of a `<clampNumber>` whose bounds, as the DoenetML shows
+    /// them, are the wrong way round (clampNumber.impossible): each
+    /// written as a number, or not written, its default (0 and 1). Bounds
+    /// read from elsewhere, or an extend's, are its props' to decide.
+    pub(super) fn impossible(
+        d: &crate::dast::Dast,
+        node: crate::dast::NodeId,
+    ) -> Option<crate::error::Error> {
+        if ["extend", "copy"]
+            .iter()
+            .any(|a| d.attr_peek(node, a).is_some())
+        {
+            return None;
+        }
+        let bound = |name: &str, default: f64| match d.attr_peek(node, name) {
+            None => Some(default),
+            Some(a) => {
+                let mut text = String::new();
+                for &n in d.attr_children(a) {
+                    if d.kind(n) != crate::dast::NodeKind::Text {
+                        return None;
+                    }
+                    text.push_str(d.str(n));
+                }
+                text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+            }
+        };
+        let (lower, upper) = (bound("lowerValue", 0.0)?, bound("upperValue", 1.0)?);
+        (lower > upper).then(|| crate::error::Error::ClampEmptyRange {
+            lower: crate::program::texts::js_number_text(lower),
+            upper: crate::program::texts::js_number_text(upper),
+        })
     }
 }
 

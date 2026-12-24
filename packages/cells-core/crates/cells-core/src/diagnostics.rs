@@ -440,6 +440,7 @@ impl Error {
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",
             SliderEmptyRange { .. } => "cells-slider-empty-range",
+            ClampEmptyRange { .. } => "cells-clamp-empty-range",
             BadStyleValue { .. } => "cells-bad-style-value",
             BadVariable { .. } => "cells-bad-variable",
             BadDomain { .. } => "cells-bad-domain",

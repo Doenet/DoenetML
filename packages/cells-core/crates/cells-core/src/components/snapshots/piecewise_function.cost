@@ -11,3 +11,4 @@ math reads its formula, and a copy is one: cells 12 · essential 0 · constant 1
 an evaluation is the number of the piece at the input: cells 35 · essential 0 · constant 35 · instrs 0 · components 12
 it says how it evaluates, its variables and its label: cells 30 · essential 0 · constant 30 · instrs 0 · components 9
 a piece interpolated through points is evaluated on its domain: cells 109 · essential 0 · constant 109 · instrs 0 · components 10
+a yScale is read back: cells 23 · essential 0 · constant 23 · instrs 0 · components 5

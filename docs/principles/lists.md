@@ -6131,12 +6131,6 @@ expect:
     shows: "2, 3|1, 2|1, 2, 3|hello world, goodbye|a, b, c|f(a, b), g|true, false 2 2 3 2 hello world|3 2 f(a, b)|2"
     diagnostics:
         - { level: info, marks: '<list type="text" name="t2">f(a, b) g</list>', code: doenet-i0065 }
-expectedFailures:
-    cells:
-        ref: "#4653"
-        reason: "no info for a text entry holding a comma"
-        fails:
-            - 'after the load: no info at "<list type=\"text\" name=\"t2\">f(a, b) g</list>"'
 ```
 
 ```yaml case
@@ -7510,11 +7504,10 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info at a retired `<textList>` names it `<list>`, the tag the parser reads it as"
         fails:
-            - 'after the load: no info at "<list type=\"text\"><text>red, green</text> blue</list>" quoting ["red, green","<list>"]'
-            - 'after the load: no info at "<textList><text>x,y</text> z</textList>" quoting ["x,y","<textList>"]'
-            - 'after the load: no info at "<sort><text>b, c</text><text>a</text></sort>" quoting ["b, c","<sort>"]'
+            - 'after the load: no info at "<textList><text>x,y</text> z</textList>"'
+            - 'after the load: unexpected info doenet-i0065 at "<textList><text>x,y</text> z</textList>"'
 ```
 
 ```yaml case
@@ -7532,10 +7525,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info is decided at load from the entries the DoenetML writes: none for a list a property makes"
         fails:
-            - 'after the load: no info at "$ci.choiceTexts" quoting ["a, b"]'
-            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>" quoting ["a, b","<list>"]'
+            - 'after the load: no info at "$ci.choiceTexts"'
+            - 'after the load: no info at "<list extend=\"$ci.choiceTexts\"/>"'
 ```
 
 ```yaml case
@@ -7589,13 +7582,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info is decided at load from the entries the DoenetML writes: none where a setup's list is shown by reference or a module copy, nor for an entry only the run knows"
         fails:
-            - 'after the load: no info at "$l" quoting ["a, b"]'
-            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>" quoting ["d, e","<list>"]'
-            - 'after the load: no info at "<list type=\"text\"><text>f, g</text></list>" quoting ["f, g","<list>"]'
-            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>" quoting ["a, b","<list>"]'
-            - 'after step 1 (load): no info at "<list><list type=\"text\"><text>e, f</text></list> g</list>" quoting ["e, f","<list>"]'
+            - 'after the load: no info at "$l"'
+            - 'after the load: no info at "<list type=\"text\"><text>d, e</text></list>"'
+            - 'after step 1 (load): no info at "<list><list type=\"text\">$ti c</list></list>"'
 ```
 
 ```yaml case
@@ -7632,12 +7623,10 @@ expectedFailures:
             - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
     cells:
         ref: "#4653"
-        reason: "no info for a text entry holding a comma"
+        reason: "the info is decided at load from the entries the DoenetML writes: none for an entry only the run knows (a text input's)"
         fails:
-            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
-            - 'after the load: no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
-            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>" quoting ["a, b","<list>"]'
-            - 'after step 1 (setBoolean): no info at "<textList hide=\"!$b\"><text>c, d</text></textList>" quoting ["c, d"]'
+            - 'after the load: no info at "<list type=\"text\" hide>$ti d</list>"'
+            - 'after step 1 (setBoolean): no info at "<list type=\"text\" hide>$ti d</list>"'
 ```
 
 ```yaml case
@@ -9426,11 +9415,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4534, #4315"
-        reason: "a list holding a math whose value is a list in a point's brackets is an arity error"
+        reason: "a list holding a math whose value is a list in a point's brackets is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\">($l)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\">($l, 7)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"P\">($l)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"Q\">($l, 7)</point>"'
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 

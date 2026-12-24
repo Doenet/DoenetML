@@ -107,6 +107,15 @@ pub struct ComponentDef {
     /// children contributes its entries; None for a record it cannot
     /// count.
     pub(crate) static_count: Option<fn(&crate::compile::api::Record) -> Option<usize>>,
+    /// An element of a table-planned type ([`Planner::Props`]) whose
+    /// written attributes can't work together, which it refuses before it
+    /// is planned, boxed (DIAGNOSTICS-1.2): a `<clampNumber>` whose bounds,
+    /// as the DoenetML shows them, are the wrong way round. Given the
+    /// document and the element's node; None where it can be made.
+    ///
+    /// [`Planner::Props`]: crate::compile::api::Planner::Props
+    pub(crate) refuses:
+        Option<fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<crate::error::Error>>,
     /// How many entries a static sequence counted from an attribute has
     /// (a `<tally>`'s, one per category; a `<binCounts>`'s, one per bin;
     /// ADR 0078): the pieces of its record it counts, each reference to a
@@ -1515,6 +1524,10 @@ pub struct Flags {
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.
     pub takes_no_whole_write: bool,
+    /// Its value is a list of its own, kept as one entry where a list
+    /// holds it (a `<convertSetToList>`'s): no one coordinate of a point
+    /// whose brackets splice that list (#4315).
+    pub value_is_list: bool,
     /// An extend of it with no children that writes only how it is drawn
     /// (`placeHolder`, `inline="false"`) is its source again, its own
     /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
