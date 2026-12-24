@@ -475,3 +475,43 @@ fn an_extend_of_a_choice_name_standing_for_a_list_reads_its_fixed() {
         assert_eq!(text(&doc, "p"), "1, 2", "{inner}");
     }
 }
+
+/// A collect's `fixed` holds the entries it gathers whose source writes
+/// none, as it changes, and never their sources (#3851, INHERITANCE-1.5):
+/// a change through an entry it doesn't hold still lands on the source.
+#[test]
+fn a_collects_fixed_holds_its_entries_and_not_their_sources() {
+    let src = r#"<booleanInput name="f"/><graph name="g"><point name="A">(1,2)</point><point name="B" fixed="false">(3,4)</point></graph><graph><collect name="c" componentType="point" from="$g" fixed="$f"/></graph><p>$c[1].fixed $c[2].fixed</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(
+        (v(&doc, "c[1]", "fixed"), v(&doc, "c[2]", "fixed")),
+        (0.0, 0.0)
+    );
+    doc.request(&[req(&doc, "c[1]", "x", 5.0)]);
+    assert_eq!((v(&doc, "A", "x"), v(&doc, "c[1]", "x")), (5.0, 5.0));
+
+    doc.request(&[req(&doc, "f", "value", 1.0)]);
+    assert_eq!(
+        (v(&doc, "c[1]", "fixed"), v(&doc, "c[2]", "fixed")),
+        (1.0, 0.0)
+    );
+    assert_eq!(v(&doc, "A", "fixed"), 0.0);
+    doc.request(&[req(&doc, "c[1]", "x", 7.0)]);
+    assert_eq!((v(&doc, "A", "x"), v(&doc, "c[1]", "x")), (5.0, 5.0));
+    doc.request(&[req(&doc, "c[2]", "x", 7.0)]);
+    assert_eq!((v(&doc, "B", "x"), v(&doc, "c[2]", "x")), (7.0, 7.0));
+    doc.request(&[req(&doc, "A", "x", 8.0)]);
+    assert_eq!((v(&doc, "A", "x"), v(&doc, "c[1]", "x")), (8.0, 8.0));
+
+    // One fixed by its container alone, and always.
+    let src = r#"<graph name="g"><point name="A">(1,2)</point></graph><graph fixed><collect name="c" componentType="point" from="$g"/></graph><p>$c[1].fixed</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(
+        (v(&doc, "c[1]", "fixed"), v(&doc, "A", "fixed")),
+        (1.0, 0.0)
+    );
+    doc.request(&[req(&doc, "c[1]", "x", 7.0)]);
+    assert_eq!(v(&doc, "A", "x"), 1.0);
+    doc.request(&[req(&doc, "A", "x", 8.0)]);
+    assert_eq!(v(&doc, "c[1]", "x"), 8.0);
+}

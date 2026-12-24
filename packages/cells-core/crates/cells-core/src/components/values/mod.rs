@@ -255,9 +255,12 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
-    // Read whatever its entries are, as an operator's are: a list of
-    // numbers takes them, and they change nothing in it.
-    ctx.list_read_opts();
+    // How a list of maths reads its text, read even where none of its
+    // entries is text. A list of another type doesn't take these settings:
+    // unread there, each is an error at it (LISTS-2.8).
+    if kind == EntryKind::Math {
+        ctx.list_read_opts();
+    }
     // A list whose whole content is a point's coordinates as a list
     // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
     // the list passes to the point whole.

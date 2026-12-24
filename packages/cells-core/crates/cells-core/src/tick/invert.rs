@@ -391,13 +391,16 @@ impl RequestEngine<'_> {
             );
             // A point asked to a number that lands on none, a coordinate
             // that isn't a number (`(a, 0)`) or a blank one, can't move: the
-            // whole object stays where it was (INTERACTION-1.4, #4062).
+            // whole object stays where it was (INTERACTION-1.4, #4062). So
+            // does one dragged whose coordinate, the author's or the
+            // reader's own, takes a number but isn't one now.
             let stuck = pts.iter().zip(realized.as_chunks::<2>().0).any(|(p, r)| {
                 !at_rest(self.cells, p)
-                    && p.values
-                        .iter()
-                        .zip(r)
-                        .any(|(v, r)| v.is_finite() && !r.is_finite())
+                    && p.cells.iter().zip(p.values).zip(r).any(|((c, v), r)| {
+                        v.is_finite()
+                            && (!r.is_finite()
+                                || top && self.cells.get(c.index()).is_some_and(|x| !x.is_finite()))
+                    })
             });
             if stuck {
                 self.inversion.dropped.push(origin);
@@ -1547,6 +1550,30 @@ impl RequestEngine<'_> {
                         }
                         None => false,
                     }
+                }
+                // A boolean's word (a text input bound to a `<boolean>`,
+                // #3552): the word written, in any case, to its value; any
+                // other text is refused (#3543).
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::BooleanWord) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let text = self.sym.texts.as_ref().and_then(|t| t.get(d));
+                    let value = text.and_then(|t| {
+                        let t = t.trim();
+                        if t.eq_ignore_ascii_case("true") {
+                            Some(1.0)
+                        } else if t.eq_ignore_ascii_case("false") {
+                            Some(0.0)
+                        } else {
+                            None
+                        }
+                    });
+                    if let Some(v) = value {
+                        produced.write(input, v);
+                    }
+                    value.is_some()
                 }
                 // A number's text (a text input bound to a `<number>`,
                 // #3613): the text written, read as a number's content is

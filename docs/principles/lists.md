@@ -6512,13 +6512,10 @@ expectedFailures:
             - 'after the load: no warning at "$oneD"'
             - 'after the load: no warning at "$oneI"'
     cells:
-        ref: "#4458"
-        reason: "a boolean, an attribute and an index read it as its entry, with no warning"
+        ref: "#4798"
+        reason: "the math whose displayDigits names a list is rounded by default, 1.23, as math.rounding says, not shown with every digit"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$oneB"'
-            - 'after the load: no warning at "$oneD"'
-            - 'after the load: no warning at "$oneI"'
 ```
 
 ```yaml case
@@ -6580,11 +6577,10 @@ expectedFailures:
             - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#4563, #4458"
-        reason: "a text holding the empty results shows ＿, not nothing, and a number reading them has no warning (the math, the sum and the list are right)"
+        ref: "#4563"
+        reason: "a text holding the empty results shows ＿, not nothing (the math, the number, the sum and the list are right)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$emptyN"'
 ```
 
 ```yaml case
@@ -6714,19 +6710,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#3536, #4458"
-        reason: "an empty list in a boolean, written or referenced, is an arity error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$nl"'
-            - 'after the load: no warning at "<list type=\"number\"/>"'
-            - 'after the load: no warning at "<list/>"'
-            - 'after the load: no warning at "$e"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$nl</boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean><list type=\"number\"/></boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean><list/></boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$e</boolean>"'
 ```
 
 ```yaml case
@@ -6799,15 +6782,6 @@ expect:
         - { level: warning, marks: "$bl", quotes: ["$bl"], code: doenet-w0203 }
         - { level: warning, marks: "$bi", quotes: ["$bi"], code: doenet-w0203 }
         - { level: warning, marks: "$bb", quotes: ["$bb"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a list of booleans given to a function is read as numbers, 1 and 0, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$bl" quoting ["$bl"]'
-            - 'after the load: no warning at "$bi" quoting ["$bi"]'
-            - 'after the load: no warning at "$bb" quoting ["$bb"]'
 ```
 
 ```yaml case
@@ -6825,7 +6799,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4581"
-        reason: "a point given to a function of two variables is two arguments, 3, with no warning, and a list of vectors or of m's is refused"
+        reason: "a point given to a function of two variables is the blank with no warning, and a list of m's is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$$f($P)"'
@@ -10609,7 +10583,7 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
+an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
 (both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
 maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
@@ -10713,11 +10687,6 @@ expectedFailures:
         reason: 'the collect''s fixed overrides the fixed="false" the source writes'
         fails:
             - "after step 1 (setBoolean): $c[2].fixed is"
-    cells:
-        ref: "#3851"
-        reason: "the collect's fixed doesn't reach its entries"
-        fails:
-            - "after step 1 (setBoolean): $c[1].fixed is"
 ```
 
 ```yaml case

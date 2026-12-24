@@ -1127,10 +1127,13 @@ impl Reader<'_> {
         for decl in decls {
             // A `hide` written as a condition, which the type's planner
             // reads (`hide="not $b"`, ATTRIBUTES-1.3).
-            if def.flags.hide_condition
-                && decl.name == "hide"
-                && self.condition_attr(node, decl.name)
-            {
+            // So is a `prefill` its planner reads as one (#3649).
+            let by_planner = match decl.name {
+                "hide" => def.flags.hide_condition,
+                "prefill" => def.flags.prefill_condition,
+                _ => false,
+            };
+            if by_planner && self.condition_attr(node, decl.name) {
                 record.values.push(AttrValue::Absent);
                 continue;
             }

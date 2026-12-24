@@ -11,7 +11,7 @@ mod copies;
 mod ctx;
 mod display;
 mod entries;
-mod fix;
+pub(in crate::compile) mod fix;
 mod items;
 mod iterates;
 mod label;

@@ -652,6 +652,21 @@ impl<'c> Stamp<'c> {
                 let (s, around) = (self.slot(copy, pi), self.g.port(t, e, at));
                 self.set(s, Def::Alias(around));
             }
+            let Comp::Elem(ft, fe) = f else { continue };
+            for flag in c.plans.collect_flags(c.dast, (ft, fe), (t, e)) {
+                let s = self.slot(copy, flag.port);
+                let def = match flag.of {
+                    None => Def::Const(Known::of(1.0)),
+                    Some(of) => Def::op(
+                        GraphOp::Spec(OpSpec::Max),
+                        vec![self.slot(f, flag.port), self.g.port(t, e, of)],
+                    ),
+                };
+                self.set(s, def);
+                if let Some(spares) = flag.spares {
+                    self.entry_flags.push((copy, s, spares));
+                }
+            }
         }
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it
@@ -778,7 +793,10 @@ impl<'c> Stamp<'c> {
         // Per held element: each flag, the need of its walk, and the table
         // ports it spares.
         type Flags = Vec<(GraphNode, Option<u32>, Vec<u16>)>;
-        let mut held_by: FxMap<(TemplateId, ElemId), Flags> = FxMap::default();
+        let mut held_by: FxMap<Comp, Flags> = FxMap::default();
+        for (comp, flag, spares) in std::mem::take(&mut self.entry_flags) {
+            held_by.entry(comp).or_default().push((flag, None, spares));
+        }
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
@@ -809,23 +827,23 @@ impl<'c> Stamp<'c> {
                 flags.push((flag, need, by.spares));
             }
             if !flags.is_empty() {
-                held_by.insert((t, e), flags);
+                held_by.insert(Comp::Elem(t, e), flags);
             }
         }
         if held_by.is_empty() {
             return;
         }
-        let flags_of: FxMap<(TemplateId, ElemId), Vec<GraphNode>> = held_by
+        let flags_of: FxMap<Comp, Vec<GraphNode>> = held_by
             .iter()
             .map(|(&k, fs)| (k, fs.iter().map(|f| f.0).collect()))
             .collect();
         // The flags that hold port `pi` of element `comp`.
-        let flags_at = |comp: &(TemplateId, ElemId), pi: usize| -> Vec<(GraphNode, Option<u32>)> {
-            let n_table = self.c.plans.templates[comp.0.index()]
-                .row(comp.1)
-                .component_type
-                .prop_defs()
-                .len();
+        let types: FxMap<Comp, usize> = held_by
+            .keys()
+            .map(|&k| (k, self.component_type(k).prop_defs().len()))
+            .collect();
+        let flags_at = |comp: &Comp, pi: usize| -> Vec<(GraphNode, Option<u32>)> {
+            let n_table = types[comp];
             held_by[comp]
                 .iter()
                 .filter(|(_, _, spares)| !crate::compile::ir::spared(spares, n_table, pi))
@@ -834,14 +852,18 @@ impl<'c> Stamp<'c> {
         };
         // Every held port, in the order a build numbers their
         // slots.
-        let mut held: Vec<(GraphNode, (TemplateId, ElemId), usize)> = Vec::new();
+        let mut held: Vec<(GraphNode, Comp, usize)> = Vec::new();
         #[allow(clippy::iter_over_hash_type, reason = "the list is sorted below")]
-        for &(t, e) in held_by.keys() {
-            for pi in 0..self.g.n_ports[t.index()][e.index()] as usize {
-                held.push((self.g.port(t, e, pi), (t, e), pi));
+        for &comp in held_by.keys() {
+            let n = match comp {
+                Comp::Elem(t, e) => self.g.n_ports[t.index()][e.index()] as usize,
+                Comp::Made(_) => self.n_public(comp),
+            };
+            for pi in 0..n {
+                held.push((self.slot(comp, pi), comp, pi));
             }
         }
-        held.sort_unstable();
+        held.sort_unstable_by_key(|h| h.0);
         // Whose a target is: that of the end of its aliases, as the build
         // resolves a reference straight to the port it names (#4557: a
         // `fixed` extend's alias through a reference node to its source's
@@ -855,20 +877,17 @@ impl<'c> Stamp<'c> {
             }
             target
         };
-        let own = |s: &Self, comp: (TemplateId, ElemId), target: GraphNode| match s
-            .comp_of(end(s, target))
-        {
+        let own = |s: &Self, comp: Comp, target: GraphNode| match s.comp_of(end(s, target)) {
             None => true,
-            Some((Comp::Made(_), _)) => false,
             // Held alike only where the flags hold the port it names: a
             // value drawn at its anchor that `fixLocation` holds spares its
             // value (a point's `<label>`).
-            Some((Comp::Elem(ot, oe), tpi)) => {
-                (ot, oe) == comp
+            Some((owner, tpi)) => {
+                owner == comp
                     || (flags_of
-                        .get(&(ot, oe))
+                        .get(&owner)
                         .is_some_and(|f| Some(f) == flags_of.get(&comp))
-                        && !flags_at(&(ot, oe), tpi).is_empty())
+                        && !flags_at(&owner, tpi).is_empty())
             }
         };
         let copy = |target| Def::op(GraphOp::Spec(OpSpec::Copy), vec![target]);
@@ -903,12 +922,12 @@ impl<'c> Stamp<'c> {
             let (s, Def::Alias(target)) = self.g.later[i] else {
                 continue;
             };
-            let Some((Comp::Elem(t, e), pi)) = self.comp_of(s) else {
+            let Some((comp, pi)) = self.comp_of(s) else {
                 continue;
             };
-            if held_by.contains_key(&(t, e))
-                && !flags_at(&(t, e), pi).is_empty()
-                && !own(self, (t, e), target)
+            if held_by.contains_key(&comp)
+                && !flags_at(&comp, pi).is_empty()
+                && !own(self, comp, target)
             {
                 self.g.later[i].1 = copy(target);
             }

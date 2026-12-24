@@ -700,13 +700,6 @@ steps:
               - { ref: "$g3.c[1].fixed", value: false }
               - { ref: "$g3.c[2].fixed", value: false }
               - { ref: "$B.fixed", value: false }
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "a collect's own fixed doesn't fill in its entries' (the extend's collect now gathers as the original's does)"
-        fails:
-            - "after step 1 (setBoolean): $g3.c[1].fixed is"
-            - "after step 2 (drag): $g3.c[2].fixed is"
 ```
 
 ## Diagnostics
