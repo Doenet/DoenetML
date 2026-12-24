@@ -110,7 +110,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.items                            #2866
 *.list                             #2866
 *.margins                          #2866
-*.matrix                           #2866
 *.maximumLocations                 #2866
 *.maximumValues                    #2866
 *.maxNumber                        #2866
@@ -295,10 +294,6 @@ convertSetToList@functionSymbols   #2866
 convertSetToList@parseScientificNotation #2866
 convertSetToList@simplify          #2866
 convertSetToList@splitSymbols      #2866
-coords.matrixSize                  #2866
-coords.numColumns                  #2866
-coords.numRows                     #2866
-coords.rows                        #2866
 count@createIntervals              #2866
 count@createVectors                #2866
 curve@numDiscretizationPoints      #2866
@@ -442,10 +437,6 @@ regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
-rightHandSide.matrixSize           #2866
-rightHandSide.numColumns           #2866
-rightHandSide.numRows              #2866
-rightHandSide.rows                 #2866
 round@createIntervals              #2866
 round@createVectors                #2866
 rq.text                            #2866
