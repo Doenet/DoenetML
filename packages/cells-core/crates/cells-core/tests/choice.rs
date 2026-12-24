@@ -624,3 +624,47 @@ fn a_select_from_sequence_of_several_picks_is_a_collection_in_a_branch_interface
     let doc = load(&src("$cc.x.displayDigits")).unwrap();
     assert_eq!(codes_of(&doc), ["doenet-e0093"]);
 }
+
+/// A boolean in a selection's parameter is a type mix, warned at it, and
+/// the parameter it leaves unanalysable is the error at the attribute:
+/// both, as the current core gives (VALUES-1.4, #3075).
+#[test]
+fn a_boolean_in_a_parameter_is_warned_beside_its_error() {
+    let doc = load(
+        r#"<setup><boolean name="b">true</boolean></setup><p name="p"><selectFromSequence from="0" to="$b + 2"/></p>"#,
+    )
+    .unwrap();
+    let marked: Vec<_> = codes_of(&doc)
+        .into_iter()
+        .zip(doc.diagnostics().iter().map(|d| d.attribute.clone()))
+        .collect();
+    assert_eq!(
+        marked,
+        [
+            ("doenet-w0203", None),
+            ("doenet-e0074", Some("to".to_string()))
+        ],
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A copy of a select that writes a count of its own picks as many, and
+/// one that writes none picks as many as its referent: a copy picking one
+/// of a select of several is a math (REFERENCES-2.2, #3893).
+#[test]
+fn a_copy_of_a_select_picks_as_many_as_it_writes_or_its_referent() {
+    let doc = load(
+        r#"<select name="s" numToSelect="2"><option><math>1</math></option><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/><p name="p">$t</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "m"), "1");
+    assert_eq!(text(&doc, "p"), "1");
+    let doc = load(
+        r#"<select name="s"><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="2"/><select name="u" copy="$t"/><p name="p">$u</p>"#,
+    )
+    .unwrap();
+    // Two picks, joined with no separator in this text.
+    assert_eq!(text(&doc, "p"), "11");
+}

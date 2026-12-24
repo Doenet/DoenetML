@@ -10,7 +10,7 @@ a write through the item lands on the list's entry: cells 52 · essential 21 · 
 over a math input, one iteration per entry it holds: cells 36 · essential 7 · constant 15 · instrs 14 · components 12
 over a sequence whose count follows an input, its numbers: cells 31 · essential 7 · constant 14 · instrs 8 · components 12
 over a repeatForSequence of one component, each item is that component: cells 44 · essential 0 · constant 44 · instrs 0 · components 17
-over a repeatForSequence of several components, the item read whole is refused: cells 30 · essential 0 · constant 30 · instrs 0 · components 14
+over a repeatForSequence of several components, the item read whole is its iteration's: cells 58 · essential 0 · constant 30 · instrs 28 · components 18
 several references are their items, of one type: cells 32 · essential 0 · constant 32 · instrs 0 · components 17
 a group holding one repeat stands for it: cells 19 · essential 0 · constant 17 · instrs 2 · components 14
 over a collect, each component it gathers: cells 31 · essential 8 · constant 23 · instrs 0 · components 13

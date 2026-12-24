@@ -1305,6 +1305,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextItemsNamed { .. }
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
+        | SymKind::PanelLayout { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
@@ -1798,6 +1799,34 @@ fn run_text(
             out[0] = (0..n as usize)
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
+        }
+        SymKind::PanelLayout { n } => {
+            let n = n as usize;
+            let t = texts.as_deref();
+            let text = |k: usize| {
+                let x = v(k);
+                if is_missing(x) || x.is_nan() {
+                    None
+                } else {
+                    t.and_then(|t| t.get(x))
+                }
+            };
+            let (widths, margins, gap, valigns) =
+                crate::components::containers::table_layout::panel_layout(
+                    n,
+                    [text(0), text(1), text(2), text(3), text(4)],
+                    [text(5), text(6), text(7), text(8), text(9)],
+                );
+            out[..n].copy_from_slice(&widths);
+            out[n] = margins[0];
+            out[n + 1] = margins[1];
+            out[n + 2] = gap;
+            for (o, a) in out[n + 3..2 * n + 3].iter_mut().zip(valigns) {
+                *o = crate::components::containers::table_layout::VALIGNS
+                    .iter()
+                    .position(|&v| v == a)
+                    .map_or(2.0, |p| p as f64 + 1.0);
+            }
         }
         SymKind::SizeText { percent } => {
             let missing = is_missing(v(0)) || v(0).is_nan();
