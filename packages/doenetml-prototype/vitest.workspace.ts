@@ -14,6 +14,21 @@ const omitCssPlugin: Plugin = {
 };
 
 export default defineWorkspace([
+    // The renderer prop audit (`test/prop-audit.audit.tsx`): every spec case
+    // drawn once, so minutes, not seconds. Only with `PROP_AUDIT` set
+    // (`npm run test:prop-audit`), so the default run leaves it out.
+    ...(process.env.PROP_AUDIT
+        ? [
+              {
+                  extends: "./vite.config.ts",
+                  test: {
+                      name: "prop-audit",
+                      include: ["test/*.audit.tsx"],
+                      testTimeout: 3_600_000,
+                  },
+              },
+          ]
+        : []),
     {
         // use vite.config.ts as a default config for all
         extends: "./vite.config.ts",

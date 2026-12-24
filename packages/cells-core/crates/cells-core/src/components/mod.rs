@@ -2871,8 +2871,8 @@ mod tests {
         // `names_several`: an action's target that is a wrapper of several
         // is refused, saying what to write (ACTIONS-1.6, #4120).
         // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
-        // `live_points`: a best-fit line reads a collect of points whose
-        // count changes as a capped list of them (#3847).
+        // `names_points_collect`: a best-fit line reads a collect of points
+        // whose count changes as the list of them (#3847).
         // `own_one_number`: whether a `<mathInput>`'s own formula is one
         // number, so an entry solves it for its number (#3601).
         // `input_as_content`: the error of an input whose content is another

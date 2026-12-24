@@ -29,6 +29,7 @@
         "build:test1": "wireit",
         "build:test2": "wireit",
         "test": "npm run build:test1 && vitest",
+        "test:prop-audit": "PROP_AUDIT=1 vitest run --project prop-audit",
         "create-renderer-stub": "vite-node scripts/create-renderer-stub.ts"
     },
     "wireit": {

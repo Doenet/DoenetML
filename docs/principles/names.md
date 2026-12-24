@@ -946,7 +946,6 @@ expectedFailures:
         reason: "an index into a math that is one number is a silent blank or gives it"
         fails:
             - "after the load: p1 shows"
-            - "after the load: p2 shows"
             - 'after the load: no error at "$ml[1][1]"'
             - 'after the load: no error at "$ml[2][2][1]"'
 ```
