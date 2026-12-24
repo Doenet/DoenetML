@@ -5835,39 +5835,6 @@ steps:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "an index after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
-        fails:
-            - 'after the load: no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 1 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 2 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 2 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 3 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 4 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 5 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 5 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 8 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 9 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 9 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 10 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
-            - "after step 10 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 11 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
-            - "after step 11 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 12 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 12 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 13 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 13 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
