@@ -4859,8 +4859,8 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit isn't a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
@@ -4950,8 +4950,8 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit is not a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
@@ -5855,14 +5855,6 @@ steps:
     - { do: submit, name: x, expect: {} }
     - { do: submit, name: hello, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a missing text response shows nothing, not \uff3f"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (editMath): shows"
-            - "after step 4 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -7222,12 +7214,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0 false" } }
     - { do: typeMath, name: ans, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.8 true" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "disableAfterCorrect disables only at full credit, not on a correct submission whose credit the factor lowered"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.disable-wrong-choices: `disableWrongChoices` disables each choice submitted for less than full credit
@@ -7294,16 +7280,6 @@ expectedFailures:
         reason: "no warning at a credit that isn't a number"
         fails:
             - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3760"
-        reason: 'the answer with credit="abc" is refused (#3734); disableWrongChoices is cells-unsupported-attribute'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
-            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -9218,14 +9194,6 @@ steps:
               sec: { checkWork: { state: unsubmitted } }
               mi1: { correctness: none }
               mi2: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit and submission, not the section's"
-        fails:
-            - "after step 3 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi2: correctness"
-            - "after step 4 (typeMath): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9279,13 +9247,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9325,13 +9286,6 @@ steps:
               sec: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the section's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9371,13 +9325,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9510,16 +9457,6 @@ steps:
               p: { checkWork: { state: correct } }
               m1: { correctness: correct }
               m2: { correctness: correct }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted, and each input is colored by its own answer's credit (#3877)"
-        fails:
-            - "after step 3 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.percent"
-            - "after step 5 (submit): renders m1: correctness"
-            - "after step 5 (submit): renders m2: correctness"
 ```
 
 ```yaml case
@@ -9538,11 +9475,4 @@ steps:
           renders: { d: { checkWork: { state: partial, percent: 50 } } }
           references:
               - { ref: $d.creditAchieved, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted"
-        fails:
-            - "after step 3 (submit): renders d: checkWork.state"
-            - "after step 3 (submit): renders d: checkWork.percent"
 ```

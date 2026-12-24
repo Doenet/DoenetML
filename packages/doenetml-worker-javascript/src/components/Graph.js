@@ -26,7 +26,7 @@ import {
     deleteChildrenFromDynamicChild,
 } from "../utils/dynamicChildren";
 // PreFigure conversion architecture and extension guide:
-// see src/utils/prefigure/README.md
+// see packages/utils/src/prefigure/README.md
 import { returnGraphPrefigureStateVariableDefinitions } from "../utils/prefigure/stateVariable";
 import { codedDiagnostic } from "../utils/diagnostics";
 import {

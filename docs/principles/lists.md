@@ -1295,25 +1295,14 @@ expectedFailures:
             - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
-        ref: "#4176, #3005"
-        reason: "a sequence whose length a value gives is an error as the target (cells-no-default-prop), so the searchSorted has no results"
+        ref: "#4235, #3005"
+        reason: "a sum of no results is a blank, not 0, and an index past an end that can change, or a list of none, has no info"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$which[2]"'
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): p3 shows'
-            - 'after step 3 (typeMath): p5 shows'
-            - 'after step 3 (typeMath): p4 shows'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
-            - 'after step 4 (typeMath): shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
 ```
 
 ```yaml case
@@ -2497,7 +2486,6 @@ expectedFailures:
         ref: "#2987"
         reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath)'
             - 'after step 2 (typeMath)'
             - 'after step 3 (typeMath)'
@@ -3003,14 +2991,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$gr.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$gr.P.x"'
             - 'after the load: unexpected warning doenet-w0104 at "$gcc.numItems"'
-    cells:
-        ref: "#3853"
-        reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
-            - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
 ```
 
 ```yaml case
@@ -3193,13 +3173,6 @@ doenetML: |
     <p name="q">$g.P.x</p>
 expect:
     showsOf: [{ name: q, shows: "1" }]
-expectedFailures:
-    cells:
-        ref: "#3853"
-        reason: "a name and a property after a group are refused: only $name.prop is read"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g.P.x"'
 ```
 
 ```yaml case
@@ -5242,7 +5215,6 @@ expectedFailures:
         ref: "#3780, #3630"
         reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 
