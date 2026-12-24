@@ -2407,7 +2407,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// writes one number as its content, references in it or not (`2$a`):
     /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
     /// the tokenizer leaves to the engine (ADR 0141).
-    pub(crate) fn ref_content_one_number(&self, p: RefId) -> bool {
+    /// With `literal`, a reference in it is none either (`<math>2</math>`):
+    /// a math the build lowers whatever its references hold.
+    pub(crate) fn ref_content_one_number(&self, p: RefId, literal: bool) -> bool {
         use crate::compile::expr::{Token, named_constant};
         let Some(row) = self.ref_written_row(p) else {
             return false;
@@ -2441,17 +2443,24 @@ impl<'a> PlanCtx<'_, 'a> {
             let t = rd.template_up(rt, hops);
             rd.referent_row(t, e).component_type.def().flags.worked
         };
-        if mt.macros.iter().any(|&m| reads_input(m)) {
+        // Its value is what it extends or copies, whatever it writes.
+        let d = rd.dast;
+        if d.attr_peek(row.node, "extend").is_some() || d.attr_peek(row.node, "copy").is_some() {
+            return false;
+        }
+        if (literal && !mt.macros.is_empty()) || mt.macros.iter().any(|&m| reads_input(m)) {
             return false;
         }
         let toks = mt.tokens().to_vec();
-        toks.iter().enumerate().all(|(i, t)| match t {
-            Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
-            Token::Ident(name) => {
-                named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
-            }
-            _ => true,
-        })
+        // Nothing written is the blank, no number.
+        !toks.is_empty()
+            && toks.iter().enumerate().all(|(i, t)| match t {
+                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Ident(name) => {
+                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+                }
+                _ => true,
+            })
     }
 
     /// Whether the `<conditionalContent>` reference `p` names by a path of
