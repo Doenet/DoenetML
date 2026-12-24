@@ -211,10 +211,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         Find::Place => Reduction::SearchSorted { right, unsorted },
     };
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
-    // A collection whose count only the run knows, written last: its items,
-    // the missing value past its count, which equals no target and is
-    // neither least nor greatest (ADR 0129, amended).
-    let (pieces, counts, trailing) = super::sort::live_operands(ctx, pieces);
+    // A collection whose count only the run knows: its first items stand
+    // for it where the operands' type is read; the position is found in
+    // the list of every item, however many (LISTS-2.5).
+    let written = pieces.clone();
+    let (pieces, counts, _) = super::sort::live_operands(ctx, pieces);
     // How bare text is read, and so how the operands compare: as text when
     // any is a text, as booleans when `type` says so, as maths, ordered as
     // a sort orders them, when any is one (plain text is maths, TYPES-2.6,
@@ -225,12 +226,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let as_text = compared == Mode::Text;
     let as_boolean = compared == Mode::Boolean;
     let as_math = compared == Mode::Math;
-    // A `<searchSorted>` of one places its operand among the live items:
-    // the missing value past the count is before nothing, so it moves no
-    // position, sorted or not (ADR 0129).
-    if !counts.is_empty() && (!trailing || as_text || as_boolean || as_math) {
+    if !counts.is_empty() && (as_text || as_boolean || as_math) {
         return Err(Error::Unsupported(format!(
-            "<{}> of a collection whose count a value gives: only numbers, one collection written last",
+            "<{}> of a collection whose count a value gives: only of numbers",
             ty.tag()
         )));
     }
@@ -246,7 +244,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         warn_no_place(ctx, &text);
     }
     let sym_mode = if as_text { Mode::Text } else { Mode::Math };
-    let pieces_len = pieces.len();
     let mut wiring = ElemWiring::of(ty);
     let value = match (takes_target, attrs.target) {
         // No position, as the current core answers (0), with the warning.
@@ -297,6 +294,30 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             )
             .into()
         }
+        (_, target) if !counts.is_empty() => {
+            let joined = super::over_math::joined_items(ctx, &mut wiring, &written)?
+                .expect("a collection among them");
+            let target = target.map(|t| wiring.hidden(t));
+            let list = match target {
+                // The target first, then the items.
+                Some(target) => wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::ListJoin {
+                        n: 2,
+                        lists: 0b10,
+                        kinds: 0,
+                        writes: false,
+                    }),
+                    vec![target, joined],
+                )),
+                None => joined,
+            };
+            let post = super::over_math::reduce_post(op, false, crate::program::Post::None);
+            let found = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Normalize { post }),
+                vec![list],
+            ));
+            Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![found])
+        }
         (_, target) => {
             let mut args = Vec::new();
             if let Some(target) = target {
@@ -324,17 +345,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
                 },
                 args,
             );
-            if counts.is_empty() || find == Find::Equal {
-                found.into()
-            } else {
-                // No live operand is no position, 0, not the first slot.
-                let found = wiring.hidden(found);
-                let others = pieces_len - super::sort::MAX_LIVE_ITEMS;
-                let live = super::sort::live_count(&mut wiring, others, &counts);
-                let one = wiring.hidden(Source::constant(1.0));
-                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![one, live]));
-                Wire::computed(OpSpec::Mul, vec![found, any])
-            }
+            found.into()
         }
     };
     wiring.set_planned(Planned { value });

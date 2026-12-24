@@ -1325,7 +1325,9 @@ impl<'a> Planning<'a> {
                             wide,
                         ) =>
                 {
-                    crate::components::operators::sort::MAX_LIVE_ITEMS
+                    // What follows it has no place of its own: it moves
+                    // up to the collection's count.
+                    break;
                 }
                 ListPiece::Reference(q) | ListPiece::Element(q) => {
                     match self.splice_within(t, *q, &mut Vec::new(), row.entry_ports().len() == 2) {
