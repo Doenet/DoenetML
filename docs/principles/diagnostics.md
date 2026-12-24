@@ -2154,10 +2154,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3826, #3840"
-        reason: "type on a repeat is refused, so for is not checked; the repeat and the list are compared by tag (e0094)"
+        reason: "a written type on a repeat converts each item, so for over texts typed math is not e0081 (repeat.type); the repeat and the list are compared by tag (e0094)"
         fails:
             - 'after the load: no error at "for=\"$tl\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 

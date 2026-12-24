@@ -5846,15 +5846,13 @@ expectedFailures:
             - 'after the load: no warning at "$k3"'
     cells:
         ref: "#3826, #3539"
-        reason: "type on a repeat is refused, and a list or a math compared with true gives no warning"
+        reason: "a math's entries read as texts by a repeat's type are refused, and a list or a math compared with true gives no warning"
         fails:
-            - 'after the load: d1 shows'
             - 'after the load: d2 shows'
-            - 'after the load: d3 shows'
             - 'after the load: no warning at "$k1"'
             - 'after the load: no warning at "$k2"'
             - 'after the load: no warning at "$k3"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$k2\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
 ```
 
 
