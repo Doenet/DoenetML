@@ -66,4 +66,10 @@ spec! {
                   <ref name="r" to="$s"/><ref name="q" to="$u"/>"#;
         expect { "r.linkText" = "Section 2", "q.linkText" = "Other" }
     }
+
+    case "its text is what it shows" {
+        doenet r#"<ref name="r" to="https://a.b">hi there</ref><ref name="q" to="https://a.b"/>
+                  <text name="t">[$r.text] [$q.text]</text>"#;
+        expect { "t.value" = "[hi there] [https://a.b]" }
+    }
 }

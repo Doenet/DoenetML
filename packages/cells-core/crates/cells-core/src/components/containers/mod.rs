@@ -254,6 +254,9 @@ pub(crate) mod short_description {
             // What its parent's accessible name is, which the view reads.
             value: by_planner { text, rendered },
         }
+        alternate_names {
+            text: value,
+        }
         planner: Plan(plan),
     }
 
@@ -262,10 +265,12 @@ pub(crate) mod short_description {
     /// 181): an `<m>`, a referenced math and a referenced function as their
     /// text (`x²`), a blank as one; else as they show.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-        if ctx.sole_literal_text().is_some() {
-            return crate::components::containers::label::plan(ctx);
-        }
         let mut wiring = ElemWiring::of(ctx.component_type());
+        if let Some(id) = ctx.sole_literal_text() {
+            let value = Wire::given_text(GivenId::Children(0), id);
+            wiring.set_planned(Planned { value });
+            return Ok(wiring);
+        }
         let value = match ctx.children_as_text(&mut wiring, false)? {
             Some(source) => Some(source),
             None => ctx.children_shown(&mut wiring)?,

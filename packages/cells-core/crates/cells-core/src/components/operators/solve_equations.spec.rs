@@ -48,4 +48,10 @@ spec! {
         expect { "t.value" = "＿", "u.value" = 1 }
         diagnostics ["doenet-w0182"]
     }
+
+    case "its variable as a list" {
+        doenet r#"<solveEquations name="s" variables="y">y^2=4</solveEquations><solveEquations name="d">x=1</solveEquations>
+                  <text name="t">[$s.variables] [$d.variables]</text>"#;
+        expect { "t.value" = "[y] [x]" }
+    }
 }

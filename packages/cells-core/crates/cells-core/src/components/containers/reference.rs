@@ -30,6 +30,10 @@ component! {
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
     }
+    // Its text is what it shows, as the current core's.
+    alternate_names {
+        text: linkText,
+    }
     // Drawn as a button rather than a link (#3350).
     presentation { createButton, textType }
     attributes {
