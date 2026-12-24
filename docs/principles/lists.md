@@ -6747,14 +6747,6 @@ expect:
     diagnostics:
         - { level: warning, marks: $s, code: doenet-w0203 }
         - { level: warning, marks: <sequence to="4"/>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "the list is shown in the math, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "<sequence to=\"4\"/>"'
 ```
 
 ```yaml case
