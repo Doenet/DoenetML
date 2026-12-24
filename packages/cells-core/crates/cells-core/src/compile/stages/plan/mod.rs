@@ -749,6 +749,7 @@ impl<'a> Planning<'a> {
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
         crate::trace::tally("style").run(|| self.plan_style_number(t, e))?;
+        self.plan_style_overrides(t, e)?;
         Ok(())
     }
 
@@ -804,6 +805,25 @@ impl<'a> Planning<'a> {
         )))
     }
 
+    /// Whether reference `p` of template `t` names a list read whole, by
+    /// names alone: not a property (`$pg.vertices`), nor a repeat.
+    fn extends_a_list(&self, t: TemplateId, p: RefId) -> bool {
+        use crate::components::ChildrenKind;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let ty = self.rd.referent_row(rt, x).component_type;
+        ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -826,6 +846,23 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
             .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+        // A list's `type` decides how its entries are read, which an extend,
+        // the same list again, can't change: an error at it, even naming
+        // the source's type (LISTS-2.8, #3075).
+        if written_list
+            && let Some(a) = d.attr_peek(row.node, "type")
+            && self.extends_a_list(t, p)
+        {
+            let attribute = d.attr_name(a).to_string();
+            return Err(Error::AtAttr {
+                attr: attribute.clone(),
+                error: Box::new(Error::ExtendAttributeChangesContent {
+                    attribute,
+                    referent: format!("${}", self.ar.ref_display(d, p)),
+                    tag: d.str(row.node).to_string(),
+                }),
+            });
+        }
         let makes_value = !written_list
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()

@@ -151,6 +151,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[path = "boolean.spec.rs"]
 mod spec;
 
+/// Whether a component of type `ty`, read whole where a value other than
+/// a math is (a number, a point), has no value there: one with no default
+/// prop that [`valueless`] says has none. A `<line>` among them is its
+/// equation only where a math reads it (#4166).
+pub(crate) fn valueless_but_in_math(ty: ComponentType) -> bool {
+    valueless(ty.tag()) && ty.def().default_prop.is_none()
+}
+
 /// Whether a component of type `ty`, read whole in math, has no value
 /// there: one with no default prop that [`valueless`] says has none, and
 /// nothing it stands in as: a `<line>` is its equation there

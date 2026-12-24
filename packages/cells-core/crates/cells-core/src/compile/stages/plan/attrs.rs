@@ -562,8 +562,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let ty = self.rd.ref_target_type(&self.ar, t, p).ok().flatten()?;
-        (ty.def().default_prop.is_none() && crate::components::values::boolean::valueless(ty.tag()))
-            .then_some(ty)
+        crate::components::values::boolean::valueless_but_in_math(ty).then_some(ty)
     }
 
     pub(super) fn plan_value_children(

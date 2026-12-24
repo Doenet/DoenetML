@@ -197,7 +197,7 @@ export const dastThunks = {
                         `The core's worker hung starting (attempt ${tries + 1} of ${maxAttempts})`,
                         e,
                     );
-                    killWedgedWorker(instance);
+                    killWedgedWorker(instance, !e.contended);
                     if (tries + 1 >= maxAttempts) {
                         failLoad(
                             dispatch,
