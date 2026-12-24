@@ -76,7 +76,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.dz                               #2866
 *.effectiveRenderer                #2866
 *.expand                           #2866
-*.expandSpecified                  #2866
 *.extrapolateBackwardMode          #2866
 *.extrapolateForwardMode           #2866
 *.f                                #2866
@@ -273,8 +272,6 @@ electronConfiguration@createVectors #2866
 electronConfiguration@expand       #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
-electronConfiguration.unordered    #2866
-ellipsis.text                      #2866
 endpoint.latex                     #2866
 endpoint.value                     #2866
 equilibriumCurve@numDiscretizationPoints #2866
@@ -313,7 +310,7 @@ functionIterates@initialValue      #2866
 gcd@createIntervals                #2866
 gcd@createVectors                  #2866
 indexOf@asList                     #2866
-indexOf.numItems                   #2866
+indexOf.numItems                   #4191
 intComma.math                      #2866
 intComma.text                      #2866
 interval@unordered                 #2866
@@ -328,8 +325,6 @@ list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
 list.numItems                      #2866
-lq.text                            #2866
-lsq.text                           #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
 matrix@expand                      #2866
@@ -344,13 +339,10 @@ matrix.y                           #2866
 matrixInput.rows                   #2866
 max@createIntervals                #2866
 max@createVectors                  #2866
-mdash.text                         #2866
-me.math                            #2866
 mean@createIntervals               #2866
 mean@createVectors                 #2866
 median@createIntervals             #2866
 median@createVectors               #2866
-men.math                           #2866
 min@createIntervals                #2866
 min@createVectors                  #2866
 mod@createIntervals                #2866
@@ -359,9 +351,6 @@ mrow@anchor                        #2866
 mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
 mrow.draggable                     #2866
-mrow.math                          #2866
-nbsp.text                          #2866
-ndash.text                         #2866
 odeSystem@number                   #2866
 odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
@@ -373,7 +362,6 @@ parabola@numDiscretizationPoints   #2866
 parabola@splineForm                #2866
 parabola@splineTension             #2866
 parabola.draggable                 #2866
-parabola.throughPoints             #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
 periodicSet.assumptions            #2866
@@ -407,11 +395,9 @@ repeat@type                        #2866
 repeat@valueName                   #2866
 round@createIntervals              #2866
 round@createVectors                #2866
-rq.text                            #2866
-rsq.text                           #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
-searchSorted.numItems              #2866
+searchSorted.numItems              #4191
 series@x                           #2866
 series.x                           #2866
 setSmallToZero@createIntervals     #2866

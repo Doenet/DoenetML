@@ -645,6 +645,7 @@ impl<'c> Builder<'c> {
                     Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
                     Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
+                    Func::Mod => self.math_op(OpSpec::Mod, &xs, scope),
                     // More than two arguments fold from the left.
                     Func::Min | Func::Max => {
                         let spec = if f == Func::Min {

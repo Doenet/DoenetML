@@ -338,14 +338,6 @@ expectedFailures:
         fails:
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
-    cells:
-        ref: "#3613"
-        reason: "a number or an integer bound to the input is refused (cells-value-does-not-fit), so the input is an error box, and an entry has no input to go to"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$n</textInput>"'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"tk\">$k</textInput>"'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ```yaml case
@@ -371,15 +363,6 @@ steps:
       name: ti
       value: \frac{a}{b}
       expect: { shows: "y + 2 z [y + 2 z]" }
-expectedFailures:
-    cells:
-        ref: "#3613"
-        reason: "a math bound to the input is refused (cells-value-does-not-fit), so the input is an error box, and an entry has no input to go to"
-        fails:
-            - "after the load: shows"
-            - "after the load: $ti is"
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$m</textInput>"'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ## Properties

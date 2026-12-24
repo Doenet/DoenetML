@@ -174,6 +174,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -285,7 +286,11 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         if !matches!(d.kind, Kind::Error | Kind::Warning) {
             continue;
         }
-        let Some(node) = d.node.filter(|&n| dast.kind(n) == NodeKind::Macro) else {
+        // A diagnostic of no node in particular (NONE) quotes nothing.
+        let Some(node) = d
+            .node
+            .filter(|&n| n != NodeId::NONE && dast.kind(n) == NodeKind::Macro)
+        else {
             continue;
         };
         let written = format!("${}", dast.macro_written(node));
@@ -324,7 +329,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    list.extend(crate::style::settle(dast).1);
+    let (styles, style_diagnostics) = crate::style::settle(dast);
+    list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, (warnings, written_maths))) = plan_and_check(
@@ -950,6 +957,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "styleDescription" | "fillStyleDescription" => &["filled"],
                 // A choice input's choices' maths are each choice's math.
                 "choiceMaths" => &["math"],
+                // A numbered equation's and a row's math is its LaTeX read
+                // as math (`derived.rs`).
+                "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
                 // A spreadsheet's evaluated cell reads its grid's texts,

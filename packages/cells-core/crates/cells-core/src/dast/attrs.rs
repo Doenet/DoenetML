@@ -34,6 +34,10 @@ pub struct LiteralAttrs {
     /// in node order: they write one all the same, which decides whether
     /// what they draw is in a style's text colors (#4227).
     referenced_style: Vec<NodeId>,
+    /// The elements whose `ref` is no literal (`ref="$P"`), in node
+    /// order: what an annotation's renderer reads to tell one whose
+    /// reference names nothing from one with none (CORE-REQUESTS row 188).
+    referenced_ref: Vec<NodeId>,
 }
 
 impl LiteralAttrs {
@@ -59,6 +63,7 @@ impl LiteralAttrs {
             attrs: Vec::with_capacity(n_attrs),
             texts: Vec::new(),
             referenced_style: Vec::new(),
+            referenced_ref: Vec::new(),
         };
         for n in elements() {
             if dast
@@ -66,6 +71,12 @@ impl LiteralAttrs {
                 .any(|a| !literal(a) && dast.attr_name(a).eq_ignore_ascii_case("styleNumber"))
             {
                 out.referenced_style.push(n);
+            }
+            if dast
+                .attrs(n)
+                .any(|a| !literal(a) && dast.attr_name(a).eq_ignore_ascii_case("ref"))
+            {
+                out.referenced_ref.push(n);
             }
             let start = out.attrs.len() as u32;
             for a in dast.attrs(n).filter(|&a| literal(a)) {
@@ -106,6 +117,11 @@ impl LiteralAttrs {
         self.referenced_style.binary_search(&node).is_ok()
     }
 
+    /// Whether `node` writes a `ref` that is no literal.
+    pub fn references_ref(&self, node: NodeId) -> bool {
+        self.referenced_ref.binary_search(&node).is_ok()
+    }
+
     /// Every node with a literal attribute, with its attributes.
     pub fn iter(&self) -> impl Iterator<Item = (NodeId, &[(StrId, AttrValue)])> {
         (0..self.nodes.len()).map(|i| (self.nodes[i].0, &self.attrs[self.range(i)]))
@@ -138,5 +154,6 @@ impl LiteralAttrs {
             + self.attrs.capacity() * 8
             + self.texts.iter().map(|t| t.len() + 16).sum::<usize>()
             + self.referenced_style.capacity() * 4
+            + self.referenced_ref.capacity() * 4
     }
 }

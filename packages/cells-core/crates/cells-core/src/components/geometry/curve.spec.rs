@@ -175,6 +175,13 @@ spec! {
         }
     }
 
+    case "a list of its critical points is a list of points, as the current core's (CORE-REQUESTS row 192)" {
+        doenet r#"<graph decorative><curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
+                  <list name="l" extend="$c.xCriticalPoints" styleNumber="2"/></graph>
+                  <number name="n">$c.numXCriticalPoints</number>"#;
+        expect { "l.numComponents" = 1, "n.value" = 1 }
+    }
+
     case "both control vectors at a point, or all of them, wait for a decision (ADR 0091)" {
         doenet r#"<graph><curve name="c" through="(1, 2) (3, 4)"/></graph>
                   <p>$c.controlVectors[1]</p>"#;
