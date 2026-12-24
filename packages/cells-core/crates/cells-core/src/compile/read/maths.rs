@@ -191,6 +191,7 @@ impl SourceReader<'_> {
                 error: Box::new(error),
             });
         }
+        let one_value = one_value || ar.number_math;
         // The brackets a list sits in are LaTeX's own in LaTeX (#4768).
         let opts = mt.read.as_ref().and_then(|r| r.opts.as_ref());
         let around = match opts {
