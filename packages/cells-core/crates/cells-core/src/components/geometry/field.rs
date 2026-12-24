@@ -109,6 +109,7 @@ type FieldFunction = ([Wire; 5], [Wire; 4], Wire, Wire);
 
 /// `functionKind`'s codes.
 const INTERPOLATED: f64 = 1.0;
+const PIECEWISE: f64 = 2.0;
 
 /// Its function, from its `<function>` member; its lattice from its
 /// attributes.
@@ -202,6 +203,28 @@ fn plan_function(
 ) -> Result<FieldFunction> {
     let f = function::Attrs::of(&member.record);
     let nodes = f.children.clone().unwrap_or_default();
+    // A piecewise function written in it (`<slopeField><piecewiseFunction>`,
+    // which the parser's sugar wraps): a function of one input and one
+    // output, which a field does not evaluate, as a piecewise function it
+    // names (`functionKind`).
+    if ctx.lone_element(&nodes).as_deref() == Some("piecewiseFunction") {
+        if field.outputs != 1 {
+            warn_one_output(ctx, field, ty);
+            return Ok(no_function());
+        }
+        return Ok((
+            [
+                Wire::constant(1.0),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::constant(1.0),
+                Wire::constant(1.0),
+            ],
+            function::whole_line(),
+            Wire::absent(),
+            Wire::constant(PIECEWISE),
+        ));
+    }
     let (toks, _) = ctx.math_tokens(&nodes)?;
     if let [Token::Cell(p)] = toks[..]
         && let Some(named) = ctx.reference_type(p)?.filter(|t| names_function(*t))
@@ -243,15 +266,7 @@ fn plan_function(
     // all the same.
     if f.through.is_some() || f.minima.is_some() || f.maxima.is_some() || f.extrema.is_some() {
         if field.outputs != 1 {
-            ctx.warn(
-                WRONG_OUTPUTS,
-                &format!(
-                    "`<{}>` needs a function with two outputs, but the one given has 1 output. \
-                     `<{}>` is the component for that function.",
-                    ty.tag(),
-                    field.other
-                ),
-            );
+            warn_one_output(ctx, field, ty);
             return Ok(no_function());
         }
         return Ok((
@@ -346,6 +361,20 @@ fn plan_function(
         all,
         Wire::constant(0.0),
     ))
+}
+
+/// A vector field given a function of one output (an interpolated or a
+/// piecewise one): the warning a formula of one output gets.
+fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
+    ctx.warn(
+        WRONG_OUTPUTS,
+        &format!(
+            "`<{}>` needs a function with two outputs, but the one given has 1 output. \
+             `<{}>` is the component for that function.",
+            ty.tag(),
+            field.other
+        ),
+    );
 }
 
 /// Whether `ty` has a prop `name`.
