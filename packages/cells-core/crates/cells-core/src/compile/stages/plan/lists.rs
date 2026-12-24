@@ -55,6 +55,18 @@ enum GroupItem {
     Several { collection: bool },
 }
 
+/// What a reference that names a choice stands for among a list's items
+/// (LISTS-2.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ChoiceItem {
+    /// Not a choice each branch of which holds one value list.
+    Other,
+    /// A list of this many entries, whichever branch shows.
+    Entries(usize),
+    /// Lists of different lengths, or of one not told.
+    Uneven,
+}
+
 /// Planning, lists: how many entries a reference contributes, from the
 /// records of what it names, never their plans (ADR 0029).
 impl<'a> Planning<'a> {
@@ -432,7 +444,7 @@ impl<'a> Planning<'a> {
             return Splice::Entries(made.len());
         }
         // A choice showing a list stands for that list (LISTS-2.4).
-        if let Some(Some(n)) = self.choice_entries(t, p, visiting, points) {
+        if let ChoiceItem::Entries(n) = self.choice_entries(t, p, visiting, points) {
             return Splice::Entries(n);
         }
         // A reference that names nothing is one missing entry.
@@ -442,32 +454,32 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// How many entries the list has that reference `p` of template `t`
-    /// stands for, where it names whole a select of one or a conditional
-    /// with an else, each branch of which holds one value list: Some(None)
-    /// where the branches' differ or one's count is not told. None for any
-    /// other reference.
+    /// The list reference `p` of template `t` stands for, where it names
+    /// whole a select of one or a conditional with an else, each branch of
+    /// which holds one value list.
     fn choice_entries(
         &self,
         t: TemplateId,
         p: RefId,
         visiting: &mut Vec<(TemplateId, ElemId)>,
         points: bool,
-    ) -> Option<Option<usize>> {
+    ) -> ChoiceItem {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
-            return None;
+            return ChoiceItem::Other;
         }
         let cid = match plan.steps[..] {
             [.., Step::Iface(cid, ref path)] if path.is_empty() => cid,
             [.., Step::Elem(_)] | [.., Step::Elem(_), Step::Item(Collection::Picks, _)] => {
-                let (rt, x) = self.choice_named(t, p)?;
+                let Some((rt, x)) = self.choice_named(t, p) else {
+                    return ChoiceItem::Other;
+                };
                 let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
-                    return None;
+                    return ChoiceItem::Other;
                 };
                 cid
             }
-            _ => return None,
+            _ => return ChoiceItem::Other,
         };
         let def = self.rd.choice(cid);
         let one = match def.reactive {
@@ -475,17 +487,22 @@ impl<'a> Planning<'a> {
             false => def.num_to_select == Some(1),
         };
         if !one || def.branches.is_empty() {
-            return None;
+            return ChoiceItem::Other;
         }
         let mut lens = Vec::with_capacity(def.branches.len());
         for &b in &def.branches {
-            let x = self.rd.one_elem(b)?;
+            let Some(x) = self.rd.one_elem(b) else {
+                return ChoiceItem::Other;
+            };
             if !is_value_list(self.rd.referent_row(b, x).component_type, points) {
-                return None;
+                return ChoiceItem::Other;
             }
             lens.push(self.list_len(b, x, visiting, points));
         }
-        Some(lens[0].filter(|_| lens.iter().all(|&n| n == lens[0])))
+        match lens[0] {
+            Some(n) if lens.iter().all(|&k| k == Some(n)) => ChoiceItem::Entries(n),
+            _ => ChoiceItem::Uneven,
+        }
     }
 
     /// The choice element reference `p` of template `t` names by a path of
@@ -1239,7 +1256,7 @@ impl<'a> Planning<'a> {
         // One whose branches' lists differ in length would change how many
         // entries the list has: refused where it is, not read as one entry.
         let points = self.rd.own_row(t, e).component_type.lists_points();
-        if self.choice_entries(t, p, &mut Vec::new(), points) == Some(None) {
+        if self.choice_entries(t, p, &mut Vec::new(), points) == ChoiceItem::Uneven {
             let node = match self.choice_named(t, p) {
                 _ if self.ar.refs[p.index()].node != NodeId::NONE => self.ar.refs[p.index()].node,
                 Some((rt, x)) => self.rd.referent_row(rt, x).node,
@@ -2027,7 +2044,7 @@ impl<'a> Planning<'a> {
         if [false, true].into_iter().any(|points| {
             matches!(
                 self.choice_entries(t, p, &mut Vec::new(), points),
-                Some(Some(_))
+                ChoiceItem::Entries(_)
             )
         }) {
             let whole = self.shown_list(t, p);
