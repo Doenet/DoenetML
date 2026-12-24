@@ -176,4 +176,17 @@ spec! {
                   <text name="t">$v.createVectors $i.createIntervals</text>"#;
         expect { "v.expr" = "(1, 2)", "i.expr" = "(1, 2)", "d.value" = 2, "t.value" = "true true" }
     }
+
+    // The text of its `input` read as a `<math>`'s, by its
+    // `splitSymbols`, `functionSymbols` and `parseScientificNotation`, as
+    // the current core's (#2866).
+    case "its input's text is read as a math's" {
+        doenet r#"<function name="g">x^2</function><function name="f" variables="x y">x+y</function>
+                  <evaluate name="e" function="$g" input="1.2E1" parseScientificNotation/>
+                  <evaluate name="s" function="$g" input="xy" splitSymbols="false"/>
+                  <evaluate name="h" function="$g" input="h(2)" functionSymbols="h"/>
+                  <evaluate name="t" function="$f" input="1E1, 2E1" parseScientificNotation/>
+                  <evaluate name="p" function="$g" input="xy"/>"#;
+        expect { "e.value" = 144, "s.expr" = "xy^2", "h.expr" = "h(2)^2", "t.value" = 30, "p.expr" = "x^2 y^2" }
+    }
 }
