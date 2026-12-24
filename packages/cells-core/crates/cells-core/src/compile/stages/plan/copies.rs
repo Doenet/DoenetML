@@ -85,6 +85,45 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
+        // Nor a boolean from a number, a math or a point (REFERENCES-2.2):
+        // `<boolean extend="$m[1]"/>`. An answer's response, whose type the
+        // submission tells, may be one.
+        let response = self
+            .rd
+            .static_target(&self.ar, t, p)
+            .is_some_and(|(rt, x)| {
+                let ty = self.rd.own_row(rt, x).component_type;
+                ty == crate::components::Role::Response.ty() || ty.tag() == "answer"
+            });
+        if component_type.plays(crate::components::Role::BooleanValue)
+            && !response
+            && let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p)
+            && let Some(referent_type) = match kind {
+                ValueKind::Number => Some("number"),
+                ValueKind::Math => Some("math"),
+                ValueKind::Point => Some("point"),
+                _ => None,
+            }
+        {
+            let d = self.rd.dast;
+            let node = self.ar.refs[p.index()].node;
+            let referent = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+                d.macro_written(node)
+            } else {
+                self.ar.ref_display(d, p).to_string()
+            };
+            let hint = if kind == ValueKind::Point {
+                String::new()
+            } else {
+                format!(". To test it, write <boolean>${referent} != 0</boolean>")
+            };
+            return Err(Error::ExtendNotA {
+                referent,
+                referent_type: referent_type.into(),
+                component_type: component_type.tag().into(),
+                hint,
+            });
+        }
         // A text made from a value (REFERENCES-2.2), by an extend or a copy
         // (COPIES-1.8): planned as one with the value written in it, which
         // shows it, and reads its words and characters (#2988). A linked
