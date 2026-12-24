@@ -4212,13 +4212,20 @@ impl<'a> SourceReader<'a> {
                                     }
                                     entries.push(EntryIndex {
                                         index,
-                                        width: EntryIndex::IN_HANDLE,
+                                        width: if component_type.handle_sel() == Some(one) {
+                                            self.width_inside(ar, cur_t, e, &entries)
+                                        } else if !entries.is_empty() {
+                                            EntryIndex::INSIDE
+                                        } else {
+                                            // A property's list may hold one value.
+                                            EntryIndex::IN_HANDLE
+                                        },
                                     });
                                 }
                                 if let Some(k) = coord {
                                     entries.push(EntryIndex {
                                         index: IndexPlan::constant(k),
-                                        width: EntryIndex::IN_HANDLE,
+                                        width: EntryIndex::INSIDE,
                                     });
                                 }
                                 prop = Some(prop_of(one));
@@ -4290,7 +4297,7 @@ impl<'a> SourceReader<'a> {
                             {
                                 entries.push(EntryIndex {
                                     index: IndexPlan::constant(k),
-                                    width: EntryIndex::IN_HANDLE,
+                                    width: EntryIndex::INSIDE,
                                 });
                                 prop = Some(prop_of(hsel));
                                 break;
@@ -4708,7 +4715,7 @@ impl<'a> SourceReader<'a> {
                     }
                     entries.push(EntryIndex {
                         index,
-                        width: EntryIndex::IN_HANDLE,
+                        width: EntryIndex::INSIDE,
                     });
                     continue;
                 }
@@ -4776,7 +4783,7 @@ impl<'a> SourceReader<'a> {
                     }
                     entries.push(EntryIndex {
                         index,
-                        width: EntryIndex::IN_HANDLE,
+                        width: self.width_inside(ar, cur_t, e, &entries),
                     });
                     prop = Some(RefProp::of(ek, hsel));
                     continue;
@@ -4819,16 +4826,20 @@ impl<'a> SourceReader<'a> {
                     }
                     // Past the entries of the tuple its entry is written
                     // as (`$tl[2][3]` of `(1,2) (3,4)`, DIAGNOSTICS-2.7).
-                    if let [only] = &entries[..]
-                        && let Some(k) = only.index.constant_value().filter(|&k| k >= 1)
-                        && let Some(n) = self.written_list_piece_dims(cur_t, e, k as usize)
+                    let path: Option<Vec<usize>> = entries
+                        .iter()
+                        .map(|x| usize::try_from(x.index.constant_value()?).ok())
+                        .collect();
+                    if let Some(path) = path
+                        && let [k, inside @ ..] = &path[..]
+                        && let Some(n) = self.written_list_piece_dims(cur_t, e, *k, inside)
                     {
-                        let r = self.entry_written_at(&index, n, cur_t, e, display, &[k as usize]);
+                        let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
                     }
                     entries.push(EntryIndex {
                         index,
-                        width: EntryIndex::IN_HANDLE,
+                        width: EntryIndex::INSIDE,
                     });
                     continue;
                 }
@@ -8594,7 +8605,7 @@ impl SourceReader<'_> {
             // Written as an index after the property (`.xs[3]`), not by
             // name (`$pl[2].z`).
             let written = self.dast.macro_written(m);
-            if let Some(n) = self.written_list_piece_dims(rt, x, k)
+            if let Some(n) = self.written_list_piece_dims(rt, x, k, &[])
                 && j >= n
                 && written.matches('[').count() > 1
             {
@@ -8622,11 +8633,33 @@ impl SourceReader<'_> {
         false
     }
 
-    /// How many entries entry `k` (from 1) of list `e` of template `t` is
-    /// written with: a list of points or of math whose content is its own
+    /// The width of the next entry after `entries` an author's index names
+    /// inside the value math `e` of template `t` holds: a scalar has none
+    /// (NAMES-1.3, #3816), but the value of a `<mathInput list>` holding
+    /// one is that one, its first entry.
+    fn width_inside(&self, ar: &Arenas, t: TemplateId, e: ElemId, entries: &[EntryIndex]) -> u8 {
+        let ty = self.elem(t, e).component_type;
+        if entries.is_empty()
+            && crate::components::inputs::math_input::list_attr_makes_a_list(ty)
+            && !self.holds_one_entry(ar, t, e)
+        {
+            EntryIndex::IN_HANDLE
+        } else {
+            EntryIndex::INSIDE
+        }
+    }
+
+    /// How many entries entry `k` (from 1) of list `e` of template `t`, or
+    /// the entry `inside` names in it, is written with: a list of points or of math whose content is its own
     /// text alone, its piece `k` a parenthesized tuple of no brackets
     /// inside (`(1,2)`). `None` for any other.
-    fn written_list_piece_dims(&self, t: TemplateId, e: ElemId, k: usize) -> Option<usize> {
+    fn written_list_piece_dims(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        inside: &[usize],
+    ) -> Option<usize> {
         use crate::components::EntryKind;
         let row = self.elem(t, e);
         let (d, node) = (self.dast, row.node);
@@ -8646,15 +8679,32 @@ impl SourceReader<'_> {
         }
         let text: String = children.iter().map(|&c| d.str(c)).collect();
         let pieces = crate::components::values::list::split_pieces(&text);
-        let inner = pieces
-            .get(k - 1)?
-            .trim()
-            .strip_prefix('(')?
-            .strip_suffix(')')?;
+        let brackets = [
+            '(', ')', '[', ']', '{', '}', '⟨', '⟩', '<', '>', '|', ',', '$', '\\',
+        ];
+        let scalar = |piece: &str| !piece.trim().is_empty() && !piece.contains(brackets);
+        let piece = pieces.get(k.checked_sub(1)?)?.trim();
+        // One number or symbol has no entries (`$ml[2][1]` of `(1,2) c`,
+        // NAMES-1.3, #3816), nor has an entry of a tuple of them.
+        if row.component_type.list_entry() == Some(EntryKind::Math)
+            && inside.is_empty()
+            && scalar(piece)
+        {
+            return Some(0);
+        }
+        let inner = piece.strip_prefix('(')?.strip_suffix(')')?;
         if inner.contains(['(', ')', '[', ']', '{', '}', '$']) {
             return None;
         }
-        Some(inner.split(',').count())
+        match *inside {
+            [] => Some(inner.split(',').count()),
+            [j] => inner
+                .split(',')
+                .nth(j.checked_sub(1)?)
+                .is_some_and(scalar)
+                .then_some(0),
+            _ => None,
+        }
     }
 
     /// A literal index past the points a shape's DoenetML fixes

@@ -1209,13 +1209,15 @@ impl Outlining<'_> {
 impl Outlining<'_> {
     /// [`Self::add_choice`] of a container copy's clone `e` of choice `of`,
     /// whose DoenetML is `source`: with what a copy that made `of` wrote,
-    /// its condition or count and the branches it added.
+    /// its condition or count and the branches it added. `named` is the
+    /// reference to `of`, which a clone of a held case reads.
     pub(super) fn add_choice_again(
         &mut self,
         t: TemplateId,
         e: ElemId,
         source: NodeId,
         of: (TemplateId, ElemId),
+        named: RefId,
     ) -> Result<()> {
         let body = self.outlined(of.0).elems[of.1.index()].body.clone();
         if let Some(made) = self.choices_made.get(&of).cloned() {
@@ -1236,6 +1238,14 @@ impl Outlining<'_> {
             mine.num_to_select = count;
             mine.count_at = at;
             mine.with_replacement = again;
+        }
+        // The case a copy holds since it was made is the clone's too, not
+        // the one its conditions choose now (COPIES-1.1).
+        if let Body::Choice(theirs) = self.outlined(of.0).elems[of.1.index()].body
+            && self.settled.choices[theirs.index()].follow_held
+            && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
+        {
+            self.settled.choices[mine.index()].follows = Some(named);
         }
         Ok(())
     }

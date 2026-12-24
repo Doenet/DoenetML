@@ -153,9 +153,13 @@ impl Outlining<'_> {
     }
 
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        let p = self
-            .with_clones(|cp| cp.plan_extend(t, e))?
-            .expect("a container copy extends");
+        let Some(p) = self.with_clones(|cp| cp.plan_extend(t, e))? else {
+            // A group that holds the choice it is made from, beside content
+            // of its own: its children are made.
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = None;
+            return Ok(());
+        };
         // Planning made it again as the select it extends (#3893): it
         // copies nothing.
         if self.group_made_a_choice(t, e) {
@@ -975,7 +979,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice_again(t, ne, source, (ft, c))?;
+                        self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
                             && (path.is_some() || copy != CopyKind::Copy)
                         {
@@ -1007,7 +1011,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice_again(t, ne, source, (ft, c))?;
+                        self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
                         if !copy.unlinked()
@@ -1320,29 +1324,8 @@ impl Outlining<'_> {
         if let Some(choice) = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
             Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
             _ => None,
-        }) && self.settled.choices[choice.index()].reactive
-            // An `<else>`, or a case whose condition is written `true`,
-            // is shown whenever no case before it is: never missing.
-            && !self.settled.choices[choice.index()]
-                .conditions
-                .iter()
-                .any(|c| {
-                    c.is_none_or(|a| {
-                        self.rd()
-                            .attr_text(a)
-                            .is_some_and(|t| t.trim().eq_ignore_ascii_case("true"))
-                    })
-                })
-        {
-            let written = self.dast.macro_written(m);
-            let tag = self.dast.str(node).to_string();
-            self.ar.warn(
-                node,
-                "doenet-i0055",
-                &format!(
-                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
-                ),
-            );
+        }) {
+            self.warn_missing_without_case(choice, node, m);
         }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what
@@ -1388,29 +1371,41 @@ impl Outlining<'_> {
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
-            && self.one_component_cases(cid)
+            // A copy holds the case it is made from (COPIES-1.1), which this
+            // core does not do for a value: one of a conditional with no
+            // else stays refused.
+            && (self.rd().one_component_cases(cid)
+                || !self.outlined(t).elems[e.index()].copy.unlinked()
+                    && self.one_component_each_case(cid))
         {
             self.ar
                 .ref_mut(p)
                 .steps
                 .push(Step::Iface(cid, Box::new([])));
+            self.warn_missing_without_case(cid, node, m);
         }
-        // A `<group>` extending a `<group rendered>`, which is a
-        // conditional (PLACEMENT-1.2, #3868): that conditional rebuilt
-        // where the extend stands, as an extend of one is (#3767). So is a
-        // `<conditionalContent>` a group adds nothing to (REFERENCES-2.2,
-        // #3811).
+        // A `<group>` extending a conditional, or a `<group rendered>`,
+        // which is one (PLACEMENT-1.2, #3868): that conditional rebuilt
+        // where the extend stands, as an extend of one is (#3767).
         if component_type.plays(Role::Group)
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(rt), Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && rt.choice_prop().is_some()
-            && {
-                let source = self.source_node(rt_t, re);
-                source != NodeId::NONE
-                    && (self.dast.str(source) == "group"
-                        || (self.only_links(node) && self.dast.str(source) == "conditionalContent"))
-            }
+            && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
+            && self.settled.choices[cid.index()].reactive
         {
+            // A copy written in a conditional's case is made when that case
+            // is shown, from the case its source shows then; this core
+            // makes it at load: refused, as in `copy_iface_cases` (#3840).
+            if self.outlined(t).elems[e.index()].copy.unlinked() && self.in_conditional_case(t) {
+                return Err(Error::Unsupported(
+                    "a group copied from a <conditionalContent>, written in a case of another: made when that case is shown"
+                        .into(),
+                ));
+            }
+            if self.group_of_choice(t, e, p, rt) {
+                return Ok(None);
+            }
             {
                 let el = &mut self.outlined_mut(t).elems[e.index()];
                 el.component_type = rt;
@@ -1469,6 +1464,10 @@ impl Outlining<'_> {
                     referent_type: ty.tag().into(),
                     component_type: component_type.tag().into(),
                 });
+            }
+            if self.group_of_choice(t, e, p, ty) {
+                self.settle_lists();
+                return Ok(None);
             }
             {
                 let el = &mut self.outlined_mut(t).elems[e.index()];
@@ -1747,10 +1746,88 @@ impl Outlining<'_> {
             .map(|tag| format!("`<{tag}>`"))
     }
 
+    /// A `<group>` `e` made from the choice reference `p` names, of type
+    /// `ty`, that holds content of its own: it stays a group, holding that
+    /// choice shown again and then its content (COPIES-1.10), as
+    /// `<group>$s more</group>` does. False for one with none, which is
+    /// made that choice itself, unless it is a copy of a conditional.
+    fn group_of_choice(&mut self, t: TemplateId, e: ElemId, p: RefId, ty: ComponentType) -> bool {
+        let (node, copy) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (el.node, el.copy)
+        };
+        let d = self.dast;
+        // A copy of a conditional holds the case shown when it is made
+        // (COPIES-1.1), so it is no conditional of its own.
+        let held = copy.unlinked() && ty.choice_prop().is_some();
+        if node == NodeId::NONE
+            || !held
+                && !d
+                    .children(node)
+                    .iter()
+                    .any(|&c| d.kind(c) != NodeKind::Other && !self.rd().is_blank(c))
+        {
+            return false;
+        }
+        let Some(m) = ["extend", "copy", "copyWithState"]
+            .iter()
+            .find_map(|a| d.attr_peek(node, a))
+            .and_then(|a| self.rd().single_macro(a))
+        else {
+            return false;
+        };
+        let scope = self.rd().child_scope(t, e);
+        let x = self
+            .push_elem(t, m, ty, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.outlined_mut(t).elems[x.index()].copy = copy;
+        self.outlined_mut(t).elems[e.index()]
+            .children
+            .insert(0, Child::Elem(x));
+        self.work.to_plan.push((t, x));
+        let mut done = HashSet::default();
+        self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
+        if held && let Body::Choice(cid) = self.outlined(t).elems[x.index()].body {
+            let def = &mut self.settled.choices[cid.index()];
+            def.follows = Some(p);
+            def.follow_held = true;
+        }
+        true
+    }
+
+    /// An info at `node`, a tag made from what reference `m` names in
+    /// conditional `choice`, where no case may be shown: it is missing
+    /// while none is.
+    fn warn_missing_without_case(&mut self, choice: ChoiceId, node: NodeId, m: NodeId) {
+        // An `<else>`, or a case whose condition is written `true`, is
+        // shown whenever no case before it is: never missing.
+        let def = &self.settled.choices[choice.index()];
+        if !def.reactive
+            || def.conditions.iter().any(|c| {
+                c.is_none_or(|a| {
+                    self.rd()
+                        .attr_text(a)
+                        .is_some_and(|t| t.trim().eq_ignore_ascii_case("true"))
+                })
+            })
+        {
+            return;
+        }
+        let written = self.dast.macro_written(m);
+        let tag = self.dast.str(node).to_string();
+        self.ar.warn(
+            node,
+            "doenet-i0055",
+            &format!(
+                "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
+            ),
+        );
+    }
+
     /// Whether choice `cid` stands in as the component of its case chosen
-    /// ([`SourceReader::one_component_cases`]).
-    fn one_component_cases(&self, cid: ChoiceId) -> bool {
-        self.rd().one_component_cases(cid)
+    /// ([`SourceReader::one_component_each_case`]).
+    fn one_component_each_case(&self, cid: ChoiceId) -> bool {
+        self.rd().one_component_each_case(cid)
     }
 
     /// Make each bare `$ref` child that names a container element of its

@@ -6,9 +6,5 @@
     "reference/cobwebPolyline.mdx#35f895cb4f": {
         "ref": "#3163",
         "reason": "cells-banned: not allowed: 'hide' must be true, false or one reference, not an expression"
-    },
-    "reference/cobwebPolyline.mdx#5c36382bf6": {
-        "ref": "#3412",
-        "reason": "cells-unsupported: unsupported: a <considerAsResponses> naming other than an input or a point, number, boolean or math"
     }
 }
