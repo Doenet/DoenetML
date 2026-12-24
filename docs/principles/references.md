@@ -2742,12 +2742,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "9, 25 [3] [5] [2] 9, 25 9, 25 9, 25 9, 25 9, 25" } }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[3] [5] [0]" } }
     - { do: typeMath, name: count, value: "3", expect: { shows: "9, 16, 25 [3] [5] [3] 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3793"
-        reason: "an extend of an extend of a paragraph holding the repeat is refused, and the next extend names it (error boxes); to is ignored, so from 3 to 5 in 2 shows 9, 16"
-        fails:
-            - "shows"
 ```
 
 ```yaml case
