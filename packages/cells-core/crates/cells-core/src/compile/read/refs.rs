@@ -191,6 +191,31 @@ impl<'a> SourceReader<'a> {
         ar.push_ref(read)
     }
 
+    /// The element that element `e` of template `t` shows again: its like
+    /// in the branch its choice is made from, through the links a choice
+    /// shown again gives what its branches hold; else itself.
+    pub(in crate::compile) fn linked_member(
+        &self,
+        ar: &Arenas,
+        mut t: TemplateId,
+        mut e: ElemId,
+    ) -> (TemplateId, ElemId) {
+        for _ in 0..16 {
+            let Some(p) = self.elem(t, e).extend else {
+                break;
+            };
+            let plan = &ar.refs[p.index()];
+            let [.., Step::InOption(b), Step::Elem(y)] = plan.steps[..] else {
+                break;
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            (t, e) = (b, y);
+        }
+        (t, e)
+    }
+
     /// The element a plan names, wherever it is up the template nesting,
     /// when the path is names only (no index, no interface), with its
     /// template. The plan may name a prop of it.
@@ -3234,6 +3259,10 @@ impl<'a> SourceReader<'a> {
                             }
                         {
                             let index = self.plan_index(ar, t, scope, expr, display)?;
+                            if let Some(error) = self.past_every_case(ar, *cid, path, &index, m) {
+                                self.at_reference(ar, m, Err(error))?;
+                                return Ok(self.nothing(ar, m));
+                            }
                             return Ok(ar.push_ref(RefPlan {
                                 then: None,
                                 hops,
@@ -3330,6 +3359,10 @@ impl<'a> SourceReader<'a> {
                             }
                         {
                             let index = self.plan_index(ar, t, scope, expr, display)?;
+                            if let Some(error) = self.past_every_case(ar, *cid, path, &index, m) {
+                                self.at_reference(ar, m, Err(error))?;
+                                return Ok(self.nothing(ar, m));
+                            }
                             return Ok(ar.push_ref(RefPlan {
                                 then: None,
                                 hops,
@@ -4082,7 +4115,13 @@ impl<'a> SourceReader<'a> {
                                             && let Some(n) =
                                                 self.written_entries_at(ar, cur_t, e, &path)
                                         {
-                                            if path.is_empty() {
+                                            if after_iface
+                                                && (!path.is_empty()
+                                                    || self
+                                                        .some_branch_has_entry(ar, &steps, &index))
+                                            {
+                                                // One of another case, maybe.
+                                            } else if path.is_empty() {
                                                 self.entry_written(&index, n, cur_t, e, display)?;
                                             } else {
                                                 let r = self.entry_written_at(
@@ -4140,7 +4179,8 @@ impl<'a> SourceReader<'a> {
                             // names (ADR 0041).
                             if sel.is_none()
                                 && let Some(k) = named_entry(name)
-                                && let Some(n) = self.held_entries(ar, cur_t, e)
+                                && let Some(n) =
+                                    self.held_entries_at(ar, (cur_t, e), after_iface, &steps)
                             {
                                 let index = IndexPlan::constant(k);
                                 prop = Some(self.held_entry(
@@ -4461,6 +4501,10 @@ impl<'a> SourceReader<'a> {
                 {
                     steps.push(Step::Iface(cid, Box::new([])));
                     let index = self.plan_index(ar, t, scope, expr, display)?;
+                    if let Some(error) = self.past_every_case(ar, cid, &[], &index, m) {
+                        self.at_reference(ar, m, Err(error))?;
+                        return Ok(self.nothing(ar, m));
+                    }
                     return Ok(ar.push_ref(RefPlan {
                         then: None,
                         hops,
@@ -4552,7 +4596,7 @@ impl<'a> SourceReader<'a> {
                 // `$m[2]` of a math holding its entries: that entry's cell
                 // (ADR 0064 §1).
                 if prop.is_none()
-                    && let Some(n) = self.held_entries(ar, cur_t, e)
+                    && let Some(n) = self.held_entries_at(ar, (cur_t, e), after_iface, &steps)
                 {
                     if i + 1 != parts.len() {
                         return Err(Error::PathTooDeep(display.to_string()));
@@ -6067,8 +6111,9 @@ impl<'a> SourceReader<'a> {
         if !elem.component_type.stands_for_its_one() {
             return None;
         }
-        match elem.children[..] {
-            [Child::Elem(k)] => Some(k),
+        let mut held = elem.children.iter().filter(|c| !self.never_shown(t, c));
+        match (held.next(), held.next()) {
+            (Some(&Child::Elem(k)), None) => Some(k),
             _ => None,
         }
     }
@@ -6305,6 +6350,31 @@ impl<'a> SourceReader<'a> {
                     .is_none_or(|n| index.entry_in(n).is_some()),
                 _ => false,
             })
+    }
+
+    /// [`Self::held_entries`] of the element a walk is at. After the
+    /// interface step `steps` ends with, that is the first branch's: None
+    /// where another branch's holds more, or none in cells of its own (a
+    /// `<math>$m</math>`), so its entries are read inside its value.
+    fn held_entries_at(
+        &self,
+        ar: &Arenas,
+        (t, e): (TemplateId, ElemId),
+        after_iface: bool,
+        steps: &[Step],
+    ) -> Option<usize> {
+        let n = self.held_entries(ar, t, e)?;
+        let Some(Step::Iface(cid, path)) = steps.last().filter(|_| after_iface) else {
+            return Some(n);
+        };
+        self.choice(*cid)
+            .branches
+            .iter()
+            .all(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => self.held_entries(ar, b, x).is_some_and(|k| k <= n),
+                _ => false,
+            })
+            .then_some(n)
     }
 
     /// An entry of the entries element `e` of template `t` holds, by
@@ -7309,6 +7379,50 @@ impl<'a> SourceReader<'a> {
                 })
     }
 
+    /// The error of literal `index`, written in reference `m`, into
+    /// interface name `id` of choice `cid` ([`Self::iface_indexable`]) when
+    /// it is past what each branch's collection makes, as their DoenetML
+    /// fixes it: it names nothing in any state (DIAGNOSTICS-2.7). None
+    /// where some branch may have it.
+    fn past_every_case(
+        &self,
+        ar: &Arenas,
+        cid: ChoiceId,
+        id: &[NameId],
+        index: &IndexPlan,
+        m: NodeId,
+    ) -> Option<Error> {
+        let k = index.constant_value()?;
+        if k < 1 {
+            return Some(Error::IndexBelowOne(self.dast.macro_written(m)));
+        }
+        let mut most: Option<(i64, TemplateId, ElemId, &str)> = None;
+        for &b in &self.choice(cid).branches {
+            let NameHit::One(x) = self.iface_hit(b, id) else {
+                return None;
+            };
+            let (t, e) = self.linked_member(ar, b, x);
+            let (n, what) = match self.outlined(t).elems[e.index()].body {
+                Body::Repeat { .. } => (self.written_iterations(t, e)?, "iteration"),
+                Body::Choice(c) => (i64::from(self.choice(c).num_to_select?), "pick"),
+                _ => return None,
+            };
+            if k <= n {
+                return None;
+            }
+            if most.is_none_or(|(least, ..)| n > least) {
+                most = Some((n, t, e, what));
+            }
+        }
+        let (n, t, e, what) = most?;
+        let has = match n {
+            0 => format!("makes no {what}s"),
+            1 => format!("makes 1 {what}"),
+            n => format!("makes {n} {what}s"),
+        };
+        Some(self.past_made(m, t, e, k, has))
+    }
+
     /// Whether every branch's element named `id` of choice `cid` is a
     /// collection, whatever its item type: sealing compares them by their
     /// items (ADR 0143, decision 2), so outlining refuses none of them.
@@ -7720,6 +7834,7 @@ pub(in crate::compile) fn is_names_nothing(e: &Error) -> bool {
             | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
             | Error::NoEntry { .. }
+            | Error::IndexBelowOne(_)
             | Error::IndexIntoSeveral { .. }
             | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)

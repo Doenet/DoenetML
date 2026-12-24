@@ -82,7 +82,10 @@ impl SourceReader<'_> {
         {
             return None;
         }
-        let mut comps = el.children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        let mut comps = el
+            .children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(c)), None) => Some(self.stands_in_element(t, *c).unwrap_or(*c)),
             _ => None,

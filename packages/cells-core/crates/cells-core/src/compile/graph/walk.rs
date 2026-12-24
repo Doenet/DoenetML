@@ -411,7 +411,7 @@ impl<'c> Stamp<'c> {
             for m in members.iter_mut().flatten() {
                 while self.component_type(*m).stands_for_its_one()
                     && !self.writes_hide(*m)
-                    && let [one] = self.children(*m)[..]
+                    && let [one] = self.shown_children(*m)[..]
                 {
                     *m = one;
                 }
@@ -1096,14 +1096,14 @@ impl<'c> Stamp<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut c = c;
         while prop.is_none() && self.component_type(c).stands_for_its_one() {
-            match self.children(c)[..] {
+            match self.shown_children(c)[..] {
                 [one] => c = one,
                 _ => break,
             }
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let c = match self.children(c)[..] {
+        let c = match self.shown_children(c)[..] {
             [one]
                 if prop.is_none()
                     && self.component_type(c).value_sel().is_none()
