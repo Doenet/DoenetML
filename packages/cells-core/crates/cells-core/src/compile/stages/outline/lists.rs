@@ -280,7 +280,8 @@ impl Outlining<'_> {
             let plan = &self.ar.refs[p.index()];
             // A `<functionIterates>`' iterates whose count is a cell
             // (CORE-REQUESTS row 176).
-            if self.names_live_iterates(t, p) {
+            // So is a choice input's values chosen, of several (#3691).
+            if self.names_live_iterates(t, p) || self.rd().live_sequence(&self.ar, t, p).is_some() {
                 capped = true;
                 continue;
             }
