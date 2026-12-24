@@ -683,6 +683,12 @@ impl Outlining<'_> {
                 if matches!(self.group_shape(rt, re), GroupShape::Empty) {
                     continue;
                 }
+                // A group of composites alone (conditionals, selects,
+                // repeats) may hold nothing, so be no item: known only at
+                // run time.
+                if !self.holds_for_sure(rt, re) {
+                    return None;
+                }
             } else if !matches!(el.body, Body::Plain)
                 || el.component_type.def().list.is_some()
                 || el.component_type.plays(Role::ItemList)
@@ -718,6 +724,10 @@ impl Outlining<'_> {
             let Child::Elem(x) = item else {
                 return None;
             };
+            // An item in error is no content (its box is no component).
+            if self.tables[rt.index()].is_box(x) {
+                return None;
+            }
             let el = &self.outlined(rt).elems[x.index()];
             let content = if is_plain_group(el) {
                 matches!(self.group_shape(rt, x), GroupShape::Several)
@@ -989,6 +999,24 @@ impl Outlining<'_> {
             1 => GroupShape::One,
             _ => GroupShape::Several,
         }
+    }
+
+    /// Whether element `g` of template `t` holds something whatever is
+    /// decided at run time: text, a reference, or an element that is no
+    /// composite (a conditional, select, repeat or collect may hold
+    /// nothing).
+    fn holds_for_sure(&self, t: TemplateId, g: ElemId) -> bool {
+        self.outlined(t).elems[g.index()]
+            .children
+            .iter()
+            .any(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                Child::Elem(x) => {
+                    let el = &self.outlined(t).elems[x.index()];
+                    el.component_type.tag() != "setup" && matches!(el.body, Body::Plain)
+                }
+                Child::Macro(_) => true,
+            })
     }
 
     /// The one repeat-like element with a body of its own that `<group>`
