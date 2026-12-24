@@ -906,6 +906,9 @@ steps:
       expect:
           renders:
               t: { vertices: [[-2, 6], [3, 4], [5, 0]] }
+          diagnostics:
+              - { level: warning, marks: $t.vertex1 }
+              - { level: warning, marks: $t.vertexX1_2 }
 expectedFailures:
     js:
         ref: "#3446"
@@ -913,6 +916,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$t.vertex1"'
             - 'after the load: no warning at "$t.vertexX1_2"'
+            - 'after step 1 (drag): no warning at "$t.vertex1"'
+            - 'after step 1 (drag): no warning at "$t.vertexX1_2"'
 ```
 
 ```yaml case
@@ -937,12 +942,18 @@ steps:
       expect:
           renders:
               l: { endpoints: [[-5, 9], [3, -4]] }
+          diagnostics:
+              - { level: warning, marks: $l.endpoint1 }
+              - { level: warning, marks: $l.endpoint2 }
     - do: drag
       name: A
       to: [0, 6]
       expect:
           renders:
               l: { endpoints: [[0, 6], [3, -4]] }
+          diagnostics:
+              - { level: warning, marks: $l.endpoint1 }
+              - { level: warning, marks: $l.endpoint2 }
 expectedFailures:
     js:
         ref: "#3446"
@@ -950,6 +961,10 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$l.endpoint1"'
             - 'after the load: no warning at "$l.endpoint2"'
+            - 'after step 1 (drag): no warning at "$l.endpoint1"'
+            - 'after step 1 (drag): no warning at "$l.endpoint2"'
+            - 'after step 2 (drag): no warning at "$l.endpoint1"'
+            - 'after step 2 (drag): no warning at "$l.endpoint2"'
 ```
 
 ```yaml case
