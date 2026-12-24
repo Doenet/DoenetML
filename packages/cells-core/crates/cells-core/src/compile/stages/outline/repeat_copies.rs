@@ -130,6 +130,86 @@ impl Outlining<'_> {
         Some(e)
     }
 
+    /// Each iteration of a repeat written in a typed list that is one bare
+    /// reference to something outside it (`<numberList><repeat …>$ns[$j]
+    /// </repeat></numberList>`, CORE-REQUESTS row 175): an element of the
+    /// list's entry type extending the reference where it stands, as
+    /// `<number extend="$ns[$j]"/>` would be, so each iteration is one
+    /// entry of its type.
+    pub(super) fn wrap_bare_iterations(&mut self) {
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            let e = self.bare_iteration(t, id);
+            match e {
+                Some(e) => self.replace_ref_child(t, id, e),
+                None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// The element [`Self::wrap_bare_iterations`] makes for `$ref` child
+    /// `id` of template `t`, or None where it is no such iteration.
+    fn bare_iteration(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        let d = self.dast;
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        if owner.is_some()
+            || self.boxes.prior.contains(&m)
+            || self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id))
+        {
+            return None;
+        }
+        // The iteration holds the reference alone.
+        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        if !matches!((kids.next(), kids.next()), (Some(&Child::Macro(k)), None) if k == id) {
+            return None;
+        }
+        // Of a repeat written in a typed list.
+        let (pt, rep) = self.outlined(t).parent?;
+        if !matches!(self.outlined(pt).elems[rep.index()].body, Body::Repeat { template } if template == t)
+        {
+            return None;
+        }
+        let list = ElemId::below(self.outlined(pt).elems.len()).find(|&l| {
+            self.outlined(pt).elems[l.index()]
+                .children
+                .iter()
+                .any(|c| matches!(c, Child::Elem(x) if *x == rep))
+        })?;
+        let list_ty = self.outlined(pt).elems[list.index()].component_type;
+        if !crate::components::values::list::holds_sources(list_ty) {
+            return None;
+        }
+        let crate::components::TypeDecl::ListOf(entry) = list_ty.type_decl() else {
+            return None;
+        };
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, ROOT_SCOPE, m)
+            .ok()
+            .filter(|&p| self.ar.refs[p.index()].hops > 0);
+        let Some(p) = p else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, m, entry, StrId::NONE, ROOT_SCOPE)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.copy = CopyKind::Extend;
+        }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        Some(e)
+    }
+
     /// The structure a bare `$ref` child `id` naming a text's
     /// `characters`, `words` or `list` (no index) stands as (#2988): an
     /// element playing [`Role::TextPieces`] extending the reference, its

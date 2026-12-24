@@ -5383,22 +5383,44 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     );
 }
 
-/// A typed list holding a repeat whose iterations are each a bare
-/// reference is refused, not one entry of the whole repeat (a NaN in a
-/// number list); with each written in a tag it is the iterations' values
+/// A repeat written in a typed list whose iterations are each a bare
+/// reference: each iteration is an entry of the list's type, as
+/// `<number extend="$ns[$j]"/>` would be; a repeat named by a reference
+/// with such iterations is refused, not one wrong entry (a NaN); and an
+/// `<indexOf>` reads a capped list's live entries as its operands, so
+/// row 175's repro (without its constraint) draws its points
 /// (CORE-REQUESTS row 175).
 #[test]
-fn a_typed_list_of_a_repeat_of_bare_references_is_refused() {
+fn a_typed_list_reads_a_repeat_of_bare_references_by_iteration() {
     let doc = load(
-        r#"<numberList name="ns">3 1 2</numberList><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><numberList name="ok"><repeatForSequence from="1" to="3" valueName="j"><number>$ns[$j]</number></repeatForSequence></numberList></setup><p name="p">$vals[2]|$ok[2]</p>"#,
+        r#"<numberList name="ns">3 1 2</numberList><mathInput name="k" prefill="2"/><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><list type="math" name="cap"><repeatForSequence from="1" to="$k" valueName="j">$ns[$j]</repeatForSequence></list><repeatForSequence name="r" from="1" to="3" valueName="j">$ns[$j]</repeatForSequence><sequence name="idx" from="1" to="3"/><sortIndices name="perm">$vals</sortIndices><indexOf name="pos" target="$idx">$perm</indexOf></setup><p name="p">$vals|$vals[2]|$cap|$cap[3]|$perm|$pos</p><p><numberList name="nl">$r</numberList></p>"#,
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
-    assert_eq!(doc.rendered_text(p), "\u{ff3f}|1");
+    assert_eq!(
+        doc.rendered_text(p),
+        "3, 1, 2|1|3, 1|\u{ff3f}|2, 3, 1|3, 1, 2"
+    );
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-unsupported")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("bare reference"));
+    let doc = load(
+        r#"<numberList name="ns">1 2 3</numberList><graph><shortDescription>g</shortDescription><repeatForSequence from="1" to="3" indexName="i" name="Ps"><point name="P">($ns[$i], <number fixed>$pos[$i]</number>)</point></repeatForSequence></graph><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$Ps[$j].P.x</repeatForSequence></numberList><sequence name="idx" from="1" to="3"/><sortIndices name="perm">$vals</sortIndices><indexOf name="pos" target="$idx">$perm</indexOf></setup><p name="p">$vals|$pos|$Ps[3].P</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2, 3|1, 2, 3|(3, 3)");
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("bare reference"))
+            .all(|d| d.code != "doenet-e0005" && !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
     );
 }
 
