@@ -2532,24 +2532,6 @@ steps:
     - { do: click, name: uvReset, expect: { shows: "＿, ＿, ＿, ＿" } }
     - { do: click, name: uvOneBlank, expect: { shows: "＿" } }
     - { do: reload, expect: { shows: "＿" } }
-expectedFailures:
-    cells:
-        ref: "#3988, #4097"
-        reason: "a newValue of empty tuples is refused at load, those updateValues are error boxes; and the entry is refused, with a warning (w0223)"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported"
-            - "after step 1 (click): shows"
-            - "after step 1 (click): unexpected error cells-unsupported"
-            - "after step 2 (click): shows"
-            - "after step 2 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvReset\\\" target=\\\"$ml\\\" newValue=\\\"() () () ()\\\"/>\""
-            - "after step 2 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvOneBlank\\\" target=\\\"$ml\\\" newValue=\\\"()\\\"/>\""
-            - "after step 3 (click): shows"
-            - "after step 3 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvReset\\\" target=\\\"$ml\\\" newValue=\\\"() () () ()\\\"/>\""
-            - "after step 3 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uvOneBlank\\\" target=\\\"$ml\\\" newValue=\\\"()\\\"/>\""
-            - "after step 4 (reload): shows"
-            - "after step 4 (reload): unexpected error cells-unsupported at \"<updateValue name=\\\"uvReset\\\" target=\\\"$ml\\\" newValue=\\\"() () () ()\\\"/>\""
-            - "after step 4 (reload): unexpected error cells-unsupported at \"<updateValue name=\\\"uvOneBlank\\\" target=\\\"$ml\\\" newValue=\\\"()\\\"/>\""
 ```
 
 ```yaml case
