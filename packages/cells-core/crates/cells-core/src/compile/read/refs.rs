@@ -2232,6 +2232,21 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // Collections whose items differ: the every-branch
+                        // error sealing gives, boxing what holds it.
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && self.iface_items_differ(*cid, path, m, &display).is_some()
+                        {
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: Vec::new(),
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
@@ -2267,6 +2282,21 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // Collections whose items differ: the every-branch
+                        // error sealing gives, boxing what holds it.
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && self.iface_items_differ(*cid, path, m, &display).is_some()
+                        {
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: Vec::new(),
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
@@ -4602,6 +4632,7 @@ impl<'a> SourceReader<'a> {
             // by outlining (#3840); read whole anywhere else, refused here.
             && !(case_copy && ty.container())
             && !(case_copy && self.iface_collection(*cid, id).is_some())
+            && !self.iface_all_collections(*cid, id)
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -4971,6 +5002,64 @@ impl<'a> SourceReader<'a> {
             ),
             mark,
         }
+    }
+
+    /// Whether every branch's element named `id` of choice `cid` is a
+    /// collection, whatever its item type: sealing compares them by their
+    /// items (ADR 0143, decision 2), so outlining refuses none of them.
+    fn iface_all_collections(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        !id.is_empty()
+            && self
+                .choice(cid)
+                .branches
+                .iter()
+                .all(|&b| match self.iface_hit(b, id) {
+                    NameHit::One(x) => self.collection_item(b, x).is_some(),
+                    _ => false,
+                })
+    }
+
+    /// The every-branch error for reference `m` (written `display`) to
+    /// interface name `id` of choice `cid`, whose branches' collections
+    /// hold items of types that join at nothing, read by index (ADR 0143,
+    /// decision 2): None when they join, or are not all collections.
+    fn iface_items_differ(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        m: NodeId,
+        display: &dyn std::fmt::Display,
+    ) -> Option<Error> {
+        if !self.iface_all_collections(cid, id) || self.iface_collection(cid, id).is_some() {
+            return None;
+        }
+        let def = self.choice(cid);
+        let items: Vec<ComponentType> = def
+            .branches
+            .iter()
+            .filter_map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => self.collection_item(b, x),
+                _ => None,
+            })
+            .collect();
+        let i0 = *items.first()?;
+        let i1 = *items
+            .iter()
+            .find(|&&i| crate::components::types::join(&[i0, i]).is_none())?;
+        let what = if def.reactive { "case" } else { "option" };
+        let choice = self.elem_label(def.at.0, def.at.1);
+        let name = self.names().path_text(id);
+        Some(Error::NameTypeChangesWithBranch {
+            written: format!("${display}"),
+            choice: choice.clone(),
+            name: name.clone(),
+            reason: format!(
+                "`{name}` is a collection of `<{}>` in one {what} of `{choice}` and of `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                i0.tag(),
+                i1.tag(),
+            ),
+            mark: m,
+        })
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {

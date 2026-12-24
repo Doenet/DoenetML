@@ -1087,3 +1087,42 @@ fn a_collection_every_case_declares_is_compared_by_its_items() {
         d.message
     );
 }
+
+/// Collections of item types that join at nothing, read by index, are the
+/// every-branch error at the reference, as read whole (ADR 0143,
+/// decision 2, #3840); their numItems is still read in the shown case.
+#[test]
+fn an_index_into_collections_whose_items_differ_is_the_every_branch_error() {
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="false"><select name="x" numToSelect="2"><option><math>a</math></option><option><math>b</math></option></select></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p name="p">$cc.x[1]</p><number name="n">$cc.x.numItems</number>"#,
+    )
+    .unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-e0094")
+        .expect("the every-branch error");
+    assert!(d.message.starts_with("`$cc.x[1]`"), "{}", d.message);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+}
+
+/// A copy of a math in error, and a copy of that copy, is missing: it
+/// shows the blank, and the error is reported once, at its cause
+/// (DIAGNOSTICS-2.5, VALUES-1.2, #3668).
+#[test]
+fn a_copy_of_a_math_in_error_is_missing() {
+    let doc =
+        load(r#"<math name="m">1, 2</math><math copy="$m" name="c"/><math copy="$c" name="c2"/>"#)
+            .unwrap();
+    for name in ["c", "c2"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(
+            doc.component_type(c),
+            cells_core::components::ComponentType::Math,
+            "{name}"
+        );
+        assert_eq!(shows(&doc, name), "＿", "{name}");
+    }
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0098"]);
+}

@@ -2867,14 +2867,6 @@ steps:
     - { do: submit, name: p, expect: {} }
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3712"
-        reason: "simplifyOnCompare isn't applied to an award's content compared with the response: only the response as written earns credit"
-        fails:
-            - "after step 24 (submit): shows"
-            - "after step 30 (submit): shows"
-            - "after step 36 (submit): shows"
 ```
 
 ```yaml case
