@@ -959,6 +959,11 @@ impl<'a> SourceReader<'a> {
                 if self.check_coord_index(ar, t, r, m) || self.check_point_index(ar, t, r, m) {
                     return Ok(self.nothing(ar, m));
                 }
+                if let [EntryIndex { index, .. }] = &ar.refs[r.index()].entries[..]
+                    && index.constant_value().is_some_and(|k| k > 1)
+                {
+                    ar.literal_indices.push((t, r));
+                }
                 self.spatial_coord(ar, t, r, m);
                 self.check_responses_decided(ar, t, r, m)?;
                 Ok(r)
@@ -2489,9 +2494,10 @@ impl<'a> SourceReader<'a> {
                         break;
                     }
                     if d.part_indices(part).next().is_some() {
-                        return Err(Error::Banned(format!(
-                            "'${display}' indexes an answer's responses, a record reached by name: name the input, as $a.{name}.mi"
-                        )));
+                        return Err(Error::ResponsesByIndex {
+                            path: display.to_string(),
+                            record: name.to_string(),
+                        });
                     }
                     // A field is the path to the input, every name after
                     // the record (`.sec1.m`), with no index.
@@ -4233,6 +4239,26 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // A number, a text or a boolean has no entries
+                    // (`$nl[2][1]`, NAMES-1.3, DIAGNOSTICS-2.7, #3816).
+                    if let Some(
+                        crate::components::EntryKind::Number
+                        | crate::components::EntryKind::Text
+                        | crate::components::EntryKind::Boolean,
+                    ) = ek.list_entry()
+                    {
+                        let written = self.dast.macro_written(m);
+                        let entry = written.rfind('[').map_or(&written[..], |at| &written[..at]);
+                        return Err(match index.constant_value() {
+                            Some(k) => Error::NoEntry {
+                                display: entry.to_string(),
+                                entry: k,
+                                referent: format!("${entry}"),
+                                has: "is one value, with no entries".into(),
+                            },
+                            None => Error::NotIndexable(entry.to_string()),
+                        });
+                    }
                     // Past the entries of the tuple its entry is written
                     // as (`$tl[2][3]` of `(1,2) (3,4)`, DIAGNOSTICS-2.7).
                     if let [only] = &entries[..]
@@ -6878,6 +6904,7 @@ pub(in crate::compile) fn is_names_nothing(e: &Error) -> bool {
             | Error::NameMissingInBranch { .. }
             | Error::NameTypeChangesWithBranch { .. }
             | Error::IndexIntoBranches { .. }
+            | Error::ResponsesByIndex { .. }
     )
 }
 

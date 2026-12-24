@@ -319,12 +319,6 @@ principle: DIAGNOSTICS-2.7
 doenetML: |
     <p name="p">[<math extend="$nothing">+1</math>][<text extend="$nothing">hi</text>][<mathInput extend="$nothing"/>][<number extend="$nothing"/>][<boolean extend="$nothing"/>][<point extend="$nothing"/>][<group extend="$nothing">hi</group>][<math copy="$nothing"/>]</p>
 expect: { diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }] }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the copy has a second error, at the tag"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$nothing\"/>"'
 ```
 
 ```yaml case
@@ -913,12 +907,10 @@ expect:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "an error at the <tally>"
+        ref: "#4797"
+        reason: "the error box follows the <tally>, as DIAGNOSTICS-1.2 says"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tally><group><mathInput/>'
 ```
 
 ```yaml case
@@ -928,12 +920,6 @@ expect:
     shows: ⟦e0100⟧ c
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error is at the inner input now, but the outer <mathInput> is shown beside its box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
