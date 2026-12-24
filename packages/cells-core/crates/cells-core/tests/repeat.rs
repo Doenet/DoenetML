@@ -1078,3 +1078,54 @@ fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
     );
     assert_eq!(codes, ["cells-unsupported"]);
 }
+
+/// What a cell picks among symbolic maths is the expression, in every
+/// reader, a number beside them the number it is; a `<number>` reads the
+/// number it has. A write goes to the iteration picked.
+#[test]
+fn a_cell_picks_among_symbolic_maths_the_expression_of_one() {
+    let mut doc = load(
+        r#"<numberInput name="k" value="2"/><repeat name="r" for="x 6 7+y" valueName="v"><math name="m">$v</math></repeat>
+        <p name="p">$r[$k].m|<math>$r[$k].m/2</math>|<number>$r[$k].m</number>|<text>$r[$k].m</text>|<math extend="$r[$k].m.value"/></p>"#,
+    )
+    .unwrap();
+    let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let k = doc.cell("k", "value").unwrap();
+    assert_eq!(p(&doc), "6|6/2|6|6|6");
+    doc.request(&[req(k, 1.0)]);
+    assert_eq!(p(&doc), "x|x/2|NaN|x|x");
+    doc.request(&[req(k, 3.0)]);
+    assert_eq!(p(&doc), "7 + y|(7 + y)/2|NaN|7 + y|7 + y");
+    doc.request(&[req(k, 4.0)]);
+    assert_eq!(p(&doc), "\u{ff3f}|\u{ff3f}/2|\u{ff3f}|\u{ff3f}|\u{ff3f}");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A group made from the iteration a cell names holds its values and names,
+/// and follows the cell (#3811, REFERENCES-1.10); one whose component would
+/// lose its own `hide` or display is refused.
+#[test]
+fn a_group_extends_the_iteration_a_cell_names() {
+    let mut doc = load(
+        r#"<numberInput name="k" value="2"/><repeat name="r" for="5 6 7" valueName="v" indexName="i"><math name="m">x+$v</math><text name="t"> of $i</text></repeat>
+        <p name="p"><group name="h" extend="$r[$k]"/>|$h.m|$h.t|$h.v|$h.i</p>"#,
+    )
+    .unwrap();
+    let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let k = doc.cell("k", "value").unwrap();
+    assert_eq!(p(&doc), "x + 6 of 2|x + 6| of 2|6|2");
+    doc.request(&[req(k, 3.0)]);
+    assert_eq!(p(&doc), "x + 7 of 3|x + 7| of 3|7|3");
+    assert_eq!(reference::check(&doc), None);
+
+    let doc = load(
+        r#"<numberInput name="k" value="2"/><repeat name="r" for="5 6 7" valueName="v"><math hide>$v</math></repeat><p name="p">[<group extend="$r[$k]"/>]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-uncopyable-type")
+    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
+}

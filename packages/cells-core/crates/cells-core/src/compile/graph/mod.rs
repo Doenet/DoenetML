@@ -623,6 +623,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         },
         iface: FxMap::default(),
         picks: FxMap::default(),
+        chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
         ref_children: FxMap::default(),
         extends: FxMap::default(),
@@ -685,6 +686,9 @@ pub(super) struct Stamp<'c> {
     pub(super) iface: FxMap<(ChoiceId, usize), u32>,
     /// Each whole pick's stand-in, by select.
     pub(super) picks: FxMap<ChoiceId, u32>,
+    /// By the choose of what a cell indexes, a value of several symbolic
+    /// maths (`$r[$k].m`), the choose of their expressions.
+    pub(super) chosen_exprs: FxMap<GraphNode, GraphNode>,
     /// Each conditional content's cases, by (template, element).
     pub(super) cases: FxMap<(TemplateId, ElemId), Vec<u32>>,
     /// Each `$ref` child's component, by (template, child).
@@ -2181,7 +2185,7 @@ impl<'c> Stamp<'c> {
     /// math's `expr` or `value`, a function, a math answer's props), the
     /// node of that expression: where its type says ([`ExprOf`](crate::components::ExprOf)), when
     /// the port it names is math.
-    fn math_target(&self, n: GraphNode) -> Option<GraphNode> {
+    pub(super) fn math_target(&self, n: GraphNode) -> Option<GraphNode> {
         self.expr_target(n)
             // A math cell that stands for no prop's expression (an entry
             // of a math list, ADR 0041) is its own.
@@ -2190,7 +2194,11 @@ impl<'c> Stamp<'c> {
 
     /// The expression node a prop stands for, by its type's
     /// [`ExprOf`](crate::components::ExprOf).
-    fn expr_target(&self, n: GraphNode) -> Option<GraphNode> {
+    pub(super) fn expr_target(&self, n: GraphNode) -> Option<GraphNode> {
+        // What a cell chooses among symbolic maths (`$r[$k].m`).
+        if let Some(&expr) = self.chosen_exprs.get(&n) {
+            return Some(expr);
+        }
         let (c, pi) = self.comp_of(n)?;
         let crate::components::ExprOf { at, when } = self.component_type(c).expr_of(pi)?;
         let when = usize::from(when);
