@@ -2406,7 +2406,9 @@ fn iterates_first(ty: ComponentType, prop: Option<RefProp>) -> Option<usize> {
     }
 }
 
-fn is_value_list(ty: ComponentType, points: bool) -> bool {
+/// Whether elements of type `ty` are lists of values, of points when
+/// `points`: a math holding a tuple is none.
+pub(in crate::compile) fn is_value_list(ty: ComponentType, points: bool) -> bool {
     (ty.def().static_count.is_some()
         || ty.def().counted_entries.is_some()
         || ty.def().children.kind == crate::components::ChildrenKind::List

@@ -1181,8 +1181,10 @@ impl Outlining<'_> {
 
     /// Whether `el` is a repeat, a collect or a list, settled or not.
     fn is_a_collection(&self, el: &Elem) -> bool {
+        use crate::compile::stages::plan::is_value_list;
         matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
-            || el.component_type.list_entry().is_some()
+            || is_value_list(el.component_type, false)
+            || is_value_list(el.component_type, true)
             || el.component_type.tag() == "list"
             || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
     }

@@ -1156,8 +1156,13 @@ impl Outlining<'_> {
                     })
                 }));
         let is_list = (tag == "list" && !of_points)
-            || ComponentType::from_tag(tag)
-                .is_some_and(|ty| ty.list_entry().is_some() && ty.over_iterations().is_none());
+            || ComponentType::from_tag(tag).is_some_and(|ty| {
+                ty.list_entry().is_some()
+                        && ty.over_iterations().is_none()
+                        // A sort or a shuffle is made from its own tag alone
+                        // (COPIES-2.4).
+                        && !ty.reads_literals_as_math()
+            });
         if !d.attr_name(a).eq_ignore_ascii_case("extend")
             && !d.attr_name(a).eq_ignore_ascii_case("copy")
         {
@@ -1557,6 +1562,25 @@ impl Outlining<'_> {
                 referent: self.dast.macro_written(m),
                 kind,
                 component_type: component_type.tag().into(),
+            });
+        }
+        // A sort or a shuffle is made from its own tag alone, not from a
+        // repeat or another collection (COPIES-2.4).
+        if component_type.reads_literals_as_math()
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some((rt, re)) = self.rd().static_target(&self.ar, t, p)
+            && let of = &self.outlined(rt).elems[re.index()]
+            && matches!(of.body, Body::Repeat { .. } | Body::Collect { .. })
+            && of.component_type.lists_items()
+        {
+            let referent = self.dast.macro_written(m);
+            let tag = component_type.tag();
+            return Err(Error::ExtendNotA {
+                referent_type: of.component_type.tag().into(),
+                component_type: tag.into(),
+                hint: format!(". To order its items, write <{tag}>${referent}</{tag}>"),
+                referent,
             });
         }
         if !component_type.container()

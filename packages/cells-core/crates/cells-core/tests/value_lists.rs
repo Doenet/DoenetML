@@ -381,3 +381,22 @@ fn a_repeat_of_lists_written_in_a_list_is_an_error() {
         "1, 5, 2, 5"
     );
 }
+
+/// A sort made from a repeat is an error at it, not the repeat's items in
+/// order: write the repeat in the sort (COPIES-2.4).
+#[test]
+fn a_sort_is_not_made_from_a_repeat() {
+    let r = r#"<repeat name="r" for="2 1" valueName="v"><math>$v</math></repeat>"#;
+    for made in [
+        r#"<sort extend="$r"/>"#,
+        r#"<sort copy="$r"/>"#,
+        r#"<shuffle extend="$r"/>"#,
+    ] {
+        let doc = load(&format!("{r}{made}")).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-e0065"], "{made}");
+    }
+    let doc = load(&format!(r#"{r}<sort name="s">$r</sort>"#)).unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(doc.rendered_text(doc.resolve_path("s").unwrap()), "1, 2");
+}
