@@ -3616,6 +3616,14 @@ impl<'a> Planning<'a> {
                 Source::Leaf(Leaf::missing_text()),
                 Source::own(submitted_port),
             )
+        } else if matches!(response, ResponseKind::Boolean(_)) {
+            // A `<booleanInput>`'s: nothing submitted yet is the missing
+            // value, shown blank (ANSWERS-1.2), which a boolean made from
+            // it reads as false.
+            (
+                Source::given(crate::program::MISSING),
+                Source::own(submitted_port),
+            )
         } else {
             (Source::given(0.0), Source::own(submitted_port))
         };
