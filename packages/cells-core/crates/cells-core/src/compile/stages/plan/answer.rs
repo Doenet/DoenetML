@@ -2903,6 +2903,24 @@ impl<'a> Planning<'a> {
                     // response only where outlining made one (a choice
                     // input's too, #3879).
                     let Some((key, input_type)) = self.rd.for_answer_input(&self.ar, t, p) else {
+                        // An input read through its `immediateValue` is one
+                        // the award reads, for its own credit (#4453).
+                        let r = &self.ar.refs[p.index()];
+                        if r.prop.is_some_and(|q| q.is("immediateValue"))
+                            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, p)
+                            && rt == t
+                            && self
+                                .rd
+                                .referent_row(rt, x)
+                                .component_type
+                                .response()
+                                .is_some()
+                        {
+                            let key = (r.hops, x);
+                            if !reads.contains(&key) {
+                                reads.push(key);
+                            }
+                        }
                         continue;
                     };
                     if !reads.contains(&key) {

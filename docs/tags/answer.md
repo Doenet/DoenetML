@@ -7470,11 +7470,6 @@ expectedFailures:
         reason: "the input read through immediateValue is colored by the answer's credit, partial"
         fails:
             - "after step 3 (submit): renders mi2: correctness"
-    cells:
-        ref: "#4453"
-        reason: "the input read through immediateValue is colored by the answer's credit, partial"
-        fails:
-            - "after step 3 (submit): renders mi2: correctness"
 ```
 
 ### answer.resubmit: a check-work button submits what is entered, even when it is the last submission
