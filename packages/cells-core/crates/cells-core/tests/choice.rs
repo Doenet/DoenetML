@@ -906,3 +906,182 @@ fn a_choice_shown_again_shows_the_choices_it_names() {
         load_error(src);
     }
 }
+
+/// The errors of `doc`, each with what it is about.
+fn error_texts(doc: &Document) -> Vec<String> {
+    doc.diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.message.clone())
+        .collect()
+}
+
+/// An index after a one-pick select, a conditional or a group of one of
+/// them reads into the one component it shows, written there or named by a
+/// reference, a setup beside it aside (LISTS-2.4, CHOICES-1.8, #4584).
+#[test]
+fn an_index_after_what_stands_for_one_component_reads_into_it() {
+    const HELD: &str = r#"<setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup>"#;
+    for (src, want) in [
+        (
+            r#"<select name="s"><option><list extend="$nl"/></option></select><p name="p">$s[1]$s[2]</p>"#,
+            "ab",
+        ),
+        (
+            r#"<select name="s"><option>$nl</option></select><p name="p">$s[1]$s[2]</p>"#,
+            "ab",
+        ),
+        (
+            r#"<select name="s"><option>$rp</option></select><p name="p">$s[1]$s[2]</p>"#,
+            "12",
+        ),
+        (
+            r#"<select name="s"><option>$nl<setup><number>5</number></setup></option></select><p name="p">$s[2]</p>"#,
+            "b",
+        ),
+        (
+            r#"<conditionalContent name="g"><case condition="true">$nl</case></conditionalContent><p name="p">$g[2]</p>"#,
+            "b",
+        ),
+        (
+            r#"<conditionalContent name="cc"><case condition="true"><math>(4,5)</math></case></conditionalContent><group name="x">$cc</group><group name="g">$x</group><select name="s"><option>$x</option></select><p name="p">$g[1]$s[2]</p>"#,
+            "45",
+        ),
+        (
+            r#"<repeatForSequence name="r" length="2">$nl</repeatForSequence><p name="p">$r[1][1]$r[2][3]</p>"#,
+            "ac",
+        ),
+    ] {
+        let doc = load(&format!("{HELD}{src}")).unwrap();
+        assert_eq!(text(&doc, "p"), want, "{src}");
+        assert!(
+            error_texts(&doc).is_empty(),
+            "{src}: {:?}",
+            error_texts(&doc)
+        );
+    }
+    // It follows the case shown.
+    let mut doc = load(&format!(
+        r#"{HELD}<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">$nl</case><else><list type="math">x y z</list></else></conditionalContent><p name="p">$cc[2]</p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "y");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "b");
+}
+
+/// An index past an end the DoenetML fixes, or into a scalar, in what a
+/// one-pick select or a conditional of one case shows, is one error, at
+/// the reference (DIAGNOSTICS-2.7, #4584).
+#[test]
+fn an_index_past_what_a_choice_shows_is_an_error() {
+    for (src, written) in [
+        (
+            r#"<setup><list name="nl" type="math">a b c</list></setup><select name="s"><option>$nl</option></select><p name="p">$s[4]</p>"#,
+            "$s[4]",
+        ),
+        (
+            r#"<setup><list name="nl" type="math">a b c</list></setup><conditionalContent name="g"><case condition="true">$nl</case></conditionalContent><p name="p">$g[5]</p>"#,
+            "$g[5]",
+        ),
+        (
+            r#"<select name="s"><option><math>x</math></option><option><math>y</math></option></select><p name="p">$s[1]</p>"#,
+            "$s[1]",
+        ),
+        (
+            r#"<repeat name="r" for="a b" valueName="v"><text>$v</text></repeat><p name="p">$r[1][2]</p>"#,
+            "$r[1][2]",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        // A blank, or no text where the reference is an error box.
+        assert!(["\u{ff3f}", ""].contains(&&*text(&doc, "p")), "{src}");
+        let errors = error_texts(&doc);
+        assert_eq!(errors.len(), 1, "{src}: {errors:?}");
+        assert!(errors[0].contains(written), "{src}: {errors:?}");
+    }
+}
+
+/// No boolean is made from a number, a math or a point a path reaches: an
+/// error at the tag (REFERENCES-2.2, #4584).
+#[test]
+fn a_boolean_from_an_entry_or_a_coordinate_is_an_error() {
+    for made in ["$cc[1]", "$m[1]", "$P.x", "$P.coords"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><math name="m">(1,2)</math><point name="P">(1,2)</point><p><boolean extend="{made}"/></p>"#
+        ))
+        .unwrap();
+        let errors = error_texts(&doc);
+        assert_eq!(errors.len(), 1, "{made}: {errors:?}");
+        assert!(
+            errors[0].contains(&format!("\"{made}\"")) && errors[0].contains("is not a <boolean>"),
+            "{made}: {errors:?}"
+        );
+    }
+}
+
+/// An index into a conditional whose cases hold lists of other lengths
+/// reads the entry of the list shown, whichever case is longer, and a
+/// blank past its end: a list's cells sit where its length puts them
+/// (#4584).
+#[test]
+fn an_index_into_lists_of_other_lengths_reads_the_one_shown() {
+    for (short, long, want) in [
+        (
+            "<list>1 2</list>",
+            "<list>3 4 5</list>",
+            ["3|4|5", "1|2|\u{ff3f}"],
+        ),
+        (
+            r#"<list type="math">a b</list>"#,
+            r#"<list type="math">x y z</list>"#,
+            ["x|y|z", "a|b|\u{ff3f}"],
+        ),
+        (
+            "<sort>2 1</sort>",
+            "<sort>5 4 3</sort>",
+            ["3|4|5", "1|2|\u{ff3f}"],
+        ),
+        ("$l", "$k", ["3|4|5", "1|2|\u{ff3f}"]),
+    ] {
+        for swapped in [false, true] {
+            let (first, last) = if swapped {
+                (long, short)
+            } else {
+                (short, long)
+            };
+            let mut doc = load(&format!(
+                r#"<setup><list name="l">1 2</list><list name="k">3 4 5</list></setup><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{first}</case><else>{last}</else></conditionalContent><p name="p">$cc[1]|$cc[2]|$cc[3]</p>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                text(&doc, "p"),
+                want[usize::from(swapped)],
+                "{first} {last}"
+            );
+            set(&mut doc, "b", "value", 1.0);
+            assert_eq!(
+                text(&doc, "p"),
+                want[usize::from(!swapped)],
+                "{first} {last}"
+            );
+        }
+    }
+}
+
+/// A reference past a fixed end is one error, though its tag's children
+/// are read more than once (DIAGNOSTICS-1.2, #4584).
+#[test]
+fn an_index_past_a_fixed_end_is_reported_once() {
+    let doc = load(
+        r#"<setup><sequence name="s" from="1" to="3"/><vector name="v" tail="(1,1)" head="(4,5)"/></setup>
+           <p>$s[7].value.latex|$v.xs[3].text</p>"#,
+    )
+    .unwrap();
+    let past = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.message.contains("$s[7]"))
+        .count();
+    assert_eq!(past, 1);
+}

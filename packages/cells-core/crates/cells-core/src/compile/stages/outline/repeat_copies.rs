@@ -216,6 +216,181 @@ impl Outlining<'_> {
         Some(e)
     }
 
+    /// Each option, case or iteration that holds one bare reference
+    /// (`<option>$nl</option>`), of a choice or repeat an index in the
+    /// DoenetML reaches into: an element extending what the reference
+    /// names where it stands, as `<list extend="$nl"/>` would be, so the
+    /// index reads into that component as into one written there
+    /// (LISTS-2.4, CHOICES-1.8, #4584).
+    pub(super) fn wrap_indexed_refs(&mut self) {
+        let names = self.names_indexed();
+        if names.is_empty() {
+            return;
+        }
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            match self.indexed_ref(t, id, &names) {
+                Some(e) => self.replace_ref_child(t, id, e),
+                None => self.work.macros.push((t, id)),
+            }
+        }
+    }
+
+    /// The names an index follows in the DoenetML (`$s[2]`, `$cc.s[2]`),
+    /// and those the elements of these names stand for by a reference
+    /// alone (`s` of `<group name="g">$s</group>` where `$g[2]` is
+    /// written).
+    fn names_indexed(&self) -> HashSet<String> {
+        let d = self.dast;
+        let mut names: HashSet<String> = HashSet::default();
+        for i in 0..d.len() {
+            let n = NodeId::from_index(i);
+            if d.kind(n) != NodeKind::Macro || !d.macro_has_index(n) {
+                continue;
+            }
+            for (part, &name) in d.macro_parts(n).zip(d.macro_path(n)) {
+                if d.part_indices(part).next().is_some() {
+                    names.insert(d.strings.get(name).trim().to_string());
+                }
+            }
+        }
+        if names.is_empty() {
+            return names;
+        }
+        // Through references, a few deep.
+        for _ in 0..8 {
+            let mut more = Vec::new();
+            let mut add = |m: NodeId| {
+                if let Some(&last) = d.macro_path(m).last() {
+                    let name = d.strings.get(last).trim();
+                    if !names.contains(name) {
+                        more.push(name.to_string());
+                    }
+                }
+            };
+            for tpl in &self.settled.templates {
+                for (i, el) in tpl.elems.iter().enumerate() {
+                    if el.name == StrId::NONE || !names.contains(d.strings.get(el.name).trim()) {
+                        continue;
+                    }
+                    let e = ElemId::from_index(i);
+                    if el.node != NodeId::NONE
+                        && let Some(a) = ["extend", "copy"]
+                            .iter()
+                            .find_map(|k| d.attr_peek(el.node, k))
+                    {
+                        d.attr_children(a)
+                            .iter()
+                            .filter(|&&c| d.kind(c) == NodeKind::Macro)
+                            .for_each(|&c| add(c));
+                    }
+                    tpl.ref_children
+                        .iter()
+                        .filter(|r| r.owner == Some(e))
+                        .for_each(|r| add(r.node));
+                    let held: &[TemplateId] = match &el.body {
+                        Body::Repeat { template } => std::slice::from_ref(template),
+                        Body::Choice(c) => &self.settled.choices[c.index()].branches,
+                        _ => &[],
+                    };
+                    for &b in held {
+                        self.outlined(b)
+                            .ref_children
+                            .iter()
+                            .filter(|r| r.owner.is_none())
+                            .for_each(|r| add(r.node));
+                    }
+                }
+            }
+            if more.is_empty() {
+                break;
+            }
+            names.extend(more);
+        }
+        names
+    }
+
+    /// The element [`Self::wrap_indexed_refs`] makes for `$ref` child `id`
+    /// of template `t`, or None where it makes none.
+    fn indexed_ref(
+        &mut self,
+        t: TemplateId,
+        id: RefChildId,
+        names: &HashSet<String>,
+    ) -> Option<ElemId> {
+        let d = self.dast;
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        let (pt, pe) = self.outlined(t).parent?;
+        let of = &self.outlined(pt).elems[pe.index()];
+        if owner.is_some()
+            || self.boxes.prior.contains(&m)
+            || !matches!(of.body, Body::Repeat { .. } | Body::Choice(_))
+            || of.name == StrId::NONE
+            || !names.contains(d.strings.get(of.name).trim())
+            || self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id))
+        {
+            return None;
+        }
+        // It holds the reference alone, a setup aside.
+        let mut kids = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+            c => !self.rd().never_shown(t, c),
+        });
+        if !matches!((kids.next(), kids.next()), (Some(&Child::Macro(k)), None) if k == id) {
+            return None;
+        }
+        let n = self.ar.refs.len();
+        let made = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, ROOT_SCOPE, m)
+            .ok()
+            .and_then(|p| {
+                let plan = &self.ar.refs[p.index()];
+                if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+                    return None;
+                }
+                // One element, written, reached through no cell's index.
+                let plain = plan.steps.iter().all(|s| match s {
+                    Step::Elem(_) => true,
+                    Step::Iter(ip) => ip.constant_value().is_some(),
+                    _ => false,
+                }) && matches!(plan.steps.last(), Some(Step::Elem(_)));
+                if !plain {
+                    return None;
+                }
+                let (Some(_), Some((rt, r))) = self.rd().ref_target(&self.ar, t, p).ok()? else {
+                    return None;
+                };
+                let el = &self.outlined(rt).elems[r.index()];
+                let ty = el.component_type;
+                (el.node != NodeId::NONE
+                    && matches!(el.body, Body::Plain)
+                    && ty.copyable()
+                    && !ty.container()
+                    && !ty.symbolic()
+                    && ty.def().machinery.is_none()
+                    && !self.tables[rt.index()].is_box(r))
+                .then_some((p, ty))
+            });
+        let Some((p, ty)) = made else {
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let e = self
+            .push_elem(t, m, ty, StrId::NONE, ROOT_SCOPE)
+            .expect("an element with no name is no duplicate");
+        {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = Some(p);
+            el.copy = CopyKind::Extend;
+        }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        Some(e)
+    }
+
     /// The structure a bare `$ref` child `id` naming a text's
     /// `characters`, `words` or `list` (no index) stands as (#2988): an
     /// element playing [`Role::TextPieces`] extending the reference, its

@@ -291,7 +291,7 @@ expectedFailures:
         reason: "a displacement written from the vector's own head is a dependency cycle"
         fails:
             - "after the load: renders v5: it is"
-            - "after the load: renders P: coords"
+            - "after the load: renders P: it is"
             - "after the load: renders v6: tail"
             - "after the load: renders v6: head"
             - 'after the load: unexpected error doenet-e0005 at "$(v5.head)"'

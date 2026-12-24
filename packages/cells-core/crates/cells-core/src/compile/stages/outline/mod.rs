@@ -330,6 +330,9 @@ impl<'a> Outlining<'a> {
         // A typed list's repeat whose iterations are each a bare
         // reference: each an entry of the list's type (row 175).
         self.wrap_bare_iterations();
+        // A branch or an iteration holding one bare reference, reached into
+        // by an index: the component it names, made there (#4584).
+        self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("branch props").run(|| self.make_branch_props(0));
         let with_props = self.settled.choices.len();

@@ -260,6 +260,11 @@ fn unread_attributes(
             for a in dast.attrs(n).filter(|&a| {
                 !dast.attr_read(a) && crate::dast::same_attr("isResponse", dast.attr_name(a))
             }) {
+                // On a copy of a module that declares the name, the warning
+                // at the declaration says it (`doenet-w0075`).
+                if tag == "module" && crate::compile::stages::lint::declares_is_response(dast) {
+                    continue;
+                }
                 renamed.push(Diagnostic {
                     attribute: Some(dast.attr_name(a).to_string()),
                     ..Diagnostic::warning(

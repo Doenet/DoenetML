@@ -138,7 +138,9 @@ impl SourceReader<'_> {
     /// The type of the one component `children` holds, when they hold
     /// exactly one element.
     fn one_component(&self, children: &[Child], t: TemplateId) -> Option<ComponentType> {
-        let mut comps = children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        let mut comps = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(e)), None) => self.elem_author_type(t, *e),
             _ => None,
@@ -553,7 +555,7 @@ mod tests {
         let src = r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>
             <repeatForSequence name="two" length="2"><number>1</number><text>a</text></repeatForSequence>
             <collect name="c" from="$r" componentType="number"/>
-            <select name="s"><option><number>1</number></option><option><math>x</math></option></select>
+            <select name="s" numToSelect="2"><option><number>1</number></option><option><math>x</math></option></select>
             <select name="pv"><option><point>(1,2)</point></option><option><vector>(1,2)</vector></option></select>
             <p>$r[2].x $r[2] $two[1] $c[1] $c.count $s[1] $pv[1]</p>"#;
         assert_eq!(
