@@ -156,3 +156,19 @@ fn a_list_attributes_items_may_be_expressions() {
     let (code, _) = load_error(r#"<point xs="x 1"/>"#);
     assert_eq!(code, "cells-bad-attribute-value");
 }
+
+/// A math input whose binding or content reads a math in error is a math
+/// input bound to a blank, never an error itself (ADR 0141's check reads
+/// what is written, not the referent's type).
+#[test]
+fn a_math_input_reading_a_math_in_error_stays_an_input() {
+    use cells_core::components::ComponentType;
+    let doc = load(
+        r#"<math name="m">1, 2</math><mathInput name="bound" bindValueTo="$m"/><graph><m name="mm" fixLocation>x</m></graph><math name="hm">$mm</math><mathInput name="im">$hm</mathInput>"#,
+    )
+    .unwrap();
+    for name in ["bound", "im"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(doc.component_type(c), ComponentType::MathInput, "{name}");
+    }
+}
