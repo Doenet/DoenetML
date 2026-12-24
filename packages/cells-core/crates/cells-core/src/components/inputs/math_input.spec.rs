@@ -246,4 +246,17 @@ spec! {
         request { "a.value" = 8 }
         expect { "m.expr" = "8", "t.value" = "[8] [＿]" }
     }
+
+    // Its content a formula of a reference: an entry is written back
+    // through it (mathInput.child-formula, #3601).
+    case "content mixing text and a reference is a formula written back through" {
+        doenet r#"<math name="m">x</math><number name="n">3</number>
+                  <mathInput name="mi"><label>a</label>2$m+1</mathInput>
+                  <mathInput name="mj"><label>b</label>2$n+1</mathInput>"#;
+        expect { "mi.expr" = "2 x + 1", "mj.value" = 7 }
+        request { "mi.expr" = "2y+1" }
+        expect { "m.expr" = "y", "mi.expr" = "2 y + 1" }
+        request { "mj.expr" = "11" }
+        expect { "n.value" = 5, "mj.value" = 11 }
+    }
 }

@@ -274,13 +274,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
         && let Some(id) = ctx.content_math(&nodes)
     {
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            Source::Flow(Flow::MathHandle(id, Post::None)).into(),
-            defaults,
-        );
+        let (value, expr) = formula(ctx, id, &nodes);
+        planned(&mut wiring, min_width, value, expr, defaults);
         return Ok(wiring);
     }
     // A list input bound to a list: the list of its entries, which typing
@@ -480,6 +475,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         GivenId::Children(0)
     };
+    // Its content a formula, text and references mixed
+    // (`<mathInput>2$m+1</mathInput>`): that math, its expression the
+    // input's, which typing writes back through (mathInput.child-formula,
+    // INTERACTION-1.3, #3601).
+    if attrs.bindValueTo.is_none()
+        && attrs.prefill.is_none()
+        && attrs.children.references > 0
+        && matches!(attrs.children.value, ChildValue::Math)
+    {
+        let nodes = attrs.children.nodes.to_vec();
+        let id = ctx.math_read_with(&nodes, opts)?;
+        let (value, expr) = formula(ctx, id, &nodes);
+        planned(&mut wiring, min_width, value, expr, defaults);
+        return Ok(wiring);
+    }
     let entry = Entry {
         remove: words(&attrs.removeStrings),
         union_from_u: attrs.unionFromU,
@@ -648,6 +658,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         defaults,
     );
     Ok(wiring)
+}
+
+/// The `value` and `expr` of an input whose value is the formula `id`,
+/// written as `nodes` (`2$m+1`), which an entry is written back through.
+/// Of numbers alone (`2$n+1` of a `<number>`), its expression is its number
+/// as math, whose request solves it for its one changeable number. Where a
+/// reference in it may be symbolic, its value is the numbers' and its
+/// expression the formula, made while that is missing. Each is as of an
+/// input bound to a `<math>` of the formula.
+fn formula(ctx: &mut PlanCtx<'_, '_>, id: ExprId, nodes: &[crate::dast::NodeId]) -> (Wire, Wire) {
+    let at = Props::PORTS;
+    let handle = Source::Flow(Flow::MathHandle(id, Post::None)).into();
+    if !ctx.expr_is_numeric(id) {
+        let value = Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+        return (value.into(), handle);
+    }
+    let value = ctx.plan_expr(id).into();
+    if !ctx.own_one_number(nodes, crate::compile::api::Numbers::Lowered) {
+        return (value, handle);
+    }
+    let as_math = OpSpec::Sym(SymKind::NumberAsMath {
+        writes: true,
+        symbolic: false,
+    });
+    (value, Source::computed(as_math, vec![at.value]).into())
 }
 
 /// The input's expression given by attribute `name`, read as a `<math>`'s
