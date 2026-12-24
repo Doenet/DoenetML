@@ -46,5 +46,5 @@ one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 �
 a graphical object's layer reads back: cells 63 · essential 28 · constant 28 · instrs 7 · components 18
 a coordinate given a list is the blank, with a warning: cells 33 · essential 7 · constant 24 · instrs 2 · components 9
 a point of a text reads the tuple it writes: cells 21 · essential 3 · constant 11 · instrs 7 · components 5
-a point's coordinates from a text are the math it writes: cells 66 · essential 12 · constant 28 · instrs 26 · components 11
+a point's coordinates from a text are the math it writes: cells 64 · essential 11 · constant 28 · instrs 25 · components 11
 a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7

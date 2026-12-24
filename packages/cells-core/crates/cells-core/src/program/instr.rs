@@ -492,6 +492,17 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// The text of the `n` texts after inputs 0 and 1 at the place input
+    /// 0 names, from 1, input 1 where it names none (the empty text, or
+    /// the missing value): a choice input's selected value, its choices'
+    /// texts by its selected index (#3695). The texts are string ids. The
+    /// inverse writes the place of the text asked, as
+    /// [`TextPlace`](Self::TextPlace) finds it, to input 0; a text naming
+    /// none is refused.
+    PlaceText {
+        /// How many texts follow input 0.
+        n: u8,
+    },
     /// Which of the `n` texts after input 0 an item of the text of input
     /// 0, split at its commas, names, letter case and the spaces around
     /// each ignored: bit `i` of the number is set when the text `i + 1`
@@ -1496,6 +1507,8 @@ impl SymKind {
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
             }
+            // The place of the text asked, to the place it reads.
+            SymKind::PlaceText { .. } => 1,
             // The texts named, joined, to what it reads.
             SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
@@ -1529,6 +1542,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::PlaceText { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
@@ -1578,6 +1592,7 @@ impl SymKind {
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
+                | SymKind::PlaceText { .. }
                 | SymKind::TextItemsNamed { .. }
                 | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
@@ -1878,6 +1893,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::PlaceText { n }) => 2 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
@@ -2105,6 +2121,7 @@ mod arity {
                 decreasing: true,
             }),
             OpSpec::Vec(VecOp::Shuffle { n: 3 }),
+            OpSpec::Vec(VecOp::ChosenPlaces { n: 3 }),
             OpSpec::Vec(VecOp::Draws {
                 dist: crate::program::Dist::Uniform,
                 n: 2,
@@ -2245,6 +2262,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::PlaceText { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
@@ -2397,6 +2415,7 @@ mod arity {
                 VecOp::Scan { .. } => 21,
                 VecOp::Sort { .. } => 22,
                 VecOp::Shuffle { .. } => 23,
+                VecOp::ChosenPlaces { .. } => 163,
                 VecOp::Draws { .. } => 24,
                 VecOp::BestFitLine { .. } => 25,
                 VecOp::Intersect { .. } => 26,
@@ -2554,13 +2573,14 @@ mod arity {
                     SymKind::DelimitedLatex => 130,
                     SymKind::ShownTextAsMath => 132,
                     SymKind::PiecewisePieces => 133,
+                    SymKind::PlaceText { .. } => 134,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 162;
+    const N_TAGS: usize = 164;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

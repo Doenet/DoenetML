@@ -109,6 +109,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The string id of the element's children when they are one literal
     /// text and nothing else (`<label>A</label>`), interned: a value a
     /// student's change may write, as a `<text>`'s literal is.
+    /// [`sole_literal_text`](Self::sole_literal_text) with the white
+    /// space at either end trimmed: an `<m>`'s LaTeX.
+    pub(crate) fn sole_literal_trimmed(&mut self) -> Option<crate::dast::StrId> {
+        let d = self.p.rd.dast;
+        match self.elem().children[..] {
+            [Child::Text(s)] => Some(self.p.ar.intern_literal(d, d.strings.get(s).trim())),
+            _ => None,
+        }
+    }
+
     pub(crate) fn sole_literal_text(&mut self) -> Option<crate::dast::StrId> {
         let d = self.p.rd.dast;
         match self.elem().children[..] {
@@ -149,7 +159,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// A reference to prop `name` of element child `k` where it is a
-    /// `<math>` written, shown: what a label of one math reads (#4375).
+    /// `<math>` or an `<m>` written, shown: what a label of one reads
+    /// (#4375).
     fn sole_math_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
         let row = self.p.rd.own_row(self.t, k);
         let d = self.p.rd.dast;
