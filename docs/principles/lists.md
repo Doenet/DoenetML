@@ -10311,13 +10311,6 @@ expect: { shows: 1 x 1 x }
 name: a repeat over a list holding a group of several has one iteration, the group
 doenetML: <list name="l"><group><math>1</math><math>x</math></group></list><repeat name="r" for="$l" valueName="v"><p>$v</p></repeat><p>$r.numItems</p>
 expect: { shows: 1 x 1 x 1 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an error at the <repeat>: its `for` doesn't take a list holding a group"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"$l\"'
 ```
 
 ```yaml case
@@ -11901,7 +11894,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502, #2982(b)"
-        reason: "hide on a group is unsupported, a property after an index is unknown, and hidden content in a list or sort is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
+        reason: "a property after an index is unknown, and hidden content in a list or sort is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
@@ -11929,10 +11922,9 @@ expectedFailures:
             - 'after the load: unexpected warning cells-unsupported at "<p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m8[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m8[1].hidden"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>9: <sort name=\"m9\"><repeatForSequence length=\"1\" hide><number>1</number></repeatForSequence><number>2<'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
-            - 'after the load: unexpected error doenet-w0104 at "$m9"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch9\"><sort><repeatForSequence length=\"1\" hide><number>1</number></repeatForSequence>'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m10[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m10[1].hidden"'
@@ -11959,7 +11951,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4502, #2982(b)"
-        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
+        reason: "a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
@@ -11980,15 +11972,14 @@ expect:
         - { ref: $ch12.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178"
-        reason: "a hidden item of a shuffle is drawn"
+        ref: "#2982, #4178, #2982(b)"
+        reason: "a hidden item of a shuffle is drawn, and an entry's hide and hidden after an index into the shuffle are refused (the run picks which item is there; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch12.text is'
-            - 'after the load (variant 2): unexpected error cells-arity-mismatch at "<p>12: <shuffle name=\"m12\"><repeatForSequence length=\"1\" hide><number>1</number>'
-            - 'after the load (variant 2): unexpected error cells-arity-mismatch at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
-            - 'after the load (variant 2): unexpected error doenet-w0104 at "$m12"'
-            - 'after the load (variant 2): unexpected error cells-arity-mismatch at "<choice name=\"ch12\"><shuffle><repeatForSequence length=\"1\" hide><number>1</number>'
+            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```
 
 ```yaml case
@@ -12005,7 +11996,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4502, #2982(b)"
-        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
+        reason: "a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'

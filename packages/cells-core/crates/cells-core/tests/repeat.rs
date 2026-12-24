@@ -687,3 +687,27 @@ fn a_repeat_over_a_collect_of_circles_or_polygons_has_one_item_each() {
         assert_eq!(shown(&doc, "p"), "2.35, 3.46", "{src}");
     }
 }
+
+/// A repeat over content (a paragraph, a group of several components)
+/// shows each item where `$v` is written, and `$v.P` is the `P` of the
+/// item of the iteration (REPEATS-2.1, ADR 0144).
+#[test]
+fn a_repeat_over_content_shows_each_item_and_names_in_it() {
+    let doc = load(
+        r#"<setup><p name="a">one</p><group name="g"><p>two</p><p>three</p></group></setup><repeat name="r" for="$a $g" valueName="v"><div>$v</div></repeat>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("r").unwrap()),
+        "onetwothree"
+    );
+    let doc = load(
+        r#"<setup><group name="g1"><math name="P">1</math><text>a</text></group><group name="g2"><math name="P">2</math><text>b</text></group></setup><p name="x"><repeat for="$g1 $g2" valueName="d">[$d.P]</repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("x").unwrap()),
+        "[1], [2]"
+    );
+}

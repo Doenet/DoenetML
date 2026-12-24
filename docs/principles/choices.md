@@ -5179,18 +5179,6 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent><p><number extend="$x.value"/></p>
       expect: { shows: "[false] 2.5 2.5" }
-expectedFailures:
-    cells:
-        ref: "#4599"
-        reason: "a property after the name is NaN while the number is shown and a blank while the integer is"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (load): shows'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 6 (load): shows'
 ```
 
 ```yaml case
@@ -6660,16 +6648,6 @@ principle: LISTS-2.4
 name: an index after a group holding a reference to a conditional or a one-pick select reaches into what it shows
 doenetML: <conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>(3,4)</math></option></select><group name="g">$cc</group><group name="h">$s</group><p>$g[1] $g[2] $h[1] $h[2]</p>
 expect: { shows: "( 1, 2 ) ( 3, 4 ) ( 1, 2 ) ( 3, 4 ) 1 2 3 4" }
-expectedFailures:
-    cells:
-        ref: "#3015, #4584"
-        reason: "$cc in a group is refused, and an index after a group holding a reference is cells-not-indexable"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[2]"'
 ```
 
 ```yaml case
@@ -6699,13 +6677,6 @@ expect:
     shows: "1, 2 ⟦e0064⟧ 2"
     diagnostics:
         - { level: error, marks: <math extend="$cc"/>, quotes: ["$cc", "<math>"], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case

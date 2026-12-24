@@ -1808,7 +1808,7 @@ impl<'a> SourceReader<'a> {
                 })
                 && let Some(x) = self.through_group_of_one_ref(ar, cur_t, e, &mut steps)?
             {
-                at = At::Elem(x);
+                at = x;
             }
             // `$l[k].value[j]`: an entry's value is the entry, so the
             // indices after it index inside the entry, as `$l[k][j]`
@@ -2973,8 +2973,43 @@ impl<'a> SourceReader<'a> {
                     // group's error, at the reference (NAMES-1.3).
                     && self.written_entries(cur_t, x) != Some(0)
                 {
-                    steps.push(Step::Elem(x));
-                    at = At::Elem(x);
+                    // A conditional copying one the group references
+                    // (`<group>$cc</group>`, made a copy of it case by
+                    // case): the index reads into the one it copies.
+                    let followed = match self.outlined(cur_t).elems[x.index()] {
+                        Elem {
+                            body: Body::Choice(c),
+                            extend: Some(p),
+                            ..
+                        } if self.choice(c).reactive => {
+                            let plan = &ar.refs[p.index()];
+                            match plan.steps.last() {
+                                Some(&Step::Elem(y))
+                                    if plan.hops == 0
+                                        && plan.prop.is_none()
+                                        && plan.entries.is_empty()
+                                        && plan
+                                            .steps
+                                            .iter()
+                                            .all(|s| matches!(s, Step::Elem(_))) =>
+                                {
+                                    Some((plan.steps.clone(), y))
+                                }
+                                _ => None,
+                            }
+                        }
+                        _ => None,
+                    };
+                    match followed {
+                        Some((path, y)) => {
+                            steps = path;
+                            at = At::Elem(y);
+                        }
+                        None => {
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                        }
+                    }
                 }
                 // `$s[1][2]`: a pick whose every option holds one component,
                 // of types that join, stands for it, and the index reads
@@ -3002,8 +3037,8 @@ impl<'a> SourceReader<'a> {
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
                     && let def = self.choice(cid)
                     && (def.reactive || def.num_to_select == Some(1))
-                    // A conditional with no `<else>` shows nothing at times.
-                    && (!def.reactive || def.conditions.iter().any(Option::is_none))
+                    // A conditional with no `<else>` shows nothing at times,
+                    // the missing value then (#4584).
                     && !def.branches.is_empty()
                     && def.branches.iter().all(|&b| self.one_elem(b).is_some())
                     // A conditional's case of any type the cases join in
@@ -4108,7 +4143,7 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
         steps: &mut Vec<Step>,
-    ) -> Result<Option<ElemId>> {
+    ) -> Result<Option<At>> {
         let el = &self.outlined(t).elems[e.index()];
         if !el.component_type.plays(Role::Group)
             || !matches!(el.body, Body::Plain)
@@ -4130,15 +4165,34 @@ impl<'a> SourceReader<'a> {
         let node = self.outlined(t).ref_children[id.index()].node;
         let q = self.plan_ref_naming(ar, t, e, node)?;
         let plan = &ar.refs[q.index()];
-        let plain = plan.hops == 0
-            && plan.prop.is_none()
-            && plan.entries.is_empty()
-            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
-        let Some(&Step::Elem(x)) = plan.steps.last().filter(|_| plain) else {
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return Ok(None);
+        }
+        // A bare `$s` of a select that picks one is its pick: an index
+        // after the group reads into it as after `$s[1]` (CHOICES-1.8,
+        // #4584).
+        if let [
+            elems @ ..,
+            Step::Elem(sx),
+            Step::Item(Collection::Picks, ip),
+        ] = &plan.steps[..]
+            && elems.iter().all(|s| matches!(s, Step::Elem(_)))
+            && ip.constant_value() == Some(1)
+            && let Body::Choice(cid) = self.outlined(t).elems[sx.index()].body
+            && !self.choice(cid).reactive
+            && self.choice(cid).num_to_select == Some(1)
+        {
+            *steps = plan.steps.clone();
+            return Ok(Some(At::SelectPick(cid)));
+        }
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return Ok(None);
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
             return Ok(None);
         };
         *steps = plan.steps.clone();
-        Ok(Some(x))
+        Ok(Some(At::Elem(x)))
     }
 
     /// The iteration a `<group>` `e` of template `t` extends

@@ -27,10 +27,7 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@addControls                      #2866
 *@angleThreshold                   #2866
-*@controlOrder                     #2866
-*@controlsPosition                 #2866
 *@displayValues                    #2866
 *@dz                               #2866
 *@extrapolateBackward              #2866
@@ -364,8 +361,6 @@ tally.numItems                     #2866
 variance@createIntervals           #2866
 variance@createVectors             #2866
 vector.latex                       #2866
-video@aspectRatio                  #2866
-video.aspectRatio                  #2866
 wrapFunctionPeriodic@domain        #2866
 wrapFunctionPeriodic@expand        #2866
 wrapFunctionPeriodic@extrema       #2866
