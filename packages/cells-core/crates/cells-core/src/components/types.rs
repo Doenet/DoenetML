@@ -412,8 +412,7 @@ impl ComponentType {
             ClampNumber | WrapNumberPeriodic => value(&[Number]),
             // An index is an integer.
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
-            IntComma => value(&[Integer]),
-            Pluralize | ExtractMathOperator => value(&[Text]),
+            Pluralize | ExtractMathOperator | IntComma => value(&[Text]),
             And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | IsBlank | When => {
                 value(&[Boolean])
             }
@@ -737,7 +736,7 @@ impl ComponentType {
 
 #[path = "types.props.rs"]
 mod props;
-pub use props::{COMMON, PropType};
+pub use props::{COMMON, POINTS_AS_MATH, PropType};
 
 #[path = "types.places.rs"]
 mod places;

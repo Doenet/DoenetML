@@ -27,8 +27,9 @@ impl Outlining<'_> {
         for a in d.attrs(el) {
             match d.attr_name(a) {
                 // A `<list>`'s `type` says what it settled as; a list over
-                // a value reads `maxNumber` too (ACTIONS-1.4).
-                "name" | "type" | "maxNumber" => {}
+                // a value reads `maxNumber` too (ACTIONS-1.4), and passes
+                // its `styleNumber` to its items (CORE-REQUESTS row 192).
+                "name" | "type" | "maxNumber" | "styleNumber" => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
@@ -523,7 +524,12 @@ impl Outlining<'_> {
                 matches!(&*rp.of.sel_name(rp.sel), "list" | "matrixSize")
             }
             Some(rp) => match rp.sel {
-                PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),
+                // A declared prop that holds an expression, also of a type
+                // that lists entries (a curve's `xCriticalPoints`, CORE-REQUESTS
+                // row 192), not one of its entries.
+                PropSel::At(PropAt::Position(i)) => {
+                    (!ty.lists_entries() || i < ty.prop_defs().len()) && ty.expr_of(i).is_some()
+                }
                 _ => false,
             },
         }

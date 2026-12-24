@@ -2722,12 +2722,6 @@ expectedFailures:
         fails:
             - "after step 12 (submit): shows"
             - "after step 16 (submit): shows"
-    cells:
-        ref: "#3744"
-        reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
-        fails:
-            - "after step 12 (submit): shows"
-            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -3084,13 +3078,6 @@ steps:
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3710"
-        reason: "unorderedCompare isn't read on a <when>, so the comparison stays as the math says"
-        fails:
-            - "after step 16 (submit): cr shows"
-            - "after step 20 (submit): cr shows"
 ```
 
 ```yaml case
@@ -9217,17 +9204,6 @@ doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer
 expect:
     showsOf: [{ name: p, shows: "true" }]
     diagnostics: [{ level: warning, marks: aggregateScores="false" }]
-expectedFailures:
-    js:
-        ref: "#4373"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
-    cells:
-        ref: "#4373, #4347"
-        reason: "no warning, and aggregateScores is 1"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it

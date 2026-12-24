@@ -882,6 +882,12 @@ pub enum SymKind {
     /// makes; missing past the last. A `<split>`'s item, which reads its
     /// owner's ports alone.
     SplitPiece,
+    /// The text of input 0 (a string id) with the decimal number it begins
+    /// with grouped in threes by commas, the rest kept as written
+    /// (`1234567 89` is `1,234,567 89`), a string id it makes: an
+    /// `<intComma>`'s value, as the current core's `IntComma.js` (English
+    /// grouping; the document's language's is #3005).
+    GroupedText,
     /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
     /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
     /// `displayBlanks`, and a `<math>`'s text as written, #3471, which it
@@ -1384,8 +1390,9 @@ impl SymKind {
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
-                1 + crate::sym::interpolate::PIECE_OUT
-                    * crate::sym::interpolate::max_pieces(n as usize)
+                crate::sym::interpolate::HEAD_OUT
+                    + crate::sym::interpolate::PIECE_OUT
+                        * crate::sym::interpolate::max_pieces(n as usize)
             }
             _ => 1,
         }
@@ -1394,9 +1401,15 @@ impl SymKind {
     /// Whether it reads its inputs after the first only as a fallback for
     /// a blank first: a math's entries as a list read its number only
     /// where it was lowered to one (#2987), so a write to the math reaches
-    /// it along one path (ADR 0026).
+    /// it along one path (ADR 0026). A math's text reads its value only
+    /// where it has no expression, and a number's reads its value alone,
+    /// input 0 and 1 both; the display settings after say how to write
+    /// it: a text written to it reaches its source once (#3613).
     pub fn reads_fallback(self) -> bool {
-        matches!(self, SymKind::EntriesList | SymKind::EntriesVector)
+        matches!(
+            self,
+            SymKind::EntriesList | SymKind::EntriesVector | SymKind::MathText { .. }
+        )
     }
 
     /// The input positions its inverse may write: `Evaluate`'s expression,
@@ -1418,6 +1431,12 @@ impl SymKind {
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
+            // A number's text writes its value, input 1 (#3613).
+            SymKind::MathText {
+                number: true,
+                latex: false,
+                ..
+            } => 0b10,
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1).
             SymKind::TextAsMath => 1,
@@ -1462,6 +1481,7 @@ impl SymKind {
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
+                | SymKind::GroupedText
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
@@ -1522,6 +1542,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
+                | SymKind::GroupedText
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
@@ -1846,6 +1867,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
+            OpSpec::Sym(SymKind::GroupedText) => 1,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -1993,7 +2015,9 @@ mod arity {
             OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
-            OpSpec::Vec(VecOp::SegmentPolar),
+            OpSpec::Vec(VecOp::SegmentPolar {
+                slope_written: true,
+            }),
             OpSpec::Vec(VecOp::SegmentMirror),
             OpSpec::Vec(VecOp::SegmentMeasures),
             OpSpec::Vec(VecOp::RegularFrame {
@@ -2225,6 +2249,7 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
+            OpSpec::Sym(SymKind::GroupedText),
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
@@ -2306,7 +2331,7 @@ mod arity {
                 // After the symbolic operators to 66.
                 VecOp::Turn => 67,
                 VecOp::Attract => 68,
-                VecOp::SegmentPolar => 69,
+                VecOp::SegmentPolar { .. } => 69,
                 VecOp::SegmentMirror => 70,
                 VecOp::SegmentMeasures => 71,
                 VecOp::BinCounts { .. } => 74,
@@ -2440,13 +2465,14 @@ mod arity {
                     SymKind::BezierPoints { .. } => 125,
                     SymKind::Column { .. } => 126,
                     SymKind::SlopeIntercept => 127,
+                    SymKind::GroupedText => 128,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 156;
+    const N_TAGS: usize = 157;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

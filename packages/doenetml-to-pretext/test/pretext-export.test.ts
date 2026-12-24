@@ -1614,10 +1614,7 @@ describe("Pretext export", async () => {
         `);
     });
 
-    failsOnCells(
-        "#2952",
-        "graph exported as a placeholder until PreFigure output exists (#2925)",
-    )("renders a graph with a point", async () => {
+    it("renders a graph with a point", async () => {
         source = `<graph><point name="P" x="1" y="2" /></graph>`;
         expect(
             await coreRunner.processToFlatDastAsFragment(source),
@@ -1626,20 +1623,51 @@ describe("Pretext export", async () => {
         );
     });
 
-    it.runIf(TEST_CORE === "cells")(
-        "writes a graph the cells core draws as a placeholder named by its short description (#2952)",
-        async () => {
-            // Its words escaped as text.
-            source = `<graph><shortDescription>x < y & z</shortDescription><point x="1" y="2" /></graph>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
-                "<p>[Graph: x &#x3C; y &#x26; z]</p>",
-            );
-            source = `<graph><point x="1" y="2" /></graph>`;
-            expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
-                "<p>[Graph not exported]</p>",
-            );
-        },
-    );
+    // On both cores a graph exports as PreFigure, the cells core's XML made
+    // by the shared converter (#2925); this replaced the cells core's
+    // "[Graph: …]" placeholder (#2952), which now shows only for a graph the
+    // converter draws none of (`test/graph-placeholder.test.tsx`). Its short
+    // description is the image's `<shortdescription>`, PreTeXt's alternative
+    // text. Checked against PreTeXt's RelaxNG schema (`.claude/skills/
+    // pretext-authoring/docs/references/pretext.rng`) with `xmllint
+    // --relaxng`, inside an `<article>`: it validates.
+    it("exports a graph with a short description as PreFigure, as both cores draw it", async () => {
+        source = `<graph><shortDescription>x < y & z</shortDescription><point x="1" y="2" /></graph>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
+            `<image><shortdescription>x &#x3C; y &#x26; z</shortdescription><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>`,
+        );
+    });
+
+    it("draws a graph inside a graph into the graph it is in", async () => {
+        source = `<graph><point x="1" y="2" /><graph><point x="3" y="4" /></graph></graph>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toBe(
+            `<image><prefigure label="prefigure-doenet-id-1" xmlns="https://prefigure.org"><diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"></axes><point at="point_0" p="(1,2)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point><point at="point_1" p="(3,4)" style="circle" size="5" fill="#1f5dff" stroke="#1f5dff" fill-opacity="0.7" stroke-opacity="0.7" thickness="4"></point></coordinates><annotations></annotations></diagram></prefigure></image>`,
+        );
+    });
+
+    // A chart exports as a graph does, through PreFigure, with its short
+    // description as the image's `<shortdescription>`.
+    failsOnCells(
+        "#2925",
+        "the cells core's view of a chart sends no short description from its <shortDescription> child",
+    )("exports a chart as PreFigure, with its short description", async () => {
+        source = `<chart type="bar" categories="A B"><shortDescription>sales by region</shortDescription>4 9</chart>`;
+        const out = await coreRunner.processToFlatDastAsFragment(source);
+        expect(out).toMatch(
+            /^<image><shortdescription>sales by region<\/shortdescription><prefigure label="prefigure-doenet-id-1" xmlns="https:\/\/prefigure.org"><diagram /,
+        );
+        expect(out).toContain(
+            `<tick-mark axis="horizontal" location="1" color="currentColor">A</tick-mark>`,
+        );
+        expect(out).toContain(`<annotation ref="bar-1-1" text="A: 4">`);
+        expect(out).toContain(`<annotation ref="bar-1-2" text="B: 9">`);
+        expect(out).toMatch(/<\/prefigure><\/image>$/);
+    });
+
+    it("exports nothing for a chart with no type", async () => {
+        source = `<chart categories="A B">4 9</chart>`;
+        expect(await coreRunner.processToFlatDastAsFragment(source)).toBe("");
+    });
 
     it("renders a cascade", async () => {
         source = `<cascade boxAll>

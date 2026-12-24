@@ -92,8 +92,9 @@ spec! {
     case "a call the engine reads with other arguments is the engine's" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="m">min($a)</math>
-                  <math name="r">round($a, 1)</math>"#;
-        expect { "m.value" = 2, "r.expr" = "round(2, 1)" }
+                  <math name="r">round($a, 1)</math>
+                  <math name="x">round(x) + floor(x)</math>"#;
+        expect { "m.value" = 2, "r.expr" = "round(2, 1)", "x.expr" = "round(x) + floor(x)" }
     }
 
     case "a call nothing reads is a warning, and the math a blank (DIAGNOSTICS-2.2)" {
@@ -101,9 +102,8 @@ spec! {
                   <math>clamp($a, 0)</math>
                   <math>clamp($a, $a, 1)</math>
                   <math>clamp($a, 2, 1)</math>
-                  <math>max($a, 1</math>
-                  <math>round(x)</math>"#;
-        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
+                  <math>max($a, 1</math>"#;
+        diagnostics["cells-bad-math", "cells-bad-math", "cells-bad-math", "cells-bad-math"]
     }
 
     // #3509: an operator with nothing on one side is likely a typo, a

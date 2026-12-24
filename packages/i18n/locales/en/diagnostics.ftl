@@ -3468,6 +3468,11 @@ for-answer-not-an-answer = `forAnswer` names a `<{ $componentType }>`, not an `<
 # `choice`); both stay in English.
 credit-not-a-number = The `credit` `{ $value }` is not a number, so this `<{ $componentType }>` gives no credit. Write a number from 0 to 1.
 
+# `aggregateScores="false"` on a container with `sectionWideCheckWork`, which
+# aggregates its answers' scores whatever this says (answer.check-work).
+# Attribute names stay in English.
+aggregate-scores-false-with-check-work = This `aggregateScores="false"` does nothing: a container with `sectionWideCheckWork` aggregates its answers' scores into one. Remove it, or remove `sectionWideCheckWork` to score the answers separately.
+
 # An answer with an input written outside it with `forAnswer` (ANSWERS-1.3): an
 # award reaches that input only through a `<when>`, so its content is compared
 # with an input the answer adds, or, when the answer adds none (it has a
