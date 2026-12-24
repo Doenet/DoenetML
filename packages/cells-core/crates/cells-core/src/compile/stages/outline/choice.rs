@@ -638,15 +638,25 @@ impl Outlining<'_> {
         for &(t, e) in &pending {
             self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
         }
-        for (t, id) in std::mem::take(&mut self.work.macros) {
-            match self.choice_ref(t, id, false) {
-                Some((e, p)) => {
-                    self.replace_ref_child(t, id, e);
-                    self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+        // One in a branch so rebuilt is met in the next round (a case that
+        // names another conditional, #3015).
+        let mut kept = Vec::new();
+        loop {
+            let round = std::mem::take(&mut self.work.macros);
+            if round.is_empty() {
+                break;
+            }
+            for (t, id) in round {
+                match self.choice_ref(t, id, false) {
+                    Some((e, p)) => {
+                        self.replace_ref_child(t, id, e);
+                        self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
+                    }
+                    None => kept.push((t, id)),
                 }
-                None => self.work.macros.push((t, id)),
             }
         }
+        self.work.macros = kept;
     }
 
     /// Each bare `$ref` child that waited for the container copies it
@@ -718,7 +728,8 @@ impl Outlining<'_> {
             } else {
                 !self.pick_stands_in(cid)
             };
-            (kind && !component_type.plays(Role::Group)).then_some((p, component_type))
+            (kind && !component_type.plays(Role::Group) && !self.within_choice(t, rt, re))
+                .then_some((p, component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
@@ -730,6 +741,22 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         self.work.to_plan.push((t, e));
         Some((e, p))
+    }
+
+    /// Whether template `t` is under choice `re` of template `rt`, or under
+    /// one made from the same DoenetML: shown again there, it would hold
+    /// itself without end.
+    fn within_choice(&self, mut t: TemplateId, rt: TemplateId, re: ElemId) -> bool {
+        let source = self.source_node(rt, re);
+        while let Some((pt, pe)) = self.outlined(t).parent {
+            if (pt, pe) == (rt, re)
+                || (source != NodeId::NONE && self.source_node(pt, pe) == source)
+            {
+                return true;
+            }
+            t = pt;
+        }
+        false
     }
 
     /// Whether one component stands for the pick of select `cid`, named

@@ -794,3 +794,27 @@ fn an_input_in_a_pick_of_several_shown_again_is_one_input() {
         assert_eq!(text(&doc, "p"), text(&doc, "q"));
     }
 }
+
+/// A choice shown again shows the choices its branches name, followed, and
+/// one that holds itself, straight or through another, is refused (#3015).
+#[test]
+fn a_choice_shown_again_shows_the_choices_it_names() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>B</label></booleanInput><setup><conditionalContent name="c"><case condition="$b">yes <math>x</math></case><else>no</else></conditionalContent><conditionalContent name="d"><case condition="$b">1 $c</case><else>2 $c</else></conditionalContent><select name="s"><option>s $d <math>y</math></option></select></setup><p name="p">$d</p><p name="q">$s</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("2 no", "s 2 no y"));
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(
+        (&*text(&doc, "p"), &*text(&doc, "q")),
+        ("1 yes x", "s 1 yes x y")
+    );
+    for src in [
+        r#"<conditionalContent name="a"><case condition="true">a $a</case></conditionalContent><p>$a</p>"#,
+        r#"<conditionalContent name="a"><case condition="true">a $b</case></conditionalContent><conditionalContent name="b"><case condition="true">b $a</case></conditionalContent><p>$a</p>"#,
+        r#"<select name="a"><option>a <math>1</math> $a</option></select><p>$a</p>"#,
+    ] {
+        load_error(src);
+    }
+}
