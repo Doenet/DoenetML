@@ -465,6 +465,23 @@ impl<'a> Planning<'a> {
         match kind {
             // A text is the number it writes, as math reads it, else
             // missing (REFERENCES-2.2; ADR 0064 §3).
+            // One read as LaTeX (a `.latex` property, a `<text isLatex>`;
+            // VALUES-2.7, #4336): the number the math it writes is.
+            Some(ValueKind::Text)
+                if (shows_number || declared_number)
+                    && self.rd.reads_latex(&self.ar, t, p, false) =>
+            {
+                hidden.push(source);
+                let math = Port::table(component_type.prop_defs().len() + hidden.len());
+                hidden.push(Source::computed(
+                    crate::program::OpSpec::Sym(crate::program::SymKind::LatexAsMath),
+                    vec![held],
+                ));
+                Source::computed(
+                    crate::program::OpSpec::Sym(crate::program::SymKind::Evaluate),
+                    vec![math],
+                )
+            }
             Some(ValueKind::Text) if shows_number || declared_number => {
                 hidden.push(source);
                 let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber {

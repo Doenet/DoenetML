@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from "react";
-import { DoenetEditor, DoenetViewer } from "@doenet/doenetml";
+import {
+    DoenetEditor,
+    DoenetViewer,
+    type DoenetEditorHandle,
+} from "@doenet/doenetml";
 import { Button } from "@doenet/ui-components";
 
 import { defaultUsePrototype } from "./viewer-choice";
@@ -138,6 +142,11 @@ export function CypressTest() {
     // rebuilds the core.
     const [documentLocale, setDocumentLocale] = useState<string | null>(null);
     const [uiLocale, setUiLocale] = useState<string | null>(null);
+    // Props for the editor alone (`initialOpenTab`, `showHelp`, …), as a
+    // component spec mounts it with, posted as `editorProps` with the
+    // `doenetML` the editor is mounted for: the editor reads some of them
+    // only at mount. None until a spec posts them.
+    const [editorProps, setEditorProps] = useState<Record<string, unknown>>({});
     // Lets a spec take the virtual keyboard away, as a host embedding the
     // viewer without one does.
     const [addVirtualKeyboard, setAddVirtualKeyboard] = useState(true);
@@ -145,6 +154,9 @@ export function CypressTest() {
     const diagnosticsSummaryCallsRef = useRef<
         { summary: Record<string, number>; doenetML: string }[]
     >([]);
+    // The editor's handle, so a spec can call it as a host does
+    // (`updateRenderedView`).
+    const editorRef = useRef<DoenetEditorHandle>(null);
 
     useEffect(() => {
         (window as any).returnDiagnosticsSummaryCallbackValue = (): Record<
@@ -159,9 +171,12 @@ export function CypressTest() {
         }[] => {
             return diagnosticsSummaryCallsRef.current.slice();
         };
+        (window as any).updateRenderedView = () =>
+            editorRef.current?.updateRenderedView();
         return () => {
             delete (window as any).returnDiagnosticsSummaryCallbackValue;
             delete (window as any).returnDiagnosticsSummaryCallbackCalls;
+            delete (window as any).updateRenderedView;
         };
     }, []);
 
@@ -246,6 +261,10 @@ export function CypressTest() {
 
         if (e.data.uiLocale !== undefined) {
             setUiLocale(e.data.uiLocale);
+        }
+
+        if (e.data.editorProps !== undefined) {
+            setEditorProps(e.data.editorProps);
         }
 
         if (e.data.addVirtualKeyboard !== undefined) {
@@ -677,6 +696,7 @@ export function CypressTest() {
         const EditorComponent = usePrototype ? PrototypeEditor : DoenetEditor;
         const editor = (
             <EditorComponent
+                ref={editorRef}
                 key={"doenetml" + updateNumber}
                 doenetML={doenetMLstring}
                 addVirtualKeyboard={true}
@@ -691,6 +711,7 @@ export function CypressTest() {
                 darkMode={darkMode}
                 documentLocale={documentLocale}
                 uiLocale={uiLocale}
+                {...editorProps}
                 diagnosticsSummaryCallback={(
                     nextDiagnosticsSummary: Record<string, number>,
                     nextDoenetML: string,
