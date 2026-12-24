@@ -3918,16 +3918,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
     cells:
         ref: "#4513"
-        reason: "a line, an m or a function is an error box or NaN with no warning, and a label is read as a math"
+        reason: "a function in a number is NaN with no warning, and a label in a math is read as math"
         fails:
             - 'after the load: n shows'
             - 'after the load: m shows'
-            - 'after the load: no warning at "$l"'
-            - 'after the load: no warning at "<line through=\"(0,0) (1,1)\"/>"'
             - 'after the load: no warning at "$f"'
             - 'after the load: no warning at "$lb"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$l</number>"'
-            - 'after the load: unexpected error cells-unsupported at "<number><line through=\"(0,0) (1,1)\"/></number>"'
 ```
 
 ```yaml case
@@ -3945,13 +3941,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$i"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$i</boolean>"'
-    cells:
-        ref: "#4513"
-        reason: "each is an error, with an error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$i"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$i</number>"'
 ```
 
 ```yaml case
@@ -3976,18 +3965,14 @@ expectedFailures:
         fails:
             - "after the load: n shows"
     cells:
-        ref: "#4513, #4514"
-        reason: "the line is an error, not a warning, and its slope an unknown property"
+        ref: "#4513"
+        reason: "a line a conditional or a group stands in as is an error in a number, not a blank with a warning"
         fails:
             - 'after the load: n shows'
             - 'after the load: no warning at "$cc"'
             - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "$r[1]"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
             - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$r[1]</number>"'
 ```
 
 ```yaml case
