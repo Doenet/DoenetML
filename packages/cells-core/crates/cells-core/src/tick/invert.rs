@@ -428,12 +428,12 @@ impl RequestEngine<'_> {
                     return;
                 }
                 for p in pts {
-                    for k in 0..2 {
+                    for (cell, value) in p.cells.into_iter().zip(p.values) {
                         if top {
                             self.asked();
-                            self.push_asked(p.cells[k], p.values[k], origin);
+                            self.push_asked(cell, value, origin);
                         } else {
-                            self.push(p.cells[k], p.values[k], origin);
+                            self.push(cell, value, origin);
                         }
                     }
                 }
@@ -473,12 +473,12 @@ impl RequestEngine<'_> {
         // A point's coordinates asked at the top rank as requests of their
         // own, its x before its y; from an inverse, at the inverse's rank.
         for p in pts {
-            for k in 0..2 {
+            for (cell, value) in p.cells.into_iter().zip(p.values) {
                 if top {
                     self.asked();
-                    self.push_asked(p.cells[k], p.values[k], origin);
+                    self.push_asked(cell, value, origin);
                 } else {
-                    self.push(p.cells[k], p.values[k], origin);
+                    self.push(cell, value, origin);
                 }
             }
         }
