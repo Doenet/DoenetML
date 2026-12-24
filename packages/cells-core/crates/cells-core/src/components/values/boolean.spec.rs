@@ -253,6 +253,7 @@ spec! {
                   <boolean name="n">isblank(2)</boolean>
                   <boolean name="past">isblank($l[5])</boolean>
                   <boolean name="not">not isblank($mi)</boolean>"#;
+        diagnostics["cells-bad-index"]
         expect { "b.value" = 1, "n.value" = 0, "past.value" = 1, "not.value" = 0 }
         request { "mi.expr" = "x+" }
         expect { "b.value" = 0, "not.value" = 1 }

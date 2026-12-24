@@ -2,6 +2,7 @@
 //! conditional content's cases, and references through a branch interface.
 
 use super::*;
+use crate::components::SameCell;
 
 /// Expand, choices: a select's picks, a conditional content's cases, and
 /// references through a branch interface.
@@ -234,6 +235,87 @@ impl<'c> Builder<'c> {
         parent: CompIdx,
         scope: ScopeId,
     ) -> CompIdx {
+        // A member copying a list has its referent's entries, known once
+        // it is placed: the stand-in takes its slots then
+        // (`size_stand_in`, #4584).
+        if members.iter().any(|&m| self.unsized_list_copy(m)) {
+            let w = self.new_component(component_type, StrId::NONE, parent, NodeId::NONE, scope, 0);
+            self.unsized_stand_ins.insert(w, members.to_vec());
+            return w;
+        }
+        let w = self.new_component(component_type, StrId::NONE, parent, NodeId::NONE, scope, 0);
+        self.size_as(w, members);
+        w
+    }
+
+    /// Whether `m` is a copy of a list, or a stand-in for one, whose
+    /// entries are not known yet.
+    fn unsized_list_copy(&self, m: CompIdx) -> bool {
+        if self.unsized_stand_ins.contains_key(&m) {
+            return true;
+        }
+        let ii = self.comp_instance[m.index()];
+        if ii.is_none() || self.n_public[m.index()] != NONE {
+            return false;
+        }
+        let inst = self.instances[ii.index()];
+        self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .list
+            == ListLen::AsReferent
+    }
+
+    /// Give stand-in `w`, one that waited for its members' entries, its
+    /// slots, each member that copies a list placed first. False where a
+    /// member still waits for the collects.
+    pub(super) fn size_stand_in(
+        &mut self,
+        w: CompIdx,
+        visiting: &mut Vec<CompIdx>,
+    ) -> Result<bool> {
+        let Some(members) = self.unsized_stand_ins.get(&w).cloned() else {
+            return Ok(true);
+        };
+        if visiting.contains(&w) {
+            return Err(Error::Cycle(self.slots().comp_label(w)));
+        }
+        visiting.push(w);
+        let mut placed = true;
+        for &m in &members {
+            let ii = self.comp_instance[m.index()];
+            placed &= if ii.is_none() {
+                self.size_stand_in(m, visiting)?
+            } else {
+                let inst = self.instances[ii.index()];
+                self.place_list_copy(inst, visiting)?
+            };
+        }
+        visiting.pop();
+        if placed {
+            self.unsized_stand_ins.remove(&w);
+            self.size_as(w, &members);
+        }
+        Ok(placed)
+    }
+
+    /// Size every stand-in still waiting ([`Self::size_stand_in`]), in the
+    /// order they were made.
+    pub(super) fn size_stand_ins(&mut self) -> Result<()> {
+        let mut waiting: Vec<CompIdx> = self.unsized_stand_ins.keys().copied().collect();
+        waiting.sort_unstable();
+        for w in waiting {
+            if let Err(e) = self.size_stand_in(w, &mut Vec::new()) {
+                self.fail_at_comp(self.components.parent[w.index()]);
+                return Err(e);
+            }
+        }
+        Ok(())
+    }
+
+    /// The slots of stand-in `w`, as many as the most any of `members`
+    /// has, and the entries it decides.
+    fn size_as(&mut self, w: CompIdx, members: &[CompIdx]) {
+        let component_type = self.components.component_type[w.index()];
         // Members of other types (a choice's cases joined, ADR 0076 §5)
         // are read by prop name, so the stand-in has its type's props.
         let n = if members
@@ -248,7 +330,7 @@ impl<'c> Builder<'c> {
         } else {
             component_type.prop_defs().len()
         };
-        let w = self.new_component(component_type, StrId::NONE, parent, NodeId::NONE, scope, n);
+        self.allocate_slots(w, n);
         if n != component_type.prop_defs().len() {
             self.n_public[w.index()] = n as u32;
         }
@@ -258,7 +340,6 @@ impl<'c> Builder<'c> {
         {
             self.components.own_entries.insert(w, own);
         }
-        w
     }
 
     /// Sources and kinds of stand-in `w` for `members`: each prop chooses
@@ -299,21 +380,32 @@ impl<'c> Builder<'c> {
                             None => self.missing_slot(),
                         };
                     }
-                    match component_type.stand_in_prop(mt, pi).filter(|&q| q < n_m) {
-                        Some(q) => self.slot(m, q),
-                        None => self.missing_slot(),
+                    // A list's cells sit where its length puts them, which
+                    // may be another in each branch.
+                    let at = if mt == component_type {
+                        let (ws, ms) = (self.components.shape(w), self.components.shape(m));
+                        ws.same_cell(self.slots().n_public(w), pi, ms, n_m)
+                    } else {
+                        component_type
+                            .stand_in_prop(mt, pi)
+                            .map_or(SameCell::Past, SameCell::At)
+                    };
+                    match at {
+                        SameCell::At(q) if q < n_m => self.slot(m, q),
+                        SameCell::PastHidden => self.const_slot(1.0),
+                        _ => self.missing_slot(),
                     }
                 })
                 .collect();
             // One kind of value in every branch: checked when compiled
             // (ADR 0032, `compile/stages/seal/types.rs`), but for a
             // branch whose member has no such prop, the missing value,
-            // which is a text where the others are.
-            let kind = if branch_slots
-                .iter()
-                .any(|&b| self.value_type(b) == ValueType::Text)
-            {
+            // which is a text, or a math, where the others are.
+            let holds = |k: ValueType| branch_slots.iter().any(|&b| self.value_type(b) == k);
+            let kind = if holds(ValueType::Text) {
                 ValueType::Text
+            } else if holds(ValueType::Math) {
+                ValueType::Math
             } else {
                 self.value_type(branch_slots[0])
             };
