@@ -119,7 +119,7 @@ spec! {
         expect { "s.point2" = (1.0 + 2f64.sqrt(), 1.0 + 2f64.sqrt()), "n.value" = 2.0 + 2f64.sqrt() }
         // The second sets the slope and length.
         request { "s.point2" = (0, -3) }
-        expect { "s.point1" = (0, 0), "s.point2" = (0, -3), "s.slope" = f64::NEG_INFINITY, "n.value" = 3 }
+        expect { "s.point1" = (0, 0), "s.point2" = (0, -3), "s.slope" = f64::INFINITY, "n.value" = -3 }
     }
 
     case "a midpoint alone: a unit horizontal segment about it" {

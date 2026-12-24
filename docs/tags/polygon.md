@@ -375,14 +375,6 @@ expect:
     references:
         - { ref: $x.area, value: 0 }
         - { ref: $x.perimeter, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the area and the perimeter are NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $x.area is"
-            - "after the load: $x.perimeter is"
 ```
 
 ```yaml case
@@ -395,14 +387,6 @@ expect:
     references:
         - { ref: $x.area, value: 0 }
         - { ref: $x.perimeter, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the area and the perimeter are NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $x.area is"
-            - "after the load: $x.perimeter is"
 ```
 
 ```yaml case
@@ -413,11 +397,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3210"
-        reason: "the area and the perimeter are NaN"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4140"
         reason: "the area and the perimeter are NaN"
         fails:
             - "after the load: shows"
@@ -612,13 +591,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders b: label"
-            - 'after the load: no error at "label=\"tri\""'
 ```
 
 ## Dragging

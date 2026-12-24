@@ -156,13 +156,6 @@ expectedFailures:
             - "after the load: $g.slope is"
             - "after the load: $i.slope is"
             - "after step 1 (typeMath): $l.slope is"
-    cells:
-        ref: "#4424"
-        reason: "a slope of -Infinity reads -Infinity"
-        fails:
-            - "after the load: $g.slope is"
-            - "after the load: $i.slope is"
-            - "after step 1 (typeMath): $l.slope is"
 ```
 
 ### line.equation: a line written as an equation
@@ -484,11 +477,6 @@ expectedFailures:
         reason: "the slope of an equation that is no line is 0, not blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4168"
-        reason: "the slope of an equation that is no line is NaN, not blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -507,10 +495,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#4164, #4168"
-        reason: "no warning, and the slope is NaN, not blank"
+        ref: "#4164"
+        reason: "no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<line name=\"l\"'
 ```
 
@@ -530,10 +517,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#4164, #4168"
-        reason: "no warning, and the slope is NaN, not blank"
+        ref: "#4164"
+        reason: "no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<line name=\"l\"'
 ```
 
@@ -702,14 +688,6 @@ expectedFailures:
             - "after the load: xi shows"
             - "after the load: yi shows"
             - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
-    cells:
-        ref: "#4168, #2999"
-        reason: "the slope is NaN, the equation has no value, the intercepts are unknown properties (#2999), and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - "after the load: xi shows"
-            - "after the load: yi shows"
-            - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
 ```
 
 ```yaml case
@@ -751,12 +729,10 @@ expectedFailures:
             - "after step 2 (drag): p shows"
             - 'after step 2 (drag): no info at "through=\"$A $B\""'
     cells:
-        ref: "#4168"
-        reason: "the slope is NaN, and there is no diagnostic"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: a diagnostic is decided at compile, and the points can change"
         fails:
-            - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
-            - "after step 2 (drag): p shows"
             - 'after step 2 (drag): no info at "through=\"$A $B\""'
 ```
 
@@ -828,13 +804,6 @@ expectedFailures:
     js:
         ref: "#4423"
         reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3"
-        fails:
-            - "after the load: $d.slope is"
-            - "after the load: $a.slope is"
-            - "after the load: $e.slope is"
-    cells:
-        ref: "#4424"
-        reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3, as the current core's"
         fails:
             - "after the load: $d.slope is"
             - "after the load: $a.slope is"
@@ -1222,13 +1191,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: label"
-            - 'after the load: no error at "label=\"att\""'
 ```
 
 ## Dragging
@@ -1437,14 +1399,6 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4062, #3441"
-        reason: "the coordinate that isn't a number is NaN, and the line moves"
-        fails:
-            - "after step 1 (drag): $l.points[1] is"
-            - "after step 1 (drag): $l.points[2] is"
-            - "after step 2 (drag): $m.points[1] is"
 ```
 
 ```yaml case

@@ -271,3 +271,21 @@ fn a_number_requested_of_a_text_cell_is_dropped() {
     let cell = doc.cell("ti", "value").unwrap();
     assert_eq!(doc.text_value(cell), "hi");
 }
+
+/// An entry written to a number held behind its `valueOnNaN` (an empty
+/// number, or one inside a number) is saved, and a reload keeps it
+/// (#2987, #3600).
+#[test]
+fn an_entry_behind_value_on_nan_survives_a_reload() {
+    let src = r#"<number name="n" valueOnNaN="5"/><mathInput name="mi">$n</mathInput>
+        <mathInput name="c"><number valueOnNaN="0"/></mathInput>"#;
+    let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+    common::set(&mut doc, "mi", "value", 0.75);
+    common::set(&mut doc, "c", "value", 0.5);
+    assert_eq!(common::text(&doc, "n"), "0.75");
+    let saved = doc.save_state();
+    let mut fresh = cells_core::testing::test_utils::load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&fresh, "n"), "0.75");
+    assert_eq!(common::text(&fresh, "c"), "0.5");
+}

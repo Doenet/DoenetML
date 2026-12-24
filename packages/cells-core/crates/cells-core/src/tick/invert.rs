@@ -349,6 +349,20 @@ impl RequestEngine<'_> {
                 &reqs,
                 &mut realized,
             );
+            // A point asked to a number that lands on none, a coordinate
+            // that isn't a number (`(a, 0)`) or a blank one, can't move: the
+            // whole object stays where it was (INTERACTION-1.4, #4062).
+            let stuck = pts.iter().zip(realized.as_chunks::<2>().0).any(|(p, r)| {
+                !at_rest(self.cells, p)
+                    && p.values
+                        .iter()
+                        .zip(r)
+                        .any(|(v, r)| v.is_finite() && !r.is_finite())
+            });
+            if stuck {
+                self.inversion.dropped.push(origin);
+                return;
+            }
             if inv.conflicting {
                 // A point held where it is is kept only where it can be:
                 // the points moved without it (a vector whose tail reads
@@ -492,10 +506,10 @@ impl RequestEngine<'_> {
             Op::Add(_, b) => engine.exact_arith('-', d, num(b)),
             Op::Sub(_, b) => engine.exact_arith('+', d, num(b)),
             Op::Mul(_, b) => engine.exact_arith('/', d, num(b)),
-            Op::Div(_, b) => engine.exact_arith('*', d, num(b)),
+            Op::Div(_, b) | Op::Slope(_, b) => engine.exact_arith('*', d, num(b)),
             Op::RSub(_, b) => engine.exact_arith('-', num(b), d),
             Op::RDiv(_, b) => engine.exact_arith('/', num(b), d),
-            Op::Negate(_) => engine.exact_arith('n', d, (None, f64::NAN)),
+            Op::Negate(_) | Op::NegSlope(_) => engine.exact_arith('n', d, (None, f64::NAN)),
             _ => None,
         };
         if let Some(h) = h {
@@ -591,6 +605,11 @@ impl RequestEngine<'_> {
                     let h = if let Some(h) = crate::program::symbolic_handle(d) {
                         // A coordinate that is no number: its math.
                         f64::from(h)
+                    } else if let Some(h) = self.exact.remove(&ins.out) {
+                        // The exact number a reader typed (ADR 0141),
+                        // which goes on as exact.
+                        self.exact.insert(expr, h);
+                        h.to_value()
                     } else if d.is_nan() {
                         f64::NAN
                     } else {
@@ -790,7 +809,7 @@ impl RequestEngine<'_> {
                     if v.is_finite() {
                         // An exact number typed goes on beside the number
                         // (ADR 0141).
-                        if !symbolic && !self.sym.engine.is_decimal_literal(Handle::from_value(d)) {
+                        if !self.sym.engine.is_decimal_literal(Handle::from_value(d)) {
                             let h = self.sym.engine.simplify(Handle::from_value(d));
                             if self.sym.engine.is_exact_number(h) {
                                 self.exact.insert(input, h);
@@ -929,39 +948,63 @@ impl RequestEngine<'_> {
                 // template, each leaf written the part where it stands, an
                 // expression to a math cell, its value to a number; those
                 // that change. One of another shape is dropped.
+                // Simplified or expanded (`<math simplify>2$a</math>`), its
+                // leaves aren't where they stand: only a sum's or a
+                // product's one changeable term takes the value (ADR 0141).
                 Op::Sym(_, _, s, _)
                     if matches!(
                         self.program.syms[s.index()].kind,
                         SymKind::Instantiate {
-                            post: crate::program::Post::None,
+                            post: crate::program::Post::None
+                                | crate::program::Post::Simplify
+                                | crate::program::Post::Expand
+                                | crate::program::Post::SimplifyExpand,
                             ..
                         }
                     ) =>
                 {
-                    let SymKind::Instantiate { template, .. } = self.program.syms[s.index()].kind
+                    let SymKind::Instantiate { template, post } = self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
+                    let as_written = post == crate::program::Post::None;
                     let d = desired[0].expect("the first output is asked: checked above");
                     if d.is_nan() {
                         false
                     } else {
                         let engine = &mut *self.sym.engine;
                         let desired = Handle::from_value(d);
+                        // A decimal typed is that decimal. Asked as an
+                        // exact number from below (a lowered
+                        // math's, ADR 0141), or as the reader typed it.
+                        let exact = self.exact.remove(&ins.out).is_some();
+                        let desired = if as_written {
+                            desired
+                        } else if !exact && engine.is_decimal_literal(desired) {
+                            let v = engine.evaluate(desired, None);
+                            engine.num(v)
+                        } else {
+                            // As the template's post would show it (`1/3`).
+                            engine.simplify(desired)
+                        };
                         // A tuple that matches only entry by entry writes
                         // the entries that run backward; a leaf two
                         // entries bind takes the first (INTERACTION-2.4).
-                        let binds = engine.template_binds(template, desired).or_else(|| {
-                            let entries = engine.template_entry_binds(template, desired)?;
-                            let mut seen = HashSet::default();
-                            let binds: Vec<_> = entries
-                                .into_iter()
-                                .flatten()
-                                .flatten()
-                                .filter(|&(cell, _, _)| seen.insert(cell))
-                                .collect();
-                            (!binds.is_empty()).then_some(binds)
-                        });
+                        let binds = if as_written {
+                            engine.template_binds(template, desired).or_else(|| {
+                                let entries = engine.template_entry_binds(template, desired)?;
+                                let mut seen = HashSet::default();
+                                let binds: Vec<_> = entries
+                                    .into_iter()
+                                    .flatten()
+                                    .flatten()
+                                    .filter(|&(cell, _, _)| seen.insert(cell))
+                                    .collect();
+                                (!binds.is_empty()).then_some(binds)
+                            })
+                        } else {
+                            None
+                        };
                         // A sum of another shape than the value asked: its
                         // one term that is a leaf whose write lands takes
                         // what makes the sum the value, the others kept
@@ -996,7 +1039,13 @@ impl RequestEngine<'_> {
                                         }
                                     } else {
                                         let v = engine.evaluate(w, None);
-                                        if v.is_finite() && v != have {
+                                        // An exact number goes on beside
+                                        // the number (ADR 0141).
+                                        let exact = engine.is_exact_number(w);
+                                        if exact {
+                                            self.exact.insert(cell, w);
+                                        }
+                                        if v.is_finite() && (v != have || exact) {
                                             produced.write(cell, v);
                                         }
                                     }

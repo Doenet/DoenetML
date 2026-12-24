@@ -273,13 +273,6 @@ expect:
 name: a math inside is read in its own format
 doenetML: <p><math>2+<math format="latex">\frac{1}{2}</math></math>|<math format="latex">2+<math>pi x</math></math>|<math format="latex">pi x</math></p>
 expect: { shows: '2 + \frac{1}{2}|2 + \pi x|p i x' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read as LaTeX can't hold another math: cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>pi x</math></math>"'
 ```
 
 ```yaml case
@@ -438,13 +431,6 @@ name: an inner math's parseScientificNotation is its own
 principle: INHERITANCE-1.8
 doenetML: <p><math simplify><math parseScientificNotation>2E3</math>+3E2</math>|<math simplify parseScientificNotation><math parseScientificNotation="false">2E3</math>+3E2</math></p>
 expect: { shows: '3 \operatorname{E2} + 2000|2 \operatorname{E3} + 300' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read with parseScientificNotation can't hold a math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation>'
 ```
 
 ```yaml case
@@ -453,13 +439,6 @@ principle: INHERITANCE-1.8
 doenetML: |
     <p><math format="latex" simplify parseScientificNotation><math format="latex">2E3</math>+3E2</math>|<math format="latex" simplify parseScientificNotation><math format="latex" parseScientificNotation="false">2E3</math>+3E2</math></p>
 expect: { shows: '2300|2 \operatorname{E3} + 300' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read as LaTeX, or with parseScientificNotation, can't hold a math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify parseScientificNotation>'
 ```
 
 ```yaml case

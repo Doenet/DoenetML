@@ -102,7 +102,8 @@ point at `($a, 0)` is drawn at 2.5).
   exact form.
 - Only a math input bound to a `<math simplify>` of one number takes an
   entry as math this way (`NumberAsMath { writes, symbolic: false }`; no
-  tuple in its content, `PlanCtx::ref_content_is_tuple`). A math that
+  tuple, free symbol or input in its content,
+  `PlanCtx::ref_content_one_number`). A math that
   isn't simplified shows its formula and writes through its leaves (row 77),
   as before.
 - Saved as kind `"x"`, its number and its math, and restored to both.
@@ -110,6 +111,28 @@ point at `($a, 0)` is drawn at 2.5).
   rational number already is, so a reload saves either the same way.
 - A rebuild makes a new `Built` and so drops the map. Keeping a surviving
   cell's entry is open.
-- Not yet: a coordinate written as a product (`x="2$f"` with `f` a math
-  input) and a math input's own expression (#4353). Both write a math
-  cell, not a lowered number.
+
+## Amendment (2026-12-23): a math cell takes the exact number too
+
+The scope grows past lowered maths. A coordinate written as a product
+(`x="2$f"`, `f` a math input) and a `<math simplify>2$a</math>` with `a` a
+math input (#4353) are math cells (an `Instantiate` template, ADR 0005's
+other branch), not lowered numbers. The same exact carry applies:
+
+- A template with a post (`simplify`, `expand`) inverts as a sum's or a
+  product's one changeable term (`Engine::sum_term_values`; a product
+  divides by the other factors, none zero or NaN). Its leaves aren't where
+  they stand, so it never binds structurally, as a template written as is
+  does.
+- The value asked is simplified first, as the post shows it, so `1/3`
+  solves to `1/6`, not `(1/3)/2`. A decimal typed (`2.5`) is asked as its
+  number unless it comes from below already exact.
+- What is asked exact from below goes on: a coordinate or an `Evaluate`
+  whose output holds an exact number passes it to its expression, and a
+  leaf of the template that solves to an exact number records it, as a
+  lowered operator's input does.
+- A math input bound to a `<math simplify>` that reads a math input stays
+  a math cell's math input (`ref_content_one_number` is false), so it
+  shows the fraction typed.
+
+A drag still writes a decimal: its request carries no exact form.

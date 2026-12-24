@@ -1,3 +1,4 @@
+its function names read back: cells 42 · essential 14 · constant 20 · instrs 8 · components 6
 list is its entries as a list: cells 43 · essential 14 · constant 14 · instrs 15 · components 8
 numRows and numColumns read its value as a matrix: cells 24 · essential 7 · constant 11 · instrs 6 · components 4
 a prefill is read with the input's options: cells 45 · essential 21 · constant 12 · instrs 12 · components 4
@@ -13,7 +14,7 @@ a reference child binds it as bindValueTo does: cells 21 · essential 7 · const
 bound to a math list's entry, typing writes an expression there: cells 34 · essential 14 · constant 14 · instrs 6 · components 8
 bound to a symbolic math, it shows and writes its expression: cells 44 · essential 20 · constant 12 · instrs 12 · components 9
 bound to a point, typing a pair writes its coordinates: cells 66 · essential 28 · constant 23 · instrs 15 · components 8
-splitSymbols written with a reference is an error at it: cells 11 · essential 3 · constant 8 · instrs 0 · components 3
+splitSymbols written with a reference is an error at it: cells 26 · essential 10 · constant 12 · instrs 4 · components 3
 reading settings, prefillLatex and entries: cells 66 · essential 35 · constant 11 · instrs 20 · components 6
 prefillLatex reads back as written: cells 36 · essential 14 · constant 14 · instrs 8 · components 7
 a typed tuple writing one value twice: the first write wins: cells 23 · essential 7 · constant 11 · instrs 5 · components 4

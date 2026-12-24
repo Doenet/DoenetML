@@ -32,3 +32,45 @@ fn a_number_written_with_a_coordinate_that_is_no_number_is_nan() {
         "a|NaN|NaN|NaN|a"
     );
 }
+
+#[test]
+fn a_segment_with_an_end_that_is_no_number_has_its_midpoint_and_length_as_math() {
+    // Its slope stays the blank (lineSegment.slope); a polygon's center
+    // is math too.
+    assert_eq!(
+        shows(
+            r#"<graph><lineSegment name="s" endpoints="(a,2) (3,4)"/>
+            <polygon name="g" vertices="(b,0) (2,0) (2,2) (0,2)"/></graph>
+            <p name="t">$s.midpoint | $s.length | $s.slope | <math>$s.midpoint.x</math> | <math>$s.length</math> | $g.center</p>"#
+        ),
+        "((a + 3)/2, 3) | sqrt(4 + (-a + 3)²) | ＿ | (a + 3)/2 | sqrt(4 + (-a + 3)²) | ((b + 4)/4, 1)"
+    );
+}
+
+#[test]
+fn a_whole_drag_of_a_segment_with_an_end_that_is_no_number_moves_nothing() {
+    // INTERACTION-1.4 (#4062): a point that can't take a number keeps the
+    // whole object where it was; a drag of the other end alone moves it.
+    let mut doc =
+        load(r#"<graph><lineSegment name="s" endpoints="(a,0) (2,0)"/></graph>"#).unwrap();
+    let cell = |doc: &cells_core::Document, p: &str| {
+        let s = doc.resolve_path("s").unwrap();
+        doc.prop_cells(s, p).unwrap()[0]
+    };
+    let point =
+        |doc: &cells_core::Document, x: &str, y: &str, at: [f64; 2]| cells_core::PointRequest {
+            cells: [cell(doc, x), cell(doc, y)],
+            values: at,
+        };
+    let whole = [
+        point(&doc, "x1", "y1", [1.0, 1.0]),
+        point(&doc, "x2", "y2", [3.0, 1.0]),
+    ];
+    let t = doc.request_points(&whole);
+    assert_eq!(t.dropped.len(), 1);
+    let (x2, y2) = (cell(&doc, "x2"), cell(&doc, "y2"));
+    assert_eq!((doc.cells[x2.index()], doc.cells[y2.index()]), (2.0, 0.0));
+    let end = [point(&doc, "x2", "y2", [4.0, 4.0])];
+    assert!(doc.request_points(&end).dropped.is_empty());
+    assert_eq!(doc.cells[x2.index()], 4.0);
+}

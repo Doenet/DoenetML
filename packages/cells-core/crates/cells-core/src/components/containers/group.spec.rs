@@ -33,4 +33,38 @@ spec! {
         doenet r#"<p><group displayWithCommas asList="false"><text>a</text><text>b</text></group></p>"#;
         diagnostics["doenet-w0109"]
     }
+
+    // A group holding only a reference stands for what it names
+    // (LISTS-2.4, #3853): its count, an index and a name inside it read
+    // there; a setting of the group's own stays its own.
+    case "a group holding one reference stands for what it names" {
+        doenet r#"<graph name="gp" decorative><point>(1,2)</point><point>(3,4)</point></graph>
+                  <collect name="c" from="$gp" componentType="point"/>
+                  <sort name="so"><number>3</number><number>1</number><number>2</number></sort>
+                  <list name="pl"><point name="P">(1,2)</point><point>(3,4)</point></list>
+                  <group name="gc">$c</group>
+                  <group name="gs">$so</group>
+                  <group name="g">$pl</group>
+                  <text name="t">$gc.numItems $gs.numItems $gs[1] $g.P.x $gs.fixed</text>"#;
+        expect { "t.value" = "2 3 1 1 false" }
+        diagnostics[]
+    }
+
+    // A group extending an iteration by a literal index copies its
+    // content, and reads its value and index and the names inside it
+    // (REFERENCES-1.10, #3811); by an index a reader changes it is
+    // refused, as a whole component is not read through a cell.
+    case "a group extending an iteration copies it and reads its value and index" {
+        doenet r#"<repeatForSequence from="5" to="7" valueName="v" indexName="i" name="r"><number name="n">$v+$i</number></repeatForSequence>
+                  <p name="p"><group extend="$r[3]" name="g"/></p>
+                  <text name="t">$g.v $g.i $g.n</text>"#;
+        expect { "t.value" = "7 3 10" }
+        diagnostics[]
+    }
+
+    case "a group extending an iteration by an index a reader changes is refused" {
+        doenet r#"<mathInput name="k" prefill="2" labelIsName/><repeatForSequence from="5" to="7" valueName="v" name="r"><number>$v</number></repeatForSequence>
+                  <group extend="$r[$k]" name="h"/>"#;
+        diagnostics["cells-uncopyable-type"]
+    }
 }

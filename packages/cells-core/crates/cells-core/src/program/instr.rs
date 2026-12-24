@@ -178,6 +178,18 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
+    /// A `<curve>`'s Bézier spline's analysis, its inputs
+    /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
+    /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
+    /// `yCriticalPoints` for 1), or where the curvature changes sign
+    /// (`curvatureChangePoints`, 2), as the current core finds them, a
+    /// math cell.
+    BezierPoints {
+        /// 0 for x, 1 for y, 2 for curvature.
+        kind: u8,
+        /// The uniform spline instead of the centripetal one.
+        uniform: bool,
+    },
     /// Coordinate `coord` of a `<curve>`'s Bézier spline through `n`
     /// points (ADR 0049) at `SAMPLES` evenly spaced parameters from 0 to
     /// `n - 1`: input 0 is the spline's tension, then [`BEZIER_POINT_CELLS`]
@@ -593,6 +605,14 @@ pub enum SymKind {
     Domains {
         /// How many variables.
         n: u8,
+    },
+    /// Entry `k` of each entry of the list input 0 holds (a function's
+    /// minima's, maxima's or extrema's locations, `k` 1, or values, `k`
+    /// 2, as the current core's `minimumLocations` and the rest): a list,
+    /// the empty list for none; a lone point its entry's list.
+    Column {
+        /// Which entry, from 1.
+        k: u8,
     },
     /// The tuple of its `n` inputs, each a number or a math cell: a
     /// `<math>` written as a tuple, over the cells of its entries (ADR
@@ -1545,6 +1565,7 @@ impl SymKind {
                 | SymKind::AsWritten
                 | SymKind::MaskList
                 | SymKind::Extrema { .. }
+                | SymKind::BezierPoints { .. }
                 | SymKind::MergeExtrema
                 | SymKind::Grid
                 | SymKind::ListOfMath
@@ -1557,6 +1578,7 @@ impl SymKind {
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Domains { .. }
+                | SymKind::Column { .. }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
@@ -1749,7 +1771,7 @@ impl OpSpec {
                 | SymKind::Entry
                 | SymKind::ListItem,
             ) => 2,
-            OpSpec::Sym(SymKind::Extrema { .. }) => usize::MAX,
+            OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
@@ -1789,6 +1811,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
+            OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
                 SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
             ) => *n as usize,
@@ -1855,8 +1878,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SampleFunction) => {
                 n > 2 + DOMAIN_CELLS && (n - 2 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
-            OpSpec::Sym(SymKind::SampleBezier { .. }) => {
-                n > 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS)
+            OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierPoints { .. }) => {
+                n >= 1 && (n - 1).is_multiple_of(BEZIER_POINT_CELLS)
             }
             // The `xscale`, the domain and any number of pieces.
             OpSpec::Sym(SymKind::Extrema { .. }) => {
@@ -2078,6 +2101,10 @@ mod arity {
                 of: crate::sym::extrema::Pieces::One,
             }),
             OpSpec::Sym(SymKind::MergeExtrema),
+            OpSpec::Sym(SymKind::BezierPoints {
+                kind: 2,
+                uniform: false,
+            }),
             OpSpec::Sym(SymKind::Interpolate { n: 2 }),
             OpSpec::Sym(SymKind::Grid),
             OpSpec::Sym(SymKind::ListOfMath),
@@ -2147,6 +2174,7 @@ mod arity {
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
+            OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
@@ -2401,13 +2429,15 @@ mod arity {
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
                     SymKind::AsWritten => 123,
+                    SymKind::BezierPoints { .. } => 125,
+                    SymKind::Column { .. } => 126,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 153;
+    const N_TAGS: usize = 155;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2472,7 +2502,9 @@ mod arity {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::SampleBezier { .. }) => 1 + 2 * BEZIER_POINT_CELLS,
+                OpSpec::Sym(SymKind::SampleBezier { .. } | SymKind::BezierPoints { .. }) => {
+                    1 + 2 * BEZIER_POINT_CELLS
+                }
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,

@@ -119,6 +119,17 @@ impl View {
                 if tag == "label" && super::read::flag(doc, c, "maskLabel") {
                     props.insert("maskLabel".into(), true.into());
                 }
+                // Made by a reference (`$f`) written in the graph itself,
+                // not inside a list: the current core numbers it after
+                // what is written, and its PreFigure drawing orders by
+                // that number (#2925).
+                if doc.written_tag(c).is_none()
+                    && doc
+                        .parent(c)
+                        .is_some_and(|p| doc.component_type(p).tag() == "graph")
+                {
+                    props.insert("madeByReference".into(), true.into());
+                }
             }
             // A label written apart from what it labels: its style, and
             // what its `for` names.

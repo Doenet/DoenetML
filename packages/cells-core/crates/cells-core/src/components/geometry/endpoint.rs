@@ -92,7 +92,7 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let open = Attrs::of(ctx.record()).open;
     let open = Wire::scalar(open, GivenId::Attr(attr::open, 0));
-    super::point::plan_as(ctx, ComponentType::Endpoint, [open])
+    super::point::plan_as(ctx, ComponentType::Endpoint, vec![open])
 }
 
 #[cfg(all(test, feature = "testing"))]

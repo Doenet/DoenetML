@@ -905,39 +905,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] [x], [y] [x], [y] x, y 1a: x, y 1b: x, y 1c: x, y 1d: x, y 1e: x, y" } }
     - { do: typeMath, name: "w[1]", value: "u", expect: { shows: "[2] [u], [y] [u], [y] [u], [y] [u], [y] [u], [y] u, y 1a: u, y 1b: u, y 1c: u, y 1d: u, y 1e: u, y" } }
     - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3868"
-        reason: "typing through a group of the collect reaches its source and the list of values follows, but a list extending that list is refused (e0065, read as a group) and so is an extend of the group holding it (cells-unsupported, #3868)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$al1b"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 8 (typeMath): shows"
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -1295,25 +1262,14 @@ expectedFailures:
             - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
-        ref: "#4176, #3005"
-        reason: "a sequence whose length a value gives is an error as the target (cells-no-default-prop), so the searchSorted has no results"
+        ref: "#4235, #3005"
+        reason: "a sum of no results is a blank, not 0, and an index past an end that can change, or a list of none, has no info"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$which[2]"'
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): p3 shows'
-            - 'after step 3 (typeMath): p5 shows'
-            - 'after step 3 (typeMath): p4 shows'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
-            - 'after step 4 (typeMath): shows'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<list type=\"number\">$which</list>"'
 ```
 
 ```yaml case
@@ -2497,7 +2453,6 @@ expectedFailures:
         ref: "#2987"
         reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath)'
             - 'after step 2 (typeMath)'
             - 'after step 3 (typeMath)'
@@ -3003,14 +2958,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$gr.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$gr.P.x"'
             - 'after the load: unexpected warning doenet-w0104 at "$gcc.numItems"'
-    cells:
-        ref: "#3853"
-        reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
-            - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
 ```
 
 ```yaml case
@@ -3193,13 +3140,6 @@ doenetML: |
     <p name="q">$g.P.x</p>
 expect:
     showsOf: [{ name: q, shows: "1" }]
-expectedFailures:
-    cells:
-        ref: "#3853"
-        reason: "a name and a property after a group are refused: only $name.prop is read"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g.P.x"'
 ```
 
 ```yaml case
@@ -4864,13 +4804,6 @@ doenetML: |
     <setup><function name="f" variables="x, y">x - y</function></setup>
     <p>$f.numInputs $$f(2, 3)</p>
 expect: { shows: "[1], [2], [3]|[1], [2], [3]|[x + 1], [y] 2 -1" }
-expectedFailures:
-    cells:
-        ref: "#4687"
-        reason: "variables separated by a comma: `x,` is read as a variable, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-variable at "variables=\"x, y\""'
 ```
 
 ```yaml case
@@ -5249,7 +5182,6 @@ expectedFailures:
         ref: "#3780, #3630"
         reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 
@@ -5974,14 +5906,12 @@ expect:
         - { level: warning, marks: $s, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#2989, #4315, #3847, #3473"
-        reason: "a point's xs and a sequence of one are read as values, with no warning; a collect has no value; a math read as LaTeX holding a reference is refused"
+        ref: "#2989, #4315, #3847"
+        reason: "a point's xs and a sequence of one are read as values, with no warning; a collect has no value"
         fails:
             - "after the load: shows"
             - 'no warning at "$s"'
             - 'no warning at "$c"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\frac{$s}{2}</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\{$s\\}</math>"'
 ```
 
 ```yaml case
@@ -7873,14 +7803,13 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
     cells:
-        ref: "#4315, #3473"
-        reason: "brackets holding an empty list inside a tuple are an arity error, one beside an operator is a list in an expression, no info, and a LaTeX math holding a reference is refused"
+        ref: "#4315"
+        reason: "brackets holding an empty list inside a tuple are an arity error, one beside an operator is a list in an expression, no info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
             - 'after the load: unexpected error cells-arity-mismatch at "<math>(($l), 7)</math>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<math>([$l], 7)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
 ```
 
@@ -7897,13 +7826,11 @@ expect:
         - { level: info, marks: $l, code: doenet-i0064 }
 expectedFailures:
     cells:
-        ref: "#4315, #3473"
-        reason: "an empty list in brackets keeps the brackets, with no info, and a LaTeX math holding a reference is refused"
+        ref: "#4315, #4768"
+        reason: "an empty list in brackets keeps the brackets, with no info, and an empty list in LaTeX braces is a blank"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">\\left($l'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">\\{$l'
             - 'after the load: unexpected warning doenet-w0203 at "$l"'
 ```
 
@@ -8119,14 +8046,11 @@ expect:
         - { level: warning, marks: $l, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3473"
-        reason: "a math read as LaTeX holding a reference is refused"
+        ref: "#4768"
+        reason: "a list in unicode or LaTeX angle brackets is read as one value: a blank with a warning"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l \\rangle</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l \\right\\rangle</'
             - 'unexpected warning doenet-w0203 at "$l"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l \\rangle + $l</math>"'
 ```
 
 ```yaml case
@@ -8231,11 +8155,10 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle|\\{ 1 \\} \\{ \\}|( 1, 2 )" } }
 expectedFailures:
     cells:
-        ref: "#4315, #3473"
-        reason: "a sequence written in a math is refused"
+        ref: "#4315, #4768"
+        reason: "a sequence written in a math is refused, and one in LaTeX braces is one value"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\{<sequence length=\"$n\"/>'
             - 'unexpected error cells-unsupported at "<math>{<list/>}</math>"'
             - 'unexpected error cells-unsupported at "<math>(1, <list/>, 2)</math>"'
             - "after step 1 (typeMath): shows"
@@ -8313,7 +8236,6 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - "after step 6 (reload): shows"
             - "after step 7 (typeMath): shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case
@@ -8364,17 +8286,11 @@ doenetML: |
 expect: { shows: "\\{ 1, 2 \\}|\\{ 1, 2, 7 \\}|[ 1, 2 ]|( 7, 1, 2 )|\\langle 1, 2 \\rangle|\\{ 1, 2 \\}" }
 expectedFailures:
     cells:
-        ref: "#3473"
-        reason: "a math read as LaTeX holding a reference is refused"
+        ref: "#4768"
+        reason: "a list in LaTeX brackets is read as one value: a blank with a warning"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\{$l\\right\\}</math>"'
             - 'unexpected warning doenet-w0203 at "$l"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\{$l, 7\\right\\}</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left[$l\\right]</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left(7, $l\\right)</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l \\right\\rangle</'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\{<sequence length=\"2\"/>'
 ```
 
 ```yaml case
@@ -8389,26 +8305,14 @@ doenetML: |
 expect: { shows: "\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle 5|\\langle 5, 7 \\rangle|5|\\langle 5, 7 \\rangle|5|\\langle 5, 7 \\rangle ＿|7|＿|7|＿|7 [graph: point, vector, point, vector, point, vector] ( 3, 1, 3, 7 )|( 3, 1, 3, 7 )|( 5, 7 )|( 5, 7 )|7|7", diagnostics: [{ level: info, marks: '$l0' }, { level: info, marks: '$l0' }, { level: info, marks: '$l0' }] }
 expectedFailures:
     cells:
-        ref: "#3473, #4315"
-        reason: "a math read as LaTeX holding a reference is refused; no info at an empty list"
+        ref: "#4768, #4315"
+        reason: "a list in unicode or LaTeX angle brackets is read as one value; no info at an empty list"
         fails:
             - "after the load: shows"
             - 'no info at "$l0"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l3 \\rangle</math>"'
             - 'unexpected warning doenet-w0203 at "$l3"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l3, 7 \\rangle</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l3 \\right\\rangle</'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l3, 7 '
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l1 \\rangle</math>"'
             - 'unexpected warning doenet-w0203 at "$l1"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l1, 7 \\rangle</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l1 \\right\\rangle</'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l1, 7 '
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l0 \\rangle</math>"'
             - 'unexpected warning doenet-w0203 at "$l0"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\langle $l0, 7 \\rangle</math>"'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l0 \\right\\rangle</'
-            - 'unexpected error cells-unsupported at "<math format=\"latex\">\\left\\langle $l0, 7 '
             - 'unexpected error cells-arity-mismatch at "<point name=\"P3\">⟨$l3, 7⟩</point>"'
             - 'unexpected error cells-arity-mismatch at "<vector name=\"V3\">⟨$l3, 7⟩</vector>"'
             - 'unexpected error cells-arity-mismatch at "<point name=\"P0\">⟨$l0, 7⟩</point>"'

@@ -81,6 +81,24 @@ pub fn unsymbolic(x: f64) -> f64 {
     }
 }
 
+/// A slope as a line or a segment has it: `-Infinity`, a vertical going
+/// down, is `Infinity` (#3250).
+#[inline(always)]
+pub(crate) fn upright(m: f64) -> f64 {
+    if m == f64::NEG_INFINITY {
+        f64::INFINITY
+    } else {
+        m
+    }
+}
+
+/// A line's slope: [`upright`], and none, of a line that is none (one
+/// point twice, an equation of no line), blank (VALUES-1.2, #4168).
+#[inline(always)]
+fn line_slope(m: f64) -> f64 {
+    if m.is_nan() { MISSING } else { upright(m) }
+}
+
 #[inline(always)]
 fn holds(x: f64) -> bool {
     x != 0.0 && !x.is_nan()
@@ -316,6 +334,20 @@ scalar_ops! {
         eval: a / b,
         exact |d| (b != 0.0 && b.is_finite()).then_some((A, d * b)),
         range: a.over(b),
+    }
+    /// A line's slope, the rise `a` over the run `b`: `Div`, but a vertical
+    /// line's is Infinity whichever way it is written (#3250, #4424).
+    Slope(a, b) {
+        eval: line_slope(a / b),
+        exact |d| (b != 0.0 && b.is_finite()).then_some((A, d * b)),
+        range: a.over(b).upright(),
+    }
+    /// A line's slope from `a`, its negation (`-a / b` of `a x + b y = c`):
+    /// `Negate`, but a vertical line's is Infinity, as [`Op::Slope`].
+    NegSlope(a) {
+        eval: line_slope(-a),
+        exact |d| Some((A, -d)),
+        range: a.negated().upright(),
     }
     /// `b - a`: `Sub` with its inputs reversed, so that a request writes
     /// what is subtracted.

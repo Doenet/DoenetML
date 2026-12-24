@@ -241,9 +241,9 @@ pub(crate) enum Def {
     Unset,
     /// A given value: essential when a student's action can write it, a
     /// constant otherwise.
-    Given(Option<f64>),
+    Given(Known),
     /// A constant.
-    Const(Option<f64>),
+    Const(Known),
     Alias(GraphNode),
     /// An operator over its inputs, in order; for a vector operator, its
     /// first output.
@@ -273,8 +273,56 @@ impl std::ops::Deref for OpBox {
     }
 }
 
-// Every node of the template graph has one (#3021).
-const _: () = assert!(std::mem::size_of::<Def>() <= 24);
+// Every node of the template graph has one (#3021): an `Option<f64>`
+// would make it 24, so a value the compile may not know is [`Known`].
+const _: () = assert!(std::mem::size_of::<Def>() <= 16);
+
+/// A number the compile knows, or none (a math the engine holds), in the
+/// eight bytes of an `f64`: none is a NaN whose bits no computation makes,
+/// so every node's [`Def`] is 16 bytes, not the 24 an `Option<f64>` makes
+/// it (#3021).
+#[derive(Clone, Copy)]
+pub(crate) struct Known(u64);
+
+impl Known {
+    /// A signalling NaN's bits, which no arithmetic gives (it quiets).
+    const UNKNOWN: u64 = 0x7ff4_c0de_0000_0001;
+    /// None: a value the compile does not know.
+    pub(crate) const NONE: Known = Known(Self::UNKNOWN);
+
+    /// The number `v`.
+    pub(crate) fn of(v: f64) -> Known {
+        debug_assert_ne!(
+            v.to_bits(),
+            Self::UNKNOWN,
+            "a number is never the unknown's bits"
+        );
+        Known(v.to_bits())
+    }
+
+    /// The number, or None.
+    pub(crate) fn get(self) -> Option<f64> {
+        (self.0 != Self::UNKNOWN).then(|| f64::from_bits(self.0))
+    }
+}
+
+impl From<Option<f64>> for Known {
+    fn from(v: Option<f64>) -> Known {
+        v.map_or(Known::NONE, Known::of)
+    }
+}
+
+impl PartialEq for Known {
+    fn eq(&self, other: &Known) -> bool {
+        self.get() == other.get()
+    }
+}
+
+impl std::fmt::Debug for Known {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.get().fmt(f)
+    }
+}
 
 impl Def {
     /// Operator `op` over `inputs`, boxed together ([`OpBox`]).
@@ -782,7 +830,7 @@ impl<'c> Stamp<'c> {
         if let Some(&n) = self.consts.get(&v.to_bits()) {
             return n;
         }
-        let n = self.value(TemplateId::new(0), Def::Const(Some(v)));
+        let n = self.value(TemplateId::new(0), Def::Const(Known::of(v)));
         self.consts.insert(v.to_bits(), n);
         n
     }
@@ -795,7 +843,7 @@ impl<'c> Stamp<'c> {
         }
         let n = self.value(
             TemplateId::new(0),
-            Def::Const(Some(crate::program::MISSING)),
+            Def::Const(Known::of(crate::program::MISSING)),
         );
         self.missing = Some(n);
         n
@@ -1094,17 +1142,17 @@ impl<'c> Stamp<'c> {
                         continue;
                     };
                     let flag = self.slot(Comp::Made(case), at);
-                    self.set(flag, Def::Const(Some(0.0)));
+                    self.set(flag, Def::Const(Known::of(0.0)));
                 }
                 // Nor does it have a style of its own (ADR 0126).
                 if let Some(at) = Role::Case.ty().style_prop() {
                     let style = self.slot(Comp::Made(case), at);
-                    self.set(style, Def::Const(Some(f64::NAN)));
+                    self.set(style, Def::Const(Known::of(f64::NAN)));
                 }
                 // Its `hide`, which every type has (ADR 0133): not given.
                 if let Some(at) = Role::Case.ty().prop_index("hide") {
                     let hide = self.slot(Comp::Made(case), at);
-                    self.set(hide, Def::Const(Some(f64::NAN)));
+                    self.set(hide, Def::Const(Known::of(f64::NAN)));
                 }
                 // `active`: whether the choice is this case's position.
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
@@ -1330,7 +1378,7 @@ impl<'c> Stamp<'c> {
     /// content's choose by its choice.
     fn choice_sources(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort();
+        stand_ins.sort_unstable();
         for ((cid, _), w) in stand_ins {
             let def = &self.c.plans.choices[cid.index()];
             let (t, e) = def.at;
@@ -1401,22 +1449,24 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Some(*v)),
-                Leaf::GivenText(id) => Def::Given(Some(crate::compile::ir::given_text_value(*id))),
+                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::GivenText(id) => {
+                    Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
+                }
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
                     self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);
-                    Def::Given(tree.is_none().then_some(f64::NAN))
+                    Def::Given(tree.is_none().then_some(f64::NAN).into())
                 }
-                Leaf::Const(v) => Def::Const(Some(*v)),
+                Leaf::Const(v) => Def::Const(Known::of(*v)),
                 Leaf::Scope(ScopeConst::IterIndex) => {
                     self.g.scope_leaves.insert(from, ScopeLeaf::IterIndex(t));
-                    Def::Const(Some(self.position(t) as f64))
+                    Def::Const(Known::of(self.position(t) as f64))
                 }
                 // What a seed decides, of which the graph holds no value.
                 Leaf::Scope(ScopeConst::Draw) => {
                     self.g.scope_leaves.insert(from, ScopeLeaf::Draw);
-                    Def::Const(None)
+                    Def::Const(Known::NONE)
                 }
                 // One stamped box stands for every entry: it reads both.
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
@@ -1424,7 +1474,7 @@ impl<'c> Stamp<'c> {
                     let fallback = self.one_cell(*q, t, e, pi).0;
                     self.g.seeds.push((from, matrix));
                     self.g.seeds.push((from, fallback));
-                    Def::Given(Some(f64::NAN))
+                    Def::Given(Known::of(f64::NAN))
                 }
                 // A copy with state's seed (ADR 0056): read when built,
                 // never by a tick.
@@ -1432,7 +1482,7 @@ impl<'c> Stamp<'c> {
                     let (target, _) = self.arg_node(t, e, pi, *arg);
                     self.g.seeds.push((from, target));
                     self.g.copied_seeds.insert(from);
-                    Def::Given(Some(f64::NAN))
+                    Def::Given(Known::of(f64::NAN))
                 }
             },
             Source::Flow(flow) => match flow {
@@ -1488,11 +1538,11 @@ impl<'c> Stamp<'c> {
                     let id = self.instantiate(*id, t);
                     if let Expr::Num(v) = *self.x.get(id) {
                         // Its own cell: lowering gives a shared constant.
-                        Def::Const(Some(v))
+                        Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
                         Def::Alias(self.lower(id, t))
                     } else {
-                        Def::Const(Some(f64::NAN))
+                        Def::Const(Known::of(f64::NAN))
                     }
                 }
                 Flow::MathHandle(id, post) => {
@@ -1501,7 +1551,7 @@ impl<'c> Stamp<'c> {
                         // value, state when a student can write it (ADR
                         // 0018), as `<math>5</math>` is.
                         match self.sym_source(*id, *post, t) {
-                            Def::Const(None) => Def::Given(None),
+                            Def::Const(k) if k.get().is_none() => Def::Given(Known::NONE),
                             def => def,
                         }
                     } else if let Some(vp) = self.lowered_value(t, e, pi, *id) {
@@ -1511,7 +1561,7 @@ impl<'c> Stamp<'c> {
                         let value = self.g.port(t, e, vp);
                         self.blank_source(*id, *post, t, Some(value))
                     } else {
-                        Def::Const(Some(f64::NAN))
+                        Def::Const(Known::of(f64::NAN))
                     }
                 }
                 Flow::MathValue(id) => {
@@ -1527,7 +1577,7 @@ impl<'c> Stamp<'c> {
                     } else {
                         let id = self.instantiate(*id, t);
                         if let Expr::Num(v) = *self.x.get(id) {
-                            Def::Given(Some(v))
+                            Def::Given(Known::of(v))
                         } else {
                             Def::Alias(self.lower(id, t))
                         }
@@ -1546,7 +1596,7 @@ impl<'c> Stamp<'c> {
                     {
                         self.blank_source(*id, *post, t, None)
                     } else {
-                        Def::Const(Some(f64::NAN))
+                        Def::Const(Known::of(f64::NAN))
                     }
                 }
                 // A tuple's entry: as the build places it.
@@ -1555,7 +1605,7 @@ impl<'c> Stamp<'c> {
                         // An entry of math text alone is the author's
                         // value too, as a math's is (ADR 0018).
                         match self.sym_source(*id, Post::None, t) {
-                            Def::Const(None) => Def::Given(None),
+                            Def::Const(k) if k.get().is_none() => Def::Given(Known::NONE),
                             def => def,
                         }
                     } else {
@@ -1563,7 +1613,7 @@ impl<'c> Stamp<'c> {
                         if self.x.is_numeric(id) {
                             Def::Alias(self.lower(id, t))
                         } else {
-                            Def::Const(Some(f64::NAN))
+                            Def::Const(Known::of(f64::NAN))
                         }
                     }
                 }

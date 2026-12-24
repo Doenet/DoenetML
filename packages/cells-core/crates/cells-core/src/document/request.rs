@@ -268,15 +268,22 @@ impl Document {
         }
         // A write clears the exact number its cell had; one a reader typed
         // into a `<math>` lowered to numbers sets it (ADR 0141).
-        if !self.built.exact.is_empty() {
+        // A cell whose exact number changes changed, though its number may
+        // not have (5/2 to 2.5): what shows it is shown again.
+        let mut exact_changed: Vec<CellIdx> = Vec::new();
+        if !self.built.exact.is_empty() || !exact.is_empty() {
+            let new: crate::fx::FxMap<CellIdx, u32> = exact
+                .into_iter()
+                .filter(|(cell, _)| maths.contains(cell))
+                .collect();
             for &(cell, _) in &writes {
-                self.built.exact.remove(&cell);
-            }
-        }
-        if !exact.is_empty() {
-            for (cell, h) in exact {
-                if maths.contains(&cell) {
+                let old = self.built.exact.remove(&cell);
+                let now = new.get(&cell).copied();
+                if let Some(h) = now {
                     self.built.exact.insert(cell, h);
+                }
+                if old != now {
+                    exact_changed.push(cell);
                 }
             }
         }
@@ -285,6 +292,11 @@ impl Document {
             if value != old && !(value.is_nan() && old.is_nan()) {
                 write_cell(&mut self.built.cells, cell, value);
                 before.push((cell, old));
+                tick.changed.push(cell);
+            }
+        }
+        for cell in exact_changed {
+            if !tick.changed.contains(&cell) {
                 tick.changed.push(cell);
             }
         }
@@ -308,7 +320,11 @@ impl Document {
                         &mut tick.changed,
                     ),
             }
-            self.carry_exact();
+            for cell in self.carry_exact() {
+                if !tick.changed.contains(&cell) {
+                    tick.changed.push(cell);
+                }
+            }
             if !self.structure_settled() {
                 match self.rebuild() {
                     Ok(passes) => {
@@ -543,11 +559,12 @@ impl Document {
     /// one whose number its cell no longer holds is dropped, and scalar
     /// arithmetic over cells with one computes its output's in the engine.
     /// Nothing runs while no reader has typed one.
-    pub(super) fn carry_exact(&mut self) {
+    pub(super) fn carry_exact(&mut self) -> Vec<CellIdx> {
         use crate::program::Op;
         use crate::sym::Handle;
+        let mut changed = Vec::new();
         if self.built.exact.is_empty() {
-            return;
+            return changed;
         }
         let close = |a: f64, b: f64| (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0);
         let engine = &mut self.math.engine;
@@ -563,21 +580,25 @@ impl Document {
                 Op::Add(a, b) => Some(('+', a, Some(b))),
                 Op::Sub(a, b) => Some(('-', a, Some(b))),
                 Op::Mul(a, b) => Some(('*', a, Some(b))),
-                Op::Div(a, b) => Some(('/', a, Some(b))),
+                Op::Div(a, b) | Op::Slope(a, b) => Some(('/', a, Some(b))),
                 Op::RSub(a, b) => Some(('-', b, Some(a))),
                 Op::RDiv(a, b) => Some(('/', b, Some(a))),
-                Op::Negate(a) => Some(('n', a, None)),
+                Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
                 Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
                 _ => None,
             };
             let out = ins.out;
             let Some((op, a, b)) = ops else {
-                exact.remove(&out);
+                if exact.remove(&out).is_some() {
+                    changed.push(out);
+                }
                 continue;
             };
             let any = exact.contains_key(&a) || b.is_some_and(|b| exact.contains_key(&b));
             if !any {
-                exact.remove(&out);
+                if exact.remove(&out).is_some() {
+                    changed.push(out);
+                }
                 continue;
             }
             let arg = |c: CellIdx| {
@@ -593,14 +614,26 @@ impl Document {
                 _ => None,
             };
             let v = cells.get(out.index()).copied().unwrap_or(f64::NAN);
-            match h {
-                Some(h) if close(engine.evaluate(h, None), v) => {
-                    exact.insert(out, h.get());
+            let now = match h {
+                Some(h) if close(engine.evaluate(h, None), v) => Some(h.get()),
+                _ => None,
+            };
+            let old = match now {
+                Some(h) => exact.insert(out, h),
+                None => exact.remove(&out),
+            };
+            // A new handle for the same math is no change.
+            let same = match (old, now) {
+                (Some(a), Some(b)) => {
+                    a == b || engine.equals_syntax(Handle::new(a), Handle::new(b))
                 }
-                _ => {
-                    exact.remove(&out);
-                }
+                (None, None) => true,
+                _ => false,
+            };
+            if !same {
+                changed.push(out);
             }
         }
+        changed
     }
 }

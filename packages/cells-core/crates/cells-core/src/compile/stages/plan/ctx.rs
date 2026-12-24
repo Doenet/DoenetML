@@ -1650,6 +1650,49 @@ impl<'a> PlanCtx<'_, 'a> {
             .map(|n| (OpSpec::RoundDigits, n))
     }
 
+    /// Reference `p` read as the text its referent shows, its `text`,
+    /// where it names a whole component of math with a display setting
+    /// written on it (`<math displayDigits="2">`, a `<round>`'s
+    /// `displayDecimals`): what a `<text>` of it shows, as the current
+    /// core's text reads a math's `text` (INHERITANCE-1.8). None for any
+    /// other reference, read as its value.
+    pub(crate) fn referent_display_text(&mut self, p: RefId) -> Option<RefId> {
+        let plan = &self.p.ar.refs[p.index()];
+        if !plan.entries.is_empty() {
+            return None;
+        }
+        // A number's math keeps its display settings (PROPERTIES-1.1):
+        // `$n.math` is shown as `$n` is.
+        let p = match plan.prop {
+            None => p,
+            Some(rp) if rp.name() == "math" => {
+                let mut owner = plan.clone();
+                owner.prop = None;
+                self.p.ar.push_ref(owner)
+            }
+            Some(_) => return None,
+        };
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(rt, re);
+        let ty = row.component_type;
+        if row.node == NodeId::NONE || ty.resolve_prop("text").is_none() {
+            return None;
+        }
+        let written = [
+            "displayDigits",
+            "displayDecimals",
+            "displaySmallAsZero",
+            "padZeros",
+        ]
+        .iter()
+        .any(|name| rd.dast.attr_peek(row.node, name).is_some());
+        if !written {
+            return None;
+        }
+        self.with_prop(p, "text").ok()
+    }
+
     /// Whether reference `p` names a list written `displayWithCommas="false"`
     /// (or `asList="false"`), whose items a text holds with nothing between
     /// them (LISTS-1.1, #4311), as the view shows them.
@@ -2349,16 +2392,42 @@ impl<'a> PlanCtx<'_, 'a> {
         if row.node == NodeId::NONE {
             return false;
         }
-        let nodes = self.p.rd.dast.children(row.node).to_vec();
-        self.math_text(&nodes).ok().is_some_and(|mt| {
-            let toks = mt.tokens();
-            toks.iter().enumerate().all(|(i, t)| match t {
-                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
-                Token::Ident(name) => {
-                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
-                }
-                _ => true,
-            })
+        let rd = &self.p.rd;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(scope)) = r.steps.last() else {
+            return false;
+        };
+        let rt = rd.template_up(self.t, r.hops);
+        let nodes = rd.dast.children(row.node).to_vec();
+        let Ok(mt) = self.math_text(&nodes) else {
+            return false;
+        };
+        // An input's value is the expression entered: a math, not a number.
+        let reads_input = |m: NodeId| {
+            let d = rd.dast;
+            if d.kind(m) != NodeKind::Macro {
+                return true;
+            }
+            let names = d.macro_path(m);
+            let Some(&first) = names.first() else {
+                return true;
+            };
+            let Ok(Some((hops, e))) = rd.lookup(rt, scope, first) else {
+                return true;
+            };
+            let t = rd.template_up(rt, hops);
+            rd.referent_row(t, e).component_type.def().flags.worked
+        };
+        if mt.macros.iter().any(|&m| reads_input(m)) {
+            return false;
+        }
+        let toks = mt.tokens().to_vec();
+        toks.iter().enumerate().all(|(i, t)| match t {
+            Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+            Token::Ident(name) => {
+                named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+            }
+            _ => true,
         })
     }
 
@@ -2753,6 +2822,39 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
         r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts())
+    }
+
+    /// A reference per coordinate of the list of a point's coordinates
+    /// reference `p` names whole (`$v.xs`, `$v.head.xs`, #2989), as many
+    /// as the referent has dimensions, fixed at the load: each that
+    /// coordinate, as `$v.xs[k]` reads it. None for any other reference,
+    /// or when the count is not fixed.
+    pub(crate) fn list_part_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        if !self.ref_list_parts(p) {
+            return None;
+        }
+        let rp = self.p.ar.refs[p.index()].prop?;
+        let whole = self.ref_of_elem(p)?;
+        let ty = self.reference_type(whole).ok().flatten()?;
+        let dims = self.referent_dims(whole, ty)?;
+        let parts = rp.sel.parts().to_vec();
+        if dims == 0 || dims > parts.len() {
+            return None;
+        }
+        let plan = self.p.ar.refs[p.index()].clone();
+        Some(
+            parts[..dims]
+                .iter()
+                .map(|&k| {
+                    let mut one = plan.clone();
+                    one.prop = Some(RefProp::of(
+                        rp.of,
+                        PropSel::At(PropAt::Position(k as usize)),
+                    ));
+                    self.p.ar.push_ref(one)
+                })
+                .collect(),
+        )
     }
 
     /// The entries reference `p` contributes when it names a static
@@ -3758,6 +3860,12 @@ impl PlanCtx<'_, '_> {
     /// The host's cap on submissions (`HostSettings::max_num_attempts`).
     pub(crate) fn host_attempts_cap(&self) -> Option<f64> {
         self.p.host.max_num_attempts
+    }
+
+    /// Whether the document may write a `maxNumAttempts`: some reference
+    /// names the prop (#3678). Only then is an unwritten one stored.
+    pub(crate) fn attempts_may_be_written(&self) -> bool {
+        self.p.rd.dast.mentions_part("maxNumAttempts")
     }
 
     /// The element's place, from 1, among its parent's children whose

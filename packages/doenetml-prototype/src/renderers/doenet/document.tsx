@@ -16,6 +16,13 @@ type DocumentData = {
     };
 };
 
+/** Whether the document is drawn inside another's component (the viewer
+ * a `<codeEditor showResults>` draws). DoenetViewer's editor draws it with
+ * `DocViewer` alone, without `DoenetViewer`'s outer frame: no
+ * `div[data-theme]` around it, since the page's names the theme, and no
+ * `div.before-keyboard` after it. */
+export const EmbeddedDocumentContext = React.createContext(false);
+
 /** The document: its title as the top-level heading (`<h1>`, as
  * `DoenetViewer` draws a document's title), then its content. */
 export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
@@ -56,44 +63,45 @@ export const Document: BasicComponentWithPassthroughChildren<DocumentData> = ({
     // The frame around it is the chrome's, in the reader's language, as
     // `DoenetViewer`'s outer wrapper.
     const chrome = useUiLocale();
+    const embedded = React.useContext(EmbeddedDocumentContext);
+    const viewer = (
+        <div className="doenet-viewer" lang={content.locale} dir={content.dir}>
+            <StateLoadNotice />
+            {hasError ? (
+                <div
+                    style={{
+                        backgroundColor: "var(--lightRed)",
+                        color: "var(--canvasText)",
+                        textAlign: "center",
+                        borderWidth: 3,
+                        borderStyle: "solid",
+                        borderColor: "var(--mainRed)",
+                    }}
+                >
+                    <b>
+                        {t(
+                            "document-contains-errors",
+                            undefined,
+                            "This document contains errors!",
+                        )}
+                    </b>
+                </div>
+            ) : null}
+            <div className="doenet-document" id={htmlId} ref={onMount}>
+                {titleId != null ? (
+                    <h1 id={htmlId ? `${htmlId}_title` : undefined}>
+                        <Element id={titleId} ancestors={ancestors} />
+                    </h1>
+                ) : null}
+                {children}
+                <SubmitAllButton node={node as any} htmlId={htmlId} />
+            </div>
+        </div>
+    );
+    if (embedded) return viewer;
     return (
         <div data-theme={theme} lang={chrome.locale} dir={chrome.dir}>
-            <div
-                className="doenet-viewer"
-                lang={content.locale}
-                dir={content.dir}
-            >
-                <StateLoadNotice />
-                {hasError ? (
-                    <div
-                        style={{
-                            backgroundColor: "var(--lightRed)",
-                            color: "var(--canvasText)",
-                            textAlign: "center",
-                            borderWidth: 3,
-                            borderStyle: "solid",
-                            borderColor: "var(--mainRed)",
-                        }}
-                    >
-                        <b>
-                            {t(
-                                "document-contains-errors",
-                                undefined,
-                                "This document contains errors!",
-                            )}
-                        </b>
-                    </div>
-                ) : null}
-                <div className="doenet-document" id={htmlId} ref={onMount}>
-                    {titleId != null ? (
-                        <h1 id={htmlId ? `${htmlId}_title` : undefined}>
-                            <Element id={titleId} ancestors={ancestors} />
-                        </h1>
-                    ) : null}
-                    {children}
-                    <SubmitAllButton node={node as any} htmlId={htmlId} />
-                </div>
-            </div>
+            {viewer}
             <div className="before-keyboard" />
         </div>
     );

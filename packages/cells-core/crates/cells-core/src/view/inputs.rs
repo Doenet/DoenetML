@@ -283,17 +283,22 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Unless its display settings round a number in it: then the value's
     // own LaTeX, rounded, as the current core's box shows after an entry
     // (`mathInput.box`, #3630).
+    // Padding and the notation are not rounding: the box keeps what was
+    // typed under `padZeros` and `avoidScientificNotation` (#3603).
     let rounds = expr.is_some_and(|cell| {
         !handle.is_nan() && {
-            let full = crate::sym::Display {
-                digits: 17.0,
-                decimals: f64::NAN,
-                small_as_zero: 0.0,
+            let shown = crate::sym::Display {
                 pad_zeros: false,
                 avoid_scientific_notation: false,
                 ..display
             };
-            r.doc.display_plain_text(cell, &display) != r.doc.display_plain_text(cell, &full)
+            let full = crate::sym::Display {
+                digits: 17.0,
+                decimals: f64::NAN,
+                small_as_zero: 0.0,
+                ..shown
+            };
+            r.doc.display_plain_text(cell, &shown) != r.doc.display_plain_text(cell, &full)
         }
     });
     let mut saved = || {
@@ -501,6 +506,30 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         out.insert("colorCorrectness".into(), false.into());
         return;
     }
+    // Under a section-wide check work that doesn't color its answers
+    // separately, every input shows the credit its button reports, and
+    // is colored once it was just submitted (#3877).
+    if let Some(at) = checking_container(r, a)
+        && !doc
+            .attr_text(at, "colorAnswersSeparately")
+            .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
+    {
+        let for_check_work = r.num(at, "creditAchievedForCheckWork");
+        let credit = if for_check_work.is_nan() {
+            r.num(at, "creditAchieved")
+        } else {
+            for_check_work
+        };
+        out.insert(
+            "creditAchieved".into(),
+            (if credit.is_nan() { 0.0 } else { credit }).into(),
+        );
+        out.insert(
+            "answerJustSubmitted".into(),
+            r.bool(at, "justSubmitted").into(),
+        );
+        return;
+    }
     let own = doc
         .answer_input_credit(a, c)
         .map_or(f64::NAN, |cell| r.cell(cell));
@@ -517,6 +546,29 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "answerJustSubmitted".into(),
         r.bool(a, "justSubmitted").into(),
     );
+}
+
+/// The container above answer `a` whose check-work button submits it
+/// (ADR 0097): the nearest that makes the button, under which every
+/// container between suppresses its answers' buttons.
+fn checking_container(r: &mut Reader<'_>, a: CompIdx) -> Option<CompIdx> {
+    let doc = r.doc;
+    let mut p = doc.parent(a);
+    while let Some(at) = p {
+        if prop_cell(doc, at, "suppressAnswerSubmitButtons").is_some()
+            && r.bool(at, "suppressAnswerSubmitButtons")
+        {
+            if prop_cell(doc, at, "createSubmitAllButton").is_some()
+                && r.bool(at, "createSubmitAllButton")
+            {
+                return Some(at);
+            }
+        } else if prop_cell(doc, at, "suppressAnswerSubmitButtons").is_some() {
+            return None;
+        }
+        p = doc.parent(at);
+    }
+    None
 }
 
 /// An input's label, where it sits, and its short description.
@@ -755,7 +807,10 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             label_value(r, last)
         };
     }
-    if let Some(text) = doc.attr_text(c, "label") {
+    // Not a graphical object's, whose `label` is refused (#4060).
+    if !doc.component_type(c).is_graphical()
+        && let Some(text) = doc.attr_text(c, "label")
+    {
         return text;
     }
     // A `<label forObject>` written elsewhere naming it.

@@ -256,8 +256,10 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
-        // Of several, the one its parent does not supersede (REFERENCES-1.7).
-        el.children.iter().find_map(|ch| match *ch {
+        // Of several, the one its parent does not supersede (REFERENCES-1.7);
+        // a label the last of those, as the current core's label is its
+        // last `<label>` (a `<legend>`'s, each an entry, none superseded).
+        let found = |ch: &Child| match *ch {
             Child::Elem(k) => {
                 let node = self.outlined(t).elems[k.index()].node;
                 (node != NodeId::NONE
@@ -267,7 +269,12 @@ impl<'a> SourceReader<'a> {
                     .then_some(k)
             }
             _ => None,
-        })
+        };
+        if name == "label" {
+            el.children.iter().rev().find_map(found)
+        } else {
+            el.children.iter().find_map(found)
+        }
     }
 
     /// Whether element `e` of template `t` is a selection that picks one
@@ -1552,9 +1559,13 @@ impl<'a> SourceReader<'a> {
             for (k, &(st, se)) in set.sources.iter().enumerate() {
                 let Some(x) = self.child_named(st, se, names[1])? else {
                     return Err(Error::NameMissingInBranch {
+                        written: format!("${display}"),
                         choice: "the items of <repeat for>".into(),
                         name: name.into(),
-                        reason: format!("the items of reference {} have no '{name}'", k + 1),
+                        reason: format!(
+                            "the items of reference {} of the `<repeat>`'s `for` have no `{name}`, so what it names would change with the item. Give each one, or use a name every item has.",
+                            k + 1
+                        ),
                         mark: m,
                     });
                 };
@@ -1563,13 +1574,13 @@ impl<'a> SourceReader<'a> {
                     None => first = Some(ty),
                     Some(f) if f != ty => {
                         return Err(Error::NameTypeChangesWithBranch {
+                            written: format!("${display}"),
                             choice: "the items of <repeat for>".into(),
                             name: name.into(),
                             reason: format!(
-                                "'{name}' is a <{}> in the items of reference 1 but a <{}> in those of reference {}",
+                                "`{name}` is a `<{}>` in the items of one reference of the `<repeat>`'s `for` and a `<{}>` in another's, so its type would change with the item. Use the same type, or different names.",
                                 f.tag(),
                                 ty.tag(),
-                                k + 1
                             ),
                             mark: m,
                         });
@@ -1622,6 +1633,22 @@ impl<'a> SourceReader<'a> {
                     .plays(Role::Refused)
             {
                 break;
+            }
+            // A group holding only a reference stands for what it names
+            // (LISTS-2.4, #3853): an index, or a name the group has no
+            // prop of (`$g.numItems`, `$g[1]`, `$g.P.x`), reads there.
+            if let At::Elem(e) = at
+                && !after_iface
+                && prop.is_none()
+                && (if i == 0 {
+                    d.part_indices(part).next().is_some()
+                } else {
+                    let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                    ar.prop_sel(d, ty, names[i]).is_none()
+                })
+                && let Some(x) = self.through_group_of_one_ref(ar, cur_t, e, &mut steps)?
+            {
+                at = At::Elem(x);
             }
             // `$l[k].value[j]`: an entry's value is the entry, so the
             // indices after it index inside the entry, as `$l[k][j]`
@@ -1691,6 +1718,18 @@ impl<'a> SourceReader<'a> {
                         after_iface = true;
                     }
                     _ => {}
+                }
+                // `$g.v` of `<group extend="$r[2]" name="g"/>`: a name the
+                // copy has no component or prop of is the iteration's, its
+                // value or index (REFERENCES-1.10, #3811).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Some((it, iter_steps)) =
+                        self.iteration_extended(ar, cur_t, e, names[i], &steps)?
+                {
+                    steps = iter_steps;
+                    cur_t = it;
+                    at = At::Iteration;
                 }
                 // What follows an element's name is read from its type,
                 // body or children, as outlining made them.
@@ -2802,6 +2841,22 @@ impl<'a> SourceReader<'a> {
                     });
                     continue;
                 }
+                // `$a.submittedResponses.ci[2]`: an entry of what a choice
+                // input selecting several records, the text of the choice
+                // at that place (#3706), read below from the response.
+                if prop.is_none()
+                    && responses_from.is_some()
+                    && matches!(ek.response(), Some(ResponseKind::Index(_)))
+                    && let Some(vsel) = ek.resolve_prop("selectedValue")
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    entries.push(EntryIndex { index, width: 1 });
+                    prop = Some(RefProp::of(ek, vsel));
+                    continue;
+                }
                 // `$m[2]`, `$m[1][2]`: an entry of the value a math or a
                 // math input holds, entry then entry, a projection inside
                 // its handle (ADR 0041, decisions 2 and 3).
@@ -3130,7 +3185,13 @@ impl<'a> SourceReader<'a> {
             let value_entry = !entries.is_empty()
                 && prop.as_ref().is_some_and(|p| {
                     let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
-                    x_ty.resolve_prop("value").is_some_and(|v| p.sel == v)
+                    x_ty.resolve_prop("value")
+                        .or_else(|| {
+                            matches!(x_ty.response(), Some(ResponseKind::Index(_)))
+                                .then(|| x_ty.resolve_prop("selectedValue"))
+                                .flatten()
+                        })
+                        .is_some_and(|v| p.sel == v)
                 });
             if !value_entry && (prop.is_some() || !entries.is_empty()) {
                 return Err(none());
@@ -3170,18 +3231,36 @@ impl<'a> SourceReader<'a> {
             if value_entry {
                 // A list of its entries, one cell each, where the response
                 // keeps one (#3668); else the entry inside the value.
-                let entry_seq = self
-                    .settled
-                    .entry_responses
-                    .contains_key(&(cur_t, r))
-                    .then(|| {
-                        ty.shape().sequence_position(if submitted {
-                            "submittedEntries"
-                        } else {
-                            "responseEntries"
-                        })
+                let choice = matches!(
+                    self.outlined(cur_t).elems[x.index()]
+                        .component_type
+                        .response(),
+                    Some(ResponseKind::Index(_))
+                );
+                let entry_seq = if choice && r == answer {
+                    // The answer's own record of its choice input: the
+                    // texts of the choices chosen (#4551).
+                    ty.shape().sequence_position(if submitted {
+                        "submittedTexts"
+                    } else {
+                        "responseTexts"
                     })
-                    .flatten();
+                } else {
+                    self.settled
+                        .entry_responses
+                        .contains_key(&(cur_t, r))
+                        .then(|| {
+                            ty.shape().sequence_position(if submitted {
+                                "submittedEntries"
+                            } else {
+                                "responseEntries"
+                            })
+                        })
+                        .flatten()
+                };
+                if choice && entry_seq.is_none() {
+                    return Err(Error::NotIndexable(display.to_string()));
+                }
                 let width = match entry_seq {
                     Some(seq) => {
                         sel = PropSel::At(PropAt::Sequence(seq));
@@ -3797,6 +3876,98 @@ impl<'a> SourceReader<'a> {
 
     /// The one element wrapper `e` of template `t` stands for, when `name`
     /// is no prop of the wrapper (ACTIONS-1.6, LISTS-2.4).
+    /// What a plain `<group>` `e` of template `t` holding only a `$ref`
+    /// child names, when that is an element of the same template reached
+    /// by element steps alone and the path so far (`steps`) is too: the
+    /// path's steps become the reference's, and the element is returned
+    /// (LISTS-2.4, #3853). None for any other group or element.
+    fn through_group_of_one_ref(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        steps: &mut Vec<Step>,
+    ) -> Result<Option<ElemId>> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.plays(Role::Group)
+            || !matches!(el.body, Body::Plain)
+            || !steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return Ok(None);
+        }
+        let mut one = None;
+        for c in &el.children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Macro(id) if one.is_none() => one = Some(id),
+                _ => return Ok(None),
+            }
+        }
+        let Some(id) = one else {
+            return Ok(None);
+        };
+        let node = self.outlined(t).ref_children[id.index()].node;
+        let q = self.plan_ref_naming(ar, t, e, node)?;
+        let plan = &ar.refs[q.index()];
+        let plain = plan.hops == 0
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+        let Some(&Step::Elem(x)) = plan.steps.last().filter(|_| plain) else {
+            return Ok(None);
+        };
+        *steps = plan.steps.clone();
+        Ok(Some(x))
+    }
+
+    /// The iteration a `<group>` `e` of template `t` extends
+    /// (`extend="$r[2]"`), and the steps that reach it, when `name` names
+    /// no component in the group and no prop of it but one in the
+    /// iteration (its value or index), and the path so far (`steps`) and
+    /// the extend's are element steps of this template up to the index.
+    fn iteration_extended(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        name: StrId,
+        steps: &[Step],
+    ) -> Result<Option<(TemplateId, Vec<Step>)>> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Some(&q) = self.settled.iteration_copies.get(&(t, e)) else {
+            return Ok(None);
+        };
+        if !el.component_type.plays(Role::Group)
+            || !steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || ar.prop_sel(self.dast, el.component_type, name).is_some()
+        {
+            return Ok(None);
+        }
+        let plan = &ar.refs[q.index()];
+        let n = plan.steps.len();
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() || n < 2 {
+            return Ok(None);
+        }
+        let (Step::Elem(r), Step::Iter(_)) = (&plan.steps[n - 2], &plan.steps[n - 1]) else {
+            return Ok(None);
+        };
+        if !plan.steps[..n - 2]
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_)))
+        {
+            return Ok(None);
+        }
+        let Body::Repeat { template } = self.outlined(t).elems[r.index()].body else {
+            return Ok(None);
+        };
+        if self.child_named(t, e, name)?.is_some()
+            || self.child_named(template, ROOT_SCOPE, name)?.is_none()
+        {
+            return Ok(None);
+        }
+        Ok(Some((template, plan.steps.clone())))
+    }
+
     fn one_stood_for(
         &self,
         ar: &mut Arenas,

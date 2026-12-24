@@ -49,6 +49,9 @@ component! {
         size: by_planner { derived },
         width: by_planner { derived },
         hide: display,
+        // Whether it describes nothing, so needs no short description
+        // (DIAGNOSTICS-1.3): drawn so, as a graph's.
+        decorative: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         closed: echo_choice(&["left", "right"]),
         layout: echo_choice(&["grouped", "stacked"]),
@@ -59,7 +62,6 @@ component! {
         showBorder: echo("true"),
         displayMode: echo_choice(&["block", "inline"]),
         horizontalAlign: echo_choice(&["center", "left", "right"]),
-        decorative: echo("false"),
     }
     list {
         names: [values],
@@ -68,9 +70,10 @@ component! {
     }
     // Read by the current core's drawing, which the cells core has no
     // renderer for (#2866).
-    presentation { closed, layout, showBorder, displayMode, horizontalAlign, decorative }
+    presentation { closed, layout, showBorder, displayMode, horizontalAlign }
     attributes {
         r#type: Text,
+        decorative: Flag(false),
         size: ChoiceOrRef(MEDIUM),
         width: LengthOrRef,
         aspectRatio: Value,
@@ -265,6 +268,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         barWidth: bar_width,
         title,
         categories,
+        decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
     });
     Ok(wiring)
 }

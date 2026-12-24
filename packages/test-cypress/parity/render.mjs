@@ -75,7 +75,13 @@ async function routeOffOrigin(context, base, blocked) {
 
 const HIDE_HEADER = `#root > div > div:first-child { display: none !important; }
 *, *::before, *::after { caret-color: transparent !important;
-  transition: none !important; animation: none !important; }`;
+  transition: none !important; animation: none !important; }
+#virtual-keyboard-tray:not(.open) { visibility: hidden !important; }`;
+// A closed keyboard tray is fixed at the bottom and translated below the
+// window, so a reader never sees it; but a full-page capture lays fixed
+// elements out against the 800px viewport, so on a taller page the closed
+// tray and its keys land in the picture at y≈800. Hidden when closed, in
+// both viewers; an open tray is still drawn.
 
 /**
  * Wait until the viewer has drawn a document and has stopped changing:

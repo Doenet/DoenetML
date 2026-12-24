@@ -72,6 +72,12 @@ pub struct SymState {
 }
 
 impl SymState {
+    /// Every value the state holds, which may be an engine handle: a root
+    /// of reclaiming them (ADR 0142).
+    pub(crate) fn values(&self) -> impl Iterator<Item = f64> + '_ {
+        self.memo.iter().chain(&self.tape_stack).copied()
+    }
+
     /// The state of `program`'s symbolic instructions before any has run.
     pub fn new(program: &Program) -> Self {
         SymState {
@@ -384,6 +390,13 @@ impl Program {
             {
                 let inputs = &self.operands[ins.op.operand_range()];
                 symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
+            }
+            if let Op::Vec(_, _, v, _) = ins.op
+                && let op @ (VecOp::Centroid { .. } | VecOp::SegmentMeasures) = self.vecs[v.index()]
+                && buf[..n].iter().any(|x| x.is_nan())
+            {
+                let inputs = &self.operands[ins.op.operand_range()];
+                symbolic_measures(sym.engine, op, cells, inputs, &mut buf[..n]);
             }
             match changed {
                 Some(changed) => {
@@ -702,6 +715,61 @@ fn symbolic_pair(
         for (k, e) in [(j, a), (d + j, b)] {
             if v.passes(k).is_none() && out[k].is_nan() {
                 out[k] = engine.coordinate_value(&e);
+            }
+        }
+    }
+}
+
+/// A segment's or a polygon's midpoint, and a segment's length, over
+/// coordinates where one is a symbolic number, as math, in the place of
+/// NaN (ADR 0139): `(a + 3)/2`, `sqrt((3 - a)^2 + 4)`. A slope stays the
+/// blank (lineSegment.slope).
+#[cold]
+#[inline(never)]
+fn symbolic_measures(
+    engine: &mut Engine,
+    op: VecOp,
+    cells: &[f64],
+    inputs: &[CellIdx],
+    out: &mut [f64],
+) {
+    use crate::sym::engine::number;
+    use math_expressions::Expr;
+    let n = match op {
+        VecOp::Centroid { n } => n as usize,
+        _ => 2,
+    };
+    let v = |k: usize| cells[inputs[k].index()];
+    if !(0..2 * n).any(|k| symbolic_handle(v(k)).is_some()) {
+        return;
+    }
+    // Every coordinate as math, or nothing: a blank one is no number to
+    // compute with.
+    let Some(xs) = (0..2 * n)
+        .map(|k| engine.coordinate_expr(v(k)))
+        .collect::<Option<Vec<Expr>>>()
+    else {
+        return;
+    };
+    let pow2 = |e: Expr| Expr::Pow(Box::new(e), Box::new(number(2.0)));
+    let minus = |a: &Expr, b: &Expr| Expr::Add(vec![a.clone(), Expr::Neg(Box::new(b.clone()))]);
+    match op {
+        VecOp::Centroid { .. } => {
+            for j in 0..2 {
+                if out[j].is_nan() {
+                    let sum = Expr::Add((0..n).map(|i| xs[2 * i + j].clone()).collect());
+                    let mean = Expr::Div(Box::new(sum), Box::new(number(n as f64)));
+                    out[j] = engine.coordinate_value(&mean);
+                }
+            }
+        }
+        _ => {
+            if out[1].is_nan() && !is_missing(out[1]) {
+                let sum = Expr::Add(vec![
+                    pow2(minus(&xs[2], &xs[0])),
+                    pow2(minus(&xs[3], &xs[1])),
+                ]);
+                out[1] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
             }
         }
     }
@@ -1254,6 +1322,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 out.fill(f64::NAN);
             }
         }
+        SymKind::BezierPoints { kind, uniform } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let found = bezier_points(&vals, kind, uniform);
+            out[0] = engine.points_value(&found).to_value();
+        }
         SymKind::SampleBezier { coord, uniform } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             sample_bezier(&vals, coord as usize, uniform, out);
@@ -1281,6 +1354,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Pack { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
+        }
+        SymKind::Column { k } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::column(engine, h, k as usize).to_value(),
+                None => v(0),
+            };
         }
         SymKind::Domains { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -2180,6 +2259,110 @@ pub fn bezier_control_vectors(tension: f64, uniform: bool, pts: &[f64]) -> Vec<[
             }
         })
         .collect()
+}
+
+/// Each segment's cubic of a Bézier spline ([`SymKind::SampleBezier`]'s
+/// inputs `f`), per coordinate its coefficients from the constant up, as
+/// the current core's `splineCoeffs`: segment `i` from point `i` to point
+/// `i + 1`, leaving along point `i`'s control vector toward the next and
+/// arriving along point `i + 1`'s toward the previous.
+fn bezier_coeffs(f: &[f64], uniform: bool) -> Vec<[[f64; 4]; 2]> {
+    let pts = &f[1..];
+    let n = pts.len() / BEZIER_POINT_CELLS;
+    if n < 2 {
+        return Vec::new();
+    }
+    let cv = bezier_control_vectors(f[0], uniform, pts);
+    let at = |i: usize, d: usize| pts[i * BEZIER_POINT_CELLS + d];
+    (0..n - 1)
+        .map(|i| {
+            [0, 1].map(|d| {
+                let (x1, x2) = (at(i, d), at(i + 1, d));
+                let (t1, t2) = (3.0 * cv[i][1][d], -3.0 * cv[i + 1][0][d]);
+                [
+                    x1,
+                    t1,
+                    -3.0 * x1 + 3.0 * x2 - 2.0 * t1 - t2,
+                    2.0 * x1 - 2.0 * x2 + t1 + t2,
+                ]
+            })
+        })
+        .collect()
+}
+
+/// Where on a Bézier spline ([`SymKind::BezierPoints`]) coordinate `kind`'s
+/// derivative is 0 (0 for x, 1 for y), or its curvature changes sign (2):
+/// on each segment the roots in [0, 1] of a quadratic, a root at a
+/// segment's start skipped when the segment before ended on one, as the
+/// current core's `allXCriticalPoints`, `allYCriticalPoints` and
+/// `allCurvatureChangePoints`.
+fn bezier_points(f: &[f64], kind: u8, uniform: bool) -> Vec<(f64, f64)> {
+    const EPS: f64 = 1e-14;
+    let coeffs = bezier_coeffs(f, uniform);
+    let mut ts: Vec<f64> = Vec::new();
+    // As the current core's `addTimePointBezier`: whether the root is the
+    // segment's end.
+    let add = |t: f64, ind: usize, ts: &mut Vec<f64>, ignore_left: bool| -> bool {
+        if t >= EPS {
+            if t <= 1.0 - EPS {
+                ts.push(ind as f64 + t);
+            } else if t < 1.0 + EPS {
+                ts.push(ind as f64 + 1.0);
+                return true;
+            }
+        } else if t > -EPS && !ignore_left {
+            ts.push(ind as f64);
+        }
+        false
+    };
+    let mut at_right = false;
+    for (ind, c) in coeffs.iter().enumerate() {
+        let (a, b, cc) = match kind {
+            0 | 1 => {
+                let cs = c[kind as usize];
+                (3.0 * cs[3], 2.0 * cs[2], cs[1])
+            }
+            _ => {
+                let [_, cx, bx, ax] = c[0];
+                let [_, cy, by, ay] = c[1];
+                (
+                    3.0 * (bx * ay - by * ax),
+                    3.0 * (cx * ay - cy * ax),
+                    cx * by - cy * bx,
+                )
+            }
+        };
+        if a.abs() < EPS {
+            at_right = add(-cc / b, ind, &mut ts, at_right);
+        } else {
+            let discrim = b * b - 4.0 * a * cc;
+            if discrim == 0.0 {
+                at_right = add(-b / (2.0 * a), ind, &mut ts, at_right);
+            } else if discrim > 0.0 {
+                let sqd = discrim.sqrt();
+                let mut roots = [(-b - sqd) / (2.0 * a), (-b + sqd) / (2.0 * a)];
+                if a < 0.0 {
+                    roots.swap(0, 1);
+                }
+                let mut found = false;
+                for t in roots {
+                    if add(t, ind, &mut ts, at_right) {
+                        found = true;
+                    }
+                }
+                at_right = found;
+            } else {
+                at_right = false;
+            }
+        }
+    }
+    let eval = |t: f64| -> (f64, f64) {
+        let ind = (t.floor() as usize).min(coeffs.len() - 1);
+        let s = t - ind as f64;
+        let v = |cs: [f64; 4]| cs[0] + s * (cs[1] + s * (cs[2] + s * cs[3]));
+        (v(coeffs[ind][0]), v(coeffs[ind][1]))
+    };
+    ts.into_iter().map(eval).collect()
 }
 
 /// Coordinate `coord` of a Bézier spline ([`SymKind::SampleBezier`]'s

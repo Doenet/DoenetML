@@ -5,16 +5,16 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 53,
-            "computed": 237,
-            "meta": 6,
+            "attribute echo": 16,
+            "computed": 169,
+            "meta": 5,
             "style": 9
         },
-        "missing_properties": 305,
+        "missing_properties": 199,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 536,
+        "refused_attributes": 466,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -35,16 +35,9 @@
     "tags": {
         "abs": {
             "attributes": 28,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 50,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "activity": {
             "attributes": 34,
@@ -117,7 +110,7 @@
         "argMax": {
             "attributes": 29,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
+                "attribute echo": ["assumptions"],
                 "computed": ["x", "y", "z"]
             },
             "properties": 49,
@@ -126,12 +119,10 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -140,7 +131,7 @@
         "argMin": {
             "attributes": 29,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
+                "attribute echo": ["assumptions"],
                 "computed": ["x", "y", "z"]
             },
             "properties": 49,
@@ -149,12 +140,10 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -339,16 +328,9 @@
         },
         "ceil": {
             "attributes": 28,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 50,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "cell": {
             "attributes": 13,
@@ -369,7 +351,6 @@
                     "xLabel",
                     "yLabel",
                     "hasAuthorAnnotations",
-                    "categories",
                     "showLegend",
                     "xMin",
                     "xMax",
@@ -383,13 +364,8 @@
             "properties": 38,
             "refused": [
                 "disabled",
-                "bins",
                 "legend",
                 "legendPosition",
-                "xMin",
-                "xMax",
-                "yMin",
-                "yMax",
                 "displayValues",
                 "markers"
             ]
@@ -445,20 +421,10 @@
                     "variables",
                     "latex",
                     "text",
-                    "numMinima",
-                    "minima",
                     "minimumLocations",
                     "minimumValues",
-                    "globalMinimum",
-                    "globalInfimum",
-                    "numMaxima",
-                    "maxima",
                     "maximumLocations",
                     "maximumValues",
-                    "globalMaximum",
-                    "globalSupremum",
-                    "numExtrema",
-                    "extrema",
                     "extremumLocations",
                     "extremumValues"
                 ],
@@ -469,7 +435,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "xScale",
                 "yScale",
                 "numInputs",
                 "numOutputs",
@@ -488,7 +453,7 @@
         "clampNumber": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
+                "attribute echo": ["assumptions"],
                 "computed": ["x", "y", "z"]
             },
             "properties": 52,
@@ -500,7 +465,6 @@
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -618,7 +582,7 @@
         "convertSetToList": {
             "attributes": 27,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 49,
             "refused": [
@@ -629,7 +593,6 @@
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -654,17 +617,9 @@
         },
         "count": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "cumulativeMax": {
             "attributes": 14,
@@ -697,19 +652,7 @@
             ],
             "attributes": 34,
             "missing": {
-                "computed": [
-                    "hiddenControls",
-                    "extrapolateBackwardMode",
-                    "extrapolateForwardMode",
-                    "fs",
-                    "numXCriticalPoints",
-                    "xCriticalPoints",
-                    "numYCriticalPoints",
-                    "yCriticalPoints",
-                    "numCurvatureChangePoints",
-                    "curvatureChangePoints",
-                    "f"
-                ]
+                "computed": ["fs", "f"]
             },
             "properties": 47,
             "property_errors": [
@@ -740,21 +683,7 @@
         "derivative": {
             "attributes": 35,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues",
-                    "numDerivatives",
-                    "derivVariables"
-                ],
+                "computed": ["expandSpecified"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
@@ -805,9 +734,8 @@
         "electronConfiguration": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": ["anchor", "unordered"],
-                "meta": ["draggable"]
+                "attribute echo": ["assumptions"],
+                "computed": ["unordered"]
             },
             "properties": 50,
             "refused": [
@@ -817,10 +745,7 @@
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "assumptions",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
+                "assumptions"
             ]
         },
         "ellipsis": {
@@ -909,8 +834,7 @@
         "evaluate": {
             "attributes": 32,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
-                "computed": ["formula"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -920,7 +844,6 @@
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -947,7 +870,7 @@
         "extractMath": {
             "attributes": 31,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 52,
             "refused": [
@@ -958,7 +881,6 @@
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -968,7 +890,7 @@
             "attributes": 11,
             "missing": {},
             "properties": 25,
-            "refused": ["disabled", "isLatex"]
+            "refused": ["disabled"]
         },
         "feedback": {
             "attributes": 6,
@@ -990,16 +912,9 @@
         },
         "floor": {
             "attributes": 28,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 50,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "footnote": {
             "attributes": 6,
@@ -1009,28 +924,14 @@
         },
         "fractionInput": {
             "attributes": 23,
-            "missing": {
-                "attribute echo": ["functionSymbols"]
-            },
+            "missing": {},
             "properties": 31,
             "refused": []
         },
         "function": {
             "attributes": 33,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues"
-                ]
+                "computed": ["expandSpecified"]
             },
             "properties": 52,
             "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
@@ -1045,17 +946,9 @@
         },
         "gcd": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "givenAnswer": {
             "attributes": 6,
@@ -1169,11 +1062,10 @@
         "interval": {
             "attributes": 27,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": ["unordered"]
             },
             "properties": 50,
-            "refused": ["disabled", "unordered", "assumptions"]
+            "refused": ["disabled", "unordered"]
         },
         "introduction": {
             "attributes": 15,
@@ -1227,27 +1119,17 @@
             "attributes": 11,
             "missing": {},
             "properties": 26,
-            "refused": ["isLatex"]
+            "refused": []
         },
         "lcm": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "legend": {
             "attributes": 13,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["applyStyleToLabel"]
         },
@@ -1276,7 +1158,6 @@
             "refused": [
                 "disabled",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation"
             ]
@@ -1337,20 +1218,13 @@
         },
         "mathInput": {
             "attributes": 33,
-            "missing": {
-                "attribute echo": [
-                    "additionalFunctionNames",
-                    "removedFunctionNames",
-                    "resetFunctionNames"
-                ]
-            },
+            "missing": {},
             "properties": 53,
             "refused": []
         },
         "matrix": {
             "attributes": 31,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
                 "computed": ["unordered", "x", "y", "z"]
             },
             "properties": 50,
@@ -1362,16 +1236,13 @@
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
-                "parseScientificNotation",
-                "assumptions"
+                "parseScientificNotation"
             ]
         },
         "matrixInput": {
             "attributes": 26,
             "missing": {
-                "attribute echo": ["functionSymbols"],
                 "computed": ["columns", "rows"]
             },
             "properties": 34,
@@ -1379,17 +1250,9 @@
         },
         "max": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "md": {
             "attributes": 10,
@@ -1421,31 +1284,15 @@
         },
         "mean": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "median": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "men": {
             "attributes": 10,
@@ -1457,31 +1304,15 @@
         },
         "min": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "mod": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "module": {
             "attribute_errors": [
@@ -1659,7 +1490,7 @@
         "periodicSet": {
             "attributes": 34,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 58,
             "refused": [
@@ -1667,12 +1498,10 @@
                 "format",
                 "simplify",
                 "expand",
-                "renderMode",
                 "unordered",
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
@@ -1681,19 +1510,7 @@
         "piecewiseFunction": {
             "attributes": 27,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "simplify",
-                    "expand",
-                    "latex",
-                    "text",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues"
-                ],
+                "computed": ["expandSpecified", "text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 51,
@@ -1716,7 +1533,7 @@
             "attributes": 13,
             "missing": {},
             "properties": 27,
-            "refused": ["disabled", "isLatex"]
+            "refused": ["disabled"]
         },
         "point": {
             "attributes": 29,
@@ -1788,17 +1605,9 @@
         },
         "product": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "proof": {
             "attribute_errors": ["asList: cells-unsupported"],
@@ -1831,15 +1640,11 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 41,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 42,
             "refused": [
                 "disabled",
                 "rotationHandleVertices",
-                "allowRotation",
-                "allowReflection",
                 "addControls",
                 "controlOrder"
             ]
@@ -1884,25 +1689,9 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 47,
-            "missing": {
-                "computed": ["preserveSimilarity", "allowDilation"]
-            },
+            "missing": {},
             "properties": 45,
-            "refused": [
-                "disabled",
-                "rigid",
-                "rotationHandleVertices",
-                "rotateAround",
-                "rotationCenter",
-                "rotationVertex",
-                "allowRotation",
-                "allowTranslation",
-                "allowDilation",
-                "minShrink",
-                "allowReflection",
-                "addControls",
-                "controlOrder"
-            ]
+            "refused": ["disabled", "addControls", "controlOrder"]
         },
         "repeat": {
             "attributes": 9,
@@ -1935,16 +1724,9 @@
         },
         "round": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "row": {
             "attributes": 12,
@@ -2074,16 +1856,9 @@
         },
         "setSmallToZero": {
             "attributes": 29,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 51,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "setup": {
             "attributes": 6,
@@ -2113,16 +1888,9 @@
         },
         "sign": {
             "attributes": 28,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 50,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "slider": {
             "attributes": 24,
@@ -2207,17 +1975,9 @@
         },
         "standardDeviation": {
             "attributes": 31,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 53,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "statement": {
             "attributes": 15,
@@ -2272,7 +2032,7 @@
         "subsetOfReals": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
+                "attribute echo": ["assumptions"],
                 "computed": ["unordered"]
             },
             "properties": 55,
@@ -2306,17 +2066,9 @@
         },
         "sum": {
             "attributes": 30,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 52,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "summaryStatistics": {
             "attributes": 12,
@@ -2433,17 +2185,9 @@
         },
         "variance": {
             "attributes": 31,
-            "missing": {
-                "attribute echo": ["assumptions"]
-            },
+            "missing": {},
             "properties": 53,
-            "refused": [
-                "disabled",
-                "createVectors",
-                "createIntervals",
-                "referencesAreFunctionSymbols",
-                "assumptions"
-            ]
+            "refused": ["disabled", "createVectors", "createIntervals"]
         },
         "variantControl": {
             "attributes": 12,
@@ -2494,20 +2238,10 @@
                     "variables",
                     "latex",
                     "text",
-                    "numMinima",
-                    "minima",
                     "minimumLocations",
                     "minimumValues",
-                    "globalMinimum",
-                    "globalInfimum",
-                    "numMaxima",
-                    "maxima",
                     "maximumLocations",
                     "maximumValues",
-                    "globalMaximum",
-                    "globalSupremum",
-                    "numExtrema",
-                    "extrema",
                     "extremumLocations",
                     "extremumValues"
                 ],
@@ -2518,7 +2252,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "xScale",
                 "yScale",
                 "numInputs",
                 "numOutputs",
@@ -2537,7 +2270,7 @@
         "wrapNumberPeriodic": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["functionSymbols", "assumptions"],
+                "attribute echo": ["assumptions"],
                 "computed": ["x", "y", "z"]
             },
             "properties": 52,
@@ -2549,7 +2282,6 @@
                 "createVectors",
                 "createIntervals",
                 "functionSymbols",
-                "referencesAreFunctionSymbols",
                 "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"

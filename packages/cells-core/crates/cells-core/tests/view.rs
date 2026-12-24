@@ -1521,6 +1521,144 @@ fn an_angle_in_degrees_is_shown_in_degrees_through_a_reference() {
     assert_eq!(data.props["latex"], Value::from("30^\\circ"));
 }
 
+/// An angle in a graph sends its three points: the PreFigure conversion
+/// draws it through the third (#2925).
+#[test]
+fn an_angle_in_a_graph_sends_its_third_point() {
+    let doc = load(r#"<graph><angle name="a" through="(3,0) (1,1) (1,4)"/></graph>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "a") else {
+        panic!("an angle");
+    };
+    assert_eq!(
+        data.props["numericalFirstPoint"],
+        serde_json::json!([3.0, 0.0])
+    );
+    assert_eq!(data.props["numericalVertex"], serde_json::json!([1.0, 1.0]));
+    assert_eq!(
+        data.props["numericalThirdPoint"],
+        serde_json::json!([1.0, 4.0])
+    );
+}
+
+/// A function in a graph, drawn as a polyline through its samples, also
+/// sends its type and its formula, which the PreFigure conversion draws it
+/// by (#2925).
+#[test]
+fn a_function_in_a_graph_sends_its_type_and_formula() {
+    let doc = load(
+        r#"<graph><function name="f" domain="(-1,2]">t^2</function></graph>"#
+            .replace("<function ", r#"<function variables="t" "#)
+            .as_str(),
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { name, data, .. } = element(&root, &v, &doc, "f") else {
+        panic!("a function");
+    };
+    assert_eq!(name, "polyline");
+    assert_eq!(data.props["componentType"], Value::from("function"));
+    let definitions = data.props["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1);
+    let definition = &definitions[0];
+    assert_eq!(definition["functionType"], Value::from("formula"));
+    assert_eq!(definition["formula"], serde_json::json!(["^", "t", 2]));
+    assert_eq!(definition["variables"], serde_json::json!(["t"]));
+    assert_eq!(
+        definition["domain"],
+        serde_json::json!([["interval", ["tuple", -1.0, 2.0], ["tuple", false, true]]])
+    );
+}
+
+/// A function written with no `variables` sends its formula in `x`.
+#[test]
+fn a_function_in_x_in_a_graph_sends_its_formula() {
+    let doc = load(r#"<graph><function name="f">sin(pi x)</function></graph>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "f") else {
+        panic!("a function");
+    };
+    let definitions = data.props["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1, "{:?}", data.props["fDefinitions"]);
+    assert_eq!(definitions[0]["variables"], serde_json::json!(["x"]));
+    assert_eq!(definitions[0]["domain"], Value::Null);
+}
+
+/// An endpoint and an equilibrium point, named `point` in a graph, send
+/// their own type (#2925).
+#[test]
+fn an_endpoint_and_an_equilibrium_point_send_their_type() {
+    let doc = load(
+        r#"<graph><endpoint name="e">(1,2)</endpoint><equilibriumPoint name="q">(3,4)</equilibriumPoint></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, ty) in [("e", "endpoint"), ("q", "equilibriumPoint")] {
+        let FlatDastElement::Element {
+            name: element_name,
+            data,
+            ..
+        } = element(&root, &v, &doc, name)
+        else {
+            panic!("a point");
+        };
+        assert_eq!(element_name, "point");
+        assert_eq!(data.props["componentType"], Value::from(ty));
+    }
+}
+
+/// A curve in a graph sends its type, its parameter's range and its
+/// formulas, which the PreFigure conversion draws it by (#2925).
+#[test]
+fn a_curve_in_a_graph_sends_its_type_and_formulas() {
+    let doc = load(
+        r#"<graph><curve name="f"><function>x^2</function></curve>
+           <curve name="p" parMin="-2" parMax="3"><function>t</function><function>t^3</function></curve></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let props_of = |name: &str| match element(&root, &v, &doc, name) {
+        FlatDastElement::Element { data, .. } => data.props.clone(),
+        _ => panic!("a curve"),
+    };
+    let f = props_of("f");
+    assert_eq!(f["componentType"], Value::from("curve"));
+    assert_eq!(f["curveType"], Value::from("function"));
+    assert_eq!(f["flipFunction"], Value::from(false));
+    let definitions = f["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 1);
+    assert_eq!(definitions[0]["formula"], serde_json::json!(["^", "x", 2]));
+    let p = props_of("p");
+    assert_eq!(p["curveType"], Value::from("parameterization"));
+    assert_eq!(p["parMin"], Value::from(-2.0));
+    assert_eq!(p["parMax"], Value::from(3.0));
+    let definitions = p["fDefinitions"].as_array().unwrap();
+    assert_eq!(definitions.len(), 2);
+    assert_eq!(definitions[1]["formula"], serde_json::json!(["^", "t", 3]));
+}
+
+/// A best-fit line, named `line` in a graph, sends its own type (#2925).
+#[test]
+fn a_best_fit_line_sends_its_type() {
+    let doc = load(
+        r#"<graph><line name="l" through="(0,0) (1,1)"/><bestFitLine name="b" data="(1,2) (2,3) (3,5)"/></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, ty) in [("l", "line"), ("b", "bestFitLine")] {
+        let FlatDastElement::Element {
+            name: element_name,
+            data,
+            ..
+        } = element(&root, &v, &doc, name)
+        else {
+            panic!("a line");
+        };
+        assert_eq!(element_name, "line");
+        assert_eq!(data.props["componentType"], Value::from(ty));
+    }
+}
+
 /// Diffs taken after several ticks (an action that submits as it
 /// changes, the worker's `submitAllAnswers`): an element only one tick
 /// changed keeps its change, and one both changed is sent whole, as it
@@ -4990,4 +5128,149 @@ fn a_vector_list_entrys_displacement_is_the_entry() {
         doc.act(u, "updateValue", &[]);
     }
     assert_eq!(doc.rendered_text(p), "(5, 6), (7, 8)|(5, 6)|7|7");
+}
+
+/// The blank past a capped list's count is one constant no component owns:
+/// a list in a `<setup>` whose `fixed` is held doesn't hold it, so a load
+/// with a reference to a `fixed` anywhere builds (CORE-REQUESTS row 182).
+#[test]
+fn a_held_capped_list_in_a_setup_loads() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><setup><sequence name="src" length="$n" from="1.5"/><sortIndices name="s">$src</sortIndices></setup><p name="p">$s[2]|$n.fixed</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2|false");
+}
+
+#[test]
+fn a_region_between_curves_sends_what_its_prefigure_drawing_reads() {
+    let doc = load(
+        r#"<graph>
+<function name="f">x^2</function>
+<function name="g" variables="t">2t+1</function>
+<regionBetweenCurves name="r" boundaryValues="3 -1">$f $g</regionBetweenCurves>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "r"));
+    assert_eq!(p["haveFunctions"], Value::Bool(true));
+    assert_eq!(p["flipFunctions"], Value::Bool(false));
+    assert_eq!(p["boundaryValues"], serde_json::json!([3.0, -1.0]));
+    assert_eq!(
+        p["fDefinitions"],
+        serde_json::json!([
+            { "functionType": "formula", "formula": ["^", "x", 2], "variables": ["x"] },
+            { "functionType": "formula", "formula": ["+", ["*", 2, "t"], 1], "variables": ["t"] },
+        ])
+    );
+}
+
+#[test]
+fn a_flipped_region_between_curves_says_so() {
+    let doc = load(
+        r#"<graph>
+<function name="f">x^2</function>
+<function name="g">x</function>
+<regionBetweenCurves name="r" flipFunctions>$f $g</regionBetweenCurves>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "r"));
+    assert_eq!(p["flipFunctions"], Value::Bool(true));
+    assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
+}
+
+/// A count of a capped list (ADR 0129) is its live length, not one; a
+/// typed list of an `<indexOf>` or `<searchSorted>` of a target whose
+/// count is a cell, settled as a list of positions after the lists, is
+/// the capped list of its type, and its positions past the count are
+/// blanks (lists.md, `$which`).
+#[test]
+fn a_capped_list_of_positions_counts_and_lists_its_entries() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><sequence name="d" from="40" step="40" length="$n"/><cumulativeSum name="cs">$d</cumulativeSum><searchSorted name="ss" target="$d">50 100</searchSorted></setup><p name="p"><count>$cs</count> <count>$ss</count> <count>$ss 5</count> <count>$cs.numComponents</count>|<list type="number">$ss</list>|<list type="text">$ss</list>|<list>$ss</list></p><mathInput name="m" prefill="1"/><setup><sequence name="e" from="40" step="40" length="$m"/><searchSorted name="se" target="$e">50 100</searchSorted></setup><p name="q">$se|$se[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3 3 4 1|1, 2, 3|1, 2, 3|1, 2, 3");
+    // A position past the live count is a blank, not where a missing
+    // target would go.
+    let q = doc.resolve_path("q").unwrap();
+    assert_eq!(doc.rendered_text(q), "1|＿");
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+#[test]
+fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
+    let doc = load(
+        r#"<number name="n">7</number>
+<chart name="c" type="bar" legend="false" legendPosition="upperLeft" layout="Stacked">4 $n <math>1/2</math></chart>
+<chart name="d" type="pie"><number>1</number></chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "c"));
+    assert_eq!(p["values"], serde_json::json!([4.0, 7.0, 0.5]));
+    assert_eq!(p["legend"], Value::Bool(false));
+    assert_eq!(p["legendPosition"], Value::from("upperleft"));
+    assert_eq!(p["layout"], Value::from("stacked"));
+    assert!(!p.contains_key("displayValues"));
+    assert!(!p.contains_key("closed"));
+    let d = props(element(&root, &view, &doc, "d"));
+    assert_eq!(d["values"], serde_json::json!([1.0]));
+    assert!(!d.contains_key("legend"));
+}
+
+/// A vector outside a graph whose coordinate is held as math (a
+/// sequence's entry) shows that math, not the handle as a number.
+#[test]
+fn a_vectors_math_coordinate_shows_its_latex() {
+    let doc = load(
+        r#"<setup><sequence name="l" length="1"/></setup><p><vector name="v">($l, 7)</vector></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "v"))["latex"],
+        r"\left( 1, 7 \right)"
+    );
+}
+
+/// A value in a graph that a reference made, not written, says so: its
+/// PreFigure drawing orders it after what is written (#2925).
+#[test]
+fn a_reference_in_a_graph_says_it_was_made_by_one() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+<graph name="g"><point name="Q">(1,2)</point>$P<list>$P (5,6)</list></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("madeByReference")
+            .is_none()
+    );
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "g") else {
+        panic!("a graph");
+    };
+    let made: Vec<bool> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(
+                props(&root.elements[&e.id]).get("madeByReference") == Some(&Value::Bool(true)),
+            ),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    // The reference in the graph says so; those in its list do not.
+    assert_eq!(made[..2], [false, true]);
+    assert!(made[2..].iter().all(|m| !m), "{made:?}");
 }

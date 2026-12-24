@@ -1,3 +1,4 @@
+its formula: cells 40 · essential 0 · constant 40 · instrs 0 · components 10
 a symbolic math at a number follows both: cells 33 · essential 6 · constant 22 · instrs 5 · components 9
 an evaluation of a math input, read in a math: cells 31 · essential 8 · constant 14 · instrs 9 · components 7
 a function of several variables takes its inputs in order: cells 28 · essential 0 · constant 28 · instrs 0 · components 8
@@ -10,3 +11,4 @@ an evaluation of a function no formula inlines is a leaf, as inlining reads: cel
 an evaluation as an answer's content: cells 45 · essential 12 · constant 20 · instrs 12 · components 6
 in a condition, an evaluation of a function no formula inlines stays refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
 its text and shape read back as a math's: cells 24 · essential 0 · constant 24 · instrs 0 · components 12
+formula is the function at the inputs, symbolic: cells 31 · essential 0 · constant 31 · instrs 0 · components 8
