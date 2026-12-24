@@ -1,4 +1,4 @@
-a conditional in a number is the case it shows: cells 37 · essential 7 · constant 17 · instrs 13 · components 13
+a conditional in a number is the case it shows: cells 43 · essential 7 · constant 17 · instrs 19 · components 13
 a display setting written as math text is read as math (ATTRIBUTES-1.1): cells 8 · essential 0 · constant 8 · instrs 0 · components 2
 its content is math text, evaluated: cells 16 · essential 1 · constant 10 · instrs 5 · components 6
 a function of a literal is its value: cells 15 · essential 0 · constant 15 · instrs 0 · components 14

@@ -1647,6 +1647,16 @@ impl<'t> CondParser<'t> {
         let mut compare = self.compare;
         compare.unordered |= unordered;
         if !equality {
+            // A side with a reference that is no number as it stands
+            // (`5xy-5xy+9`) is ordered by its simplified value (#3698).
+            let (a, b) = if in_engine {
+                (a, b)
+            } else {
+                (
+                    self.simplified_number(cp, wiring, &a_op, a),
+                    self.simplified_number(cp, wiring, &b_op, b),
+                )
+            };
             return Ok(match rel {
                 "<" => wiring.hidden(Source::computed(OpSpec::Lt, vec![a, b])),
                 "<=" => wiring.hidden(Source::computed(OpSpec::Le, vec![a, b])),
@@ -1819,6 +1829,29 @@ impl<'t> CondParser<'t> {
                 wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]))
             }
         }
+    }
+
+    /// Number `n` of operand `a`, else, where `a` holds a reference to a
+    /// math and `n` is no number, the value of `a` simplified (#3698).
+    fn simplified_number(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        a: &Operand,
+        n: Port,
+    ) -> Port {
+        // Only a math can be an expression that is no number as it
+        // stands; a number, a boolean or a text reference can't.
+        let reads_math = self.toks[a.span.clone()].iter().any(|t| match t {
+            Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
+            _ => false,
+        });
+        if !reads_math {
+            return n;
+        }
+        let h = self.symbolic(cp, wiring, a, Post::Simplify);
+        let v = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]));
+        wiring.hidden(Source::computed(OpSpec::NanTo, vec![n, v]))
     }
 
     /// The operand as a math cell.

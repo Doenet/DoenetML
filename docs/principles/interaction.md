@@ -1343,13 +1343,6 @@ steps:
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
     - do: reload
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content writes each entry, and keeps the list's count: typing a third entry snaps back"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1386,12 +1379,6 @@ steps:
       name: mi
       value: "5"
       expect: { shows: "5 [5] [1]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "a list input bound by its content keeps the list's count: one entry snaps back"
-        fails:
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1653,21 +1640,6 @@ steps:
     - { do: typeMath, name: mnone, value: "u, v", expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: reload, expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "1 a, b, c 7, 8 u, v [1] [1] [a, b, c] [7, 8] [u, v] 1|v|2" } }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "a list input bound by its content is an arity error"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (reload): shows"
-            - "after step 10 (typeMath): shows"
 ```
 
 ```yaml case
