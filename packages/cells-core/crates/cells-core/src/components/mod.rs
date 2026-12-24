@@ -2849,7 +2849,9 @@ mod tests {
         // (#2866).
         // `own_one_number`: whether a `<mathInput>`'s own formula is one
         // number, so an entry solves it for its number (#3601).
-        const PLAN_CTX_METHODS: usize = 191;
+        // `input_as_content`: the error of an input whose content is another
+        // input alone, marked at it (REFERENCES-1.11, #3075).
+        const PLAN_CTX_METHODS: usize = 192;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

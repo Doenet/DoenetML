@@ -1199,6 +1199,22 @@ impl<'a> PlanCtx<'_, 'a> {
         runs
     }
 
+    /// The error of an element whose written content is an input and
+    /// nothing else (REFERENCES-1.11), marked at that input.
+    pub(crate) fn input_as_content(&self) -> Option<Error> {
+        let (d, node) = (self.p.rd.dast, self.node());
+        if node == NodeId::NONE {
+            return None;
+        }
+        let content: Vec<NodeId> = d
+            .children(node)
+            .iter()
+            .copied()
+            .filter(|&n| !self.p.rd.is_not_content(n) && !self.p.rd.is_blank(n))
+            .collect();
+        self.p.rd.only_an_input(&content)
+    }
+
     /// An error about the element that boxes nothing: it is made all the
     /// same (DIAGNOSTICS-2.5, DIAGNOSTICS-2.8).
     pub(crate) fn error_not_boxing(&mut self, error: &Error) {

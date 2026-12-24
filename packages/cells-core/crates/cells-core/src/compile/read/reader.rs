@@ -73,6 +73,11 @@ pub(in crate::compile) struct Arenas {
     /// The planners' warnings about the source, which the compile reports
     /// with the boxes' errors.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
+    /// Each reference planned with a literal index that a list's written
+    /// end may be before (`$l[6]`), with the template it is read from:
+    /// planning checks them once every element is planned
+    /// (DIAGNOSTICS-2.7).
+    pub(in crate::compile) literal_indices: Vec<(TemplateId, RefId)>,
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,
@@ -440,6 +445,7 @@ impl Arenas {
     /// planned before it found a copy's clones unmade (`with_clones`).
     pub(in crate::compile) fn truncate_refs(&mut self, n: usize) {
         self.refs.truncate(n);
+        self.literal_indices.retain(|(_, p)| p.index() < n);
         // The cache names plans by id, which the dropped ones' successors
         // will reuse: walk again what was walked. (Only outlining
         // truncates, before the cache exists.)

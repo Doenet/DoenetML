@@ -1089,66 +1089,19 @@ impl Reader<'_> {
     }
 
     /// A comma outside brackets in what element `node`, of type
-    /// `component_type`, reads as one math value, its content or an
-    /// attribute (LISTS-1.7): `doenet-e0098`, saying what to write instead
+    /// `component_type`, reads its content as, one math value (LISTS-1.7):
+    /// `doenet-e0098`, saying what to write instead
     /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
-    /// keeps its commas.
+    /// keeps its commas. An attribute's is [`Self::attr_commas`].
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
-        use crate::components::one_value::{comma_message, comma_outside_brackets};
         let d = self.dast;
-        if d.attr_peek(node, "list").is_some() {
-            return Ok(());
-        }
-        // The text written, the references left out, and as written.
-        let written = |nodes: &[NodeId]| {
-            let (mut text, mut items) = (String::new(), String::new());
-            for &n in nodes {
-                match d.kind(n) {
-                    NodeKind::Text => {
-                        text.push_str(d.str(n));
-                        items.push_str(d.str(n));
-                    }
-                    NodeKind::Macro => {
-                        text.push(' ');
-                        items.push('$');
-                        items.push_str(&d.macro_display(n));
-                    }
-                    _ => {}
-                }
-            }
-            (text, items.trim().to_string())
-        };
-        // Only a text with a comma can have one outside brackets: most
-        // have none, and are not written out.
-        let commas = |nodes: &[NodeId]| {
-            nodes
-                .iter()
-                .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
-        };
-        let tag = d.str(node);
         if let Some(fix) = component_type.content_one_value()
-            && commas(d.children(node))
+            && d.attr_peek(node, "list").is_none()
+            && let Some(items) = self.several_written(d.children(node))
         {
-            let (text, items) = written(d.children(node));
-            if comma_outside_brackets(&text) {
-                return Err(Error::MathCommas(comma_message(tag, None, fix, &items)));
-            }
-        }
-        for a in d.attrs(node) {
-            let name = d.attr_name(a);
-            if let Some(fix) = component_type.attr_one_value(name)
-                && commas(d.attr_children(a))
-            {
-                let (text, items) = written(d.attr_children(a));
-                if comma_outside_brackets(&text) {
-                    return Err(Error::MathCommas(comma_message(
-                        tag,
-                        Some(name),
-                        fix,
-                        &items,
-                    )));
-                }
-            }
+            let message =
+                crate::components::one_value::comma_message(d.str(node), None, fix, &items);
+            return Err(Error::MathCommas(message));
         }
         Ok(())
     }
@@ -1786,6 +1739,10 @@ impl Reader<'_> {
         let Some(a) = d.attr(node, decl.name) else {
             return Ok(AttrValue::Absent);
         };
+        if let Some(error) = self.attr_commas(node, a) {
+            ar.error_at(node, &error);
+            return Ok(AttrValue::Absent);
+        }
         // A kind read as written takes no reference: reading one as absent
         // or as its text gave the default, or a wrong value, with no
         // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry

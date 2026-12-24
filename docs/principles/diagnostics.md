@@ -2706,12 +2706,6 @@ expectedFailures:
             - "after the load: n1 shows"
             - 'after the load: no error at "$cc.x"'
             - 'after the load: unexpected error doenet-e0094 at "<list name=\"L2\" extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a list made from a reference in error is missing, so its numItems is ＿, not 0"
-        fails:
-            - "after the load: n1 shows"
-            - "after the load: n2 shows"
 ```
 
 ```yaml case

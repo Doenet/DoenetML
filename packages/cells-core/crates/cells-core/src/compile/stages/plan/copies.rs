@@ -641,11 +641,9 @@ impl<'a> Planning<'a> {
         let copy = self.rd.own_row(t, e).copy;
         // A copy of what is no element written in the source (an
         // iteration's `valueName`) holds no state of its own: it reads it
-        // as a bare extend does.
-        let bare = !copy.unlinked()
-            || extend.is_some_and(|p| {
-                self.extend_referent(t, p).is_none() && !self.ar.refs[p.index()].names_nothing()
-            });
+        // as a bare extend does; so does a copy of a reference that names
+        // nothing, whose error is at the reference (DIAGNOSTICS-2.7).
+        let bare = !copy.unlinked() || extend.is_some_and(|p| self.extend_referent(t, p).is_none());
         // A figure or a table takes a number of its own where it is
         // drawn, and its name and enumeration say that number, so even a
         // bare extend of one is planned (#3001).
@@ -656,6 +654,11 @@ impl<'a> Planning<'a> {
             .def()
             .counted
             .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
+        // A list made from a reference that names nothing holds nothing, so
+        // it is a list of no entries, with a count of 0 (DIAGNOSTICS-2.7).
+        let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())
+            && self.rd.own_row(t, e).component_type.lists_entries();
+        let extend = extend.filter(|_| !empty_list);
         if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
             self.plan_bare_copy(t, e);
             return Ok(());
