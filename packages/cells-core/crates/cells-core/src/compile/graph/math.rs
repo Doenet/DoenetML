@@ -6,7 +6,7 @@
 //! math a template over its leaves.
 
 use super::*;
-use crate::compile::ir::expr::{Func, Lowered};
+use crate::compile::ir::expr::{Bracketed, Func, Lowered};
 
 /// Stamping, math: an expression instantiated per template, numeric math
 /// lowered to operator nodes, symbolic math a template over its leaves.
@@ -338,21 +338,22 @@ impl<'c> Stamp<'c> {
                 }
                 // A capped list read whole: one value of its live entries
                 // (ADR 0041 decision 2), as a build binds it.
-                // A list in one math cell alone in parentheses: the tuple
-                // of its entries, as a build binds it (LISTS-2.9).
-                Some(&LeafShape::ListTuple) => {
+                // A list in one math cell in brackets: what they make of
+                // its entries, as a build binds it (LISTS-2.9).
+                Some(&LeafShape::ListCell { bracket }) => {
                     shaped.push(None);
                     let (target, label) = self.one_ref(p, t);
                     let target = self.math_target(target).unwrap_or(target);
-                    let node = self.op(t, OpSpec::Sym(SymKind::ListAsTuple), vec![target]);
+                    let node =
+                        self.op(t, OpSpec::Sym(SymKind::ListAmong { bracket }), vec![target]);
                     self.label(node, target, &label);
                     math.push(true);
                     leaves.push(self.leaf(node, t, &label));
                     continue;
                 }
-                Some(&LeafShape::Live { width, tuple }) => {
+                Some(&LeafShape::Live { width, bracket }) => {
                     shaped.push(None);
-                    let (node, label) = self.live_list(p, t, width, tuple);
+                    let (node, label) = self.live_list(p, t, width, bracket);
                     math.push(true);
                     leaves.push(self.leaf(node, t, &label));
                     continue;
@@ -414,7 +415,13 @@ impl<'c> Stamp<'c> {
     /// A capped list reference `p` reads whole, as one math value: a
     /// `SymKind::LiveList` node over its live length and its entries,
     /// `width` cells each; the missing node when it names no capped list.
-    fn live_list(&mut self, p: RefId, t: TemplateId, width: u8, tuple: bool) -> (GraphNode, Label) {
+    fn live_list(
+        &mut self,
+        p: RefId,
+        t: TemplateId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> (GraphNode, Label) {
         let (at, prop, label) = self.resolve(p, t);
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
@@ -432,24 +439,18 @@ impl<'c> Stamp<'c> {
         };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
-        let (entries, label) = match sel {
-            Some(sel @ PropSel::Parts { .. }) => {
-                let mut parts = Vec::with_capacity(sel.parts().len());
-                let mut label = label;
-                for &pi in sel.parts() {
-                    let part = RefProp::of(of, PropSel::At(PropAt::Position(usize::from(pi))));
-                    let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
-                    parts.push(one.first().copied().flatten());
-                    label = l;
-                }
-                (parts, label)
+        let (entries, live, label) = match sel {
+            Some(sel @ PropSel::Parts { .. }) => self.coords_of(p, &at, of, sel, live_at, label, t),
+            _ => {
+                let (entries, label) = self.port_targets(p, at.clone(), prop, label, t, None);
+                let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
+                let (live, _) =
+                    self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
+                let Some(&live) = live.first() else {
+                    return (self.or_missing(None), label);
+                };
+                (entries, live, label)
             }
-            _ => self.port_targets(p, at.clone(), prop, label, t, None),
-        };
-        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
-        let (live, _) = self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
-        let Some(&live) = live.first() else {
-            return (self.or_missing(None), label);
         };
         let n = entries.len() / usize::from(width.max(1));
         let mut inputs = Vec::with_capacity(1 + entries.len());
@@ -458,26 +459,79 @@ impl<'c> Stamp<'c> {
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
-            tuple,
+            bracket,
             kinds: 0,
         });
         (self.op(t, spec, inputs), label)
     }
 
+    /// Every coordinate a point or a vector can have and the count of those
+    /// it has, as the build reads them (`Expander::coords_of`).
+    #[allow(clippy::too_many_arguments)]
+    fn coords_of(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        of: crate::components::ComponentType,
+        sel: PropSel,
+        live_at: usize,
+        mut label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Option<GraphNode>, Label) {
+        let mut nodes = Vec::with_capacity(1 + sel.parts().len());
+        for pi in sel
+            .parts()
+            .iter()
+            .map(|&pi| usize::from(pi))
+            .chain([live_at])
+        {
+            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+            let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
+            nodes.push(one.first().copied().flatten());
+            label = l;
+        }
+        let live = nodes.pop().flatten();
+        (nodes, live, label)
+    }
+
+    /// The coordinates of a point or a vector whose count follows a value,
+    /// where `prop` of `at` is them, as the build finds them
+    /// (`Expander::live_coords`).
+    pub(super) fn live_coords(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        prop: RefProp,
+        label: Label,
+        t: TemplateId,
+    ) -> Option<(Vec<Option<GraphNode>>, Option<GraphNode>, Label)> {
+        let c = self.component_named(at)?;
+        let ty = self.component_type(c);
+        let sel = prop
+            .sel_on(ty)
+            .filter(|s| matches!(s, PropSel::Parts { .. }))?;
+        let live_at = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))?;
+        Some(self.coords_of(p, at, ty, sel, live_at, label, t))
+    }
+
     /// The type of the component `at` names, as a build finds it: an
     /// iteration's, its one component's; one an index chooses, any of them.
     fn type_named(&self, at: &super::walk::At) -> Option<crate::components::ComponentType> {
+        self.component_named(at).map(|c| self.component_type(c))
+    }
+
+    /// The component [`type_named`](Self::type_named) reads the type of.
+    fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
         use super::walk::At;
-        let c = match at {
-            At::Comp(c) => *c,
+        match at {
+            At::Comp(c) => Some(*c),
             At::Iter(s) => match self.root_children(*s)[..] {
-                [one] => one,
-                _ => return None,
+                [one] => Some(one),
+                _ => None,
             },
-            At::Chosen { items, .. } => return items.iter().find_map(|x| self.type_named(x)),
-            At::Missing => return None,
-        };
-        Some(self.component_type(c))
+            At::Chosen { items, .. } => items.iter().find_map(|x| self.component_named(x)),
+            At::Missing => None,
+        }
     }
 
     /// The value prop of element `e` that stands for its expression prop

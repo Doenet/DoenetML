@@ -101,7 +101,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "the cells core has no <componentSize> (CORE-REQUESTS row 212), drops a copied module's names from its ids (row 213), and reads a copy of a doenet: module without its moduleAttributes (row 214)",
+            'the cells core refuses the correctCobwebbing answer: its <considerAsResponses> holds `$cobwebApplet.cobwebPolyline.vertices`, a list of points ("unsupported: a <considerAsResponses> naming other than an input or a point, number, boolean or math"), so it draws no button; rows 212-214 are fixed',
             "cobweb graded applet",
             () => {
                 const externalDoenetMLs = {
@@ -654,7 +654,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "the cells core has no <componentSize> (CORE-REQUESTS row 212) and reads a copy of a doenet: module without its moduleAttributes (row 214)",
+            "the Next button stays disabled; rows 212 and 214 are fixed, and what is left on the page is the copy's initialValueDx and numIterationsRequired, which the tutorial module doesn't declare (an error, module.undeclared)",
             "cobweb intro tutorial",
             () => {
                 const externalDoenetMLs = {

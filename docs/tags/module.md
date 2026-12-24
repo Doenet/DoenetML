@@ -82,13 +82,6 @@ expect:
     shows: "[true] [true]"
     diagnostics:
         - { level: warning, marks: <boolean name="disabled">true</boolean> }
-expectedFailures:
-    cells:
-        ref: "#4226"
-        reason: "no warning, and the copy sets the declared component"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
 ```
 
 ```yaml case
@@ -98,13 +91,6 @@ expect:
     shows: "[d] [d]"
     diagnostics:
         - { level: warning, marks: <text name="isResponse">d</text> }
-expectedFailures:
-    cells:
-        ref: "#4226"
-        reason: "no warning, and the copy sets the declared component"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<text name=\"isResponse\">d</text>"'
 ```
 
 ```yaml case
@@ -118,11 +104,6 @@ expectedFailures:
     js:
         ref: "#4256"
         reason: "no warning when nothing writes the name"
-        fails:
-            - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
-    cells:
-        ref: "#4226"
-        reason: "no warning"
         fails:
             - 'after the load: no warning at "<boolean name=\"disabled\">true</boolean>"'
 ```

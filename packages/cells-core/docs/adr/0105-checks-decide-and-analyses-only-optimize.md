@@ -120,6 +120,15 @@ index, and nothing else. It lives with the reads of the written form
 This is the same kind of rule as ADR 0076 §6's on a tuple: a position
 named by a written literal, judged at load.
 
+**Amended (2026-12-24, NAMES-1.3, #4584).** A `<math>` that is an extend
+or a copy of another and writes no value of its own (no children, no
+`format`) is read as its referent's written form: `$n[1]` of `<math
+name="n" extend="$m"/>` is an error where `$m[1]` is. NAMES-1.3 makes an
+index the DoenetML proves can never name anything an error, and `$n[1]`
+of a scalar showed the scalar. This follows what is written, the
+reference and the referent's own text, and asks nothing of any analysis,
+so §2 holds. A reference in the element's text still isn't followed.
+
 ### 4. How the code holds the rule
 
 - **Modules.** Checks are `components/types*.rs` (declarations, `fit`),
@@ -226,5 +235,5 @@ Each is a departure today, and a migration step.
   That is a test worth having once the departures above are gone: load
   the suite with every analysis answering "don't know".
 - Some documents that could be refused load instead, and show the
-  missing value: `$mt[4]` of a `<math extend="$m0"/>` whose `$m0` has
-  three entries.
+  missing value: `$mt[4]` of a `<math>$m0</math>` whose `$m0` has three
+  entries.

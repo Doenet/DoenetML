@@ -1,7 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
-use crate::sym::{Engine, Handle};
+use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
 pub mod card_sort;
@@ -66,6 +66,15 @@ pub enum ValueType {
 #[derive(Debug, Clone, Default)]
 pub struct SymState {
     memo: Vec<f64>,
+    /// The exact number a cell's value is, where a coordinate was written
+    /// as one (`1/2`) or a reader typed one into a math lowered to numbers,
+    /// and exact arithmetic carried it (ADR 0141): a math handle, beside
+    /// the number. Empty unless the document has one.
+    pub(crate) exact: crate::fx::FxMap<CellIdx, u32>,
+    /// The value cells of the `<number>`s of a document that writes an
+    /// exact number: each a number alone, which has no exact one, and so
+    /// what reads it (ADR 0141).
+    pub(crate) decimal: crate::fx::HashSet<CellIdx>,
     /// How many symbolic steps called the engine (an input had changed).
     #[cfg(feature = "testing")]
     pub runs: u64,
@@ -248,6 +257,23 @@ impl Holds {
         }
         held
     }
+}
+
+/// Whether `a` and `b` are one number within roundoff.
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-9 * a.abs().max(b.abs()).max(1.0)
+}
+
+/// The exact number of cell `c` (ADR 0141), while its value is that number.
+fn exact_at(
+    exact: &crate::fx::FxMap<CellIdx, u32>,
+    engine: &mut Engine,
+    cells: &[f64],
+    c: CellIdx,
+) -> Option<Handle> {
+    let h = Handle::new(*exact.get(&c)?);
+    let v = cells.get(c.index()).copied()?;
+    close(engine.evaluate(h, None), v).then_some(h)
 }
 
 #[inline(always)]
@@ -448,6 +474,17 @@ impl Program {
         let out = out_cell.index();
         let n_out = kind.n_out();
         let inputs = self.operands_at(start, n);
+        // What makes math of a number makes it of its exact number (ADR
+        // 0141): read, while this runs, as a symbolic number is (ADR 0139).
+        let mut stood: Vec<(CellIdx, f64)> = Vec::new();
+        if !sym.state.exact.is_empty() && kind.makes_math_of_numbers() {
+            for &c in inputs {
+                if let Some(h) = exact_at(&sym.state.exact, sym.engine, cells, c) {
+                    stood.push((c, cells[c.index()]));
+                    cells[c.index()] = symbolic(h.get());
+                }
+            }
+        }
         let state = &mut *sym.state;
         let (last, outs) = state.memo[memo.index()..memo.index() + n + n_out].split_at_mut(n);
         // One with no inputs (a derivative of a constant expression, taken
@@ -494,6 +531,9 @@ impl Program {
                     *o = scalar::unsymbolic(*o);
                 }
             }
+        }
+        for &(c, v) in stood.iter().rev() {
+            cells[c.index()] = v;
         }
         match changed {
             Some(changed) => {
@@ -567,6 +607,9 @@ impl Program {
     ) {
         for ins in &self.instrs {
             self.step(ins, sym, cells, Some(changed));
+            if !sym.state.exact.is_empty() {
+                self.carry_exact(ins, sym, cells, Some(changed));
+            }
         }
     }
 
@@ -575,6 +618,76 @@ impl Program {
     pub fn run_all(&self, sym: &mut SymRun, cells: &mut [f64]) {
         for ins in &self.instrs {
             self.step(ins, sym, cells, None);
+            if !sym.state.exact.is_empty() {
+                self.carry_exact(ins, sym, cells, None);
+            }
+        }
+    }
+
+    /// The exact number of what `ins`, just run, wrote (ADR 0141): scalar
+    /// arithmetic over cells one of which has one computes its output's in
+    /// the engine, and any other instruction's output has none. An output
+    /// whose exact number changed counts as changed (`5/2` to `2.5`): what
+    /// shows it is shown again. Nothing runs while no cell has one.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn carry_exact(
+        &self,
+        ins: &Instr,
+        sym: &mut SymRun,
+        cells: &[f64],
+        changed: Option<&mut Vec<CellIdx>>,
+    ) {
+        let SymRun { state, engine, .. } = sym;
+        let exact = &mut state.exact;
+        let ops: Option<(char, CellIdx, Option<CellIdx>)> = match ins.op {
+            Op::Add(a, b) => Some(('+', a, Some(b))),
+            Op::Sub(a, b) | Op::SubCoord(a, b) => Some(('-', a, Some(b))),
+            Op::Mul(a, b) => Some(('*', a, Some(b))),
+            Op::Div(a, b) | Op::Slope(a, b) => Some(('/', a, Some(b))),
+            Op::RSub(a, b) => Some(('-', b, Some(a))),
+            Op::RDiv(a, b) => Some(('/', b, Some(a))),
+            Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
+            Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
+            _ => None,
+        };
+        let out = ins.out;
+        let ops = ops.filter(|_| !state.decimal.contains(&out));
+        let now = ops.and_then(|(op, a, b)| {
+            let (x, y) = (
+                exact_at(exact, engine, cells, a),
+                b.and_then(|b| exact_at(exact, engine, cells, b)),
+            );
+            if x.is_none() && y.is_none() {
+                return None;
+            }
+            let number = |c: CellIdx| cells.get(c.index()).copied().unwrap_or(f64::NAN);
+            let h = match (op, b) {
+                ('=', _) => x,
+                ('n', _) => engine.exact_arith('n', (x, number(a)), (None, f64::NAN)),
+                (op, Some(b)) => engine.exact_arith(op, (x, number(a)), (y, number(b))),
+                _ => None,
+            }?;
+            close(engine.evaluate(h, None), number(out)).then_some(h.get())
+        });
+        for k in 1..ins.op.n_out() {
+            exact.remove(&out.offset(k));
+        }
+        let old = match now {
+            Some(h) => exact.insert(out, h),
+            None => exact.remove(&out),
+        };
+        // A new handle for the same math is no change.
+        let same = match (old, now) {
+            (Some(a), Some(b)) => a == b || engine.equals_syntax(Handle::new(a), Handle::new(b)),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same
+            && let Some(changed) = changed
+            && changed.last() != Some(&out)
+        {
+            changed.push(out);
         }
     }
 
@@ -819,7 +932,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0)).map_or(MISSING, |h| {
                 let x = engine.evaluate(h, None);
                 if x.is_nan() && !is_missing(x) && !engine.is_blank(h) {
-                    scalar::symbolic(h.get())
+                    // Simplified, as the current core simplifies each
+                    // coordinate (`Point.js`).
+                    scalar::symbolic(engine.simplify(h).get())
                 } else {
                     x
                 }
@@ -1151,8 +1266,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
         }
-        SymKind::MatrixSize { cols, .. } => {
-            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+        SymKind::MatrixSize { cols, remembers } => {
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| match remembers {
+                // A matrix input's own value.
+                true => engine.matrix_size(h),
+                false => engine.columned_size(h),
+            });
             out[0] = f64::from(if cols { c } else { r });
         }
         // The blank (a NaN math cell) has blank parts.
@@ -1215,7 +1334,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::MatrixSizeList => {
-            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.columned_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
         SymKind::EmptyIfMissing { text: false } => {
@@ -1224,11 +1343,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => engine.empty_list().to_value(),
             };
         }
-        SymKind::ListAsTuple => {
-            out[0] = match handle(v(0)) {
-                Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
-                None => v(0),
-            };
+        SymKind::ListAmong { bracket } => {
+            out[0] = engine.list_among(handle(v(0)), bracket);
         }
         SymKind::SetToList => {
             out[0] = match handle(v(0)) {
@@ -1404,6 +1520,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[..3].copy_from_slice(&coeffs.unwrap_or([f64::NAN; 3]));
         }
+        SymKind::FitPoints => {
+            let coords = handle(v(0)).map_or_else(Vec::new, |h| engine.point_list(h));
+            let [m, k] = vector::best_fit_line(&coords);
+            out[..3].copy_from_slice(&if m.is_nan() {
+                [MISSING; 3]
+            } else {
+                [m, -1.0, k]
+            });
+        }
         SymKind::Pack { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
@@ -1420,7 +1545,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
-        | SymKind::ListJoin { kinds, .. } => {
+        | SymKind::ListJoin { kinds, .. }
+        | SymKind::Bracketed { kinds, .. } => {
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
@@ -1456,6 +1582,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     engine.joined_list(&hs, lists & !blanks)
                 }
                 SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
+                SymKind::Bracketed {
+                    lists, brackets, ..
+                } => engine.bracketed(&hs, lists, brackets.shape()),
                 // A point that is one math, no point, is that math (#4070).
                 _ if inputs.len() > 1 && is_whole(v(0), v(1)) => hs[0],
                 _ => engine.tuple(&hs),
@@ -1465,7 +1594,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::LiveList {
             n,
             width,
-            tuple,
+            bracket,
             kinds,
         } => {
             let live = cells[inputs[0].index()];
@@ -1491,11 +1620,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 }
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
-            out[0] = match entries.len() {
-                0 => MISSING,
-                1 => entries.pop().map_or(MISSING, Handle::to_value),
-                _ if tuple => engine.tuple(&entries).to_value(),
-                _ => engine.list(&entries).to_value(),
+            out[0] = match entries[..] {
+                [] if bracket != Bracketed::Entry => MISSING,
+                [one] if bracket != Bracketed::Entry => one.to_value(),
+                _ => {
+                    let list = engine.list(&entries);
+                    engine.list_among(Some(list), bracket)
+                }
             };
         }
         SymKind::ListOfMath | SymKind::ListOfProducts { .. } => {
@@ -2007,7 +2138,7 @@ fn run_text(
                 MISSING
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let shown = format!("\\({}\\)", latex.trim());
+                let shown = text_ops::delimited_latex(latex);
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,
@@ -2192,7 +2323,14 @@ fn run_text(
             let written = (inputs.len() > 8 && !is_missing(v(1)))
                 .then(|| handle(v(8)))
                 .flatten();
-            let shown = match handle(v(0)).or(written).filter(|_| !number) {
+            // A number that is a math, a coordinate `a` or `1/2` (ADR 0139,
+            // ADR 0141).
+            let symbolic = || symbolic_handle(v(1)).map(Handle::new);
+            let shown = match handle(v(0))
+                .or(written)
+                .or_else(symbolic)
+                .filter(|_| !number)
+            {
                 Some(h) if latex => engine.display_latex(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {

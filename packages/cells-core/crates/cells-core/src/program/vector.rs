@@ -1510,7 +1510,9 @@ impl Reduction {
                 let Some((&target, xs)) = inp.split_first() else {
                     return f64::NAN;
                 };
-                if xs.is_empty() {
+                // A target with no value takes no part in the ordering, so
+                // it has no place (LISTS-2.12).
+                if xs.is_empty() || target.is_nan() {
                     return 0.0;
                 }
                 let before = |x: f64| x < target || (right && x == target);
@@ -3819,7 +3821,7 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
 /// x2, y2, ...`) whose coordinates are finite, as `[m, k]`: the current
 /// core's normal equations, which give slope 0 through the mean when the
 /// points share one x. NaN with no such point.
-fn best_fit_line(p: &[f64]) -> [f64; 2] {
+pub(super) fn best_fit_line(p: &[f64]) -> [f64; 2] {
     let points = || {
         p.as_chunks::<2>()
             .0

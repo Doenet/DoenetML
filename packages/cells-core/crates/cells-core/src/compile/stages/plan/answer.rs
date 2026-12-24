@@ -951,14 +951,7 @@ impl<'a> Planning<'a> {
         let num_responses = self.count_collected(t, e, num_responses, wiring);
         let scope = self.rd.own_row(t, e).name_scope;
         let max = match d.attr(el, "maxNumAttempts") {
-            Some(a) => Some(self.rd.plan_value(
-                &mut self.ar,
-                t,
-                scope,
-                "maxNumAttempts",
-                d.attr_children(a),
-                None,
-            )?),
+            Some(a) => self.rd.plan_number_attr(&mut self.ar, t, scope, el, a)?,
             None => None,
         };
         // Where the document may write it, a literal, or no limit when not
@@ -972,7 +965,7 @@ impl<'a> Planning<'a> {
             ))
         } else {
             match max {
-                Some(Source::Leaf(Leaf::Given(v))) if self.host.max_num_attempts.is_some() => {
+                Some(Source::Leaf(Leaf::Given(v, _))) if self.host.max_num_attempts.is_some() => {
                     let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
                     Some(Source::own(wiring.hidden_wire(Wire::given(id, v))))
                 }
@@ -2142,13 +2135,11 @@ impl<'a> Planning<'a> {
     fn plan_weight(&mut self, t: TemplateId, e: ElemId, el: NodeId) -> Result<Source> {
         let d = self.rd.dast;
         let scope = self.rd.own_row(t, e).name_scope;
-        Ok(match d.attr(el, "weight") {
-            Some(a) => {
-                self.rd
-                    .plan_value(&mut self.ar, t, scope, "weight", d.attr_children(a), None)?
-            }
-            None => Source::constant(1.0),
-        })
+        let written = match d.attr(el, "weight") {
+            Some(a) => self.rd.plan_number_attr(&mut self.ar, t, scope, el, a)?,
+            None => None,
+        };
+        Ok(written.unwrap_or(Source::constant(1.0)))
     }
 
     /// `<answer><choiceInput>...</choiceInput></answer>`: the response is

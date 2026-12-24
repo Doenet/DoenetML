@@ -96,6 +96,10 @@ component! {
         variables: Entries,
         variable: Entries,
         symbolic: Bool(true),
+        // Read back; a piecewise function is evaluated numerically and
+        // shows its pieces as written, so they change no value of it.
+        simplify: Text,
+        expand: Bool(false),
     }
     planner: Plan(plan),
 }

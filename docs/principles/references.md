@@ -319,12 +319,6 @@ principle: DIAGNOSTICS-2.7
 doenetML: |
     <p name="p">[<math extend="$nothing">+1</math>][<text extend="$nothing">hi</text>][<mathInput extend="$nothing"/>][<number extend="$nothing"/>][<boolean extend="$nothing"/>][<point extend="$nothing"/>][<group extend="$nothing">hi</group>][<math copy="$nothing"/>]</p>
 expect: { diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }, { level: error, marks: $nothing }] }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the copy has a second error, at the tag"
-        fails:
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$nothing\"/>"'
 ```
 
 ```yaml case
@@ -913,12 +907,10 @@ expect:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "an error at the <tally>"
+        ref: "#4797"
+        reason: "the error box follows the <tally>, as DIAGNOSTICS-1.2 says"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<tally><group><mathInput/>'
 ```
 
 ```yaml case
@@ -928,12 +920,6 @@ expect:
     shows: ⟦e0100⟧ c
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error is at the inner input now, but the outer <mathInput> is shown beside its box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2917,25 +2903,16 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after the load: q2 shows'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
             - 'after step 1 (typeMath): q shows'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
             - 'after step 2 (setBoolean): q shows'
             - 'after step 2 (setBoolean): q2 shows'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o3[1].r\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
@@ -4804,26 +4781,20 @@ expectedFailures:
             - "after the load: q shows"
             - 'after the load: no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
             - 'after the load: no error at "<math extend=\"$s\"/>" quoting ["$s","<math>"]'
-            - 'after the load: no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after the load: unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error doenet-e0095 at "$s[1]"'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - "after step 1 (setBoolean): q shows"
             - 'after step 1 (setBoolean): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
             - 'after step 1 (setBoolean): no error at "<math extend=\"$s\"/>" quoting ["$s","<math>"]'
-            - 'after step 1 (setBoolean): no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0095 at "$s[1]"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - "after step 2 (reload): q shows"
             - 'after step 2 (reload): no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
             - 'after step 2 (reload): no error at "<math extend=\"$s\"/>" quoting ["$s","<math>"]'
-            - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after step 2 (reload): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
-            - 'after step 2 (reload): unexpected error doenet-e0095 at "$s[1]"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
             - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'

@@ -220,17 +220,19 @@ impl<'a> Planning<'a> {
                     None => default(def.default, pi),
                 },
                 (None, PropFrom::AttributeOr { alias }) => {
-                    match site_attr(d, &sites, def.attr_name()) {
+                    let given = match site_attr(d, &sites, def.attr_name()) {
                         Some((si, a)) => {
                             let site = &sites[si];
-                            let v = self.rd.plan_value(
-                                &mut self.ar,
-                                site.t,
-                                site.scope,
-                                def.attr_name(),
-                                d.attr_children(a),
-                                None,
-                            )?;
+                            let node = self.rd.own_row(site.t, site.e).node;
+                            self.rd
+                                .plan_number_attr(&mut self.ar, site.t, site.scope, node, a)?
+                                .map(|v| (si, v))
+                        }
+                        None => None,
+                    };
+                    match given {
+                        Some((si, v)) => {
+                            let site = &sites[si];
                             // A number, as the prop it stands in for is.
                             let v = self.number_of_math_ref(site.t, v);
                             self.read_at_site(site, v)
@@ -251,6 +253,15 @@ impl<'a> Planning<'a> {
                 (None, PropFrom::Children) => match &children.value {
                     // A mathInput's `prefill` stands in for blank children.
                     ChildValue::Blank => match def.attr.and_then(|a| site_attr(d, &sites, a)) {
+                        // Several values where one is read: an error at
+                        // it, and it is as if not written (LISTS-1.7).
+                        Some((si, a))
+                            if let node = self.rd.own_row(sites[si].t, sites[si].e).node
+                                && let Some(error) = self.rd.attr_commas(node, a) =>
+                        {
+                            self.ar.error_at(node, &error);
+                            default(def.default, pi)
+                        }
                         Some((si, a)) => {
                             let site = &sites[si];
                             let v = match self.rd.try_value(
@@ -402,7 +413,7 @@ impl<'a> Planning<'a> {
                 // (#2987).
                 if matches!(
                     source,
-                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                    Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_) | Leaf::GivenMath(_))
                 ) {
                     self.planned
                         .given
@@ -903,7 +914,7 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
     matches!(
         source,
         Source::Leaf(
-            Leaf::Given(_)
+            Leaf::Given(_, _)
                 | Leaf::GivenText(_)
                 | Leaf::GivenMath(_)
                 | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))

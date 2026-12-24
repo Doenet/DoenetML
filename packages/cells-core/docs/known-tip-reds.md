@@ -25,7 +25,6 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is hidden; before, it was drawn at blank coordinates | ec18ecf8e (#4166), bisected on wasm; its parent draws P. In the core, not the bridge | stream 12 (suggested to the orchestrator) | routed | 2026-12-24 17:09, f990f6e0f |
 | Perf gate counts: one more 32-byte allocation for each element a load makes (breadth-10000 `load_allocs` 502785 → 512785), in 32 or more counts | 0ca15e0c7, bisected natively: `components` collects a `Vec` where the count was enough. Not re-recorded. Apart from it, 8c95e090c adds a fixed 24 bytes to a load, to be re-recorded once the fix lands | 0ca15e0c7's session (session_019Xq7C1C6Rg6j6Tbxq3msYs) | routed | 2026-12-24 18:10, f990f6e0f |
 | The error box of `doenet-e0101` says "`{$reference}` names nothing: nothing named `{$field}`…" literally: the core sends the code without its args. Parity document `principles/answers.md:465` (recorded as `dom:p` in ee5def8f1, whose note says so) | visible since cd8772f7f, which says a box by its code and args | orchestrator to assign (stream 2 or 10) | routed | 2026-12-24 16:43, f0130d572 |
 
@@ -33,7 +32,7 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 Cargo 2120/0, fmt and clippy clean, docs examples 5014/5014, cells cases with no unmarked failure and 2 drifts, all on f990f6e0f; doenetml-core 271/271, JS cases 5473/5473 and the parity lock on f0130d572 (1 new difference, the `doenet-e0101` row, recorded since in ee5def8f1). PreTeXt 1837/1838: `concepts/references.mdx#30d80f2a14` is the same now, its records removed in a28c0135d. Perf: the counts row above; no time limit was passed in both of two runs.
 
-Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked). Cleared 1 stale marker line (values.md).
+Confirmed fixed since pass 21: interaction "an entry equal to the value…"; subsetOfRealsInput PreTeXt ×2 (68c3097db); feedback ×2 (4991520c6); the `doenet-e0095` cases and "$s makes 2 picks" (0ca15e0c7); the #3893 cases in references, inheritance and repeats; `( NaN, 9 )`, now a loud refusal (148d1f24b); docs `polygon.mdx#819587e7bd` (its record is gone); names `$vl[2].value[1]` (no `doenet-w0104`; the case still fails as its marker says). actions "a target that is a group of several…": the marker now names the coded box, no drift. Hidden rows cleared: conditionalContent "what is entered in an extend's case…" and lists "what is typed in an entry of a reference to a group…" pass; the two `cells-arity-mismatch` rows of 5477df1d0 no longer show that error (both cases still fail as marked).
 
 A debug wasm (pkg-test) stops on `seal/types.rs:320`, a `debug_assert`, in about 11 cases that load on the release wasm. Run the cases on `pkg`.
 
@@ -95,6 +94,7 @@ integrator clears them.
 | Case | Since | Owner | Status |
 | --- | --- | --- | --- |
 | `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`, `.fixed`, `.styleNumber`…) | fc9420adf | stream 11 | routed; still so on f990f6e0f |
+| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is hidden; before, it was drawn at blank coordinates | ec18ecf8e (#4166), bisected on wasm; its parent draws P. In the core, not the bridge | stream 12 (suggested to the orchestrator) | routed; the marker was re-recorded to say so in 6271e358f |
 | `tags/polygon.md` "an index from an input reaches a vertex…" and `tags/lineSegment.md` "an index from an input reaches an endpoint…": an index that names nothing shows `( ＿, ＿ )`, not ＿ | 004446ecd (#4313), bisected on wasm. It fixed the steps in range, which gave the first coordinate only; its parent gave ＿ out of range | stream 12 (suggested to the orchestrator) | routed; still so on f990f6e0f |
 
 ## Cleared in pass 13 (28cae2274)

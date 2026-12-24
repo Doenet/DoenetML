@@ -631,8 +631,8 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
 
 /// LISTS-2.5: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
 /// load, a number and a math one (LISTS-2.5): a mix is `doenet-e0076`. Bare
-/// text beside components is read as their type; with `type` written, the
-/// pieces have that type and count.
+/// text beside components is read as their type; a value type written
+/// converts the other values, but no object (LISTS-2.8).
 #[test]
 fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     for (src, kinds) in [
@@ -653,8 +653,8 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
             "<point>, <number>",
         ),
         (
-            r#"<sort type="number">3 <text>b</text></sort>"#,
-            "<number>, <text>",
+            r#"<sort type="number">3 $P</sort><point name="P">(1,2)</point>"#,
+            "<number>, <point>",
         ),
     ] {
         let (code, message) = load_error(src);
@@ -666,9 +666,11 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
            <p name="nm"><sort><number>4</number> $m 1</sort></p>
            <p name="texts"><sort><text>b</text> a 1</sort></p>
            <p name="maths"><sort>$n x 1</sort></p>
-           <p name="bools"><sort>$b false</sort></p>"#,
+           <p name="bools"><sort>$b false</sort></p>
+           <p name="typed"><sort type="text">$n <text>b</text> $b 10</sort></p>"#,
     )
     .unwrap();
+    assert_eq!(text(&doc, "typed"), "10, 2, b, true");
     assert_eq!(text(&doc, "nm"), "1, π, 4");
     assert_eq!(text(&doc, "texts"), "1, a, b");
     assert_eq!(text(&doc, "maths"), "1, 2, x");
@@ -819,11 +821,12 @@ fn d47_a_boolean_is_no_operand_of_an_operator_over_numbers() {
 /// written tuple's entries, into a math written with none. One the
 /// DoenetML does not prove (a math input's, a computed index) is the
 /// missing value until it names one.
-/// ADR 0105 §3: `cells-no-entry` reads what the element itself is written
-/// with. One that takes its value from elsewhere is not written with its
-/// entries: an index into it loads, whatever the core could work out.
+/// ADR 0105 §3: `cells-no-entry` reads what is written: the element's own
+/// text, or, for an extend that writes no value of its own, its
+/// referent's (NAMES-1.3). An index into one with a reference in its text
+/// loads, whatever the core could work out.
 #[test]
-fn d75_an_element_not_written_with_its_entries_is_never_refused() {
+fn d75_only_an_element_written_with_its_entries_or_an_extend_of_one_is_refused() {
     let doc = load(
         r#"<math name="m0">(1,2,3)</math><math name="mt" extend="$m0"/>
            <math name="mr">$m0</math><math name="empty"></math>
@@ -837,7 +840,10 @@ fn d75_an_element_not_written_with_its_entries_is_never_refused() {
         .filter(|d| d.code == "cells-no-entry")
         .map(|d| d.message.as_str())
         .collect();
-    assert!(never.is_empty(), "{never:?}");
+    assert_eq!(
+        never,
+        ["'$mt[4]' can never give anything: $mt has 3 entries"]
+    );
     assert_eq!(text(&doc, "a"), "2");
     assert_eq!(text(&doc, "c"), "2");
 }
@@ -1584,4 +1590,133 @@ fn references_1_9_a_linked_rebuild_is_the_repeats_iterations() {
     type_into(&mut doc, "mi", "30");
     assert_eq!(text(&doc, "p"), "x, x, 30");
     assert_eq!(text(&doc, "q"), "x, x, 30");
+}
+
+/// The codes of `src`'s errors, and what `p` shows.
+fn errors_and_shown(src: &str) -> (Vec<&'static str>, String) {
+    let doc = load(src).unwrap();
+    let codes = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    (codes, text(&doc, "p"))
+}
+
+/// DIAGNOSTICS-2.7: a literal index past an end the DoenetML fixes, or into
+/// an entry that is one value, is one error at each reference, wherever it
+/// is read; one a value may reach is not.
+#[test]
+fn a_literal_index_that_names_nothing_is_an_error_wherever_it_is_read() {
+    let list = r#"<list name="l" type="number">1 2</list><number name="i">6</number>"#;
+    for (read, codes, shown) in [
+        (
+            "<boolean>$l[6] = 1</boolean>",
+            vec!["cells-bad-index"],
+            "false",
+        ),
+        ("<math>$l[6]+1</math>", vec!["cells-bad-index"], "＿ + 1"),
+        ("$l[2][1]", vec!["cells-no-entry"], "＿"),
+        ("<boolean>$l[$i] = 1</boolean>", vec![], "false"),
+        ("<boolean>$l[2] = 2</boolean>", vec![], "true"),
+    ] {
+        let got = errors_and_shown(&format!(r#"{list}<p name="p">{read}</p>"#));
+        assert_eq!(got, (codes, shown.to_string()), "{read}");
+    }
+    let iterates = r#"<setup><function name="f">2x</function><functionIterates name="fi" function="$f" initialValue="1" numIterates="3"/></setup><p name="p">$fi[3] $fi[4]</p>"#;
+    assert_eq!(
+        errors_and_shown(iterates),
+        (vec!["cells-no-entry"], "8 ＿".to_string())
+    );
+    // One number per entry of the math's list, so three are there.
+    let sampler = r#"<setup><list name="g"><math>(2,3,4)</math></list><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="$g[1].list" numDraws="9"/></setup><p name="p">$s[3]</p>"#;
+    assert_eq!(errors_and_shown(sampler), (vec![], "4".to_string()));
+}
+
+/// DIAGNOSTICS-2.8: a number attribute that holds none, and a one-value
+/// math attribute with a comma, are as if not written.
+#[test]
+fn an_attribute_value_that_cant_be_read_is_as_if_not_written() {
+    for (src, code, shown) in [
+        (
+            r#"<answer name="a" weight="x">y</answer><p name="p">$a.weight</p>"#,
+            "cells-bad-number",
+            "1",
+        ),
+        (
+            r#"<answer name="a" maxNumAttempts="x">y</answer><p name="p">$a.maxNumAttempts</p>"#,
+            "cells-bad-number",
+            "∞",
+        ),
+        (
+            r#"<point name="a" coords="3, 4"/><p name="p">$a</p>"#,
+            "doenet-e0098",
+            "(0, 0)",
+        ),
+        (
+            r#"<mathInput name="a" prefill="1, 2"/><p name="p">$a</p>"#,
+            "doenet-e0098",
+            "＿",
+        ),
+    ] {
+        assert_eq!(
+            errors_and_shown(src),
+            (vec![code], shown.to_string()),
+            "{src}"
+        );
+    }
+}
+
+/// DIAGNOSTICS-2.7: a copy of what names nothing has the reference's error
+/// alone, and a list of it no entries.
+#[test]
+fn what_is_made_from_nothing_has_one_error() {
+    for (src, shown) in [
+        (r#"<p name="p"><math copy="$nothing"/></p>"#, "＿"),
+        (
+            r#"<list name="l" extend="$nothing"/><p name="p">$l.numItems</p>"#,
+            "0",
+        ),
+    ] {
+        assert_eq!(
+            errors_and_shown(src),
+            (vec!["doenet-w0104"], shown.to_string()),
+            "{src}"
+        );
+    }
+}
+
+/// REFERENCES-1.11: an input in a group a tag reads the values of is an
+/// error at the input, and the rest is read.
+#[test]
+fn an_input_in_a_group_read_as_values_is_an_error_at_it() {
+    for tag in ["tally", "count"] {
+        let src = format!(
+            r#"<{tag} name="t"><group><mathInput/> <math>4</math></group></{tag}><p name="p">$t</p>"#
+        );
+        assert_eq!(
+            errors_and_shown(&src),
+            (vec!["doenet-e0100"], "1".to_string())
+        );
+    }
+}
+
+/// NAMES-1.7: a loop through an index is marked at the reference and at
+/// the index.
+#[test]
+fn a_cycle_through_an_index_is_marked_at_the_references() {
+    for (src, n) in [
+        (
+            r#"<list name="l" type="number">1 2 3</list><p name="p"><number name="i">$l[$i]</number></p>"#,
+            2,
+        ),
+        (
+            r#"<p name="p"><sequence name="a" from="1" to="5" exclude="$a[1]"/></p>"#,
+            1,
+        ),
+    ] {
+        let (codes, _) = errors_and_shown(src);
+        assert_eq!(codes, vec!["doenet-e0005"; n], "{src}");
+    }
 }
