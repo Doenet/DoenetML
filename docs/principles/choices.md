@@ -1095,10 +1095,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#4348"
-        reason: "a sequence of a few hundred values or more stops the core"
+        reason: "a sequence of more than 1000 numbers is refused (cells-unsupported), so $f has no entries; past the end of $h is an error"
         fails:
             - "after the load: shows"
-            - "after the load: $f.numItems is [null], expected 9994"
+            - "after the load: $f.numItems is"
+            - "after the load: $f[1] is"
+            - 'after the load: unexpected error cells-unsupported at "<sequence name=\"f\" to=\"1000+0.3\" step=\"0.1\" hide/>"'
             - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
 ```
 
