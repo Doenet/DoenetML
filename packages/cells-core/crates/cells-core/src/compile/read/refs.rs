@@ -7887,9 +7887,7 @@ impl<'a> SourceReader<'a> {
         }
         let mut most: Option<(i64, TemplateId, ElemId, &str)> = None;
         for &b in &self.choice(cid).branches {
-            let Some(x) = self.iface_member(b, id) else {
-                return None;
-            };
+            let x = self.iface_member(b, id)?;
             let (t, e) = self.linked_member(ar, b, x);
             let (n, what) = match self.outlined(t).elems[e.index()].body {
                 Body::Repeat { .. } => (self.written_iterations(t, e)?, "iteration"),
