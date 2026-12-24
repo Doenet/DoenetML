@@ -253,4 +253,13 @@ spec! {
         expect { "l.numItems" = 2 }
         diagnostics ["cells-no-entry"]
     }
+
+    // A list of numbers or of texts takes no setting for reading maths:
+    // an error at each, and the list is made without it (LISTS-2.8).
+    case "only a list of maths takes the settings that read its text" {
+        doenet r#"<list name="n" type="number" splitSymbols="false">1 2</list>
+                  <list name="t" type="text" parseScientificNotation>2E3 ab</list>
+                  <list name="m" type="math" splitSymbols="false" functionSymbols="g" parseScientificNotation>2E3 ab</list>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+    }
 }
