@@ -97,6 +97,7 @@ considerAsResponses naming a text records it (ANSWERS-2.1): cells 27 · essentia
 an award of credit 0 that holds is awarded: cells 48 · essential 12 · constant 19 · instrs 16 · components 5
 of two awards that hold, only the one used is awarded: cells 47 · essential 12 · constant 19 · instrs 15 · components 5
 simplifyOnCompare simplifies both sides of a content comparison: cells 122 · essential 48 · constant 24 · instrs 48 · components 10
+simplifyOnCompare with an allowed error folds pi into numbers: cells 94 · essential 36 · constant 20 · instrs 36 · components 7
 caseInsensitiveMatch on an answer holding a text input: cells 69 · essential 22 · constant 20 · instrs 25 · components 9
 caseInsensitiveMatch on an answer holding a text input: cells 69 · essential 22 · constant 20 · instrs 25 · components 9
 a unit in an answer's or an award's content: cells 97 · essential 36 · constant 22 · instrs 37 · components 8
