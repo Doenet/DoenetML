@@ -805,7 +805,7 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 | recovers from a hung handshake (watchdog + retry) | covered | `P/boot.test.ts:127` "tries a hung handshake again with a fresh worker, and loads". This is viewer-level (fake workers via the `__doenetTestCoreInitHook` seam), not through the editor. |
 | recovers from a rejected handshake (retry) | decision | The prototype deliberately does **not** retry a rejected handshake: `dast/thunks.ts:192-194` calls `failLoad` at once, and `P/boot.test.ts:193` "fails at once, without retrying, a handshake that fails rather than hangs" asserts the opposite of this case. |
 | surfaces a visible error when every handshake attempt fails | covered | `P/boot.test.ts:99` (`loadError === CORE_START_FAILED_MESSAGE`, host told once) and `P/page-viewer.test.tsx:100` (loadError drawn in place of the document). |
-| does not abort a slow-but-alive evaluation | port | The generate phase is not time-boxed (`dast/thunks.ts:219-222`, after `withHandshakeBudget`), but no test delays `generate` past the budget. |
+| does not abort a slow-but-alive evaluation | covered | `P/boot.test.ts` "does not abort an evaluation that is slow but alive" (ported): a `generate` six times the handshake budget loads, nothing ended. |
 
 ## DoenetViewer.bootLadderSingleFlight.cy.tsx (1)
 
@@ -819,7 +819,7 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 |---|---|---|
 | keeps the document when a rebuild supersedes a stalled boot | covered | `P/boot.test.ts:160` "a load that overtakes a hung one ends its retries, and the hung one tells the host nothing" (no failure, no terminate, not in error state). |
 | keeps the document when a rebuild supersedes an evaluating boot | covered (partial) | `P/host.test.ts:716` "drops what a load another has overtaken reports": the first load's `returnDast` finishes after the second, and the second document stays with one `initializedCallback`. Not covered: the superseded evaluation *rejecting*. |
-| keeps the document when a rebuild supersedes a failing state load | port | The prototype has a `stateLoad` seam (`dast/thunks.ts:158-160`). A rejection there is not routed through `failLoad`, but no test rejects it after a rebuild. |
+| keeps the document when a rebuild supersedes a failing state load | covered | `P/boot.test.ts` (ported): the overtaken load's state-load rejection leaves the rebuilt document, no error state, nothing told the host. |
 
 ## DoenetViewer.captionSeparatorLocale.cy.tsx (4)
 
@@ -978,13 +978,13 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | primes one core worker, however often it re-renders | JS-only | There is no "priming": with `render={false}` the prototype runs the whole load (`page-viewer.tsx:129-148`; `E/docViewerAttributes.cy.js:26` gets the document structure while not rendering). One worker per store is reused (`S/state/redux-slices/core/thunks.ts:134-137`). |
 | renders with the worker it primed once `render` turns true | JS-only | `render` is not in the load's effect key (`page-viewer.tsx:141`), so flipping it cannot reload or replace the worker. (An optional cheap invariant test is possible.) |
-| renders a source edited while it was not rendering | port | Real behaviour: a source change while `render={false}` reloads, then shows on flip. Untested (`P/page-viewer.test.tsx:65` only checks that nothing is drawn). |
+| renders a source edited while it was not rendering | covered | `P/instances.test.tsx` "a document not rendering" (ported). |
 
 ## DoenetViewer.overlappingInitialization.cy.tsx (3)
 
 | case | verdict | evidence |
 |---|---|---|
-| boots on the worker it has when a host answers getState before the first boot is through | port | An answer remounts `PageViewer` (`DoenetML.tsx:472-476`) on the same store and worker (`core/thunks.ts:134-137`), and the older load goes stale. `P/splice-get-state.test.tsx:122` answers only after `initialize`, with a fake worker. There is no mid-boot overlap test. |
+| boots on the worker it has when a host answers getState before the first boot is through | covered | `P/splice-get-state.test.tsx` (ported): an answer during the first boot's initialize restarts on the same worker, and only the restored load is drawn. |
 | boots on the worker it has when the document is rebuilt before the first boot is through | covered | `P/host.test.ts:716` (two overlapping loads on one worker; the second's document wins). |
 | renders with the worker it primed when `render` turns true before the priming is through | JS-only | Same reason as noRenderCoreWorker: no priming stage, and `render` does not gate the load (`page-viewer.tsx:141,146`). |
 
