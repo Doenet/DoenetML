@@ -2858,7 +2858,9 @@ mod tests {
         // number, so an entry solves it for its number (#3601).
         // `follow_dims`: a point or a vector whose coordinates are one
         // reference to a point takes its dimension (#2989).
-        const PLAN_CTX_METHODS: usize = 194;
+        // `entry_written`: what the DoenetML writes for a list's entry, read to
+        // warn of a search's items written out of order (#4352, #4179).
+        const PLAN_CTX_METHODS: usize = 195;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
