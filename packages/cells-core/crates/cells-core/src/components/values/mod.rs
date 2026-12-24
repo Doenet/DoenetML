@@ -26,6 +26,7 @@ pub(crate) mod item_list;
 pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;
+pub(crate) mod sequence_parameters;
 // regions-geometry group
 pub(crate) mod chart;
 pub(crate) mod periodic_set;
