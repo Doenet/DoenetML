@@ -1375,6 +1375,7 @@ impl<'a> PlanCtx<'_, 'a> {
         code: &'static str,
         attr: Option<&str>,
         message: &str,
+        args: &[(&'static str, String)],
     ) {
         let attr = attr
             .filter(|a| self.written_attr_nodes(a).is_some())
@@ -1383,6 +1384,7 @@ impl<'a> PlanCtx<'_, 'a> {
             code,
             attr,
             message: message.into(),
+            args: args.to_vec(),
         });
     }
 

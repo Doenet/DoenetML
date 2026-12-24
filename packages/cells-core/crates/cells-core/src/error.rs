@@ -778,6 +778,10 @@ pub enum Error {
         attr: Option<String>,
         /// What is wrong, and what the parameters must be.
         message: String,
+        /// The values that fill the code's message, each as `message`
+        /// writes it (`not-set` for a parameter not written, as the
+        /// current core sends it).
+        args: Vec<(&'static str, String)>,
     },
     /// An attribute whose value the element cannot honor: an error at the
     /// attribute, and the element made as if it were not written
