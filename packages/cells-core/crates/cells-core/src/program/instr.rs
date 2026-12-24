@@ -434,6 +434,13 @@ pub enum SymKind {
         /// point's coordinate bound to a math input (#3441).
         symbolic: bool,
     },
+    /// Inputs (value, written, expression): a math the build lowers to
+    /// numbers, as math: its text as written (`3 + 1`, `2/4`), the first of
+    /// `written` and `expression` that is math, while that evaluates to its
+    /// value; else its value, as [`SymKind::NumberAsMath`] has it
+    /// (math.content, VALUES-1.1). A request writes its value as that one
+    /// that `writes` does, `symbolic` as there.
+    NumberAsWritten { symbolic: bool },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.
@@ -1589,7 +1596,8 @@ impl SymKind {
     /// it along one path (ADR 0026). A math's text reads its value only
     /// where it has no expression, and a number's reads its value alone,
     /// input 0 and 1 both; the display settings after say how to write
-    /// it: a text written to it reaches its source once (#3613).
+    /// it: a text written to it reaches its source once (#3613). So a
+    /// lowered math's text as written says how to show its value.
     pub fn reads_fallback(self) -> bool {
         matches!(
             self,
@@ -1598,6 +1606,7 @@ impl SymKind {
                 | SymKind::AsMatrix
                 | SymKind::MatrixLines { .. }
                 | SymKind::MathText { .. }
+                | SymKind::NumberAsWritten { .. }
         )
     }
 
@@ -1659,6 +1668,8 @@ impl SymKind {
             SymKind::LiveList { width: 1, .. } => !1,
             // A number read as math writes the number it evaluates to.
             SymKind::NumberAsMath { writes: true, .. } => 1,
+            // Its value, or its formula where the math is no number.
+            SymKind::NumberAsWritten { .. } => 0b11,
             // A `<matrix>` of its entries writes each (ADR 0060).
             SymKind::Instantiate {
                 post: Post::Matrix { .. },
@@ -1727,6 +1738,7 @@ impl SymKind {
             SymKind::Instantiate { .. }
                 | SymKind::InstantiateBlank { .. }
                 | SymKind::NumberAsMath { symbolic: true, .. }
+                | SymKind::NumberAsWritten { symbolic: true }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::ListJoin { .. }
@@ -1830,6 +1842,7 @@ impl SymKind {
                 | SymKind::LineEquation { .. }
                 | SymKind::SlopeIntercept
                 | SymKind::NumberAsMath { .. }
+                | SymKind::NumberAsWritten { .. }
                 | SymKind::MathNumber
                 | SymKind::AsWritten
                 | SymKind::MaskList
@@ -2014,7 +2027,7 @@ impl OpSpec {
                 | SymKind::MaskList,
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
-            OpSpec::Sym(SymKind::AsWritten) => 3,
+            OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
             OpSpec::Sym(SymKind::SlopeIntercept) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
@@ -2485,6 +2498,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::MathNumber),
             OpSpec::Sym(SymKind::AsWritten),
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
             OpSpec::Sym(SymKind::MathIs { numeric: false }),
             OpSpec::Sym(SymKind::MaskList),
             OpSpec::Sym(SymKind::Letters),
@@ -2770,6 +2784,7 @@ mod arity {
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
                     SymKind::AsWritten => 123,
+                    SymKind::NumberAsWritten { .. } => 148,
                     SymKind::BezierPoints { .. } => 125,
                     SymKind::BezierEnds { .. } => 131,
                     SymKind::Column { .. } => 126,
@@ -2796,7 +2811,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 176;
+    const N_TAGS: usize = 177;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

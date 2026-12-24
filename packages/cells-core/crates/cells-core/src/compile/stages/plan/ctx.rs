@@ -3212,6 +3212,35 @@ impl<'a> PlanCtx<'_, 'a> {
         self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
     }
 
+    /// The `<math>` reference `p` names, as math, where the build lowers it
+    /// to numbers (ADR 0005): as written (math.content), its value written
+    /// by a request, run back through its formula (INTERACTION-1.3). One
+    /// that is a number written takes a math that is no number too, as a
+    /// symbolic number (ADR 0139, amended). None for any other referent.
+    pub(crate) fn lowered_math(&mut self, p: RefId) -> Option<Source> {
+        if self.ref_written_tag(p) != Some("math") {
+            return None;
+        }
+        let symbolic = self.ref_content_one_number(p, Numbers::Literal);
+        if !symbolic && !self.ref_content_one_number(p, Numbers::Lowered) {
+            return None;
+        }
+        let whole = |p| Arg::Ref(p, crate::compile::ir::Sel::Whole);
+        let ty = self.ref_elem_type(p)?;
+        // `written` is private, no name an author's reference resolves.
+        let mut cell = |name: &str| {
+            let at = ty.prop_defs().iter().position(|d| d.name == name)?;
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+            Some(self.p.ar.push_ref(plan))
+        };
+        let (written, expr) = (cell("written")?, cell("expr")?);
+        Some(Source::op(
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic }),
+            vec![whole(p), whole(written), whole(expr)],
+        ))
+    }
+
     /// Whether the element's own content `nodes` is one number, as
     /// [`ref_content_one_number`](Self::ref_content_one_number) says of a
     /// `<math>`'s: a `<mathInput>2$n+1</mathInput>`'s formula.

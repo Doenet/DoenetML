@@ -619,7 +619,10 @@ impl RequestEngine<'_> {
             let writes_number = |s: crate::program::SymIdx| {
                 matches!(
                     self.program.syms.get(s.index()).map(|sym| sym.kind),
-                    Some(SymKind::NumberAsMath { writes: true, .. })
+                    Some(
+                        SymKind::NumberAsMath { writes: true, .. }
+                            | SymKind::NumberAsWritten { .. }
+                    )
                 )
             };
             match op {
@@ -1054,13 +1057,23 @@ impl RequestEngine<'_> {
                     if matches!(
                         self.program.syms[s.index()].kind,
                         SymKind::NumberAsMath { writes: true, .. }
+                            | SymKind::NumberAsWritten { .. }
                     ) =>
                 {
-                    let SymKind::NumberAsMath { symbolic, .. } = self.program.syms[s.index()].kind
+                    let (SymKind::NumberAsMath { symbolic, .. }
+                    | SymKind::NumberAsWritten { symbolic }) = self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
+                    // A lowered math's formula as written, whose template
+                    // solves for the value it reads.
+                    let formula = match self.program.syms[s.index()].kind {
+                        SymKind::NumberAsWritten { .. } => {
+                            Some(self.program.operands_at(start, 2)[1])
+                        }
+                        _ => None,
+                    };
                     let d = desired[0].expect("the first output is asked: checked above");
                     let v = if d.is_nan() {
                         f64::NAN
@@ -1088,6 +1101,15 @@ impl RequestEngine<'_> {
                         // symbolic number (ADR 0139, #3441).
                         produced
                             .write(input, crate::program::symbolic(Handle::from_value(d).get()));
+                        true
+                    } else if let Some(formula) = formula
+                        && !d.is_nan()
+                        && !self.sym.engine.is_blank(Handle::from_value(d))
+                    {
+                        // Math that is no number runs back through the
+                        // formula (`$a+1` set to `y` asks `a` for `y - 1`),
+                        // kept only where a math holds it (ADR 0139).
+                        produced.write(formula, d);
                         true
                     } else {
                         false

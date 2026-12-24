@@ -285,7 +285,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
         && let Some(id) = ctx.content_math(&nodes)
     {
-        let (value, expr) = formula(ctx, id, &nodes);
+        let (value, expr) = formula(ctx, &mut wiring, id, &nodes);
         planned(&mut wiring, min_width, value, expr, defaults);
         return Ok(wiring);
     }
@@ -444,23 +444,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         let nodes = prefill.nodes.to_vec();
         let id = ctx.math_read_with(&nodes, opts.clone())?;
-        let source: Wire = if ctx.expr_is_numeric(id) {
-            // Of numbers alone, its number as math; the formula where a
-            // value it reads is symbolic.
-            let value = ctx.plan_expr(id);
-            let value = wiring.hidden(value);
-            let number = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::NumberAsMath {
-                    writes: false,
-                    symbolic: false,
-                }),
-                vec![value],
-            ));
-            let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-            Source::computed(OpSpec::NanTo, vec![expr, number]).into()
-        } else {
-            Source::Flow(Flow::MathHandle(id, Post::None)).into()
-        };
+        let source: Wire = Source::sym_expr(id, Post::None).into();
         let expr = following(ctx, &mut wiring, &entry, &opts, &mut min_width);
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         wiring.set_planned([(at.prefill, source)]);
@@ -535,7 +519,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     {
         let nodes = attrs.children.nodes.to_vec();
         let id = ctx.math_read_with(&nodes, opts)?;
-        let (value, expr) = formula(ctx, id, &nodes);
+        let (value, expr) = formula(ctx, &mut wiring, id, &nodes);
         planned(&mut wiring, min_width, value, expr, defaults);
         return Ok(wiring);
     }
@@ -559,23 +543,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 vec![*arg],
             )
             .into(),
-            // A math the build lowers, one number written (`<math>1</math>`):
-            // its number as math, which takes an entry that is no number
-            // as a symbolic number (ADR 0139, amended), as JS takes `x`.
-            Source::Flow(Flow::Alias(arg))
-                if matches!(*arg, Arg::Ref(p, _)
-                    if ctx.ref_written_tag(p) == Some("math")
-                        && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal)) =>
-            {
-                Source::op(
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: true,
-                        symbolic: true,
-                    }),
-                    vec![*arg],
-                )
-                .into()
-            }
             Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(&value) {
                 // A `<math simplify>` lowered to numbers (ADR 0005), whose
                 // expression is its number: that number as math, which an
@@ -602,28 +569,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     )
                     .into()
                 }
-                // A math the build lowers to a chain of numbers (`2$n`, `$n/2`,
-                // a number or such a math each reference names): its number
-                // as math, whose request runs back through the chain's
-                // scalar inverses, solving it for its one changeable number
-                // (`2$n` set to 50 gives `n` 25), as the current core does.
-                // Its expression, made only while its value is missing,
-                // writes nothing through.
-                Some(_)
-                    if matches!(*arg, Arg::Ref(p, _)
-                        if ctx.ref_written_tag(p) == Some("math")
-                            && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Lowered)) =>
-                {
-                    Source::op(
-                        OpSpec::Sym(SymKind::NumberAsMath {
-                            writes: true,
-                            symbolic: false,
-                        }),
-                        vec![*arg],
-                    )
-                    .into()
+                // A math the build lowers, a number written or a chain of
+                // them (`2$n`, `$n/2`): as written, taking an entry that
+                // runs back through the chain's scalar inverses to its one
+                // changeable number (`2$n` set to 50 gives `n` 25), as the
+                // current core does.
+                Some(id) => match arg {
+                    Arg::Ref(p, _) => ctx.lowered_math(*p),
+                    _ => None,
                 }
-                Some(id) => Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+                .unwrap_or(Source::Flow(Flow::MathHandle(id, Post::None)))
+                .into(),
                 None => Wire::absent(),
             },
             _ => Wire::absent(),
@@ -708,12 +664,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
 /// The `value` and `expr` of an input whose value is the formula `id`,
 /// written as `nodes` (`2$m+1`), which an entry is written back through.
-/// Of numbers alone (`2$n+1` of a `<number>`), its expression is its number
-/// as math, whose request solves it for its one changeable number. Where a
+/// Of numbers alone (`2$n+1` of a `<number>`), its expression is the formula
+/// over its number, whose request solves it for its one changeable number. Where a
 /// reference in it may be symbolic, its value is the numbers' and its
 /// expression the formula, made while that is missing. Each is as of an
 /// input bound to a `<math>` of the formula.
-fn formula(ctx: &mut PlanCtx<'_, '_>, id: ExprId, nodes: &[crate::dast::NodeId]) -> (Wire, Wire) {
+fn formula(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+) -> (Wire, Wire) {
     let at = Props::PORTS;
     let handle = Source::Flow(Flow::MathHandle(id, Post::None)).into();
     if !ctx.expr_is_numeric(id) {
@@ -724,11 +685,11 @@ fn formula(ctx: &mut PlanCtx<'_, '_>, id: ExprId, nodes: &[crate::dast::NodeId])
     if !ctx.own_one_number(nodes, crate::compile::api::Numbers::Lowered) {
         return (value, handle);
     }
-    let as_math = OpSpec::Sym(SymKind::NumberAsMath {
-        writes: true,
-        symbolic: false,
-    });
-    (value, Source::computed(as_math, vec![at.value]).into())
+    // It shows the formula (mathInput.child-formula), `$n+1` as `3 + 1`.
+    let as_math = OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false });
+    let written = wiring.hidden(Source::sym_expr(id, Post::None));
+    let inputs = vec![at.value, written, written];
+    (value, Source::computed(as_math, inputs).into())
 }
 
 /// The input's expression given by attribute `name`, read as a `<math>`'s
