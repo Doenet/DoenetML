@@ -364,7 +364,7 @@ impl<'a> Planning<'a> {
                     || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
                         && writes(Some(def.attr_name())))
                     || (matches!(def.from, PropFrom::Children) && child_site == 0);
-                if !written && is_seeded_leaf(&source, &self.ar.coord_exprs) {
+                if !written && is_seeded_leaf(&source) {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
                         self.referent_port_arg(&sites[1], Port::table(pi)),
                     )))
@@ -474,7 +474,7 @@ impl<'a> Planning<'a> {
         // (`i^2`, -1, with `i` the imaginary unit; `sum(3, 4)`), and of a
         // list in brackets or a function's parentheses, its items there
         // (`($l, 7)`, `max($l)`; LISTS-2.9, #4315).
-        if let Source::Flow(Flow::Math(id)) = source
+        if let Source::Flow(Flow::Math(id) | Flow::Symbol(id)) = source
             && (shows_number || declared_number)
             && (!self.ar.arena.is_numeric(id) || self.reads_list_in_brackets(t, id))
             // Not math no cell holds (a relation, `$n > 1`): no number, as
@@ -739,6 +739,10 @@ impl<'a> Planning<'a> {
     /// Whether expression `id`, of math text read from template `t`, reads
     /// a list in brackets, where it is its items (LISTS-2.9).
     fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+        // Most documents have none: no list of leaves is made for them.
+        if self.ar.list_brackets.is_empty() {
+            return false;
+        }
         let mut leaves = Vec::new();
         self.ar.arena.cell_leaves(id, &mut leaves);
         leaves.into_iter().any(|p| {
@@ -945,10 +949,9 @@ impl<'a> Planning<'a> {
 }
 
 /// Whether `source` is a given value a copy with state seeds from its
-/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol
-/// (one of `coords`), or a seed of its own.
-pub(super) fn is_seeded_leaf(source: &Source, coords: &crate::fx::HashSet<ExprId>) -> bool {
-    matches!(source, Source::Flow(Flow::Math(x)) if coords.contains(x))
+/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol, or a seed of its own.
+pub(super) fn is_seeded_leaf(source: &Source) -> bool {
+    matches!(source, Source::Flow(Flow::Symbol(_)))
         || matches!(
             source,
             Source::Leaf(

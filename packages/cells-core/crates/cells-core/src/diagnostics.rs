@@ -291,6 +291,7 @@ impl Error {
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
             | Error::BadNumber { attr, .. }
+            | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
@@ -316,7 +317,29 @@ impl Error {
             }
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
-            Error::UnusableParameters { args, .. } => args.iter().cloned().collect(),
+            Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
+                args.iter().cloned().collect()
+            }
+            // An error whatever the count: a list can hold any number
+            // (LISTS-1.3). A property of several values is a list.
+            Error::ExtendsSeveral {
+                referent,
+                kind,
+                component_type,
+            } => BTreeMap::from([
+                ("source", format!("${referent}")),
+                ("componentType", component_type.clone()),
+                (
+                    "sourceType",
+                    match kind.as_str() {
+                        "property" => "list".to_string(),
+                        tag => tag.trim_matches(['`', '<', '>']).to_string(),
+                    },
+                ),
+                ("reason", "anyNumber".to_string()),
+                ("itemsFit", "true".to_string()),
+                ("indexSelectsOne", "true".to_string()),
+            ]),
             Error::SelectVariantOptionCount {
                 variant,
                 options,
@@ -451,7 +474,7 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",

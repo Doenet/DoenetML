@@ -956,7 +956,9 @@ impl Outlining<'_> {
                         self.outlined_mut(t).elems[ne.index()].cloned = false;
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.rebuild_repeat(t, ne)?;
+                        // Its original is the repeat it is, whatever the
+                        // path to it goes through (a case, #3811).
+                        self.rebuild_repeat_of(t, ne, Some((ft, c)))?;
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;

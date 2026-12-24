@@ -654,6 +654,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
         }
         Source::Flow(
             Flow::Math(id)
+            | Flow::Symbol(id)
             | Flow::MathHandle(id, _)
             | Flow::MathValue(id)
             | Flow::SymExpr(id, _)
@@ -2280,7 +2281,18 @@ impl SourceReader<'_> {
                         .is_some_and(ComponentType::only_in_owner) => {}
                 NodeKind::Element if depth <= 0 => {
                     end(&mut frags, &mut piece, &mut pieces, false);
-                    pieces.push(element(ar, n)?);
+                    let piece = element(ar, n)?;
+                    // A select of several written there gives its picks, as
+                    // one named there does (LISTS-2.5, #4531).
+                    match piece {
+                        ListPiece::Element(p) => match self.picks_written(ar, t, p) {
+                            Some(picks) => {
+                                pieces.extend(picks.into_iter().map(ListPiece::Element));
+                            }
+                            None => pieces.push(piece),
+                        },
+                        _ => pieces.push(piece),
+                    }
                     filled = true;
                 }
                 NodeKind::Element => {

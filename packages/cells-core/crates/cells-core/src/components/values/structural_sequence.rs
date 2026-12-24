@@ -90,12 +90,6 @@ fn excludes() -> [Port; MAX_EXCLUDE] {
 /// missing value, and its count (`VecOp::SequenceCount`).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
-    // A length written as text that is no number (`length="n"`) is an
-    // error at it, read as not written (DIAGNOSTICS-2.8, CORE-REQUESTS
-    // row 81).
-    if ctx.literal_not_a_number("length") {
-        attrs.length = None;
-    }
     let kind = SeqKind::of(attrs.r#type.as_deref());
     if kind == SeqKind::Math {
         return plan_maths(ctx, attrs);

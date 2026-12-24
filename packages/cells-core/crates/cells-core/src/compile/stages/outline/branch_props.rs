@@ -17,8 +17,8 @@ enum Given {
     Blank,
     /// The branch holds nothing, or an element in error.
     Nothing,
-    /// Its component has no such property.
-    Lacks,
+    /// Its component, of the tag, has no such property.
+    Lacks(Box<str>),
     /// One this core does not read this way yet.
     Unread,
 }
@@ -129,7 +129,10 @@ impl Outlining<'_> {
         }
         let joined = crate::components::types::join(&types);
         let id = self.made_name(format!(".{name}"));
-        let lacked = given.iter().any(|g| matches!(g, Given::Lacks));
+        let lacked = given.iter().find_map(|g| match g {
+            Given::Lacks(tag) => Some(tag.clone()),
+            _ => None,
+        });
         self.make_in_branches(&branches, &given, joined.unwrap_or(types[0]), id, m);
         self.settled
             .branch_props
@@ -466,7 +469,17 @@ impl Outlining<'_> {
             {
                 Given::Unread
             }
-            Err(Error::UnknownProp { .. } | Error::CollectionHasNoProp { .. }) => Given::Lacks,
+            Err(Error::UnknownProp { .. } | Error::CollectionHasNoProp { .. }) => {
+                // The tag as written (`<list>`), where an author wrote it.
+                let node = self.outlined(b).elems[x.index()].node;
+                let written =
+                    node != NodeId::NONE && self.dast.kind(node) == crate::dast::NodeKind::Element;
+                Given::Lacks(if written {
+                    self.dast.str(node).into()
+                } else {
+                    ty.tag().into()
+                })
+            }
             Err(_) => Given::Unread,
         }
     }

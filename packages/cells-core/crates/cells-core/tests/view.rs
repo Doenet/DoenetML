@@ -6059,3 +6059,44 @@ fn a_property_holding_points_is_drawn_as_points() {
         assert_eq!(drawn(content), expected, "{content}");
     }
 }
+
+/// CORE-REQUESTS row 238: a graph sends its last `<annotations>` alone; an
+/// annotation whose `ref` is text is one with no `ref`, and one whose `ref`
+/// names several sends each, in order.
+#[test]
+fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
+    let doc = load(
+        r#"<graph name="g" renderer="prefigure" decorative>
+        <point name="P">(1,2)</point><point name="Q">(3,4)</point>
+        <annotations><annotation ref="$g" text="first"/></annotations>
+        <annotations>
+          <annotation ref="hello" text="a"/>
+          <annotation ref="$P $Q" text="b"/>
+        </annotations></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |name| element_id(&root, &v, &doc, name);
+    let sent = props(&root.elements[&id("g")])["annotations"].clone();
+    assert_eq!(sent.as_array().unwrap().len(), 2);
+    assert_eq!(sent[0]["text"], "a");
+    assert_eq!(sent[0]["hasRefAttribute"], false);
+    assert_eq!(sent[0]["refResolutions"], serde_json::json!([]));
+    assert_eq!(sent[1]["hasRefAttribute"], true);
+    assert_eq!(
+        sent[1]["refResolutions"],
+        serde_json::json!([
+            { "componentIdx": id("P"), "unresolvedPath": null },
+            { "componentIdx": id("Q"), "unresolvedPath": null },
+        ])
+    );
+    let mut codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    codes.sort_unstable();
+    assert_eq!(codes, ["doenet-i0020", "doenet-w0077", "doenet-w0096"]);
+    let info = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-i0020")
+        .unwrap();
+    assert_eq!(info.kind, cells_core::DiagnosticKind::Info);
+}

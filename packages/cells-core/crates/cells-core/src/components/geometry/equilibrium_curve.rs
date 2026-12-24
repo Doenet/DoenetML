@@ -32,7 +32,7 @@ component! {
         domainMax: by_planner,
         domainMinClosed: by_planner,
         domainMaxClosed: by_planner,
-        flipFunction: by_planner,
+        flipFunction: by_planner { rendered },
         variableForChild: by_planner,
         splineForm: by_planner,
         splineTension: by_planner,
@@ -53,7 +53,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         numDiscretizationPoints: echo("1000"),
         periodic: echo("false"),
         extrapolateBackward: echo("false"),
@@ -85,7 +85,8 @@ component! {
         interactive: true,
         rendered: true,
         // A curve's (ADR 0091).
-        sequences: [vectorControlDirections, hiddenControls],
+        sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
+        unnamed: [controlDirectionWords],
         point_sequences: [
             previousControls,
             nextControls,
@@ -97,6 +98,8 @@ component! {
             controlPoints: [previousControlPoints, nextControlPoints],
         ],
     }
+    // As a curve's.
+    alternate_names { vectorControlDirections: controlDirectionWords }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
     presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
@@ -107,7 +110,7 @@ component! {
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,
-        splineTension: Number(0.8),
+        splineTension: Scalar,
         splineForm: Text,
         flipFunction: LiteralFlag,
         stable: Flag(true),

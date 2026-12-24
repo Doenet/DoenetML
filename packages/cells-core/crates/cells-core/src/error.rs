@@ -252,7 +252,8 @@ pub enum Error {
     ExtendsSeveral {
         /// The `extend` reference.
         referent: String,
-        /// The tag of the collection it names, or "property".
+        /// The tag of the collection it names, in code marks, or
+        /// "property".
         kind: String,
         /// The tag of the extending element.
         component_type: String,
@@ -326,6 +327,18 @@ pub enum Error {
         attr: String,
         /// Its text, or the value it came to.
         text: String,
+    },
+    /// An attribute that takes a count, a number not below 0, holds one
+    /// below it, or one that takes letters holds something else: the
+    /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
+    #[error("{attr}=\"{text}\" is not {wanted}, so the tag is made as if {attr} were not written")]
+    BadParameter {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// What it takes ("a number 0 or more", "letters, such as `a`").
+        wanted: &'static str,
     },
     /// An attribute that takes one of a few keywords holds another: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8).
@@ -892,6 +905,9 @@ pub enum Error {
         written: String,
         /// How many components it holds, and what to write.
         reason: String,
+        /// The values that fill the code's message, as the current core
+        /// sends them.
+        args: Vec<(&'static str, String)>,
     },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.

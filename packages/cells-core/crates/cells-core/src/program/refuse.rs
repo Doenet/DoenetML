@@ -77,7 +77,8 @@ pub(crate) trait Graph {
     fn kind(&self, node: Self::Node) -> NodeKind;
     /// Whether vector node `node` inverts from any of its outputs, or
     /// several together, to the same write (a point's constraint program,
-    /// which writes the point asked, constrained): its outputs read
+    /// which writes the point asked, constrained; the places chosen, a list
+    /// of as many written at once): its outputs read
     /// together are one path to what it writes.
     fn joint(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` inverts entry by entry, a cell two
@@ -185,7 +186,7 @@ impl Graph for ProgramGraph<'_> {
     fn joint(&self, node: InstrIdx) -> bool {
         matches!(
             self.instrs[node.index()].op,
-            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. })
+            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. })
         )
     }
 

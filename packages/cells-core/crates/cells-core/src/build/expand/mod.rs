@@ -203,6 +203,8 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The lists of a live length a collect gathers from.
+    pub(in crate::build) lengths: Vec<Length>,
     /// The reference sites built: one per site and instance of where it
     /// stands (a core API `showReference`, ADR 0120).
     pub(in crate::build) sites: Vec<SiteComp>,
@@ -367,6 +369,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The lists of a live length a collect gathers from.
+    pub(in crate::build) lengths: Vec<Length>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -490,6 +494,7 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            lengths,
             sites,
             missing,
             consts,
@@ -528,6 +533,7 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            lengths,
             sites,
             missing,
             consts,
@@ -781,6 +787,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                holds_input: Default::default(),
                 hidden_with: Default::default(),
                 pieces: Default::default(),
                 operands: Default::default(),
@@ -807,6 +814,7 @@ impl<'c> Builder<'c> {
             comp_repeat: Vec::with_capacity(guess),
             repeats: Vec::new(),
             gates: Vec::new(),
+            lengths: Vec::new(),
             case_scopes: HashMap::default(),
             sites: Vec::new(),
             deferred_sites: Vec::new(),
@@ -2574,13 +2582,16 @@ impl<'c> Builder<'c> {
 
     /// Descendants of `c` of `component_type`, in document order, not
     /// recursing into a match, nor into a case that is not shown (#3848),
-    /// each case that holds one kept in `gates`.
+    /// each case that holds one kept in `gates`; and of a list whose length
+    /// a value gives only the entries it has, the list kept in `lengths`.
     pub(in crate::build) fn collect_descendants(
         &mut self,
         c: CompIdx,
         component_type: ComponentType,
         out: &mut Vec<CompIdx>,
     ) {
+        let first = out.len();
+        let live = self.live_length_key(c);
         for e in self.child_comps(c) {
             let ty = self.components.component_type[e.index()];
             if ty == component_type || ty.gathered_as_math(component_type) {
@@ -2605,6 +2616,43 @@ impl<'c> Builder<'c> {
                 }
             }
         }
+        // Its rows are its entries, a place for each it might have.
+        if let Some(key) = live
+            && out.len() > first
+        {
+            let gathered = self.counts.get(key.0, key.1);
+            if !self.lengths.iter().any(|l| l.key == key) {
+                self.lengths.push(Length {
+                    list: c,
+                    key,
+                    gathered,
+                });
+            }
+            out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// What names list `c` in every build when a value gives how many
+    /// entries it has: the scope and the element whose length it is, its
+    /// own or that of the list it copies. None for one whose length is a
+    /// literal, as the template graph has it (`live_length`).
+    fn live_length_key(&self, c: CompIdx) -> Option<(ScopeId, NodeId)> {
+        let live = self.components.component_type[c.index()].live_len()?;
+        let mut s = self.slot(c, live);
+        while let BuiltSource::Alias(of) = self.sources[s.index()] {
+            s = of;
+        }
+        let of = self.slot_comp[s.index()];
+        if of == CompIdx::NONE || self.comp_instance[of.index()].is_none() {
+            return None;
+        }
+        let inst = self.instances[self.comp_instance[of.index()].index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        let literal = matches!(
+            tpl.plan(inst.elem).props.get(self.slots().port_of(of, s)),
+            Some(Source::Leaf(Leaf::Const(_)))
+        );
+        (!literal).then(|| (inst.scope, tpl.row(inst.elem).node))
     }
 
     /// The scope of what case `c` holds, or what the case it copies does;
@@ -2882,6 +2930,13 @@ impl<'c> Builder<'c> {
             };
             let owner = row.unwrap_or(owner);
             self.components.settings_from.insert(comp, owner);
+            if prop.is_none()
+                && crate::components::has_own_display_defaults(
+                    self.components.component_type[owner.index()],
+                )
+            {
+                self.components.holds_input.insert(comp);
+            }
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);
                 self.note_entry(comp, owner, rp.sel, p);
@@ -3114,29 +3169,25 @@ impl<'c> Builder<'c> {
                         // Math with a symbol of its own, `2$m+c`.
                         BuiltSource::Alias(self.coord_math(*expr, inst.scope)?)
                     } else {
-                        // A coordinate that is no number, `a`, is the
-                        // symbolic number of its expression, which shows
-                        // it (#3441); one written blank is the missing
-                        // value, as `SymKind::Coordinate` gives it (ADR
-                        // 0046, #4140). Reading nothing, it is the
-                        // author's value, state when a student can write
-                        // it, as a number written there is (ADR 0018).
-                        let coord = self.compiled.plans.coord_exprs.contains(expr);
-                        match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
-                            Some(Ok(BuiltSource::Const(h)))
-                                if !h.is_nan()
-                                    && self.engine.is_blank(crate::sym::Handle::new(h as u32)) =>
-                            {
-                                BuiltSource::Given(crate::program::MISSING)
-                            }
-                            Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
-                                let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
-                                BuiltSource::Given(crate::program::symbolic(h.get()))
-                            }
-                            _ => BuiltSource::Const(f64::NAN),
-                        }
+                        BuiltSource::Const(f64::NAN)
                     }
                 }
+                // Its expression's symbolic number, which shows it (#3441);
+                // one written blank the missing value, as
+                // `SymKind::Coordinate` gives it (ADR 0046, #4140). Reading
+                // nothing, it is the author's value, state when a student
+                // can write it, as a number written there is (ADR 0018).
+                Flow::Symbol(expr) => match self.sym_source(*expr, Post::None, inst.scope) {
+                    Ok(BuiltSource::Const(h)) if !h.is_nan() => {
+                        let h = crate::sym::Handle::new(h as u32);
+                        BuiltSource::Given(if self.engine.is_blank(h) {
+                            crate::program::MISSING
+                        } else {
+                            crate::program::symbolic(self.engine.simplify(h).get())
+                        })
+                    }
+                    _ => BuiltSource::Const(f64::NAN),
+                },
                 Flow::MathHandle(expr, post) => {
                     // Symbolic when the compile typed the port math (ADR 0032).
                     if self

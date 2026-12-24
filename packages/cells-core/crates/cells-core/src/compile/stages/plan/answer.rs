@@ -105,24 +105,19 @@ impl<'a> Planning<'a> {
                     Some(crate::components::Needs::Label)
                 )
         });
-        if makes_input
-            && !self
+        if makes_input {
+            let naming = self
                 .ar
-                .never_shown
-                .get_or_insert_with(|| crate::compile::stages::lint::never_shown(d))
-                .contains(&el)
-        {
-            let labeled = self
-                .ar
-                .labeled_for
-                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
-            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                .answer_naming
+                .get_or_insert_with(|| crate::compile::stages::lint::AnswerNaming::of(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, naming) {
                 self.ar.report(found);
             }
         }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
-        for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
-            self.ar.warn_at_attr(el, "type", code, &message);
+        for (code, message, args) in self.rd.answer_type_diagnostics(t, e, el) {
+            self.ar
+                .warn_at_attr_with(el, "type", code, &message, args.into_iter().collect());
         }
         let credited = self.rd.num_awards_credited(el)?;
         let text_child = self.rd.answer_text_child(t, e, el);

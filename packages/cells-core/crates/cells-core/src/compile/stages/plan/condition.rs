@@ -1902,7 +1902,7 @@ impl<'t> CondParser<'t> {
     fn pair_expr(&self, cp: &mut Planning, a: &Operand, b: &Operand) -> Option<ExprId> {
         let ar = &mut cp.ar;
         let mut id = |s: &Option<Source>| match s {
-            Some(Source::Flow(Flow::Math(id))) => Some(*id),
+            Some(Source::Flow(Flow::Math(id) | Flow::Symbol(id))) => Some(*id),
             Some(Source::Leaf(Leaf::Const(v))) => Some(ar.arena.push(Expr::Num(*v))),
             _ => None,
         };

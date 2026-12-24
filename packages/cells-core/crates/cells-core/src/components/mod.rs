@@ -871,6 +871,15 @@ impl ComponentType {
         out
     }
 
+    /// The prop an author's `name` reads, in any spelling the type takes;
+    /// none for a name that is the core's alone ([`ListProp::unnamed`]).
+    pub fn named_prop(self, name: &str) -> Option<PropSel> {
+        if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
+            return None;
+        }
+        self.resolve_prop(self.canonical_prop(name))
+    }
+
     /// A prop name with the current core's spellings mapped to ours.
     pub fn canonical_prop(self, name: &str) -> &str {
         // `numValues` alone needs the table read (`alternate_names`).

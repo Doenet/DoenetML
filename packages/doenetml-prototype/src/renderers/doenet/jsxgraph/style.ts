@@ -54,6 +54,9 @@ export type StyleProps = {
      * is drawn at `10 * layer` above the offset its kind is drawn at, as
      * `DoenetViewer`'s. */
     layer?: number;
+    /** False when its coordinates don't show while it is dragged (sent
+     * only then; shown by default). */
+    showCoordsWhenDragging?: boolean;
 };
 
 /** Whether `fixed` or `fixLocation` holds the object in place: neither it
@@ -400,6 +403,27 @@ export function applyStyle(
             o.setAttribute({ fixed: true });
         }
     }
+    // A point's coordinates show while it is dragged, as DoenetViewer's
+    // `showInfoBox: SVs.showCoordsWhenDragging`: on a point, and on a
+    // shape's handles and parts (its vertices, an end, a curve's points
+    // and controls), unless written false; never
+    // on one that can't be dragged, nor on a point drawn at the board's
+    // edge for being off it.
+    const coords = props.showCoordsWhenDragging !== false;
+    for (const o of new Set([
+        ...(targets.handles ?? []),
+        ...(targets.parts ?? []),
+    ])) {
+        setInfobox(o, coords && o.getAttribute("fixed") !== true);
+    }
+    if (targets.marker) {
+        setInfobox(
+            targets.marker,
+            coords &&
+                targets.marker.getAttribute("fixed") !== true &&
+                !(targets.offSides?.[0] || targets.offSides?.[1]),
+        );
+    }
     // What a drag cannot move is not lit under the pointer, as
     // DoenetViewer's `highlight: !fixLocation`; lit again once it can be.
     const still = held || props.movable === false;
@@ -411,6 +435,14 @@ export function applyStyle(
             unlit.delete(o);
             o.setAttribute({ highlight: true });
         }
+    }
+}
+
+/** Show `o`'s coordinates while it is dragged, or don't. */
+function setInfobox(o: JSG.GeometryElement, show: boolean) {
+    if (o.getAttribute("showInfobox") !== show) {
+        // A point's attribute, which the element types don't list.
+        o.setAttribute({ showInfobox: show } as JSG.GeometryElementAttributes);
     }
 }
 

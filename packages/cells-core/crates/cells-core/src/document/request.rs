@@ -511,15 +511,13 @@ impl Document {
         Some(attrs.text(&self.strings, value).to_string())
     }
 
-    /// Whether `comp` writes a `ref` attribute, as a literal or as a
-    /// reference (`ref="$P"`), whether or not it names anything.
+    /// Whether `comp` writes a reference as its `ref` (`ref="$P"`), whether
+    /// or not it names anything. Text (`ref="hello"`) is none.
     pub(crate) fn writes_ref(&self, comp: crate::document::CompIdx) -> bool {
         let Some(&node) = self.components.dast_node.get(comp.index()) else {
             return false;
         };
-        node != crate::dast::NodeId::NONE
-            && (self.loaded.literal_attrs.references_ref(node)
-                || self.attr_text(comp, "ref").is_some())
+        node != crate::dast::NodeId::NONE && self.loaded.literal_attrs.references_ref(node)
     }
 
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
