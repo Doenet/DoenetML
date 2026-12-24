@@ -841,7 +841,10 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 ]);
                 for name in ["legend", "displayValues", "markers"] {
                     if r.doc.attr_through(c, name).is_some() {
-                        out.insert(name.into(), super::graph::flag_or(r.doc, c, name, true).into());
+                        out.insert(
+                            name.into(),
+                            super::graph::flag_or(r.doc, c, name, true).into(),
+                        );
                     }
                 }
                 for name in ["legendPosition", "layout", "closed"] {
