@@ -332,3 +332,51 @@ fn a_list_input_in_brackets_is_its_items_there() {
         assert!(text.starts_with(shown), "{value}: {text}");
     }
 }
+
+/// Only a list that makes nothing is empty in brackets: not a sampler, a
+/// selection or a list its attribute makes, though each holds nothing.
+#[test]
+fn a_list_made_with_no_content_is_not_empty() {
+    let infos = |tag: &str, within: &str| {
+        load(&format!(
+            r#"<mathInput name="n" prefill="1"><label>n</label></mathInput><p><{within}>(<{tag}/>, <{tag}/>)</{within}></p>"#
+        ))
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0064")
+        .count()
+    };
+    for within in ["math", "point"] {
+        for tag in [
+            r#"sampleRandomNumbers from="-8" to="8""#,
+            r#"sampleRandomNumbers numSamples="$n""#,
+            "samplePrimeNumbers",
+            "selectRandomNumbers",
+            "selectPrimeNumbers",
+            r#"selectFromSequence length="5""#,
+            r#"sequence length="1""#,
+            r#"indexOf target="3""#,
+        ] {
+            assert_eq!(infos(tag, within), 0, "{tag} in {within}");
+        }
+    }
+    for tag in [
+        r#"indexOf target="3 4""#,
+        r#"tally categories="1 2""#,
+        r#"binCounts bins="0 1 2""#,
+    ] {
+        assert_eq!(infos(tag, "math"), 0, "{tag}");
+    }
+    for tag in [
+        "list",
+        "tally",
+        "cumulativeSum",
+        r#"sequence length="0""#,
+        r#"sampleRandomNumbers numSamples="0""#,
+        r#"selectFromSequence numToSelect="0""#,
+        r#"selectPrimeNumbers numToSelect="0""#,
+    ] {
+        assert_eq!(infos(tag, "math"), 2, "{tag}");
+    }
+}
