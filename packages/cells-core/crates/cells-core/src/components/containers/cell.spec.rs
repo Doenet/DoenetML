@@ -68,4 +68,27 @@ spec! {
                   <text name="t">$c1.text</text><number name="n">$c1.number</number>"#;
         expect { "t.value" = "7", "n.value" = 7 }
     }
+
+    // A change to its `math` or `text` changes what it holds: its text, or
+    // the math it is made of, unless it is fixed (PROPERTIES-1.2, #4026).
+    case "a change to its math or its text reaches what it holds" {
+        doenet r#"<tabular><row><cell name="c"><math name="m">3</math></cell><cell name="d">5</cell>
+                    <cell name="e" fixed>7</cell><cell name="f">a</cell></row></tabular>
+                  <mathInput name="mi" bindValueTo="$c.math"><label>a</label></mathInput>
+                  <mathInput name="mj" bindValueTo="$d.math"><label>b</label></mathInput>
+                  <mathInput name="mk" bindValueTo="$e.math"><label>c</label></mathInput>
+                  <textInput name="ti" bindValueTo="$f.text"><label>d</label></textInput>
+                  <number name="n">$d.number</number>"#;
+        diagnostics["cells-request-lands-nowhere"]
+        expect { "mi.expr" = "3", "mj.expr" = "5", "n.value" = 5 }
+        request { "mi.expr" = "4" }
+        expect { "mi.expr" = "4", "m.value" = 4 }
+        request { "mj.expr" = "x+1" }
+        expect { "d.text" = "x + 1", "mj.expr" = "x + 1" }
+        request { "ti.value" = "b" }
+        expect { "f.text" = "b" }
+        request { "mk.expr" = "8" }
+        dropped(1)
+        expect { "mk.expr" = "7" }
+    }
 }

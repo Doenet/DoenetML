@@ -294,7 +294,11 @@ impl View {
     ) {
         let k = match child {
             Child::Text(text) => {
-                out.push(FlatDastContent::Text(text.to_string()));
+                let text = match r.doc.drawn_text(owner) {
+                    Some(_) => r.text(owner, "text"),
+                    None => text.to_string(),
+                };
+                out.push(FlatDastContent::Text(text));
                 return;
             }
             Child::Component(k) => k,

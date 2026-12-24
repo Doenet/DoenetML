@@ -379,10 +379,9 @@ steps:
     - { do: typeMath, name: free, value: "7", expect: { shows: "5 7 [5] [7]" } }
 expectedFailures:
     cells:
-        ref: "#4026, #3178"
-        reason: "a change to a cell's math lands nowhere: the free cell doesn't change either, and the binding to the fixed one warns"
+        ref: "#3178"
+        reason: "the binding to the fixed cell warns that a change to it can never land, which the case doesn't list"
         fails:
-            - "after step 2 (typeMath): shows"
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 

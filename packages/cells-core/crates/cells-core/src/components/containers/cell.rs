@@ -19,7 +19,7 @@ component! {
     /// covers, rounded. Where it lands (`rowNum`, `colNum`) is
     /// presentation, as written (ADR 0089).
     tags: ["cell"],
-    flags: [container],
+    flags: [container, text_drawn],
     props {
         text: by_planner { text },
         // The text a `prefill` of references shows, which the view sends
@@ -71,10 +71,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // extend="$s.cells[2][1]"/>`) holds that place's text, not typed over.
     let place = ctx.place_text();
     let typed_over = typed_over && place.is_none();
+    // The text of any other cell, where the document reads what it holds:
+    // the author's value, which a change to the cell's `text` or `math`
+    // changes, its math read from it (PROPERTIES-1.2, #4026).
+    let written = ctx
+        .sole_literal_text()
+        .filter(|_| !typed && place.is_none() && !content.is_empty())
+        .filter(|_| {
+            ["text", "math", "number"]
+                .iter()
+                .any(|n| crate::compile::name_read(n))
+        });
     let mut read_text = false;
     let (text, nodes) = if let Some(p) = place {
         (Wire::from(Source::reference(p)), Vec::new())
-    } else if let Some(id) = literal {
+    } else if let Some(id) = literal.or(written) {
         (Wire::given_text(GivenId::Children(0), id), content)
     } else if content.is_empty() && ctx.extends() && ctx.written_attr_nodes("prefill").is_none() {
         // An extend that writes attributes (`rowNum`) but no content: the
@@ -134,11 +145,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.content_math(&nodes)
     };
     let (math, number) = match math {
-        _ if typed_over || place.is_some() || read_text => {
+        _ if typed_over || place.is_some() || read_text || written.is_some() => {
             let at = Props::PORTS;
             (
                 Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![at.text]),
                 Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.math]),
+            )
+        }
+        // One number, a `<math>3</math>` it holds: its number as math, which
+        // a change to the cell's math writes through (#4026).
+        Some(expr)
+            if crate::compile::name_read("math")
+                && ctx.expr_is_numeric(expr)
+                && (ctx.own_one_number(&nodes, Numbers::Lowered)
+                    || matches!(ctx.plan_expr(expr), Source::Flow(Flow::Alias(Arg::Ref(p, _)))
+                        if ctx.ref_content_one_number(p, Numbers::Literal))) =>
+        {
+            let number = ctx.plan_expr(expr);
+            let number = wiring.hidden(number);
+            let as_math = OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: true,
+            });
+            (
+                Wire::computed(as_math, vec![number]),
+                Wire::from(Source::own(number)),
             )
         }
         Some(expr) => (

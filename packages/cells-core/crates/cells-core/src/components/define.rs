@@ -546,6 +546,7 @@ pub(super) const fn definition(
             derived_items: false,
             hide_condition: false,
             prefill_condition: false,
+            text_drawn: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -1001,6 +1002,13 @@ impl ComponentDef {
         self.flags.derived_items = true;
         self
     }
+    /// It draws its `text` where that is the one text written in it
+    /// ([`super::Flags::text_drawn`]).
+    pub(super) const fn text_drawn(mut self) -> Self {
+        self.flags.text_drawn = true;
+        self
+    }
+
     /// Its planner reads a `prefill` condition
     /// ([`super::Flags::prefill_condition`]).
     pub(super) const fn prefill_condition(mut self) -> Self {
