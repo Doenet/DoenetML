@@ -219,7 +219,7 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         let x = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![e, k]);
         Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![x])
     };
-    let (x, y) = (coord(1.0), coord(2.0));
+    let (x, y, z) = (coord(1.0), coord(2.0), coord(3.0));
     crate::components::prop::point::Planned {
         x,
         y,
@@ -227,9 +227,10 @@ fn point_item(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned 
         // Unconstrained and draggable (ADR 0080, ADR 0070).
         constraintUsed: Wire::constant(0.0),
         draggable: Wire::constant(1.0),
-        // A point of two coordinates (#2989).
-        z: Wire::missing(),
-        numDimensions: Wire::constant(2.0),
+        // As many coordinates as the entry holds, each its own (#2989,
+        // ADR 0137 amended): a third the blank for a point of two.
+        z,
+        numDimensions: Wire::computed(OpSpec::Sym(SymKind::Count), vec![e]),
     }
 }
 

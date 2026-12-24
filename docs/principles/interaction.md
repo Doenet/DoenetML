@@ -1562,12 +1562,6 @@ doenetML: <list name="pl" type="point"/><mathInput list name="mi" bindValueTo="$
 expect: { shows: "[]" }
 steps:
     - { do: typeMath, name: mi, value: "(1,2), (3,4,5)", expect: { shows: "(1, 2), (3, 4, 5) [(1, 2), (3, 4, 5)]" } }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "the list keeps two coordinates of the point typed with three: (3, 4)"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2089,12 +2083,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: "(1,2,3), (4,5,6)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "each entry keeps its dimension, cut to two coordinates: (1, 2), (4, 5)"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case

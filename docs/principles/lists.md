@@ -1347,12 +1347,6 @@ principle: LISTS-2.5
 name: a sort keeps each point's dimension
 doenetML: <sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>
 expect: { shows: "(0, 1), (1, 2), (3, 4, 5)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a sort's entries are points of two coordinates: a point of three is cut to two"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5341,13 +5335,6 @@ expect:
               marks: <list>$so <text>hi</text></list>,
               code: doenet-e0076,
           }
-expectedFailures:
-    cells:
-        ref: "#3855"
-        reason: "a list holding a sort's sugar and a text shows the sort's own tag as text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$so <text>hi</text></list>"'
 ```
 
 ```yaml case
@@ -5361,13 +5348,6 @@ expect:
               marks: <list>$sh <math>1</math></list>,
               code: doenet-e0076,
           }
-expectedFailures:
-    cells:
-        ref: "#3855"
-        reason: "a list holding a shuffle's texts and a math takes the math, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$sh <math>1</math></list>"'
 ```
 
 ```yaml case
@@ -11347,9 +11327,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#4278"
-        reason: "the hidden list's entries show through its reference, and the hidden boolean too"
+        reason: "an index into a list at an entry a reference gives, with an element written after it, reads the reference's whole list"
         fails:
-            - 'after the load: shows'
             - 'after the load: $l[3] is'
 ```
 
@@ -11958,12 +11937,6 @@ expect:
         - { level: warning, marks: '<mathList copy="$hl"/>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList copy="$l"/>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList extend="$l"/>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4278"
-        reason: "a copy or extend of a list shows the hidden list nested in it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

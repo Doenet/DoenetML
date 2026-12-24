@@ -1004,7 +1004,19 @@ impl<'a> Planning<'a> {
                         // An entry past a list's end is one missing entry
                         // (ADR 0046).
                         Splice::Nothing => 1,
-                        Splice::Entries(m) => m,
+                        // A component's entries, named whole: hidden while
+                        // it is (#4278).
+                        Splice::Entries(m) => {
+                            let plan = &self.ar.refs[q.index()];
+                            if !capped && m > 0 && plan.prop.is_none() && plan.entries.is_empty() {
+                                for j in k..(k + m).min(n) {
+                                    if let Ok(j) = u32::try_from(j) {
+                                        rows.push((j, EntryOf::HiddenWith(*q)));
+                                    }
+                                }
+                            }
+                            m
+                        }
                         Splice::Value => {
                             let plan = &self.ar.refs[q.index()];
                             if let (ListPiece::Element(_), 0, [Step::Elem(x)], None, true) = (

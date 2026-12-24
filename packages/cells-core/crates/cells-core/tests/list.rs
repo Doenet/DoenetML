@@ -355,3 +355,27 @@ fn an_empty_list_property_loads_as_nothing() {
         assert_eq!(text(&doc, "p"), "", "{prop}");
     }
 }
+
+#[test]
+fn a_list_of_points_keeps_each_entry_s_own_dimension() {
+    // #2989, ADR 0137 amended: a list of points holds each entry's own
+    // dimension, written, set as a whole, from a list input or sorted;
+    // a point of two shows no third coordinate.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<p name="a"><list type="point">(1,2,3) (4,5,6)</list></p>
+        <p name="b"><list type="point">(1,2) 2</list></p>
+        <p name="c"><sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort></p>
+        <p name="d"><list name="pl" type="point"/></p><mathInput list name="mi" bindValueTo="$pl"/>
+        <p name="e"><list name="ql" type="point">(1,2) (3,4)</list></p><updateValue name="uv" target="$ql" newValue="(1,2,3) (4,5,6)"/>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "a"), "(1, 2, 3), (4, 5, 6)");
+    assert_eq!(common::text(&doc, "b"), "(1, 2), 2");
+    assert_eq!(common::text(&doc, "c"), "(0, 1), (1, 2), (3, 4, 5)");
+    assert_eq!(common::text(&doc, "e"), "(1, 2), (3, 4)");
+    common::type_into(&mut doc, "mi", "(1,2), (3,4,5)");
+    assert_eq!(common::text(&doc, "d"), "(1, 2), (3, 4, 5)");
+    let uv = doc.resolve_path("uv").unwrap();
+    doc.act(uv, "updateValue", &[]);
+    assert_eq!(common::text(&doc, "e"), "(1, 2, 3), (4, 5, 6)");
+}
