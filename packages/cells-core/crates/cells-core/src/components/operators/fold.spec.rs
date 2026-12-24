@@ -84,6 +84,30 @@ spec! {
         diagnostics["cells-request-lands-nowhere"]
     }
 
+    // LISTS-2.5, #4392: a text's cell is a handle, never the number.
+    case "a text among the operands is the number it writes" {
+        doenet r#"<text name="t">2</text>
+                  <median name="m"><number>1</number> <text>2</text> <number>9</number></median>
+                  <median name="r">1 $t 9</median>
+                  <min name="n" forceNumeric>5 $t 9</min>
+                  <variance name="v">1 $t 3</variance>"#;
+        expect { "m.value" = 2, "r.value" = 2, "n.value" = 2, "v.value" = 1 }
+    }
+
+    // LISTS-2.5, #4234: the blank, as in a list of maths.
+    case "a boolean among the operands is a blank, warned of" {
+        doenet r#"<boolean name="b">true</boolean><sum name="s">1 $b</sum>"#;
+        diagnostics["doenet-w0203"]
+        expect { "s.expr" = "1 + ＿" }
+    }
+
+    // LISTS-2.5, #4395: a tuple, as in a list of maths.
+    case "a point among the operands is a tuple" {
+        doenet r#"<point name="P">(1,2)</point>
+                  <sum name="s">1 $P</sum><max name="m">1 $P</max><min name="one">$P</min>"#;
+        expect { "s.expr" = "1 + (1, 2)", "m.expr" = "max(1, (1, 2))" }
+    }
+
     case "a copy has its value" {
         doenet r#"<mean name="m">1 2</mean><mean name="c" extend="$m"/>
                   <number name="n">$m</number>"#;

@@ -147,4 +147,25 @@ spec! {
                   <text name="p">$c.yScale $w.yScale $$c(2) $$w(3)</text>"#;
         expect { "p.value" = "3 2 4 4" }
     }
+
+    // Math in it, of the variable written and on the domain written.
+    case "its variable and its domain, written on it" {
+        doenet r#"<clampFunction name="c" variable="t" domain="[0,3]" upperValue="2">t^2</clampFunction>
+                  <wrapFunctionPeriodic name="w" variables="s" upperValue="2">3s</wrapFunctionPeriodic>
+                  <text name="o">$$c(1) $$c(2) $$c(5) $c.variables $c.domain $$w(1) $w.variables</text>"#;
+        expect { "o.value" = "1 2 NaN t [0, 3] 1 s" }
+    }
+
+    // A function in it has its own variable and domain: neither is
+    // replaced here, and past the function's domain there is no value.
+    case "a variable or a domain over a function is refused" {
+        doenet r#"<function name="f" variable="s" domain="[0,1]">s^2</function>
+                  <clampFunction name="c" domain="[0,3]" upperValue="2">$f</clampFunction>
+                  <clampFunction name="d" variable="t">$f</clampFunction>
+                  <clampFunction name="g" variables="x y">x y</clampFunction>
+                  <text name="o">$$c(1) $$c(2) $c.domain $d.variables</text>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute",
+                    "cells-unsupported-attribute"]
+        expect { "o.value" = "1 NaN [0, 1] s" }
+    }
 }

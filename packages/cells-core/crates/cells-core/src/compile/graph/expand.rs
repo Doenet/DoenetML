@@ -149,6 +149,12 @@ impl<'c> Stamp<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // An entry shows hidden by its own hide.
+        if let (true, At::Comp(list), Some(rp)) = (entries, &at, &prop)
+            && rp.sel == PropSel::At(PropAt::List)
+        {
+            self.view_reads_hides(*list);
+        }
         match (at, prop) {
             (At::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -170,8 +176,17 @@ impl<'c> Stamp<'c> {
                     At::Comp(c) => Some(*c),
                     _ => None,
                 };
+                // A point's coordinates whose count follows a value (#2989):
+                // each it can have, live as many as it has.
+                let coords = self.live_coords(p, &at, prop, label.clone(), t);
                 let live = comp.and_then(|c| self.shape(c).live_of(prop.sel));
-                let (mut targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let (mut targets, counted, label) = match coords {
+                    Some((parts, live, label)) => (parts, live, label),
+                    None => {
+                        let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                        (targets, None, label)
+                    }
+                };
                 // A counted list of none is one missing entry, as the build
                 // places it.
                 if targets.is_empty()
@@ -208,7 +223,7 @@ impl<'c> Stamp<'c> {
                             (count, _) => count,
                         }
                     }
-                    None => None,
+                    None => counted,
                 };
                 let held = targets
                     .first()
@@ -314,9 +329,22 @@ impl<'c> Stamp<'c> {
                 // A point's or a vector's coordinates are as many as it has
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
-                self.place_value(m, Role::ListPoint.ty());
+                // Or as many as a value gives, as the build places it.
+                let coords = self.live_coords(p, &at, prop, label.clone(), t);
+                let counted = coords.is_some();
+                let (targets, live, label) = coords.unwrap_or_else(|| {
+                    let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
+                    (targets, None, label)
+                });
+                let ty = Role::ListPoint.ty();
+                self.place_value(m, ty);
                 self.made_point(m, &targets, &label);
+                if let Some(n) = ty.prop_index("numDimensions").filter(|_| counted) {
+                    let s = self.slot(Comp::Made(m), n);
+                    let live = self.or_missing(live);
+                    self.set(s, Def::Alias(live));
+                    self.label(s, live, &label);
+                }
             }
             (at, Some(prop)) => {
                 // A prop its element types (an answer's `submitted`), of an
@@ -613,6 +641,7 @@ impl<'c> Stamp<'c> {
             let ty = tpl.row(e).component_type;
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
+        self.check_gathered_count(t, e, &found);
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
@@ -654,6 +683,27 @@ impl<'c> Stamp<'c> {
         };
         self.set(count, def);
         self.collected.insert((t, e), (copies, follows));
+    }
+
+    /// Refuses each element that read collect `e` of template `t` as a
+    /// fixed count of points ([`GatheredCount`]) where it gathers other than
+    /// that many, or as many as a repeat not around it makes.
+    fn check_gathered_count(&mut self, t: TemplateId, e: ElemId, found: &[Comp]) {
+        let c = self.c;
+        let Some(read) = c.plans.gathered_counts.iter().find(|g| g.collect == (t, e)) else {
+            return;
+        };
+        let around = self.enclosing_repeats(t);
+        let varies = found.iter().any(|&f| {
+            self.enclosing_repeats(self.template_of(f))
+                .iter()
+                .any(|r| !around.contains(r))
+        });
+        if varies || found.len() != read.n {
+            let context = std::mem::replace(&mut self.context, read.reader);
+            self.fail(crate::compile::read::collect_as_points());
+            self.context = context;
+        }
     }
 
     /// The descendants of `c` of `component_type`, in document order, not

@@ -219,7 +219,7 @@ pub(crate) fn joined_op(
 
 /// A hidden port per entry of `entries`, holding its value: an entry that
 /// holds math its expression, which a write through it writes.
-fn entry_ports(
+pub(super) fn entry_ports(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     entries: &[ListEntry],

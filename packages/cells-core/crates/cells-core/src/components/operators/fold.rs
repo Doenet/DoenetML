@@ -227,6 +227,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };
     let has_expr = !(pieces.is_empty() || kind == Kind::Numeric || !over_math);
+    // A point is a tuple among them, as in a list of maths (LISTS-2.5,
+    // LISTS-2.8, #4395): `expr` holds it, and it is no number.
+    let with_point = has_expr
+        && pieces
+            .iter()
+            .any(|p| ctx.entry_kind(p) == Some(ValueKind::Point));
     let symbolic = if !has_expr {
         None
     } else {
@@ -243,7 +249,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 if let Some(opts) = read {
                     ctx.read_as(id, opts);
                 }
-                (id, over_math::numbers_post(ctx, kind, &args, post))
+                // With a point among them, no number: the engine's greatest of
+                // a number and a tuple is the number.
+                let post = if with_point {
+                    post
+                } else {
+                    over_math::numbers_post(ctx, kind, &args, post)
+                };
+                (id, post)
             }
         })
     };
@@ -316,6 +329,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         }
         // Its value is the reduction inside the live value alone.
         Fold::Reduce(..) if capped.is_some() && has_expr => Wire::absent(),
+        Fold::Reduce(..) if with_point => Wire::missing(),
         Fold::Reduce(op, _) => {
             let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
             let max = match op {
@@ -344,7 +358,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         attrs.expand,
         expr,
     )?;
-    let value = over_math::value(&mut wiring, at.expr, numeric);
+    let value = if with_point {
+        numeric
+    } else {
+        over_math::value(&mut wiring, at.expr, numeric)
+    };
     wiring.set_planned(Planned {
         expr,
         value,

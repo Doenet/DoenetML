@@ -218,7 +218,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     // What a collect gathers, read where it settles (`CollectsByAttr`).
     ("collect", &["componentType"]),
     // What a repeat iterates over (outline/repeat_items.rs).
-    ("repeat", &["for"]),
+    // What it iterates over, and the names each iteration's value and
+    // index go by.
+    ("repeat", &["for", "valueName", "indexName", "type"]),
     // The function a `<functionIterates>` applies and the value it starts
     // from (plan/iterates.rs).
     ("functionIterates", &["function", "initialValue"]),
@@ -278,7 +280,16 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("fractionInput", &["forAnswer"]),
     ("booleanInput", &["forAnswer"]),
     ("choiceInput", &["forAnswer"]),
-    ("list", &["hide"]),
+    // How a math list reads its items' text (`list_read_opts`).
+    (
+        "list",
+        &[
+            "hide",
+            "splitSymbols",
+            "functionSymbols",
+            "parseScientificNotation",
+        ],
+    ),
     ("collect", &["from"]),
     (
         "graph",
@@ -493,7 +504,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(
         crate::components::derived::DERIVED
             .iter()
-            .filter(|d| d.of_type(t))
+            .filter(|d| d.of_type(t) && d.name != crate::components::derived::OWN_HIDE)
             .map(|d| d.name),
     );
     // An answer's responses, records a reference reaches by name
