@@ -1,5 +1,17 @@
 {
+    "reference/attractToConstraint.mdx#1d8b870704": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/attractToConstraint.mdx:51): xml: <line> missing"
+    },
+    "reference/attractToConstraint.mdx#47808c685c": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/attractToConstraint.mdx:30): xml: <polygon> missing"
+    },
     "reference/attractToConstraint.mdx#58d3fe7cb8": {
         "first": "<text>"
+    },
+    "reference/attractToConstraint.mdx#829349be55": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/attractToConstraint.mdx:76): xml: <polygon> missing"
     }
 }

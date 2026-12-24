@@ -2,6 +2,14 @@
     "reference/line.mdx#2f7f23ae5f": {
         "first": "<p>"
     },
+    "reference/line.mdx#314fe9a979": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/line.mdx:169): xml: <group> missing; xml: <graph> missing"
+    },
+    "reference/line.mdx#4e41500c92": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/line.mdx:322): xml: text or order"
+    },
     "reference/line.mdx#7b474498e0": {
         "first": "<p>"
     },

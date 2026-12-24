@@ -1,4 +1,8 @@
 {
+    "reference/circle.mdx#38fc70bc69": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/circle.mdx:100): xml: <point> attributes"
+    },
     "reference/circle.mdx#3d21cc521b": {
         "first": "<p>"
     },

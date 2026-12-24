@@ -8,6 +8,14 @@
     "reference/curve.mdx#4655ab4c12": {
         "first": "<text>"
     },
+    "reference/curve.mdx#4d7e6393ed": {
+        "first": "<image>",
+        "cause": "PreFigure: handle numbering (and rounding) only (oracle reference/curve.mdx:705)"
+    },
+    "reference/curve.mdx#548f1912a0": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
     "reference/curve.mdx#5865fc9a27": {
         "first": "<text>"
     },
@@ -20,13 +28,33 @@
     "reference/curve.mdx#8c276bb0d8": {
         "first": "<p>"
     },
+    "reference/curve.mdx#90d75cc2a8": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
     "reference/curve.mdx#b17b44c96b": {
         "first": "<p>"
     },
     "reference/curve.mdx#b459bbc9c7": {
         "first": "<p>"
     },
+    "reference/curve.mdx#bd3eeda750": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
     "reference/curve.mdx#bdd0bba1ef": {
         "first": "<p>"
+    },
+    "reference/curve.mdx#c78832cfa9": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/curve.mdx:159): xml: <graph> extra; xml: <parametric-curve> missing; xml: <line> attributes"
+    },
+    "reference/curve.mdx#cc82144dc3": {
+        "first": "<image>",
+        "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
+    },
+    "reference/curve.mdx#cf948b1098": {
+        "first": "<image>",
+        "cause": "PreFigure: handle numbering (and rounding) only (oracle reference/curve.mdx:755)"
     }
 }

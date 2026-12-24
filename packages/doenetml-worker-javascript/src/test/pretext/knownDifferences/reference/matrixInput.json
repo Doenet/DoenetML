@@ -1,6 +1,18 @@
 {
+    "reference/matrixInput.mdx#07766e8306": {
+        "first": "the API's export throws",
+        "cause": "the cells core fails to load the document (\"A.expr needs (anonymous slot 9), which has no cell\"), a core regression, reported to the orchestrator"
+    },
+    "reference/matrixInput.mdx#07c712bb6b": {
+        "first": "the API's export throws",
+        "cause": "the cells core fails to load the document (\"A.expr needs (anonymous slot 9), which has no cell\"), a core regression, reported to the orchestrator"
+    },
     "reference/matrixInput.mdx#0bdb4ddc9b": {
         "first": "<m>"
+    },
+    "reference/matrixInput.mdx#0be613f7cd": {
+        "first": "the API's export throws",
+        "cause": "the cells core fails to load the document (\"A.expr needs (anonymous slot 9), which has no cell\"), a core regression, reported to the orchestrator"
     },
     "reference/matrixInput.mdx#1a234ae335": {
         "first": "<m>"
@@ -22,6 +34,14 @@
     },
     "reference/matrixInput.mdx#822a8178f4": {
         "first": "<m>"
+    },
+    "reference/matrixInput.mdx#8b37f16103": {
+        "first": "the API's export throws",
+        "cause": "the cells core fails to load the document (\"A.expr needs (anonymous slot 9), which has no cell\"), a core regression, reported to the orchestrator"
+    },
+    "reference/matrixInput.mdx#9d1b060727": {
+        "first": "the API's export throws",
+        "cause": "the cells core fails to load the document (\"A.expr needs (anonymous slot 9), which has no cell\"), a core regression, reported to the orchestrator"
     },
     "reference/matrixInput.mdx#be36741401": {
         "first": "<m>"

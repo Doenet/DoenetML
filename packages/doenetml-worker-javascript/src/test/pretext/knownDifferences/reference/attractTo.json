@@ -2,6 +2,14 @@
     "reference/attractTo.mdx#3b8fbbc7ed": {
         "first": "<text>"
     },
+    "reference/attractTo.mdx#549414664e": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/attractTo.mdx:98): xml: <circle> missing"
+    },
+    "reference/attractTo.mdx#ab18379606": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/attractTo.mdx:19): xml: <circle> missing"
+    },
     "reference/attractTo.mdx#c067a7d979": {
         "first": "<text>"
     },

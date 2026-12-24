@@ -1,0 +1,10 @@
+{
+    "reference/wrapFunctionPeriodic.mdx#7c32f954b9": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/wrapFunctionPeriodic.mdx:31): xml: <graph> extra (the JS core draws no curve for it; cells is right)"
+    },
+    "reference/wrapFunctionPeriodic.mdx#fa3c63140d": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/wrapFunctionPeriodic.mdx:80): xml: <graph> extra (the JS core draws no curve for it; cells is right)"
+    }
+}

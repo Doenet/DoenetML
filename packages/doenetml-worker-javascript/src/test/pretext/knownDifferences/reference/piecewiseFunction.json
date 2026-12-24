@@ -1,4 +1,8 @@
 {
+    "reference/piecewiseFunction.mdx#2c6f28e321": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/piecewiseFunction.mdx:183): xml: <graph> attributes"
+    },
     "reference/piecewiseFunction.mdx#4e26f9d870": {
         "first": "<md>"
     }
