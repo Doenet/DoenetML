@@ -446,7 +446,13 @@ impl TextFind {
                 let Some((Some(target), xs)) = words.split_first() else {
                     return 0.0;
                 };
-                if xs.is_empty() {
+                // A symbol among numbers takes no part in their ordering, so
+                // it has no place (LISTS-2.12).
+                let mut present = xs.iter().flatten().peekable();
+                let symbol_among_numbers = matches!(target, FindKey::Word(_))
+                    && present.peek().is_some()
+                    && present.all(|x| matches!(x, FindKey::Value(_)));
+                if xs.is_empty() || symbol_among_numbers {
                     return 0.0;
                 }
                 let before = |x: &FindKey| x < target || (right && x == target);

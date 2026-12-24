@@ -317,7 +317,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         // Its value is the reduction inside the live value alone.
         Fold::Reduce(..) if capped.is_some() && has_expr => Wire::absent(),
         Fold::Reduce(op, _) => {
-            let single = pieces.len() == 1 && matches!(op, Reduction::Min | Reduction::Max);
+            // A point is a tuple among them, as in a list of maths
+            // (LISTS-2.5, LISTS-2.8, #4395): `expr` holds it, and it is no
+            // number.
+            let (points, pieces): (Vec<_>, Vec<_>) = pieces
+                .into_iter()
+                .partition(|p| has_expr && ctx.entry_kind(p) == Some(ValueKind::Point));
+            let single = points.is_empty()
+                && pieces.len() == 1
+                && matches!(op, Reduction::Min | Reduction::Max);
             let max = match op {
                 Reduction::Sum
                 | Reduction::Product
@@ -326,7 +334,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 | Reduction::Mean => MAX_REDUCED,
                 _ => MAX_VEC_IN - 1,
             };
-            let args = operands_up_to(ctx, &mut wiring, pieces, PieceKind::Math, single, max)?;
+            let mut args = operands_up_to(ctx, &mut wiring, pieces, PieceKind::Math, single, max)?;
+            if !points.is_empty() {
+                args.push(wiring.hidden(Source::constant(crate::program::MISSING)));
+            }
             if single {
                 Wire::own(args[0])
             } else {

@@ -4850,13 +4850,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0076 at "<sort type=\"number\">3 2 <text>5</text></sort>"'
             - 'after the load: unexpected error doenet-e0076 at "<sort type=\"text\"><text>b</text> <number>1</number></sort>"'
-    cells:
-        ref: "#4392"
-        reason: "e0076 at each sort"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"number\">3 2 <text>5</text></sort>"'
-            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"text\"><text>b</text> <number>1</number></sort>"'
 ```
 
 ```yaml case
@@ -4868,12 +4861,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4391"
-        reason: "e0076 at the shuffle"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<shuffle type=\"number\"><number>3</number> <text>3</text></shuffle>"'
-    cells:
-        ref: "#4392"
         reason: "e0076 at the shuffle"
         fails:
             - "after the load: shows"
@@ -4918,16 +4905,6 @@ expectedFailures:
             - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
             - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
             - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
-    cells:
-        ref: "#4396"
-        reason: "no error at any of them: the text is read as a number"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices>"'
-            - 'after the load: no error at "<indexOf target=\"5\"><number>3</number> <text>5</text></indexOf>"'
-            - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
-            - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
-            - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
 ```
 
 ```yaml case
@@ -4946,12 +4923,6 @@ expect:
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
         - { level: warning, marks: <boolean>true</boolean>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4234"
-        reason: "NaN, and the warning for the written boolean marks the sum"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4977,12 +4948,6 @@ doenetML: <p><median><number>1</number> <text>2</text> <number>9</number></media
 expect:
     shows: "2"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#4392"
-        reason: "the text is misplaced: 8"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6187,12 +6152,6 @@ expectedFailures:
         reason: "type text doesn't convert the number, which sorts first: 5, (1 + 2), 10, 3"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4392"
-        reason: "type text doesn't convert the number: e0076"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<sort copy=\"$r\" type=\"text\" />"'
 ```
 
 ```yaml case
@@ -10236,12 +10195,6 @@ expectedFailures:
     js:
         ref: "#1965"
         reason: "shows 4, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "target=\"x\""'
-    cells:
-        ref: "#1965"
-        reason: "shows 1, with no warning"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "target=\"x\""'

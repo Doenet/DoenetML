@@ -1510,7 +1510,9 @@ impl Reduction {
                 let Some((&target, xs)) = inp.split_first() else {
                     return f64::NAN;
                 };
-                if xs.is_empty() {
+                // A target with no value takes no part in the ordering, so
+                // it has no place (LISTS-2.12).
+                if xs.is_empty() || target.is_nan() {
                     return 0.0;
                 }
                 let before = |x: f64| x < target || (right && x == target);
