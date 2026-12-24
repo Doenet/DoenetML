@@ -1492,6 +1492,19 @@ impl<'a> PlanCtx<'_, 'a> {
             })
     }
 
+    /// A reference to each entry of the list `p` names, where the DoenetML
+    /// fixes them; none where its length follows a value.
+    fn fixed_entries(&mut self, p: RefId) -> Result<Option<Vec<RefId>>> {
+        let listed = self.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        Ok(listed
+            .into_iter()
+            .map(|le| match le {
+                ListEntry::Ref(q) if q != p => Some(q),
+                _ => None,
+            })
+            .collect())
+    }
+
     /// [`Self::coords`] of a tuple an entry of which is a list whose
     /// entries the DoenetML fixes (`($l, 7)`, `($l)`): the list's entries
     /// spliced among the coordinates, as a math in brackets reads them
@@ -1530,7 +1543,7 @@ impl<'a> PlanCtx<'_, 'a> {
         for entry in entries {
             let pieces: Vec<Vec<Token>> = match entry[..] {
                 [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
-                    let listed = self.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+                    let refs = self.fixed_entries(p)?;
                     // An entry whose value is a list (a `<convertSetToList>`
                     // in it) is no one coordinate: refused, rather than a
                     // list read as a number (#4315).
@@ -1540,17 +1553,10 @@ impl<'a> PlanCtx<'_, 'a> {
                             "a list holding a list among a point's coordinates".into(),
                         ));
                     }
-                    let refs: Option<Vec<Vec<Token>>> = listed
-                        .into_iter()
-                        .map(|le| match le {
-                            ListEntry::Ref(q) if q != p => Some(vec![Token::Cell(q)]),
-                            _ => None,
-                        })
-                        .collect();
                     match refs {
                         Some(refs) => {
                             spliced = true;
-                            refs
+                            refs.into_iter().map(|q| vec![Token::Cell(q)]).collect()
                         }
                         // One whose length follows a value: none is spliced,
                         // rather than some, which would shift the others.
@@ -1627,6 +1633,42 @@ impl<'a> PlanCtx<'_, 'a> {
                 .is_some_and(|(rt, re)| self.p.rd.holds_a_listed_tuple(rt, re))
     }
 
+    /// Refuses coordinates of which more than a point has are there
+    /// whatever its live lists hold (`(1, 2, 3, 4, $s)`): each entry that
+    /// is no list, and the entries of a list the DoenetML fixes.
+    fn refuse_too_many(&mut self, scope: ElemId, nodes: &[NodeId]) -> Result<()> {
+        let n_refs = self.p.ar.refs.len();
+        let (toks, _) = self
+            .p
+            .rd
+            .math_tokens(&mut self.p.ar, self.t, scope, nodes)?;
+        let mut least = 0;
+        for part in expr::bracket_parts(&toks).map_or(vec![], |(_, parts)| parts) {
+            least += match part[..] {
+                [Token::Cell(p)] => {
+                    let rd = &self.p.rd;
+                    if rd.names_a_collect(&self.p.ar, self.t, p)
+                        || rd.names_iterations(&self.p.ar, self.t, p, false)
+                    {
+                        0
+                    } else if rd.names_a_list(&self.p.ar, self.t, p) {
+                        self.fixed_entries(p)?.map_or(0, |refs| refs.len())
+                    } else {
+                        1
+                    }
+                }
+                _ => 1,
+            };
+        }
+        self.p.ar.truncate_refs(n_refs);
+        match least > crate::limits::MAX_POINT_DIMS {
+            true => Err(Error::Unsupported(format!(
+                "a point of {least} coordinates or more"
+            ))),
+            false => Ok(()),
+        }
+    }
+
     /// The coordinates `nodes` write when how many they are follows a
     /// value ([`Self::has_live_list`]): the entries of the math they are,
     /// spliced in the tick as a `<math>` of them is (LISTS-2.9, #4315),
@@ -1641,6 +1683,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if !self.has_live_list(scope, nodes) {
             return Ok(None);
         }
+        self.refuse_too_many(scope, nodes)?;
         let mt = self.p.rd.own_math_text(nodes, Default::default())?;
         let id = self
             .p
@@ -1661,11 +1704,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let coords = std::array::from_fn(|j| {
             let k = wiring.hidden(Source::computed_k(OpSpec::Mul, fits, j as f64 + 1.0));
             let entry = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Entry), vec![expr, k]));
-            let number = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::Evaluate),
-                vec![entry],
-            ));
-            Source::computed(OpSpec::Sym(SymKind::Coordinate), vec![entry, number])
+            Source::computed(OpSpec::Sym(SymKind::Coordinate), vec![entry])
         });
         Ok(Some((coords, expr)))
     }

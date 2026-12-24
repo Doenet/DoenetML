@@ -176,9 +176,12 @@ fn a_live_list_among_a_point_s_coordinates_is_its_items_there() {
 #[test]
 fn a_live_list_where_its_count_is_fixed_is_refused() {
     for (body, code) in [
-        (r#"<vector>($l, 7)</vector>"#, "cells-unsupported"),
         (
-            r#"<math name="m">($l, 7)</math><vector>$m</vector>"#,
+            r#"<vector tail="(1, 1)">($l, 7)</vector>"#,
+            "cells-unsupported",
+        ),
+        (
+            r#"<math name="m">($l, 7)</math><vector tail="(1, 1)">$m</vector>"#,
             "cells-unsupported",
         ),
         (r#"<vector head="($l, 7)"/>"#, "cells-unsupported"),
@@ -199,4 +202,66 @@ fn a_list_in_the_brackets_of_a_math_list_s_item_is_its_items_there() {
         live(r#"<list type="math">($l) ($l,7)</list>|<list type="math">($k) ($k,7) {$k}</list>"#);
     assert_eq!(text, "(1, 2), (1, 2, 7)|(1, 2), (1, 2, 7), {1, 2}");
     assert_eq!(codes, [""; 0]);
+}
+
+/// A vector whose content has a list whose length follows a value has as
+/// many coordinates as that gives, its tail the origin; so has one of a
+/// math of such, and of a math input (#4315).
+#[test]
+fn a_vector_has_as_many_coordinates_as_a_live_list_gives() {
+    let read = |n: u32, vector: &str| {
+        let doc = load(&format!(
+            r#"<number name="t">{n}</number><sequence name="l" length="$t"/><math name="m">($l, 7)</math>
+            {vector}<p name="p">$v.head; $v.tail; $v.numDimensions</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility),
+            "{vector}"
+        );
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    for vector in [
+        r#"<vector name="v">($l, 7)</vector>"#,
+        r#"<vector name="v">$m</vector>"#,
+    ] {
+        assert_eq!(read(0, vector), "7; 0; 1", "{vector}");
+        assert_eq!(read(1, vector), "(1, 7); (0, 0); 2", "{vector}");
+        assert_eq!(read(2, vector), "(1, 2, 7); (0, 0, 0); 3", "{vector}");
+    }
+    for (value, shown) in [
+        ("7", "7; 0; 1"),
+        ("(3,4)", "(3, 4); (0, 0); 2"),
+        ("(1,2,3)", "(1, 2, 3); (0, 0, 0); 3"),
+    ] {
+        let input =
+            format!(r#"<mathInput name="mi" prefill="{value}"/><vector name="v">$mi</vector>"#);
+        assert_eq!(read(0, &input), shown, "{value}");
+    }
+}
+
+/// Coordinates more than a point has whatever a live list among them
+/// gives are an error, not blanks; and a live list beside a fixed one is
+/// no request reaching its source twice (#4315).
+#[test]
+fn coordinates_past_a_points_most_are_refused_beside_a_live_list() {
+    let codes = |body: &str| -> Vec<String> {
+        let doc = load(&format!(
+            r#"<number name="t">2</number><sequence name="l" length="$t"/><list name="k" type="math">1 2</list><list name="o" type="math">1</list>{body}"#
+        ))
+        .unwrap();
+        doc.diagnostics()
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    for tag in ["point", "vector"] {
+        for coords in ["(1, 2, 3, 4, $l)", "($k, 3, 4, $l)"] {
+            let body = format!("<{tag}>{coords}</{tag}>");
+            assert_eq!(codes(&body), ["cells-unsupported"], "{body}");
+        }
+        assert!(codes(&format!("<{tag}>($o, $l)</{tag}>")).is_empty());
+    }
 }
