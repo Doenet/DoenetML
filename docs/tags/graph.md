@@ -1393,10 +1393,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
+        reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used: at the spacings read from inputs and at the setting read from a text input"
         fails:
+            - 'after the load: unexpected info cells-setting-default at "grid=\"$a $b\""'
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$a $b\""'
             - 'after step 1 (typeMath): unexpected info cells-setting-default at "grid=\"$t\""'
+            - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$a $b\""'
             - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```
 

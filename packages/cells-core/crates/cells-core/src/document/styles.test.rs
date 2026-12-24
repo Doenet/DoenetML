@@ -249,3 +249,47 @@ fn a_type_made_as_another_describes_its_style_with_its_noun() {
         "thick blue line|blue point|blue point|thick blue line|thick blue curve|thick blue polyline|thick blue"
     );
 }
+
+/// An override written as a reference follows it, read as not written
+/// while it is no value the key takes (ATTRIBUTES-1.3, DIAGNOSTICS-2.8,
+/// #3010), with an info at each attribute read from an input.
+#[test]
+fn an_override_from_an_input_follows_it() {
+    use crate::Request;
+    let mut doc = load(
+        r#"<mathInput name="s" prefill="8"/><textInput name="k" prefill="diamond"/>
+<graph><point name="P" markerSize="$s" markerStyle="$k">(1,2)</point></graph>"#,
+    )
+    .unwrap();
+    let p = find(&doc, "P");
+    let read = |doc: &crate::Document| -> serde_json::Value {
+        serde_json::from_str(&doc.selected_style(p).0).unwrap()
+    };
+    let s = read(&doc);
+    assert_eq!(
+        (s["markerSize"].as_f64(), s["markerStyle"].as_str()),
+        (Some(8.0), Some("diamond"))
+    );
+    let infos: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-setting-default")
+        .filter_map(|d| d.attribute.clone())
+        .collect();
+    assert_eq!(infos, ["markerSize", "markerStyle"]);
+    let mi = doc.cell("s", "expr").unwrap();
+    let v = doc.parse_math("-3").unwrap();
+    doc.request(&[Request { cell: mi, value: v }]);
+    let s = read(&doc);
+    assert_eq!(
+        (s["markerSize"].as_f64(), s["markerStyle"].as_str()),
+        (Some(5.0), Some("diamond"))
+    );
+    let ti = doc.cell("k", "value").unwrap();
+    let v = doc.intern("blob");
+    doc.request(&[Request { cell: ti, value: v }]);
+    assert_eq!(read(&doc)["markerStyle"], "circle");
+    let v = doc.parse_math("4").unwrap();
+    doc.request(&[Request { cell: mi, value: v }]);
+    assert_eq!(read(&doc)["markerSize"].as_f64(), Some(4.0));
+}

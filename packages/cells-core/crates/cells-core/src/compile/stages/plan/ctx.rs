@@ -1710,10 +1710,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .ref_target_type(&self.p.ar, self.t, p)
             .ok()
             .flatten()
-            .filter(|&ty| crate::components::values::boolean::valueless_in_math(ty))
         else {
             return;
         };
+        // A `<line>` is its equation where a math reads it, as the current
+        // core's (REFERENCES-2.2, #4166): the prop it shows.
+        if ty.def().default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows {
+                prop: "equation", ..
+            }) = ty.typing().and_then(|t| t.stands_in)
+            && let Some(prop) = RefProp::named(ty, "equation")
+        {
+            self.p.ar.ref_mut(p).prop = Some(prop);
+            return;
+        }
+        if !crate::components::values::boolean::valueless_in_math(ty) {
+            return;
+        }
         let shown = self.ref_shown(p);
         let message = format!(
             "{shown} is a <{}>, which has no value a <{what}> can read. To read one of its properties, name it, as {shown}.prop",
@@ -2786,8 +2799,10 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         }
         let toks = mt.tokens().to_vec();
-        // Nothing written is the blank, no number.
+        // Nothing written is the blank, no number, and so is a formula
+        // holding one (`2+()`): that shows its formula, not a number.
         !toks.is_empty()
+            && !crate::compile::ir::expr::holds_blank(&toks)
             && toks.iter().enumerate().all(|(i, t)| match t {
                 Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
                 Token::Ident(name) => {
