@@ -426,3 +426,19 @@ fn a_count_read_from_outside_a_case_is_that_number() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "1, 1");
 }
+
+/// A group made from a select, of one pick or several, shows the same
+/// picks: the select made again where the group stands, following its
+/// source (ADR 0140, #3893).
+#[test]
+fn a_group_made_from_a_select_shows_its_picks() {
+    for seed in 0..4 {
+        for src in [
+            r#"<p name="p1"><select name="s"><option><math>1</math></option><option><math>2</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+            r#"<p name="p1"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+        ] {
+            let doc = load_seeded(src, seed);
+            assert_eq!(text(&doc, "p1"), text(&doc, "p2"), "seed {seed}: {src}");
+        }
+    }
+}

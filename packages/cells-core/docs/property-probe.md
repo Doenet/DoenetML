@@ -13,7 +13,7 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   419 | 4863 |    9% |
+| attributes refused                                  |   405 | 4863 |    8% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    57 |      |       |
 
@@ -70,7 +70,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
 | `circle`                         |          0/43 |    0 |     0 |    0 |        0 |          6/38 |
 | `clampFunction`                  |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
-| `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
+| `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |          3/30 |
 | `cobwebPolyline`                 |          0/46 |    0 |     0 |    0 |        0 |         14/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
 | `collect`                        |           0/6 |    0 |     0 |    0 |        0 |           0/3 |
@@ -292,7 +292,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `video`                          |          0/20 |    0 |     0 |    0 |        0 |          1/13 |
 | `when`                           |          0/24 |    0 |     0 |    0 |        0 |          2/19 |
 | `wrapFunctionPeriodic`           |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
-| `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
+| `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |          3/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
 | `xor`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `yLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
