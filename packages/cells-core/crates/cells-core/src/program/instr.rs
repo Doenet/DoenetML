@@ -383,6 +383,11 @@ pub enum SymKind {
         /// two points.
         coeffs: bool,
     },
+    /// `vy = m vx + k` of a slope `m` (input 0) and an intercept `k`
+    /// (input 1) in the variables inputs 2 and 3, as the current core's
+    /// best-fit line writes its equation; blank where either is no
+    /// number. One-way.
+    SlopeIntercept,
     /// The list of the 1-based places of the bits set in input 0, a
     /// whole number (bit 0 is place 1): a `<matching>` premise's matched
     /// responses, held as a mask, as the current core's list of their
@@ -1560,6 +1565,7 @@ impl SymKind {
                 | SymKind::ListItem
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation { .. }
+                | SymKind::SlopeIntercept
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MathNumber
                 | SymKind::AsWritten
@@ -1741,6 +1747,7 @@ impl OpSpec {
             ) => 1,
             OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
             OpSpec::Sym(SymKind::AsWritten) => 3,
+            OpSpec::Sym(SymKind::SlopeIntercept) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
                     9
@@ -2148,6 +2155,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
+            OpSpec::Sym(SymKind::SlopeIntercept),
             OpSpec::Sym(SymKind::NumberAsMath {
                 writes: false,
                 symbolic: false,
@@ -2431,13 +2439,14 @@ mod arity {
                     SymKind::AsWritten => 123,
                     SymKind::BezierPoints { .. } => 125,
                     SymKind::Column { .. } => 126,
+                    SymKind::SlopeIntercept => 127,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 155;
+    const N_TAGS: usize = 156;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

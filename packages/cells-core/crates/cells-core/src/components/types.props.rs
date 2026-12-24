@@ -1155,7 +1155,12 @@ impl ComponentType {
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
             ],
-            BestFitLine => &[("points", ListOf(Point))],
+            BestFitLine => &[
+                ("points", ListOf(Point)),
+                // `y = m x + k`, and its variables as a line's.
+                ("equation", Is(Math)),
+                ("variables", Is(Math)),
+            ],
             Line => &[
                 ("basedOnDirection", Is(Boolean)),
                 // Its equation (REFERENCES-2.2).
@@ -1243,9 +1248,9 @@ impl ComponentType {
                 ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
-                // 0, 1 or 2 for a function's graph, a parametric curve or a
-                // Bézier spline, which the current core reads as a text.
-                ("curveType", Code),
+                // `function`, `parameterization` or `bezier`, as the
+                // current core names a curve's kind.
+                ("curveType", Is(Text)),
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
                 ("parametric", Is(Boolean)),
@@ -1264,7 +1269,8 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
-                // Its points' control directions (a code, as `curveType`),
+                // Its points' control directions (a code, which a reader
+                // writes; the current core shows a word, CORE-REQUESTS),
                 // control vectors and control points (ADR 0091).
                 ("vectorControlDirections", Code),
                 ("previousControls", ListOf(Point)),

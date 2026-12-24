@@ -503,7 +503,9 @@ impl Document {
             };
             return Ok(self.math.engine.parse_as(text, Some(&opts))?.to_value());
         }
-        if list {
+        if list && text.trim().is_empty() {
+            Ok(self.math.engine.empty_list().to_value())
+        } else if list {
             self.parse_saved_math(text)
         } else {
             self.parse_math(text)
@@ -524,6 +526,11 @@ impl Document {
         latex: &str,
     ) -> std::result::Result<f64, String> {
         let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        // Nothing entered in a list input: the empty list, no entry
+        // (ACTIONS-1.4), where a blank math would be one blank entry.
+        if list && latex.trim().is_empty() {
+            return Ok(self.math.engine.empty_list().to_value());
+        }
         let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
         if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
             return Err(several_values(latex));
@@ -543,6 +550,29 @@ impl Document {
             Ok(h) => (!list && crate::sym::extract::operator(engine.expr(h)) == "list")
                 .then(|| several_values(latex)),
         }
+    }
+
+    /// The LaTeX the box of math input `input` shows for its literal
+    /// prefill, where it holds a string `removeStrings` takes out: the
+    /// prefill as written, which its value, that LaTeX read as an entry,
+    /// is not (mathInput.remove-strings, #2996). None for any other.
+    pub fn prefill_shown_latex(&self, input: CompIdx) -> Option<String> {
+        let text = self.attr_text(input, "prefill")?;
+        let remove: Vec<String> = self
+            .box_attr(input, "removeStrings")?
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let (_, opts, _) = self.math_latex_reading(input, "");
+        let opts = crate::sym::ParseOpts {
+            latex: false,
+            no_split: !self.splits_symbols(input),
+            ..opts
+        };
+        let mut engine = crate::sym::Engine::new();
+        let h = engine.parse_as(text.trim(), Some(&opts)).ok()?;
+        let shown = engine.latex(h);
+        (crate::sym::latex_input::remove_strings(&shown, &remove) != shown).then_some(shown)
     }
 
     /// `latex` made ready for the parser as math input `input` reads it,

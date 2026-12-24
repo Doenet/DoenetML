@@ -143,7 +143,17 @@ impl<'a> Planning<'a> {
                         self.box_in_place(t, k, error);
                         boxed_awards = true;
                     }
-                    None => awards.push(k),
+                    // One reading its own answer is an error at the
+                    // reference, boxed in its place (#3682).
+                    None => match self.reads_own_answer(el, node) {
+                        Some((m, error)) => {
+                            self.ar.error_at(m, &error);
+                            let quiet = Error::BoxedReferent(self.rd.dast.macro_display(m));
+                            self.box_in_place(t, k, quiet);
+                            boxed_awards = true;
+                        }
+                        None => awards.push(k),
+                    },
                 },
                 // The values it records beside its inputs (ADR 0098).
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
@@ -462,6 +472,10 @@ impl<'a> Planning<'a> {
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else {
+            // An operator written with nothing on one side (`x^`) is
+            // likely a typo: a warning at the answer (#3700,
+            // DIAGNOSTICS-2.2).
+            self.warn_dangling(el, &text_nodes);
             let id = self.answer_math(t, scope, &[el], &text_nodes)?;
             Source::sym_expr(id, Post::None)
         };
@@ -627,6 +641,102 @@ impl<'a> Planning<'a> {
             how: how.to_string(),
             written: written.trim().to_string(),
         })
+    }
+
+    /// A warning at `at` when its content `nodes` writes an operator with
+    /// nothing on one side (`cells-missing-operand`), as a math's text
+    /// is (#3509, #3700).
+    fn warn_dangling(&mut self, at: NodeId, nodes: &[NodeId]) {
+        use crate::compile::ir::expr::{Token, dangling_operator, missing_operand, tokenize};
+        let d = self.rd.dast;
+        let mut toks = Vec::new();
+        let mut text = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    if tokenize(d.str(n), &mut toks).is_err() {
+                        return;
+                    }
+                    text.push_str(d.str(n));
+                }
+                NodeKind::Element | NodeKind::Macro => {
+                    toks.push(Token::Ident("x".into()));
+                    text.push('…');
+                }
+                _ => {}
+            }
+        }
+        if dangling_operator(&toks) {
+            self.ar.warn(
+                at,
+                crate::compile::ir::expr::MISSING_OPERAND,
+                &missing_operand(&text),
+            );
+        }
+    }
+
+    /// The first reference in award `award` (written in answer `answer`)
+    /// to that answer itself (#3682), with its error: reading the
+    /// answer's current responses is a cycle (`doenet-e0005`), since the
+    /// award decides the answer they are read from; anything else of it
+    /// (the answer, its submitted record) is refused, since a submission
+    /// writes that record from the award.
+    fn reads_own_answer(&self, answer: NodeId, award: NodeId) -> Option<(NodeId, Error)> {
+        let d = self.rd.dast;
+        let name = d
+            .attr_peek(answer, "name")
+            .map(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .filter(|&&n| d.kind(n) == NodeKind::Text)
+                    .map(|&n| d.str(n))
+                    .collect::<String>()
+            })
+            .filter(|n| !n.trim().is_empty())?;
+        let mut todo = vec![award];
+        while let Some(n) = todo.pop() {
+            match d.kind(n) {
+                NodeKind::Macro => {
+                    let path = d.macro_path(n);
+                    // The answer bare, or its record; any other name after
+                    // it is that name's own error (a name by position).
+                    let second = path.get(1).map(|&p| d.strings.get(p).to_ascii_lowercase());
+                    let record = match second.as_deref() {
+                        None => Some(false),
+                        Some("currentresponse" | "currentresponses") => Some(true),
+                        Some("submittedresponse" | "submittedresponses") => Some(false),
+                        Some(_) => None,
+                    };
+                    if path
+                        .first()
+                        .is_some_and(|&p| d.strings.get(p) == name.trim())
+                        && let Some(current) = record
+                    {
+                        let display = d.macro_display(n);
+                        let error = if current {
+                            Error::CycleAt {
+                                label: display,
+                                marks: vec![n],
+                                boxes: Vec::new(),
+                            }
+                        } else {
+                            Error::Banned(format!(
+                                "'${display}' is read by an award of that answer, whose credit its submission records: an award reads the answer's inputs, not the answer"
+                            ))
+                        };
+                        return Some((n, error));
+                    }
+                }
+                NodeKind::Element => {
+                    todo.extend(d.children(n).iter().copied());
+                    for a in d.attrs(n) {
+                        todo.extend(d.attr_children(a).iter().copied());
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
     }
 
     /// The factor `creditByAttempt` gives the credit (#3760): its entry
@@ -852,10 +962,17 @@ impl<'a> Planning<'a> {
         let closed = if after_correct {
             let none_left =
                 wiring.hidden(Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0));
-            let full = wiring.hidden(Source::op(
+            // Correct: the credit recorded is all the factor it was
+            // earned at allows (`creditByAttempt`, #3760), and not 0.
+            let at_factor = wiring.hidden(Source::computed(
                 OpSpec::Le,
-                vec![Arg::Const(1.0), Arg::Own(ports.credit)],
+                vec![ports.creditFactorUsed, ports.credit],
             ));
+            let some = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(ports.credit)],
+            ));
+            let full = wiring.hidden(Source::computed(OpSpec::Min, vec![at_factor, some]));
             let full_submitted = wiring.hidden(Source::computed(OpSpec::Mul, vec![full, ever]));
             Source::computed(OpSpec::Max, vec![none_left, full_submitted])
         } else {

@@ -1,0 +1,82 @@
+//! How an answer, an award or a when compares (#2866): the export names
+//! the settings `compare_attrs` reads on each, and a math answer takes
+//! each written on any of them, refusing none.
+
+use cells_core::components::schema;
+use cells_core::testing::test_utils::load;
+
+const SETTINGS: &[(&str, &str)] = &[
+    ("symbolicEquality", "true"),
+    ("simplifyOnCompare", "full"),
+    ("expandOnCompare", "true"),
+    ("unorderedCompare", "true"),
+    ("matchByExactPositions", "true"),
+    ("allowedErrorInNumbers", "0.01"),
+    ("allowedErrorIsAbsolute", "true"),
+    ("includeErrorInNumberExponents", "true"),
+    ("numSignErrorsMatched", "1"),
+    ("caseInsensitiveMatch", "true"),
+    ("matchBlanks", "true"),
+];
+
+fn attributes(tag: &str) -> Vec<String> {
+    let schema = schema();
+    let element = schema["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["name"] == tag)
+        .expect("the tag");
+    element["attributes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["name"].as_str().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn the_export_names_how_an_answer_an_award_and_a_when_compare() {
+    for tag in ["answer", "award", "when"] {
+        let names = attributes(tag);
+        for (name, _) in SETTINGS {
+            assert!(names.iter().any(|n| n == name), "<{tag}> {name}");
+        }
+    }
+    let answer = attributes("answer");
+    for name in [
+        "numAwardsCredited",
+        "disableAfterCorrect",
+        "displayDigitsForResponses",
+    ] {
+        assert!(answer.iter().any(|n| n == name), "<answer> {name}");
+    }
+    assert!(attributes("award").iter().any(|n| n == "feedbackText"));
+}
+
+#[test]
+fn a_math_answer_takes_each_setting_on_itself_its_award_and_its_when() {
+    for (name, value) in SETTINGS {
+        for src in [
+            format!(r#"<answer {name}="{value}">x+x</answer>"#),
+            format!(
+                r#"<answer><mathInput name="mi"/><award {name}="{value}">x+x</award></answer>"#
+            ),
+            format!(
+                r#"<answer><mathInput name="mi"/><award><when {name}="{value}">$mi = x+x</when></award></answer>"#
+            ),
+        ] {
+            let doc = load(&src).unwrap();
+            // Accessibility notes on a bare answer aside (`doenet-a…`).
+            let codes: Vec<_> = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| {
+                    d.kind == cells_core::DiagnosticKind::Error || d.code.starts_with("cells-")
+                })
+                .map(|d| d.code.to_string())
+                .collect();
+            assert!(codes.is_empty(), "{src}: {codes:?}");
+        }
+    }
+}

@@ -225,3 +225,19 @@ test("a cascade's message is a paragraph on both sides", () => {
     );
     assert.deepEqual(dom, []);
 });
+
+test("a nested document's root class is no difference", () => {
+    // a code editor's preview: the JS viewer's nested root is a bare div,
+    // the prototype's carries `doenet-document`, as at the page root
+    const rows = (inner) => [
+        ["document", "div.doenet-document", "", -1, 0, {}],
+        ["codeEditor", "div.code-editor", "", 0, 1, {}],
+        ["codeEditor", inner, "", 1, 2, {}],
+        ["p", "div.para[role=paragraph]", "a", 2, 3, {}],
+    ];
+    const { dom } = compareRenders(
+        render(rows("div")),
+        render(rows("div.doenet-document")),
+    );
+    assert.deepEqual(dom, []);
+});

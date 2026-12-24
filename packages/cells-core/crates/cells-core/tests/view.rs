@@ -5242,3 +5242,98 @@ fn a_vectors_math_coordinate_shows_its_latex() {
         r"\left( 1, 7 \right)"
     );
 }
+
+/// A property after an index into a sort or a shuffle of components is
+/// its `k`-th entry's, the child the run puts there, not its `k`-th
+/// child's (#4502): a math's value, text and LaTeX of one of maths,
+/// numbers and lists of them; refused where it isn't read so (`hide`).
+#[test]
+fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
+    let doc = load(
+        r#"<p><sort name="s"><number>3</number><number>1</number><mathList>4 2</mathList></sort></p><p name="p">$s[1] $s[1].latex $s[2].text $s[3].value $s[4].number</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 2 3 4");
+    // No child writes a hide: each entry it shows is shown.
+    let doc = load(
+        r#"<p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p><p name="p">$s[1].hide $s[3].hidden</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false false");
+    let doc = load(
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+}
+
+/// A value in a graph that a reference made, not written, says so: its
+/// PreFigure drawing orders it after what is written (#2925).
+#[test]
+fn a_reference_in_a_graph_says_it_was_made_by_one() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+<graph name="g"><point name="Q">(1,2)</point>$P<list>$P (5,6)</list></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("madeByReference")
+            .is_none()
+    );
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "g") else {
+        panic!("a graph");
+    };
+    let made: Vec<bool> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(
+                props(&root.elements[&e.id]).get("madeByReference") == Some(&Value::Bool(true)),
+            ),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    // The reference in the graph says so; those in its list do not.
+    assert_eq!(made[..2], [false, true]);
+    assert!(made[2..].iter().all(|m| !m), "{made:?}");
+}
+
+/// An entry's hide and hidden: a computed list's (a `<cumulativeSum>`'s)
+/// are the list's own; a typed list of references, each to one value,
+/// reads its `k`-th one's; a vector list's entry `value` is its
+/// displacement, by index too; and an index past the end of a list in
+/// error is no second error (stream 14's reds of 167269889 and 482edbac5).
+#[test]
+fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
+    let doc = load(
+        r#"<setup><math name="a" hide>1</math><math name="b">2</math><sequence name="q" length="3"/><cumulativeSum name="c">$q</cumulativeSum></setup><mathList name="l">$a $b</mathList><list name="vl" type="vector">(1,2) (3,4)</list><p name="p">$l[1].hide $l[1].hidden $l[2].hide $l[2].hidden|$c[2].hide $c[2].hidden|$vl[2].value[1] $vl[2].value</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.rendered_text(p),
+        "true true false false|false false|3 (3, 4)"
+    );
+    // A reference after a sequence among other items, its list an error:
+    // the error is the list's alone.
+    let doc = load(
+        r#"<mathInput name="k" prefill="2"/><p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>7</number></list></p><p name="p">$s[4]</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-unsupported".to_string()]);
+}

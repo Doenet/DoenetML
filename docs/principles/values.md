@@ -1464,15 +1464,15 @@ expectedFailures:
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
     cells:
-        ref: "#3075, #4455"
-        reason: "a name in a conditionalContent with no else gives a tag no info, and a missing boolean is a blank, not false"
+        ref: "#4455, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a missing boolean is a blank, not false; and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
             - "after the load: renders P4: label"
-            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
-            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
-            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
-            - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
             - "after the load: renders P5: label"
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\" hide/>"'
 ```
 
 ```yaml case
@@ -1860,10 +1860,10 @@ expectedFailures:
             - "after the load: renders e: center"
             - 'after the load: no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
     cells:
-        ref: "#3075"
-        reason: "a name in a conditionalContent with no else gives a tag no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a name in a conditionalContent with no else is decided at load and stays; the case expects it to go once a case is shown"
         fails:
-            - 'after the load: no info at "<point name=\"Q\" extend=\"$cc.P\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<point name=\"Q\" extend=\"$cc.P\"/>"'
 ```
 
 ```yaml case
