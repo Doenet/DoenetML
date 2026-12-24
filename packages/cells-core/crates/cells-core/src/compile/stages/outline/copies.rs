@@ -152,6 +152,16 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// The every-branch error of the interface name reference `p` ends at,
+    /// a group of several in one case and one collection in another.
+    fn iface_copy_differs(&self, p: RefId) -> Option<Error> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        self.rd().iface_groups_differ(*cid, path, plan.node)
+    }
+
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Some(p) = self.with_clones(|cp| cp.plan_extend(t, e))? else {
             // A group that holds the choice it is made from, beside content
@@ -220,6 +230,12 @@ impl Outlining<'_> {
                 self.settled.iteration_copies.insert((t, e), p);
                 (it, ROOT_SCOPE)
             }
+            // An iteration a cell names (`<group extend="$r[$k]"/>`), of
+            // values: a component for each, reading its value there.
+            None if let Some((it, xs)) = self.iteration_by_cell(t, e, p) => {
+                self.settled.iteration_copies.insert((t, e), p);
+                return self.copy_values_by_cell(t, e, p, it, &xs);
+            }
             // A pick of a select of several options, each holding one
             // element: the copy holds a select picking as that pick does,
             // each option a copy of its element read through the pick
@@ -231,6 +247,7 @@ impl Outlining<'_> {
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
             // that one, each case a copy of what that case names (#3840).
+            None if let Some(error) = self.iface_copy_differs(p) => return Err(error),
             None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
                 return self.copy_iface_cases(t, e, p, cid, &xs);
             }
@@ -373,6 +390,106 @@ impl Outlining<'_> {
             Body::Repeat { template } => Some(template),
             _ => None,
         }
+    }
+
+    /// The iteration template a `<group>` `e` of template `t` extends by
+    /// an index a cell gives (`$r[$k]`, REFERENCES-1.10), and the
+    /// components it holds, when each is a value: a component is not read
+    /// through a cell, its value is. None for a copy, which keeps the
+    /// iteration it was made from.
+    fn iteration_by_cell(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(TemplateId, Vec<ElemId>)> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.plays(Role::Group) || el.copy.unlinked() {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let [before @ .., Step::Elem(x), Step::Iter(ip)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !ip.is_dynamic()
+            || !before.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Body::Repeat { template } =
+            self.outlined(self.rd().template_up(t, plan.hops)).elems[x.index()].body
+        else {
+            return None;
+        };
+        let mut xs = Vec::new();
+        for c in &self.outlined(template).children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) => {
+                    let el = &self.outlined(template).elems[x.index()];
+                    let ty = el.component_type;
+                    if !ty.copyable()
+                        || ty.symbolic()
+                        || ty.is_input()
+                        || !matches!(el.body, Body::Plain)
+                        || ty.resolve_prop("value").is_none()
+                        // Its own `hide` or how it is shown would be lost.
+                        || el.node == NodeId::NONE
+                        || self
+                            .dast
+                            .attrs(el.node)
+                            .any(|a| !self.dast.attr_name(a).eq_ignore_ascii_case("name"))
+                        || self.dast.children(el.node).iter().any(|&c| {
+                            self.dast.kind(c) == NodeKind::Element
+                                && self.rd().is_presentation_child(c)
+                        })
+                    {
+                        return None;
+                    }
+                    xs.push(x);
+                }
+                _ => return None,
+            }
+        }
+        Some((template, xs))
+    }
+
+    /// Give group `e` of template `t` a component for each of `xs`, those
+    /// of iteration `it`, which `p` reaches by a cell: of its type and
+    /// name, reading its value there.
+    fn copy_values_by_cell(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        it: TemplateId,
+        xs: &[ElemId],
+    ) -> Result<()> {
+        let scope = self.rd().child_scope(t, e);
+        let mut kids = Vec::with_capacity(xs.len());
+        for &x in xs {
+            let el = &self.outlined(it).elems[x.index()];
+            let (ty, name) = (el.component_type, el.name);
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.steps.push(Step::Elem(x));
+            plan.prop = ty.resolve_prop("value").map(|sel| RefProp::of(ty, sel));
+            let rp = self.ar.push_ref(plan);
+            let ne = self.push_elem_visible_to(t, NodeId::NONE, ty, name, scope, e)?;
+            self.outlined_mut(t).elems[ne.index()].extend = Some(rp);
+            self.work.to_plan.push((t, ne));
+            // Planned as one written with `extend` is.
+            self.settled.branch_prop_elems.insert((t, ne));
+            kids.push(Child::Elem(ne));
+        }
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.splice(0..0, kids);
+        el.extend = None;
+        if el.node == NodeId::NONE {
+            el.cloned = false;
+        }
+        Ok(())
     }
 
     /// Whether the iteration reference `p` of template `t` ends in (as
