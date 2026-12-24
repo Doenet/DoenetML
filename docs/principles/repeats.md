@@ -1095,13 +1095,6 @@ expect:
 name: an empty group in for is no item, nor is a group whose composites hold nothing
 doenetML: <setup><group name="e"/><group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent><conditionalContent><case condition="false"><text>a</text></case></conditionalContent></group><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p><repeat name="r" for="$e $g" valueName="d">[$d.P]</repeat></p><p>$r.numItems</p><p><repeat name="r2" for="$none $g" valueName="d">[$d.P]</repeat></p><p>$r2.numItems</p>
 expect: { shows: "[(1,0)] 1 [(1,0)] 1" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a group of composites is taken as an item of several components, and a name after an item of several references is not read yet"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0094 at "$d.P"'
 ```
 
 ```yaml case
@@ -1160,14 +1153,6 @@ expectedFailures:
         reason: "while the case shows nothing, $d.P is a blank: the item is taken as its one shown math"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3825"
-        reason: "a group holding a conditionalContent in for is cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$d.P"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$d.P"'
 ```
 
 ```yaml case

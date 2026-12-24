@@ -137,21 +137,6 @@ impl<'a> SourceReader<'a> {
                     ));
                 }
                 Token::Comma => i += 1,
-                // A symbol (`through="A"`) is not a point here: undefined,
-                // with a warning, for every type that takes a point list.
-                Token::Ident(sym) => {
-                    let message = format!(
-                        "`{}` holds `{sym}`, which is not a point with numbers: \
-                         the point is undefined.",
-                        d.attr_name(a)
-                    );
-                    let w = ar.warn(node, "cells-point-not-numerical", &message);
-                    out.push(GivenPoint::Tuple([
-                        Source::undefined(w),
-                        Source::undefined(w),
-                    ]));
-                    i += 1;
-                }
                 other => {
                     // Points written as vector arithmetic (ADR 0083).
                     if let Some(points) =
@@ -159,11 +144,31 @@ impl<'a> SourceReader<'a> {
                     {
                         return Ok(points);
                     }
-                    // A number (`vertices="(1,2) 3"`), signed or not, is no
-                    // point: an error at the attribute, and the point blank;
-                    // the element is made with the others (#4070).
+                    // A symbol or another math that is no point
+                    // (`through="A 2B"`) keeps its math (#4070): the piece
+                    // between spaces, else the symbol alone (`A(1,2)`).
+                    let item = self.item_at(d.attr_children(a), &toks, i);
+                    let symbol = matches!(other, Token::Ident(_)).then_some(&toks[i..=i]);
+                    if let Some((len, point)) = item
+                        .into_iter()
+                        .chain(symbol)
+                        .find_map(|it| Some((it.len(), self.whole_math_point(ar, t, it)?)))
+                    {
+                        out.push(point);
+                        i += len;
+                        continue;
+                    }
+                    // A number (`vertices="(1,2) 3"`), signed or worked out
+                    // (`1+2`), is no point: an error at the attribute, and
+                    // the point blank; the element is made with the others
+                    // (#4070).
                     let len = match (other, toks.get(i + 1)) {
-                        (Token::Num(_), _) => 1,
+                        _ if let Some(item) = item
+                            && self.whole_number(ar, item) =>
+                        {
+                            item.len()
+                        }
+                        (Token::Num(_) | Token::Ident(_), _) => 1,
                         (Token::Op('-' | '+'), Some(Token::Num(_))) => 2,
                         _ => 0,
                     };
@@ -176,6 +181,7 @@ impl<'a> SourceReader<'a> {
                                     | Token::Cell(_)
                                     | Token::Ident(_)
                                     | Token::Num(_)
+                                    | Token::Op('-' | '+')
                             )
                         );
                     if alone {
@@ -185,11 +191,9 @@ impl<'a> SourceReader<'a> {
                         }
                         .at_attr(d.attr_name(a));
                         ar.error_at(node, &error);
-                        let w = Warned::raised();
-                        out.push(GivenPoint::Tuple([
-                            Source::undefined(w),
-                            Source::undefined(w),
-                        ]));
+                        // The blank, which shows as one (ADR 0046).
+                        let blank = || Source::constant(crate::program::MISSING);
+                        out.push(GivenPoint::Tuple([blank(), blank()]));
                         i += len;
                         continue;
                     }
@@ -457,7 +461,9 @@ impl<'a> SourceReader<'a> {
         (n > 0).then_some((el.component_type, n))
     }
 
-    /// Points in a point-list attribute, counted from its text alone.
+    /// Points in a point-list attribute, counted from its text alone: its
+    /// parentheses, its references, and the pieces between them that are
+    /// no point, a number or a symbol (#4070).
     pub(in crate::compile) fn count_points_in_attr(&self, el: NodeId, name: &str) -> Result<usize> {
         let d = self.dast;
         let Some(a) = (el != NodeId::NONE).then(|| d.attr(el, name)).flatten() else {
@@ -469,18 +475,35 @@ impl<'a> SourceReader<'a> {
             match d.kind(node) {
                 NodeKind::Macro if depth == 0 => n += 1,
                 NodeKind::Text => {
+                    // A word of letters and digits outside parentheses,
+                    // between spaces, commas and parentheses.
+                    let mut word = String::new();
+                    let alone = |w: &mut String| {
+                        let w = std::mem::take(w);
+                        let w = w.strip_prefix(['-', '+']).unwrap_or(&w);
+                        usize::from(
+                            !w.is_empty()
+                                && w.chars()
+                                    .all(|c| c.is_alphanumeric() || matches!(c, '.' | '_')),
+                        )
+                    };
                     for c in d.str(node).chars() {
                         match c {
                             '(' => {
                                 if depth == 0 {
                                     n += 1;
+                                    // `2(1,2)`: one point.
+                                    word.clear();
                                 }
                                 depth += 1;
                             }
                             ')' => depth -= 1,
-                            _ => {}
+                            _ if depth != 0 => {}
+                            _ if c == ',' || c.is_whitespace() => n += alone(&mut word),
+                            _ => word.push(c),
                         }
                     }
+                    n += alone(&mut word);
                 }
                 _ => {}
             }
@@ -489,22 +512,27 @@ impl<'a> SourceReader<'a> {
     }
 }
 
-/// Point lists against `<testList>`: a symbol is not a point, and says so.
+/// Point lists against `<testList>`.
 #[cfg(test)]
 mod tests {
     use crate::testing::dast::{document, el, load, mac};
     use crate::testing::prop_value as value;
 
     #[test]
-    fn a_symbol_is_an_undefined_point_with_a_warning() {
+    fn a_symbol_keeps_its_math_with_no_diagnostic() {
         let doc = load(document([el("testList")
             .name("l")
-            .attr("points", "A (1,2)")]))
+            .attr("points", "A 2B+1 (1,2)")]))
         .unwrap();
-        let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert_eq!(codes, ["cells-point-not-numerical"]);
-        assert!(value(&doc, "l.px1").is_nan() && value(&doc, "l.py1").is_nan());
-        assert_eq!((value(&doc, "l.px2"), value(&doc, "l.py2")), (1.0, 2.0));
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let whole = |i: usize| {
+            crate::program::is_whole(
+                value(&doc, &format!("l.px{i}")),
+                value(&doc, &format!("l.py{i}")),
+            )
+        };
+        assert!(whole(1) && whole(2) && !whole(3));
+        assert_eq!((value(&doc, "l.px3"), value(&doc, "l.py3")), (1.0, 2.0));
     }
 
     #[test]

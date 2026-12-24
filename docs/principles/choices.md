@@ -140,20 +140,6 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b»" } }
-expectedFailures:
-    cells:
-        ref: "#3868"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of that extend is cells-uncopyable-type"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'unexpected error cells-unsupported at "<p extend=\"$p1\" name=\"p3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p3\"/>"'
 ```
 
 ```yaml case
@@ -171,24 +157,6 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[3] |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c» |«a», |«b», |«c»" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] |«a», |«b» |«a», |«b» |«a», |«b» |«a», |«b»" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a repeat with a select or a sampler in its iterations, extended or referenced bare, is refused (cells-unsupported): rebuilt, it would draw again (ADR 0128); an extend of an extend of what holds it is cells-uncopyable-type, and one more extend a boxed referent"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'unexpected error cells-unsupported at "$r"'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p2\" name=\"p4\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<p extend=\"$p4\"/>"'
 ```
 
 ```yaml case
@@ -201,13 +169,6 @@ doenetML: |
     </select>
     <select extend="$o"/>
 expect: { shows: "|«a»||«b»| |«a»||«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0140, decision 3)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -219,13 +180,6 @@ doenetML: |
     </select>
     <select extend="$o"/>
 expect: { shows: "|«a»||«b»| |«a»||«b»|" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "an extend of a <select> is cells-banned"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -6731,15 +6685,6 @@ expect:
         - { level: error, marks: $g.x, quotes: ["$g.x", "`s`"], code: doenet-e0094 }
         - { level: error, marks: $g.y, quotes: ["$g.y", "`s`"], code: doenet-e0093 }
         - { level: error, marks: $h.x, quotes: ["$h.x", "`s2`"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3893, #3015"
-        reason: "an extend of a <select> is refused (cells-banned), $s in a group is refused, and names after the groups are unknown"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$h.x"'
-            - 'after the load: unexpected error cells-unsupported at "$s"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
 ```
 
 ```yaml case

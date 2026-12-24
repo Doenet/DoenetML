@@ -167,7 +167,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
             Some(GivenPoint::Tuple([coords[0].clone(), coords[1].clone()]))
         }
-        // Not a point (`center="A"`): no center.
+        // A symbol or another math that is no point (`center="A"`) keeps its
+        // math, and isn't drawn (#4070).
+        Some(PointAttr::OtherDims(ref coords, Error::BadMath { .. }))
+            if let [x @ Source::Flow(Flow::Math(id))] = &coords[..]
+                && !ctx.expr_is_numeric(*id) =>
+        {
+            Some(GivenPoint::Tuple([
+                x.clone(),
+                Source::constant(crate::program::WHOLE),
+            ]))
+        }
+        // Not a point (`center="[1,2]"`): no center.
         Some(
             PointAttr::NotAPoint(Error::BadMath { .. })
             | PointAttr::OtherDims(_, Error::BadMath { .. }),

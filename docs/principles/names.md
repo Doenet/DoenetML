@@ -639,12 +639,10 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' }, { name: m, shows: '3|3|3|(3, 4)|3|3|2|3' }] }
 expectedFailures:
     cells:
-        ref: "#4544, #4546, #3445, #2989"
-        reason: "an index after an entry of a list of points is a blank, and an index after `value` of an entry of a list of vectors is an error"
+        ref: "#4544, #4546, #3445"
+        reason: "an index after an entry of a list of points is a blank"
         fails:
             - "after the load: p shows"
-            - "after the load: k shows"
-            - 'after the load: unexpected error doenet-w0104 at "$vl[2].value[1]"'
 ```
 
 ```yaml case

@@ -436,6 +436,8 @@ impl<'a> Planning<'a> {
     /// list is read as it is. With `content`, the reference is what the
     /// element holds, which reads a text math reads as no number as NaN
     /// (VALUES-2.8, #4335); an extend reads it as missing (REFERENCES-1.1).
+    /// Math text of the imaginary unit (`i^2`) is evaluated by the engine:
+    /// its number where that is real, NaN where it is complex.
     pub(super) fn read_as_number(
         &self,
         t: TemplateId,
@@ -450,9 +452,6 @@ impl<'a> Planning<'a> {
             component_type.text_kind(),
             Some(TextKind::Number(v)) if v == pi
         );
-        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
-            return source;
-        };
         // A prop the type declares a number (an `<integer>`'s value before
         // it is rounded), though not the one it shows.
         let declared_number = component_type
@@ -460,6 +459,19 @@ impl<'a> Planning<'a> {
             .get(pi)
             .and_then(|def| component_type.prop_type(def.name))
             .is_some_and(PropType::is_number);
+        // `i` is the imaginary unit: `i^2` is a number, -1, which only the
+        // engine finds, as it does for `<math>i^2</math>`'s.
+        if let Source::Flow(Flow::Math(id)) = source
+            && (shows_number || declared_number)
+            && self.ar.arena.is_complex(id)
+        {
+            let held = Port::table(component_type.prop_defs().len() + hidden.len());
+            hidden.push(Source::sym_expr(id, crate::program::Post::None));
+            return Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held]);
+        }
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {

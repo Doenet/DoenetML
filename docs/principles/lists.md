@@ -5800,8 +5800,8 @@ doenetML: |
 expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
 expectedFailures:
     cells:
-        ref: "#3825, #4717"
-        reason: "a repeat over a list of rectangles and a sort of one are refused"
+        ref: "#4717"
+        reason: "a sort of a list of rectangles is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
@@ -5834,13 +5834,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #3825, #4717"
-        reason: "$l[1].width reads the rectangle's width; a repeat over a list of polygons and a sort of one are refused"
+        ref: "#4719, #4717"
+        reason: "$l[1].width reads the rectangle's width; a sort of a list of polygons is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
             - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
@@ -5872,14 +5871,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$v.width"'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #3825, #4717"
-        reason: "$l[1].width reads the rectangle's width; a repeat over a list of polygons and a sort of one are refused"
+        ref: "#4719, #4717"
+        reason: "$l[1].width reads the rectangle's width; a sort of a list of polygons is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$v.numVertices"'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
             - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
@@ -8639,8 +8636,8 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"width\""'
     cells:
-        ref: "#4719, #3825, #4717"
-        reason: "$l[1].width reads the rectangle's width; a repeat over a list of rectangles and a sort of one are refused"
+        ref: "#4719, #4717"
+        reason: "$l[1].width reads the rectangle's width; a sort of a list of rectangles is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$l[1].width"'
@@ -8661,8 +8658,8 @@ doenetML: |
 expect: { shows: "[graph: rectangle, rectangle] 4, 2 4 B A" }
 expectedFailures:
     cells:
-        ref: "#3825, #4717"
-        reason: "a repeat over a list of rectangles and a sort of one are refused"
+        ref: "#4717"
+        reason: "a sort of a list of rectangles is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
