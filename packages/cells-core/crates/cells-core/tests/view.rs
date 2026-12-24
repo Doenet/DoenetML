@@ -5520,6 +5520,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
            <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
            <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
            <slopeField name="f">y - x</slopeField>
+           <slopeField name="i"><piecewiseFunction><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction></slopeField>
            <regionBetweenCurves name="r" boundaryValues="0 2">$g<function>x</function></regionBetweenCurves>
            <regionBetweenCurves name="q" boundaryValues="0 2">$h<function>x</function></regionBetweenCurves></graph>"#,
     )
@@ -5542,6 +5543,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     assert_eq!(kind("d"), one("formula"));
     assert_eq!(kind("e"), (false, vec![]));
     assert_eq!(kind("f"), one("formula"));
+    assert_eq!(kind("i"), one("piecewise"));
     let types = |name: &str| {
         props(element(&root, &view, &doc, name))["fDefinitions"]
             .as_array()
