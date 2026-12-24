@@ -327,17 +327,20 @@ pub(crate) fn live_operands(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
 ) -> (Vec<ListEntry>, Vec<RefId>, bool) {
-    live_operands_of(ctx, entries, true)
+    let (out, counts, trailing, _) = live_operands_of(ctx, entries, true);
+    (out, counts, trailing)
 }
 
 /// [`live_operands`], a capped list read whole among `entries` left as
-/// it is (one value of its live entries) unless `capped`.
+/// it is (one value of its live entries) unless `capped`; and where the
+/// last collection's items start.
 pub(crate) fn live_operands_of(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
     capped: bool,
-) -> (Vec<ListEntry>, Vec<RefId>, bool) {
+) -> (Vec<ListEntry>, Vec<RefId>, bool, usize) {
     let mut out = Vec::with_capacity(entries.len());
+    let mut at = 0;
     let mut counts = Vec::new();
     let mut last = false;
     for entry in entries {
@@ -351,6 +354,7 @@ pub(crate) fn live_operands_of(
             && ctx.entry_kind(&ListEntry::Ref(items[0])).is_some()
         {
             counts.push(q);
+            at = out.len();
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else if let ListEntry::Ref(p) = entry
@@ -359,6 +363,7 @@ pub(crate) fn live_operands_of(
         {
             // A capped list: its live entries, the rest missing.
             counts.push(q);
+            at = out.len();
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else {
@@ -367,7 +372,7 @@ pub(crate) fn live_operands_of(
         }
     }
     let trailing = counts.is_empty() || counts.len() == 1 && last;
-    (out, counts, trailing)
+    (out, counts, trailing, at)
 }
 
 /// How many entries are live: the `n` operands other than collections',
@@ -654,6 +659,14 @@ pub(crate) fn wire_order(
                 })
                 .collect();
             wiring.set_own_hides(own_hides);
+        }
+        // Each entry shows by the display settings of the operand it is
+        // (LISTS-1.5, #3857).
+        if matches!(mode, Mode::Number | Mode::Math) {
+            ctx.operand_rows(ops.iter().map(|o| match o.entry {
+                ListEntry::Ref(p) => Some(p),
+                _ => None,
+            }));
         }
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.

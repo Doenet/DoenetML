@@ -95,3 +95,51 @@ fn a_list_with_no_entries_for_now_has_no_operands() {
     type_into(&mut doc, "n", "0");
     assert_eq!(shown(&doc), "0|\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f}");
 }
+
+#[test]
+fn a_position_is_among_every_item() {
+    let mut doc = doc_of(
+        REPEAT,
+        r#"<argMax>$r 1</argMax>|<argMin>$r</argMin>|<argMax>6 $r</argMax>|<indexOf target="9">7 $r 9</indexOf>|<searchSorted target="1.5">0 $r</searchSorted>"#,
+    );
+    assert_eq!(shown(&doc), "2|1|1|4|3");
+    type_into(&mut doc, "n", "40");
+    assert_eq!(shown(&doc), "40|1|41|10|3");
+    type_into(&mut doc, "n", "0");
+    assert_eq!(shown(&doc), "1|0|1|2|2");
+}
+
+#[test]
+fn a_list_reads_a_collection_before_other_items() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><section name="s"><repeatForSequence length="$n" valueName="v"><text>t$v</text><boolean>$v = 1</boolean></repeatForSequence></section><setup><collect name="ct" componentType="text" from="$s"/><collect name="cb" componentType="boolean" from="$s"/></setup><p name="q"><list name="l">a $ct kiwi fig</list>|$l[4]|$l[5]|$l.numItems|<list>$cb true</list>|<list name="m"><sequence length="$n"/> 7</list>|<sum>$m</sum>|<list><math>x</math><repeatForSequence length="$n" valueName="v"><math>y+$v</math></repeatForSequence><math>z</math></list></p>"#,
+    )
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(
+        shown(&doc),
+        "a, t1, t2, kiwi, fig|kiwi|fig|5|true, false, true|1, 2, 7|10|x, y + 1, y + 2, z"
+    );
+    type_into(&mut doc, "n", "0");
+    assert_eq!(
+        shown(&doc),
+        "a, kiwi, fig|\u{ff3f}|\u{ff3f}|3|true|7|7|x, z"
+    );
+}
+
+#[test]
+fn an_untyped_list_types_what_a_collection_in_it_makes() {
+    let doc = load(
+        r#"<p name="q"><list><sequence length="2"/> 7</list>|<list>7 <sequence length="2"/></list>|<list><repeat for="1 2" valueName="v"><number>$v</number></repeat><number>7</number></list></p><list><group><number>1</number><number>2</number></group> 7</list>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc), "1, 2, 7|7, 1, 2|1, 2, 7");
+    // A group is content, which text is no item beside.
+    assert_eq!(
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-e0076")
+            .count(),
+        1
+    );
+}

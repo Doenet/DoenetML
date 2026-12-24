@@ -67,7 +67,7 @@ impl Outlining<'_> {
     /// (no prop, no index): an element of the repeat's type where the
     /// reference stands, its node the reference's, so its iterations are
     /// keyed apart from the referent's.
-    fn repeat_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+    pub(super) fn repeat_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
         let site = self
             .outlined(t)
             .sites
