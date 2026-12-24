@@ -100,6 +100,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         entries.truncate(if max < 1.0 { 0 } else { max.floor() as usize });
     }
     let n = entries.len();
+    super::warn_of_dropped_entries(ctx, &pieces);
     ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::VectorList, n);
     let list = entries
