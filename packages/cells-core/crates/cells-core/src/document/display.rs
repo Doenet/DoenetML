@@ -195,7 +195,10 @@ impl Document {
         let owner = chain
             .iter()
             .find_map(|at| self.components.settings_from.get(at).copied());
-        if let Some(owner) = owner.filter(|owner| !chain.contains(owner)) {
+        // Its own chain, which goes on where it is itself an entry of a list
+        // or a copy of a prop (`$ev.number` of an item of a repeat over a
+        // list, whose settings are the entry's).
+        if let Some(owner) = owner.filter(|o| !chain.contains(o)) {
             chain.extend(self.settings_chain(owner, reads));
         }
         chain

@@ -176,8 +176,11 @@ impl<'a> Rows<'a> {
         let mut hops = 0;
         let mut row = self.own_row(t, e);
         loop {
-            if row.node != NodeId::NONE
-                && let Some(attr) = d.attr(row.node, name)
+            // A container made again from its source's DoenetML (a copy)
+            // gives what its source writes too (INHERITANCE-1.7, #3843).
+            let node = row.attr_node(d, name);
+            if node != NodeId::NONE
+                && let Some(attr) = d.attr(node, name)
             {
                 return Some(Giver {
                     t,

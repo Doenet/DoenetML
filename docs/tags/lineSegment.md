@@ -873,8 +873,8 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: lineSegment] [3] ＿ ＿" } }
 expectedFailures:
     cells:
-        ref: "#3447, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a endpoint the index names nothing for shows as ( ＿, ＿ ), not ＿; and the decided i0054 info is at each reference"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the decided i0054 info is at each reference"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
@@ -882,7 +882,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

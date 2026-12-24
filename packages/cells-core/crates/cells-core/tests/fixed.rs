@@ -515,3 +515,81 @@ fn a_collects_fixed_holds_its_entries_and_not_their_sources() {
     doc.request(&[req(&doc, "A", "x", 8.0)]);
     assert_eq!(v(&doc, "c[1]", "x"), 8.0);
 }
+
+/// What `p` shows of the flags each `doc` reads, with every `$..` a flag.
+fn flags(doc: &str, reads: &str) -> String {
+    let doc = load(&format!(r#"{doc}<p name="flags">{reads}</p>"#)).unwrap();
+    doc.rendered_text(doc.resolve_path("flags").unwrap())
+}
+
+/// An extend of a list is fixed by where it sits, though its source writes
+/// `fixed="false"` (#4746).
+#[test]
+fn an_extend_of_a_list_is_fixed_by_where_it_sits() {
+    for tag in ["list", "sort"] {
+        assert_eq!(
+            flags(
+                &format!(
+                    r#"<booleanInput name="b" prefill="true"/><{tag} name="l" type="number" fixed="false">1 2</{tag}><p fixed><{tag} extend="$l" name="a"/></p><p fixed="$b"><{tag} extend="$l" name="c"/></p><group fixLocation><{tag} extend="$l" name="d"/></group>"#
+                ),
+                "$l.fixed|$a.fixed $a.fixLocation|$c.fixed|$d.fixed $d.fixLocation"
+            ),
+            "false|true false|true|false true",
+            "{tag}"
+        );
+    }
+}
+
+/// `fixed="false"` on an extend, or around one, can't unfix what it shows,
+/// the components inside it included (INHERITANCE-1.6, #3204).
+#[test]
+fn an_extend_written_not_fixed_holds_what_its_source_fixes() {
+    let g = r#"<graph><group name="g"><point name="A">(1,2)</point></group></graph><graph><group extend="$g" fixed name="g2"/></graph>"#;
+    assert_eq!(
+        flags(
+            &format!(
+                r#"{g}<graph><group extend="$g2" fixed="false" name="g3"/></graph><graph fixed="false"><group extend="$g2" name="g4"/></graph>"#
+            ),
+            "$g.A.fixed $g2.A.fixed $g3.A.fixed $g3.fixed $g4.A.fixed"
+        ),
+        "false true true true true"
+    );
+}
+
+/// What is inside a copy is held as where it sits says: by what the copy's
+/// source writes, an extend's `fixed` and a reference among them; by what
+/// the copy or its container writes; never by where the source sits; one
+/// that writes its own keeps it (INHERITANCE-1.7, #3843).
+#[test]
+fn a_component_in_a_copy_is_held_where_it_sits() {
+    let g = r#"<booleanInput name="b" prefill="true"/><graph name="h" fixed><point name="A">(1,2)</point><point name="B" fixed="false">(3,4)</point></graph><graph><group name="g"><point name="A">(1,2)</point></group><group extend="$g" fixed="$b" name="g2"/></graph><group name="k" fixed="$b"><repeat for="1 2" name="r"><math name="m">x</math></repeat></group>"#;
+    for (copies, reads, shows) in [
+        (
+            r#"<graph copy="$h" name="c"/><graph copy="$h" fixed="false" name="d"/>"#,
+            "$c.A.fixed $c.B.fixed $d.A.fixed",
+            "true false false",
+        ),
+        (
+            r#"<graph><group copy="$g2" name="c"/></graph><graph><group copy="$g2" fixed="false" name="d"/></graph>"#,
+            "$c.fixed $c.A.fixed $d.fixed $d.A.fixed",
+            "true true false false",
+        ),
+        (
+            r#"<graph fixed><group copy="$g" name="c"/></graph><graph><group copy="$g" name="d"/></graph>"#,
+            "$c.A.fixed $d.A.fixed",
+            "true false",
+        ),
+        (
+            r#"<group copy="$k" name="c"/><group copy="$k" name="d" fixed="false"/>"#,
+            "$c.r[1].m.fixed $d.r[2].m.fixed",
+            "true false",
+        ),
+        (
+            r#"<group name="i"><mathInput name="mi"/></group><group copy="$i" name="c" disabled/><group copy="$c" name="d" disabled="false"/>"#,
+            "$c.mi.disabled $d.mi.disabled",
+            "true false",
+        ),
+    ] {
+        assert_eq!(flags(&format!("{g}{copies}"), reads), shows, "{copies}");
+    }
+}

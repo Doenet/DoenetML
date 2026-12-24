@@ -235,6 +235,10 @@ pub(crate) struct ValueText {
     /// sequence, of a list that orders components the run decides (a
     /// `<sort>`'s, a `<shuffle>`'s: `$s[k].hidden`, `$s[k].hide`, #2982).
     pub(crate) entry_hide: Option<EntryHide>,
+    /// Not its value: the function symbols of an entry the list made from
+    /// its own text, a math that writes none (`$l[1].functionSymbols`,
+    /// #2987): the text of them all (0), or of the one at this place.
+    pub(crate) words: Option<(u8, StrId)>,
 }
 
 /// Which of an ordered list's per-entry hides a reference reads.

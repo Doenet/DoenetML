@@ -1047,6 +1047,7 @@ impl<'a> Planning<'a> {
             self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Some(());
         }
+        let mut settings_from = None;
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -1164,6 +1165,18 @@ impl<'a> Planning<'a> {
                     display: RefDisplay::Spelled("(iteration index)".into()),
                     node: NodeId::NONE,
                 });
+                // It shows by its entry's display settings, the list's row
+                // at the iteration's place (LISTS-2.3).
+                let mut shows = plan.clone();
+                shows.entries.push(EntryIndex {
+                    index: IndexPlan {
+                        terms: vec![IndexTerm::Iter(0)],
+                    },
+                    width: 1,
+                });
+                shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+                shows.node = NodeId::NONE;
+                settings_from = Some(self.ar.push_ref(shows));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
@@ -1207,6 +1220,7 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
+            self.tables[sub.index()].plans[0].settings_from = settings_from;
         }
         Some(())
     }
