@@ -429,6 +429,22 @@ video-not-supported = Your browser does not support the <video> tag.
 # answer's place in the sequence, or X for a distractor.
 pretzel-response-label = Enter number in sequence for this answer or X if it is a distractor
 
+## A diagram drawn by PreFigure: a `<graph renderer="prefigure">` or a
+## `<chart>`, which the viewer builds into a picture, shows while it builds,
+## and announces to a screen reader.
+
+# The accessible name of a diagram with no short description.
+prefigure-diagram = Diagram
+# Shown in the diagram's place, and announced, while it is built.
+prefigure-building = Building...
+# Shown in the diagram's place, and announced, when it could not be built;
+# $message is the error, as the browser or the build service gave it.
+prefigure-build-error = Error: { $message }. Check the Console (F12) for CORS details if this failed immediately.
+# The same, when the build answered with a picture that is not safe to show.
+prefigure-invalid-svg = Error: Invalid or unsafe SVG in build response.
+# The same, when the build answered with no picture.
+prefigure-no-svg = Error: No SVG found in response.
+
 ## The graph's controls panel (`addControls` on a `<graph>`): sliders and
 ## inputs that move the points and shapes in it, as `DoenetViewer` draws them.
 ## `$label` names what a control moves: its label, or a message below such

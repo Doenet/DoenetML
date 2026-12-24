@@ -151,6 +151,11 @@ export type MessageKey =
     | "parsons-empty-row-removed"
     | "video-not-supported"
     | "pretzel-response-label"
+    | "prefigure-diagram"
+    | "prefigure-building"
+    | "prefigure-build-error"
+    | "prefigure-invalid-svg"
+    | "prefigure-no-svg"
     | "graph-controls"
     | "graph-controls-points"
     | "graph-controls-line-segments"
@@ -1111,6 +1116,11 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-empty-row-removed",
     "video-not-supported",
     "pretzel-response-label",
+    "prefigure-diagram",
+    "prefigure-building",
+    "prefigure-build-error",
+    "prefigure-invalid-svg",
+    "prefigure-no-svg",
     "graph-controls",
     "graph-controls-points",
     "graph-controls-line-segments",
