@@ -430,7 +430,8 @@ fn plan_and_check<T>(
             // reference names nothing from now on, its error at it, and the
             // tag is built.
             if let Error::NameMissingInBranch { mark, .. }
-            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+            | Error::NameTypeChangesWithBranch { mark, .. }
+            | Error::IndexIntoBranches { mark, .. } = &f.error
                 && f.node.is_some_and(|n| {
                     n != *mark
                         && dast.attrs(n).any(|a| {
@@ -463,7 +464,8 @@ fn plan_and_check<T>(
             // at the reference as written and boxes what holds it
             // (CHOICES-1.5).
             if let Error::NameMissingInBranch { mark, .. }
-            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+            | Error::NameTypeChangesWithBranch { mark, .. }
+            | Error::IndexIntoBranches { mark, .. } = &f.error
                 && node.is_some()
             {
                 errors.push(Diagnostic::error(Some(*mark), &f.error));
