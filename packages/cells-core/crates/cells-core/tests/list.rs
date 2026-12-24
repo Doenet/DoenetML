@@ -468,3 +468,34 @@ fn a_point_whose_dimension_a_value_gives_is_read_and_written_whole() {
     );
     assert_eq!(common::text(&doc, "b"), "(4, 5, 6)|(4, 5, 6)");
 }
+
+#[test]
+fn an_extend_of_an_entry_of_any_dimension_is_that_entry() {
+    // #2989: a list with an entry of three coordinates is a list over a
+    // value, settled after the extends are planned. An extend of an entry
+    // past the first reads it whole, drags and writes as it does, and is
+    // fixed where the list is.
+    let mut doc = load(
+        r#"<list name="pl" type="point">(1,2) (3,4,5)</list><list name="vl" type="vector">(1,2) (3,4,5)</list>
+        <point name="A" extend="$pl[2]"/><vector name="V" extend="$vl[2]"/><number name="z" extend="$pl[2].z"/>
+        <p name="p">$A|$A.numDimensions|$z|$V|<point extend="$pl[1]"/>|<point extend="$pl[7]"/></p>
+        <p name="l">$pl|$vl</p>
+        <updateValue name="u1" target="$A.x" type="number" newValue="9"/>
+        <updateValue name="u2" target="$V.y" type="number" newValue="8"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(3, 4, 5)|3|5|(3, 4, 5)|(1, 2)|\u{ff3f}");
+    for u in ["u1", "u2"] {
+        let c = doc.resolve_path(u).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(text(&doc, "l"), "(1, 2), (9, 4, 5)|(1, 2), (3, 8, 5)");
+    assert_eq!(text(&doc, "p"), "(9, 4, 5)|3|5|(3, 8, 5)|(1, 2)|\u{ff3f}");
+
+    let doc = load(
+        r#"<mathInput name="mi" prefill="((1,2),(3,4))"/><list name="pl" type="point" fixed>$mi</list>
+        <point name="A" extend="$pl[1]"/><p name="p">$A.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "true");
+}
