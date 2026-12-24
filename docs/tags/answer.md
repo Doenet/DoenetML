@@ -2867,14 +2867,6 @@ steps:
     - { do: submit, name: p, expect: {} }
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] [answer] 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3712"
-        reason: "simplifyOnCompare isn't applied to an award's content compared with the response: only the response as written earns credit"
-        fails:
-            - "after step 24 (submit): shows"
-            - "after step 30 (submit): shows"
-            - "after step 36 (submit): shows"
 ```
 
 ```yaml case
@@ -4222,8 +4214,8 @@ expectedFailures:
             - "after step 9 (submit): $a.creditAchieved is"
             - "after step 11 (submit): shows"
     cells:
-        ref: "#3668"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
+        ref: "#4783"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-list-of-lists at "$r"'
@@ -4267,8 +4259,8 @@ steps:
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0 } ] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
+        ref: "#4783"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points; the spec conflicts with LISTS-2.5"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-list-of-lists at "$r"'

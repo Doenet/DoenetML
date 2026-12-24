@@ -584,6 +584,9 @@ scalar_ops! {
     /// draws what it drew when the parameter is back. A request cannot
     /// change it.
     Remix(a, b) {
+        // A missing value read (an exclude past a live list's end) is
+        // one place among the rest, so the draw still draws (#3011).
+        missing: reads,
         eval: remix(a, b),
         drops,
     }
