@@ -7792,12 +7792,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no error at "maxNumAttempts=\"x\""'
-    cells:
-        ref: "#3075"
-        reason: "the unreadable value boxes the whole answer"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

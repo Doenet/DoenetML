@@ -394,7 +394,7 @@ impl<'c> Stamp<'c> {
         let branches = self.c.plans.choices[cid.index()].branches.clone();
         let mut members: Vec<Option<Comp>> = branches
             .iter()
-            .map(|&b| match self.root_children(b)[..] {
+            .map(|&b| match self.wrapped(b)[..] {
                 [one] => Some(one),
                 _ => None,
             })
@@ -438,7 +438,7 @@ impl<'c> Stamp<'c> {
     pub(super) fn single_component(&mut self, at: At) -> Option<Comp> {
         match at {
             At::Comp(c) => Some(c),
-            At::Iter(s) => match self.root_children(s)[..] {
+            At::Iter(s) => match self.wrapped(s)[..] {
                 [one] => Some(one),
                 ref comps => {
                     let n = comps.len();
@@ -546,7 +546,7 @@ impl<'c> Stamp<'c> {
                 let spec = OpSpec::Sym(SymKind::LiveList {
                     n: crate::limits::byte(parts.len()),
                     width: 1,
-                    tuple: true,
+                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
                     kinds: 0,
                 });
                 let inputs: Vec<GraphNode> = std::iter::once(live)

@@ -518,14 +518,38 @@ impl SourceReader<'_> {
         true
     }
 
+    /// The error of an element whose content, `nodes`, is an input and
+    /// nothing else (REFERENCES-1.11): it has no value of its own, and its
+    /// error is at the input.
+    pub(in crate::compile) fn only_an_input(&self, nodes: &[NodeId]) -> Option<Error> {
+        let &[n] = nodes else {
+            return None;
+        };
+        if self.dast.kind(n) != NodeKind::Element {
+            return None;
+        }
+        Some(Error::AtNode {
+            mark: n,
+            error: Box::new(self.input_in_value(n)?),
+        })
+    }
+
     /// The error of element `n`, written where a value is read, when it is
     /// an input.
     pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
         let d = self.dast;
         let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
-        let parent = NodeId::below(d.len())
-            .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
-            .map_or("", |p| d.str(p));
+        // The tag that reads values: a `<group>` around the input is read
+        // as what it holds.
+        let holding = |n: NodeId| {
+            NodeId::below(d.len())
+                .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
+        };
+        let mut parent = holding(n);
+        while let Some(p) = parent.filter(|&p| d.str(p) == "group") {
+            parent = holding(p);
+        }
+        let parent = parent.map_or("", |p| d.str(p));
         Some(Error::InputNotShown {
             input: input.tag().into(),
             tag: parent.into(),

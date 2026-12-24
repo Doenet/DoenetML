@@ -597,6 +597,25 @@ pub fn schema() -> Value {
                     json!({ "name": name, "type": "point", "isArray": true, "numDimensions": 2 })
                 }));
             }
+            // A point's or a vector's text, LaTeX and value, its
+            // coordinates' (`Reader::walk_value_text`, #2987).
+            if matches!(
+                t,
+                ComponentType::Point
+                    | ComponentType::Vector
+                    | ComponentType::Endpoint
+                    | ComponentType::EquilibriumPoint
+            ) {
+                for (name, of) in [("latex", "latex"), ("text", "text"), ("value", "math")] {
+                    if !props.iter().any(|p| p["name"] == name) {
+                        props.push(json!({ "name": name, "type": of }));
+                    }
+                }
+            }
+            // How many items a list holds (LISTS-2.5), whatever it is of.
+            if def.tags.contains(&"list") && !props.iter().any(|p| p["name"] == "numItems") {
+                props.push(json!({ "name": "numItems", "type": "integer" }));
+            }
             // A math's entries by the current core's names (`$m.x`,
             // `$m.y`, `$m.z`), which a reference reads of the value it
             // holds (ADR 0041); a matrix has none (LISTS-1.3).
