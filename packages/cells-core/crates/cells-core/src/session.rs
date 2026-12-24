@@ -39,6 +39,10 @@ pub struct Session {
     /// Restored values whose scope no build has stamped yet, by (scope,
     /// element key, position).
     pub parked: HashMap<(ScopeId, ElemKey, u32), Parked>,
+    /// What a student changed in a scope the last build did not make, or
+    /// saved state holds for one no build has made yet, by (scope, element
+    /// key, position): the entry it is saved as (#3795).
+    pub withheld: Arc<HashMap<(ScopeId, ElemKey, u32), serde_json::Value>>,
     /// Every essential value a request has written or saved state restored,
     /// by (scope, template slot), whether or not it equals its default.
     pub touched: Arc<HashSet<(ScopeId, TemplateSlot)>>,
