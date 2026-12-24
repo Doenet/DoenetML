@@ -1007,6 +1007,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
         }
+        SymKind::PiecewisePieces => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::piecewise::pieces(engine, vals[0], &vals[1..]).to_value();
+        }
         // The blank (a NaN math cell) has nothing to take out.
         SymKind::ExtractMath { what } => {
             out[0] = match handle(v(0)) {
@@ -1291,8 +1295,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
+        | SymKind::ShownTextAsMath
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
+        | SymKind::DelimitedLatex
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1340,9 +1346,27 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let found = bezier_points(&vals, kind, uniform);
             out[0] = engine.points_value(&found).to_value();
         }
-        SymKind::SampleBezier { coord, uniform } => {
+        SymKind::SampleBezier {
+            coord,
+            uniform,
+            ends,
+        } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            sample_bezier(&vals, coord as usize, uniform, out);
+            sample_bezier(&vals, coord as usize, uniform, ends, out);
+        }
+        SymKind::BezierEnds { forward, uniform } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let (spline, tail) = vals.split_at(vals.len() - 6);
+            let on = extrapolates(tail[usize::from(forward)]);
+            let coeffs = if on {
+                bezier_coeffs(spline, uniform)
+            } else {
+                Vec::new()
+            };
+            out[0] = match bezier_extrapolation(&coeffs, forward, &tail[2..]) {
+                Some((mode, _)) if on => f64::from(mode) + 1.0,
+                _ => 1.0,
+            };
         }
         SymKind::SubstituteFunction { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -1397,6 +1421,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .collect();
             out[0] = match kind {
                 SymKind::ListOf { .. } => engine.list(&hs),
+                // A list input's binding keeps a blank as one entry, as a
+                // list of its entries does (#4106).
+                SymKind::ListJoin {
+                    lists,
+                    writes: true,
+                    ..
+                } => {
+                    let blanks = hs
+                        .iter()
+                        .enumerate()
+                        .filter(|&(k, &h)| k < 64 && engine.is_blank(h))
+                        .fold(0u64, |m, (k, _)| m | 1 << k);
+                    engine.joined_list(&hs, lists & !blanks)
+                }
                 SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
                 _ => engine.tuple(&hs),
             }
@@ -1550,7 +1588,14 @@ fn run_text(
                         joined.push_str(texts.as_deref().and_then(|t| t.get(x)).unwrap_or(""))
                     }
                     KIND_MATH if x.is_nan() => joined.push_str(BLANK),
-                    KIND_MATH => joined.push_str(&engine.text(Handle::from_value(x))),
+                    // Its numbers' subscripts and superscripts in Unicode
+                    // (`x²`, `x₁`), as the current core writes a math in a
+                    // text.
+                    KIND_MATH => {
+                        joined.push_str(&crate::sym::display::super_subscripts_to_unicode(
+                            &engine.text(Handle::from_value(x)),
+                        ))
+                    }
                     _ if booleans => joined.push_str(if x != 0.0 && !x.is_nan() {
                         "true"
                     } else {
@@ -1852,6 +1897,16 @@ fn run_text(
                 engine.math_of_text(text).to_value()
             };
         }
+        SymKind::ShownTextAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine
+                    .math_of_text(&crate::sym::display::unicode_to_super_subscripts(text))
+                    .to_value()
+            };
+        }
         SymKind::LatexAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
@@ -1868,6 +1923,18 @@ fn run_text(
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let shown = engine.notation_text(latex, rows);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::DelimitedLatex => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = format!("\\({}\\)", latex.trim());
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,
@@ -2432,11 +2499,120 @@ fn bezier_points(f: &[f64], kind: u8, uniform: bool) -> Vec<(f64, f64)> {
     ts.into_iter().map(eval).collect()
 }
 
+/// How a Bézier spline with segment coefficients `coeffs` is extrapolated
+/// past its first segment's start (`forward` false) or its last's end,
+/// in a graph with `[xmin, xmax, ymin, ymax]` (not finite outside one):
+/// the mode (1 a line, 2 a parabola opening vertically, 3 horizontally)
+/// and, per coordinate, the quadratic's coefficients in the parameter
+/// past the end, as the current core's `extrapolateBackwardCoeffs` and
+/// `extrapolateForwardCoeffs`: matching the end's curvature, its speed
+/// raised where needed for it to leave the graph within as many
+/// parameters as the spline spans. None for a spline of fewer than two
+/// points.
+fn bezier_extrapolation(
+    coeffs: &[[[f64; 4]; 2]],
+    forward: bool,
+    bounds: &[f64],
+) -> Option<(u8, [[f64; 3]; 2])> {
+    let (seg, t_max) = match forward {
+        false => (coeffs.first()?, coeffs.len() as f64),
+        true => (coeffs.last()?, coeffs.len() as f64),
+    };
+    let [cx, cy] = *seg;
+    let at = |c: [f64; 4]| match forward {
+        false => (c[0], c[1], 2.0 * c[2]),
+        true => (
+            c[0] + c[1] + c[2] + c[3],
+            c[1] + 2.0 * c[2] + 3.0 * c[3],
+            2.0 * c[2] + 6.0 * c[3],
+        ),
+    };
+    let (x0, xp0, xpp0) = at(cx);
+    let (y0, yp0, ypp0) = at(cy);
+    let d = xp0 * xp0 + yp0 * yp0;
+    let fac = (yp0 * xpp0 - xp0 * ypp0) / (d * d);
+    let scales = match bounds {
+        [x0, x1, y0, y1] if bounds.iter().all(|b| b.is_finite()) => Some((x1 - x0, y1 - y0)),
+        _ => None,
+    };
+    if fac.abs() < 1e-12 || xp0.abs() < 1e-12 || yp0.abs() < 1e-12 {
+        // No curvature, or the tangent along an axis: a line.
+        let (mut xp, mut yp) = (xp0, yp0);
+        if let Some((xs, ys)) = scales {
+            let min = (xs / t_max / xp.abs()).min(ys / t_max / yp.abs());
+            if min > 1.0 {
+                xp *= min;
+                yp *= min;
+            }
+        }
+        return Some((1, [[x0, xp, 0.0], [y0, yp, 0.0]]));
+    }
+    let d_tx = yp0 * fac;
+    let d_ty = -xp0 * fac;
+    // The speed needed to reach the edge along the parabola's open
+    // direction: `alpha v^2 + beta v` reaching the graph's size.
+    let min_speed = |d_t: f64, r: f64, r_factor: f64, size: f64| -> f64 {
+        if d_t == 0.0 {
+            return f64::INFINITY;
+        }
+        let alpha = d_t * r_factor / 2.0 * t_max * t_max;
+        let beta = -r * t_max;
+        let sr = (beta * beta + 4.0 * alpha.abs() * size).sqrt();
+        (beta.abs() + sr) / (2.0 * alpha.abs())
+    };
+    let vertical = match forward {
+        false => d_tx * xp0 > 0.0,
+        true => d_tx * xp0 < 0.0,
+    };
+    if vertical {
+        let r = d_tx / d_ty;
+        let r_factor = (1.0 + r * r).powi(2);
+        let mut xp = xp0;
+        if let Some((xs, ys)) = scales {
+            let min = (xs / t_max).min(min_speed(d_ty, r, r_factor, ys));
+            if min > xp.abs() {
+                xp *= min / xp.abs();
+            }
+        }
+        let v = -xp * r;
+        let a = d_ty * xp * xp * r_factor;
+        Some((2, [[x0, xp, 0.0], [y0, v, a / 2.0]]))
+    } else {
+        let r = d_ty / d_tx;
+        let r_factor = (1.0 + r * r).powi(2);
+        let mut yp = yp0;
+        if let Some((xs, ys)) = scales {
+            let min = (ys / t_max).min(min_speed(d_tx, r, r_factor, xs));
+            if min > yp.abs() {
+                yp *= min / yp.abs();
+            }
+        }
+        let v = -yp * r;
+        let a = d_tx * yp * yp * r_factor;
+        Some((3, [[x0, v, a / 2.0], [y0, yp, 0.0]]))
+    }
+}
+
+/// Whether a flag cell says to extrapolate: nonzero, and not NaN.
+fn extrapolates(flag: f64) -> bool {
+    flag != 0.0 && !flag.is_nan()
+}
+
 /// Coordinate `coord` of a Bézier spline ([`SymKind::SampleBezier`]'s
-/// inputs `f`) at `out.len()` evenly spaced parameters from 0 to `n - 1`:
-/// on segment `i`, the cubic from point `i` to point `i + 1` whose
-/// control points are each point plus its control vector toward the other.
-fn sample_bezier(f: &[f64], coord: usize, uniform: bool, out: &mut [f64]) {
+/// inputs `f`) at `out.len()` evenly spaced parameters from 0 to `n - 1`,
+/// or past an end it extrapolates (with `ends`, by its flags): on segment `i`, the cubic from
+/// point `i` to point `i + 1` whose control points are each point plus its
+/// control vector toward the other; past an end, its quadratic
+/// ([`bezier_extrapolation`]).
+fn sample_bezier(f: &[f64], coord: usize, uniform: bool, ends: bool, out: &mut [f64]) {
+    let (f, bounds, ends) = match ends {
+        false => (f, &[][..], 0),
+        true => {
+            let (f, tail) = f.split_at(f.len() - 6);
+            let bits = u8::from(extrapolates(tail[0])) | (u8::from(extrapolates(tail[1])) << 1);
+            (f, &tail[2..], bits)
+        }
+    };
     let pts = &f[1..];
     let n = pts.len() / BEZIER_POINT_CELLS;
     if n == 0 {
@@ -2446,13 +2622,42 @@ fn sample_bezier(f: &[f64], coord: usize, uniform: bool, out: &mut [f64]) {
     let cv = bezier_control_vectors(f[0], uniform, pts);
     let x = |i: usize| pts[i * BEZIER_POINT_CELLS + coord];
     let len = (n - 1) as f64;
+    let coeffs = if ends == 0 {
+        Vec::new()
+    } else {
+        bezier_coeffs(f, uniform)
+    };
+    let backward = (ends & 1 != 0)
+        .then(|| bezier_extrapolation(&coeffs, false, bounds))
+        .flatten();
+    let forward = (ends & 2 != 0)
+        .then(|| bezier_extrapolation(&coeffs, true, bounds))
+        .flatten();
+    let (lo, hi) = (
+        if ends & 1 != 0 { -len } else { 0.0 },
+        if ends & 2 != 0 { 2.0 * len } else { len },
+    );
     let last = out.len() - 1;
     for (k, o) in out.iter_mut().enumerate() {
         let t = if last == 0 {
-            0.0
+            lo
         } else {
-            len * k as f64 / last as f64
+            lo + (hi - lo) * k as f64 / last as f64
         };
+        if t < 0.0 {
+            *o = match backward {
+                Some((_, c)) => (c[coord][2] * t + c[coord][1]) * t + c[coord][0],
+                None => f64::NAN,
+            };
+            continue;
+        }
+        if t > len
+            && let Some((_, c)) = forward
+        {
+            let s = t - len;
+            *o = (c[coord][2] * s + c[coord][1]) * s + c[coord][0];
+            continue;
+        }
         if t >= len {
             *o = x(n - 1);
             continue;

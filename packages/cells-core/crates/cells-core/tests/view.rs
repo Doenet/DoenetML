@@ -3181,6 +3181,41 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
     assert_eq!(p["blank"], false);
 }
 
+/// A bare `$a` of an answer not yet submitted is sent as the blank,
+/// flagged as one, and once submitted the flag is sent false; a `$t` of
+/// an empty text input stays empty, with no flag (CORE-REQUESTS row 201).
+#[test]
+fn a_bare_reference_to_an_unsubmitted_answer_is_the_blank() {
+    let mut doc = load(
+        r#"<p><answer name="a" type="text"><award>x</award></answer></p><p name="p">$a</p><textInput name="t"/><p name="q">$t</p>"#,
+    )
+    .unwrap();
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id]).clone()
+    };
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["blank"], false);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -5598,6 +5633,34 @@ fn a_region_with_fewer_than_two_functions_has_none() {
         let p = props(element(&root, &view, &doc, name));
         assert_eq!(p["haveFunctions"], have, "{name}");
         assert_eq!(p["fDefinitions"].as_array().unwrap().len(), defs, "{name}");
+    }
+}
+
+/// An endpoint's and an equilibrium point's coordinates shown in text are
+/// their LaTeX: their count of coordinates, read by the view, is kept
+/// through pruning (PreTeXt reference/endpoint.mdx).
+#[test]
+fn an_endpoints_coordinates_in_text_show_as_latex() {
+    let doc = load(
+        r#"<graph><endpoint name="ep" x="-2" y="4"/><equilibriumPoint name="eq" x="1" y="3"/></graph>
+           <p name="a">$ep.coords</p><p name="b">$eq.coords</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for (p, want) in [
+        ("a", "\\left( -2, 4 \\right)"),
+        ("b", "\\left( 1, 3 \\right)"),
+    ] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, p) else {
+            panic!("{p} is an element");
+        };
+        let Some(FlatDastContent::Element(copy)) = children.first() else {
+            panic!("{p} shows its copy");
+        };
+        let FlatDastElement::Element { data, .. } = &root.elements[&copy.id] else {
+            panic!("{p}'s copy is an element");
+        };
+        assert_eq!(data.props["coordsLatex"], Value::from(want), "{p}");
     }
 }
 

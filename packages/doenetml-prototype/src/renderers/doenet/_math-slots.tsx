@@ -2,6 +2,7 @@ import React from "react";
 import { MATH_INPUT_SLOT_PATTERN } from "@doenet/utils";
 import me from "math-expressions";
 import { mathAssets } from "@doenet/static-assets/math-assets";
+import { asText } from "./_view-values";
 
 /**
  * Inputs drawn over the slots of a typeset expression, as `DoenetViewer`
@@ -103,11 +104,11 @@ export function useShortDescriptionOrPlacement(labelProps: {
     externalLabelElementId?: number | null;
 }): string | undefined {
     const placement = usePlacementDescription();
-    const own = labelProps.shortDescription?.trim();
+    const own = asText(labelProps.shortDescription)?.trim();
     if (own) return own;
     const named =
-        !!labelProps.label?.trim() ||
-        !!labelProps.externalLabel?.trim() ||
+        !!asText(labelProps.label)?.trim() ||
+        !!asText(labelProps.externalLabel)?.trim() ||
         labelProps.externalLabelElementId != null;
     return named ? undefined : placement || undefined;
 }

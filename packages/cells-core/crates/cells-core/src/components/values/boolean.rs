@@ -151,6 +151,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 #[path = "boolean.spec.rs"]
 mod spec;
 
+/// Whether a component of type `ty`, read whole in math, has no value
+/// there: one with no default prop that [`valueless`] says has none, but
+/// not one that shows as math (a `<line>`, its equation, REFERENCES-2.2).
+pub(crate) fn valueless_in_math(ty: ComponentType) -> bool {
+    ty.def().default_prop.is_none()
+        && valueless(ty.tag())
+        && !matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { ty, .. }) if ty == ComponentType::Math
+        )
+}
+
 /// Whether `tag` names an object or notation with no value of its own (a
 /// `<line>`, an `<m>`): what a `<boolean>` reads as a type mix, false.
 pub(crate) fn valueless(tag: &str) -> bool {

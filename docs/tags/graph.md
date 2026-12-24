@@ -1536,15 +1536,11 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$a $b\"/>"'
             - 'after step 3 (typeMath): unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"2$a 3$n\"/>"'
     cells:
-        ref: "#3072"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, so it stays once the spacings are usable"
         fails:
-            - 'after the load: no info at "grid=\"$a $b\""'
-            - 'after the load: no info at "grid=\"2$a 3$n\""'
-            - 'after step 1 (typeMath): no info at "grid=\"$a $b\""'
-            - 'after step 1 (typeMath): no info at "grid=\"2$a 3$n\""'
-            - 'after step 3 (typeMath): no info at "grid=\"$a $b\""'
-            - 'after step 3 (typeMath): no info at "grid=\"2$a 3$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "grid=\"$a $b\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "grid=\"2$a 3$n\""'
 ```
 
 ```yaml case
@@ -1589,8 +1585,8 @@ expectedFailures:
             - 'after the load: no info at "grid=\"$t\""'
             - 'after the load: unexpected info doenet-w0119 at "<graph name=\"h\" grid=\"$t\"/>"'
     cells:
-        ref: "#3072"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, so it stays once the text is a setting"
         fails:
             - 'after step 1 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
 ```

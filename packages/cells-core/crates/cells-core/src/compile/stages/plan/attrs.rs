@@ -544,6 +544,20 @@ impl<'a> Planning<'a> {
     /// Children or an attribute read as a value ([`ValueChildren`]), not
     /// blank: a reference, a literal, or math text. A literal is a value
     /// slot.
+    /// The type of what reference `p`, planned from template `t`, names
+    /// whole, when it is a component with no value of its own a value tag
+    /// can read: an object or content with no default prop and no math it
+    /// stands in as (`boolean::valueless`), not a response.
+    fn valueless_referent(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok().flatten()?;
+        (ty.def().default_prop.is_none() && crate::components::values::boolean::valueless(ty.tag()))
+            .then_some(ty)
+    }
+
     pub(super) fn plan_value_children(
         &mut self,
         t: TemplateId,
@@ -571,6 +585,19 @@ impl<'a> Planning<'a> {
             {
                 let node = self.ar.refs[p.index()].node;
                 let message = boolean_as_number(&self.rd.dast.macro_display(node));
+                self.ar.type_mix(node, &message)
+            }
+            // A component with no value a value tag reads (a `<line>`, an
+            // `<ion>`): the blank, with a warning at the reference
+            // (VALUES-1.3, #4513), as a `<boolean>` reads it false.
+            ChildValue::Reference(p) if let Some(ty) = self.valueless_referent(t, *p) => {
+                let node = self.ar.refs[p.index()].node;
+                let shown = format!("${}", self.rd.dast.macro_display(node));
+                let message = format!(
+                    "{shown} is a <{}>, which has no value a <{}> can read. To read one of its properties, name it, as {shown}.prop",
+                    ty.tag(),
+                    el.component_type.tag(),
+                );
                 self.ar.type_mix(node, &message)
             }
             // A group of several is read as its content (PLACEMENT-1.1):

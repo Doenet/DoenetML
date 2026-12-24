@@ -277,6 +277,39 @@ impl SourceReader<'_> {
                 pieces.push(Vec::new());
                 continue;
             }
+            // A component with no value a math reads, written here (a
+            // `<line>`): a warning at it, and the math made as if it were
+            // not written, the blank (VALUES-1.3, #4513).
+            if self.dast.kind(m) == NodeKind::Element
+                && self.value_elem(t, m).is_none()
+                && let Some(ty) = crate::components::ComponentType::from_tag(self.dast.str(m))
+                && ty.def().default_prop.is_none()
+                && crate::components::values::boolean::valueless(ty.tag())
+            {
+                ar.type_mix(
+                    m,
+                    &format!(
+                        "a <{}> has no value math can read. To read one of its properties, name it and write $name.prop",
+                        ty.tag()
+                    ),
+                );
+                // Its attributes are read, as it is: they make nothing here.
+                for a in self.dast.attrs(m) {
+                    self.dast.attr(m, self.dast.attr_name(a));
+                }
+                let nothing = ar.push_ref(RefPlan {
+                    then: None,
+                    hops: 0,
+                    steps: vec![Step::Nothing],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+                    node: m,
+                });
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A select that picks several, each option holding one
             // component, named whole or written here: the list of its
             // picks (#3668).
@@ -1636,11 +1669,13 @@ fn split_input(d: &Dast, nodes: &[NodeId], spaces: bool) -> Vec<Vec<InputItem>> 
     entries
 }
 
-/// Whether math text calls `mod`, which a `<math>` keeps as written
-/// (CORE-REQUESTS row 190).
+/// Whether math text calls `mod`, `min` or `max`, which a `<math>` keeps
+/// as written, as the current core does (CORE-REQUESTS row 190, #4740).
 fn calls_kept_as_written(toks: &[Token]) -> bool {
-    toks.windows(2)
-        .any(|w| matches!(&w[0], Token::Ident(f) if f == "mod") && w[1] == Token::LParen)
+    toks.windows(2).any(|w| {
+        matches!(&w[0], Token::Ident(f) if matches!(f.as_str(), "mod" | "min" | "max"))
+            && w[1] == Token::LParen
+    })
 }
 
 impl SourceReader<'_> {

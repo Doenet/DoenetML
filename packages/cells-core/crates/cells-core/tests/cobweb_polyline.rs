@@ -3,7 +3,7 @@
 //! itself and each vertex as placed.
 
 mod common;
-use cells_core::testing::test_utils::load_unpruned;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use common::*;
 
 const SOURCE: &str = r#"<function name="f">x/2</function>
@@ -30,4 +30,49 @@ fn moved_vertices_are_kept_through_a_reload() {
     let mut fresh = load_unpruned(SOURCE).unwrap();
     fresh.restore_state(&saved).unwrap();
     assert_eq!(vertices(&fresh), [2.0, 0.0, 2.0, 1.0, 1.0, 1.0]);
+}
+
+/// A cobweb is a polyline (the current core's `CobwebPolyline` extends
+/// `Polyline`): its length, the sum over its edges, and its center, the
+/// mean of its vertices; and a polyline's drag flags, its vertices as
+/// draggable as it is. Values as the current core's.
+#[test]
+fn a_cobwebs_length_and_center_are_a_polylines() {
+    let doc = load(
+        r#"<function name="f">x^2/3</function>
+           <graph><cobwebPolyline name="c" function="$f" initialPoint="(1,0)" numPoints="5" lockToSolution/>
+           <cobwebPolyline name="one" function="$f" initialPoint="(1,0)"/>
+           <cobwebPolyline name="d" function="$f" initialPoint="(1,0)" numPoints="3" draggable="false"/></graph>
+           <p name="p">$c.length $c.center $c.centerX1</p>
+           <p name="single">$one.length $one.center</p>
+           <p name="flags">$c.preserveSimilarity $c.allowDilation $c.verticesDraggable $d.verticesDraggable</p>
+           <p name="dl">$d.length $d.center</p>"#,
+    )
+    .unwrap();
+    // (1,0) (1,1/3) (1/3,1/3) (1/3,1/27) (1/27,1/27): 1/3 + 2/3 + 8/27 +
+    // 8/27 = 43/27, centered at (73/135, 20/135).
+    assert_eq!(common::text(&doc, "p"), "1.59 (0.541, 0.148) 0.541");
+    assert_eq!(common::text(&doc, "single"), "0 (1, 0)");
+    assert_eq!(common::text(&doc, "flags"), "false true true false");
+    // Two vertices placed at the graph's center: (1,0) (0,0) (0,0).
+    assert_eq!(common::text(&doc, "dl"), "1 (0.333, 0)");
+}
+
+/// A `numPoints` only a build knows: the length and center would count
+/// the vertices it hides, so they are refused, with a warning.
+#[test]
+fn a_cobwebs_length_with_numpoints_from_an_input_is_refused() {
+    let doc = load(
+        r#"<function name="f">x^2/3</function><numberInput name="n" prefill="3"/>
+           <graph><cobwebPolyline name="c" function="$f" initialPoint="(1,0)" numPoints="$n"/></graph>
+           <p name="p">$c.length</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-cobweb-measures"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }

@@ -110,7 +110,9 @@ const PREFILLS: &[Findings] = &[
 const RESOLVE_FAILURES: &[Findings] = &[
     (
         "no-default-prop",
-        r#"<graph name="g"><point name="p">(1,2)</point></graph><number name="y">$g</number>"#,
+        // A graph a conditional shows, which only the walk sees; one named
+        // directly is a blank with a warning at load (#4513).
+        r#"<conditionalContent name="cc"><case condition="true"><graph name="g"><point name="p">(1,2)</point></graph></case></conditionalContent><number name="y">$cc</number>"#,
         &["'g' has no default prop, so a bare reference to it cannot supply a value"],
     ),
     (

@@ -69,7 +69,7 @@ a when beside other content is content, compared with neither of two inputs: cel
 content beside considerAsResponses of a forAnswer input is compared with none: cells 41 · essential 13 · constant 15 · instrs 12 · components 5
 an indexed reference to a repeat of whens is a condition: cells 59 · essential 19 · constant 21 · instrs 18 · components 10
 content beside a forAnswer text input is compared with a text input the answer adds: cells 86 · essential 34 · constant 20 · instrs 30 · components 9
-refused: referencesAreResponses naming an index into a group: cells 27 · essential 9 · constant 14 · instrs 4 · components 5
+referencesAreResponses naming an index into a group of one: cells 44 · essential 14 · constant 18 · instrs 11 · components 7
 a hand-graded answer types into an input and earns nothing: cells 84 · essential 35 · constant 24 · instrs 23 · components 7
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3

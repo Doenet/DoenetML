@@ -16,6 +16,8 @@ type RefData = {
         targetId?: number | null;
         /** Drawn as a button rather than a link (#3350). */
         createButton?: boolean;
+        /** What it shows when it has no content. */
+        linkText?: string;
         /** The activity a `doenet:` address names, and what follows it
          * (`doenet:abc?x` is `abc` and `?x`); empty or absent for none.
          * The cells core's view sends them (#3996). */
@@ -82,6 +84,7 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
         createButton,
         activityId,
         activityUrlPostfix,
+        linkText,
     } = node.data.props;
     const target = useElementHtmlId(targetId);
     const { doenetViewerUrl, requestScrollTo } = useHostUrls();
@@ -90,6 +93,14 @@ export const Ref: BasicComponentWithPassthroughChildren<RefData> = ({
     const url = activityId
         ? activityUrl(doenetViewerUrl, activityId, activityUrlPostfix)
         : webUrl;
+    // With no content it shows its link text, as DoenetViewer's does, and
+    // with none of that, the address it goes to: `<ref to="https://…"/>`
+    // shows the address.
+    if (React.Children.count(children) === 0) {
+        children =
+            (typeof linkText === "string" && linkText) ||
+            (typeof webUrl === "string" ? webUrl : "");
+    }
     if (createButton) {
         return (
             <span id={htmlId}>

@@ -19,7 +19,8 @@
 // `bundle_brotli_bytes` is the most
 // the cells page may fetch before a document renders. A budget is a
 // decision, not an observation: no run writes the file. Without one the
-// check reports and passes.
+// check reports and passes, unless one viewer failed to load a document
+// the other drew: that fails it either way.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { packageRoot } from "../src/fixtures.mjs";
@@ -72,6 +73,68 @@ const budgets = existsSync(budgetsFile)
     ? JSON.parse(readFileSync(budgetsFile, "utf8"))
     : null;
 
+// A viewer that fails to load a document the other draws: the comparison
+// leaves the document out, so without this the check would pass over a
+// viewer that broke. Fails with or without a budgets file.
+const loadFailures = [];
+for (const fixture of [...new Set(browser.map((x) => x.fixture))].sort()) {
+    const of = (core) =>
+        browser.filter((x) => x.fixture === fixture && x.core === core);
+    for (const [core, other, label, otherLabel] of [
+        [NEW, OLD, "cells", "JS"],
+        [OLD, NEW, "JS", "cells"],
+    ]) {
+        const failed = of(core).find(
+            (x) => x.status === "error" && x.stage === "load",
+        );
+        if (failed && of(other).some((x) => x.status === "ok"))
+            loadFailures.push(
+                `${fixture}: the ${label} viewer failed to load it, which the ${otherLabel} viewer drew: ${String(failed.message ?? "").split("\n")[0]}`,
+            );
+    }
+}
+
+// A drag that moved nothing: the dragged point was drawn in no new place
+// in any frame (`drag.frames` 0), so the drag has no latency and the
+// comparison leaves it out. Where the other viewer's drag of the same
+// document moved its point, that is a viewer that failed the drag.
+//
+// The rule that fails the check on it is off (`DRAG_RULE`) while a known
+// intermittent failure would make it flake: in the cells viewer, a board
+// text measured before MathJax typeset it keeps its larger size, and on
+// some fast loads that size covers the dragged point, so the press picks
+// up the text (unit-circle-labeling's T30 over P; reported to W, to land
+// with the fix). Until then each such drag is a warning, printed, not
+// skipped. `VIEWER_CHECK_DRAG_RULE=1` turns the rule on.
+//
+// The rule fails only on the cells viewer's drags. The JS viewer's also
+// move nothing now and then (sir and unit-circle-labeling in runs of
+// December 2026), and the JS viewer is not changed here: its are always
+// a warning.
+const DRAG_RULE = process.env.VIEWER_CHECK_DRAG_RULE === "1";
+const dragsMovingNothing = [];
+const cellsDragsMovingNothing = [];
+for (const fixture of [...new Set(browser.map((x) => x.fixture))].sort()) {
+    const drags = (core) =>
+        browser
+            .filter((x) => x.fixture === fixture && x.core === core && x.drag)
+            .map((x) => x.drag.frames ?? 0);
+    for (const [core, other, label, otherLabel] of [
+        [NEW, OLD, "cells", "JS"],
+        [OLD, NEW, "JS", "cells"],
+    ]) {
+        const mine = drags(core);
+        const still = mine.filter((frames) => frames === 0).length;
+        if (still > 0 && drags(other).some((frames) => frames > 0)) {
+            const line = `${fixture}: the ${label} viewer's drag moved nothing in ${still} of ${mine.length} rounds, where the ${otherLabel} viewer's moved its point`;
+            (core === NEW && DRAG_RULE
+                ? cellsDragsMovingNothing
+                : dragsMovingNothing
+            ).push(line);
+        }
+    }
+}
+
 const over = [];
 if (budgets) {
     const { rows } = compareViewers(browser);
@@ -104,8 +167,18 @@ const report = [
             ? `**Over budget** (${budgetsFile.replace(packageRoot + "/", "")}):\n\n${over.map((o) => `- ${o}`).join("\n")}\n`
             : `Within the budgets in ${budgetsFile.replace(packageRoot + "/", "")}.\n`
         : "No budgets file: this check reports and does not fail.\n",
+    loadFailures.length
+        ? `**Failed to load** a document the other viewer drew:\n\n${loadFailures.map((o) => `- ${o}`).join("\n")}\n`
+        : "",
+    cellsDragsMovingNothing.length
+        ? `**Drag moved nothing** in the cells viewer, where the JS viewer's moved its point:\n\n${cellsDragsMovingNothing.map((o) => `- ${o}`).join("\n")}\n`
+        : "",
+    dragsMovingNothing.length
+        ? `**Warning (does not fail the check): a drag moved nothing** where the other viewer's moved its point:\n\n${dragsMovingNothing.map((o) => `- ${o}`).join("\n")}\n`
+        : "",
 ].join("\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + "\n");
-if (over.length) process.exit(1);
+if (over.length || loadFailures.length || cellsDragsMovingNothing.length)
+    process.exit(1);
