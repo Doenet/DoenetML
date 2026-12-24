@@ -229,7 +229,7 @@ pub(crate) mod control_vectors_tag {
         let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
         wiring.set_planned(Planned {
             direction: Wire::from(Source::Leaf(Leaf::GivenText(Some(direction)))),
-            pointNumber: Wire::constant(a.pointNumber.unwrap_or(f64::NAN)),
+            pointNumber: Wire::constant(a.pointNumber.unwrap_or(super::super::NO_VALUE)),
         });
         Ok(wiring)
     }

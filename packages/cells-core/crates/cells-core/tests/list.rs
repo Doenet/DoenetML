@@ -800,3 +800,59 @@ fn a_regular_polygons_vertices_are_points_of_a_list() {
     ));
     assert!(reported(r#"<list type="point">$s</list>"#));
 }
+
+/// A `<bestFitLine>`'s `data` is a list of its points (CORE-REQUESTS row
+/// 229), none with no data.
+#[test]
+fn a_best_fit_lines_data_is_a_list_of_points() {
+    let mut doc = load(
+        r#"<graph name="g" decorative><point name="A">(1,2)</point>
+            <bestFitLine name="l" data="$A (3,4)"/><list extend="$l.data"/></graph>
+        <bestFitLine name="none"/>
+        <p name="p"><list name="k" extend="$l.data"/>|$k.numItems|$l.data[2]|$l.data|$none.data</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let shown = |first: &str| format!("{first}, (3, 4)|2|(3, 4)|{first}, (3, 4)|");
+    assert_eq!(common::text(&doc, "p"), shown("(1, 2)"));
+    common::set(&mut doc, "A", "x", 0.0);
+    common::set(&mut doc, "A", "y", 5.0);
+    assert_eq!(common::text(&doc, "p"), shown("(0, 5)"));
+}
+
+/// A `<controlVectors>` reads `<vector>` elements, by any of what gives a
+/// displacement, and has its attributes as props where it is named
+/// (CORE-REQUESTS row 233); out of its place it is still reported.
+#[test]
+fn control_vectors_read_vectors_and_have_props_where_named() {
+    let curve = |inside: &str| {
+        format!(
+            r#"<number name="n">5</number><graph decorative>
+            <curve name="c" through="(7,1) (1,7) (0,0)">{inside}</curve></graph>"#
+        )
+    };
+    let given = curve(
+        r#"<bezierControls>
+            <controlVectors name="a"><vector xs="$n 0"/></controlVectors>
+            <controlVectors name="b" direction="Both">
+              <vector displacement="(4,-2)"/><vector x="1" y="3"/></controlVectors>
+            <controlVectors name="d" direction="none" pointNumber="3"/>
+        </bezierControls>"#,
+    );
+    let doc = load(&format!(
+        r#"{given}<p name="p">$c.controlVectors[1][1]|$c.controlVectors[2][1]|$c.controlVectors[2][2]</p>
+        <p name="q">$a.direction, $b.direction, $d.direction|$d.pointNumber</p>"#
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(5, 0)|(4, -2)|(1, 3)");
+    assert_eq!(common::text(&doc, "q"), "symmetric, both, none|3");
+    for bad in [
+        r#"<controlVectors name="v">(4,1)</controlVectors>"#,
+        r#"<bezierControls><controlVectors><vector xs="1 2 3"/></controlVectors></bezierControls>"#,
+        r#"<bezierControls><controlVectors><vector head="(1,2)"/></controlVectors></bezierControls>"#,
+    ] {
+        let doc = load(&curve(bad)).unwrap();
+        assert!(!doc.diagnostics().is_empty(), "{bad}");
+    }
+}

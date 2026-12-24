@@ -246,17 +246,4 @@ spec! {
                   <p>$c.controlVectors[1]</p>"#;
         diagnostics["cells-unsupported"]
     }
-
-    case "control vectors as `<vector>`s, and named ones' props (CORE-REQUESTS row 233)" {
-        doenet r#"<number name="n">5</number>
-                  <graph><curve name="c" through="(7,1) (1,7) (0,0)"><bezierControls>
-                    <controlVectors name="a"><vector xs="$n 0"/></controlVectors>
-                    <controlVectors name="b" direction="Both">
-                      <vector displacement="(4,-2)"/><vector x="1" y="3"/></controlVectors>
-                    <controlVectors name="d" direction="none" pointNumber="3"/>
-                  </bezierControls></curve></graph>
-                  <p name="p">$c.controlVectors[1][1]|$c.controlVectors[2][1]|$c.controlVectors[2][2]</p>
-                  <p name="q">$a.direction, $b.direction, $d.direction|$d.pointNumber</p>"#;
-        expect { "p.text" = "(5, 0)|(4, -2)|(1, 3)", "q.text" = "symmetric, both, none|3" }
-    }
 }

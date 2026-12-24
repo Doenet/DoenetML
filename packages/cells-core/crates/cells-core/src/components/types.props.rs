@@ -546,8 +546,8 @@ impl ComponentType {
             | ConstrainToInterior
             | ConstrainToAngles
             | AttractToAngles
-            | BezierControls
-            | ControlVectors => &[],
+            | BezierControls => &[],
+            ControlVectors => &[("direction", Is(Text)), ("pointNumber", Is(Number))],
             // parsons group
             Parsons => &[
                 ("numBlocks", Is(Integer)),
