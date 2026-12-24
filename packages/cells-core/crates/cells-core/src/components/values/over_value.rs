@@ -33,6 +33,9 @@ macro_rules! over_value {
                 reads_as: Math,
                 structure: Repeat { count: numComponents },
                 item: $itty($itfn),
+                // Made where a reference stands (`$f.maxima` in a graph),
+                // it extends the reference, its one child.
+                extend_value: Children,
                 default_prop: expr,
                 props {
                     // The value the list is over, a math cell.
@@ -237,6 +240,27 @@ pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
             | C::OverValuePointList
             | C::OverValueVectorList
     )
+}
+
+/// What prop `name` of a `ty`, a math holding points or a vector, is drawn
+/// as in a graph (CORE-REQUESTS row 221), and how many indices may follow
+/// it there: a function's or a curve's lists of points, one of which an
+/// index names; a function's global extrema, a point each; and a math's
+/// or a math input's `vector`. None for any other prop.
+pub(crate) fn drawn_as(
+    ty: crate::components::ComponentType,
+    name: &str,
+) -> Option<(crate::components::ComponentType, usize)> {
+    use crate::components::ComponentType as C;
+    match name {
+        "minima" | "maxima" | "extrema" | "xCriticalPoints" | "yCriticalPoints"
+        | "curvatureChangePoints" => Some((C::OverValuePointList, 1)),
+        "globalMinimum" | "globalMaximum" | "globalInfimum" | "globalSupremum" => {
+            Some((C::OverValuePointList, 0))
+        }
+        "vector" if ty != C::Vector => Some((C::OverValueVectorList, 0)),
+        _ => None,
+    }
 }
 
 /// Entry `k` of the owner's value, read as a list's.

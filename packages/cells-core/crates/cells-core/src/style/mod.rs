@@ -728,3 +728,9 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
     walk(d, Dast::ROOT, tables, &at, &mut out);
     out
 }
+
+/// Whether `attr` is a style's setting of one value (`markerSize`,
+/// `lineColor`), a flag aside: written with no value, a flag is on.
+pub(crate) fn is_setting(attr: &str) -> bool {
+    Key::of(attr).is_some_and(|k| k.kind() != table::Kind::Boolean)
+}

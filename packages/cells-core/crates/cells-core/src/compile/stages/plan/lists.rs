@@ -713,6 +713,9 @@ impl<'a> Planning<'a> {
         visiting: &mut Vec<(TemplateId, ElemId)>,
         points: bool,
     ) -> Option<usize> {
+        // In a choice shown again (`<conditionalContent extend="$cc"/>`), as
+        // many as the list it is made from.
+        let (t, x) = self.rd.linked_member(&self.ar, t, x);
         if visiting.contains(&(t, x)) {
             return None;
         }
@@ -1218,7 +1221,7 @@ impl<'a> Planning<'a> {
         // component beside it, the group holds several.
         let mut comps = el.children.iter().filter(|c| match c {
             Child::Text(id) => !self.rd.dast.strings.get(*id).trim().is_empty(),
-            _ => true,
+            c => !self.rd.never_shown(t, c),
         });
         match (comps.next(), comps.next()) {
             (None, _) => None,

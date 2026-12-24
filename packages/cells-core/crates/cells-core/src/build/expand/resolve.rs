@@ -357,7 +357,7 @@ impl<'c> Builder<'c> {
                     let mut one = one;
                     if self.comp_choice.contains_key(&repeat) {
                         while self.components.component_type[one.index()].stands_for_its_one()
-                            && let [held] = self.child_comps(one)[..]
+                            && let [held] = self.shown_child_comps(one)[..]
                         {
                             one = held;
                         }
@@ -403,14 +403,14 @@ impl<'c> Builder<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut comp = comp;
         while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
-            match self.child_comps(comp)[..] {
+            match self.shown_child_comps(comp)[..] {
                 [one] => comp = one,
                 _ => break,
             }
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let comp = match self.child_comps(comp)[..] {
+        let comp = match self.shown_child_comps(comp)[..] {
             [one]
                 if prop.is_none()
                     && self.components.component_type[comp.index()]

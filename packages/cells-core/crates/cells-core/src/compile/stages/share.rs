@@ -58,6 +58,8 @@ enum What {
     Op(std::mem::Discriminant<OpSpec>),
     VecOut(u8),
     Math(u32),
+    /// A coordinate of math with references.
+    Coordinate(u32),
     MathHandle(u32, Post),
     MathValue(u32),
     SymExpr(u32, Post),
@@ -472,6 +474,13 @@ impl Share<'_> {
             }
             // Nor is a coordinate written as a symbol (`(2x, 2)`).
             Flow::Math(x) if self.c.coord_exprs.contains(x) => return None,
+            // One with references is its math too, so shared only with
+            // another coordinate.
+            Flow::Math(x) if own_math && self.c.coord_maths.contains(x) => (
+                What::Coordinate(self.c.expr_class[x.index()].get()),
+                None,
+                vec![],
+            ),
             // Lowered from its expression alone.
             Flow::Math(x) if own_math => {
                 (What::Math(self.c.expr_class[x.index()].get()), None, vec![])
