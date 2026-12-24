@@ -401,6 +401,20 @@ pub(crate) fn plan_list_as(
     Ok((wiring, n))
 }
 
+/// The number math text `id` is, an entry of a number list: `i^2` as the
+/// engine evaluates it, `i` being the imaginary unit, as in a `<number>`.
+fn number_of_expr(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    id: crate::compile::api::ExprId,
+) -> Source {
+    if !ctx.expr_is_complex(id) {
+        return Source::math(id);
+    }
+    let held = wiring.hidden(Source::sym_expr(id, Post::None));
+    Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![held])
+}
+
 /// Entry `entry` of a value list whose entries are `kind`, as its wire:
 /// a reference an alias of what it names (a math cell read as the number
 /// it holds in a number list), a piece of text a given value of `kind`.
@@ -474,7 +488,9 @@ fn entry_wire(
             // A math cell is read as the number it holds.
             ListEntry::Ref(p) if kind == EntryKind::Number => ctx.entry_number(wiring, p).into(),
             ListEntry::Ref(p) => Source::reference(p).into(),
-            ListEntry::Math(id) if kind == EntryKind::Number => Source::math(id).into(),
+            ListEntry::Math(id) if kind == EntryKind::Number => {
+                number_of_expr(ctx, wiring, id).into()
+            }
             ListEntry::Math(id) => {
                 Source::sym_expr(id, Post::None.with_shapes(false, intervals)).into()
             }
@@ -485,7 +501,7 @@ fn entry_wire(
                         Ok(v) => Wire::given(id, v),
                         // Math, numeric or not (`1+1`, `x`), or none (`@`).
                         Err(_) => match ctx.entry_math(&ListEntry::Text(k, text)) {
-                            Some(expr) => Source::math(expr).into(),
+                            Some(expr) => number_of_expr(ctx, wiring, expr).into(),
                             None => Wire::given(id, NO_VALUE),
                         },
                     },
