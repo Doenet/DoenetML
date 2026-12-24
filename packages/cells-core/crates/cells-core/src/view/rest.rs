@@ -427,6 +427,18 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
     if !r.bool(c, "haveFunction") {
         return json!([]);
     }
+    formula_definitions(r, c, None)
+}
+
+/// The formula of `c`, a field or a function (its `expr` in its
+/// `variablesExpr`), as the current core's `fDefinitions` of a formula:
+/// one per output; none when it has no formula. `arity`: the inputs and
+/// outputs of one whose type holds none (a function of one variable).
+pub(crate) fn formula_definitions(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    arity: Option<(f64, f64)>,
+) -> Value {
     let mut tree = |name: &str| -> Option<Value> {
         let cell = prop_cell(r.doc, c, name)?;
         if r.cell(cell).is_nan() {
@@ -434,7 +446,13 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
         }
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
-    let (Some(formula), Some(vars)) = (tree("expr"), tree("variablesExpr")) else {
+    let vars = tree("variablesExpr").or_else(|| {
+        // A function with no `variables` written: its one variable
+        // (`variable`, `x` unless named).
+        arity?;
+        Some(tree("variable").unwrap_or_else(|| "x".into()))
+    });
+    let (Some(formula), Some(vars)) = (tree("expr"), vars) else {
         return json!([]);
     };
     let variables = match &vars {
@@ -448,8 +466,16 @@ fn field_definitions(r: &mut Reader<'_>, c: CompIdx) -> Value {
         }
         _ => json!([vars]),
     };
-    let num_inputs = r.num(c, "numInputs");
-    let num_outputs = r.num(c, "numOutputs");
+    let mut num_inputs = r.num(c, "numInputs");
+    let mut num_outputs = r.num(c, "numOutputs");
+    if let Some((inputs, outputs)) = arity {
+        if !num_inputs.is_finite() {
+            num_inputs = inputs;
+        }
+        if !num_outputs.is_finite() {
+            num_outputs = outputs;
+        }
+    }
     let (lo, hi) = (r.num(c, "domainMin"), r.num(c, "domainMax"));
     let domain = if num_inputs == 1.0 && (lo.is_finite() || hi.is_finite()) {
         json!([[
@@ -822,14 +848,37 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     .split_whitespace()
                     .map(Value::from)
                     .collect();
-                props([
+                // Its values, and the attributes its PreFigure drawing
+                // reads as written (#2925), each as the current core holds
+                // it; one not written is left out, for its default.
+                let values: Vec<Value> = list_cells(r.doc, c)
+                    .to_vec()
+                    .into_iter()
+                    .map(|cell| num(r.cell(cell)))
+                    .collect();
+                let mut out = props([
                     ("chartType", chart_type),
                     ("categories", categories.into()),
                     ("shortDescription", short_description(r, c).into()),
+                    ("values", values.into()),
                     // Whether it describes nothing (DIAGNOSTICS-1.3), as an
                     // image's and a graph's.
                     ("decorative", r.bool(c, "decorative").into()),
-                ])
+                ]);
+                for name in ["legend", "displayValues", "markers"] {
+                    if r.doc.attr_through(c, name).is_some() {
+                        out.insert(
+                            name.into(),
+                            super::graph::flag_or(r.doc, c, name, true).into(),
+                        );
+                    }
+                }
+                for name in ["legendPosition", "layout", "closed"] {
+                    if let Some(text) = r.doc.attr_through(c, name) {
+                        out.insert(name.into(), text.trim().to_lowercase().into());
+                    }
+                }
+                out
             }),
         ),
         // A matrix input (ADR 0045): its label and size, and as its

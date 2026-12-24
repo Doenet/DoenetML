@@ -528,15 +528,31 @@ pub(crate) mod list {
             };
             entries.push(position(target, &operand_args, as_text, op, find));
         }
-        wiring.set_entries(entries);
         let live = if counts.is_empty() {
             Wire::constant(n as f64)
         } else {
             let others = n - counts.len() * super::super::sort::MAX_LIVE_ITEMS;
             let live = super::super::sort::live_count(&mut wiring, others, &counts);
             wiring.set_live(live);
+            // A position past the live count is missing, not where the
+            // missing target would go (a `<searchSorted>` places it
+            // first): read past the end, it is a blank (ADR 0129).
+            let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+            let one = wiring.hidden(Source::constant(1.0));
+            for (k, entry) in entries.iter_mut().enumerate().skip(others) {
+                let at = wiring.hidden(Source::constant((k + 1) as f64));
+                let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![live, at]));
+                let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+                let found = wiring.hidden_wire(std::mem::replace(entry, Wire::absent()));
+                *entry = Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: 2 }),
+                    vec![pick, found, missing],
+                )
+                .into();
+            }
             Wire::own(live)
         };
+        wiring.set_entries(entries);
         wiring.set_planned(Planned {
             numComponents: live,
         });
