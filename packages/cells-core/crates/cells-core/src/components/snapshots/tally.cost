@@ -15,3 +15,6 @@ with no categories, a value that is no number is none: cells 26 · essential 0 �
 with no categories, the categories follow the values: cells 27 · essential 1 · constant 12 · instrs 8 · components 7
 a number beside a text is an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 with no categories, read whole in parentheses it is a tuple of its counts: cells 29 · essential 0 · constant 29 · instrs 0 · components 6
+a blank is no category, and categories go as a sort puts them (#4180): cells 71 · essential 0 · constant 71 · instrs 0 · components 17
+an item written equal to no category written is an info (#4180): cells 14 · essential 0 · constant 14 · instrs 0 · components 4
+items that each equal a category are no info: cells 16 · essential 0 · constant 16 · instrs 0 · components 5

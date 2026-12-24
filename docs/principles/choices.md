@@ -4096,6 +4096,15 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 1 1" }
+expectedFailures:
+    cells:
+        ref: "#4776"
+        reason: "the case lists no info, where VALUES-1.2 makes a blank a value decides an info: the cells core gives one at each tag (doenet-i0055)"
+        fails:
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
 ```
 
 ```yaml case

@@ -37,6 +37,8 @@ pub(super) struct Compare {
     pub(super) match_blanks: bool,
     /// Texts match without regard to case (`caseInsensitiveMatch`).
     pub(super) case_insensitive: bool,
+    /// How many sign errors a match forgives (`numSignErrorsMatched`).
+    pub(super) sign_errors: u8,
     /// `simplifyOnCompare` is written as a literal level, not a
     /// reference: only then does a content comparison simplify
     /// ([`Compare::content_equals`]).
@@ -56,6 +58,7 @@ impl Default for Compare {
             error_in_exponents: false,
             match_blanks: false,
             case_insensitive: false,
+            sign_errors: 0,
             simplify_literal: true,
         }
     }
@@ -76,6 +79,7 @@ impl Compare {
             expand: false,
             match_blanks: self.match_blanks,
             case_insensitive: self.case_insensitive,
+            sign_errors: self.sign_errors,
         }
     }
 
@@ -125,6 +129,7 @@ impl Compare {
             || self.allowed_error > 0.0
             || self.match_blanks
             || self.case_insensitive
+            || self.sign_errors > 0
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
@@ -867,7 +872,35 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // The sign errors a match forgives, the nearest given: a literal
+        // count, as the allowed error is. As written (`symbolicEquality`),
+        // the current core matches nothing with one (#2818): refused.
+        let sign_errors = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "numSignErrorsMatched"))
+        {
+            None => 0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<u8>() {
+                    Ok(0) => 0,
+                    Ok(n) if !syntactic => n,
+                    Ok(_) => {
+                        return Err(Error::Unsupported(
+                            "numSignErrorsMatched with symbolicEquality (#2818)".into(),
+                        ));
+                    }
+                    Err(_) => {
+                        return Err(Error::Unsupported(format!(
+                            "numSignErrorsMatched=\"{}\": only a literal count is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
         Ok(Compare {
+            sign_errors,
             allowed_error,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
