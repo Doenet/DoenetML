@@ -286,6 +286,31 @@ impl<'a> Planning<'a> {
                 "a <textInput> in an <answer> that is not type=\"text\"".into(),
             ));
         }
+        // A `<when>` that is all of an answer's content, with no award, is
+        // its condition, as an award's is (answer.when-condition, #3667).
+        let lone_when = if awards.is_empty() {
+            let kept: Vec<NodeId> = text_nodes
+                .iter()
+                .copied()
+                .filter(|&n| !self.rd.is_blank(n))
+                .collect();
+            match kept[..] {
+                [w_el] if self.rd.is_when_node(w_el) => self
+                    .rd
+                    .elem_children(t, e)
+                    .into_iter()
+                    .find(|&k| self.rd.owned_row(t, e, k).written() == w_el)
+                    .map(|k| (k, w_el)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let text_nodes = if lone_when.is_some() {
+            Vec::new()
+        } else {
+            text_nodes
+        };
         // Content beside several inputs is compared with none of them: a
         // warning at the answer, and it earns nothing (ANSWERS-1.3).
         let own_ignored = several
@@ -305,7 +330,7 @@ impl<'a> Planning<'a> {
         // One whose awards are boxed is the same: the error is at them. So
         // is one holding an input and nothing to check, which records what
         // is typed and earns nothing, as the current core draws it (#2928).
-        let nothing = text_nodes.is_empty() && awards.is_empty();
+        let nothing = text_nodes.is_empty() && awards.is_empty() && lone_when.is_none();
         if nothing
             && inputs.is_empty()
             && !boxed_awards
@@ -482,7 +507,7 @@ impl<'a> Planning<'a> {
         let mut submitted = Source::Leaf(Leaf::given_math(None));
         let weight = self.plan_weight(t, e, el)?;
 
-        if forms.is_empty() {
+        if forms.is_empty() && lone_when.is_none() {
             self.plan_written_responses(t, e, &mut responses);
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
@@ -546,7 +571,17 @@ impl<'a> Planning<'a> {
         if self.rd.color_inputs_separately(el)? {
             self.plan_input_credits(t, e, &awards, &reads, &responses, credited)?;
         }
-        let best = credited_awards(&mut wiring, &awards, credited);
+        let best = match lone_when {
+            Some((w, w_el)) => {
+                let compare = self.compare_attrs(&[w_el, el])?;
+                self.plan_when(t, w, w_el, compare)?;
+                wiring.hidden(Source::alias(Arg::Elem(
+                    w,
+                    when::Props::PORTS.fractionSatisfied,
+                )))
+            }
+            None => credited_awards(&mut wiring, &awards, credited),
+        };
         // The answer's own response is its first math or boolean one: a
         // text response is its input's alone.
         let first = responses.iter().take(read).find(|&&(_, r)| {
