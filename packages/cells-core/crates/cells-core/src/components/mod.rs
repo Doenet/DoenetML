@@ -1673,9 +1673,17 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
-            // A math's expression: a math choice input's `selectedValue`,
-            // its default (#3731).
-            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
+            // A math's expression: a math choice input's `selectedValue`
+            // (#3731) and a subset input's `subsetValue`, their defaults.
+            (_, Some(r))
+                if name == "expr"
+                    && matches!(
+                        self,
+                        ComponentType::MathChoiceInput | ComponentType::SubsetOfRealsInput
+                    ) =>
+            {
+                Some(r)
+            }
             _ => Some(name),
         }
     }
