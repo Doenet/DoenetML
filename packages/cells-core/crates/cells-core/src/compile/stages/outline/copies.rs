@@ -251,7 +251,13 @@ impl Outlining<'_> {
         // A pick's content is its clones alone: the copy reads no
         // component of its own through the path.
         if r == ROOT_SCOPE {
-            self.outlined_mut(t).elems[e.index()].extend = None;
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = None;
+            // A `$r[1]` made a group (#4586) is a plain group of its
+            // clones, a copy of no one component.
+            if el.node == NodeId::NONE {
+                el.cloned = false;
+            }
         }
         Ok(())
     }
@@ -267,12 +273,19 @@ impl Outlining<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() || n < 2 {
             return None;
         }
-        // A literal index only: a whole component is not read through a
-        // cell (`$r[$k]` stays refused, #3811).
+        // A literal index, or an iteration's own (a repeat's item that
+        // stands for an iteration, `$d`, #3825): a whole component is not
+        // read through a cell (`$r[$k]` stays refused, #3811).
         let Step::Iter(ip) = &plan.steps[n - 1] else {
             return None;
         };
-        ip.constant_value()?;
+        if !ip
+            .terms
+            .iter()
+            .all(|term| matches!(term, IndexTerm::Const(_) | IndexTerm::Iter(_)))
+        {
+            return None;
+        }
         let Step::Elem(x) = plan.steps[n - 2] else {
             return None;
         };
@@ -287,6 +300,60 @@ impl Outlining<'_> {
             Body::Repeat { template } => Some(template),
             _ => None,
         }
+    }
+
+    /// Whether the iteration reference `p` of template `t` ends in (as
+    /// [`Self::one_iteration`] reads it) is one the repeat surely has: an
+    /// iteration's own index, or a literal within the iterations its
+    /// DoenetML fixes, a literal `for` or a `from` and `to` written as
+    /// integers. One past them stays a reference, an error where it is
+    /// read (DIAGNOSTICS-2.7).
+    fn iteration_in_fixed_range(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        let (Some(Step::Iter(ip)), Some(&Step::Elem(x))) = (
+            plan.steps.get(n - 1),
+            n.checked_sub(2).and_then(|k| plan.steps.get(k)),
+        ) else {
+            return false;
+        };
+        let Some(k) = ip.constant_value() else {
+            return true;
+        };
+        let st = self.rd().template_up(t, plan.hops);
+        let row = &self.outlined(st).elems[x.index()];
+        if row.node == NodeId::NONE {
+            return false;
+        }
+        let d = self.dast;
+        let count = if let Some(a) = d.attr_peek(row.node, "for") {
+            let pieces = d.attr_children(a);
+            let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+            pieces
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Element || blank(n))
+                .then(|| {
+                    pieces
+                        .iter()
+                        .filter(|&&n| d.kind(n) == NodeKind::Element)
+                        .count()
+                })
+        } else {
+            let int = |name: &str| {
+                let a = d.attr_peek(row.node, name)?;
+                self.rd().attr_text(a)?.trim().parse::<i64>().ok()
+            };
+            let plain = ["step", "length", "exclude"]
+                .iter()
+                .all(|&a| d.attr_peek(row.node, a).is_none());
+            match (int("from"), int("to")) {
+                (Some(from), Some(to)) if plain && to >= from => {
+                    usize::try_from(to - from + 1).ok()
+                }
+                _ => None,
+            }
+        };
+        count.is_some_and(|count| k >= 1 && k as usize <= count)
     }
 
     fn one_option_pick(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
@@ -1467,6 +1534,30 @@ impl Outlining<'_> {
         }
     }
 
+    /// Make each bare `$d` that names the item of a repeat over a repeat
+    /// whose iterations hold several components (a record, CHOICES-1.5)
+    /// a group copying the iteration it stands for (#3825), once the
+    /// repeats' items are settled; then give the copies their clones.
+    pub(super) fn make_record_item_refs(&mut self) {
+        let macros = std::mem::take(&mut self.work.macros);
+        // Copies queued for later stay queued: only this pass's are
+        // expanded here.
+        let queued = std::mem::take(&mut self.container_copies);
+        for (t, id) in macros {
+            let m = self.outlined(t).ref_children[id.index()].node;
+            let bare = self.settled.records.contains_key(&t) && {
+                let written = self.dast.macro_written(m);
+                !written.contains(['.', '[', '('])
+            };
+            match bare.then(|| self.container_ref(t, id)).flatten() {
+                Some(e) => self.replace_ref_child(t, id, e),
+                None => self.work.macros.push((t, id)),
+            }
+        }
+        self.expand_container_copies();
+        self.container_copies = queued;
+    }
+
     /// Whether `$ref` child `id` names a spreadsheet's whole range, row,
     /// column or grid where a spreadsheet places what it holds.
     fn grid_ref(&self, t: TemplateId, id: RefChildId) -> bool {
@@ -1549,6 +1640,27 @@ impl Outlining<'_> {
                     if self.rd().iface_indexable(*c, path));
             if (!plan.entries.is_empty() && !iface_index) || plan.names_nothing() {
                 return None;
+            }
+            // An iteration of a repeat holding other than one component,
+            // by a literal index (`$r[1]`, #4586), where its owner shows
+            // its children: a group copying the iteration, as `<group
+            // extend="$r[1]"/>` does (REFERENCES-1.10). One component is
+            // read as that component.
+            if let Some(it) = self.one_iteration(t, p)
+                && self.iteration_in_fixed_range(t, p)
+                && owner.is_none_or(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    ty.container() || ty.plays(Role::Root)
+                })
+                && self
+                    .outlined(it)
+                    .children
+                    .iter()
+                    .filter(|c| matches!(c, Child::Elem(_)))
+                    .count()
+                    != 1
+            {
+                return Some((p, Role::Group.ty()));
             }
             // An index that names one element statically (`$l[1]` of a
             // list of components, #3163) is a copy of it; any other is

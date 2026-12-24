@@ -1,6 +1,6 @@
 {
     "summary": {
-        "attribute_errors": 57,
+        "attribute_errors": 58,
         "attributes": 4863,
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
@@ -14,7 +14,7 @@
         "probed_tags": 269,
         "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 338,
+        "refused_attributes": 334,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -398,7 +398,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "yScale",
                 "numInputs",
                 "numOutputs",
                 "domain",
@@ -414,6 +413,7 @@
             ]
         },
         "clampNumber": {
+            "attribute_errors": ["lowerValue: cells-clamp-empty-range"],
             "attributes": 30,
             "missing": {
                 "attribute echo": ["assumptions"],
@@ -796,7 +796,7 @@
                 "computed": ["allIterates"]
             },
             "properties": 18,
-            "refused": ["disabled", "asList", "forceSymbolic", "forceNumeric"]
+            "refused": ["disabled", "asList", "forceSymbolic"]
         },
         "gcd": {
             "attributes": 30,
@@ -1330,7 +1330,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "yScale",
                 "throughSlopes",
                 "nearestPointAsCurve"
             ]
@@ -2009,7 +2008,6 @@
                 "disabled",
                 "simplify",
                 "expand",
-                "yScale",
                 "numInputs",
                 "numOutputs",
                 "domain",

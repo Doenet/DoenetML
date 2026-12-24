@@ -631,14 +631,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3 | 3 | 3" }] } }
     - { do: typeMath, name: mi, value: "3,4", expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "3, 4 | 3, 4 | 3" }] } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "an entry of a list field isn't read"
-        fails:
-            - 'unexpected error cells-unknown-prop at "$a.currentResponses.mi[1]"'
-            - "after step 1 (submit): p shows"
-            - "after step 3 (submit): p shows"
 ```
 
 ```yaml case
@@ -676,12 +668,6 @@ doenetML: |
 expect:
     shows: "[answer] ⟦e0101⟧ ＿"
     diagnostics: [{ level: error, marks: "$a.submittedResponses.ci[0]", code: doenet-e0101 }]
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "an index that is no position is no e0101 error"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

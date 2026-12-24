@@ -154,14 +154,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
+        reason: "the item read through an iteration of the repeat ($r[2].d) is not the iteration it stands for, but a blank (NaN)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$d"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
 ```yaml case

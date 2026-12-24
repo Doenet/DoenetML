@@ -92,6 +92,10 @@ component! {
         lowerValue: Scalar,
         upperValue: Scalar,
         xscale: Scalar,
+        // The scale of its outputs, which the current core's reads only
+        // where a function is made through points: read back as its
+        // `yScale` (#2866).
+        yscale: Scalar,
     }
     children: Math,
     planner: Plan(plan),
