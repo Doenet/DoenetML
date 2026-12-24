@@ -109,7 +109,18 @@ impl<'a> Boxes<'a> {
                 self.errors.push(Diagnostic::error(Some(*mark), error));
                 self.marked.insert(*mark);
             }
-            _ => self.errors.push(Diagnostic::error(Some(node), error)),
+            // A node outlined in two places (a branch, and a copy of its
+            // conditional) fails once for the author.
+            _ => {
+                let d = Diagnostic::error(Some(node), error);
+                if !self
+                    .errors
+                    .iter()
+                    .any(|x| x.node == d.node && x.code == d.code && x.message == d.message)
+                {
+                    self.errors.push(d);
+                }
+            }
         }
         self.here.insert(node);
     }

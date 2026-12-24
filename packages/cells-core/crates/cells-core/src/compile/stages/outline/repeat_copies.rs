@@ -50,11 +50,16 @@ impl Outlining<'_> {
                 return;
             }
             for (t, e) in pending {
-                if let Err(error) = self.rebuild_repeat(t, e) {
-                    self.boxes
-                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
-                }
+                self.rebuild_repeat_or_box(t, e);
             }
+        }
+    }
+
+    /// Rebuild copy `e` of a repeat, boxed if it fails.
+    pub(super) fn rebuild_repeat_or_box(&mut self, t: TemplateId, e: ElemId) {
+        if let Err(error) = self.rebuild_repeat(t, e) {
+            self.boxes
+                .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
         }
     }
 

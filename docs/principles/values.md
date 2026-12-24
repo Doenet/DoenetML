@@ -3870,17 +3870,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$ml"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ml</boolean>"'
-    cells:
-        ref: "#4513, #3445"
-        reason: "a list in a boolean is an error, and a list of vectors is unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$ml"'
-            - 'after the load: no warning at "$pl"'
-            - 'after the load: no warning at "$vl"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$ml</boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$pl</boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$vl</boolean>"'
 ```
 
 ```yaml case
