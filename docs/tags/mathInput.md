@@ -1223,12 +1223,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "4.736286523 10^{-17}|4.736 10^{-17}|0" }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "a math's default rounding, and displaySmallAsZero on; the box isn't rounded"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
