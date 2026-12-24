@@ -348,6 +348,7 @@ impl<'a> Remap<'a> {
                 EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
+                EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
             })
             .collect();
         for by in &mut plan.hold.0 {

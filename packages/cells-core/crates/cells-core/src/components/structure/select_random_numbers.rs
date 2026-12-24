@@ -253,6 +253,7 @@ pub(super) fn plan_random(
                     &format!(
                         "<{tag} type=\"discreteUniform\">: its from, step, to and exclude leave no value to draw, so nothing can be drawn"
                     ),
+                    &[],
                 );
                 // Draws of no distribution: blanks (DIAGNOSTICS-2.5).
                 (
@@ -313,6 +314,7 @@ pub(super) fn plan_random(
                     &format!(
                         "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
                     ),
+                    &[("mean", m.to_string()), ("standardDeviation", d.to_string())],
                 );
             }
             (Dist::Gaussian, vec![mean, sd], Vec::new())

@@ -57,6 +57,25 @@ impl<'a> Planning<'a> {
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        // One value can't be made from a property that is a list, whatever
+        // its count (`<math extend="$P.xs"/>`, LISTS-1.3, #4735).
+        let plan = &self.ar.refs[p.index()];
+        if matches!(
+            component_type.def().extend_value,
+            Some(ExtendValue::Point(_) | ExtendValue::Expr(_))
+        ) && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.prop.is_some_and(|rp| {
+                rp.sel.is_list_parts()
+                    || matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+            })
+        {
+            return Err(Error::ExtendsSeveral {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                kind: "property".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         // A text can't be made from a point (TYPES-2.1): a point-valued
         // prop (`$c.center`) is no text.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
@@ -296,7 +315,28 @@ impl<'a> Planning<'a> {
             // props are none.
             Some(ExtendValue::List) => {
                 self.tables[t.index()].plans[e.index()].from = Some(p);
-                vec![Source::absent(); component_type.prop_defs().len()]
+                let mut props = vec![Source::absent(); component_type.prop_defs().len()];
+                // As many as that list has.
+                let len_of = |ty: ComponentType| {
+                    ty.prop_defs()
+                        .iter()
+                        .position(|d| matches!(d.from, crate::components::PropFrom::ListLen))
+                };
+                if let Some(rp) = self.ar.refs[p.index()].prop
+                    && let Some(own) = len_of(component_type)
+                {
+                    if rp.sel == PropSel::TableList {
+                        let n = rp.of.table_points().map_or(0, <[_]>::len);
+                        props[own] = Source::constant(n as f64);
+                    } else if let Some(count) = len_of(rp.of)
+                        && rp.sel == PropSel::At(PropAt::List)
+                    {
+                        let name = rp.of.prop_defs()[count].name;
+                        let count = self.rd.plan_with_prop(&mut self.ar, t, p, name)?;
+                        props[own] = Source::reference(count);
+                    }
+                }
+                props
             }
             // `<vector extend="$v.displacement"/>`, `<numberList
             // extend="$A.matrixSize"/>`: the value given as an attribute or

@@ -1313,7 +1313,7 @@ impl<'a> SourceReader<'a> {
         }
         if let Body::Choice(cid) = el.body {
             let def = self.choice(cid);
-            return !def.reactive && def.num_to_select.is_some_and(|k| k > 1);
+            return !def.reactive && def.num_to_select != Some(1);
         }
         el.component_type.plays(Role::Group)
             && el.children.iter().any(|c| match *c {
