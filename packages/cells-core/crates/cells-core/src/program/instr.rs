@@ -550,6 +550,11 @@ pub enum SymKind {
         /// An `<md>`'s: its rows apart.
         rows: bool,
     },
+    /// The LaTeX of input 0 (a string id) between `\(` and `\)`, as a
+    /// label's text holds math (#4375); a string id it makes, the missing
+    /// value for a missing text. Its inverse writes the text asked, its
+    /// delimiters taken off where it has them, to input 0.
+    DelimitedLatex,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
@@ -1447,6 +1452,8 @@ impl SymKind {
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1).
             SymKind::TextAsMath => 1,
+            // LaTeX in delimiters writes the LaTeX (#4375).
+            SymKind::DelimitedLatex => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
@@ -1492,6 +1499,7 @@ impl SymKind {
                 | SymKind::SplitJoined
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
+                | SymKind::DelimitedLatex
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
@@ -1554,6 +1562,7 @@ impl SymKind {
                 | SymKind::SplitJoined
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
+                | SymKind::DelimitedLatex
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -1833,6 +1842,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
+            OpSpec::Sym(SymKind::DelimitedLatex) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::HasLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -2186,6 +2196,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
+            OpSpec::Sym(SymKind::DelimitedLatex),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
@@ -2478,13 +2489,14 @@ mod arity {
                     SymKind::SlopeIntercept => 127,
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
+                    SymKind::DelimitedLatex => 130,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 158;
+    const N_TAGS: usize = 159;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

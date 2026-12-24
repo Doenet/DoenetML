@@ -1393,7 +1393,6 @@ expectedFailures:
         reason: "the math in a choice's text is written in plain notation (x^2); a choice holding an <m> has no math (#3723)"
         fails:
             - "after the load: shows"
-            - "after the load: $c3.math is"
             - "after step 1 (choose): shows"
 ```
 
