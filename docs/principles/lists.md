@@ -9569,11 +9569,10 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle|\\{ 1 \\} \\{ \\}|( 1, 2 )" } }
 expectedFailures:
     cells:
-        ref: "#4315, #4768"
-        reason: "a sequence whose length is an input's is one value in brackets, (1, 2) among other entries, with no info while it is empty; in LaTeX braces it is one value, a blank with a warning"
+        ref: "#4315"
+        reason: "a sequence whose length is an input's is one value in brackets, (1, 2) among other entries, with no info while it is empty"
         fails:
             - "after the load: shows"
-            - 'unexpected warning doenet-w0203 at "<sequence length=\"$n\"/>"'
             - "after step 1 (typeMath): shows"
             - 'no info at "<sequence length=\"$n\"/>"'
             - "after step 2 (typeMath): shows"
