@@ -6788,7 +6788,6 @@ expectedFailures:
         reason: "a copy of a <select> is refused (cells-banned), so its numItems and index are refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$s3.numItems"'
 ```
 
 ```yaml case
