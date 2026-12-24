@@ -10657,7 +10657,7 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's own settings don't fill in its entries'), #4283
+an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
 (both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
 maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
@@ -10761,11 +10761,6 @@ expectedFailures:
         reason: 'the collect''s fixed overrides the fixed="false" the source writes'
         fails:
             - "after step 1 (setBoolean): $c[2].fixed is"
-    cells:
-        ref: "#3851"
-        reason: "the collect's fixed doesn't reach its entries"
-        fails:
-            - "after step 1 (setBoolean): $c[1].fixed is"
 ```
 
 ```yaml case

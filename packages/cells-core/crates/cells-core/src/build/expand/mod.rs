@@ -211,6 +211,9 @@ pub(in crate::build) struct Builder<'c> {
     /// Point lists awaiting their synthesized children.
     pub(in crate::build) pointlists: Vec<CompIdx>,
     pub(in crate::build) collected: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Each flag a collect holds an entry it gathered by, with the entry's
+    /// ports it spares (`Plans::collect_flags`).
+    pub(in crate::build) entry_flags: Vec<(CompIdx, SlotId, Vec<u16>)>,
     /// Whether every collect has gathered.
     pub(in crate::build) collects_done: bool,
     /// The copies of a type with a list that wait for the collects: of an
@@ -786,6 +789,7 @@ impl<'c> Builder<'c> {
             collects: Vec::new(),
             pointlists: Vec::new(),
             collected: HashMap::default(),
+            entry_flags: Vec::new(),
             collects_done: false,
             waiting: Vec::new(),
             collect_copies: Vec::new(),
@@ -1637,6 +1641,9 @@ impl<'c> Builder<'c> {
         // Per held component: each flag's slot and the table ports it
         // spares.
         let mut held: HashMap<CompIdx, Vec<(SlotId, Vec<u16>)>> = HashMap::default();
+        for (comp, flag, spares) in std::mem::take(&mut self.entry_flags) {
+            held.entry(comp).or_default().push((flag, spares));
+        }
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let c = self.compiled.plans;
