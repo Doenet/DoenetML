@@ -231,15 +231,39 @@ impl<'a> SourceReader<'a> {
                 }
             }
         }
+        // A reference to a point of three gives its three, or, in the
+        // plane, loses its third as one written so does (#2989).
+        if dims != PointDims::Any {
+            for given in &mut out {
+                if let GivenPoint::Ref(p) = *given
+                    && self.names_three(ar, t, p, 0)
+                {
+                    if dims == PointDims::Planar {
+                        dropped = true;
+                    } else {
+                        let z = match ar.refs[p.index()].prop {
+                            // An entry of a list is a pair with a `z`.
+                            None => Source::reference(self.plan_with_prop(ar, t, p, "z")?),
+                            Some(_) => Source::coord(p, 2),
+                        };
+                        *given = GivenPoint::Tuple3([Source::coord(p, 0), Source::coord(p, 1), z]);
+                    }
+                }
+            }
+        }
         // In space, a point of two beside one of three is given a third
         // coordinate of 0, with one warning at the attribute (ADR 0137,
         // #4072).
         if out.iter().any(|p| matches!(p, GivenPoint::Tuple3(_))) {
             let mut padded = false;
             for p in &mut out {
-                if let GivenPoint::Tuple(xy) = p {
-                    let [x, y] =
-                        std::mem::replace(xy, [Source::constant(0.0), Source::constant(0.0)]);
+                let two = match p {
+                    GivenPoint::Tuple(_) | GivenPoint::Item(..) => true,
+                    GivenPoint::Ref(q) => self.names_two(ar, t, *q),
+                    GivenPoint::Tuple3(_) => false,
+                };
+                if two {
+                    let [x, y] = [p.coord(0), p.coord(1)];
                     *p = GivenPoint::Tuple3([x, y, Source::constant(0.0)]);
                     padded = true;
                 }
@@ -270,6 +294,165 @@ impl<'a> SourceReader<'a> {
             );
         }
         Ok(out)
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a point or a
+    /// vector the DoenetML gives three coordinates (#2989): by its `z`, by
+    /// what it writes as its coordinates, or by a point of three that gives
+    /// them. One whose count follows a value is not.
+    pub(in crate::compile) fn names_three(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+    ) -> bool {
+        const DEEPEST: u8 = 32;
+        if let Some(three) = self.entry_of_three(ar, t, p, depth) {
+            return three;
+        }
+        let Some((t, e)) = self.whole_coords(ar, t, p).filter(|_| depth < DEEPEST) else {
+            return false;
+        };
+        let el = self.elem(t, e);
+        let (d, node) = (self.dast, el.node);
+        let mut written = false;
+        if node != NodeId::NONE {
+            if d.attr_peek(node, "z").is_some() {
+                return true;
+            }
+            let attrs = ["coords", "displacement", "head", "tail"];
+            let given = attrs.iter().filter_map(|a| d.attr_peek(node, a));
+            for nodes in given
+                .map(|a| d.attr_children(a))
+                .chain(std::iter::once(d.children(node)))
+            {
+                let nodes: Vec<NodeId> = nodes
+                    .iter()
+                    .copied()
+                    .filter(|&n| !self.is_not_content(n))
+                    .collect();
+                let mut said = nodes
+                    .iter()
+                    .filter(|&&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+                let (first, more) = (said.next(), said.next().is_some());
+                let Some(&first) = first else {
+                    continue;
+                };
+                written = true;
+                let three = if d.kind(first) == NodeKind::Macro && !more {
+                    self.plan_ref_naming(ar, t, el.name_scope, first)
+                        .is_ok_and(|q| self.names_three(ar, t, q, depth + 1))
+                } else {
+                    self.math_text(&nodes).is_ok_and(|mt| {
+                        expr::tuple_entries(mt.tokens()).is_some_and(|e| e.len() == 3)
+                    })
+                };
+                if three {
+                    return true;
+                }
+            }
+        }
+        // It writes none of its own: its referent's.
+        !written
+            && el
+                .extend
+                .is_some_and(|q| self.names_three(ar, t, q, depth + 1))
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole an entry of a
+    /// list of points written as its own pieces (`$pl[2]`), and that piece,
+    /// or every one where the index isn't a literal, has three coordinates.
+    /// None for any other reference.
+    fn entry_of_three(&self, ar: &mut Arenas, t: TemplateId, p: RefId, depth: u8) -> Option<bool> {
+        let plan = &ar.refs[p.index()];
+        let ([Step::Elem(list), Step::Iter(k)]
+        | [Step::Elem(list), Step::Iter(k), Step::Elem(_)]
+        | [Step::Elem(list), Step::Item(Collection::ListPoints, k)]) = &plan.steps[..]
+        else {
+            return None;
+        };
+        let (list, k) = (*list, k.constant_value());
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let t = self.template_up(t, plan.hops);
+        let el = self.elem(t, list);
+        let ty = el.component_type;
+        if el.node == NodeId::NONE
+            || !(ty.lists_points() || crate::components::values::over_value::is_over_value(ty))
+        {
+            return None;
+        }
+        let (d, mut pieces, mut at) = (self.dast, Vec::new(), 0);
+        let nodes = d.children(el.node);
+        let mt = self.math_text(nodes).ok()?;
+        let toks = mt.tokens();
+        let mut macros = nodes.iter().filter(|&&n| d.kind(n) == NodeKind::Macro);
+        while at < toks.len() {
+            let start = at;
+            let mut depth_in = 0;
+            loop {
+                match toks.get(at)? {
+                    Token::LParen => depth_in += 1,
+                    Token::RParen => depth_in -= 1,
+                    _ => {}
+                }
+                at += 1;
+                if depth_in == 0 {
+                    break;
+                }
+            }
+            let piece = &toks[start..at];
+            let cells = piece.iter().filter(|x| matches!(x, Token::Cell(_)));
+            let names: Vec<NodeId> = cells.filter_map(|_| macros.next().copied()).collect();
+            pieces.push(match (piece, &names[..]) {
+                ([Token::Cell(_)], &[m]) => {
+                    let q = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
+                    // One naming a list is as many pieces as it has.
+                    if self.whole_coords(ar, t, q).is_none()
+                        && self.entry_of_three(ar, t, q, depth + 1).is_none()
+                    {
+                        return None;
+                    }
+                    depth < 32 && self.names_three(ar, t, q, depth + 1)
+                }
+                ([Token::LParen, ..], _) => {
+                    expr::tuple_entries(piece).is_some_and(|e| e.len() == 3)
+                }
+                ([Token::Comma], _) => continue,
+                _ => return None,
+            });
+        }
+        Some(match k {
+            Some(k) => usize::try_from(k - 1).is_ok_and(|k| pieces.get(k) == Some(&true)),
+            None => !pieces.is_empty() && pieces.iter().all(|&three| three),
+        })
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a point the
+    /// DoenetML writes with two coordinates.
+    fn names_two(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        self.whole_coords(ar, t, p)
+            .is_some_and(|(t, e)| self.written_dims(t, e) == Some(2))
+    }
+
+    /// The point or the vector reference `p` names whole, its coordinates
+    /// what the reference reads.
+    fn whole_coords(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        let whole = plan.then.is_none()
+            && plan.prop.is_none_or(|rp| {
+                matches!(rp.sel, PropSel::Parts { list: false, .. })
+                    && rp.sel.parts().len() == crate::limits::MAX_POINT_DIMS
+            });
+        let (t, e) = self.static_target(ar, t, p).filter(|_| whole)?;
+        let ty = self.elem(t, e).component_type;
+        matches!(
+            ty.text_kind(),
+            Some(crate::components::TextKind::Coords(..))
+        )
+        .then_some((t, e))
     }
 
     /// The points of the collect reference `p`, planned from `t`, names

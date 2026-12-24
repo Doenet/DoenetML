@@ -305,6 +305,17 @@ pub(crate) fn plan_list_as(
         // A capped list before other items is one value of its live
         // entries, as before (ADR 0129).
         if !trailing {
+            // The values a choice input has chosen are one value nowhere
+            // (#3691).
+            if entries_written
+                .iter()
+                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.names_capped(*p).is_some_and(|c| c.sequence)))
+            {
+                return Err(crate::error::Error::Unsupported(
+                    "a list whose length changes before other items of a <list>: write it last"
+                        .into(),
+                ));
+            }
             (entries, counts, trailing, _) = live_operands_of(ctx, entries_written, false);
             wide = false;
         }

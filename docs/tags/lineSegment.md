@@ -235,9 +235,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#2989"
-        reason: "a segment whose points are references to points of three, or placed by a midpoint, keeps two coordinates"
+        reason: "an endpoint or the midpoint of a segment in three dimensions, read whole, is an error"
         fails:
-            - "after the load: $s.numDimensions is"
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
             - "after the load: $s.midpoint is"
