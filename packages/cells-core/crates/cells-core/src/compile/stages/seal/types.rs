@@ -1570,7 +1570,7 @@ impl<'s, 'a> Types<'s, 'a> {
     /// The elements collect `e` of template `t` gathers, as far as the
     /// templates tell: the elements of `component_type` under what it
     /// gathers from, not recursing into a match; and whether any sits in a
-    /// repeat's body.
+    /// repeat's body or a conditional's case.
     fn collected(&mut self, t: TemplateId, e: ElemId, component_type: ComponentType) -> Collected {
         let key = (t, e);
         if let Some(found) = self.collects.get(&key) {
@@ -1654,8 +1654,12 @@ impl<'s, 'a> Types<'s, 'a> {
                             self.gather(template, None, component_type, true, out, varies, seen);
                         }
                         Body::Choice(cid) => {
-                            for &b in &self.seal.choices[cid.index()].branches {
-                                self.gather(b, None, component_type, in_repeat, out, varies, seen);
+                            // What a case holds is gathered while it is
+                            // shown (#3848).
+                            let def = &self.seal.choices[cid.index()];
+                            let varying = in_repeat || def.reactive;
+                            for &b in &def.branches {
+                                self.gather(b, None, component_type, varying, out, varies, seen);
                             }
                         }
                         Body::Collect { component_type: ct } => {

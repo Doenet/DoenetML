@@ -118,3 +118,11 @@ done.
 - A function's extrema props declare `expr_when` (they hold an
   expression), so a reference to one reads as math where the records are
   read (`ref_value_kind`).
+
+2026-12-24 (LISTS-2.5): a repeat, a collect or a list whose count a value
+gives, beside other operands of a reduction (`<sum>$r 6</sum>`), is each of
+its items there too: the operands are joined into one list
+(`SymKind::ListJoin`), which is reduced as one list value is, however many
+it holds. `<summaryStatistics>` reads its data so as well. A `<chart>`, a
+`<series>` and a `<binCounts>`, which read a count fixed at load, refuse
+such a collection. Tested by `tests/operators_over_collections.rs`.
