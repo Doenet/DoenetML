@@ -980,21 +980,31 @@ impl Reader<'_> {
             ))
         };
         let m = self.single_macro(a).ok_or_else(refused)?;
-        let target = self.literal_target(t, scope, m).ok_or_else(refused)?;
-        let text = self.count_text(ar, t, target).ok_or_else(refused)?;
+        let (tt, target) = self.literal_target(t, scope, m).ok_or_else(refused)?;
+        let text = self.count_text(ar, tt, target).ok_or_else(refused)?;
         text.trim().parse::<f64>().map_err(|_| refused())
     }
 
-    /// The component the reference `m` names, read from `scope`: each
-    /// part of its path a name, looked up in turn.
-    fn literal_target(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<ElemId> {
+    /// The component the reference `m` names, read from `scope`, and the
+    /// template it is in (one around `t`, for a name outside a branch or
+    /// an iteration): each part of its path a name, looked up in turn.
+    fn literal_target(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
         let path = self.dast.macro_path(m);
         let (&first, rest) = path.split_first()?;
-        let mut at = self.lookup(t, scope, first).ok()??.1;
+        let (hops, mut at) = self.lookup(t, scope, first).ok()??;
+        let t = self.template_up(t, hops);
         for &part in rest {
-            at = self.lookup(t, at, part).ok()??.1;
+            let (0, next) = self.lookup(t, at, part).ok()?? else {
+                return None;
+            };
+            at = next;
         }
-        Some(at)
+        Some((t, at))
     }
 
     /// The text of component `at`, which a literal attribute reads as a
@@ -1038,9 +1048,12 @@ impl Reader<'_> {
             let Some(m) = self.single_macro(a) else {
                 continue;
             };
-            let Some(at) = self.literal_target(t, el.name_scope, m) else {
+            let Some((at_t, at)) = self.literal_target(t, el.name_scope, m) else {
                 continue;
             };
+            if at_t != t {
+                continue;
+            }
             if let Some((module, given)) = self.module_attr(ar, t, at)
                 && elems[module.index()].copy == CopyKind::CopyWithState
                 && !held.contains(&(module, given))

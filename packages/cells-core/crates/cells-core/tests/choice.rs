@@ -414,3 +414,15 @@ fn an_index_past_a_written_count_of_picks_is_an_error() {
         }
     }
 }
+
+/// A selection's `numToSelect` naming a number outside the case it is in
+/// reads that number: the name is looked up in the template around the
+/// case, not the case's own (a panic before).
+#[test]
+fn a_count_read_from_outside_a_case_is_that_number() {
+    let doc = load(
+        r#"<number name="n">2</number><conditionalContent name="cc"><case condition="true"><selectFromSequence name="x" numToSelect="$n" from="1" to="1" withReplacement/></case></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1, 1");
+}

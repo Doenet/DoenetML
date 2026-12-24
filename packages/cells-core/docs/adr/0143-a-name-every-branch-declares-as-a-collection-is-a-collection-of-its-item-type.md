@@ -113,3 +113,39 @@ repeat in a branch whose for is an error has only that error".
   and a select or conditional standing for what it shows inside a branch
   (choices.md "a reference through a selection inside a selection…") are
   not decided here.
+
+## Amendment: the value follow for a list site is not done yet (2026-12-24)
+
+Decision 3's value follow, for a collection name read as values
+(`<list>$cc.x</list>`, `<list>$cc.x 5/4</list>`, `$$f($cc.x)`), was
+tried and set aside. This records why, so the next attempt starts here.
+
+- **The case copies do not reach it.** In a `<list>` of values, `$cc.x`
+  is a value site, not a child reference, so `copy_cases` (and
+  `container_ref`) never see it. They serve `<list extend="$cc.x"/>`,
+  `$cc.x[k]` and a tag made from the name.
+- **The graph stand-in does not reach it.** A stand-in chooses, port by
+  port, among its members' ports. A repeat or a select of several has no
+  item ports: its items are built per iteration or pick. A stand-in of
+  lists whose counts differ shows the longest one's slots, the shorter
+  one's missing value included, and its `numItems` is wrong. A stand-in
+  of capped selections read in a list is an arity mismatch, and `<list
+  extend>` of one fails the seal's held-type check.
+- **The layout that would work** is a capped list (ADR 0129) per
+  reading site. Each of its [`MAX_LIVE_ITEMS`] entries would be a
+  `Choose` on the conditional's `choice` cell over each case's item k,
+  read through the case-copy path `Item(Picks, k)`, `InOption(b)`,
+  `Elem(x)`, `Iter(k)`. Its live length would be a `Choose` over the
+  cases' counts, planned in `live_operands`. The seal's refusal of a
+  collection entry would have to know that this reader takes it.
+- **What the markers need beyond that.** Each choices.md case also needs
+  something more: a collection before other entries (ADR 0129's "not
+  done"), lists of points, paragraphs or atoms (component items, which
+  case copies serve), function arguments, or a collect's info following
+  the case. So the follow alone retires none of them.
+
+Until then, a collection name read as values stays a loud refusal
+(`cells-unsupported`, "a `<repeat>` in a branch interface"), never a
+silent blank.
+
+[`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
