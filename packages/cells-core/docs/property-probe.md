@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   144 | 6164 |    2% |
+| properties missing                                  |   142 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   115 |      |       |
+| … computed                                          |   113 |      |       |
 | … meta                                              |     4 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   463 | 4863 |   10% |
+| attributes refused                                  |   460 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -47,7 +47,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
 | `bestFitLine`                    |          3/37 |    0 |     0 |    0 |        3 |          4/22 |
-| `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
+| `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
 | `blockQuote`                     |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
@@ -61,7 +61,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cardSort`                       |          1/37 |    0 |     0 |    0 |        1 |          2/22 |
 | `cascade`                        |          0/11 |    0 |     0 |    0 |        0 |          0/16 |
 | `cascadeMessage`                 |          0/20 |    0 |     0 |    0 |        0 |          0/15 |
-| `case`                           |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
+| `case`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `ceil`                           |          0/50 |    0 |     0 |    0 |        0 |          3/28 |
 | `cell`                           |          0/18 |    0 |     0 |    0 |        0 |          0/13 |
 | `cellBlock`                      |           0/9 |    0 |     0 |    0 |        0 |           0/8 |
@@ -83,7 +83,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `constrainToGrid`                |       unnamed |    0 |     0 |    0 |        0 |          3/12 |
 | `constrainToInterior`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           1/6 |
-| `controlVectors`                 |       unnamed |    0 |     0 |    0 |        0 |          5/16 |
+| `controlVectors`                 |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `convertSetToList`               |          1/49 |    0 |     0 |    1 |        0 |         10/27 |
 | `coords`                         |          0/50 |    0 |     0 |    0 |        0 |          1/27 |
 | `count`                          |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
@@ -168,7 +168,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `md`                             |          0/16 |    0 |     0 |    0 |        0 |          0/10 |
 | `mdash`                          |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
 | `mdn`                            |          0/16 |    0 |     0 |    0 |        0 |          0/10 |
-| `me`                             |          1/17 |    0 |     0 |    0 |        1 |          0/10 |
+| `me`                             |          0/17 |    0 |     0 |    0 |        0 |          0/10 |
 | `mean`                           |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `median`                         |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `men`                            |          0/18 |    0 |     0 |    0 |        0 |          0/10 |
