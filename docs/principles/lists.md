@@ -1432,12 +1432,6 @@ expect:
         - { name: p18, shows: "(1, 2), [3, 4]|[3, 4]" }
         - { name: p19, shows: "y" }
         - { name: p20, shows: "y" }
-expectedFailures:
-    cells:
-        ref: "#3984, #3005, #3436"
-        reason: "a list of targets gives an indexOf or a searchSorted one place, so neither can be indexed, and an iterate picked by an index shows as a tuple"
-        fails:
-            - "after the load: p12 shows"
 ```
 
 ```yaml case
