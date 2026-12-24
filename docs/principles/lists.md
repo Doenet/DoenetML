@@ -3264,14 +3264,6 @@ expectedFailures:
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[2]"'
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[3]"'
             - 'after the load (variant 2): unexpected warning doenet-w0188 at "$a1[4]"'
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a <select> is cells-uncopyable-type"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
 ```
 
 ```yaml case
@@ -4075,10 +4067,6 @@ expectedFailures:
             - 'after step 7 (load): unexpected error cells-not-indexable at "$g[3]"'
             - 'after step 8 (load): no error at "$g[1]" quoting ["$g[1]","$g.a","<group>","2 components"]'
             - 'after step 8 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 9 (load): no error at "$g[1]" quoting ["$g[1]","2 components"]'
-            - 'after step 9 (load): no error at "$h[1]" quoting ["$h[1]","3 components"]'
-            - 'after step 9 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 9 (load): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 10 (load): unexpected error cells-banned at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
 ```
 
@@ -4255,19 +4243,9 @@ expectedFailures:
             - 'after step 9 (load): no error at "$g[$i]"'
             - 'after step 9 (load): unexpected warning doenet-w0188 at "$g[$i]"'
     cells:
-        ref: "#3811, #4716, #4714"
-        reason: "a collect of groups is refused, and an index into an iteration of several is refused without saying what it holds"
+        ref: "#4716, #4714"
+        reason: "a collect of groups is refused"
         fails:
-            - 'after step 7 (load): no error at "$r[1][3]" quoting ["$r[1][3]","2 components"]'
-            - 'after step 7 (load): no error at "$r2[1][3]" quoting ["$r2[1][3]","2 components"]'
-            - 'after step 7 (load): no error at "$r[1][3].v" quoting ["$r[1][3]","2 components"]'
-            - 'after step 7 (load): unexpected error cells-not-indexable at "$r[1][3]"'
-            - 'after step 7 (load): unexpected error cells-not-indexable at "$r2[1][3]"'
-            - 'after step 7 (load): unexpected error cells-not-indexable at "$r[1][3].v"'
-            - 'after step 8 (load): no error at "$g[3]" quoting ["$g[3]","2 components"]'
-            - 'after step 8 (load): no error at "$g[3].v" quoting ["$g[3]","2 components"]'
-            - 'after step 8 (load): unexpected error cells-not-indexable at "$g[3]"'
-            - 'after step 8 (load): unexpected error cells-not-indexable at "$g[3].v"'
             - 'after step 3 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
 ```
 
