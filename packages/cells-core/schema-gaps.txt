@@ -88,9 +88,6 @@
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
 *.numVectors                       #2866
-*.numXCriticalPoints               #2866
-*.numYCriticalPoints               #2866
-*.numWords                         #2866
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
@@ -102,8 +99,6 @@
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.widths                           #2866
-*.xCriticalPoints                  #2866
-*.words                            #2866
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
