@@ -1690,6 +1690,9 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // A list in the piece's brackets is its items there, as in a
+        // `<math>`'s (LISTS-2.9).
+        crate::compile::read::note_brackets(&mut self.ar, &toks);
         let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
         let text = match self.piece_read_opts(t, e, frags) {
             Some(opts) => SymText::SpelledAs(spelled, Box::new(opts)),

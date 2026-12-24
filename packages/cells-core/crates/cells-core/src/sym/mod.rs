@@ -39,7 +39,7 @@ pub use engine::Engine;
 pub use extract::Extract;
 pub use parse_opts::{InputLatex, ParseOpts};
 pub use subset::SubsetPart;
-pub use tree::{Leaf, Shape, Tree};
+pub use tree::{Bracketed, Leaf, Shape, Tree};
 // chemistry group
 pub use chemistry::{Chem, Column, CompoundPart, IonPart};
 // math-operators group

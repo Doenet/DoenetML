@@ -4,7 +4,7 @@
 
 use crate::index::CellIdx;
 use crate::program::{Op, OpSpec, VecOp};
-use crate::sym::Handle;
+use crate::sym::{Bracketed, Handle};
 
 /// Samples a function curve owns: `Sample` writes this many y-values over
 /// evenly spaced x-values from the graph's `xmin` to `xmax`.
@@ -742,8 +742,10 @@ pub enum SymKind {
         n: u8,
         /// Cells per entry.
         width: u8,
-        /// A tuple of more than one entry, not a list (`($l)`).
-        tuple: bool,
+        /// Where the list sits among brackets (LISTS-2.9): what they make
+        /// of its entries, or, among others, entries for the math around
+        /// to splice in.
+        bracket: Bracketed,
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
@@ -879,10 +881,14 @@ pub enum SymKind {
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
-    /// Input 0 a math: a list of more than one entry as the tuple of its
-    /// entries, anything else as it is: a repeat's or a collect's values
-    /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
-    ListAsTuple,
+    /// Input 0 a math in brackets (LISTS-2.9): what they make of a list's
+    /// entries (`(<repeat>…</repeat>)`, a repeat's or a collect's values),
+    /// or, among other entries, entries for the math around to splice in;
+    /// a math that is no list is one entry, a missing one none. One-way.
+    ListAmong {
+        /// Where it sits among them.
+        bracket: Bracketed,
+    },
     /// Input 0 the missing value as a list of no entries, anything else
     /// as it is: a list input's value or response where no list is (a
     /// list input not shown, ANSWERS-1.2, #3681). One-way.
@@ -1723,7 +1729,7 @@ impl SymKind {
                 | SymKind::Grid
                 | SymKind::ListOfMath
                 | SymKind::ListOfProducts { .. }
-                | SymKind::ListAsTuple
+                | SymKind::ListAmong { .. }
                 | SymKind::EmptyIfMissing { text: false }
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
@@ -1992,7 +1998,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
             OpSpec::Sym(
                 SymKind::SetToList
-                | SymKind::ListAsTuple
+                | SymKind::ListAmong { .. }
                 | SymKind::EmptyIfMissing { .. }
                 | SymKind::EntriesList
                 | SymKind::EntriesVector
@@ -2389,7 +2395,9 @@ mod arity {
                 opts: crate::program::text_ops::ReplaceOpts::default(),
             }),
             OpSpec::Sym(SymKind::SetToList),
-            OpSpec::Sym(SymKind::ListAsTuple),
+            OpSpec::Sym(SymKind::ListAmong {
+                bracket: Bracketed::Entry,
+            }),
             OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::EntriesVector),
@@ -2433,7 +2441,7 @@ mod arity {
             OpSpec::Sym(SymKind::LiveList {
                 n: 2,
                 width: 2,
-                tuple: false,
+                bracket: Bracketed::None,
                 kinds: 0,
             }),
         ]);
@@ -2617,7 +2625,7 @@ mod arity {
                     SymKind::StyleText { .. } => 111,
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
-                    SymKind::ListAsTuple => 114,
+                    SymKind::ListAmong { .. } => 114,
                     SymKind::EmptyIfMissing { .. } => 137,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,

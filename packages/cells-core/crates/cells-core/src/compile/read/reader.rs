@@ -130,6 +130,9 @@ pub(in crate::compile) struct Arenas {
     /// when directly inside a pair (LISTS-2.9): read where the reference
     /// names a list.
     pub(in crate::compile) list_brackets: HashMap<RefId, Bracketed>,
+    /// The references of them whose one math holds a list: a list
+    /// input's (LISTS-2.9).
+    pub(in crate::compile) list_maths: crate::fx::HashSet<RefId>,
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,

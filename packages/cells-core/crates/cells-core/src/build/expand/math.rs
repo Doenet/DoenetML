@@ -218,67 +218,81 @@ impl<'c> Builder<'c> {
         };
         // Whether a list in brackets is among the leaves (LISTS-2.9).
         let mut bracketed = false;
-        let tree: Tree<SlotId> = t.try_expand_leaves(&mut |plan, _| -> Result<Tree<SlotId>> {
-            let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
-                let (slot, math) = self.leaf_slot(plan, scope)?;
-                return Ok(bound(slot, math));
-            };
-            if let LeafShape::List { bracket, .. } = shape {
-                bracketed |= bracket != Bracketed::None;
-            }
-            // A list in one math cell alone in parentheses: the tuple of
-            // its entries (LISTS-2.9).
-            if shape == LeafShape::ListTuple {
-                let (slot, _) = self.leaf_slot(plan, scope)?;
-                let tuple = self.op_slot(OpSpec::Sym(SymKind::ListAsTuple), &[slot], scope);
-                self.derived.insert(tuple, ValueType::Math);
-                self.typed_slots.push((tuple, ValueType::Math));
-                return Ok(bound(tuple, true));
-            }
-            // A capped list read whole: one value of its live entries.
-            if let LeafShape::Live { width, tuple } = shape {
-                let slot = self.live_list(plan, scope, width, tuple)?;
-                return Ok(bound(slot, true));
-            }
-            let mut slots = self.math_refs(plan, scope)?;
-            slots.truncate(shape.cells_read(slots.len()));
-            // A reference that names nothing, or a list of none, is the
-            // missing value: the blank; but in brackets, what they make
-            // of no items.
-            if slots.iter().all(|&s| Some(s) == self.missing) {
-                if let Some(tree) = shape.empty() {
-                    return Ok(tree);
+        // The slots that are a list's entries, counted in the tick, for the
+        // shape around them.
+        let among: std::cell::RefCell<Vec<SlotId>> = Default::default();
+        let tree: Tree<SlotId> = t.try_expand_leaves(
+            &mut |plan, _| -> Result<Tree<SlotId>> {
+                let Some(&shape) = self.compiled.plans.leaf_shapes.get(&plan) else {
+                    let (slot, math) = self.leaf_slot(plan, scope)?;
+                    return Ok(bound(slot, math));
+                };
+                if let LeafShape::List { bracket, .. } = shape {
+                    bracketed |= bracket != Bracketed::None;
                 }
-                let missing = self.missing_slot();
-                return Ok(bound(missing, false));
-            }
-            let cells = slots
-                .into_iter()
-                .map(|s| match self.math_target(s) {
-                    Some(m) => bound(m, true),
-                    None => bound(s, false),
-                })
-                .collect();
-            Ok(match shape.tree(cells) {
-                Some(tree) => tree,
-                None => {
+                // A list in one math cell in brackets: what they make of its
+                // entries (LISTS-2.9).
+                if let LeafShape::ListCell { bracket } = shape {
+                    let (slot, _) = self.leaf_slot(plan, scope)?;
+                    let tuple =
+                        self.op_slot(OpSpec::Sym(SymKind::ListAmong { bracket }), &[slot], scope);
+                    self.derived.insert(tuple, ValueType::Math);
+                    self.typed_slots.push((tuple, ValueType::Math));
+                    if bracket == Bracketed::Entry {
+                        among.borrow_mut().push(tuple);
+                    }
+                    return Ok(bound(tuple, true));
+                }
+                // A capped list read whole: one value of its live entries.
+                if let LeafShape::Live { width, bracket } = shape {
+                    let slot = self.live_list(plan, scope, width, bracket)?;
+                    if bracket == Bracketed::Entry {
+                        among.borrow_mut().push(slot);
+                    }
+                    return Ok(bound(slot, true));
+                }
+                let mut slots = self.math_refs(plan, scope)?;
+                slots.truncate(shape.cells_read(slots.len()));
+                // A reference that names nothing, or a list of none, is the
+                // missing value: the blank; but in brackets, what they make
+                // of no items.
+                if slots.iter().all(|&s| Some(s) == self.missing) {
+                    if let Some(tree) = shape.empty() {
+                        return Ok(tree);
+                    }
                     let missing = self.missing_slot();
-                    bound(missing, false)
+                    return Ok(bound(missing, false));
                 }
-            })
-        })?;
+                let cells = slots
+                    .into_iter()
+                    .map(|s| match self.math_target(s) {
+                        Some(m) => bound(m, true),
+                        None => bound(s, false),
+                    })
+                    .collect();
+                Ok(match shape.tree(cells) {
+                    Some(tree) => tree,
+                    None => {
+                        let missing = self.missing_slot();
+                        bound(missing, false)
+                    }
+                })
+            },
+            &|slot| among.borrow().contains(slot),
+        )?;
         if !bracketed {
             return Ok(tree);
         }
         let missing = self.missing_slot();
         let used = std::cell::Cell::new(false);
-        let tree = splice_lists(tree, &|| {
+        let blank = || {
             used.set(true);
             Tree::Cell {
                 cell: missing,
                 math: false,
             }
-        });
+        };
+        let tree = splice_lists(tree, &blank, &|slot| among.borrow().contains(slot));
         if used.get() && !leaves.contains(&missing) {
             leaves.push(missing);
         }
@@ -291,7 +305,13 @@ impl<'c> Builder<'c> {
     /// `SymKind::LiveList` over its live length and its entries, `width`
     /// cells each (ADR 0041 decision 2); the missing value when it names
     /// no capped list.
-    fn live_list(&mut self, plan: RefId, scope: ScopeId, width: u8, tuple: bool) -> Result<SlotId> {
+    fn live_list(
+        &mut self,
+        plan: RefId,
+        scope: ScopeId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> Result<SlotId> {
         let (target, prop) = self.resolve(plan, scope)?;
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
@@ -333,7 +353,7 @@ impl<'c> Builder<'c> {
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
-            tuple,
+            bracket,
             kinds: 0,
         });
         let slot = self.op_slot(spec, &inputs, scope);

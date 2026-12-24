@@ -885,15 +885,19 @@ impl<'s, 'a> Types<'s, 'a> {
                     let shape = match (shape, self.seal.ar.list_brackets.get(&p)) {
                         // A point's coordinates are a tuple among brackets
                         // too, not items.
-                        (LeafShape::Live { tuple: true, .. }, _) => shape,
                         (
-                            LeafShape::Live { width, .. },
-                            Some(&Bracketed::Alone(crate::sym::Shape::Tuple)),
-                        ) => LeafShape::Live { width, tuple: true },
-                        (
-                            LeafShape::List { width, .. } | LeafShape::Live { width, .. },
-                            Some(&bracket),
-                        ) => LeafShape::List { width, bracket },
+                            LeafShape::Live {
+                                bracket: Bracketed::Alone(_),
+                                ..
+                            },
+                            _,
+                        ) => shape,
+                        (LeafShape::Live { width, .. }, Some(&bracket)) => {
+                            LeafShape::Live { width, bracket }
+                        }
+                        (LeafShape::List { width, .. }, Some(&bracket)) => {
+                            LeafShape::List { width, bracket }
+                        }
                         _ => shape,
                     };
                     self.leaf_shapes.insert(p, shape);
@@ -902,14 +906,23 @@ impl<'s, 'a> Types<'s, 'a> {
                 // One text is the expression or the number it writes.
                 None => {
                     let ty = self.one_cell(t, e, p, ArityOf::MathLeaf)?;
-                    // A repeat's or a collect's values alone in
-                    // parentheses: the tuple of them (LISTS-2.9).
+                    // A repeat's or a collect's values, or a list input's,
+                    // in brackets: what they make of them (LISTS-2.9).
                     if ty == PortType::Math
-                        && self.seal.ar.list_brackets.get(&p)
-                            == Some(&Bracketed::Alone(crate::sym::Shape::Tuple))
-                        && self.names_collection_values(t, p)
+                        && let Some(&bracket) = self.seal.ar.list_brackets.get(&p)
+                        && (self.names_collection_values(t, p)
+                            || self.seal.ar.list_maths.contains(&p))
                     {
-                        self.leaf_shapes.insert(p, LeafShape::ListTuple);
+                        // Math lowered to numbers has no place for as many
+                        // items as the tick finds (`<number>max($s, 7)</number>`).
+                        if !shaped {
+                            return Err(self.fail(
+                                t,
+                                e,
+                                LegacyCheck::LeafCells(self.seal.ar.ref_display(self.seal.dast, p)),
+                            ));
+                        }
+                        self.leaf_shapes.insert(p, LeafShape::ListCell { bracket });
                     }
                     false
                 }
@@ -1219,7 +1232,10 @@ impl<'s, 'a> Types<'s, 'a> {
                     {
                         Some(LeafShape::Live {
                             width: 1,
-                            tuple: !sel.is_list_parts(),
+                            bracket: match sel.is_list_parts() {
+                                true => Bracketed::None,
+                                false => Bracketed::Alone(crate::sym::Shape::Tuple),
+                            },
                         })
                     }
                     _ => sel_shape(sel, shape.width(), shape),
@@ -1866,7 +1882,7 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
         // A capped list read whole is its live entries (ADR 0041).
         PropSel::At(PropAt::List) if shape.capped() => Some(LeafShape::Live {
             width: byte(width),
-            tuple: false,
+            bracket: Bracketed::None,
         }),
         PropSel::At(PropAt::List) => Some(LeafShape::List {
             width: byte(width),

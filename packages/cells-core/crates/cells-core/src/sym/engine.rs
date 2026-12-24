@@ -196,6 +196,91 @@ fn join_whole(e: &mut Expr) {
     }
 }
 
+/// The operator a list in brackets among other entries is while the math
+/// around it is made, over its entries ([`Engine::list_among`]): never in
+/// a math a reader gets.
+const ENTRIES: &str = "\u{0}entries";
+
+/// The entries `e` stands for, when it is a list in brackets among others.
+fn entries_there(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::OtherOp(op, xs) if *op == me::Sym::new(ENTRIES) => Some(xs),
+        _ => None,
+    }
+}
+
+/// Makes each list in brackets among others in `e` ([`ENTRIES`]) its
+/// entries in the shape or among the arguments around it (LISTS-2.9).
+/// Brackets left with one entry are that entry, with none the blank; a set
+/// is a set of any count.
+fn splice_entries(e: &mut Expr) {
+    use me::expr::SeqKind;
+    fn flatten(xs: &mut Vec<Expr>) -> bool {
+        if !xs.iter().any(|x| entries_there(x).is_some()) {
+            xs.iter_mut().for_each(splice_entries);
+            return false;
+        }
+        for mut x in std::mem::take(xs) {
+            match entries_there(&x) {
+                Some(items) => xs.extend_from_slice(items),
+                None => {
+                    splice_entries(&mut x);
+                    xs.push(x);
+                }
+            }
+        }
+        true
+    }
+    match e {
+        // Where no shape takes them (none should be left).
+        Expr::OtherOp(..) if entries_there(e).is_some() => {
+            let items = entries_there(e).expect("checked").to_vec();
+            *e = match <[Expr; 1]>::try_from(items) {
+                Ok([one]) => one,
+                Err(items) if items.is_empty() => Expr::Blank,
+                Err(items) => Expr::Seq(SeqKind::List, items),
+            };
+        }
+        Expr::Seq(kind, xs) => {
+            if flatten(xs) && *kind != SeqKind::Set && xs.len() < 2 {
+                *e = xs.pop().unwrap_or(Expr::Blank);
+            }
+        }
+        Expr::Apply(f, xs) => {
+            splice_entries(f);
+            flatten(xs);
+            if xs.is_empty() {
+                xs.push(Expr::Blank);
+            }
+        }
+        Expr::Add(xs)
+        | Expr::Mul(xs)
+        | Expr::And(xs)
+        | Expr::Or(xs)
+        | Expr::Union(xs)
+        | Expr::Intersect(xs)
+        | Expr::OtherOp(_, xs)
+        | Expr::Relation { operands: xs, .. } => xs.iter_mut().for_each(splice_entries),
+        Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => {
+            splice_entries(a);
+            splice_entries(b);
+        }
+        // An interval has two endpoints: with a list of several for one, it
+        // is the blank; of none, that endpoint is.
+        Expr::Interval { endpoints, .. } => {
+            let several = |x: &Expr| entries_there(x).is_some_and(|items| items.len() > 1);
+            if several(&endpoints.0) || several(&endpoints.1) {
+                *e = Expr::Blank;
+                return;
+            }
+            splice_entries(&mut endpoints.0);
+            splice_entries(&mut endpoints.1);
+        }
+        Expr::Neg(x) | Expr::Not(x) | Expr::Prime(x) => splice_entries(x),
+        _ => {}
+    }
+}
+
 /// Whether `e` holds [`NO_COORDINATE`].
 fn holds_none(e: &Expr) -> bool {
     *e == Expr::sym(NO_COORDINATE) || e.children().into_iter().any(holds_none)
@@ -679,6 +764,8 @@ impl Engine {
         }
         let mut subs = HashMap::with_capacity(leaves.len());
         let mut whole = false;
+        // Whether a leaf is a list's entries for the shape around it.
+        let mut entries = false;
         for &(cell, math) in leaves.iter() {
             let v = cells[cell as usize];
             // A point that is one math (#4070) goes in as that math.
@@ -692,7 +779,9 @@ impl Engine {
             let e = if crate::program::is_missing(v) || (math && v.is_nan()) {
                 Expr::Blank
             } else if math {
-                self.exprs[Handle::from_value(v).index()].clone()
+                let e = self.exprs[Handle::from_value(v).index()].clone();
+                entries |= entries_there(&e).is_some();
+                e
             } else if let Some(h) = crate::program::symbolic_handle(v) {
                 // A coordinate that is no number is its math (ADR 0139).
                 self.exprs[h as usize].clone()
@@ -705,7 +794,31 @@ impl Engine {
         if whole {
             join_whole(&mut e);
         }
+        if entries {
+            splice_entries(&mut e);
+        }
         self.push(e)
+    }
+
+    /// The value of a list in brackets (LISTS-2.9), `h` the math it is,
+    /// none for a list of none: what brackets of a kind around it alone
+    /// make of its entries, or, one entry among others, its entries for
+    /// [`Self::instantiate`] to splice into the shape around it.
+    pub(crate) fn list_among(&mut self, h: Option<Handle>, bracket: super::Bracketed) -> f64 {
+        use super::Bracketed;
+        let items = match h.map(|h| &self.exprs[h.index()]) {
+            None => Vec::new(),
+            Some(Expr::Seq(me::expr::SeqKind::List, xs)) => xs.clone(),
+            Some(e) => vec![e.clone()],
+        };
+        let e = match (bracket, items.len()) {
+            (Bracketed::Entry, _) => Expr::OtherOp(me::Sym::new(ENTRIES), items),
+            (_, 0) => return crate::program::MISSING,
+            (Bracketed::Alone(kind), 2..) => shape_expr(kind, items),
+            (Bracketed::None, 2..) => Expr::Seq(me::expr::SeqKind::List, items),
+            (_, _) => items.into_iter().next().expect("one entry"),
+        };
+        self.push(e).to_value()
     }
 
     /// `h` simplified to `level` (ADR 0095): numbers folded, with or

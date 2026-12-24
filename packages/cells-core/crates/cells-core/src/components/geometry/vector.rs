@@ -174,6 +174,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // `doenet-i0053` explains the count it gives, so no `doenet-w0008`
     // (DIAGNOSTICS-2.4).
     let mut not_coords = false;
+    let mut wiring = ElemWiring::of(ComponentType::Vector);
+    // Coordinates with a list among them whose count follows a value
+    // (`($s, 7)`), or a math of them: refused, as a vector's tail and head
+    // take no such count (#4315).
+    if let Some(nodes) = &attrs.children
+        && !has_displacement
+        && !has_xs
+    {
+        let lone = match ctx.math_tokens(nodes).ok() {
+            Some((toks, _)) => match toks[..] {
+                [Token::Cell(p)] => Some(p),
+                _ => None,
+            },
+            None => None,
+        };
+        if lone.is_some_and(|p| ctx.names_a_listed_tuple(p))
+            || ctx.live_coords(nodes, &mut wiring)?.is_some()
+        {
+            return Err(Error::Unsupported(
+                "a list among a vector's coordinates whose count follows a value".into(),
+            ));
+        }
+    }
     let (base, base_named) = if let Some(d) = attrs.displacement {
         (
             point(Some(d), attr::displacement)?,
@@ -360,7 +383,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, Some(t), Some(h)) if t != h => Some((Named::Attr("tail"), t, "head", h)),
         _ => None,
     };
-    let mut wiring = ElemWiring::of(ComponentType::Vector);
     // Content that is one reference to a math whose tuple is known only as
     // the document runs, while it is wholly blank: the vector is the blank,
     // unless `x`, `y` and `z` give every coordinate (VALUES-1.2, #3444).

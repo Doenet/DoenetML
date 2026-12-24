@@ -6,7 +6,7 @@
 //! math a template over its leaves.
 
 use super::*;
-use crate::compile::ir::expr::{Func, Lowered};
+use crate::compile::ir::expr::{Bracketed, Func, Lowered};
 
 /// Stamping, math: an expression instantiated per template, numeric math
 /// lowered to operator nodes, symbolic math a template over its leaves.
@@ -338,21 +338,22 @@ impl<'c> Stamp<'c> {
                 }
                 // A capped list read whole: one value of its live entries
                 // (ADR 0041 decision 2), as a build binds it.
-                // A list in one math cell alone in parentheses: the tuple
-                // of its entries, as a build binds it (LISTS-2.9).
-                Some(&LeafShape::ListTuple) => {
+                // A list in one math cell in brackets: what they make of
+                // its entries, as a build binds it (LISTS-2.9).
+                Some(&LeafShape::ListCell { bracket }) => {
                     shaped.push(None);
                     let (target, label) = self.one_ref(p, t);
                     let target = self.math_target(target).unwrap_or(target);
-                    let node = self.op(t, OpSpec::Sym(SymKind::ListAsTuple), vec![target]);
+                    let node =
+                        self.op(t, OpSpec::Sym(SymKind::ListAmong { bracket }), vec![target]);
                     self.label(node, target, &label);
                     math.push(true);
                     leaves.push(self.leaf(node, t, &label));
                     continue;
                 }
-                Some(&LeafShape::Live { width, tuple }) => {
+                Some(&LeafShape::Live { width, bracket }) => {
                     shaped.push(None);
-                    let (node, label) = self.live_list(p, t, width, tuple);
+                    let (node, label) = self.live_list(p, t, width, bracket);
                     math.push(true);
                     leaves.push(self.leaf(node, t, &label));
                     continue;
@@ -414,7 +415,13 @@ impl<'c> Stamp<'c> {
     /// A capped list reference `p` reads whole, as one math value: a
     /// `SymKind::LiveList` node over its live length and its entries,
     /// `width` cells each; the missing node when it names no capped list.
-    fn live_list(&mut self, p: RefId, t: TemplateId, width: u8, tuple: bool) -> (GraphNode, Label) {
+    fn live_list(
+        &mut self,
+        p: RefId,
+        t: TemplateId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> (GraphNode, Label) {
         let (at, prop, label) = self.resolve(p, t);
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
@@ -458,7 +465,7 @@ impl<'c> Stamp<'c> {
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
-            tuple,
+            bracket,
             kinds: 0,
         });
         (self.op(t, spec, inputs), label)
