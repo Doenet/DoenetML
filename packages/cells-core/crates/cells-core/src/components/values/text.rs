@@ -61,6 +61,12 @@ component! {
 /// lone reference aliases another text's value; text, references and
 /// elements are joined in the tick, each element built as a component of
 /// the text and read as it shows in text (ADR 0053, amended).
+/// Whether a `ty` extending a `referent` reads the referent's text as a
+/// number: a `<number>` of a `<text>` (REFERENCES-2.2).
+pub(crate) fn a_number_of_text(ty: ComponentType, referent: ComponentType) -> bool {
+    ty == ComponentType::Number && referent == ComponentType::Text
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let (on_blank, is_latex) = (attrs.valueOnBlank, attrs.isLatex);

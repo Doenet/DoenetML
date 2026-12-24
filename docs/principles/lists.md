@@ -281,8 +281,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList'
     cells:
-        ref: "#2957, #4643"
-        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
+        ref: "#4643"
+        reason: "an extend of the paragraph shows the iterations with commas"
         fails:
             - "after the load: shows"
 ```
@@ -486,7 +486,7 @@ expectedFailures:
         fails:
             - 'no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #4681, #3796, #4315"
+        ref: "#4681, #3796, #4315"
         reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
         fails:
             - "after the load: shows"
@@ -649,8 +649,8 @@ expectedFailures:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $b.text is'
             - 'after the load: $c.text is'
@@ -689,8 +689,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -723,8 +723,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -758,8 +758,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837, #4689"
-        reason: "the deprecation warning marks the whole tag; a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        ref: "#3837, #4689"
+        reason: "a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: $b.text is'
@@ -6647,16 +6647,11 @@ expectedFailures:
             - 'after the load: no warning at "$g"'
     cells:
         ref: "#3015, #3796"
-        reason: "a reference to a repeat, a selection of several or a group in a number is an error, with an error box"
+        reason: "a bare reference to a select of several picks in a number is refused (cells-banned), where a repeat or a group holding one is the blank with a warning"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$r"'
             - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "$q"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
             - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
 ```yaml case
@@ -11080,15 +11075,6 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "an index into a list past a reference, where a component written after it has its own hide, is refused: which entry it is, and so whether it is hidden, isn't known at load"
-        fails:
-            - 'after the load: $l[2] is'
-            - 'after the load: $l[3] is'
-            - 'after the load: $l[4] is'
-            - 'after the load: $l[5] is'
 ```
 
 ```yaml case
@@ -11283,8 +11269,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#3645, #2957, #4501"
-        reason: "the cumulativeSum's displayDigits is dropped, a sum of a tally's counts is NaN, and the warning is at the whole tag"
+        ref: "#3645, #4501"
+        reason: "the cumulativeSum's displayDigits is dropped, and a sum of a tally's counts is NaN"
         fails:
             - 'after the load: shows'
 ```

@@ -3506,11 +3506,6 @@ expectedFailures:
         reason: "the flat document shows the missing <number> as NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number extend=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -4082,13 +4077,6 @@ expectedFailures:
         reason: "the flat document shows a missing number as NaN"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3075"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<number extend=\"$a\"/>"'
-            - 'after the load: no info at "<number extend=\"$b\"/>"'
-            - 'after the load: no info at "<number extend=\"$c\"/>"'
 ```
 
 ```yaml case
