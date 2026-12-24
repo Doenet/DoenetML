@@ -56,6 +56,7 @@ const AWAITING_ARGS = [
     "cells-choice-domain",
     "cells-choice-not-constant",
     "cells-circle-points-in-a-line",
+    "cells-clamp-empty-range",
     "cells-cobweb-measures",
     "cells-cobweb-point",
     "cells-cobweb-too-many",
