@@ -475,7 +475,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "sideBySide",
                 Contract {
-                    props: Some(|r, c| props_of(layout::side_by_side_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::side_by_side_props(r, c))),
                     ..Contract::default()
                 },
             ),

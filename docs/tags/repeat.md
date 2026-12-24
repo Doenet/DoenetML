@@ -117,16 +117,6 @@ steps:
           expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" },
       }
     - { do: reload, expect: { shows: "[1] [2] (1,0), (2,1), (3,10), (4,11)" } }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s in for is cells-no-default-prop: an error box in place of the iterations"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 4 (reload): shows'
 ```
 
 ```yaml case
@@ -164,14 +154,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3825"
-        reason: "an item that holds several components read whole ($d) is cells-unsupported: an error box"
+        reason: "the item read through an iteration of the repeat ($r[2].d) is not the iteration it stands for, but a blank (NaN)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$d"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$d"'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$d"'
 ```
 
 ```yaml case

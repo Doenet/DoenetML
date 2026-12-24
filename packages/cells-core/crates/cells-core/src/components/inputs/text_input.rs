@@ -31,6 +31,10 @@ component! {
         // Shown or not, a display setting (ADR 0071).
         hide: display,
         value: children { attribute: prefill, bind: bindValueTo, text, interactive, rendered },
+        // What it follows until the reader enters a value (ADR 0012,
+        // amended): its prefill where that names a value (#3649); the text
+        // written where `$ti.prefill` is read; else not planned.
+        prefill: by_planner { text },
         immediateValue: by_planner { text, rendered },
         // The edit being typed and the value it was typed over (a string
         // id), which `updateImmediateValue` writes.
@@ -70,7 +74,7 @@ component! {
     // Its value as a text, as the current core's `text` (no port of its own).
     alternate_names { text: value }
     attributes {
-        prefill: Text,
+        prefill: Content,
         bindValueTo: Ref,
         expanded: OptFlag,
         width: Content,
@@ -81,7 +85,7 @@ component! {
         updateValue: update_value,
         focusChanged: crate::components::inputs::focus_changed [Edit],
     }
-    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, FOCUSED }
+    params { VALUE_CHANGED, IMMEDIATE_VALUE_CHANGED, IMMEDIATE_EDIT, IMMEDIATE_BASE, ENTERED, FOCUSED }
     children: Value,
     planner: Plan(plan),
 }
@@ -92,6 +96,10 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let element = attrs.children.element.is_some();
+    // A prefill naming a value, which the input follows until a value is
+    // written to it (#3649).
+    let mut follows = None;
+    let mut literal_prefill = None;
     let value: Wire = match (attrs.children.value, attrs.bindValueTo) {
         _ if element => {
             return Err(Error::Unsupported(
@@ -107,7 +115,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             } else {
                 GivenId::Children(0)
             };
-            let id = ctx.intern(&attrs.prefill.unwrap_or_default());
+            let written = match attrs.prefill.as_ref().map(|v| &v.value) {
+                Some(ChildValue::Reference(p)) => {
+                    follows = Some(Source::reference(*p));
+                    String::new()
+                }
+                Some(ChildValue::Text { text, .. }) => text.clone(),
+                Some(ChildValue::Blank) | None => String::new(),
+                Some(_) => {
+                    return Err(Error::Unsupported(
+                        "<textInput> with a prefill other than text or one reference".into(),
+                    ));
+                }
+            };
+            let id = ctx.intern(&written);
+            // A literal prefill a document reads (`$ti.prefill`) is the
+            // text written, as the current core reads it.
+            if follows.is_none() && crate::compile::name_read("prefill") {
+                literal_prefill = Some(id);
+            }
             Wire::given_text(given, id)
         }
         _ => {
@@ -152,6 +178,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let mut wiring = wiring_of(value, empty, sizes);
     let at = Props::PORTS;
+    // Following its prefill (ADR 0012, amended): the prefill until a value
+    // is written, else what was written, held as its own; any write lands
+    // there and ends the following (`VecOp::Follow`).
+    if let Some(id) = literal_prefill {
+        wiring.set_planned([(
+            at.prefill,
+            Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))),
+        )]);
+    }
+    if let Some(prefill) = follows {
+        let entered = wiring.param(param::ENTERED, 0.0);
+        let held = wiring.hidden_wire(Wire::given_text(GivenId::Children(0), empty));
+        wiring.set_planned([(at.prefill, Wire::from(prefill))]);
+        wiring.replace(
+            at.value,
+            Source::vector(VecOp::Follow, vec![entered, at.prefill, held]),
+        );
+    }
     for (name, text, written, port) in [
         ("width", width_text, &attrs.width, at.width),
         ("height", height_text, &attrs.height, at.height),
@@ -388,6 +432,8 @@ pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId, sizes: Sizes) ->
     };
     wiring.set_planned(Planned {
         value,
+        // Planned by the caller where the prefill names a value.
+        prefill: Wire::absent(),
         immediateValue: Source::vector(
             VecOp::Choose { n: 2 },
             vec![pick, at.value, at.immediateEdit],
@@ -434,8 +480,20 @@ fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     // Typed over a missing value (an entry past a list's, #3695): a
     // request keeps no NaN's bits, so any NaN is the same base.
     let typed_over = base.to_bits() == value.to_bits() || (base.is_nan() && value.is_nan());
-    if !typed_over || view.text(at.immediateEdit) == view.text(at.value) {
+    if !typed_over {
         return Vec::new();
+    }
+    // An entry equal to the value changes nothing, but is an entry: an
+    // input following its prefill follows it no more (INTERACTION-1.8),
+    // as the write lands in what it holds (`VecOp::Follow`).
+    if view.text(at.immediateEdit) == view.text(at.value) {
+        if view.value(at.prefill).is_nan() {
+            return Vec::new();
+        }
+        return vec![
+            view.request(at.value, edit),
+            view.request(at.immediateBase, -1.0),
+        ];
     }
     // The edit is done with: its base is -1, which no value is (as at
     // load), so `immediateValue` is `value` again: the edit where the
