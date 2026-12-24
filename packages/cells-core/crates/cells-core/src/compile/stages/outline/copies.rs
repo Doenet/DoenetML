@@ -538,6 +538,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
@@ -720,6 +721,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: def.conditions.clone(),
             num_to_select: def.num_to_select,
+            count_at: None,
             with_replacement: false,
             weights: def.weights.clone(),
             for_variants: Vec::new(),
@@ -958,7 +960,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c))?;
                         if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
                             && (path.is_some() || copy != CopyKind::Copy)
                         {
@@ -990,7 +992,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c))?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
                         if !copy.unlinked()
@@ -1117,13 +1119,15 @@ impl Outlining<'_> {
         }
         let tag = d.str(node);
         // A list over a repeat's points is its own type (ADR 0091).
-        let of_points = el.component_type.over_iterations().is_some()
-            || d.attr_peek(node, "type").is_some_and(|a| {
-                self.rd().attr_text(a).is_some_and(|ty| {
-                    let ty = ty.trim();
-                    ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
-                })
-            });
+        // One over a sort's is its items, as any list of a sort is.
+        let of_points = self.rd().names_an_order(&self.ar, t, p).is_none()
+            && (el.component_type.over_iterations().is_some()
+                || d.attr_peek(node, "type").is_some_and(|a| {
+                    self.rd().attr_text(a).is_some_and(|ty| {
+                        let ty = ty.trim();
+                        ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
+                    })
+                }));
         let is_list = (tag == "list" && !of_points)
             || ComponentType::from_tag(tag)
                 .is_some_and(|ty| ty.list_entry().is_some() && ty.over_iterations().is_none());
@@ -1167,7 +1171,9 @@ impl Outlining<'_> {
             && matches!(
                 self.rd().ref_target(&self.ar, t, p),
                 Ok((Some(rt), Some((rt_t, re))))
-                    if match self.outlined(rt_t).elems[re.index()].body {
+                    // A shuffle made from a shuffle is a copy: it draws
+                    // what that one drew (ADR 0059).
+                    if rt != el.component_type && match self.outlined(rt_t).elems[re.index()].body {
                         // A repeat written with a body, not one whose
                         // items follow a table (a regular polygon's).
                         Body::Repeat { template } => {
@@ -1182,6 +1188,8 @@ impl Outlining<'_> {
                         Body::Collect { .. } => {
                             rt.def().machinery == Some(crate::components::Machinery::Collect)
                         }
+                        // A sort or a shuffle: its items, in its order.
+                        Body::Plain if rt.reads_literals_as_math() => true,
                         // A select of several picks (LISTS-2.5).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];

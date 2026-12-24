@@ -58,6 +58,7 @@ fn bare_it_is_the_list_of_what_is_chosen() {
             ("<list>$ci</list>", "", "cat, monkey"),
             ("<list>$ci.selectedValues</list>", "", "cat, monkey"),
             (r#"<list type="text">z $ci</list>"#, "z", "z, cat, monkey"),
+            (r#"<list type="text">$ci z</list>"#, "z", "cat, monkey, z"),
             ("<count>$ci</count>", "0", "2"),
             ("<count>$ci.selectedValues</count>", "0", "2"),
             ("<sum>$ci.selectedIndices</sum>", "0", "4"),
@@ -90,7 +91,6 @@ fn of_math_choices_it_lists_their_maths() {
 #[test]
 fn what_cannot_take_the_list_is_an_error() {
     for content in [
-        r#"<list type="text">$ci z</list>"#,
         "<math>$ci</math>",
         "<boolean>$ci = cat</boolean>",
         r#"<repeat for="$ci" valueName="v">$v</repeat>"#,

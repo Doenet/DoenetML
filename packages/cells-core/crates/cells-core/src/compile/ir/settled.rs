@@ -248,6 +248,9 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each `<sort>` or `<shuffle>` a list names whole whose operands are
+    /// all points: its entries are points, two cells each.
+    pub(in crate::compile) point_orders: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// Each container copy of a repeat's iteration (`<group
     /// extend="$r[2]"/>`, #3811), by (template, copy): its extend, which
     /// outlining clears once it has cloned the iteration's content, so a

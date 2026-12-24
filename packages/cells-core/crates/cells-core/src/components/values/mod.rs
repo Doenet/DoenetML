@@ -285,9 +285,23 @@ pub(crate) fn plan_list_as(
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
     let mut wide = true;
+    // Where the items of a collection before other items start: what follows moves up to its count (#3847).
+    let mut packed = None;
     let (entries, counts) = if component_type.live_len().is_some() {
         use crate::components::operators::sort::live_operands_of;
-        let (mut entries, mut counts, mut trailing) = live_operands_of(ctx, entries.clone(), true);
+        let (mut entries, mut counts, mut trailing, at) =
+            live_operands_of(ctx, entries.clone(), true);
+        let packs = match kind {
+            EntryKind::Text | EntryKind::Boolean => true,
+            EntryKind::Number | EntryKind::Math => pieces
+                .iter()
+                .any(|p| matches!(p, ListPiece::Element(q) if ctx.items_count(*q).is_some())),
+            _ => false,
+        };
+        if !trailing && counts.len() == 1 && packs {
+            packed = Some(at);
+            trailing = true;
+        }
         // A capped list before other items is one value of its live
         // entries, as before (ADR 0129).
         if !trailing {
@@ -302,7 +316,7 @@ pub(crate) fn plan_list_as(
                         .into(),
                 ));
             }
-            (entries, counts, trailing) = live_operands_of(ctx, entries_written, false);
+            (entries, counts, trailing, _) = live_operands_of(ctx, entries_written, false);
             wide = false;
         }
         // Its live entries first: one such collection, written last.
@@ -418,6 +432,10 @@ pub(crate) fn plan_list_as(
         .chain(std::iter::repeat_with(Wire::missing))
         .take(n)
         .collect();
+    let entries = match (packed, &counts[..]) {
+        (Some(at), &[count]) => packed_entries(&mut wiring, entries, at, count)?,
+        _ => entries,
+    };
     wiring.set_entries(entries);
     if component_type.live_len().is_some() {
         // Entries past each collection's count are the missing value; its
@@ -431,6 +449,53 @@ pub(crate) fn plan_list_as(
         wiring.set_live(live);
     }
     Ok((wiring, n))
+}
+
+/// `entries`, those of a list with a collection's items at `at` and other
+/// items after them, each of those moved up to follow the last of the
+/// `count` items there are: entry `j` from `at` on is the collection's
+/// item `j` while there is one, else the other item as far past them.
+fn packed_entries(
+    wiring: &mut ElemWiring,
+    mut entries: Vec<Wire>,
+    at: usize,
+    count: RefId,
+) -> crate::error::Result<Vec<Wire>> {
+    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+    use crate::program::{OpSpec, VecOp};
+    let mut items = entries.split_off(at);
+    let after = items.split_off(MAX_LIVE_ITEMS);
+    let n = after.len() + 1;
+    if n >= crate::limits::MAX_VEC_IN {
+        return Err(crate::error::Error::Unsupported(format!(
+            "a <list> of more than {} items after a collection whose count a value gives",
+            crate::limits::MAX_VEC_IN - 2
+        )));
+    }
+    let count = wiring.hidden(Source::reference(count));
+    let one = wiring.hidden(Source::constant(1.0));
+    let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+    let slots = MAX_LIVE_ITEMS + after.len();
+    let items = items
+        .into_iter()
+        .chain(std::iter::repeat_with(Wire::missing));
+    for (j, item) in items.take(slots).enumerate() {
+        let item = wiring.hidden_wire(item);
+        let j = wiring.hidden(Source::constant((j + 1) as f64));
+        // 1 for the item, 2 on for the others.
+        let past = wiring.hidden(Source::computed(OpSpec::Sub, vec![j, count]));
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+        let pick = wiring.hidden(Source::computed(OpSpec::Max, vec![one, pick]));
+        let mut args = vec![pick, item];
+        args.extend(&after);
+        entries.push(Wire::computed(
+            OpSpec::Vec(VecOp::Choose {
+                n: crate::limits::byte(n),
+            }),
+            args,
+        ));
+    }
+    Ok(entries)
 }
 
 /// The number math text `id` is, an entry of a number list: `i^2` as the
