@@ -318,3 +318,31 @@ fn an_extend_of_a_property_has_no_label() {
     .unwrap();
     assert_eq!(plain(&doc, "p"), "[]");
 }
+
+/// A label of one `<math>` is its LaTeX in `\(` and `\)`, its text and
+/// LaTeX the math's; a change to any of them, typed or from an
+/// `<updateValue>`, with its delimiters or not, sets the math (#4375).
+#[test]
+fn a_label_of_one_math_takes_a_change_in_the_math() {
+    let mut doc = load(
+        r#"<textInput><label name="l"><math name="m">x^2</math></label></textInput><textInput name="v" bindValueTo="$l.value"/><textInput name="t" bindValueTo="$l.text"/><textInput name="x" bindValueTo="$l.latex"/>
+           <graph><point name="P">(1,2)<label><math name="n">P/3</math></label></point></graph><updateValue name="uv" target="$P.label" newValue="\frac{R}{3}" type="text"/>
+           <p name="p">$m|$l.value|$l.text|$l.latex|$n|$P.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        plain(&doc, "p"),
+        "x²|\\(x^{2}\\)|x²|x^{2}|P/3|\\(\\frac{P}{3}\\)"
+    );
+    type_text(&mut doc, "v", "y+1");
+    assert!(plain(&doc, "p").starts_with("y + 1|"));
+    type_text(&mut doc, "t", "z^2");
+    assert!(plain(&doc, "p").starts_with("z²|"));
+    type_text(&mut doc, "x", "\\frac{a}{b}");
+    assert!(plain(&doc, "p").starts_with("a/b|"));
+    type_text(&mut doc, "v", "\\(c^3\\)");
+    assert!(plain(&doc, "p").starts_with("c³|\\(c^{3}\\)|"));
+    let uv = doc.resolve_path("uv").unwrap();
+    let _ = doc.trigger(uv);
+    assert!(plain(&doc, "p").ends_with("|R/3|\\(\\frac{R}{3}\\)"));
+}
