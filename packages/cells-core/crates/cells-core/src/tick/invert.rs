@@ -656,7 +656,7 @@ impl RequestEngine<'_> {
         let d = (Some(d), f64::NAN);
         let engine = &mut *self.sym.engine;
         let h = match op {
-            Op::Copy(..) | Op::Shown(..) => d.0,
+            Op::Copy(..) | Op::Shown(..) | Op::NumberOrMath(..) => d.0,
             Op::Add(_, b) => engine.exact_arith('-', d, num(b)),
             Op::Sub(_, b) => engine.exact_arith('+', d, num(b)),
             Op::Mul(_, b) => engine.exact_arith('/', d, num(b)),

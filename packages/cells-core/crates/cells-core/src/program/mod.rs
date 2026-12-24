@@ -649,7 +649,7 @@ impl Program {
             Op::RSub(a, b) => Some(('-', b, Some(a))),
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
             Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
-            Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
+            Op::Copy(a) | Op::Shown(a) | Op::NumberOrMath(a, _) => Some(('=', a, None)),
             _ => None,
         };
         let out = ins.out;

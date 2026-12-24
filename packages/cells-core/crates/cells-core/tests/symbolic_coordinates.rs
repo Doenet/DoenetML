@@ -123,3 +123,15 @@ fn a_typed_number_keeps_its_inverses() {
         assert_eq!(v(&doc, "m", "value"), m, "{written}");
     }
 }
+
+/// A number typed as `1/3` goes through it as it is written (ADR 0141).
+#[test]
+fn an_exact_number_typed_stays_exact() {
+    let mut doc = load(
+        r#"<mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph>
+        <mathInput name="i" bindValueTo="$P.x"/><p name="t">$f|$P.x</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "i", "1/3");
+    assert_eq!(text(&doc, "t"), "1/6|1/3");
+}
