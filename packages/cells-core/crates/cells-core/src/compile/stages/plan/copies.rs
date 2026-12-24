@@ -224,6 +224,12 @@ impl<'a> Planning<'a> {
             }
             Some(ExtendValue::Point(wire)) => wire(Source::coord(p, 0), Source::coord(p, 1)),
             Some(ExtendValue::Expr(wire)) => {
+                // A text read as LaTeX (a `.latex` property, a `<text
+                // isLatex>`) is the math its LaTeX writes (VALUES-2.7,
+                // #4336), as one in a math is.
+                if self.rd.reads_latex(&self.ar, t, p, false) {
+                    self.ar.latex_texts.insert(p);
+                }
                 let id = self.ar.arena.push(Expr::Cell(p));
                 self.ar.sym_text.insert(id, SymText::Leaf(p));
                 // Its own `simplify` and `expand`, as written.

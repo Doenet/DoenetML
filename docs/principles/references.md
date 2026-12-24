@@ -4105,13 +4105,6 @@ doenetML: |
     <setup><text name="t" isLatex>\frac{1}{2}</text><math name="m">1/4</math></setup>
     <p name="p"><number extend="$t"/></p><p name="q"><number extend="$m.latex"/></p>
 expect: { showsOf: [{ name: p, shows: "0.5" }, { name: q, shows: "0.25" }] }
-expectedFailures:
-    cells:
-        ref: "#4336"
-        reason: "a number made from a text ignores its isLatex, and is a blank"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
