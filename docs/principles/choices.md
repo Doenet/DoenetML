@@ -6175,19 +6175,6 @@ steps:
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
               - { level: error, marks: '$e[2]', code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a reference to a whole conditional is refused (cells-banned)"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 2 (setBoolean): q shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 3 (reload): q shows'
-            - 'after step 3 (reload): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
 ```
 
 ```yaml case
