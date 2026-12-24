@@ -131,3 +131,72 @@ fn a_select_of_one_is_its_value_in_a_number_and_one_of_an_unknown_count_a_list()
     assert_eq!(text, "＿ ＿");
     assert_eq!(codes, ["doenet-i0023", "doenet-w0203", "doenet-w0203"]);
 }
+
+/// What `p` shows of `body`, beside a sequence `l` of `$n` items, `s` of
+/// one, `z` of none, an empty list `e` and a list `k` of two, and the codes
+/// of its diagnostics.
+fn live(body: &str) -> (String, Vec<String>) {
+    shown(&format!(
+        r#"<setup><number name="n">2</number><number name="o">1</number><number name="i">0</number>
+             <sequence name="l" length="$n"/><sequence name="s" length="$o"/><sequence name="z" length="$i"/>
+             <list name="e" type="math"/><list name="k" type="math">1 2</list></setup>
+           <p name="p">{body}</p>"#
+    ))
+}
+
+#[test]
+fn a_live_list_beside_an_empty_one_is_all_the_brackets_hold() {
+    let (text, codes) = live(
+        r#"<math>($l, $e)</math>|<math>[$e, $l]</math>|<math>(($l, $e), 3)</math>|<math>f($l, $e)</math>|<math>($s, $e)</math>|<math>($z, $e)</math>"#,
+    );
+    assert_eq!(text, "(1, 2)|[1, 2]|((1, 2), 3)|f(1, 2)|1|＿");
+    assert_eq!(codes, [""; 0]);
+}
+
+#[test]
+fn a_live_list_is_an_interval_s_endpoint_when_it_has_one_item() {
+    let (text, _) = live(r#"<math>[$s, 7)</math>|<math>[$l, 7)</math>|<math>($z, 7]</math>"#);
+    assert_eq!(text, "[1, 7)|＿|(＿, 7]");
+}
+
+#[test]
+fn a_live_list_among_a_point_s_coordinates_is_its_items_there() {
+    let (text, codes) = live(
+        r#"<point name="P">($l, 7)</point>|$P.numDimensions|<point>($s, 7)</point>|<point>($z, 7)</point>|<point>($l, $e)</point>|<math name="m">($l, 7)</math>|<point>$m</point>|<point>⟨$l, 7⟩</point>"#,
+    );
+    assert_eq!(
+        text,
+        "(1, 2, 7)|3|(1, 7)|7|(1, 2)|(1, 2, 7)|(1, 2, 7)|(1, 2, 7)"
+    );
+    assert_eq!(codes, [""; 0]);
+}
+
+/// Where as many coordinates or one number is read, a list whose count
+/// follows a value is refused, never read as a number.
+#[test]
+fn a_live_list_where_its_count_is_fixed_is_refused() {
+    for (body, code) in [
+        (r#"<vector>($l, 7)</vector>"#, "cells-unsupported"),
+        (
+            r#"<math name="m">($l, 7)</math><vector>$m</vector>"#,
+            "cells-unsupported",
+        ),
+        (r#"<vector head="($l, 7)"/>"#, "cells-unsupported"),
+        (r#"<vector head="($l)"/>"#, "cells-unsupported"),
+        (r#"<point coords="($l, 7)"/>"#, "cells-unsupported"),
+        (r#"<point coords="($l)"/>"#, "cells-unsupported"),
+        (r#"<number>max($l, 7)</number>"#, "cells-bad-math"),
+        (r#"<number>($l)</number>"#, "cells-bad-math"),
+    ] {
+        let (_, codes) = live(body);
+        assert_eq!(codes, [code], "{body}");
+    }
+}
+
+#[test]
+fn a_list_in_the_brackets_of_a_math_list_s_item_is_its_items_there() {
+    let (text, codes) =
+        live(r#"<list type="math">($l) ($l,7)</list>|<list type="math">($k) ($k,7) {$k}</list>"#);
+    assert_eq!(text, "(1, 2), (1, 2, 7)|(1, 2), (1, 2, 7), {1, 2}");
+    assert_eq!(codes, [""; 0]);
+}

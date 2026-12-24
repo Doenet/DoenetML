@@ -546,7 +546,7 @@ impl<'c> Stamp<'c> {
                 let spec = OpSpec::Sym(SymKind::LiveList {
                     n: crate::limits::byte(parts.len()),
                     width: 1,
-                    tuple: true,
+                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
                     kinds: 0,
                 });
                 let inputs: Vec<GraphNode> = std::iter::once(live)

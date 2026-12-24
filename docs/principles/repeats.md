@@ -522,19 +522,6 @@ expectedFailures:
             - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
             - 'after the load: no error at "$gs[4]"'
             - 'after the load: unexpected warning doenet-w0181 at "$g2[4]": `$g2[4]`: the `<repeat>` made only 3 iterations.'
-    cells:
-        ref: "#3811, #3893, #3794"
-        reason: "a group made from an iteration is refused, and an index into one made from a select is a blank past its end"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
-            - 'after the load: no error at "$gs[4]"'
-            - 'after the load: unexpected error cells-banned at "<group name=\"g2\" extend=\"$r[2]\" />"'
-            - 'after the load: unexpected error cells-banned at "<group name=\"g3\" copy=\"$r[1]\" />"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g3[3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[4]"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were

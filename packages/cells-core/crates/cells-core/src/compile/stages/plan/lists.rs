@@ -348,6 +348,7 @@ impl<'a> Planning<'a> {
                     // A pick of several options goes on by its interface.
                     let b = match def.branches[..] {
                         [b] => b,
+                        _ if let Some(Step::InOption(b)) = plan.steps.get(i + 1) => *b,
                         [b, ..] if matches!(plan.steps.get(i + 1), Some(Step::Iface(..))) => b,
                         _ => return None,
                     };
@@ -678,6 +679,12 @@ impl<'a> Planning<'a> {
             visiting.push((t, x));
             let n = match self.splice_within(t, q, visiting, points) {
                 Splice::Entries(n) => Some(n),
+                // A list of a pick or a case, copied with it: the original
+                // is that one, whether it shows or not.
+                Splice::Value if self.ar.refs[q.index()].prop.is_none() => self
+                    .fixed_target(t, q)
+                    .filter(|at| !at.named && self.ar.refs[q.index()].entries.is_empty())
+                    .and_then(|at| self.list_len(at.template, at.elem, visiting, points)),
                 Splice::Value | Splice::Nothing => None,
             };
             visiting.pop();
@@ -725,6 +732,12 @@ impl<'a> Planning<'a> {
                     ListPiece::Text(_) | ListPiece::Math(_) => 1,
                     ListPiece::Reference(q) | ListPiece::Element(q) => {
                         match self.splice_within(t, *q, visiting, points) {
+                            // The entries of a value not told to hold them
+                            // (`$m.list`): no count.
+                            Splice::Value if is_entries_list(self.ar.refs[q.index()].prop) => {
+                                visiting.pop();
+                                return None;
+                            }
                             Splice::Value | Splice::Nothing => 1,
                             Splice::Entries(k) => k,
                         }
@@ -1866,6 +1879,9 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // A list in the piece's brackets is its items there, as in a
+        // `<math>`'s (LISTS-2.9).
+        crate::compile::read::note_brackets(&mut self.ar, &toks);
         let id = self.rd.parse_tokens(&mut self.ar, &toks, MathSrc(&[]))?;
         let text = match self.piece_read_opts(t, e, frags) {
             Some(opts) => SymText::SpelledAs(spelled, Box::new(opts)),

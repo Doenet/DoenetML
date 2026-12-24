@@ -432,6 +432,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     // A reference to an entry of a list (`$s[k]`) is hidden while the entry
     // is by its own hide, not by what is around it (LISTS-1.5, LISTS-2.4,
     // #2982).
+    if doc.components.shown_as_value.contains(&c) {
+        return false;
+    }
     let mut x = doc.components.referent(c);
     let mut seen = 0;
     while let Some(at) = x {
@@ -469,7 +472,10 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         // input), not an extend of it: shown wherever it is
         // (INHERITANCE-1.5), as the core's `hidden_value` has it.
         let referent = doc.components.referent(at);
-        if referent.is_some_and(|rf| doc.component_type(rf) != doc.component_type(at)) {
+        // A label's text is drawn as the label is (INHERITANCE-1.9).
+        if referent.is_some_and(|rf| {
+            doc.component_type(rf) != doc.component_type(at) && !is_tag(doc, rf, "label")
+        }) {
             return false;
         }
         k = referent;

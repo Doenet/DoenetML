@@ -145,6 +145,26 @@ impl SourceReader<'_> {
         Ok((toks, macros))
     }
 
+    /// The brackets, commas and references of LaTeX `nodes`, as
+    /// [`Around`] reads where a reference sits (#4768): `\{` and
+    /// `\langle` brackets, `\left` and spacing nothing, a grouping `{` and
+    /// anything else no bracket. A placeholder each reference, as
+    /// [`Self::tokenize_math`] makes them.
+    fn latex_brackets(&self, nodes: &[NodeId]) -> Vec<Token> {
+        let d = self.dast;
+        let mut toks = Vec::new();
+        for &n in spliced(d, nodes).iter() {
+            match d.kind(n) {
+                NodeKind::Text => latex_bracket_tokens(d.str(n), &mut toks),
+                NodeKind::Macro => toks.push(Token::Cell(RefId::NONE)),
+                NodeKind::Element if self.is_presentation_child(n) => {}
+                NodeKind::Element => toks.push(Token::Cell(RefId::NONE)),
+                NodeKind::Other => {}
+            }
+        }
+        toks
+    }
+
     /// The tokens of `mt` with its `$ref`s planned from `scope`, and the
     /// plan of each `$ref`, in order (what its symbolic text spells).
     pub(in crate::compile) fn resolve_math(
@@ -171,7 +191,19 @@ impl SourceReader<'_> {
                 error: Box::new(error),
             });
         }
-        self.resolve_tokens_at(ar, t, scope, &mt.toks, &mt.macros, 0, &binds, one_value)
+        // The brackets a list sits in are LaTeX's own in LaTeX (#4768).
+        let opts = mt.read.as_ref().and_then(|r| r.opts.as_ref());
+        let around = match opts {
+            Some(o) if o.latex => Some(self.latex_brackets(&mt.nodes)),
+            _ => None,
+        };
+        let around = Around {
+            toks: around.as_deref().unwrap_or(&mt.toks),
+            functions: opts.and_then(|o| o.function_symbols.as_deref()),
+        };
+        self.resolve_tokens_at(
+            ar, t, scope, &mt.toks, &mt.macros, 0, &binds, one_value, around,
+        )
     }
 
     /// `toks` with each placeholder the plan of its `$ref` in `macros`,
@@ -186,7 +218,8 @@ impl SourceReader<'_> {
         macros: &[NodeId],
     ) -> Result<(Vec<Token>, Vec<RefId>)> {
         let binds = ar.formula_binds.clone();
-        self.resolve_tokens_at(ar, t, scope, toks, macros, 0, &binds, false)
+        let around = Around::of(toks);
+        self.resolve_tokens_at(ar, t, scope, toks, macros, 0, &binds, false, around)
     }
 
     /// [`Self::resolve_tokens`], `depth` evaluations deep, in text that
@@ -203,10 +236,13 @@ impl SourceReader<'_> {
         depth: u32,
         binds: &Binds,
         one_value: bool,
+        around: Around<'_>,
     ) -> Result<(Vec<Token>, Vec<RefId>)> {
         let _s = crate::trace::tally("resolve math");
         let mut plans = Vec::with_capacity(macros.len());
         let mut pieces: Vec<Vec<Token>> = Vec::with_capacity(macros.len());
+        // The placeholders that name a list written with nothing in it.
+        let mut empty: Vec<usize> = Vec::new();
         for (k, &m) in macros.iter().enumerate() {
             // In a copied award's `<when>` (ADR 0130), a plain `<math>` is
             // its content, in parentheses, its references read under the
@@ -231,6 +267,7 @@ impl SourceReader<'_> {
                     depth,
                     binds,
                     false,
+                    Around::of(&inner),
                 )?;
                 plans.extend(read);
                 let mut piece = Vec::with_capacity(inner.len() + 2);
@@ -364,7 +401,7 @@ impl SourceReader<'_> {
             // An answer's record of several responses in brackets is its
             // responses there; outside them it is a mismatch, below
             // (LISTS-1.7, #3706).
-            if placeholder_an_entry(toks, k)
+            if placeholder_an_entry(around.toks, k)
                 && let Some((made, _)) = self.record_responses(ar, t, p)
             {
                 let mut toks = Vec::with_capacity(2 * made.len());
@@ -438,8 +475,9 @@ impl SourceReader<'_> {
                 && (products
                     || self.names_a_list_value(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
+                    || self.names_iterations(ar, t, p, true)
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
-                && !placeholder_an_entry(toks, k)
+                && !placeholder_an_entry(around.toks, k)
             {
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &list_in_math(&display))
@@ -448,7 +486,7 @@ impl SourceReader<'_> {
             };
             // An empty list among an interval's endpoints: a blank in its
             // place, with the info as alone in brackets (LISTS-2.9).
-            if placeholder_endpoint(toks, k)
+            if placeholder_endpoint(around.toks, k)
                 && self.names_empty_list(ar, t, p)
                 && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
             {
@@ -462,28 +500,41 @@ impl SourceReader<'_> {
                     ),
                 );
             }
-            if let Some(bracket) = placeholder_bracket(toks, k) {
-                // A list written with nothing in it, all a pair of round,
-                // square or angle brackets holds: no tuple of no entries,
-                // the blank, with an info (doenet-i0064, LISTS-2.9).
-                if matches!(bracket, Bracketed::Alone(shape) if shape != crate::sym::Shape::Set)
-                    && self.names_empty_list(ar, t, p)
-                    && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
-                {
-                    let display = self.dast.macro_display(m);
-                    ar.warn(
-                        m,
-                        "doenet-i0064",
-                        &format!(
-                            "`{}` is an empty list: in brackets it gives no entries there",
-                            written(&display)
-                        ),
-                    );
+            if let Some(bracket) = placeholder_bracket(around, k) {
+                if self.names_list_input(ar, t, p) {
+                    ar.list_maths.insert(p);
                 }
                 ar.list_brackets.insert(p, bracket);
+            } else if placeholder_endpoint(around.toks, k)
+                && (self.names_iterations(ar, t, p, false) || self.names_a_collect(ar, t, p))
+            {
+                // An endpoint of an interval, whose items the engine
+                // counts: one is the endpoint.
+                ar.list_brackets.insert(p, Bracketed::Entry);
+            }
+            if matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
+                && self.names_empty_list(ar, t, p)
+            {
+                empty.push(k);
             }
             plans.push(p);
             pieces.push(vec![Token::Cell(p)]);
+        }
+        // Lists written with nothing in them, all a pair of round, square
+        // or angle brackets holds: no tuple of no entries, the blank, with
+        // an info at each (doenet-i0064, LISTS-2.9).
+        for &k in &empty {
+            if around.holds_only(k, &empty) {
+                let display = self.dast.macro_display(macros[k]);
+                ar.warn(
+                    macros[k],
+                    "doenet-i0064",
+                    &format!(
+                        "`{}` is an empty list: in brackets it gives no entries there",
+                        written(&display)
+                    ),
+                );
+            }
         }
         let mut next = pieces.into_iter();
         let mut out = Vec::with_capacity(toks.len());
@@ -732,8 +783,20 @@ impl SourceReader<'_> {
         }
         let (ftoks, fmacros) = self.tokenize_math(&nodes)?;
         let inner = Some(Some(vars.clone()));
-        let (ftoks, fplans) =
-            self.resolve_tokens_at(ar, ft, fe, &ftoks, &fmacros, depth + 1, &inner, false)?;
+        let (ftoks, fplans) = {
+            let around = Around::of(&ftoks);
+            self.resolve_tokens_at(
+                ar,
+                ft,
+                fe,
+                &ftoks,
+                &fmacros,
+                depth + 1,
+                &inner,
+                false,
+                around,
+            )?
+        };
         for &p in &fplans {
             if self.ref_value_kind(ar, ft, p) != Some(ValueKind::Number) {
                 return Err(not_plain(&format!(
@@ -895,8 +958,20 @@ impl SourceReader<'_> {
                     }
                 }
             }
-            let (toks, _) =
-                self.resolve_tokens_at(ar, t, scope, &toks, &macros, depth + 1, binds, false)?;
+            let (toks, _) = {
+                let around = Around::of(&toks);
+                self.resolve_tokens_at(
+                    ar,
+                    t,
+                    scope,
+                    &toks,
+                    &macros,
+                    depth + 1,
+                    binds,
+                    false,
+                    around,
+                )?
+            };
             out.push(toks);
         }
         // One tuple over several variables is spread over them.
@@ -1163,12 +1238,22 @@ impl SourceReader<'_> {
         }
         let (toks, _) = self.resolve_math(ar, t, scope, mt)?;
         let parts = expr::tuple_entries(&toks).expect("a tuple's entries, resolved");
-        // A list among the entries gives its items there (LISTS-2.9), so
-        // how many entries the tuple has is the build's to know: one
-        // expression.
+        // A list among the entries, or in brackets in one, gives its items
+        // there (LISTS-2.9), so how many entries the tuple has is the
+        // build's to know: one expression. So is one with a blank a type
+        // mismatch leaves beside values (`5 ＿ 1`), which shows as written.
         if parts
             .iter()
-            .any(|part| matches!(part[..], [Token::Cell(p)] if self.names_a_list(ar, t, p)))
+            .any(|part| {
+                part.iter().any(|tok| {
+                    matches!(tok, Token::Cell(p) if ar.list_brackets.contains_key(p)
+                        && (self.names_a_list(ar, t, *p)
+                            || self.names_a_list_value(ar, t, *p)
+                            || self.names_a_collect(ar, t, *p)
+                            || self.names_iterations(ar, t, *p, false)))
+                }) || (part.len() > 1
+                    && part.iter().any(|tok| matches!(tok, Token::Cell(p) if ar.refs[p.index()].steps[..] == [Step::Nothing])))
+            })
         {
             return Ok(ParsedMath::Expr(self.parse_math_text(ar, t, scope, mt)?));
         }
@@ -1702,6 +1787,92 @@ impl SourceReader<'_> {
     }
 }
 
+/// Where the references of math text sit: its brackets.
+#[derive(Clone, Copy)]
+struct Around<'a> {
+    /// The text's tokens, a placeholder each reference in order; LaTeX's
+    /// as [`SourceReader::latex_brackets`] reads them.
+    toks: &'a [Token],
+    /// Its `functionSymbols`, where they are not the default `f` and `g`.
+    functions: Option<&'a [String]>,
+}
+
+impl<'a> Around<'a> {
+    fn of(toks: &'a [Token]) -> Self {
+        Around {
+            toks,
+            functions: None,
+        }
+    }
+
+    /// Whether all that the round, square or angle brackets directly
+    /// around placeholder `k` hold are the placeholders `these`, between
+    /// commas: not braces, a set of none, nor the arguments of a function
+    /// of numbers (`max($l)`).
+    fn holds_only(&self, k: usize, these: &[usize]) -> bool {
+        let toks = self.toks;
+        let is_cell = |t: &Token| matches!(t, Token::Cell(p) if *p == RefId::NONE);
+        let Some((i, _)) = toks.iter().enumerate().filter(|(_, t)| is_cell(t)).nth(k) else {
+            return false;
+        };
+        let Some((open, close)) = enclosing(toks, i) else {
+            return false;
+        };
+        let paired = matches!(
+            (&toks[open], &toks[close]),
+            (Token::LParen, Token::RParen)
+                | (Token::Open('['), Token::Close(']'))
+                | (Token::Open('⟨'), Token::Close('⟩'))
+        );
+        let called = toks[open] == Token::LParen
+            && open > 0
+            && matches!(&toks[open - 1], Token::Ident(f)
+                if expr::Func::named(f).is_some() || matches!(f.as_str(), "sum" | "prod"));
+        let mut n = toks[..open].iter().filter(|t| is_cell(t)).count();
+        paired
+            && !called
+            && toks[open + 1..close].iter().enumerate().all(|(j, t)| {
+                // Entries and commas in turn.
+                if j % 2 == 1 {
+                    return *t == Token::Comma;
+                }
+                n += 1;
+                is_cell(t) && these.contains(&(n - 1))
+            })
+    }
+
+    /// Whether `f(` is a function's arguments, not a product.
+    fn is_function(&self, f: &str) -> bool {
+        expr::Func::named(f).is_some()
+            || matches!(f, "sum" | "prod")
+            || match self.functions {
+                Some(names) => names.iter().any(|n| n == f),
+                None => matches!(f, "f" | "g"),
+            }
+    }
+}
+
+/// Records where each reference of the planned tokens `toks` sits among
+/// brackets, as resolving math text does ([`placeholder_bracket`]).
+pub(in crate::compile) fn note_brackets(ar: &mut Arenas, toks: &[Token]) {
+    let mut plans = Vec::new();
+    let held: Vec<Token> = toks
+        .iter()
+        .map(|tok| match tok {
+            Token::Cell(p) => {
+                plans.push(*p);
+                Token::Cell(RefId::NONE)
+            }
+            tok => tok.clone(),
+        })
+        .collect();
+    for (k, &p) in plans.iter().enumerate() {
+        if let Some(bracket) = placeholder_bracket(Around::of(&held), k) {
+            ar.list_brackets.insert(p, bracket);
+        }
+    }
+}
+
 /// Whether placeholder `k` (0-based, in order) of math tokens `toks` sits
 /// inside brackets, where a list is its items (LISTS-2.9); outside them it
 /// is a type mismatch (LISTS-1.7).
@@ -1721,6 +1892,51 @@ fn placeholder_bracketed(toks: &[Token], k: usize) -> bool {
         }
     }
     true
+}
+
+/// The tokens [`SourceReader::latex_brackets`] reads LaTeX `text` as,
+/// appended to `out`.
+fn latex_bracket_tokens(text: &str, out: &mut Vec<Token>) {
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        let tok = match c {
+            c if c.is_whitespace() || c == '~' => continue,
+            '(' => Token::LParen,
+            ')' => Token::RParen,
+            '[' => Token::Open('['),
+            ']' => Token::Close(']'),
+            ',' => Token::Comma,
+            '⟨' => Token::Open('⟨'),
+            '⟩' => Token::Close('⟩'),
+            '\\' => {
+                let mut word = String::new();
+                while let Some(&c) = chars.peek()
+                    && c.is_ascii_alphabetic()
+                {
+                    word.push(c);
+                    chars.next();
+                }
+                match word.as_str() {
+                    // `\{`, or spacing: `\,`, `\;`, `\ `.
+                    "" => match chars.next() {
+                        Some('{') => Token::Open('{'),
+                        Some('}') => Token::Close('}'),
+                        _ => continue,
+                    },
+                    "left" | "right" | "big" | "Big" | "bigl" | "bigr" | "Bigl" | "Bigr"
+                    | "quad" | "qquad" => continue,
+                    "lbrace" => Token::Open('{'),
+                    "rbrace" => Token::Close('}'),
+                    "langle" => Token::Open('⟨'),
+                    "rangle" => Token::Close('⟩'),
+                    _ => Token::Ident(word),
+                }
+            }
+            c if c.is_alphabetic() => Token::Ident(c.to_string()),
+            c => Token::Opaque(c.to_string()),
+        };
+        out.push(tok);
+    }
 }
 
 /// Whether placeholder `k` (0-based, in order) of math tokens `toks` is
@@ -1749,7 +1965,8 @@ fn placeholder_an_entry(toks: &[Token], k: usize) -> bool {
 /// among brackets, when directly inside a pair (LISTS-2.9): alone between
 /// them, `($l)`, or one entry among others, `($l, 7)`. `None` elsewhere,
 /// and between brackets of an interval's mixed kinds, `[$l)`.
-fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
+fn placeholder_bracket(around: Around<'_>, k: usize) -> Option<Bracketed> {
+    let toks = around.toks;
     let i = toks
         .iter()
         .enumerate()
@@ -1768,8 +1985,7 @@ fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
     // among other arguments (#4315).
     let called = kind == Shape::Tuple
         && open > 0
-        && matches!(&toks[open - 1], Token::Ident(f)
-            if expr::Func::named(f).is_some() || matches!(f.as_str(), "sum" | "prod"));
+        && matches!(&toks[open - 1], Token::Ident(f) if around.is_function(f));
     // Alone in braces the engine reads a set of it, which the build
     // splices its items into, as among other entries.
     if open + 1 == i && i + 1 == close && kind != Shape::Set && !called {

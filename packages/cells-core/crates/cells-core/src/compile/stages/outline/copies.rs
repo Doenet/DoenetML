@@ -1615,6 +1615,28 @@ impl Outlining<'_> {
                 }
             }
         }
+        // An entry (`$m[1]`, `$cc[1]`) is checked by its own type: a math's
+        // is a math, which makes no boolean (REFERENCES-2.2, #4584). A
+        // function's prop is typed as the math it holds
+        // (`$ode.numericalSolutions[1]`, ADR 0118), so a function is not.
+        if !component_type.container()
+            && !component_type.plays(Role::Function)
+            && !self.ar.refs[p.index()].entries.is_empty()
+            && let Typed::Is(crate::components::PropType::Is(rt)) =
+                self.rd().ref_type(&self.ar, t, p)
+        {
+            let referent = self.rd().dast.macro_written(m);
+            if let ExtendAs::NotA(hint) =
+                crate::components::types::extend_as(rt, component_type, &referent)
+            {
+                return Err(Error::ExtendNotA {
+                    referent,
+                    referent_type: rt.tag().into(),
+                    component_type: component_type.tag().into(),
+                    hint: hint.map(|h| format!(". {h}")).unwrap_or_default(),
+                });
+            }
+        }
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         Ok(Some(p))
     }

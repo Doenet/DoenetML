@@ -486,7 +486,7 @@ expectedFailures:
         fails:
             - 'no warning at "asList=\"false\""'
     cells:
-        ref: "#4681, #3796, #4315"
+        ref: "#4681"
         reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
         fails:
             - "after the load: shows"
@@ -4013,11 +4013,6 @@ expectedFailures:
             - 'after step 10 (load): p shows'
             - 'after step 10 (load): no error at "$g[3]"'
             - 'after step 10 (load): unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3811"
-        reason: "a group made from an iteration holding a repeat is refused (cells-banned)"
-        fails:
-            - 'after step 10 (load): unexpected error cells-banned at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
 ```
 
 ```yaml case
@@ -4710,13 +4705,6 @@ expect:
         - { level: warning, marks: <searchSorted target="4">1 i 9</searchSorted> }
         - { level: warning, marks: <searchSorted target="4"><math>1</math><math>i</math><math>9</math></searchSorted> }
         - { level: warning, marks: <searchSorted target="4">$b</searchSorted> }
-expectedFailures:
-    cells:
-        ref: "#4352"
-        reason: "no warning that an i between numbers, as components or in a list referenced, is out of order"
-        fails:
-            - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>i</math><math>9</math></searchSorted>"'
-            - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
 ```
 
 ```yaml case
@@ -6479,13 +6467,10 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
     cells:
-        ref: "#3075"
-        reason: "the error marks the whole input, which is drawn as an error box and takes no entry"
+        ref: "#3780"
+        reason: "a typed entry with a comma is the blank, but with no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "prefill=\"1, 2\""'
-            - 'after the load: unexpected error doenet-e0098 at "<mathInput name=\"mi\" prefill=\"1, 2\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after step 2 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"1, 2\"/>"'
 ```
 
 ```yaml case
@@ -7034,8 +7019,8 @@ doenetML: |
 expect: { shows: "(3, 4) + 1|5 + 1|\\{3, 4, 7\\}|43|3 + 1|(1, 2)|g(3, 4)|(3, 4, 7)|7|12" }
 expectedFailures:
     cells:
-        ref: "#4681, #4315"
-        reason: "unsupported: an evaluation inside a math given a list; a point of a list in brackets is an arity error; g(3, 4) shows a tuple"
+        ref: "#4681"
+        reason: "an evaluation given a list shows its formula, 3 + 10 4, not 43"
         fails:
             - "after the load: shows"
 ```
@@ -7053,13 +7038,6 @@ expect:
         - { level: warning, marks: $s, code: doenet-w0203 }
         - { level: warning, marks: $c, code: doenet-w0203 }
         - { level: warning, marks: $s, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4768"
-        reason: "a sequence in LaTeX braces is read as one value, a blank with a warning, not a set of its item"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$s"'
 ```
 
 ```yaml case
@@ -8766,8 +8744,8 @@ property, and `<m>`, `<me>`, `<md>`.
 
 **Related.** LISTS-1.7, LISTS-1.1, VALUES-1.2, VALUES-2.7.
 
-**Status.** Known violations: #4315 (the cells core reads a list beside an operator in brackets as its
-items), #4705 (the cells core reads a written `{}` as a set holding a blank), #4718 (the
+**Status.** Known violations: #4315 (the cells core refuses a vector with a list among its coordinates
+whose count follows a value), #4705 (the cells core reads a written `{}` as a set holding a blank), #4718 (the
 JavaScript core: an empty list among an interval's endpoints gives no info, and brackets holding
 only an empty list are read away inside other brackets).
 
@@ -8813,12 +8791,6 @@ expect:
         - { level: warning, marks: $l1, code: doenet-w0203 }
         - { level: warning, marks: $l2, code: doenet-w0203 }
         - { level: warning, marks: <sequence length="0"/>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a blank beside values in a tuple's entry is read away with them: (＿, 4), not (5 ＿ 1, 4)"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -8876,15 +8848,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$l"'
-    cells:
-        ref: "#4315"
-        reason: "brackets holding an empty list inside a tuple are an arity error, one beside an operator is a list in an expression, no info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$l"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>(($l), 7)</math>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>([$l], 7)</math>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -8898,14 +8861,6 @@ expect:
         - { level: info, marks: $l, code: doenet-i0064 }
         - { level: info, marks: $l, code: doenet-i0064 }
         - { level: info, marks: $l, code: doenet-i0064 }
-expectedFailures:
-    cells:
-        ref: "#4315, #4768"
-        reason: "an empty list in brackets keeps the brackets, with no info, and an empty list in LaTeX braces is a blank"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$l"'
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -8945,14 +8900,10 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l"'
     cells:
         ref: "#4176"
-        reason: "a sequence whose length a value gives is an error, cells-no-default-prop: an error box"
+        reason: "no warning while the sequence has two items and no info while it is empty, which an input makes it (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after the load: shows"
             - 'no warning at "<math>[$l, 7)</math>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$l"'
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -9003,9 +8954,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3796"
-        reason: "a <repeatForSequence> inside a math is cells-unsupported: an error box"
+        reason: "no info while the repeat is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
-            - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "<repeatForSequence from=\"2\"'
 ```
 
@@ -9093,12 +9043,6 @@ doenetML: <graph><point name="P">(1,2)</point></graph><p><math>($P.xs)</math>|<m
 expect:
     shows: "[graph] (1,2)|f(1,2)|＿"
     diagnostics: [{ level: warning, marks: $P.xs }]
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a list alone in a function's brackets is one tuple argument, f((1, 2)), not its items"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9111,13 +9055,6 @@ expect:
     shows: "\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle|\\langle 3, 4 \\rangle + ＿"
     diagnostics:
         - { level: warning, marks: $l, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4768"
-        reason: "a list in unicode or LaTeX angle brackets is read as one value: a blank with a warning"
-        fails:
-            - "after the load: shows"
-            - 'unexpected warning doenet-w0203 at "$l"'
 ```
 
 ```yaml case
@@ -9139,11 +9076,10 @@ doenetML: |
 expect: { shows: "( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 1, 2, 3 )|[ 1, 2, 3 ]|\\{ 1, 2, 3 \\}|( 1, 2, 3, 7 )|\\{ 1, 2, 3, 7 \\}|\\langle 1, 2, 3 \\rangle|\\langle 1, 2, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle ( 3, 1, 3 )|[ 3, 1, 3 ]|\\{ 3, 1, 3 \\}|( 3, 1, 3, 7 )|\\{ 3, 1, 3, 7 \\}|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle 1|1|\\{ 1 \\}|( 1, 7 )|\\{ 1, 7 \\}|1|\\langle 1, 7 \\rangle 5|5|\\{ 5 \\}|( 5, 7 )|\\{ 5, 7 \\}|5|\\langle 5, 7 \\rangle" }
 expectedFailures:
     cells:
-        ref: "#4315, #3847"
-        reason: "a property beside 7 in brackets is an arity error; a collect has no value"
+        ref: "#4315"
+        reason: "a point's `xs` alone in square or angle brackets shows round ones: (3, 1, 3), not [3, 1, 3]"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($P.xs, 7)</math>"'
 ```
 
 ```yaml case
@@ -9158,10 +9094,9 @@ doenetML: |
 expect: { shows: "＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$ml' }, { level: info, marks: '$ml' }, { level: info, marks: '$ml' }, { level: info, marks: '$nl' }, { level: info, marks: '$nl' }, { level: info, marks: '$nl' }, { level: info, marks: '$s' }, { level: info, marks: '$s' }, { level: info, marks: '$s' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] }
 expectedFailures:
     cells:
-        ref: "#3163, #3847"
-        reason: "an empty list in brackets beside 7 keeps the brackets, (7), not 7; a collect has no value, and gives no info"
+        ref: "#3847"
+        reason: "an empty collect in brackets gives no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$c"'
 ```
 
@@ -9176,9 +9111,8 @@ expect: { shows: "＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|
 expectedFailures:
     cells:
         ref: "#4577"
-        reason: "a repeat over an empty list of maths stops the load"
+        reason: "an empty sort, shuffle or repeat in brackets gives no info"
         fails:
-            - 'after the load: shows'
             - 'after the load: no info at "$so'
             - 'after the load: no info at "$sh'
             - 'after the load: no info at "$r'
@@ -9199,7 +9133,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no info at "$l"'
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -9218,15 +9151,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a sequence whose length is an input's is one value in brackets, (1, 2) among other entries, with no info while it is empty"
+        reason: "no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
             - 'no info at "<sequence length=\"$n\"/>"'
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (reload): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -9241,11 +9168,9 @@ expect: { shows: "7|7|＿|＿|( 1, 2 )|7|7|7|1 ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a point of four coordinates is refused, and no info marks an empty list spliced among a point's coordinates"
+        reason: "a point of four coordinates is refused"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no info at "$l0"'
-            - 'after the load: no info at "$e"'
+            - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<point name=\"S2\">(1, $l2, $e, 2)</point>"'
 ```
 
@@ -9267,10 +9192,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a list in a point's brackets is an arity error"
+        reason: "a vector with a list among its coordinates whose count follows a value is refused, and a point of four coordinates is blank; no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<point>(<sequence length=\"$n\"/>)</point>"'
+            - 'unexpected error cells-unsupported at "<vector>($l, 7)</vector>"'
+            - 'unexpected error cells-unsupported at "<vector>(<sequence length=\"$n\"/>, 7)</vector>"'
             - "after step 1 (typeMath): shows"
             - 'no info at "$l"'
             - 'no info at "$e"'
@@ -9319,14 +9245,6 @@ doenetML: |
     <setup><list name="l" type="math">1 2</list></setup>
     <p><math format="latex">\left\{$l\right\}</math>|<math format="latex">\left\{$l, 7\right\}</math>|<math format="latex">\left[$l\right]</math>|<math format="latex">\left(7, $l\right)</math>|<math format="latex">\left\langle $l \right\rangle</math>|<math format="latex">\left\{<sequence length="2"/>\right\}</math></p>
 expect: { shows: "\\{ 1, 2 \\}|\\{ 1, 2, 7 \\}|[ 1, 2 ]|( 7, 1, 2 )|\\langle 1, 2 \\rangle|\\{ 1, 2 \\}" }
-expectedFailures:
-    cells:
-        ref: "#4768"
-        reason: "a list in LaTeX brackets is read as one value: a blank with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$l"'
-            - 'after the load: unexpected warning doenet-w0203 at "<sequence length=\"2\"/>"'
 ```
 
 ```yaml case
@@ -9341,18 +9259,12 @@ doenetML: |
 expect: { shows: "\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle|\\langle 3, 1, 3 \\rangle|\\langle 3, 1, 3, 7 \\rangle 5|\\langle 5, 7 \\rangle|5|\\langle 5, 7 \\rangle|5|\\langle 5, 7 \\rangle ＿|7|＿|7|＿|7 [graph: point, vector, point, vector, point, vector] ( 3, 1, 3, 7 )|( 3, 1, 3, 7 )|( 5, 7 )|( 5, 7 )|7|7", diagnostics: [{ level: info, marks: '$l0' }, { level: info, marks: '$l0' }, { level: info, marks: '$l0' }] }
 expectedFailures:
     cells:
-        ref: "#4768, #4315"
-        reason: "a list in unicode or LaTeX angle brackets is read as one value; no info at an empty list"
+        ref: "#4315"
+        reason: "a point and a vector of four coordinates are refused"
         fails:
             - "after the load: shows"
-            - 'no info at "$l0"'
-            - 'unexpected warning doenet-w0203 at "$l3"'
-            - 'unexpected warning doenet-w0203 at "$l1"'
-            - 'unexpected warning doenet-w0203 at "$l0"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P3\">⟨$l3, 7⟩</point>"'
-            - 'unexpected error cells-arity-mismatch at "<vector name=\"V3\">⟨$l3, 7⟩</vector>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P0\">⟨$l0, 7⟩</point>"'
-            - 'unexpected error cells-arity-mismatch at "<vector name=\"V0\">⟨$l0, 7⟩</vector>"'
+            - 'unexpected error cells-unsupported at "<point name=\"P3\">⟨$l3, 7⟩</point>"'
+            - 'unexpected error cells-unsupported at "<vector name=\"V3\">⟨$l3, 7⟩</vector>"'
 ```
 
 ```yaml case
@@ -9391,22 +9303,11 @@ steps:
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] } }
 expectedFailures:
     cells:
-        ref: "#3847, #4315"
-        reason: "a sequence or a collect in brackets has no value"
+        ref: "#4315"
+        reason: "no info while the list is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
             - 'no info at "$l"'
             - 'no info at "$c"'
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (reload): shows"
-            - "after step 10 (typeMath): shows"
 ```
 
 ### LISTS-2.10: a list of points takes vectors, and a list of vectors takes points

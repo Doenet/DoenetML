@@ -276,6 +276,13 @@ impl Reader<'_> {
             {
                 return false;
             }
+            // One of the module's own names is the module's attribute
+            // (`doenet-w0075`, #4226).
+            if crate::components::containers::module::own_attribute(
+                self.dast.strings.get(el.name).trim(),
+            ) {
+                return false;
+            }
             let module = elems[parent.index()].name_scope;
             return module != ROOT_SCOPE
                 && elems[module.index()].component_type.plays(Role::Module);

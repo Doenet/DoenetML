@@ -306,6 +306,17 @@ pub enum Error {
         /// The cells the reference supplies.
         got: usize,
     },
+    /// An index right after an answer's record of several responses, which
+    /// are reached by name (ANSWERS-1.2): it names nothing.
+    #[error(
+        "'${path}' indexes an answer's responses, a record reached by name: name the input, as $a.{record}.mi"
+    )]
+    ResponsesByIndex {
+        /// The path, without its `$`.
+        path: String,
+        /// The record's name (`submittedResponses`).
+        record: String,
+    },
     /// An attribute that takes a number holds no number (text that is no
     /// number, a blank) or a number out of its range; one that takes a
     /// reference holds something else.
