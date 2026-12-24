@@ -2901,17 +2901,6 @@ steps:
           shows: "[true] (1, 2) |1|"
           diagnostics:
               - { level: warning, marks: $cc.x, code: doenet-w0192 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: 'no warning at "$cc.x"'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$cc.x"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.x"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no warning at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
 ```
 
 ```yaml case
@@ -3355,51 +3344,6 @@ expectedFailures:
             - 'after step 5 (setBoolean): unexpected warning doenet-w0192 at "<math extend=\"$cc.x\"/>"'
             - 'after step 6 (setBoolean): no warning at "$cc.x"'
             - 'after step 6 (setBoolean): unexpected warning doenet-w0192 at "<math extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4514"
-        reason: "a property after a conditional is an unknown reference (w0104), an error box, and the math made from it a blank with a box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no warning at "$cc.latex" quoting ["$cc.latex"]'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.x"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.value"'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.latex"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no warning at "$cc.x" quoting ["$cc.x"]'
-            - 'after step 1 (setBoolean): no warning at "$cc.latex" quoting ["$cc.latex"]'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$cc.value"'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0104 at "$cc.latex"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): no warning at "$cc.x" quoting ["$cc.x"]'
-            - 'after step 2 (setBoolean): no warning at "$cc.latex" quoting ["$cc.latex"]'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.value"'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.latex"'
-            - 'after step 3 (reload): p shows'
-            - 'after step 3 (reload): no warning at "$cc.x" quoting ["$cc.x"]'
-            - 'after step 3 (reload): no warning at "$cc.latex" quoting ["$cc.latex"]'
-            - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.value"'
-            - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.latex"'
-            - 'after step 4 (load): p shows'
-            - 'after step 4 (load): no warning at "$cc.x"'
-            - 'after step 4 (load): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 5 (setBoolean): p shows'
-            - 'after step 5 (setBoolean): no warning at "$cc.x"'
-            - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 6 (setBoolean): p shows'
-            - 'after step 6 (setBoolean): no warning at "$cc.x"'
-            - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 7 (load): no warning at "$cc.x"'
-            - 'after step 7 (load): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 8 (setBoolean): m shows'
-            - 'after step 8 (setBoolean): p shows'
-            - 'after step 8 (setBoolean): no warning at "$cc.x"'
-            - 'after step 8 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 9 (setBoolean): no warning at "$cc.x"'
-            - 'after step 9 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
 ```
 
 ```yaml case
@@ -3423,13 +3367,6 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after the load: no error at "$cc.nothing"'
             - 'after the load: unexpected warning doenet-w0104 at "$cc.nothing"'
-    cells:
-        ref: "#4514"
-        reason: "a property after a conditional or a one-pick select is an unknown reference (w0104), an error box"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.x"'
-            - 'after the load: unexpected error doenet-w0104 at "$s.x"'
 ```
 
 ```yaml case
@@ -3442,15 +3379,6 @@ expect:
     diagnostics:
         - { level: warning, marks: $s.x }
         - { level: error, marks: "$s[1].x" }
-expectedFailures:
-    cells:
-        ref: "#4514"
-        reason: "a property after a one-pick select is an unknown reference (w0104), an error"
-        fails:
-            - 'after the load (variant 1): no warning at "$s.x"'
-            - 'after the load (variant 1): unexpected error doenet-w0104 at "$s.x"'
-            - 'after the load (variant 2): no warning at "$s.x"'
-            - 'after the load (variant 2): unexpected error doenet-w0104 at "$s.x"'
 ```
 
 ```yaml case
@@ -3538,16 +3466,6 @@ expectedFailures:
             - 'after step 6 (reload): p shows'
             - 'after step 6 (reload): no error at "$cc.x"'
             - 'after step 6 (reload): unexpected warning doenet-w0191 at "$cc.x"'
-    cells:
-        ref: "#4514, #4584"
-        reason: "a property after the conditional is an unknown reference that says nothing of a name, and an index after it is refused (cells-not-indexable)"
-        fails:
-            - 'after step 1 (load): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 1 (load): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 2 (setBoolean): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 3 (reload): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.x"'
 ```
 
 ```yaml case
@@ -3609,18 +3527,6 @@ expectedFailures:
             - 'after step 3 (load): no error at "$s[2].x"'
             - 'after step 3 (load): unexpected warning doenet-w0191 at "$s[1].x"'
             - 'after step 3 (load): unexpected warning doenet-w0191 at "$s[2].x"'
-    cells:
-        ref: "#4514, #3894"
-        reason: "a property after an index into the picks is an unknown reference to $s.x, and an index after a pick is refused (cells-banned)"
-        fails:
-            - 'after the load: no error at "$s[1][2]" quoting ["$s[1][2]","$s[1].P[2]","options 2 and 3"]'
-            - 'after the load: no error at "$s[1].x" quoting ["$s[1].x","$s[1].P.x","options 2 and 3"]'
-            - 'after the load: unexpected error cells-banned at "$s[1][2]"'
-            - 'after the load: unexpected error doenet-w0104 at "$s[1].x"'
-            - 'after step 1 (load): no error at "$s[1].x" quoting ["$s[1].x","$s[1].P.x","options 1 and 2"]'
-            - 'after step 1 (load): unexpected error doenet-w0104 at "$s[1].x"'
-            - 'after step 2 (reload): no error at "$s[1].x" quoting ["$s[1].x","$s[1].P.x","options 1 and 2"]'
-            - 'after step 2 (reload): unexpected error doenet-w0104 at "$s[1].x"'
 ```
 
 ```yaml case
@@ -3712,26 +3618,6 @@ expectedFailures:
             - 'after step 5 (load): unexpected warning doenet-w0200 at "$g3.value"'
             - 'after step 5 (load): unexpected warning doenet-w0193 at "$g1.x"'
             - 'after step 5 (load): unexpected warning doenet-w0193 at "$g2.x"'
-    cells:
-        ref: "#4714, #4715, #4514"
-        reason: "the errors after a group of several don't say what to write"
-        fails:
-            - 'after the load: no error at "$g.x" quoting ["$g.x","$g.A.x","<group>","2 components"]'
-            - 'after the load: no error at "$k.x" quoting ["$k.x","$k.P.x","<group>","2 components"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$k.x"'
-            - 'after step 1 (reload): no error at "$g.x" quoting ["$g.x","$g.A.x"]'
-            - 'after step 1 (reload): no error at "$k.x" quoting ["$k.x","$k.P.x"]'
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$g.x"'
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$k.x"'
-            - 'after step 2 (load): no error at "$g.x" quoting ["$g.x","$g.A.x","<group>","2 components"]'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$g.x"'
-            - 'after step 3 (reload): no error at "$g.x" quoting ["$g.x","$g.A.x"]'
-            - 'after step 3 (reload): unexpected error cells-unknown-prop at "$g.x"'
-            - 'after step 4 (load): no error at "$g.x" quoting ["$g.x","<point extend=\"$Q\" name=\"P\"/>","$g.P.x","<group>","2 components"]'
-            - 'after step 4 (load): no error at "$g3.x" quoting ["$g3.x","$g3.P.x","<group>","2 components"]'
-            - 'after step 4 (load): unexpected error cells-unknown-prop at "$g.x"'
-            - 'after step 4 (load): unexpected error cells-unknown-prop at "$g3.x"'
 ```
 
 ```yaml case
@@ -3793,14 +3679,6 @@ expectedFailures:
             - 'after step 1 (load): p shows'
             - 'after step 1 (load): no error at "$e.x"'
             - 'after step 1 (load): unexpected warning doenet-w0193 at "$e.x"'
-    cells:
-        ref: "#4514, #3811"
-        reason: "a property after an index into a repeat is an unknown reference to $r.x, its hide too"
-        fails:
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "$r[1].x" quoting ["$r[1].x","$r[1].P.x","<repeat>","2 components"]'
-            - 'after the load: unexpected error doenet-w0104 at "$r[1].x"'
-            - 'after the load: unexpected error doenet-w0104 at "$r[1].hide"'
 ```
 
 ```yaml case
