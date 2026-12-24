@@ -1094,7 +1094,7 @@ doenetML: |
     <point name="P">(1,2)</point>
     <point name="Q">(3,4)</point>
     <updateValue name="uv0" target="$P.x" newValue="2$P.x"/>
-    <updateValue name="uv1" target="$l.point1.x" newValue="2$P.x"/>
+    <updateValue name="uv1" target="$l.points[1].x" newValue="2$P.x"/>
     <updateValue name="uv2" target="$l.points[1].x" newValue="2$P.x"/>
     <updateValue name="uv3" target="$l.points[1]" newValue="(3,7)"/>
 expect: { references: [ { ref: $P, value: "(1,2)" }, { ref: $Q, value: "(3,4)" } ] }

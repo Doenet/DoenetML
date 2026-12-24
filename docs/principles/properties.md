@@ -281,7 +281,7 @@ principle: SAVING-2.1
 doenetML: |
     <spreadsheet name="ss"><cell name="coords" prefill="(1, 2)"/></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
-    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
+    <p><mathInput name="x1" bindValueTo="$(P.x)"/></p>
 expect:
     shows: "[graph: point] [1]"
     references:
@@ -309,7 +309,7 @@ doenetML: |
     <tabular><row><cell extend="$ss.cellA1" name="A1"/></row></tabular>
     <spreadsheet name="ss"><cell name="coords"><math>(1,2)</math></cell></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
-    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
+    <p><mathInput name="x1" bindValueTo="$(P.x)"/></p>
 expect:
     shows: "[graph: point] [1]"
     references:
@@ -384,13 +384,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "an entry name is read with no warning"
-        fails:
-            - 'after the load: no warning at "$m.x4"'
-            - 'after step 1 (typeMath): no warning at "$m.x4"'
-            - 'after step 2 (typeMath): no warning at "$m.x4"'
-    cells:
-        ref: "#3448"
         reason: "an entry name is read with no warning"
         fails:
             - 'after the load: no warning at "$m.x4"'
@@ -888,12 +881,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$P.x1"'
             - 'after the load: no warning at "$P.x2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$P.x1"'
-            - 'after the load: no warning at "$P.x2"'
 ```
 
 ```yaml case
@@ -922,12 +909,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$t.vertex1"'
-            - 'after the load: no warning at "$t.vertexX1_2"'
-    cells:
-        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$t.vertex1"'
@@ -969,12 +950,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$l.endpoint1"'
             - 'after the load: no warning at "$l.endpoint2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$l.endpoint1"'
-            - 'after the load: no warning at "$l.endpoint2"'
 ```
 
 ```yaml case
@@ -996,14 +971,6 @@ expectedFailures:
             - 'after the load: no warning at "$v.x2"'
             - 'after the load: no warning at "$v.headX1"'
             - 'after the load: no warning at "$v.headX2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$v.x1"'
-            - 'after the load: no warning at "$v.x2"'
-            - 'after the load: no warning at "$v.headX1"'
-            - 'after the load: no warning at "$v.headX2"'
 ```
 
 ```yaml case
@@ -1017,12 +984,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$m.x1"'
-            - 'after the load: no warning at "$m.x4"'
-    cells:
-        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$m.x1"'

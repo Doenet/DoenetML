@@ -1799,8 +1799,8 @@ doenetML: |
     <conditionalContent name="cc">
         <case condition="$b">
             <graph><line name="l" /></graph>
-            <p>$l.point1</p>
-            <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
+            <p>$l.points[1]</p>
+            <updateValue triggerWhen="$l.points[1].x > 5" target="$b" newValue="false" type="boolean" />
         </case>
         <else><graph><line name="l" /></graph> done</else>
     </conditionalContent>
