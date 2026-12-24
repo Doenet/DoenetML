@@ -2158,8 +2158,8 @@ expectedFailures:
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
     cells:
-        ref: "#2982, #4597, #4747, #4748"
-        reason: "disabled and styleNumber on a list or a point are unsupported, and a list has no hidden, disabled or styleNumber property; a list made from a point is refused (e0065), and one extending a list through an index an input decides (cells-unsupported)"
+        ref: "#3212, #4597, #4747, #4748"
+        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point is refused (e0065), and one extending a list through an index an input decides (cells-unsupported)"
         fails:
             - 'after the load: p3 shows'
             - 'after the load: v shows'
@@ -4324,7 +4324,7 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<group copy=\"$r3\"/>"'
             - 'after the load: unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
             - 'after step 1 (setBoolean): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
             - 'after step 1 (setBoolean): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 1 (setBoolean): no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
@@ -4332,7 +4332,7 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
             - 'after step 2 (reload): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
             - 'after step 2 (reload): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 2 (reload): no error at "<group extend=\"$outer[1].r\"/>" quoting ["$outer[1].r","<group>"]'
@@ -4340,7 +4340,7 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<group extend=\"$outer[1].r\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<group extend=\"$s[1].r\"/>"'
+            - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
 ```
 
 ```yaml case
@@ -4923,12 +4923,11 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
             - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
             - 'after the load: unexpected error cells-not-indexable at "$r2[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc3[1]"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$s[1]\"/>"'
+            - 'after the load: unexpected error doenet-e0095 at "$s[1]"'
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$r4[1]\"/>"'
             - 'after step 1 (setBoolean): q shows'
@@ -4941,12 +4940,11 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
             - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$r2[1][2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc3[1]"'
             - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$s[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0095 at "$s[1]"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math extend=\"$r4[1]\"/>"'
             - 'after step 2 (reload): q shows'
@@ -4959,12 +4957,11 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<math extend=\"$r4[1]\"/>" quoting ["$r4[1]","<math>"]'
             - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r[1]\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$r2[1]\"/>"'
-            - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r3[1]\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0065 at "<math extend=\"$r3[1]\"/>"'
             - 'after step 2 (reload): unexpected error cells-not-indexable at "$r2[1][2]"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc3[1]"'
             - 'after step 2 (reload): unexpected error cells-ambiguous-iteration at "<math extend=\"$r6[1]\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$s[1]\"/>"'
+            - 'after step 2 (reload): unexpected error doenet-e0095 at "$s[1]"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0063 at "<math extend=\"$r4[1]\"/>"'
 ```

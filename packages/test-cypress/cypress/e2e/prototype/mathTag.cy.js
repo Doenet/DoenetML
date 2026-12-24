@@ -20,12 +20,9 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
 
     // show hidden math doesn't appear in DOM?
 
-    knownFailure(
-        "#2934",
-        "a mathInput bound to a math with a math inside (x + <math>y</math>) doesn't take an edit (CORE-REQUESTS row 77)",
-        "changes are reloaded correctly.",
-        () => {
-            let doenetML = `
+    // CORE-REQUESTS row 77, fixed in 5d011ce3e
+    it("changes are reloaded correctly.", () => {
+        let doenetML = `
     <p><math name="m1">w</math></p>
     <p><math name="m2">x + <math name="m3">y</math></math></p>
     <p><math name="m4">z</math></p>
@@ -37,125 +34,124 @@ describe("Prototype Math Tag Tests", { tags: ["@group3"] }, function () {
     <p><mathInput name="mi5" bindValueTo="$m5" /></p>
     `;
 
-            setRunnerFlag("allowLocalState");
+        setRunnerFlag("allowLocalState");
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#m1").should("have.text", toMathJaxString("w"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+y"));
-            cy.get("#m4").should("have.text", toMathJaxString("z"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+z"));
+        cy.get("#m1").should("have.text", toMathJaxString("w"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+y"));
+        cy.get("#m4").should("have.text", toMathJaxString("z"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+z"));
 
-            cy.get("#m1").should("have.text", toMathJaxString("w"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+y"));
-            cy.get("#m4").should("have.text", toMathJaxString("z"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+z"));
+        cy.get("#m1").should("have.text", toMathJaxString("w"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+y"));
+        cy.get("#m4").should("have.text", toMathJaxString("z"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+z"));
 
-            cy.get("#mi1" + " textarea").type("{end}{backspace}1{enter}", {
-                force: true,
-            });
-            cy.get("#mi2" + " textarea").type("{end}{backspace}2{enter}", {
-                force: true,
-            });
-            cy.get("#mi4" + " textarea").type("{end}{backspace}3{enter}", {
-                force: true,
-            });
+        cy.get("#mi1" + " textarea").type("{end}{backspace}1{enter}", {
+            force: true,
+        });
+        cy.get("#mi2" + " textarea").type("{end}{backspace}2{enter}", {
+            force: true,
+        });
+        cy.get("#mi4" + " textarea").type("{end}{backspace}3{enter}", {
+            force: true,
+        });
 
-            cy.get("#m4").should("contain.text", "3");
+        cy.get("#m4").should("contain.text", "3");
 
-            cy.get("#m1").should("have.text", toMathJaxString("1"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+2"));
-            cy.get("#m4").should("have.text", toMathJaxString("3"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+3"));
+        cy.get("#m1").should("have.text", toMathJaxString("1"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+2"));
+        cy.get("#m4").should("have.text", toMathJaxString("3"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+3"));
 
-            cy.get("#m1").should("have.text", toMathJaxString("1"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+2"));
-            cy.get("#m4").should("have.text", toMathJaxString("3"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+3"));
+        cy.get("#m1").should("have.text", toMathJaxString("1"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+2"));
+        cy.get("#m4").should("have.text", toMathJaxString("3"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+3"));
 
-            cy.wait(1500); // wait for debounce
+        cy.wait(1500); // wait for debounce
 
-            cy.reload();
+        cy.reload();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#m1").should("have.text", "1");
+        cy.get("#m1").should("have.text", "1");
 
-            cy.get("#m1").should("have.text", toMathJaxString("1"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+2"));
-            cy.get("#m4").should("have.text", toMathJaxString("3"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+3"));
+        cy.get("#m1").should("have.text", toMathJaxString("1"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+2"));
+        cy.get("#m4").should("have.text", toMathJaxString("3"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+3"));
 
-            cy.get("#m1").should("have.text", toMathJaxString("1"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+2"));
-            cy.get("#m4").should("have.text", toMathJaxString("3"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+3"));
+        cy.get("#m1").should("have.text", toMathJaxString("1"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+2"));
+        cy.get("#m4").should("have.text", toMathJaxString("3"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+3"));
 
-            cy.get("#mi1" + " textarea").type("{end}{backspace}4+5{enter}", {
-                force: true,
-            });
-            cy.get("#mi3" + " textarea").type("{end}{backspace}6+7{enter}", {
-                force: true,
-            });
-            cy.get("#mi5" + " textarea").type("{end}{backspace}8+9{enter}", {
-                force: true,
-            });
+        cy.get("#mi1" + " textarea").type("{end}{backspace}4+5{enter}", {
+            force: true,
+        });
+        cy.get("#mi3" + " textarea").type("{end}{backspace}6+7{enter}", {
+            force: true,
+        });
+        cy.get("#mi5" + " textarea").type("{end}{backspace}8+9{enter}", {
+            force: true,
+        });
 
-            cy.get("#m5").should("contain.text", "17");
+        cy.get("#m5").should("contain.text", "17");
 
-            cy.get("#m1").should("have.text", toMathJaxString("4+5"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
-            cy.get("#m4").should("have.text", toMathJaxString("17"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+17"));
+        cy.get("#m1").should("have.text", toMathJaxString("4+5"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
+        cy.get("#m4").should("have.text", toMathJaxString("17"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+17"));
 
-            cy.get("#m1").should("have.text", toMathJaxString("4+5"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
-            cy.get("#m4").should("have.text", toMathJaxString("17"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+17"));
+        cy.get("#m1").should("have.text", toMathJaxString("4+5"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
+        cy.get("#m4").should("have.text", toMathJaxString("17"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+17"));
 
-            cy.wait(1500); // wait for debounce
+        cy.wait(1500); // wait for debounce
 
-            cy.reload();
+        cy.reload();
 
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML,
-                    },
-                    "*",
-                );
-            });
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML,
+                },
+                "*",
+            );
+        });
 
-            cy.get("#m1").should("have.text", toMathJaxString("4+5"));
+        cy.get("#m1").should("have.text", toMathJaxString("4+5"));
 
-            cy.get("#m1").should("have.text", toMathJaxString("4+5"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
-            cy.get("#m4").should("have.text", toMathJaxString("17"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+17"));
+        cy.get("#m1").should("have.text", toMathJaxString("4+5"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
+        cy.get("#m4").should("have.text", toMathJaxString("17"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+17"));
 
-            cy.get("#m1").should("have.text", toMathJaxString("4+5"));
-            cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
-            cy.get("#m4").should("have.text", toMathJaxString("17"));
-            cy.get("#m5").should("have.text", toMathJaxString("a+17"));
-        },
-    );
+        cy.get("#m1").should("have.text", toMathJaxString("4+5"));
+        cy.get("#m2").should("have.text", toMathJaxString("x+6+7"));
+        cy.get("#m4").should("have.text", toMathJaxString("17"));
+        cy.get("#m5").should("have.text", toMathJaxString("a+17"));
+    });
 
     it("color math via style", () => {
         cy.window().then(async (win) => {

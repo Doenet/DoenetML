@@ -804,8 +804,10 @@ impl Document {
                 }
             }
             // The exact number a reader typed, beside its number (ADR 0141).
-            Some(TextKind::Math(_, pi))
-                if let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+            // Where the math shows no formula of its own (`2 * 25`, #3471).
+            Some(TextKind::Math(expr, pi))
+                if self.shown_expr(c, expr).is_none()
+                    && let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
                 out.push_str(
