@@ -65,9 +65,6 @@ pub(crate) struct Plans {
     pub(crate) arena: Arena<RefId>,
     /// The math text of templates that may be symbolic.
     pub(crate) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(crate) coord_exprs: crate::fx::HashSet<ExprId>,
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
