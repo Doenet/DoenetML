@@ -115,6 +115,13 @@ spec! {
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 8 }
     }
 
+    // #3852: numItems after xs counts the coordinates.
+    case "numItems after xs counts the coordinates" {
+        doenet r#"<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/>
+                  <number name="a">$P1.xs.numItems</number><number name="b">$P2.xs.numItems</number>"#;
+        expect { "a.value" = 2, "b.value" = 3 }
+    }
+
     // ATTRIBUTES-1.3, #3010: a hide written as a condition follows it.
     case "a hide written as a condition follows it" {
         doenet r#"<booleanInput name="bi"/><graph><point name="P" hide="not $bi">(1,2)</point>

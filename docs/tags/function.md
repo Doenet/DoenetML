@@ -311,12 +311,6 @@ expect:
         - { name: p, shows: "＿" }
     diagnostics:
         - { level: warning, marks: "$$f(1,2)" }
-expectedFailures:
-    cells:
-        ref: "#4295"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$$f(1,2)"'
 ```
 
 ## Domain

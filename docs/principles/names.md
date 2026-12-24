@@ -879,9 +879,6 @@ expectedFailures:
             - 'after the load: no error at "$P.y[1]"'
             - 'after the load: no error at "$M[1][2][3]"'
             - 'after the load: no error at "$mm[1][2][1]"'
-            - 'after the load: no error at "$c[2][1]'
-            - 'after the load: no error at "$mt[1][1]'
-            - 'after the load: no error at "$tt[1][2][1]'
             - 'after the load: no error at "$M.matrix[1][2][3]'
 ```
 
@@ -1714,23 +1711,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "(4, 5) 5" }
-expectedFailures:
-    cells:
-        ref: "#3811"
-        reason: "a math made from an iteration is e0063 (made from the document)"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 3 (setBoolean): p shows'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
-            - 'after step 5 (reload): p shows'
-            - 'after step 5 (reload): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
 ```
 
 ## Names in copies and other documents

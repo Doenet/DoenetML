@@ -57,3 +57,39 @@ fn a_function_macro_in_an_attributes_math_is_inlined() {
     assert!(codes(&doc).is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(v(&doc, "P", "x"), 4.0);
 }
+
+/// A reference given to a function that names what is no value a function
+/// takes (an object, content, a group of several, a list of those, a
+/// conditional that can show one) is a blank, with `doenet-w0203` at it,
+/// not refused (LISTS-1.7, #4581).
+#[test]
+fn an_argument_that_is_no_value_is_a_blank_with_a_warning() {
+    let setup = r#"<setup><function name="f" variables="x y">x+y</function><function name="g">x^2</function><circle name="c"/></setup>
+    <list name="cl"><circle/><circle/></list>
+    <list name="lb"><label>a</label><label>b</label></list>
+    <list name="gg"><group><math>1</math><math>2</math></group><group><math>3</math><math>4</math></group></list>
+    <group name="g2"><math>1</math><math>2</math></group>
+    <conditionalContent name="cc"><case condition="true"><group><math>1</math><math>2</math></group></case></conditionalContent>
+    <collect name="co" componentType="math" from="$g2"/>"#;
+    for (body, shows, warned) in [
+        ("$$f($cl)", "＿", 1),
+        ("$$f($cl, 3)", "＿ + 3", 1),
+        ("$$g(($cl))", "＿²", 1),
+        ("$$g($c)", "＿²", 1),
+        (r#"<evaluate function="$g" input="$c"/>"#, "＿²", 1),
+        ("$$f($lb)", "＿", 1),
+        ("$$f($gg)", "＿", 1),
+        ("$$f($g2)", "＿", 1),
+        ("$$f($cc)", "＿", 1),
+        ("$$f($co)", "3", 0),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{body}</p>"#)).unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shows,
+            "{body}"
+        );
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, vec!["doenet-w0203"; warned], "{body}");
+    }
+}

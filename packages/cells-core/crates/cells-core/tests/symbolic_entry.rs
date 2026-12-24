@@ -54,8 +54,9 @@ fn a_number_in_a_list_takes_no_symbol() {
     )
     .unwrap();
     type_into(&mut doc, "m", "x, y");
-    // The number refuses the entry that is no number; the math takes its.
-    assert_eq!((text(&doc, "a"), text(&doc, "b")), ("x".into(), "2".into()));
+    // The number takes no symbol, and a list written whole takes all of an
+    // entry or none of it (ACTIONS-1.4), so the math keeps its value too.
+    assert_eq!((text(&doc, "a"), text(&doc, "b")), ("1".into(), "2".into()));
 }
 
 /// A list of points read whole shows a coordinate that is no number as its

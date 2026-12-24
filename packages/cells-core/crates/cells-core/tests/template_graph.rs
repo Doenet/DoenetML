@@ -199,7 +199,9 @@ const RESOLVE_FAILURES: &[Findings] = &[
         r#"<group name="g"><point>(1,2)</point><point>(3,4)</point></group>
         <collect name="c" from="$g" componentType="point"/><numberInput name="k" value="1"/>
         <number name="y">$c[$k] + 1</number>"#,
-        &["cannot parse math 'c': a reference inside math must name one cell"],
+        &[
+            "unsupported: `$c` names several values (a point's coordinates, or the items of a list, or of a choice or a select showing one) where one is read: a value in math, or an item of a list",
+        ],
     ),
     // Symbolic math reads the point as a tuple (ADR 0089): no finding.
     (

@@ -1477,15 +1477,6 @@ steps:
           shows: "«a» «b» «c» (1, 2), (3, 4) | 9, 10, x | apple, banana «d» ⟦e0076⟧"
           diagnostics:
               - { level: error, marks: <list>$sh <text>c</text></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4185, #3855"
-        reason: "a sort of a shuffle reads the wrong values, and a text beside a shuffle's items is no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$sh <text>c</text></list>"'
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no error at "<list>$sh <text>c</text></list>"'
 ```
 
 ```yaml case

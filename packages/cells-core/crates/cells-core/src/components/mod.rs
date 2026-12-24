@@ -1943,6 +1943,18 @@ impl ComponentType {
             )
     }
 
+    /// Whether a bare reference to a component of the type is its value,
+    /// not the component again (REFERENCES-1.3): an input, an
+    /// `<answer>`, an `<award>` or a `<choice>`. Such a reference takes
+    /// no `hide` of the component's (INHERITANCE-2.4).
+    pub fn bare_reference_is_value(self) -> bool {
+        self.is_input()
+            || matches!(
+                self,
+                ComponentType::Answer | ComponentType::Award | ComponentType::Choice
+            )
+    }
+
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
     pub fn inner(self) -> &'static [InnerInput] {
         self.def().inner
@@ -2723,7 +2735,17 @@ mod tests {
         // is one list writes that list (#4106).
         // `copied_list_pieces`: a copy of a list of its own pieces has a list
         // of its own, of those pieces (#4106).
-        const PLAN_CTX_METHODS: usize = 182;
+        // `referent_num_inputs`: how many inputs a function an
+        // `<evaluate>` names takes, where its DoenetML fixes it, for the
+        // count's diagnostic (`doenet-w0249`, #4759).
+        // `attr_written_tuple`: whether an `<evaluate>`'s `input` is one
+        // tuple, one input, with references in it (#4759).
+        // `reading_one_value`: an operator on one value reads a list in it
+        // outside brackets as a blank with a warning (LISTS-1.7).
+        // `argument_not_a_value`, `names_nothing`: a reference given to a
+        // function that names what is no value it takes is a blank with a
+        // warning (#4581).
+        const PLAN_CTX_METHODS: usize = 187;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

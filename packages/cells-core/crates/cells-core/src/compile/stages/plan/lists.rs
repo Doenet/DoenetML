@@ -584,6 +584,13 @@ impl<'a> Planning<'a> {
         // entries as it makes, known only when built, among entries the
         // list fixes (#4176). Refused, not read as one entry.
         let mut pieces = pieces;
+        for piece in pieces.iter_mut() {
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                && let Some(q) = self.blank_valueless(t, e, piece, p)
+            {
+                *piece = ListPiece::Reference(q);
+            }
+        }
         if converts && !capped && pieces.len() > 1 {
             // A reference to a collect of texts or booleans, which are
             // read as entries only as a capped list's last (#3847): its
@@ -1004,7 +1011,19 @@ impl<'a> Planning<'a> {
                         // An entry past a list's end is one missing entry
                         // (ADR 0046).
                         Splice::Nothing => 1,
-                        Splice::Entries(m) => m,
+                        // A component's entries, named whole: hidden while
+                        // it is (#4278).
+                        Splice::Entries(m) => {
+                            let plan = &self.ar.refs[q.index()];
+                            if !capped && m > 0 && plan.prop.is_none() && plan.entries.is_empty() {
+                                for j in k..(k + m).min(n) {
+                                    if let Ok(j) = u32::try_from(j) {
+                                        rows.push((j, EntryOf::HiddenWith(*q)));
+                                    }
+                                }
+                            }
+                            m
+                        }
                         Splice::Value => {
                             let plan = &self.ar.refs[q.index()];
                             if let (ListPiece::Element(_), 0, [Step::Elem(x)], None, true) = (
@@ -1142,6 +1161,14 @@ impl<'a> Planning<'a> {
                     }
                     out.push(GivenPoint::Ref(self.nothing_ref(p)));
                 }
+                // An object or notation with no value (a `<line>`, an
+                // `<atom>`, an `<m>`): a type mix, a blank point with a
+                // warning at it, as `<point>` makes it (#3263).
+                ListPiece::Reference(p) | ListPiece::Element(p)
+                    if let Some(q) = self.blank_valueless(t, e, &piece, p) =>
+                {
+                    out.push(GivenPoint::Ref(q));
+                }
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
                     // An entry past a list's end: a missing point (ADR 0046).
                     Splice::Nothing => out.push(GivenPoint::Ref(p)),
@@ -1170,6 +1197,47 @@ impl<'a> Planning<'a> {
         }
         out.truncate(cut_at(out.len(), max));
         Ok(out)
+    }
+
+    /// Piece `piece`, reference `p`, of list `e` of template `t`, where
+    /// the list holds points, vectors or intervals and it names an object
+    /// or notation with no value (a `<line>`, an `<atom>`, an `<m>`): a
+    /// type mix, warned at it, and a reference naming nothing, a blank,
+    /// as the list's tag makes it (#3263). None for anything else.
+    fn blank_valueless(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        piece: &ListPiece,
+        p: RefId,
+    ) -> Option<RefId> {
+        let own = self.rd.own_row(t, e).component_type;
+        let what = crate::components::values::list::blanks_valueless(own)?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let ty = self
+            .rd
+            .ref_target_type(&self.ar, t, p)
+            .ok()
+            .flatten()
+            .filter(|ty| crate::components::values::boolean::valueless(ty.tag()))?;
+        let node = match (piece, plan.steps.last()) {
+            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                let rt = self.rd.template_up(t, plan.hops);
+                self.rd.referent_row(rt, x).node
+            }
+            _ => plan.node,
+        };
+        let message = format!(
+            "a <{}> is no {what}: it has no value a <{what}> can read. To read one of its properties, name it and write $name.prop",
+            ty.tag()
+        );
+        if node != NodeId::NONE {
+            self.ar.warn(node, "doenet-w0203", &message);
+        }
+        Some(self.nothing_ref(p))
     }
 
     /// Whether reference `p` of template `t` names a `<collect>` whole, by

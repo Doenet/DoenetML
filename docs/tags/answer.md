@@ -5147,12 +5147,6 @@ doenetML: |
 expect: {}
 steps:
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "2 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a collect inside a when is refused, as one in an answer is"
-        fails:
-            - 'after step 1 (submit): p shows "1 1", expected "2 1"'
 ```
 
 ```yaml case
@@ -6032,7 +6026,7 @@ steps:
     - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
 expectedFailures:
     cells:
-        ref: "#3737, #3949"
+        ref: "#3737, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "justSubmitted turns false when the list grows; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 3 (typeMath): p shows"

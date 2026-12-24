@@ -1965,3 +1965,56 @@ fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
         }
     }
 }
+
+/// A select whose options are each one bare reference (`<option>$m</option>`)
+/// is read in math as the copy of what its pick names (#3668): `$s + 1`, and
+/// an answer of `$s`. A reference to a math in error is the missing value
+/// there: its own error is the one reported (DIAGNOSTICS-2.5).
+#[test]
+fn a_pick_of_bare_references_is_read_in_math() {
+    let doc = load(
+        r#"<math name="m">x</math><math name="n">y</math>
+        <select name="s"><option>$m</option><option>$n</option></select>
+        <math name="q">$s + 1</math><p name="p">$s</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.rendered_text(doc.resolve_path("p").unwrap());
+    let q = doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert_eq!(q, format!("{p} + 1"));
+    let doc = load(
+        r#"<math name="m">1, 2</math>
+        <select name="s"><option>$m</option><option>$m</option></select>
+        <answer name="b"><label>x</label>$s</answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0098"]);
+}
+
+/// A `<collect isResponse>` in a when makes what it collects responses, a
+/// response each (#3668): beside a text marked so, a collect of one math is
+/// two responses; a collect of two maths, two.
+#[test]
+fn a_collect_marked_is_response_records_a_response_per_component() {
+    for (src, after) in [
+        (
+            r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput><textInput name="ti" prefill="t"><label>t</label></textInput><group name="g"><math>$mi</math></group>
+            <answer name="a"><award><when><collect from="$g" componentType="math" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+            <p name="p">$a.numSubmittedResponses $a.creditAchieved</p>"#,
+            "2 1",
+        ),
+        (
+            r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput><mathInput name="mj" prefill="y"><label>n</label></mathInput><group name="g"><math>$mi</math><math>$mj</math></group>
+            <answer name="a"><award><when><collect from="$g" componentType="math" isResponse/> = x, y</when></award></answer>
+            <p name="p">$a.numSubmittedResponses $a.creditAchieved</p>"#,
+            "2 1",
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
+    }
+}

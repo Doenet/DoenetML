@@ -57,6 +57,17 @@ impl Outlining<'_> {
     /// a cycle, which is its reader's failure.
     pub(super) fn expand_container_copy(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let key = (t, e);
+        // A group made again as the choice it extends (a select, ADR 0140)
+        // copies nothing: its choice holds what it shows.
+        let el = &self.outlined(t).elems[e.index()];
+        if matches!(el.body, Body::Choice(_))
+            && el.source != NodeId::NONE
+            && el.node != NodeId::NONE
+            && self.dast.kind(el.node) == NodeKind::Element
+            && self.dast.str(el.node) == "group"
+        {
+            return Ok(());
+        }
         if self.expanded.contains(&key) || self.tables[t.index()].is_box(e) {
             // A copy boxed before its clones were made has none to read.
             self.outlined_mut(t).elems[e.index()].clones_pending = false;
@@ -1045,7 +1056,11 @@ impl Outlining<'_> {
             self.ar.whole_grid = matches!(part_of(ty), Part::Block | Part::Row | Part::Column);
         }
         // A select extended is shown again whole (ADR 0140).
-        self.ar.whole_select = self.dast.str(node) == "select";
+        // So is one a `<group>` extends by its bare name (`$s`, #3893).
+        self.ar.whole_select = self.dast.str(node) == "select"
+            || (self.dast.str(node) == "group"
+                && self.dast.macro_parts(m).len() == 1
+                && !self.dast.macro_has_index(m));
         self.ar.case_copy = true;
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;
@@ -1161,6 +1176,54 @@ impl Outlining<'_> {
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
             return Ok(Some(p));
         }
+        // A `<group>` extending a select, of one pick or several: that
+        // select made again where the extend stands, following its
+        // source's picks (ADR 0140), as `<select extend>` is (#3893).
+        if component_type.plays(Role::Group)
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.ar.refs[p.index()].entries.is_empty()
+            // Named by a path of names alone, its one pick read at the end
+            // at most: not through a pick or an interface (`$o[2].p[1]`).
+            && {
+                let steps = &self.ar.refs[p.index()].steps;
+                let n = steps.len();
+                steps.iter().enumerate().all(|(i, s)| match s {
+                    Step::Elem(_) => true,
+                    Step::Item(crate::components::Collection::Picks, _) => i + 1 == n,
+                    _ => false,
+                })
+            }
+            && let Some((st, se)) = {
+                // The whole select, or the one pick a select of one is read
+                // as (not a pick of several, `$s[2]`, copied as that pick).
+                let mut whole = self.ar.refs[p.index()].clone();
+                if matches!(
+                    whole.steps.last(),
+                    Some(Step::Item(crate::components::Collection::Picks, _))
+                ) {
+                    whole.steps.pop();
+                }
+                let q = self.ar.push_ref(whole);
+                self.rd().static_target(&self.ar, t, q)
+            }
+            && let Body::Choice(cid) = self.outlined(st).elems[se.index()].body
+            && !self.settled.choices[cid.index()].reactive
+            && (self.settled.choices[cid.index()].num_to_select == Some(1)
+                || !matches!(
+                    self.ar.refs[p.index()].steps.last(),
+                    Some(Step::Item(crate::components::Collection::Picks, _))
+                ))
+        {
+            let ty = self.outlined(st).elems[se.index()].component_type;
+            {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = ty;
+                el.planned_as = ty;
+            }
+            let mut done = HashSet::default();
+            self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            return Ok(Some(p));
+        }
         // The item of a repeat whose `for` names nothing: no iteration is
         // made, so it extends nothing, unchecked (DIAGNOSTICS-2.4).
         if let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
@@ -1214,7 +1277,7 @@ impl Outlining<'_> {
             && !over_points(self)
             && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
         {
-            let referent = self.rd().dast.macro_display(m);
+            let referent = self.rd().dast.macro_written(m);
             // A `<group>` holding nothing: the element is missing, a blank,
             // with an info (VALUES-1.2, `doenet-i0055`).
             if let Some((rt_t, re)) = at
