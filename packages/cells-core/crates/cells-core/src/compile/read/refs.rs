@@ -1236,7 +1236,8 @@ impl<'a> SourceReader<'a> {
         let whole = match (rp.sel, &plan.entries[..]) {
             (PropSel::At(PropAt::Item(_) | PropAt::List) | PropSel::TableList, []) => true,
             (PropSel::At(PropAt::List), [e]) => e.width == 2,
-            (sel @ PropSel::Parts { list: false, .. }, []) => pair(sel).is_some(),
+            // Its midpoint or its center too, which has no third here.
+            (sel @ PropSel::Parts { list: false, .. }, []) => sel.parts().len() == 2,
             _ => false,
         };
         let third = match plan.entries.split_last() {
@@ -1257,7 +1258,7 @@ impl<'a> SourceReader<'a> {
         let Some(e) = target else {
             return;
         };
-        if !self.written_spatial(self.template_up(t, plan.hops), e) {
+        if !self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) {
             return;
         }
         if whole {
@@ -1291,47 +1292,68 @@ impl<'a> SourceReader<'a> {
 
     /// Whether element `e` of template `t` writes a point of three
     /// coordinates in an attribute that keeps them (ADR 0137).
-    fn written_spatial(&self, t: TemplateId, e: ElemId) -> bool {
+    /// one of its own or a reference to one, or is another's extension that
+    /// writes no points of its own.
+    fn written_spatial(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
         let d = self.dast;
         let el = self.elem(t, e);
         // An element no source writes (a copy's clone) writes no point.
         if el.node == NodeId::NONE {
             return false;
         }
-        el.component_type.def().attributes.iter().any(|decl| {
+        let mut keeping = el.component_type.def().attributes.iter().filter(|decl| {
             matches!(
                 decl.kind,
                 crate::components::AttrKind::Points { spatial: true, .. }
-            ) && d.attr_peek(el.node, decl.name).is_some_and(|a| {
-                let Ok(mt) = self.math_text(d.attr_children(a)) else {
-                    return false;
-                };
-                let toks = &mt.toks;
-                let (mut i, mut depth, mut start) = (0, 0i32, 0);
-                while i < toks.len() {
-                    match toks[i] {
-                        Token::LParen => {
-                            if depth == 0 {
-                                start = i;
-                            }
-                            depth += 1;
+            )
+        });
+        let Some(a) = keeping.find_map(|decl| d.attr_peek(el.node, decl.name)) else {
+            return depth < 32
+                && el.extend.is_some_and(|q| {
+                    self.static_target(ar, t, q)
+                        .is_some_and(|(t, e)| self.written_spatial(ar, t, e, depth + 1))
+                });
+        };
+        let tuple = (|| {
+            let Ok(mt) = self.math_text(d.attr_children(a)) else {
+                return false;
+            };
+            let toks = &mt.toks;
+            let (mut i, mut depth, mut start) = (0, 0i32, 0);
+            while i < toks.len() {
+                match toks[i] {
+                    Token::LParen => {
+                        if depth == 0 {
+                            start = i;
                         }
-                        Token::RParen => {
-                            depth -= 1;
-                            if depth == 0
-                                && expr::tuple_entries(&toks[start..=i])
-                                    .is_some_and(|entries| entries.len() == 3)
-                            {
-                                return true;
-                            }
-                        }
-                        _ => {}
+                        depth += 1;
                     }
-                    i += 1;
+                    Token::RParen => {
+                        depth -= 1;
+                        if depth == 0
+                            && expr::tuple_entries(&toks[start..=i])
+                                .is_some_and(|entries| entries.len() == 3)
+                        {
+                            return true;
+                        }
+                    }
+                    _ => {}
                 }
-                false
+                i += 1;
+            }
+            false
+        })();
+        // A segment's midpoint beside its one endpoint gives it too.
+        let midpoint = d
+            .attr_peek(el.node, "midpoint")
+            .map_or(&[][..], |a| d.attr_children(a));
+        tuple
+            || d.attr_children(a).iter().chain(midpoint).any(|&n| {
+                d.kind(n) == NodeKind::Macro
+                    && self
+                        .plan_ref_naming(ar, t, el.name_scope, n)
+                        .is_ok_and(|q| self.names_three(ar, t, q, 0))
             })
-        })
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
