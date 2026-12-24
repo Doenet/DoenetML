@@ -968,6 +968,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("yMax", r.num(c, "ymax").into()),
                     ]);
                     graph_display(r, c, &mut out);
+                    graph_controls(r, c, &mut out);
                     // Its accessible name, as DoenetViewer's graph has, and
                     // whether it is hidden from screen readers instead
                     // (`decorative`, false unless written), which the
@@ -1207,6 +1208,334 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     }
     out.insert("grid".into(), grid);
     axis_labels(r, c, out);
+}
+
+/// Attribute `name` of `c` as written, through what it extends, as the
+/// current core reads a keyword: lowercased; true (or bare) is `on`, false
+/// `none`, one of `valid` itself, anything else or nothing `default`.
+fn written_mode(
+    doc: &Document,
+    c: CompIdx,
+    name: &str,
+    on: &'static str,
+    default: &'static str,
+    valid: &[&'static str],
+) -> &'static str {
+    let Some(text) = doc.attr_through(c, name) else {
+        return default;
+    };
+    match text.trim().to_ascii_lowercase().as_str() {
+        "" | "true" => on,
+        "false" => "none",
+        t => valid.iter().copied().find(|&v| v == t).unwrap_or(default),
+    }
+}
+
+/// The kinds of a graph's controls, by the tag of what they move, in the
+/// current core's order (`GRAPH_CONTROL_DESCENDANT_CONFIGS`): the kind,
+/// what a written `addControls` true means, its default, and the modes it
+/// takes.
+type ControlKind = (
+    &'static str,
+    &'static [&'static str],
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+);
+const CONTROL_KINDS: &[ControlKind] = &[
+    (
+        "point",
+        &["point", "endpoint", "equilibriumPoint"],
+        "both",
+        "both",
+        &["both", "xonly", "yonly", "none"],
+    ),
+    (
+        "circle",
+        &["circle"],
+        "centerandradius",
+        "centerandradius",
+        &["center", "radius", "centerandradius", "none"],
+    ),
+    (
+        "triangle",
+        &["triangle"],
+        "center",
+        "center",
+        &["center", "none"],
+    ),
+    (
+        "rectangle",
+        &["rectangle"],
+        "centerwidthandheight",
+        "centerwidthandheight",
+        &["center", "widthandheight", "centerwidthandheight", "none"],
+    ),
+    (
+        "regularPolygon",
+        &["regularPolygon"],
+        "centerandradius",
+        "centerandradius",
+        &["center", "radius", "centerandradius", "none"],
+    ),
+    (
+        "polygon",
+        &["polygon"],
+        "center",
+        "center",
+        &["center", "none"],
+    ),
+    (
+        "lineSegment",
+        &["lineSegment"],
+        "endpoints",
+        "endpoints",
+        &["endpoints", "none"],
+    ),
+    (
+        "vector",
+        &["vector"],
+        "displacement",
+        "displacement",
+        &[
+            "displacement",
+            "headandtail",
+            "headonly",
+            "tailonly",
+            "none",
+        ],
+    ),
+];
+
+/// A graph's panel of controls for what a reader may move in it, as the
+/// current core's (`Graph.js`, `utils/graphControls.js`, CORE-REQUESTS
+/// row 198): `addControls` (`all`, `slidersonly`, `inputsonly`, `none`),
+/// `controlsPosition`, and, with controls, a payload for each point,
+/// circle, polygon, segment and vector under it that a reader may move,
+/// in document order, numbered within its kind.
+fn graph_controls(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let mode = written_mode(
+        r.doc,
+        c,
+        "addControls",
+        "all",
+        "none",
+        &["all", "slidersonly", "inputsonly", "none"],
+    );
+    let position = written_mode(
+        r.doc,
+        c,
+        "controlsPosition",
+        "left",
+        "left",
+        &["left", "bottom", "right", "top"],
+    );
+    out.insert("addControls".into(), mode.into());
+    out.insert("controlsPosition".into(), position.into());
+    let mut payloads = Vec::new();
+    if mode != "none" {
+        let mut found = Vec::new();
+        controllable_under(r.doc, c, &mut found);
+        let mut counts = [0usize; CONTROL_KINDS.len()];
+        for (k, kind) in found {
+            counts[kind] += 1;
+            if let Some(payload) = control_payload(r, k, kind, counts[kind]) {
+                payloads.push(payload);
+            }
+        }
+    }
+    out.insert("graphicalDescendantsForControls".into(), payloads.into());
+}
+
+/// The components under `c` a graph's controls may move, each with its
+/// kind ([`CONTROL_KINDS`]), in document order: not what is under one of
+/// them (a regular polygon's vertices, which the current core does not
+/// make as components).
+fn controllable_under(doc: &Document, c: CompIdx, out: &mut Vec<(CompIdx, usize)>) {
+    for child in doc.children(c) {
+        if let Child::Component(k) = child {
+            let tag = doc.component_type(k).tag();
+            match CONTROL_KINDS
+                .iter()
+                .position(|(_, tags, ..)| tags.contains(&tag))
+            {
+                Some(kind) => out.push((k, kind)),
+                None => controllable_under(doc, k, out),
+            }
+        }
+    }
+}
+
+/// The control payload of `k`, the `number`th of control kind `kind`
+/// ([`CONTROL_KINDS`]), as the current core's `buildPayload`: none where a
+/// reader may not move it (fixed, its location fixed, not draggable, its
+/// `addControls` none) or its coordinates are not numbers.
+fn control_payload(r: &mut Reader<'_>, k: CompIdx, kind: usize, number: usize) -> Option<Value> {
+    let (control, _, on, default, valid) = CONTROL_KINDS[kind];
+    let doc = r.doc;
+    let flag = |r: &mut Reader<'_>, name: &str| match prop_cell(doc, k, name) {
+        Some(_) => r.bool(k, name),
+        None => true,
+    };
+    let held = holds(r, k, "fixed") || holds(r, k, "fixLocation");
+    let mut mode = written_mode(doc, k, "addControls", on, default, valid);
+    if held || mode == "none" {
+        return None;
+    }
+    let draggable = flag(r, "draggable");
+    let finite = |v: &[f64]| v.iter().all(|x| x.is_finite());
+    let center_of = |vertices: &[[f64; 2]]| -> Option<Value> {
+        let n = vertices.len() as f64;
+        let x = vertices.iter().map(|v| v[0]).sum::<f64>() / n;
+        let y = vertices.iter().map(|v| v[1]).sum::<f64>() / n;
+        finite(&[x, y]).then(|| json!({ "x": x, "y": y }))
+    };
+    // A shape whose center and size move apart: the modes its draggable
+    // flags leave (`resolveCompositeControlsMode`).
+    let composite = |mode: &'static str,
+                     vertices_draggable: bool,
+                     center: &'static str,
+                     size: &'static str|
+     -> Option<&'static str> {
+        if mode == center {
+            return draggable.then_some(center);
+        }
+        if mode == size {
+            return vertices_draggable.then_some(size);
+        }
+        match (draggable, vertices_draggable) {
+            (true, false) => Some(center),
+            (false, true) => Some(size),
+            (false, false) => None,
+            (true, true) => Some(mode),
+        }
+    };
+    let vertices = |r: &mut Reader<'_>| -> Vec<[f64; 2]> {
+        vertex_cells(doc, k)
+            .into_iter()
+            .map(|(x, y)| [r.cell(x), r.cell(y)])
+            .collect()
+    };
+    let mut payload = Map::new();
+    payload.insert("controlType".into(), control.into());
+    payload.insert("componentIdx".into(), r.id_of(k)?.into());
+    payload.insert(format!("{control}Number"), number.into());
+    match control {
+        "point" => {
+            let (x, y) = (r.num(k, "x"), r.num(k, "y"));
+            if !finite(&[x, y]) || !draggable {
+                return None;
+            }
+            payload.insert("x".into(), x.into());
+            payload.insert("y".into(), y.into());
+        }
+        "circle" => {
+            let (x, y, radius) = (r.num(k, "cx"), r.num(k, "cy"), r.num(k, "radius"));
+            if !finite(&[x, y, radius]) || radius < 0.0 || !draggable {
+                return None;
+            }
+            payload.insert("center".into(), json!({ "x": x, "y": y }));
+            payload.insert("radius".into(), radius.into());
+        }
+        "triangle" | "polygon" => {
+            let vs = vertices(r);
+            if vs.len() < 3 || !vs.iter().all(|v| finite(v)) || !draggable {
+                return None;
+            }
+            payload.insert("center".into(), center_of(&vs)?);
+        }
+        "rectangle" => {
+            let vs = vertices(r);
+            // Its width and height from its first and third vertices, as
+            // the current core's.
+            let (width, height) = match vs.get(2) {
+                Some(v) => ((vs[0][0] - v[0]).abs(), (vs[0][1] - v[1]).abs()),
+                None => (f64::NAN, f64::NAN),
+            };
+            if vs.len() < 4
+                || !vs.iter().all(|v| finite(v))
+                || !finite(&[width, height])
+                || width < 0.0
+                || height < 0.0
+            {
+                return None;
+            }
+            let vertices_draggable = flag(r, "verticesDraggable");
+            mode = composite(mode, vertices_draggable, "center", "widthandheight")?;
+            payload.insert("center".into(), center_of(&vs)?);
+            payload.insert("width".into(), width.into());
+            payload.insert("height".into(), height.into());
+        }
+        "regularPolygon" => {
+            let vs = vertices(r);
+            if vs.len() < 3 || !vs.iter().all(|v| finite(v)) {
+                return None;
+            }
+            let vertices_draggable = flag(r, "verticesDraggable");
+            mode = composite(mode, vertices_draggable, "center", "radius")?;
+            let center = center_of(&vs)?;
+            let (cx, cy) = (center["x"].as_f64()?, center["y"].as_f64()?);
+            let radius = ((vs[0][0] - cx).powi(2) + (vs[0][1] - cy).powi(2)).sqrt();
+            if !radius.is_finite() {
+                return None;
+            }
+            payload.insert("center".into(), center);
+            payload.insert("radius".into(), radius.into());
+        }
+        "lineSegment" => {
+            let [p1, p2] = line_points(r, k);
+            if !finite(&[p1[0], p1[1], p2[0], p2[1]]) || !flag(r, "endpointsDraggable") {
+                return None;
+            }
+            payload.insert("endpoint1".into(), json!({ "x": p1[0], "y": p1[1] }));
+            payload.insert("endpoint2".into(), json!({ "x": p2[0], "y": p2[1] }));
+        }
+        _ => {
+            let (tx, ty) = (r.num(k, "tailX"), r.num(k, "tailY"));
+            let (hx, hy) = (r.num(k, "headX"), r.num(k, "headY"));
+            if !finite(&[tx, ty, hx, hy]) {
+                return None;
+            }
+            let (head, tail) = (flag(r, "headDraggable"), flag(r, "tailDraggable"));
+            mode = match mode {
+                "displacement" | "headonly" if !head => return None,
+                "tailonly" if !tail => return None,
+                "headandtail" => match (head, tail) {
+                    (true, false) => "headonly",
+                    (false, true) => "tailonly",
+                    (false, false) => return None,
+                    (true, true) => mode,
+                },
+                m => m,
+            };
+            payload.insert("head".into(), json!({ "x": hx, "y": hy }));
+            payload.insert("tail".into(), json!({ "x": tx, "y": ty }));
+            payload.insert("displacement".into(), json!({ "x": hx - tx, "y": hy - ty }));
+        }
+    }
+    payload.insert("addControls".into(), mode.into());
+    // Its place among the graph's controls, a whole number not below 0,
+    // and how its label and numbers show (`buildControlMetadata`).
+    let order = doc
+        .attr_through(k, "controlOrder")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .filter(|v| v.is_finite())
+        .map_or(0.0, |v| v.round().max(0.0));
+    payload.insert("controlOrder".into(), order.into());
+    let text = label(r, k);
+    payload.insert("labelHasLatex".into(), label_has_latex(&text).into());
+    payload.insert("label".into(), text.into());
+    let d = r.display(k);
+    let number_or_null = |v: f64| if v.is_finite() { json!(v) } else { Value::Null };
+    payload.insert("displayDigits".into(), number_or_null(d.digits));
+    payload.insert("displayDecimals".into(), number_or_null(d.decimals));
+    payload.insert("displaySmallAsZero".into(), number_or_null(d.small_as_zero));
+    payload.insert("padZeros".into(), d.pad_zeros.into());
+    payload.insert(
+        "avoidScientificNotation".into(),
+        d.avoid_scientific_notation.into(),
+    );
+    Some(Value::Object(payload))
 }
 
 /// A graph's axis labels (#3294, #3344): the last `<xLabel>` and
