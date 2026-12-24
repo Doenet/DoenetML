@@ -47,6 +47,12 @@ component! {
         splitSymbols: Bool(true),
         functionSymbols: Text,
         parseScientificNotation: Bool(false),
+        // Done to its value after the operator, as the current core's
+        // (#2866).
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
     }
     children: Value,
     planner: Plan(plan),
@@ -75,7 +81,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => held(ctx, &mut wiring, children)?,
     };
     let expr = match held {
-        Some(held) => Wire::computed(OpSpec::Sym(SymKind::SetToList), vec![held]),
+        Some(held) => {
+            let list = Wire::computed(OpSpec::Sym(SymKind::SetToList), vec![held]);
+            over_math::done_after(
+                ctx,
+                &mut wiring,
+                list,
+                attrs.simplify.as_deref(),
+                attrs.expand,
+                (attrs.createVectors, attrs.createIntervals),
+            )
+        }
         None => Wire::absent(),
     };
     let value = over_math::value(&mut wiring, at.expr, Wire::absent());
