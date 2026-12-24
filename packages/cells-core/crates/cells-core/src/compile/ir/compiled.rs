@@ -140,6 +140,17 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// Whether element `e` of template `t` is the item of a repeat over
+    /// content (ADR 0144): built in each iteration, hidden, no component
+    /// of the current core's, so it takes no number (#4346). The template
+    /// graph and the build ask the same.
+    pub(crate) fn is_iteration_item(&self, t: TemplateId, e: ElemId) -> bool {
+        matches!(
+            self.templates[t.index()].row(e).body,
+            crate::compile::ir::Body::Choice(cid) if self.choices[cid.index()].by_iteration
+        )
+    }
+
     /// Whether element `e` of template `t` is a copy of a type with a list
     /// whose referent is an item a collect gathers (a repeat's item over a
     /// `<collect>` of circles) by a position known as it is built (not a

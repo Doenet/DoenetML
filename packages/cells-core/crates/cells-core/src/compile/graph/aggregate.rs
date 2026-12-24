@@ -442,6 +442,10 @@ impl AggregateTree for Stamp<'_> {
         Stamp::picks_at_load(self, c)
     }
 
+    fn is_iteration_item(&self, c: Comp) -> bool {
+        matches!(c, Comp::Elem(t, e) if self.c.plans.is_iteration_item(t, e))
+    }
+
     fn port(&self, c: Comp, prop: usize) -> GraphNode {
         self.slot(c, prop)
     }

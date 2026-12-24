@@ -1496,4 +1496,16 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.credit" = 1, "v.value" = 1, "f.value" = 1 }
     }
+
+    // `conditionSatisfied`, the current core's name of a `<when>`'s value.
+    case "a when's conditionSatisfied is its value" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when name="w" matchPartial>$m = (x,y)</when></award></answer>
+                  <p><boolean name="c">$w.conditionSatisfied</boolean></p>"#;
+        request { "m.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        expect { "c.value" = 0 }
+        request { "m.expr" = "(x,y)" }
+        act("a", "submitAnswer")
+        expect { "c.value" = 1 }
+    }
 }

@@ -3461,18 +3461,6 @@ expectedFailures:
             - 'after step 3 (reload): shows'
             - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 3 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
-    cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
-        fails:
-            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -4630,13 +4618,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$cc.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4594, #4584, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $cc[1].x is cells-not-indexable"
-        fails:
-            - "after step 1 (load): shows"
-            - 'after step 2 (load): no error at "$cc[1].x"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$cc[1].x"'
 ```
 
 ```yaml case
@@ -5638,23 +5619,6 @@ steps:
           shows: "[true] (1, 2) [⟦⟧]"
           diagnostics:
               - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "an index after a conditional is cells-not-indexable, and one after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
-        fails:
-            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
-            - "after the load: unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 1 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
-            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 2 (reload): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
-            - "after step 2 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 7 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
-            - "after step 7 (load): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 8 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
-            - "after step 8 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 9 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
-            - "after step 9 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
 ```
 
 ```yaml case

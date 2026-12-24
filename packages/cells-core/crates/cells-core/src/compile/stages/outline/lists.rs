@@ -731,6 +731,13 @@ impl Outlining<'_> {
             return Err(error);
         }
         for &p in refs {
+            // A collect named whole: its items are of the type it gathers
+            // (a collect of texts makes a list of texts), not the list of
+            // maths its values are read as elsewhere (#3847).
+            if let Some(x) = self.collect_named_whole(t, p) {
+                items.push(entry(x).unwrap_or(x));
+                continue;
+            }
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {
                 // A list of points held as one math (`$f.extrema`): a
                 // point for each entry (CORE-REQUESTS row 192).
@@ -787,6 +794,31 @@ impl Outlining<'_> {
             }
         }
         settle(written.as_deref(), &items)
+    }
+
+    /// The type a `<collect>` that reference `p` of template `t` names
+    /// whole (by a path of names alone) gathers, when it is a text or a
+    /// boolean: what each of its items is.
+    fn collect_named_whole(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd().template_up(t, plan.hops);
+        let Body::Collect { component_type } = self.outlined(rt).elems[x.index()].body else {
+            return None;
+        };
+        matches!(
+            PropType::Is(component_type).value_kind(),
+            Some(ValueKind::Text | ValueKind::Boolean)
+        )
+        .then_some(component_type)
     }
 
     /// A repeat written in list `e` of template `t` whose iterations each
