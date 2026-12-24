@@ -127,23 +127,44 @@ pub(crate) fn widths_written(
     width: Option<&str>,
     n: usize,
 ) -> Vec<Option<Option<f64>>> {
-    if let Some(widths) = widths {
+    // One that can't be read is read as not written, whole
+    // (`sideBySide.widths`, DIAGNOSTICS-2.8).
+    if let Some(widths) = widths.filter(|w| sizes_readable(w)) {
         let sizes = size_list(widths);
         return (0..n)
             .map(|i| sizes.get(i).map(|s| size_number(*s)))
             .collect();
     }
-    if let Some(width) = width {
+    if let Some(width) = width.filter(|w| sizes_readable(w)) {
         let size = size_number(parse_size(width));
         return vec![Some(size); n];
     }
     vec![None; n]
 }
 
+/// Whether every size `text` writes can be read: one that can't is an
+/// error at its attribute, read as not written (DIAGNOSTICS-2.8).
+pub(crate) fn sizes_readable(text: &str) -> bool {
+    size_list(text).iter().all(Option::is_some)
+}
+
+/// Whether `margins` text is read: `auto` and one that can't be read are
+/// as if not written, the second an error (`sideBySide.widths`).
+pub(crate) fn margins_readable(text: &str) -> bool {
+    text.trim().eq_ignore_ascii_case("auto") || sizes_readable(text)
+}
+
+/// Whether every alignment `text` writes is one.
+pub(crate) fn valigns_readable(text: &str) -> bool {
+    text.split_whitespace()
+        .all(|w| VALIGNS.contains(&w.to_lowercase().as_str()))
+}
+
 /// The two margins `margins` writes: one for both sides, or the first
 /// two; none when it is not written.
 pub(crate) fn margins_written(margins: Option<&str>) -> Option<Vec<Option<f64>>> {
-    let sizes = size_list(margins?);
+    let margins = margins.filter(|m| sizes_readable(m))?;
+    let sizes = size_list(margins);
     Some(match sizes.as_slice() {
         [] => vec![None, None],
         [one] => vec![size_number(*one); 2],
@@ -152,7 +173,8 @@ pub(crate) fn margins_written(margins: Option<&str>) -> Option<Vec<Option<f64>>>
 }
 
 /// The alignments an element writes for `n` panels from its `valigns` and
-/// `valign`, as [`widths_written`]; a value that is no alignment is `top`.
+/// `valign`, as [`widths_written`]; one that is no alignment is read as
+/// not written, whole.
 pub(crate) fn valigns_written(
     valigns: Option<&str>,
     valign: Option<&str>,
@@ -166,11 +188,11 @@ pub(crate) fn valigns_written(
             "top".into()
         }
     };
-    if let Some(valigns) = valigns {
+    if let Some(valigns) = valigns.filter(|v| valigns_readable(v)) {
         let words: Vec<&str> = valigns.split_whitespace().collect();
         return (0..n).map(|i| words.get(i).map(|w| valid(w))).collect();
     }
-    if let Some(valign) = valign {
+    if let Some(valign) = valign.filter(|v| valigns_readable(v)) {
         return vec![Some(valid(valign)); n];
     }
     vec![None; n]
