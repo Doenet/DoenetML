@@ -9610,23 +9610,12 @@ expect: { shows: "7|7|＿|＿|( 1, 2 )|7|7|7|1 ( 1, 7 )|( 1, 7 )|1|1|( 1, 1, 2 )
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a list in a point's brackets is an arity error"
+        reason: "a point of four coordinates is refused, and no info marks an empty list spliced among a point's coordinates"
         fails:
-            - "after the load: shows"
-            - 'no info at "$l0"'
-            - 'no info at "$e"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P0\">($l0, 7)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<vector name=\"V0\">($l0, 7)</vector>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q0\">($l0)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"R0\">($l0, $e)</point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"S0\">(1, $l0, $e, 2)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"R1\">($l1, $e)</point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"S1\">(1, $l1, $e, 2)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P2\">($l2, 7)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<vector name=\"V2\">($l2, 7)</vector>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q2\">($l2)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"R2\">($l2, $e)</point>"'
-            - 'unexpected error cells-unsupported at "<point name=\"S2\">(1, $l2, $e, 2)</point>"'
+            - 'after the load: shows'
+            - 'after the load: no info at "$l0"'
+            - 'after the load: no info at "$e"'
+            - 'after the load: unexpected error cells-unsupported at "<point name=\"S2\">(1, $l2, $e, 2)</point>"'
 ```
 
 ```yaml case
