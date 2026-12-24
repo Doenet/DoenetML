@@ -1279,11 +1279,6 @@ expectedFailures:
             - 'after the load: no error at "format=\"$t\""'
             - 'after the load: no error at "splitSymbols=\"$b\""'
             - 'after the load: no error at "functionSymbols=\"$f\""'
-    cells:
-        ref: "#3482"
-        reason: "the math isn't made: its error box stands in its place"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1309,11 +1304,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "parseScientificNotation=\"$b\""'
-    cells:
-        ref: "#3482"
-        reason: "the math isn't made: its error box stands in its place"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
