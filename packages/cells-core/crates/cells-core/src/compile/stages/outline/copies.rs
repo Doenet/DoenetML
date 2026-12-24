@@ -161,6 +161,16 @@ impl Outlining<'_> {
                 // The reference reads the conditional now, as `follows`.
                 self.ar.ref_mut(p).steps.pop();
                 let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+                // A copy written in a conditional's case is made, in the
+                // current core, when that case is shown, from the case the
+                // one it names shows then; this core makes it at load, so
+                // it would hold the wrong case: refused (#3840).
+                if unlinked && self.in_conditional_case(t) {
+                    return Err(Error::Unsupported(
+                        "a copy of a name every case of a <conditionalContent> writes, written in a case of another: made when that case is shown"
+                            .into(),
+                    ));
+                }
                 let ne = self.copy_cases(t, e, p, cid, &xs, unlinked)?;
                 let el = &mut self.outlined_mut(t).elems[e.index()];
                 el.children.insert(0, Child::Elem(ne));
@@ -401,6 +411,21 @@ impl Outlining<'_> {
         el.children.insert(0, Child::Elem(ne));
         el.extend = None;
         Ok(())
+    }
+
+    /// Whether template `t` is in a case of a conditional (a reactive
+    /// choice), at any depth.
+    fn in_conditional_case(&self, t: TemplateId) -> bool {
+        let mut at = t;
+        while let Some((pt, pe)) = self.outlined(at).parent {
+            if let Body::Choice(cid) = self.outlined(pt).elems[pe.index()].body
+                && self.settled.choices[cid.index()].reactive
+            {
+                return true;
+            }
+            at = pt;
+        }
+        false
     }
 
     /// A conditional under element `e` of template `t` following
@@ -936,6 +961,28 @@ impl Outlining<'_> {
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
             return Ok(None);
+        }
+        // A tag made from a name a `<conditionalContent>` with no `<else>`
+        // declares is missing while no case is shown: an info at it, decided
+        // at load (VALUES-1.2, CHOICES-1.5, `doenet-i0055`).
+        if let Some(choice) = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
+            _ => None,
+        }) && self.settled.choices[choice.index()].reactive
+            && !self.settled.choices[choice.index()]
+                .conditions
+                .iter()
+                .any(|c| c.is_none())
+        {
+            let written = self.dast.macro_written(m);
+            let tag = self.dast.str(node).to_string();
+            self.ar.warn(
+                node,
+                "doenet-i0055",
+                &format!(
+                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
+                ),
+            );
         }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what

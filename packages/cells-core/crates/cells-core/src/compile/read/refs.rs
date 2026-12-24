@@ -1240,12 +1240,42 @@ impl<'a> SourceReader<'a> {
         let Some(&Step::Elem(e)) = plan.steps.last() else {
             return None;
         };
-        let el = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
-        let bare = el.component_type.reads_literals_as_math()
-            && self.written_text_only(el)
-            && self.dast.attr_peek(el.node, "type").is_none()
-            && !self.dast.children(el.node).is_empty();
-        bare.then_some(ValueKind::Math)
+        let rt = self.template_up(t, plan.hops);
+        let el = &self.outlined(rt).elems[e.index()];
+        if !el.component_type.reads_literals_as_math()
+            || el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || el.source != NodeId::NONE
+            || self.dast.attr_peek(el.node, "type").is_some()
+            || self.dast.children(el.node).is_empty()
+        {
+            return None;
+        }
+        // Its pieces bare literals, or maths, numbers and lists of them
+        // written as components (#4502): a math, each, as it sorts them.
+        let d = self.dast;
+        let kids = &self.outlined(rt).elems;
+        let maths = d.children(el.node).iter().all(|&c| match d.kind(c) {
+            NodeKind::Text => true,
+            NodeKind::Element => el.children.iter().any(|ch| match ch {
+                Child::Elem(x) => {
+                    let row = &kids[x.index()];
+                    row.node == c
+                        && row.extend.is_none()
+                        && (matches!(
+                            crate::components::PropType::Is(row.component_type).value_kind(),
+                            Some(ValueKind::Math | ValueKind::Number)
+                        ) || matches!(
+                            row.component_type.list_entry(),
+                            Some(EntryKind::Math | EntryKind::Number)
+                        ))
+                }
+                _ => false,
+            }),
+            _ => false,
+        });
+        maths.then_some(ValueKind::Math)
     }
 
     /// Whether element row `el` is written in the source with nothing but
@@ -1255,11 +1285,104 @@ impl<'a> SourceReader<'a> {
         let d = self.dast;
         el.extend.is_none()
             && !el.cloned
+            && el.children.iter().all(|c| matches!(c, Child::Text(_)))
+            // A sort keeps no children in its outline: its written ones.
+            && (el.node == NodeId::NONE
+                || d.children(el.node)
+                    .iter()
+                    .all(|&c| matches!(d.kind(c), NodeKind::Text)))
+    }
+
+    /// The reference written `k`-th in typed list row `el`, written in
+    /// place with nothing but references, each naming one component that
+    /// is no list or group: its plan, the `k`-th entry's source (#4378).
+    fn referenced_entry(
+        &self,
+        ar: &mut Arenas,
+        rt: TemplateId,
+        el: &Elem,
+        k: i64,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        if !crate::components::values::list::holds_sources(el.component_type)
+            || el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || el.source != NodeId::NONE
+        {
+            return None;
+        }
+        let mut macros = Vec::new();
+        for &c in d.children(el.node) {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                NodeKind::Macro => macros.push(c),
+                _ => return None,
+            }
+        }
+        let scope = el.name_scope;
+        let mut plans = Vec::with_capacity(macros.len());
+        for n in macros {
+            let p = self.plan_ref_naming(ar, rt, scope, n).ok()?;
+            let plan = &ar.refs[p.index()];
+            if plan.prop.is_some()
+                || !plan.entries.is_empty()
+                || plan.then.is_some()
+                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            {
+                return None;
+            }
+            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                return None;
+            };
+            let ty = self.outlined(self.template_up(rt, plan.hops)).elems[x.index()].component_type;
+            if crate::components::values::list::holds_sources(ty)
+                || ty.reads_literals_as_math()
+                || ty.live_len().is_some()
+                || ty.plays(Role::Group)
+                || ty.lists_items()
+                // One value, one entry: no list (a `<sequence>`'s).
+                || !matches!(
+                    crate::components::PropType::Is(ty).value_kind(),
+                    Some(ValueKind::Math | ValueKind::Number | ValueKind::Text | ValueKind::Boolean)
+                )
+            {
+                return None;
+            }
+            plans.push(p);
+        }
+        let k = usize::try_from(k).ok()?.checked_sub(1)?;
+        plans.get(k).copied()
+    }
+
+    /// The component type a whole-element plan `p` of template `t` names.
+    fn ref_type_of_plan(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        Some(self.outlined(self.template_up(t, plan.hops)).elems[x.index()].component_type)
+    }
+
+    /// Whether a `<sort>` or `<shuffle>` row `el` holds, written in it,
+    /// only text and components none of which, nor any inside them,
+    /// writes `hide`: each entry it shows, from one of them, is shown
+    /// (#4502).
+    fn sorts_unhidden(&self, el: &Elem) -> bool {
+        let d = self.dast;
+        fn unhidden(d: &crate::dast::Dast, n: NodeId) -> bool {
+            d.children(n).iter().all(|&c| match d.kind(c) {
+                NodeKind::Text => true,
+                NodeKind::Element => d.attr_peek(c, "hide").is_none() && unhidden(d, c),
+                _ => false,
+            })
+        }
+        el.component_type.reads_literals_as_math()
+            && el.extend.is_none()
+            && !el.cloned
             && el.node != NodeId::NONE
             && el.source == NodeId::NONE
-            && d.children(el.node)
-                .iter()
-                .all(|&c| matches!(d.kind(c), NodeKind::Text))
+            && unhidden(d, el.node)
     }
 
     /// A path too deep that ends on `hide` or `hidden` after an entry of a
@@ -1313,8 +1436,29 @@ impl<'a> SourceReader<'a> {
         // `<mathList>1 2</mathList>`, `<sort>2 1</sort>`): an entry from
         // a component or a reference keeps that one's hide, which this
         // doesn't read.
-        if !self.written_text_only(&self.outlined(rt).elems[e.index()]) {
-            return None;
+        let row = &self.outlined(rt).elems[e.index()];
+        let list_ty = row.component_type;
+        // Entries an operator computes (a `<cumulativeSum>`'s): no source's
+        // hide, as a list's own text's.
+        let computed = !list_ty.reads_literals_as_math()
+            && !crate::components::values::list::holds_sources(list_ty)
+            && row.extend.is_none()
+            && !row.cloned;
+        if !self.written_text_only(row) && !self.sorts_unhidden(row) && !computed {
+            // A typed list of references each to one component: entry
+            // `k` is the `k`-th one's, its own hide and hidden.
+            // Planned where the list is: this reference's own template.
+            if plan.hops != 0 {
+                return None;
+            }
+            let k = plan.entries[0].index.constant_value()?;
+            let target = self.referenced_entry(ar, rt, row, k)?;
+            let ty = self.ref_type_of_plan(ar, t, target)?;
+            let prop = RefProp::named(ty, name)?;
+            let plan = &mut ar.refs[target.index()];
+            plan.prop = Some(prop);
+            plan.node = m;
+            return Some(target);
         }
         let list = self.elem(rt, e).component_type;
         let hidden = RefProp::named(list, "hidden")?;
@@ -2235,7 +2379,14 @@ impl<'a> SourceReader<'a> {
                                 self.outlined(cur_t).elems[e.index()].component_type;
                             // `$vl[k].displacement`: an entry of a list of
                             // vectors is its displacement, so the name reads,
-                            // and writes, the entry itself (#4378).
+                            // and writes, the entry itself (#4378); its
+                            // `value` is the same.
+                            let in_points =
+                                matches!(steps.last(), Some(Step::Item(Collection::ListPoints, _)));
+                            let name = match component_type.entry_itself() {
+                                Some(itself) if in_points && name == "value" => itself,
+                                _ => name,
+                            };
                             if component_type.entry_itself() == Some(name)
                                 && matches!(
                                     steps.last(),
@@ -2286,7 +2437,13 @@ impl<'a> SourceReader<'a> {
                             {
                                 self.short_description_is_empty(cur_t, e, &display.to_string())?;
                             }
-                            let sel = ar.prop_sel(self.dast, component_type, names[i]);
+                            // A name read as another (a vector list entry's
+                            // `value`, its `displacement`).
+                            let sel = if name != d.strings.get(names[i]).trim() {
+                                component_type.resolve_prop(component_type.canonical_prop(name))
+                            } else {
+                                ar.prop_sel(self.dast, component_type, names[i])
+                            };
                             let prop_of = |sel| RefProp::of(component_type, sel);
                             // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
                             // `$c.nextControls[2].x`: a point of a named
@@ -2941,8 +3098,11 @@ impl<'a> SourceReader<'a> {
                 // a component, at a literal place among the list's
                 // children, is that component's (LISTS-1.5); and `$l[k]`
                 // alone, of one that writes its `hide`, a reference to it,
-                // hidden while it is (#2982).
+                // hidden while it is (#2982). Not a sort's or a shuffle's,
+                // whose `k`-th entry is the child the run puts there: a
+                // property after it is the entry's (#4502).
                 if prop.is_none()
+                    && !ek.def().flags.takes_no_whole_write
                     && let Some(kids) = self.authored_entries(cur_t, e)
                     && let Some(k) = self
                         .plan_index(ar, t, scope, expr, display)?
@@ -2951,9 +3111,7 @@ impl<'a> SourceReader<'a> {
                         // Not a sort's or a shuffle's, whose entries are
                         // its children in another order.
                         let node = self.outlined(cur_t).elems[kids[k - 1].index()].node;
-                        !ek.def().flags.takes_no_whole_write
-                            && node != NodeId::NONE
-                            && self.dast.attr_peek(node, "hide").is_some()
+                        node != NodeId::NONE && self.dast.attr_peek(node, "hide").is_some()
                     })
                 {
                     steps.push(Step::Elem(kids[k - 1]));
