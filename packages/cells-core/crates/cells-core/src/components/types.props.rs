@@ -905,6 +905,7 @@ impl ComponentType {
                 ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
+            Iterates => &[("original", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),

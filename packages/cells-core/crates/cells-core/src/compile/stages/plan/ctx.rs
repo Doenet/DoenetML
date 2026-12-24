@@ -3111,7 +3111,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// alone (no prop, no entry), as the records tell, or by a path
     /// through a repeat's iteration to an element of it (`$r[2].eq`), as
     /// outlining made it: None for any other reference.
-    fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
+    pub(crate) fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;

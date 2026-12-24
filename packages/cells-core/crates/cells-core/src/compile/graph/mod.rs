@@ -422,6 +422,9 @@ pub(crate) struct TemplateGraph {
     /// it is shown, with the nodes of what the collect makes: one that reads
     /// them is a loop (#3848).
     pub(crate) gates: Vec<(GraphNode, Vec<GraphNode>)>,
+    /// Each collect whose count only its repeats' decide, by its count's
+    /// node: the collect, and the template of each thing it gathers.
+    pub(crate) gathered: Vec<(GraphNode, (TemplateId, ElemId), Vec<TemplateId>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
