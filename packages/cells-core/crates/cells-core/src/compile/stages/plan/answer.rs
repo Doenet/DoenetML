@@ -488,6 +488,8 @@ impl<'a> Planning<'a> {
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
             compare.unordered |= self.content_unordered(t, scope, &text_nodes);
+            let sets = self.content_is_set(&text_nodes);
+            self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();
             let one_input = made_input || inputs.len() == 1;
             let props = self.answer_props(
@@ -2985,6 +2987,8 @@ impl<'a> Planning<'a> {
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));
                 let mut compare = compare;
                 compare.unordered |= self.content_unordered(t, form.e, &form.nodes);
+                let sets = self.content_is_set(&form.nodes);
+                self.warn_exact_unneeded(&compare, sets);
                 wiring.hidden(Source::op(
                     OpSpec::Sym(compare.content_equals()),
                     vec![
