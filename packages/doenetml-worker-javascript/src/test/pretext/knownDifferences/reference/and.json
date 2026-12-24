@@ -1,0 +1,6 @@
+{
+    "reference/and.mdx#ca25a5d3d6": {
+        "first": "<image>",
+        "cause": "PreFigure: the JS core draws a constraint's target again (oracle reference/and.mdx:44: JS extra shapes, a known JS difference)"
+    }
+}

@@ -53,11 +53,15 @@ spec! {
         expect { "e.expr" = "c" }
     }
 
-    case "an entry by cells, the missing value past the end" {
+    // A literal row past those written names nothing in any state: an
+    // error at the reference, its box in the math's place (DIAGNOSTICS-2.7,
+    // #3075).
+    case "an entry by cells, and an error past the end" {
         doenet r#"<matrix name="A"><row>a b</row><row>c d</row></matrix>
                   <number name="i">1</number><number name="j">2</number>
                   <math name="e">$A[$i][$j] + 1</math><math name="f">$A[3][1]</math>"#;
-        expect { "e.expr" = "b + 1", "f.expr" = "＿" }
+        diagnostics["cells-no-entry"]
+        expect { "e.expr" = "b + 1" }
     }
 
     // ADR 0041, decisions 3 and 9.

@@ -122,6 +122,35 @@ fn a_whole_write_of_another_count_warns() {
     assert_eq!(v(&doc, "a", "value"), 1.0);
 }
 
+/// An `<updateValue>` whose target is an error at load (a property
+/// after a repeat names nothing) was said at load: a click adds no
+/// `doenet-w0223` (ADR 0013, #3854).
+#[test]
+fn a_click_of_an_update_value_whose_target_is_an_error_adds_nothing() {
+    let mut doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat>
+           <number name="n">1</number>
+           <updateValue name="uv" target="$r.value" newValue="7"/>
+           <updateValue name="un" target="$n.invalid" newValue="5"/>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == cells_core::DiagnosticKind::Error)
+    );
+    for name in ["uv", "un"] {
+        let u = doc.resolve_path(name).unwrap();
+        let out = doc.trigger(u);
+        assert!(
+            !out.warnings.iter().any(|w| w.code == "doenet-w0223"),
+            "{name}: {:?}",
+            out.warnings
+        );
+    }
+    assert_eq!(v(&doc, "n", "value"), 1.0);
+}
+
 /// A `<mathInput list>` is a list of maths a `<list>` takes the items of
 /// (LISTS-1.7), and bound to a list writes it as a whole, or bound to one
 /// math sees a list of one (INTERACTION-1.7, ACTIONS-1.4). Typing a list

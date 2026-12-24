@@ -80,7 +80,38 @@ impl<'a> Planning<'a> {
     pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
         if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
             self.report_past_end(t, p);
+        } else if self.past_fixed_points(t, p) {
+            let node = self.ar.refs[p.index()].node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(node, &Error::BadIndex(written));
         }
+    }
+
+    /// Whether reference `p` of template `t` is a literal index past the
+    /// points a list of points' DoenetML fixes (`$pl[3]` of a list of two),
+    /// read whole or through a property of the point (`$pl[3].coords[1]`):
+    /// it names nothing in any state (DIAGNOSTICS-2.7, #3075).
+    fn past_fixed_points(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let [Step::Elem(x), Step::Item(_, index)] = &plan.steps[..] else {
+            return false;
+        };
+        if plan.node == NodeId::NONE || self.rd.dast.kind(plan.node) != NodeKind::Macro {
+            return false;
+        }
+        let (x, rt) = (*x, self.rd.template_up(t, plan.hops));
+        if self.tables[rt.index()].is_box(x)
+            || !is_value_list(self.rd.referent_row(rt, x).component_type, true)
+        {
+            return false;
+        }
+        let Some(k) = index.constant_value() else {
+            return false;
+        };
+        k >= 1
+            && self
+                .list_len(rt, x, &mut Vec::new(), true)
+                .is_some_and(|n| k as usize > n)
     }
 
     /// The error at reference `p`, which [`Splice::Nothing`] found past a
@@ -105,6 +136,19 @@ impl<'a> Planning<'a> {
             let written = self.rd.dast.macro_written(node);
             self.ar.error_at(node, &Error::BadIndex(written));
         }
+    }
+
+    /// The count of coordinates element `x` of template `rt`, of type
+    /// `ty`, has, fixed at the load (#2989): its planned `numDimensions`
+    /// when that is a constant, else what its DoenetML writes.
+    fn fixed_dims(&self, rt: TemplateId, x: ElemId, ty: ComponentType) -> Option<usize> {
+        let planned = ty.prop_index("numDimensions").and_then(|k| {
+            match self.tables[rt.index()].plans.get(x.index())?.props.get(k)? {
+                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                _ => None,
+            }
+        });
+        planned.or_else(|| self.rd.written_dims(rt, x))
     }
 
     fn splice_within(
@@ -175,6 +219,17 @@ impl<'a> Planning<'a> {
             } else {
                 Splice::Value
             };
+        }
+        // A point's or a vector's `xs`, read whole (`$P.xs`, #2989): one
+        // entry per coordinate, as many as it has, fixed at the load.
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && rp.sel.is_list_parts()
+            && let Some(n) = self.fixed_dims(rt, x, ty)
+            && (1..=rp.sel.parts().len()).contains(&n)
+        {
+            return Splice::Entries(n);
         }
         // A math's `list`, its entries: as many as it holds, when it holds
         // them in cells of its own (`$g[1].list`, #3163).
@@ -1326,6 +1381,20 @@ impl<'a> Planning<'a> {
     }
 
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        // Entry `k` of a point's `xs` (#2989) is its coordinate `k`, by
+        // position, which a write reaches as the point's own.
+        if let Some(rp) = self.ar.refs[p.index()].prop
+            && rp.sel.is_list_parts()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some(&part) = rp.sel.parts().get(k.wrapping_sub(1))
+        {
+            let mut one = self.ar.refs[p.index()].clone();
+            one.prop = Some(RefProp::of(
+                rp.of,
+                PropSel::At(PropAt::Position(part as usize)),
+            ));
+            return self.ar.push_ref(one);
+        }
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);
         // An entry of a math's `list` is that entry of what it holds.

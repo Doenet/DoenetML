@@ -318,12 +318,13 @@ fn values_1_2_a_lowered_math_shows_the_blank_in_its_expression() {
 }
 
 /// TYPES-1.1, VALUES-1.1: a text read where a number is wanted never reads its
-/// string id as the number: it is the number the text writes, or missing
-/// (`references_2_2_a_number_reads_a_text_as_math_does`).
+/// string id as the number: it is the number the text writes, or NaN, which
+/// is no string id (`references_2_2_a_number_reads_a_text_as_math_does`).
 #[test]
 fn types_1_1_a_text_is_never_read_as_its_string_id() {
     let doc = load(r#"<text name="t">hi</text><number name="n">$t</number>"#).unwrap();
-    assert!(missing(&doc, "n", "value"));
+    let x = v(&doc, "n", "value");
+    assert!(x.is_nan() && !missing(&doc, "n", "value"));
     let doc = load(r#"<text name="t">3</text><number name="n">$t</number>"#).unwrap();
     assert_eq!(v(&doc, "n", "value"), 3.0);
 }
@@ -590,9 +591,13 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert_eq!(v(&doc, "n7", "value"), 7.0);
     assert_eq!(v(&doc, "nhalf", "value"), 0.5);
     assert_close!(v(&doc, "npi", "value"), std::f64::consts::PI);
-    for name in ["nhello", "nlit", "nblank"] {
-        assert!(missing(&doc, name, "value"), "{name}");
+    // A text math reads as no number is NaN (`1e3` without
+    // `parseScientificNotation`); a blank one is missing (VALUES-2.8, #4335).
+    for name in ["nhello", "nlit"] {
+        let x = v(&doc, name, "value");
+        assert!(x.is_nan() && !missing(&doc, name, "value"), "{name}");
     }
+    assert!(missing(&doc, "nblank", "value"));
     assert_eq!(v(&doc, "i", "value"), 1.0);
     assert_eq!(v(&doc, "e", "value"), 0.5);
     assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
@@ -608,7 +613,8 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert_eq!(v(&doc, "eti", "value"), 0.4);
     let id = doc.intern("x");
     set(&mut doc, "ti", "value", id);
-    assert!(missing(&doc, "nti", "value"));
+    let x = v(&doc, "nti", "value");
+    assert!(x.is_nan() && !missing(&doc, "nti", "value"));
 }
 
 /// VALUES-1.4: `hide` is true or false, so a number or a text
@@ -867,6 +873,46 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
     );
     assert_eq!(text(&doc, "ok"), "2");
     assert_eq!(text(&doc, "later"), "＿");
+}
+
+/// DIAGNOSTICS-2.7 (#3075): a literal index past an end the DoenetML
+/// fixes at any depth, into a tuple's entry, a matrix's rows or a row, a
+/// math list's entry, or past a list of points (read whole or through a
+/// property of the point), is an error at the reference, not a silent
+/// blank; one in range is none.
+#[test]
+fn d75_an_index_past_a_fixed_end_at_any_depth_is_an_error() {
+    let setup = r#"<setup><math name="tt">((1,2),(3,4))</math><matrix name="M"><row>1 2</row><row>3 4</row></matrix><list name="tl" type="math">(1,2) (3,4)</list><list name="pl" type="point">(1,2) (3,4)</list></setup>"#;
+    for (body, past) in [
+        ("$tt[1][3]", true),
+        ("$M[3]", true),
+        ("$M[1][3]", true),
+        ("$tl[2][3]", true),
+        ("$pl[3]", true),
+        ("$pl[3].coords[1]", true),
+        ("$pl[2].xs[3]", true),
+        ("$tt[1][2]", false),
+        ("$M[2][2]", false),
+        ("$tl[2][1]", false),
+        ("$pl[2].xs[2]", false),
+        // Named, not indexed: the blank of a point of two (#2989).
+        ("$pl[2].z", false),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{body}</p>"#)).unwrap();
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-") || d.code.starts_with("doenet-e"))
+            .map(|d| d.message.clone())
+            .collect();
+        assert_eq!(errors.len(), usize::from(past), "{body}: {errors:?}");
+        if past {
+            assert!(
+                errors[0].contains(&format!("'{body}'")),
+                "{body}: {errors:?}"
+            );
+        }
+    }
 }
 
 /// ADR 0076 §5: a group the DoenetML guarantees holds one component stands

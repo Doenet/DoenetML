@@ -375,3 +375,42 @@ fn a_property_of_a_name_an_integer_in_one_case_and_a_number_in_another_is_the_sh
         assert_eq!(shown, "1", "{body}");
     }
 }
+
+/// A literal index past the picks a select's written count makes names
+/// nothing in any state: an error at the reference, bare or on a tag,
+/// with a property after it or not (DIAGNOSTICS-2.7, #3075); one within
+/// is the pick.
+#[test]
+fn an_index_past_a_written_count_of_picks_is_an_error() {
+    // Both options alike, so a pick within shows the same at any seed.
+    let select = r#"<setup><select name="s" numToSelect="2"><option><math name="x">1</math></option><option><math name="x">1</math></option></select></setup>"#;
+    for (body, past) in [
+        ("$s[3]", true),
+        ("$s[3].x", true),
+        (r#"<math extend="$s[3]"/>"#, true),
+        (r#"<math extend="$s[3].x"/>"#, true),
+        ("$s[2]", false),
+        ("$s[2].x", false),
+    ] {
+        let doc = load(&format!(r#"{select}<p name="p">{body}</p>"#)).unwrap();
+        let never: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-no-entry")
+            .map(|d| d.message.clone())
+            .collect();
+        assert_eq!(never.len(), usize::from(past), "{body}: {never:?}");
+        if past {
+            assert!(
+                never[0].starts_with("'$s[3]'") && never[0].contains("makes 2 picks"),
+                "{body}: {never:?}"
+            );
+        } else {
+            assert_eq!(
+                doc.rendered_text(doc.resolve_path("p").unwrap()),
+                "1",
+                "{body}"
+            );
+        }
+    }
+}

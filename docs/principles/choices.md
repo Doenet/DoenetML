@@ -2566,19 +2566,6 @@ steps:
       value: true
       expect:
           showsOf: [{ name: p1, shows: "1, 2" }, { name: p2, shows: "2" }]
-expectedFailures:
-    cells:
-        ref: "#3901, #4584"
-        reason: "a repeat named in a branch is refused (cells-unsupported, \"a <repeat> in a branch interface\"), and an index after the name is refused (cells-banned), so with a repeat in both branches the name and the index are error boxes"
-        fails:
-            - 'after step 3 (load): p1 shows'
-            - 'after step 3 (load): p2 shows'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
-            - "after step 3 (load): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
-            - 'after step 4 (setBoolean): p1 shows'
-            - 'after step 4 (setBoolean): p2 shows'
-            - "after step 4 (setBoolean): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
-            - "after step 4 (setBoolean): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
 ```
 
 ```yaml case
@@ -4946,12 +4933,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case
@@ -5835,39 +5816,6 @@ steps:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "an index after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
-        fails:
-            - 'after the load: no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 1 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 2 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 2 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 3 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 4 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 5 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 5 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 8 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 9 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 9 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 10 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
-            - "after step 10 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 11 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
-            - "after step 11 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 12 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 12 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 13 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 13 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
@@ -6508,12 +6456,12 @@ expectedFailures:
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
             - 'after the load: no warning at "$$h($gr)"'
+            - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($two)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$h($two)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($gtwo)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$h($gtwo)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($para, 1)"'
-            - 'after the load: unexpected error cells-bad-math at "$$f($cc2)"'
 ```
 
 ```yaml case
@@ -6593,15 +6541,6 @@ expect:
     shows: "5, 6 6 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: '<repeat name="e" extend="$cc[1]"/>', quotes: ["$cc[1]", "<repeat>"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#4584, #3045"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box; the repeat made from $cc[1] is its own error, cells-banned, whose message doesn't quote the reference or the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -7001,13 +6940,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
-    cells:
-        ref: "#3075"
-        reason: "nothing is reported, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$s[3]"'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case

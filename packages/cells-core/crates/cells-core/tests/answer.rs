@@ -1860,3 +1860,134 @@ fn a_point_s_xs_is_a_list_an_answer_compares_entry_by_entry() {
         );
     }
 }
+
+/// A `<math>` made by `copy` or `extend` in an award, holding nothing of
+/// its own, is the award's content: its value, compared with the input
+/// (#3668). A copy of a math in error is missing, which earns nothing.
+#[test]
+fn a_copy_of_a_math_in_an_award_is_its_content() {
+    for (src, credits) in [
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math extend="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">1, 4</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [0.0, 0.0],
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-unsupported"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for (typed, credit) in ["x+1", "x"].into_iter().zip(credits) {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(credit),
+                "{src} {typed}"
+            );
+        }
+    }
+}
+
+/// A collection of texts or booleans in an award of a math answer can
+/// never earn credit, and as a collection is no warning: compared with
+/// nothing (#3668). A `<list>` of texts written in a group or a select
+/// there is the warning a list of texts written alone is, at the list. A
+/// `<collect>` with no `componentType` is its own error, nothing more.
+#[test]
+fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
+    let setup = r#"<setup>
+        <group name="g"><text>a</text><text>b</text></group>
+        <group name="gm"><math>1</math><math>2</math></group>
+        <collect name="c" from="$g" componentType="text"/>
+        <group name="gr">$c</group>
+        <repeat name="r" for="a b" valueName="v"><text>$v</text></repeat>
+        <select name="s1"><option><list type="text">a b</list></option></select>
+    </setup>"#;
+    for (award, codes) in [
+        (r#"<collect from="$g" componentType="text"/>"#, &[][..]),
+        ("$c", &[]),
+        ("$r", &[]),
+        ("$gr", &[]),
+        ("$s1", &[]),
+        (r#"<sequence type="letters" length="2"/>"#, &[]),
+        (
+            r#"<group><group><collect from="$g" componentType="text"/></group></group>"#,
+            &[],
+        ),
+        (
+            r#"<group><list type="text">a b</list></group>"#,
+            &["doenet-w0205"],
+        ),
+        (
+            r#"<select><option><list type="text">c d</list></option></select>"#,
+            &["doenet-w0205"],
+        ),
+        (r#"<collect from="$gm"/>"#, &["cells-bad-collect"]),
+        (
+            r#"<group><collect from="$gm"/></group>"#,
+            &["cells-bad-collect"],
+        ),
+    ] {
+        let src = format!(
+            r#"{setup}<answer name="b"><mathInput><label>x</label></mathInput><award>{award}</award></answer>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let got: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(got, codes, "{award}");
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for typed in ["a", "b"] {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(0.0),
+                "{award} {typed}"
+            );
+        }
+    }
+}
+
+/// A select whose options are each one bare reference (`<option>$m</option>`)
+/// is read in math as the copy of what its pick names (#3668): `$s + 1`, and
+/// an answer of `$s`. A reference to a math in error is the missing value
+/// there: its own error is the one reported (DIAGNOSTICS-2.5).
+#[test]
+fn a_pick_of_bare_references_is_read_in_math() {
+    let doc = load(
+        r#"<math name="m">x</math><math name="n">y</math>
+        <select name="s"><option>$m</option><option>$n</option></select>
+        <math name="q">$s + 1</math><p name="p">$s</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.rendered_text(doc.resolve_path("p").unwrap());
+    let q = doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert_eq!(q, format!("{p} + 1"));
+    let doc = load(
+        r#"<math name="m">1, 2</math>
+        <select name="s"><option>$m</option><option>$m</option></select>
+        <answer name="b"><label>x</label>$s</answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0098"]);
+}

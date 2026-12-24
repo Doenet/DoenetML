@@ -109,6 +109,40 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Copy `e`, whose reference `p` reads interface name of conditional
+    /// `cid` whole or by index, case by case: each case's element `xs[k]`
+    /// (#3840, ADR 0143).
+    fn copy_iface_cases(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        cid: ChoiceId,
+        xs: &[ElemId],
+    ) -> Result<()> {
+        // The reference reads the conditional now, as `follows`.
+        self.ar.ref_mut(p).steps.pop();
+        let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+        // A copy written in a conditional's case is made, in the
+        // current core, when that case is shown, from the case the
+        // one it names shows then; this core makes it at load, so
+        // it would hold the wrong case: refused (#3840).
+        if unlinked && self.in_conditional_case(t) {
+            return Err(Error::Unsupported(
+                    "a copy of a name every case of a <conditionalContent> writes, written in a case of another: made when that case is shown"
+                        .into(),
+                ));
+        }
+        let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.insert(0, Child::Elem(ne));
+        el.extend = None;
+        // A `$cc.g` made a group: it holds the conditional, and
+        // copies nothing itself.
+        el.cloned = false;
+        Ok(())
+    }
+
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let p = self
             .with_clones(|cp| cp.plan_extend(t, e))?
@@ -130,6 +164,14 @@ impl Outlining<'_> {
         }
         // A referent that is itself a copy has its clones first; one that
         // is a box has none to clone.
+        // An index into a name, or a conditional, every case declares as a
+        // collection: each case's (ADR 0143, #4584), before the path is
+        // read as the conditional's.
+        if !self.ar.refs[p.index()].entries.is_empty()
+            && let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p)
+        {
+            return self.copy_iface_cases(t, e, p, cid, &xs);
+        }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
         // The referent: an element of this template, or of another the
         // path reaches (a group copied into a case), whose children are
@@ -158,27 +200,7 @@ impl Outlining<'_> {
             // copy="$cc.p"/>`): the copy holds a conditional following
             // that one, each case a copy of what that case names (#3840).
             None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
-                // The reference reads the conditional now, as `follows`.
-                self.ar.ref_mut(p).steps.pop();
-                let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
-                // A copy written in a conditional's case is made, in the
-                // current core, when that case is shown, from the case the
-                // one it names shows then; this core makes it at load, so
-                // it would hold the wrong case: refused (#3840).
-                if unlinked && self.in_conditional_case(t) {
-                    return Err(Error::Unsupported(
-                        "a copy of a name every case of a <conditionalContent> writes, written in a case of another: made when that case is shown"
-                            .into(),
-                    ));
-                }
-                let ne = self.copy_cases(t, e, p, cid, &xs, unlinked)?;
-                let el = &mut self.outlined_mut(t).elems[e.index()];
-                el.children.insert(0, Child::Elem(ne));
-                el.extend = None;
-                // A `$cc.g` made a group: it holds the conditional, and
-                // copies nothing itself.
-                el.cloned = false;
-                return Ok(());
+                return self.copy_iface_cases(t, e, p, cid, &xs);
             }
             None => {
                 let plan = &self.ar.refs[p.index()];
@@ -449,6 +471,11 @@ impl Outlining<'_> {
         let cc_ty = self.outlined(def.at.0).elems[def.at.1.index()].component_type;
         let scope = self.rd().child_scope(t, e);
         let ne = self.push_elem_visible_to(t, NodeId::NONE, cc_ty, StrId::NONE, scope, e)?;
+        // An index into the name is each case's (ADR 0143, decision 3):
+        // the reference itself follows the conditional.
+        let index = std::mem::take(&mut self.ar.ref_mut(p).entries)
+            .pop()
+            .map(|e| e.index);
         let plan = self.ar.refs[p.index()].clone();
         // Each case's element is made as the one written is: a copy's
         // inputs are its own, an extend's its referent's (ADR 0056).
@@ -467,6 +494,53 @@ impl Outlining<'_> {
             ));
             through.steps.push(Step::InOption(b));
             through.steps.push(Step::Elem(x));
+            // An index into the case's collection: its iteration or its
+            // pick there (ADR 0143, decision 3), a group copying it.
+            let x_el = &self.outlined(b).elems[x.index()];
+            if let Some(ix) = index.clone() {
+                let r = match x_el.body {
+                    // The iteration's one component, read through it.
+                    Body::Repeat { template } => {
+                        let y = self.rd().one_elem(template).ok_or_else(|| {
+                            Error::Unsupported(
+                                "an index into a repeat in a case whose iteration holds more than one component".into(),
+                            )
+                        })?;
+                        let ty = self.outlined(template).elems[y.index()].component_type;
+                        through.steps.push(Step::Iter(ix).shifted(1));
+                        through.steps.push(Step::Elem(y));
+                        let rp = self.ar.push_ref(through);
+                        let r = self.add_synthetic(bt, ty, StrId::NONE);
+                        let el = &mut self.outlined_mut(bt).elems[r.index()];
+                        el.extend = Some(rp);
+                        el.copy = copy;
+                        self.expand_container_copy(bt, r)?;
+                        r
+                    }
+                    // The pick, as a select of its options following it.
+                    _ => {
+                        let k = ix
+                            .constant_value()
+                            .and_then(|k| u32::try_from(k).ok())
+                            .filter(|&k| k >= 1)
+                            .ok_or_else(|| {
+                                Error::Unsupported("a dynamic index into a select in a case".into())
+                            })?;
+                        through
+                            .steps
+                            .push(Step::Item(Collection::Picks, ix).shifted(1));
+                        let rp = self.ar.push_ref(through);
+                        let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
+                        self.outlined_mut(bt).elems[r.index()].copy = copy;
+                        self.copy_pick_of_several(bt, r, rp, (b, x), k)?;
+                        r
+                    }
+                };
+                self.work.to_plan.push((bt, r));
+                self.outlined_mut(bt).children = vec![Child::Elem(r)];
+                branches.push(bt);
+                continue;
+            }
             let rp = self.ar.push_ref(through);
             let x_el = &self.outlined(b).elems[x.index()];
             let r = match x_el.body {
@@ -1357,7 +1431,12 @@ impl Outlining<'_> {
         };
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
-            if !plan.entries.is_empty() || plan.names_nothing() {
+            // An index into collections every case declares: read in each
+            // case (ADR 0143, decision 3).
+            let iface_index = plan.entries.len() == 1
+                && matches!(plan.steps.last(), Some(Step::Iface(c, path))
+                    if self.rd().iface_indexable(*c, path));
+            if (!plan.entries.is_empty() && !iface_index) || plan.names_nothing() {
                 return None;
             }
             // An index that names one element statically (`$l[1]` of a
@@ -1375,6 +1454,7 @@ impl Outlining<'_> {
                 });
             if has_index
                 && !through_iteration
+                && !iface_index
                 && !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
             {
                 return None;

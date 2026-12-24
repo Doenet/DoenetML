@@ -546,8 +546,10 @@ mod tests {
                 Typed::Is(Is(C::Integer)),
                 // A number beside a math is a math (§5).
                 Typed::Is(Is(C::Math)),
-                // A point beside a vector is no type.
-                Typed::Unknown,
+                // A point beside a vector is no one type: an index after
+                // a select of one reaching into its pick is an error
+                // (doenet-e0095, CHOICES-1.8), naming nothing.
+                Typed::Missing,
             ]
         );
     }

@@ -402,7 +402,17 @@ impl Planning<'_> {
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
+        let n = self.ar.refs.len();
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // An index into what every case of a conditional declares is each
+        // case's, copied case by case when outlining (ADR 0143): no entry
+        // of one owner.
+        if !self.ar.refs[p.index()].entries.is_empty()
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
+        {
+            self.ar.truncate_refs(n);
+            return Ok(None);
+        }
         if !d.macro_has_index(m) {
             // A bare reference to what holds its values in a list and
             // shows them by settings it writes but has no prop of (a
@@ -544,12 +554,7 @@ impl Planning<'_> {
         // its own default, as the current core's sole child passes on no
         // default (#3630). An extend may write its settings elsewhere.
         if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
-            && matches!(
-                ty,
-                ComponentType::MathInput
-                    | ComponentType::MatrixInput
-                    | ComponentType::FractionInput
-            )
+            && crate::components::has_own_display_defaults(ty)
         {
             let node = self.rd.outlined_elem(rt, re)?.node;
             let written = |n: &str| d.attr(node, n).is_some();

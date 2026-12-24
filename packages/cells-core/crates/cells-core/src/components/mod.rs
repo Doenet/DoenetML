@@ -171,10 +171,7 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
     if def.from != PropFrom::Display {
         return None;
     }
-    let input = matches!(
-        ty,
-        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
-    );
+    let input = has_own_display_defaults(ty);
     Some(match def.name {
         "displayDigits" if ty == ComponentType::Round => 14.0,
         "displayDigits" if input => 10.0,
@@ -184,6 +181,16 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
         "displaySmallAsZero" => 1e-14,
         _ => return None,
     })
+}
+
+/// Whether a type's display settings have defaults of its own, not a
+/// math's (10 digits, no small number as zero): the math inputs. A reader
+/// holding one takes none of them, only those it writes (#3630).
+pub(crate) fn has_own_display_defaults(ty: ComponentType) -> bool {
+    matches!(
+        ty,
+        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
+    )
 }
 
 impl ComponentType {
@@ -2662,9 +2669,9 @@ mod tests {
         // number takes an exact entry (ADR 0141).
         // `condition_attr_nodes`: an attribute written as a condition, a
         // choice's credit `$animal=cat` read as 1 or 0 (#3759).
-        // `referent_display_text`: a `<text>` of a math, or of a number's
-        // math, shows it with the display settings written on it, its
-        // `text` (INHERITANCE-1.8).
+        // `referent_display_text`: a `<text>` of a math, a number or a
+        // number's math shows it as its display settings, written or not,
+        // round it, its `text` (INHERITANCE-1.8, #3582).
         // `attempts_may_be_written`: a container's unwritten
         // `maxNumAttempts` is stored only where a reference may write it
         // (#3678).
