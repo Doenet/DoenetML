@@ -18,9 +18,9 @@ fn p(kind: Kind, x: Option<f64>, y: Option<f64>) -> Given {
 /// each of `xs`.
 fn values(given: &[Given], scales: (f64, f64), xs: &[f64]) -> Vec<f64> {
     let mut engine = Engine::new();
-    let mut all = vec![0.0; 1 + PIECE_OUT * max_pieces(given.len())];
+    let mut all = vec![0.0; HEAD_OUT + PIECE_OUT * max_pieces(given.len())];
     engine.interpolate(given, scales.0, scales.1, "x", &mut all);
-    let out = &all[1..];
+    let out = &all[HEAD_OUT..];
     let var = engine.parse("x").unwrap().to_value();
     let mut f = vec![f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0];
     for piece in out.as_chunks::<PIECE_OUT>().0 {
@@ -104,4 +104,50 @@ fn two_points_at_one_x_are_no_function() {
     let f = values(&given, (1.0, 1.0), &[0.0]);
     assert!(f[0].is_nan());
     let _ = at;
+}
+
+/// Its knots, every one, the last included, and each segment's cubic's
+/// coefficients in `x - x_i` (CORE-REQUESTS row 191), as the current
+/// core's interpolated definition (`xs`, `coeffs`): through (0,0), (1,2)
+/// and (3,1), a knot an x-scale beyond each end, where it goes on as a
+/// line.
+#[test]
+fn its_knots_and_coefficients() {
+    let pt = |x: f64, y: f64| p(Kind::Point, Some(x), Some(y));
+    let given = [pt(0.0, 0.0), pt(1.0, 2.0), pt(3.0, 1.0)];
+    let mut engine = Engine::new();
+    let mut all = vec![0.0; HEAD_OUT + PIECE_OUT * max_pieces(given.len())];
+    engine.interpolate(&given, 1.0, 1.0, "x", &mut all);
+    fn value(e: &Expr) -> f64 {
+        match e {
+            Expr::Num(n) => n.to_f64(),
+            Expr::Neg(a) => -value(a),
+            _ => panic!("a number: {e:?}"),
+        }
+    }
+    let list = |v: f64| match engine.expr(Handle::from_value(v)).clone() {
+        Expr::Seq(SeqKind::List, items) => items,
+        e => panic!("a list: {e:?}"),
+    };
+    let knots: Vec<f64> = list(all[1]).iter().map(value).collect();
+    close(&knots, &[-1.0, 0.0, 1.0, 3.0, 4.0]);
+    assert_eq!(knots.len(), 5);
+    let rows: Vec<Vec<f64>> = list(all[2])
+        .iter()
+        .map(|row| match row {
+            Expr::Seq(SeqKind::Tuple, c) => c.iter().map(value).collect(),
+            e => panic!("a tuple: {e:?}"),
+        })
+        .collect();
+    let want = [
+        [-4.0, 4.0, 0.0, 0.0],
+        [0.0, 4.0, -2.0, 0.0],
+        [2.0, 0.0, -0.25, 0.0],
+        [1.0, -1.0, 0.0, 0.0],
+    ];
+    assert_eq!(rows.len(), want.len());
+    for (got, want) in rows.iter().zip(want) {
+        assert_eq!(got.len(), 4);
+        close(got, &want);
+    }
 }
