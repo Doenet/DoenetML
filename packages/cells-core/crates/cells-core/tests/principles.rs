@@ -318,12 +318,13 @@ fn values_1_2_a_lowered_math_shows_the_blank_in_its_expression() {
 }
 
 /// TYPES-1.1, VALUES-1.1: a text read where a number is wanted never reads its
-/// string id as the number: it is the number the text writes, or missing
-/// (`references_2_2_a_number_reads_a_text_as_math_does`).
+/// string id as the number: it is the number the text writes, or NaN, which
+/// is no string id (`references_2_2_a_number_reads_a_text_as_math_does`).
 #[test]
 fn types_1_1_a_text_is_never_read_as_its_string_id() {
     let doc = load(r#"<text name="t">hi</text><number name="n">$t</number>"#).unwrap();
-    assert!(missing(&doc, "n", "value"));
+    let x = v(&doc, "n", "value");
+    assert!(x.is_nan() && !missing(&doc, "n", "value"));
     let doc = load(r#"<text name="t">3</text><number name="n">$t</number>"#).unwrap();
     assert_eq!(v(&doc, "n", "value"), 3.0);
 }
@@ -590,9 +591,13 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert_eq!(v(&doc, "n7", "value"), 7.0);
     assert_eq!(v(&doc, "nhalf", "value"), 0.5);
     assert_close!(v(&doc, "npi", "value"), std::f64::consts::PI);
-    for name in ["nhello", "nlit", "nblank"] {
-        assert!(missing(&doc, name, "value"), "{name}");
+    // A text math reads as no number is NaN (`1e3` without
+    // `parseScientificNotation`); a blank one is missing (VALUES-2.8, #4335).
+    for name in ["nhello", "nlit"] {
+        let x = v(&doc, name, "value");
+        assert!(x.is_nan() && !missing(&doc, name, "value"), "{name}");
     }
+    assert!(missing(&doc, "nblank", "value"));
     assert_eq!(v(&doc, "i", "value"), 1.0);
     assert_eq!(v(&doc, "e", "value"), 0.5);
     assert_eq!(text(&doc, "l"), "7, 0.5, ＿, 1");
@@ -608,7 +613,8 @@ fn references_2_2_a_number_reads_a_text_as_math_does() {
     assert_eq!(v(&doc, "eti", "value"), 0.4);
     let id = doc.intern("x");
     set(&mut doc, "ti", "value", id);
-    assert!(missing(&doc, "nti", "value"));
+    let x = v(&doc, "nti", "value");
+    assert!(x.is_nan() && !missing(&doc, "nti", "value"));
 }
 
 /// VALUES-1.4: `hide` is true or false, so a number or a text
@@ -907,6 +913,25 @@ fn d75_an_index_past_a_fixed_end_at_any_depth_is_an_error() {
             );
         }
     }
+}
+
+/// DIAGNOSTICS-2.7 (#3075): a reference in an attribute past an end the
+/// DoenetML fixes (`bindValueTo="$l[5]"` of a list of three) is an error
+/// where it is written, as among a list's children; one within is none.
+#[test]
+fn d75_a_binding_past_a_fixed_end_is_an_error_at_it() {
+    let doc = load(
+        r#"<list name="l" type="number">1 2 3</list><mathInput name="mp" bindValueTo="$l[5]"/><mathInput name="mi" bindValueTo="$l[2]"/>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-") || d.code.starts_with("doenet-e"))
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("'$l[5]'"), "{errors:?}");
 }
 
 /// ADR 0076 §5: a group the DoenetML guarantees holds one component stands

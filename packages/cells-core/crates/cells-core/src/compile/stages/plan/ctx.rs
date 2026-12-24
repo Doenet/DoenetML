@@ -247,6 +247,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     boolean: false,
                     number: false,
                     hide: false,
+                    entry_hide: None,
                 }),
             ),
             None => {
@@ -265,6 +266,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 boolean: false,
                                 number: false,
                                 hide: false,
+                                entry_hide: None,
                             }),
                         ),
                         None => return,
@@ -348,6 +350,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     Some(source) => source,
                     None => return Ok(None),
                 },
+                // Math notation (`<m>`, `<me>`) is its text, its LaTeX
+                // read as math and written as text (`f(ξ) = sin(ξ)`), as
+                // a choice's text writes it (#3723).
+                Child::Elem(k)
+                    if self.p.rd.owned_row(t, e, k).component_type.is_notation()
+                        && let Some(p) = self.child_prop(k, "text") =>
+                {
+                    self.joined_ref(wiring, p)
+                }
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
                     // One whose items show separated (a `<lorem>`): their
@@ -1254,6 +1265,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (#2989).
     pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
         let scope = self.scope_for(nodes);
+        if let Some(coords) = self.coords_with_lists(scope, nodes)? {
+            return Ok(coords);
+        }
         match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
             Ok(xy) => Ok(xy.into()),
             Err(e @ Error::BadMath { .. }) => {
@@ -1268,6 +1282,79 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// [`Self::coords`] of a tuple an entry of which is a list whose
+    /// entries the DoenetML fixes (`($l, 7)`, `($l)`): the list's entries
+    /// spliced among the coordinates, as a math in brackets reads them
+    /// (LISTS-2.9, #4315). None when no entry is such a list; the plans
+    /// made to look are dropped then.
+    fn coords_with_lists(
+        &mut self,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Result<Option<Vec<Source>>> {
+        let d = self.p.rd.dast;
+        if !nodes
+            .iter()
+            .any(|&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element))
+        {
+            return Ok(None);
+        }
+        let n_refs = self.p.ar.refs.len();
+        let Ok((toks, src)) = self.p.rd.math_tokens(&mut self.p.ar, self.t, scope, nodes) else {
+            self.p.ar.truncate_refs(n_refs);
+            return Ok(None);
+        };
+        let Some(entries) = expr::tuple_entries(&toks) else {
+            self.p.ar.truncate_refs(n_refs);
+            return Ok(None);
+        };
+        let mut spliced = false;
+        let mut out = vec![Token::LParen];
+        let mut first = true;
+        for entry in entries {
+            let pieces: Vec<Vec<Token>> = match entry[..] {
+                [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
+                    let listed = self.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+                    let refs: Option<Vec<Vec<Token>>> = listed
+                        .into_iter()
+                        .map(|le| match le {
+                            ListEntry::Ref(q) if q != p => Some(vec![Token::Cell(q)]),
+                            _ => None,
+                        })
+                        .collect();
+                    match refs {
+                        Some(refs) => {
+                            spliced = true;
+                            refs
+                        }
+                        // One whose length follows a value: none is spliced,
+                        // rather than some, which would shift the others.
+                        None => {
+                            self.p.ar.truncate_refs(n_refs);
+                            return Ok(None);
+                        }
+                    }
+                }
+                _ => vec![entry.clone()],
+            };
+            for piece in pieces {
+                if !first {
+                    out.push(Token::Comma);
+                }
+                first = false;
+                out.extend(piece);
+            }
+        }
+        out.push(Token::RParen);
+        if !spliced {
+            self.p.ar.truncate_refs(n_refs);
+            return Ok(None);
+        }
+        self.p
+            .rd
+            .coords_from_tokens(&mut self.p.ar, self.t, &out, src)
     }
 
     /// Children or an attribute read as a value, not blank: a reference,
@@ -2091,6 +2178,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.sym_math(nodes, &mt)
     }
 
+    /// `f`, the math it plans read as one value, where a list outside
+    /// brackets is a type mismatch (LISTS-1.7): an operator's on one.
+    pub(crate) fn reading_one_value<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let was = std::mem::replace(&mut self.p.ar.one_value_math, true);
+        let r = f(self);
+        self.p.ar.one_value_math = was;
+        r
+    }
+
     /// Math text `nodes` read with `opts`, as a `<math>`'s own text is
     /// read with them (a math input's prefill, #2996): what the build's
     /// parse can't hold is the engine's to read when the document loads.
@@ -2747,8 +2843,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one a `$ref` names, which is shown wherever its source is
     /// hidden, and for any path but one of elements. An entry of a list
     /// written there (a `<shuffle>`'s inside a `<sort>`, #4178) is hidden
-    /// by that entry's hide too.
-    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
+    /// by that entry's hide too. Beside them, the operand's own `hide`:
+    /// the last element's, or that entry's (`$s[k].hide`, #2982).
+    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<(Vec<RefId>, Option<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
         let entry = match &r.entries[..] {
             [] => None,
@@ -2765,11 +2862,12 @@ impl<'a> PlanCtx<'_, 'a> {
             list.entries = Vec::new();
             list.prop = None;
             let list = self.p.ar.push_ref(list);
-            let mut out = self.path_hides(list)?;
-            if let Some(hides) = self.entry_hides(list, n) {
-                out.extend(hides.get(k - 1).copied());
-            }
-            return Some(out);
+            let (mut out, _) = self.path_hides(list)?;
+            let own = self
+                .entry_hides(list, n)
+                .and_then(|hides| hides.get(k - 1).copied());
+            out.extend(own);
+            return Some((out, own));
         }
         if r.hops != 0
             || (r.node != NodeId::NONE
@@ -2780,17 +2878,17 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let steps = r.steps.clone();
         let mut out = Vec::with_capacity(steps.len());
+        let mut own = None;
         for n in 1..=steps.len() {
             let mut plan = self.p.ar.refs[p.index()].clone();
             plan.steps = steps[..n].to_vec();
             plan.prop = None;
             plan.entries = Vec::new();
             let q = self.p.ar.push_ref(plan);
-            if let Some(h) = self.ref_prop(q, "hide") {
-                out.push(h);
-            }
+            own = self.ref_prop(q, "hide");
+            out.extend(own);
         }
-        Some(out)
+        Some((out, own))
     }
 
     /// References to the hide of each of the `n` entries of the capped
@@ -4013,13 +4111,20 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Some(Child::Elem(k)) => {
                 let ty = self.p.rd.owned_row(t, e, k).component_type;
-                if !holds_math(ty) {
-                    return Ok(None);
-                }
+                // Math notation is its math, its LaTeX read as math, a
+                // blank where that doesn't parse (an `<me>`, #3723).
+                let prop = match (holds_math(ty), ty.is_notation()) {
+                    (true, _) => None,
+                    (false, true) => match RefProp::named(ty, "math") {
+                        Some(prop) => Some(prop),
+                        None => return Ok(None),
+                    },
+                    (false, false) => return Ok(None),
+                };
                 self.p.ar.push_ref(RefPlan::made(
                     0,
                     vec![Step::Elem(k)],
-                    None,
+                    prop,
                     RefDisplay::Spelled("(a child)".into()),
                 ))
             }

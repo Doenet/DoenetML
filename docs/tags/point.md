@@ -439,15 +439,6 @@ doenetML: |
     <p name="n">$P1.xs.numItems $P2.xs.numItems $P3.xs.numItems</p>
 expect:
     shows: "(5, 3) (5, 6, 3) (7, 6) 2 3 2"
-expectedFailures:
-    cells:
-        ref: "#3852"
-        reason: "numItems after a property of several values is refused (cells-path-too-deep)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$P1.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P2.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P3.xs.numItems"'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one

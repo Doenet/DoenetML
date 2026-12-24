@@ -73,3 +73,26 @@ fn a_text_extending_the_selected_value_counts_its_words() {
     doc.act(ci, "updateSelectedIndices", &[2.0]);
     assert_eq!(text(&doc, "p"), "d e|2|3");
 }
+
+/// A choice of one `<m>`, `<me>` or `<men>` holds a math, as one of a
+/// `<math>` does: its text that math's text, which the input's value
+/// reads as math, and its `math` the LaTeX read as math, a blank where it
+/// doesn't parse (#3723).
+#[test]
+fn a_choice_of_math_notation_holds_its_math() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<choiceInput name="ci"><choice><math>x + x</math></choice><choice><m>y+y</m></choice><choice><me>z+z</me></choice><choice><men>u+u</men></choice><choice><m>\frac{</m></choice></choiceInput>
+           <p name="p">$ci|<math extend="$ci" simplify/></p><p name="q">$ci.choiceTexts</p><p name="r">$ci.choiceMaths</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "q"),
+        "x + x, y + y, z + z, u + u, \\frac{"
+    );
+    assert_eq!(common::text(&doc, "r"), "x + x, y + y, z + z, u + u, ＿");
+    let ci = doc.resolve_path("ci").unwrap();
+    for (i, shown) in [(2.0, "y + y|2 y"), (3.0, "z + z|2 z"), (4.0, "u + u|2 u")] {
+        doc.act(ci, "updateSelectedIndices", &[i]);
+        assert_eq!(common::text(&doc, "p"), shown);
+    }
+}
