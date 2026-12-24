@@ -316,7 +316,12 @@ impl<'a> Planning<'a> {
             component_type,
             ..
         } = *self.rd.own_row(t, e);
-        if node == NodeId::NONE || component_type.def().presentation.is_empty() {
+        // A style definition's settings are the style's, which the scope's
+        // table reads, not an override of its own.
+        if node == NodeId::NONE
+            || component_type.def().presentation.is_empty()
+            || component_type.def().flags.style_definition
+        {
             return Ok(());
         }
         let d = self.rd.dast;
