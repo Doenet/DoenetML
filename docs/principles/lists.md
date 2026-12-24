@@ -2482,6 +2482,16 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
+    cells:
+        ref: "#2987"
+        reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
+        fails:
+            - 'after step 1 (typeMath)'
+            - 'after step 2 (typeMath)'
+            - 'after step 3 (typeMath)'
+            - 'after step 4 (typeMath)'
+            - 'after step 5 (typeMath)'
+            - 'after step 6 (typeMath)'
 ```
 
 ```yaml case
