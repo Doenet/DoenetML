@@ -5855,14 +5855,6 @@ steps:
     - { do: submit, name: x, expect: {} }
     - { do: submit, name: hello, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a missing text response shows nothing, not \uff3f"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (editMath): shows"
-            - "after step 4 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -7079,13 +7071,10 @@ expectedFailures:
         fails:
             - 'no warning at "credit=\"1\"'
     cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused"
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "ci"'
 ```
 
 ```yaml case
