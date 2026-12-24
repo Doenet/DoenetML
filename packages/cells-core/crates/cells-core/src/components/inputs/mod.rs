@@ -175,7 +175,7 @@ pub mod boolean_input {
         /// (a `<boolean>`'s; a child wins), and checked at first when
         /// `prefill` is true.
         tags: ["booleanInput"],
-        flags: [copyable, worked],
+        flags: [copyable, worked, prefill_condition],
         reads_as: Boolean,
         roles: [ImplicitBooleanInput],
         response: Boolean(value),
@@ -221,6 +221,27 @@ pub mod boolean_input {
         planner: Plan(plan),
     }
 
+    /// The value bound by reference `p`: an alias of it. A number, a math,
+    /// a text or a point is not true or false: a type mix, with a warning,
+    /// and false, which a check changes nothing of (VALUES-1.4,
+    /// INTERACTION-1.1, #3614).
+    fn bound(
+        ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+        p: crate::compile::api::RefId,
+    ) -> crate::compile::api::Wire {
+        use crate::compile::api::{Source, ValueKind};
+        match ctx.ref_kind(p) {
+            Some(
+                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
+            ) if !ctx.reads_response(p) => {
+                let message = ctx.not_a_boolean(p, kind);
+                ctx.type_mix(Some(p), &message);
+                Source::constant(0.0).into()
+            }
+            _ => Source::reference(p).into(),
+        }
+    }
+
     /// `value` aliases what a lone `$ref` child names, else what
     /// `bindValueTo` names, as the current core reads them; otherwise it
     /// is a given value, the `prefill`'s (unchecked when none).
@@ -232,10 +253,16 @@ pub mod boolean_input {
         // An element child (a `<description>`) binds nothing, as before.
         let element = attrs.children.element.is_some();
         let mut follows = None;
+        // A prefill written as a condition (`not $b`), read as the boolean
+        // it is and followed the same way (#3649).
+        let condition = match (&attrs.children.value, &attrs.bindValueTo, &attrs.prefill) {
+            (ChildValue::Blank, None, None) => ctx.condition_attr_nodes("prefill"),
+            _ => None,
+        };
         let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
-            (ChildValue::Reference(p), _) if !element => Source::reference(*p).into(),
-            (_, Some(p)) if element => Source::reference(*p).into(),
-            (ChildValue::Blank, Some(p)) => Source::reference(*p).into(),
+            (ChildValue::Reference(p), _) if !element => bound(ctx, *p),
+            (_, Some(p)) if element => bound(ctx, *p),
+            (ChildValue::Blank, Some(p)) => bound(ctx, *p),
             // A prefill naming a value is followed until a value is
             // written to the input (ADR 0012, amended; #3649), not bound:
             // the prefill until then, else what was written, held as its
@@ -284,6 +311,9 @@ pub mod boolean_input {
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             focused: Wire::param(param::FOCUSED, 0.0),
         });
+        if let Some(nodes) = condition {
+            follows = Some(Source::own(ctx.condition(&nodes, &mut wiring)?));
+        }
         if let Some(prefill) = follows {
             let entered = wiring.param(param::ENTERED, 0.0);
             let prefill = wiring.hidden(prefill);

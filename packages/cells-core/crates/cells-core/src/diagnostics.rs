@@ -495,6 +495,7 @@ impl Error {
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             IndexIntoBranches { .. } => "doenet-e0095",
+            PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",
             OnlyFromItsTag { .. } => "doenet-e0071",

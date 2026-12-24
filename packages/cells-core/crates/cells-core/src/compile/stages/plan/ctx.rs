@@ -2777,6 +2777,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.list_entries(self.t, self.e, pieces, max)
     }
 
+    /// The math the point or vector reference `p` names is, where that is
+    /// all it is (`Planning::point_math`).
+    pub(crate) fn point_math(&mut self, p: RefId) -> Option<RefId> {
+        self.p.point_math(self.t, p)
+    }
+
     /// The points a point list's children contribute: a pair per piece of
     /// text, the point each reference or element child names, a point
     /// list's points spliced (ADR 0041), at most `max` of them.
@@ -3262,6 +3268,59 @@ impl<'a> PlanCtx<'_, 'a> {
         crate::compile::tuple_dims(pieces.get(k as usize - 1)?)
     }
 
+    /// The text written for `entry` of a list of values: a piece of text; the
+    /// content of a `<number>`, a `<math>` or a `<text>`, text alone; or its
+    /// piece of a referenced list so written (`$l` of `<list>3 1</list>`).
+    /// None where the DoenetML doesn't write it so.
+    pub(crate) fn entry_written(&mut self, entry: &ListEntry) -> Option<String> {
+        let p = match entry {
+            ListEntry::Text(_, text) => return Some(text.trim().to_string()),
+            ListEntry::Math(_) => return None,
+            ListEntry::Ref(p) => *p,
+        };
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let k = match &plan.entries[..] {
+            [] => None,
+            [one] => Some(usize::try_from(one.index.constant_value()?).ok()?),
+            _ => return None,
+        };
+        let whole_list = |rp: &RefProp| matches!(rp.sel, PropSel::At(PropAt::List));
+        if plan.then.is_some()
+            || plan.prop.is_some_and(|rp| !whole_list(&rp))
+            || plan.prop.is_some() != k.is_some()
+        {
+            return None;
+        }
+        plan.prop = None;
+        plan.entries.clear();
+        let q = self.p.ar.push_ref(plan);
+        let node = self.ref_written_row(q)?.node;
+        let (text, _) = self.ref_written_content(q)?;
+        let d = self.p.rd.dast;
+        // What gives it another value than its text, or reads that otherwise.
+        let otherwise = [
+            "extend",
+            "copy",
+            "format",
+            "splitSymbols",
+            "functionSymbols",
+            "parseScientificNotation",
+            "maxNumber",
+        ];
+        if otherwise.iter().any(|a| d.attr_peek(node, a).is_some()) {
+            return None;
+        }
+        match (d.str(node), k) {
+            ("number" | "integer" | "math" | "text", None) => Some(text.trim().to_string()),
+            ("list" | "numberList" | "mathList" | "textList", Some(k)) => {
+                crate::components::values::list::split_pieces(&text)
+                    .into_iter()
+                    .nth(k.checked_sub(1)?)
+            }
+            _ => None,
+        }
+    }
+
     /// The tag written for the element reference `p` names by a path of
     /// names alone (a `<subsection>` of the section type): None for any
     /// other reference, or an element written nowhere.
@@ -3584,27 +3643,19 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((count, items))
     }
 
-    /// The collect of points `p` names whole by a path of names alone, as a
-    /// capped list's points (#3847): a reference to how many it gathers and
-    /// one to each of its first `cap` (`$c[k]`), the missing value past its
-    /// end. None for anything else.
-    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    /// Whether `p` names whole, by a path of names alone, a collect of
+    /// points (#3847), whose value is the list of them.
+    pub(crate) fn names_points_collect(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
-        let &Step::Elem(x) = r.steps.last()? else {
-            return None;
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return false;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
-            return None;
-        };
-        if component_type != crate::components::Role::ListPoint.ty() {
-            return None;
-        }
-        let count = self.items_count(p)?;
-        let items = (1..=cap)
-            .map(|k| self.item_ref(p, k))
-            .collect::<Option<_>>()?;
-        Some((count, items))
+        matches!(
+            self.p.rd.referent_row(rt, x).body,
+            Body::Collect { component_type }
+                if component_type == crate::components::Role::ListPoint.ty()
+        )
     }
 
     /// The `<collect>` of texts or booleans `p` names whole by a path of
@@ -4204,13 +4255,45 @@ impl<'a> PlanCtx<'_, 'a> {
             .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
     }
 
+    /// Whether reference `p` is a boolean, or names a list of them whole.
+    fn names_booleans(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        if rd.ref_value_kind(&self.p.ar, self.t, p) == Some(ValueKind::Boolean) {
+            return true;
+        }
+        let plan = &self.p.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && rd
+                .ref_target_type(&self.p.ar, self.t, p)
+                .ok()
+                .flatten()
+                .is_some_and(|ty| {
+                    matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(x) if x.tag() == "boolean")
+                })
+    }
+
     /// Reference `p`, given to a function as an argument, when it names
     /// what is no value a function takes (an object, content, a group of
     /// several, a list of those, a conditional that can show one): a
     /// warning at it, and the blank in its place (LISTS-1.7, #4581).
     pub(crate) fn argument_not_a_value(&mut self, p: RefId) -> Option<Source> {
-        let what = self.p.rd.argument_not_a_value(&self.p.ar, self.t, p)?;
         let node = self.p.ar.refs[p.index()].node;
+        // A boolean, or a list of them, is no number a function takes
+        // either (VALUES-1.4, #4581).
+        if node != NodeId::NONE && self.names_booleans(p) {
+            let message = match self.list_as_one_value(p) {
+                Some(_) => {
+                    let s = self.ref_shown(p);
+                    format!(
+                        "`{s}` holds values that are true or false, not numbers, so it is a blank here. To count one as 1 or 0, write it inside a `<number convertBoolean>`, such as `<number convertBoolean>{s}[1]</number>`"
+                    )
+                }
+                None => self.boolean_as_number(p),
+            };
+            return Some(self.type_mix(Some(p), &message));
+        }
+        let what = self.p.rd.argument_not_a_value(&self.p.ar, self.t, p)?;
         if node == NodeId::NONE {
             return None;
         }
@@ -4224,6 +4307,14 @@ impl<'a> PlanCtx<'_, 'a> {
         ]);
         self.p.ar.warn_with(node, "doenet-w0203", &message, args);
         Some(Source::constant(crate::program::MISSING))
+    }
+
+    /// Why reference `p`, read where one value is, is none: it names a list
+    /// (LISTS-1.7, #4458). None for anything else.
+    pub(crate) fn list_as_one_value(&self, p: RefId) -> Option<String> {
+        let rd = &self.p.rd;
+        rd.names_a_list_value(&self.p.ar, self.t, p)
+            .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.

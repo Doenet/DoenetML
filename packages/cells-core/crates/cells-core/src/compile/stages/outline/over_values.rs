@@ -272,7 +272,9 @@ impl Outlining<'_> {
     /// than two entries (`<list type="point">(1,2,3) (4,5,6)</list>`,
     /// #2989, ADR 0137 amended): a list over a value of its own, so each
     /// entry keeps its own dimension, which a list of points of two cells
-    /// each could not. Returns the lists made so.
+    /// each could not. So is one of such pieces and references to points or
+    /// vectors, one of either of another dimension or of as many as a value
+    /// gives (`$P (1,2)`). Returns the lists made so.
     fn settle_spatial_point_lists(
         &mut self,
         made: &HashSet<(TemplateId, ElemId)>,
@@ -299,28 +301,176 @@ impl Outlining<'_> {
                     continue;
                 }
                 let kids = d.children(el.node);
-                if kids.is_empty() || !kids.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+                if kids.is_empty()
+                    || !kids
+                        .iter()
+                        .all(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                {
                     continue;
                 }
-                let text: String = kids.iter().map(|&n| d.str(n)).collect();
+                // A reference as a blank name: one alone is a piece of its
+                // own, and one inside brackets an entry of that piece.
+                const REF: &str = "\u{ff3f}";
+                let text: String = kids
+                    .iter()
+                    .map(|&n| match d.kind(n) {
+                        NodeKind::Text => d.str(n),
+                        _ => REF,
+                    })
+                    .collect();
                 // An array or a set (`[5,6]`) is no coordinates, which the
                 // list's own planner reports, and an angle-bracket tuple
                 // (`⟨3,4⟩`) it reads itself: such a list is left to it.
-                let spatial = !text.contains(['[', ']', '{', '}', '⟨', '⟩'])
-                    && crate::components::values::list::split_pieces(&text)
-                        .iter()
-                        .any(|piece| crate::compile::tuple_dims(piece) != Some(2));
-                if spatial {
-                    lists.push((t, x, over));
+                if text.contains(['[', ']', '{', '}', '⟨', '⟩']) {
+                    continue;
+                }
+                let pieces = crate::components::values::list::split_pieces(&text);
+                let written = |piece: &str| crate::compile::tuple_dims(piece) != Some(2);
+                let alone = pieces.iter().filter(|p| p.trim() == REF).count();
+                let refs: Vec<NodeId> = kids
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro)
+                    .collect();
+                // Each reference a piece of its own.
+                if alone != refs.len() {
+                    continue;
+                }
+                let spatial = pieces.iter().any(|p| p.trim() != REF && written(p));
+                if spatial || !refs.is_empty() {
+                    lists.push((t, x, over, el.name_scope, refs, spatial));
                 }
             }
         }
         let mut out = HashSet::default();
-        for (t, x, over) in lists {
-            self.make_over_value(t, x, over);
-            out.insert((t, x));
+        // One made so may be read by another, written before it.
+        loop {
+            let mut left = Vec::new();
+            let before = out.len();
+            for (t, x, over, scope, refs, spatial) in lists {
+                // Each reference a point or a vector.
+                let dims: Option<Vec<bool>> = refs
+                    .iter()
+                    .map(|&m| self.other_dims(t, scope, m, 0))
+                    .collect();
+                if dims.is_some_and(|dims| spatial || dims.contains(&true)) {
+                    self.make_over_value(t, x, over);
+                    out.insert((t, x));
+                } else {
+                    left.push((t, x, over, scope, refs, spatial));
+                }
+            }
+            lists = left;
+            if out.len() == before {
+                return out;
+            }
         }
-        out
+    }
+
+    /// Whether reference `m`, written in `scope` of template `t`, names a
+    /// point or a vector of other than two coordinates, as far as its
+    /// DoenetML tells: one written so, one whose coordinates are one
+    /// reference to such a point, or to a math, which holds as many as its
+    /// value has. None where it names neither (#2989). `depth` is how many
+    /// references led here, which a cycle would not end.
+    fn other_dims(&mut self, t: TemplateId, scope: ElemId, m: NodeId, depth: u8) -> Option<bool> {
+        let rd = Reader::new(self.dast, &self.settled);
+        let p = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+        self.other_dims_of(t, p, depth)
+    }
+
+    /// [`other_dims`](Self::other_dims) of the reference planned as `p`.
+    fn other_dims_of(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<bool> {
+        use crate::components::TextKind;
+        const DEEPEST: u8 = 32;
+        if depth > DEEPEST {
+            return None;
+        }
+        let plan = self.ar.refs[p.index()].clone();
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        // An entry of a list over a value: as many as its value has.
+        if let [Step::Elem(list), Step::Iter(_)]
+        | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]
+        | [Step::Elem(list), Step::Item(Collection::ListPoints, _)] = plan.steps[..]
+        {
+            let list = &self.outlined(self.rd().template_up(t, plan.hops)).elems[list.index()];
+            let over = crate::components::values::over_value::is_over_value(list.component_type);
+            // Of another repeat, its body's one component, known no further.
+            return (plan.prop.is_none() && (over || list.component_type.lists_points()))
+                .then_some(over);
+        }
+        let (rt, e) = self.rd().static_target(&self.ar, t, p)?;
+        let el = &self.outlined(rt).elems[e.index()];
+        let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
+        if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
+            || self.tables[rt.index()].is_box(e)
+        {
+            return None;
+        }
+        if plan
+            .prop
+            .is_some_and(|rp| matches!(rp.sel, PropSel::Parts { list: true, .. }))
+            || plan
+                .prop
+                .is_some_and(|rp| rp.sel.parts().len() != crate::limits::MAX_POINT_DIMS)
+        {
+            return None;
+        }
+        if node == NodeId::NONE {
+            return Some(false);
+        }
+        let d = self.dast;
+        if d.attr_peek(node, "z").is_some() {
+            return Some(true);
+        }
+        if let Some(n) = self.rd().written_dims(rt, e) {
+            return Some(n != 2);
+        }
+        let given = ["coords", "displacement", "head", "tail"]
+            .iter()
+            .find_map(|a| d.attr_peek(node, a));
+        // What gives its coordinates: an attribute, else its content.
+        let m = match given {
+            Some(a) => self.rd().single_macro(a),
+            None => self.one_reference_content(node),
+        };
+        let Some(m) = m else {
+            return match extend {
+                Some(q) if given.is_none() => self.other_dims_of(rt, q, depth + 1),
+                _ => Some(false),
+            };
+        };
+        let rd = Reader::new(self.dast, &self.settled);
+        let Ok(q) = rd.plan_ref_naming(&mut self.ar, rt, scope, m) else {
+            return Some(false);
+        };
+        if let Some(dims) = self.other_dims_of(rt, q, depth + 1) {
+            return Some(dims);
+        }
+        // A math of one literal tuple of two has two; any other may have as
+        // many as its value.
+        let math = self.rd().ref_value_kind(&self.ar, rt, q)
+            == Some(crate::compile::read::ValueKind::Math);
+        let two = self
+            .rd()
+            .static_target(&self.ar, rt, q)
+            .is_some_and(|(mt, me)| {
+                let node = self.outlined(mt).elems[me.index()].node;
+                node != NodeId::NONE
+                    && !d.children(node).is_empty()
+                    && d.children(node)
+                        .iter()
+                        .all(|&n| d.kind(n) == NodeKind::Text)
+                    && crate::compile::tuple_dims(
+                        &d.children(node)
+                            .iter()
+                            .map(|&n| d.str(n))
+                            .collect::<String>(),
+                    ) == Some(2)
+            });
+        Some(math && !two)
     }
 
     /// Each list of its own literal pieces that an element writes as a

@@ -109,12 +109,9 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3, COPIES-1.7.
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
 #3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
-it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
-and takes `1` and `0`, not the words); #3634 (the cells core refuses a value written
+it, written to a `<boolean>`); #3634 (the cells core refuses a value written
 in place as an input's content); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
-#3602 (the cells core: a math input's prefill can't name another input); #3649 (the cells core: a
-text input's prefill can't be a reference, and a boolean input's is a binding that writes back);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
 input bound to a graph's bound, makes the bound `NaN`).
@@ -1791,14 +1788,14 @@ steps:
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4273, #4531"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported)"
+        ref: "#4273, #4531, #3903"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
+            - 'after the load: unexpected error cells-unsupported at "<select/>"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 

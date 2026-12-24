@@ -1,5 +1,6 @@
 literal content is its value, which an input bound to it writes: cells 16 · essential 6 · constant 10 · instrs 0 · components 9
 a number is not true or false: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
+a list of one or of none is not true or false: cells 8 · essential 0 · constant 8 · instrs 0 · components 7
 allowedErrorInNumbers between numbers: cells 20 · essential 0 · constant 20 · instrs 0 · components 8
 a chain of extends takes the settings it doesn't write from its referents: cells 11 · essential 0 · constant 11 · instrs 0 · components 7
 a chain of comparisons holds when each link does: cells 45 · essential 0 · constant 45 · instrs 0 · components 8

@@ -100,4 +100,18 @@ spec! {
         request { "fi[2].expr" = "5" }
         expect { "m.expr" = "2/5" }
     }
+
+    // Each box follows its own prefill until an entry in it
+    // (INTERACTION-1.2, #3649).
+    case "prefills with references are followed until an entry" {
+        doenet r#"<mathInput name="m" prefill="2"/>
+                  <fractionInput name="f" prefillNumerator="$m" prefillDenominator="$m+y"/>"#;
+        expect { "f.expr" = "2/(2 + y)" }
+        request { "m.expr" = "5" }
+        expect { "f.expr" = "5/(5 + y)" }
+        request { "f[1].expr" = "7" }
+        expect { "m.expr" = "5", "f.expr" = "7/(5 + y)" }
+        request { "m.expr" = "3" }
+        expect { "f.expr" = "7/(3 + y)" }
+    }
 }

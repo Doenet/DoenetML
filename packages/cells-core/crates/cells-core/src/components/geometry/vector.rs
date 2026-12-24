@@ -500,11 +500,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // that one is planned (#2989).
     let [given, tail_ref, head_ref] = whole;
     let alone = displaced && last_given == 0;
-    for (p, displacement) in [
-        (given.or(content), true),
-        (tail_ref, false),
-        (head_ref, false),
-    ] {
+    // A head beside a tail and a displacement isn't used, and content whose
+    // `x` and `y` are both given gives neither: what either lacks, such as
+    // a blank point's count, is nothing to the vector (VALUES-2.6).
+    let head_ref = head_ref.filter(|_| tail.is_none() || displacement.is_none());
+    let given = given
+        .or(content)
+        .filter(|_| !coordinate_given[..2].iter().all(|&g| g));
+    for (p, displacement) in [(given, true), (tail_ref, false), (head_ref, false)] {
         if let Some(p) = p.filter(|&p| ctx.ref_kind(p) == Some(ValueKind::Point)) {
             ctx.follow_dims(
                 p,
