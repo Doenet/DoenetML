@@ -737,7 +737,7 @@ impl ComponentType {
 
 #[path = "types.props.rs"]
 mod props;
-pub use props::{COMMON, PropType};
+pub use props::{COMMON, POINTS_AS_MATH, PropType};
 
 #[path = "types.places.rs"]
 mod places;

@@ -26,6 +26,11 @@ export default defineConfig({
                 // The PreFigure conversion of a graph (#2925), shared by the
                 // JS core, the prototype and the PreTeXt export.
                 prefigure: "./src/prefigure/index.ts",
+                // The PreFigure runtime loader, sanitizing and diagcess, for
+                // every viewer that draws a diagram. An entry apart from
+                // `prefigure`, which the worker and Node load: this one needs
+                // a DOM (src/prefigure/runtime/index.ts).
+                prefigureRuntime: "./src/prefigure/runtime/index.ts",
             },
             formats: ["es"],
         },
@@ -37,6 +42,9 @@ export default defineConfig({
                 "@fortawesome/react-fontawesome",
                 "better-react-mathjax",
                 "math-expressions",
+                // Resolved by the viewer that bundles the PreFigure runtime
+                // entry, so a page has one copy.
+                "dompurify",
                 // Left as a bare import rather than inlined. Consumers of this
                 // package overwhelmingly depend on `@doenet/i18n` themselves —
                 // the viewer formats diagnostics with it, the worker raises

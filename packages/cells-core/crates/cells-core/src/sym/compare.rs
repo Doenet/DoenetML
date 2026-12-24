@@ -323,11 +323,15 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         // Sets compare as sets: order never matters, and repeats don't
         // by value; as written (`symbolicEquality`) each element counts as
         // often as it is written (ANSWERS-1.6).
+        // A set's elements have no positions: `matchByExactPositions`
+        // changes nothing (`answer.compare-settings`).
         (Set, Set) if opts.syntactic => {
+            exact = false;
             unordered = true;
             (entries(&a), entries(&b))
         }
         (Set, Set) => {
+            exact = false;
             unordered = true;
             (distinct(entries(&a)), distinct(entries(&b)))
         }

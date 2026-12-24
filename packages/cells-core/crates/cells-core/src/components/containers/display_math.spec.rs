@@ -7,6 +7,13 @@ use crate::spec;
 spec! {
     display_math;
 
+    // A numbered equation's and a row's LaTeX read as math, as an `<m>`'s.
+    case "a numbered equation's and a row's math" {
+        doenet r#"<men name="e">y=3</men><md><mrow name="r">a+b</mrow><mrow name="r2">\frac{1}{2}</mrow></md>
+                  <text name="o">[$e.math][$r.math][$r2.math]</text><math name="m">$r.math + 1</math><text name="t">$m</text>"#;
+        expect { "o.value" = "[y = 3][a + b][1/2]", "t.value" = "a + b + 1" }
+    }
+
     case "hide is a flag, and follows a reference" {
         doenet r#"<booleanInput name="h"><label>hide</label></booleanInput>
                   <me name="a">x^2</me><me name="b" hide>y</me>

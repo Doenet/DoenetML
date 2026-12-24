@@ -110,7 +110,7 @@ impl Planning<'_> {
             if node == NodeId::NONE {
                 continue;
             }
-            let Some(a) = d.attr_peek(node, row.name) else {
+            let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
                 // Whether a drag moves a value a graph draws at its anchor,
                 // not written: a value of its own, true to start, which a
                 // request may set (`bindValueTo="$t.draggable"`), unless
@@ -156,6 +156,8 @@ impl Planning<'_> {
                 .and_then(|ty| ty.value_kind())
                 .or(echo_kind(echo));
             let source = match self.rd.attr_text(a) {
+                // Whether the attribute is written: it is.
+                _ if echo.specified.is_some() => self.echo_literal(kind, "true"),
                 Some(text) if echo.choices.is_some() => {
                     let picked =
                         pick_choice(echo.choices.unwrap_or(&[]), &text).unwrap_or(echo.default);

@@ -342,6 +342,23 @@ fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
     }
 }
 
+/// A graph says which renderer draws it, as written (`doenet` when not),
+/// a graph that extends another its own, and every graph `prefigure` when
+/// the host's flags draw every graph with PreFigure (PreTeXt export).
+#[test]
+fn a_graph_says_which_renderer_draws_it() {
+    let doc = load(
+        r#"<graph name="g"><point>(0,0)</point></graph><graph name="pf" renderer="prefigure" extend="$g" /><graph name="d" renderer="doenet" /><graph name="own" renderer="prefigure" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let renderer = |name: &str| props(element(&root, &v, &doc, name))["renderer"].clone();
+    assert_eq!(renderer("g"), "doenet");
+    assert_eq!(renderer("own"), "prefigure");
+    assert_eq!(renderer("pf"), "prefigure");
+    assert_eq!(renderer("d"), "doenet");
+}
+
 /// Which child leads a list item turns on which of them hide: hiding the
 /// lead hands the lead to the next, and its element says so again.
 #[test]
@@ -5336,4 +5353,71 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
         .map(|d| d.code.to_string())
         .collect();
     assert_eq!(codes, vec!["cells-unsupported".to_string()]);
+}
+
+#[test]
+fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
+    // CORE-REQUESTS row 188: an annotation's texts and settings are
+    // outputs, sent on its graph as the nesting a screen reader walks; one
+    // whose `ref` names nothing is sent with no target, for the renderer to
+    // drop alone, beside the others.
+    let mut doc = load(
+        r#"<point name="Q">(3,3)</point>
+        <graph name="g"><point name="P">(1,2)</point>
+        <annotations>
+          <annotation ref="$g" text="the figure" circular>
+            <annotation name="a" ref="$P" text="P at $P.x" speech="a point" sonify/>
+            <annotation ref="$nothere" text="b"/>
+            <annotation text="no ref"/>
+          </annotation>
+        </annotations></graph>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let g = element_id(&root, &v, &doc, "g");
+    let p = element_id(&root, &v, &doc, "P");
+    let node = |text: &str, ref_id: Option<u32>, written: bool, children: Value| {
+        serde_json::json!({
+            "text": text,
+            "speech": if text == "P at 1" { "a point" } else { "" },
+            "sonify": text == "P at 1",
+            "circular": text == "the figure",
+            "hasRefAttribute": written,
+            "refResolutions": ref_id
+                .map(|id| vec![serde_json::json!({ "componentIdx": id, "unresolvedPath": null })])
+                .unwrap_or_default(),
+            "children": children,
+        })
+    };
+    let want = serde_json::json!([node(
+        "the figure",
+        Some(g),
+        true,
+        serde_json::json!([
+            node("P at 1", Some(p), true, serde_json::json!([])),
+            node("b", None, true, serde_json::json!([])),
+            node("no ref", None, false, serde_json::json!([])),
+        ]),
+    )]);
+    assert_eq!(props(&root.elements[&g])["annotations"], want);
+
+    // A text that reads a value is sent again when the value changes.
+    let x = doc.prop_cells(doc.resolve_path("P").unwrap(), "x").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: x,
+        value: 5.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&g];
+    let sent = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["annotations"].clone(),
+        (None, Some(whole)) => props(whole)["annotations"].clone(),
+        _ => panic!("the graph's annotations change"),
+    };
+    assert_eq!(sent[0]["children"][0]["text"], Value::from("P at 5"));
+
+    // A graph with no <annotations> sends none.
+    let doc = load(r#"<graph name="g"><point>(1,2)</point></graph>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(!props(element(&root, &v, &doc, "g")).contains_key("annotations"));
 }
