@@ -4945,11 +4945,11 @@ impl<'a> SourceReader<'a> {
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
     }
 
-    /// The children of value list `e` of template `t`, when they are every
-    /// one a component written in it, an entry each: what `$l[k].prop`
-    /// reads a property of, at a literal place `k` (LISTS-1.5). None for a
-    /// list with text or references among its children, whose entries are
-    /// no components.
+    /// The components written in value list `e` of template `t` before any
+    /// text or reference, an entry each at its place: what `$l[k].prop`
+    /// reads a property of, at a literal place `k` (LISTS-1.5). One after
+    /// a reference or text is not at its place among the components: what
+    /// comes before adds entries of its own. None where none is.
     fn authored_entries(&self, t: TemplateId, e: ElemId) -> Option<Vec<ElemId>> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
@@ -4963,6 +4963,24 @@ impl<'a> SourceReader<'a> {
                 Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
                 _ => return None,
             }
+        }
+        // Its written children: the outline keeps no reference or text
+        // written beside elements, each of which adds entries before the
+        // elements after it, so only those before the first are at their
+        // place among the elements.
+        let d = self.dast;
+        if el.node != NodeId::NONE {
+            let before = d
+                .children(el.node)
+                .iter()
+                .take_while(|&&c| match d.kind(c) {
+                    NodeKind::Element => true,
+                    NodeKind::Text => d.str(c).trim().is_empty(),
+                    _ => false,
+                })
+                .filter(|&&c| d.kind(c) == NodeKind::Element)
+                .count();
+            kids.truncate(before);
         }
         (!kids.is_empty()).then_some(kids)
     }

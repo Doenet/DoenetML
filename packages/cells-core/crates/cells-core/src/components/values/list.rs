@@ -411,6 +411,14 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
         return None;
     }
+    // An object or notation with no value (an `<atom>`, an `<m>`, a
+    // `<line>`) among points, vectors or intervals is a blank with a
+    // warning, as the type's tag makes it (#3263).
+    if matches!(*t, "point" | "vector" | "interval")
+        && crate::components::values::boolean::valueless(item.tag())
+    {
+        return None;
+    }
     // A component whose value is a text (a `<label>`) among texts is that
     // text, as a `<text>` reads it (#3163).
     if *t == "text"
@@ -429,6 +437,18 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
         tag: "list".into(),
         kinds: format!("{t}, {}", item.tag()),
     })
+}
+
+/// The tag of the object list `own` holds where it reads an object or
+/// notation with no value (a `<line>`, an `<atom>`, an `<m>`) as a blank
+/// with a warning, as that tag does (#3263): `point`, `vector` or
+/// `interval`.
+pub(crate) fn blanks_valueless(own: ComponentType) -> Option<&'static str> {
+    let crate::components::TypeDecl::ListOf(entry) = own.type_decl() else {
+        return None;
+    };
+    let tag = entry.tag();
+    matches!(tag, "point" | "vector" | "interval").then_some(tag)
 }
 
 /// The type `written`, a list's literal `type` in any letter case, names,

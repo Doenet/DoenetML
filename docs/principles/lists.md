@@ -8364,13 +8364,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$k"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\">$k (1,2)</list>"'
-    cells:
-        ref: "#3263"
-        reason: "`$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"point\">$k (1,2)</list>"'
 ```
 
 ```yaml case
@@ -8585,13 +8578,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<atom symbol=\"H\"/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\"><atom'
-    cells:
-        ref: "#3263"
-        reason: "the list refuses it: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<atom symbol=\"H\"/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\"><atom'
 ```
 
 ```yaml case
@@ -8606,13 +8592,6 @@ expectedFailures:
     js:
         ref: "#3263"
         reason: "`<vector>` reads an `<m>` as one coordinate, so the list refuses it: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<m>x</m>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\"><m>x</m>'
-    cells:
-        ref: "#3263"
-        reason: "the list refuses it: e0076"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<m>x</m>"'
@@ -8635,13 +8614,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$k"'
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\" type=\"interval\"'
-    cells:
-        ref: "#3263"
-        reason: "`$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"interval\"'
 ```
 
 ```yaml case
@@ -10085,11 +10057,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$g"'
-    cells:
-        ref: "#3163"
-        reason: "the error is at `$g`, but the missing point shows as `( ＿, ＿ )`, not `＿`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -11232,12 +11199,6 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
-expectedFailures:
-    cells:
-        ref: "#4278"
-        reason: "an index into a list at an entry a reference gives, with an element written after it, reads the reference's whole list"
-        fails:
-            - 'after the load: $l[3] is'
 ```
 
 ```yaml case
@@ -11708,7 +11669,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding an entry's hide is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
@@ -11751,7 +11712,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding an entry's hide is not known at load, and the hidden item lands elsewhere in this variant's order"
+        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
@@ -11771,7 +11732,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, a paragraph's text holding an entry's hide is not known at load, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch12.text is'
@@ -11794,7 +11755,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding an entry's hide is not known at load"
+        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load"
         fails:
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
 ```
@@ -11816,7 +11777,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding an entry's hide is not known at load, and the hidden entry lands elsewhere in this variant's order"
+        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'

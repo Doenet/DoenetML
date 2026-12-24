@@ -5130,6 +5130,12 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         text(r#"<list name="l"><math hide>1</math><math>2</math></list>|$l[1].hide|$l[2].hide"#),
         ("1, 2|true|false".into(), vec![])
     );
+    // A reference written before an element adds entries before it: an
+    // index is no place among the elements (#2982).
+    let (shown, _) = text(
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[1]|$l[2]|$l[3]|$l[4]"#,
+    );
+    assert!(shown.ends_with("|0|1|2|3"), "{shown}");
     let (shown, codes) =
         text(r#"<mathList name="ml"><math hide>2</math> 3</mathList>|$ml[1].hide"#);
     assert!(
