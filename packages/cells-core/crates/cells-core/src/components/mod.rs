@@ -2978,11 +2978,13 @@ mod tests {
         // count the iterates it lists (#3645).
         // `shows_nothing_at_times`: a `<boolean>` of a conditional with no
         // else is false while no case is shown (VALUES-1.3, #3015).
+        // `held_by_group`: what a sort can't compare, a group of several,
+        // holds, for the error that says so (#3045).
         // `written_items`: a repeat's items where the DoenetML fixes how
         // many, in a list or a sort of any number of them (#3847).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
-        const PLAN_CTX_METHODS: usize = 212;
+        const PLAN_CTX_METHODS: usize = 213;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
