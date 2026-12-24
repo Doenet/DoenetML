@@ -766,7 +766,7 @@ impl Outlining<'_> {
     /// nothing shown, so it is shown again whole (#3015).
     fn pick_stands_in(&mut self, cid: ChoiceId) -> bool {
         let def = &self.settled.choices[cid.index()];
-        if def.num_to_select != Some(1) {
+        if def.num_to_select != Some(1) || def.branches.is_empty() {
             return false;
         }
         let branches = def.branches.clone();
