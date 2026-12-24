@@ -2440,16 +2440,6 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
-    cells:
-        ref: "#2987"
-        reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
-        fails:
-            - 'after step 1 (typeMath)'
-            - 'after step 2 (typeMath)'
-            - 'after step 3 (typeMath)'
-            - 'after step 4 (typeMath)'
-            - 'after step 5 (typeMath)'
-            - 'after step 6 (typeMath)'
 ```
 
 ```yaml case
@@ -7723,12 +7713,6 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
-    cells:
-        ref: "#4703"
-        reason: "the errors list no types"
-        fails:
-            - 'after the load: no error at "type=\"banana\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"banana\""'
 ```
 
 ```yaml case
@@ -8278,20 +8262,6 @@ expectedFailures:
         reason: "the attributes' errors show no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4703"
-        reason: "the errors list no types"
-        fails:
-            - 'after the load: no error at "type=\"group\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"group\""'
-            - 'after the load: no error at "type=\"mathInput\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"mathInput\""'
-            - 'after the load: no error at "type=\"repeat\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"repeat\""'
-            - 'after the load: no error at "type=\"sum\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"sum\""'
-            - 'after the load: no error at "type=\"textList\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"textList\""'
 ```
 
 ```yaml case

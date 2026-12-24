@@ -28,7 +28,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
     let labeled = labeled_for(dast);
-    let described = described_by_answer(dast);
+    let mut described = described_by_answer(dast);
+    described.extend(never_shown(dast));
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
@@ -1402,18 +1403,94 @@ fn described_by_answer(d: &Dast) -> crate::fx::HashSet<NodeId> {
     out
 }
 
+/// What `find` reads on element `el`, else on the element its `copy` or
+/// `extend` names, and on from there (COPIES-1.11, REFERENCES-1.9): followed
+/// where the reference is a name one element has, with no index.
+fn written_or_made_from<T>(d: &Dast, el: NodeId, find: impl Fn(NodeId) -> Option<T>) -> Option<T> {
+    let mut at = el;
+    let mut seen = vec![el];
+    loop {
+        if let Some(found) = find(at) {
+            return Some(found);
+        }
+        d.copy_kind(at)?;
+        let mut refs = d
+            .attr_children(d.attr_peek(at, "extend")?)
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) == NodeKind::Macro);
+        let (Some(m), None) = (refs.next(), refs.next()) else {
+            return None;
+        };
+        if d.macro_has_index(m) {
+            return None;
+        }
+        let name = d.strings.get(*d.macro_path(m).last()?);
+        let mut named = NodeId::below(d.len()).filter(|&n| {
+            d.kind(n) == NodeKind::Element
+                && d.attr_peek(n, "name")
+                    .is_some_and(|a| attr_text(d, a).trim() == name)
+        });
+        let (Some(source), None) = (named.next(), named.next()) else {
+            return None;
+        };
+        if seen.contains(&source) {
+            return None;
+        }
+        seen.push(source);
+        at = source;
+    }
+}
+
+/// The elements a reader never meets, as the DoenetML alone shows
+/// (DIAGNOSTICS-1.3, #4245): in a `<setup>`, with `hide` written as true or
+/// inside something so hidden, and in a case whose condition is written
+/// `false`.
+pub(crate) fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    let literal = |n: NodeId, name: &str| -> Option<String> {
+        let a = d.attr_peek(n, name)?;
+        d.attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| attr_text(d, a).trim().to_ascii_lowercase())
+    };
+    let mut out = crate::fx::HashSet::default();
+    let mut stack: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| d.kind(n) == NodeKind::Element)
+        .filter(|&n| {
+            d.str(n) == "setup"
+                || matches!(literal(n, "hide").as_deref(), Some("" | "true"))
+                || (d.str(n) == "case" && literal(n, "condition").as_deref() == Some("false"))
+        })
+        .collect();
+    while let Some(n) = stack.pop() {
+        if out.insert(n) {
+            stack.extend(
+                d.children(n)
+                    .iter()
+                    .filter(|&&c| d.kind(c) == NodeKind::Element),
+            );
+        }
+    }
+    out
+}
+
 /// Whether element `el` is named for a reader by a child it writes: a
 /// `<shortDescription>` or a `<label>` (`label`) that is not blank, or
 /// `labelIsName` with a name the author wrote.
 fn named_by_children(d: &Dast, el: NodeId, label: bool) -> bool {
     // A child of the tag that is not blank: the last one, which is the one
     // the current core reads, with something other than whitespace in it.
+    // A copy or an extend with none of its own has its source's.
     let has_child = |tag: &str| {
-        d.children(el)
-            .iter()
-            .rev()
-            .find(|&&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
-            .is_some_and(|&n| !blank(d, n))
+        written_or_made_from(d, el, |el| {
+            d.children(el)
+                .iter()
+                .rev()
+                .copied()
+                .find(|&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
+        })
+        .is_some_and(|n| !blank(d, n))
     };
     // `labelIsName` labels it with a name the author wrote (the
     // normalizer's own start with `_`), unless it is written false.
@@ -1461,8 +1538,7 @@ fn accessibility(
 ) -> Option<Diagnostic> {
     let described = named_by_children(d, el, false);
     // `decorative`, unless it is written false.
-    let decorative = d
-        .attr_peek(el, "decorative")
+    let decorative = written_or_made_from(d, el, |n| d.attr_peek(n, "decorative"))
         .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"));
     let (code, message) = match component_type.def().needs {
         Some(Needs::Description) if !described && !decorative => (

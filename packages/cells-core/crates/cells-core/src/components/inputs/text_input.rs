@@ -291,7 +291,7 @@ fn size(ctx: &mut PlanCtx<'_, '_>, name: &str, written: Option<&str>, expanded: 
             name,
             "doenet-w0220",
             &format!(
-                "The `{name}` attribute is `{}`, more than all the space available, so it is read as `100%`",
+                "The `{name}` attribute is `{}`, more than all the space available, so it is read as `100%`.",
                 text.trim()
             ),
             &[("attribute", name.into()), ("value", text.trim().into())],

@@ -570,6 +570,33 @@ impl Document {
         (crate::sym::latex_input::remove_strings(&shown, &remove) != shown).then_some(shown)
     }
 
+    /// The LaTeX the box of math input `input` shows of the prefill it
+    /// follows, the math `prefill`: where it holds a string `removeStrings`
+    /// takes out, while the input holds, in `held`, that LaTeX read as an
+    /// entry (mathInput.remove-strings, #3602). None for any other.
+    pub(crate) fn followed_prefill_latex(
+        &self,
+        input: CompIdx,
+        prefill: f64,
+        held: f64,
+    ) -> Option<String> {
+        let at = |h: f64| {
+            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64)
+                .then(|| Handle::from_value(h))
+        };
+        let (prefill, held) = (at(prefill)?, at(held)?);
+        let shown = self.math.engine.latex(prefill);
+        let remove = self.box_attr(input, "removeStrings")?;
+        let remove: Vec<String> = remove.split_whitespace().map(str::to_string).collect();
+        if crate::sym::latex_input::remove_strings(&shown, &remove) == shown {
+            return None;
+        }
+        let (wrapped, opts, _) = self.math_latex_reading(input, &shown);
+        let mut engine = crate::sym::Engine::new();
+        let read = engine.parse_as(&wrapped, Some(&opts)).ok()?;
+        (engine.expr(read) == self.math.engine.expr(held)).then_some(shown)
+    }
+
     /// `latex` made ready for the parser as math input `input` reads it,
     /// the options it is parsed with, and whether the input takes a list.
     fn math_latex_reading(

@@ -49,7 +49,7 @@ pub(in crate::compile) use maths::{
     boolean_as_number, list_as_one_value, list_in_math, not_a_boolean, note_brackets,
 };
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};
-pub(in crate::compile) use rebase::{Rebaser, enters_template};
+pub(in crate::compile) use rebase::{Rewriter, enters_template};
 pub(in crate::compile) use refs::{
     GridLines, is_index_expr, names_an_entry, names_whole_grid, record_read,
 };

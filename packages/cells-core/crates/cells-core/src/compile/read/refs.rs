@@ -23,7 +23,7 @@ pub(in crate::compile) type RefTarget = (Option<ComponentType>, Option<(Template
 type PointSequence<'a> = (usize, Vec<&'a [NodeId]>);
 
 /// An entry of a value list written in the DoenetML
-/// ([`Reader::authored_entries`]).
+/// (`Reader::authored_entries`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WrittenEntry {
     /// A component written in it.
@@ -7889,7 +7889,7 @@ impl<'a> SourceReader<'a> {
 }
 
 /// Which of choice `def`'s branches `several` hold several, for a message:
-/// `options 2 and 3 hold`, `case 1 and the `<else>` hold`.
+/// `options 2 and 3 hold`, `case 1 and the &lt;else&gt; hold`.
 fn who_holds(def: &ChoiceDef, several: &[usize]) -> String {
     let branch = if def.reactive { "case" } else { "option" };
     let is_else = |k: usize| def.reactive && def.conditions.get(k).is_some_and(Option::is_none);
