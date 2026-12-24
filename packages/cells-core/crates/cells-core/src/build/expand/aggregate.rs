@@ -123,23 +123,24 @@ impl<'c> Builder<'c> {
             let plans = self.compiled.plans;
             // Each a list of values, or of products where each iteration
             // holds several (ADR 0136).
-            let lists: Vec<(usize, Option<u8>, bool)> = plans.templates[inst.template.index()]
-                .plan(inst.elem)
-                .props
-                .iter()
-                .enumerate()
-                .filter_map(|(pi, p)| match p {
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Values { first },
-                        over: Collection::Iterations | Collection::Gathered,
-                    })) => Some((pi, *first, false)),
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Products,
-                        over: Collection::Iterations,
-                    })) => Some((pi, None, true)),
-                    _ => None,
-                })
-                .collect();
+            let lists: Vec<(usize, Option<u8>, Collection, bool)> = plans.templates
+                [inst.template.index()]
+            .plan(inst.elem)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Values { first },
+                    over: over @ (Collection::Iterations | Collection::Gathered),
+                })) => Some((pi, *first, *over, false)),
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Products,
+                    over: over @ Collection::Iterations,
+                })) => Some((pi, None, *over, true)),
+                _ => None,
+            })
+            .collect();
             // The components an iteration holds: its template's.
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
                 Body::Repeat { template } => plans.templates[template.index()]
@@ -149,7 +150,7 @@ impl<'c> Builder<'c> {
                     .count(),
                 _ => 1,
             };
-            for (pi, first, products) in lists {
+            for (pi, first, over, products) in lists {
                 // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<SlotId> = first
                     .map(|f| self.slot(c, usize::from(f)))
@@ -157,9 +158,11 @@ impl<'c> Builder<'c> {
                     .flat_map(|s| [s, s])
                     .collect();
                 for item in self.child_comps(c) {
-                    // A collect's copy reads its original's slots.
+                    // A collect's copy reads its original's slots; an
+                    // iteration's extend its own, which alias them, as the
+                    // template graph has it.
                     let item = match self.components.referent[item.index()] {
-                        r if r != CompIdx::NONE => r,
+                        r if r != CompIdx::NONE && over == Collection::Gathered => r,
                         _ => item,
                     };
                     let ty = self.components.component_type[item.index()];

@@ -483,7 +483,6 @@ expectedFailures:
         ref: "#3163"
         reason: "a property after a property is cells-path-too-deep: an error with a box"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeMath): shows"
 ```
 
@@ -567,7 +566,6 @@ expectedFailures:
         ref: "#4417, #2987"
         reason: "a coordinate after a point's coords is refused as too deep, and a point's coordinates are numbers, so 1/2 shows as 0.5"
         fails:
-            - "after the load: p shows"
             - "after the load: renders R: coords is"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
 ```

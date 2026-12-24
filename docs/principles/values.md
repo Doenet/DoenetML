@@ -2149,10 +2149,9 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[hi]|false" }, { name: q, shows: "false" }] } }
 expectedFailures:
     cells:
-        ref: "#3743, #4487"
-        reason: "a missing text response shows nothing, and a text response compared in a <boolean> is refused"
+        ref: "#4487"
+        reason: "a text response compared in a <boolean> is refused"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: unexpected error cells-unsupported at "<boolean>$a.submittedResponse = <text/></boolean>"'
             - "after step 1 (submit): q shows"

@@ -10,6 +10,7 @@
 //! references sit; each piece is [`spelled`] and parsed by the engine.
 
 use super::RefId;
+pub(crate) use crate::sym::Bracketed;
 use crate::sym::{Brackets, Shape, Tree};
 
 crate::index::index_type! {
@@ -77,14 +78,17 @@ pub(crate) enum LeafShape {
     Live {
         /// Cells per entry.
         width: u8,
-        /// Alone in parentheses, `($l)`: a tuple of them when more than
-        /// one.
-        tuple: bool,
+        /// Where the reference sits among brackets (LISTS-2.9); a point's
+        /// coordinates, wherever they are, are alone in parentheses.
+        bracket: Bracketed,
     },
-    /// One math cell holding a list (a repeat's or a collect's values),
-    /// alone in parentheses: the tuple of its entries when more than one
-    /// (`SymKind::ListAsTuple`), bound as one math leaf.
-    ListTuple,
+    /// One math cell holding a list (a repeat's or a collect's values) in
+    /// brackets: what they make of its entries (`SymKind::ListAmong`),
+    /// bound as one math leaf.
+    ListCell {
+        /// Where the reference sits among them (LISTS-2.9).
+        bracket: Bracketed,
+    },
     /// A list of entries, `width` cells each.
     List {
         /// Cells per entry: a tuple of them when more than one.
@@ -94,44 +98,21 @@ pub(crate) enum LeafShape {
     },
 }
 
-/// Where a reference to a list sits among brackets in math text (LISTS-2.9):
-/// a list in brackets is its items written there.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Bracketed {
-    /// Not directly inside brackets: the list of its entries.
-    None,
-    /// Alone between a pair of brackets of this kind, `($l)`, `{$l}`: the
-    /// value they make of its items.
-    Alone(Shape),
-    /// One entry among others between brackets, `($l, 7)`: its items are
-    /// entries there, spliced in by [`splice_lists`].
-    Entry,
-}
-
-impl Bracketed {
-    /// The value brackets of kind `kind` make of `entries` written in them,
-    /// as the text written out reads: a set is a set of any count; a tuple,
-    /// an array or a vector of one entry is that entry, of none the
-    /// missing value (`None`, the blank).
-    pub(crate) fn around<L>(kind: Shape, mut entries: Vec<Tree<L>>) -> Option<Tree<L>> {
-        if kind == Shape::Set || entries.len() > 1 {
-            // A set of any count; and a set alone in braces is spliced as
-            // an entry, so `Alone` is never a set.
-            return Some(Tree::Shape(kind, entries));
-        }
-        entries.pop()
-    }
-}
-
 /// `tree` with each list a [`Bracketed::Entry`] reference made
 /// (`Tree::Shape(Shape::List, ..)` inside another shape) spliced into the
 /// shape around it (LISTS-2.9): `($l, 7)` with `l` holding 1 and 2 is
 /// `(1, 2, 7)`. A shape that took a splice is read as the text written
 /// out with the items ([`Bracketed::around`]); where that is the missing
-/// value, `missing`.
-pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<L>) -> Tree<L> {
-    let go = |t: Tree<L>| splice_lists(t, missing);
-    let boxed = |t: Box<Tree<L>>| Box::new(splice_lists(*t, missing));
+/// value, `missing`. A leaf `among` says is a list's entries, counted in
+/// the tick, keeps the shape it is alone in, which the engine reads with
+/// them (`($s, $l)` with `l` empty and `s` a live sequence).
+pub(crate) fn splice_lists<L: Clone>(
+    tree: Tree<L>,
+    missing: &impl Fn() -> Tree<L>,
+    among: &impl Fn(&L) -> bool,
+) -> Tree<L> {
+    let go = |t: Tree<L>| splice_lists(t, missing, among);
+    let boxed = |t: Box<Tree<L>>| Box::new(splice_lists(*t, missing, among));
     match tree {
         Tree::Shape(kind, entries) if kind != Shape::List => {
             let mut spliced = false;
@@ -145,7 +126,8 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
                     e => out.push(e),
                 }
             }
-            if !spliced {
+            let live = matches!(&out[..], [Tree::Cell { cell, .. }] if among(cell));
+            if !spliced || live {
                 return Tree::Shape(kind, out);
             }
             Bracketed::around(kind, out).unwrap_or_else(missing)
@@ -161,10 +143,14 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
         Tree::Call(f, xs) => {
             let mut out = Vec::with_capacity(xs.len());
             for x in xs {
-                match go(x) {
-                    Tree::Shape(Shape::List, items) => out.extend(items),
-                    x => out.push(x),
+                match x {
+                    // One of no items is no argument.
+                    Tree::Shape(Shape::List, items) => out.extend(items.into_iter().map(go)),
+                    x => out.push(go(x)),
                 }
+            }
+            if out.is_empty() {
+                out.push(missing());
             }
             Tree::Call(f, out)
         }
@@ -212,7 +198,7 @@ impl LeafShape {
             }
             LeafShape::List { width, bracket } => (usize::from(width.max(1)), bracket),
             LeafShape::Live { width, .. } => (usize::from(width.max(1)), Bracketed::None),
-            LeafShape::ListTuple => return cells.pop(),
+            LeafShape::ListCell { .. } => return cells.pop(),
         };
         let entry = |cells: Vec<Tree<L>>| match <[Tree<L>; 1]>::try_from(cells) {
             Ok([one]) => one,
@@ -258,7 +244,7 @@ impl LeafShape {
         match self {
             LeafShape::Tuple { len } => named.min(usize::from(len)),
             LeafShape::List { .. } | LeafShape::Live { .. } => named,
-            LeafShape::ListTuple => named.min(1),
+            LeafShape::ListCell { .. } => named.min(1),
         }
     }
 }

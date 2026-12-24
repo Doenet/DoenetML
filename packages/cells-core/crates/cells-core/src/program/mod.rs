@@ -1,7 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
-use crate::sym::{Engine, Handle};
+use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
 pub mod card_sort;
@@ -1343,11 +1343,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => engine.empty_list().to_value(),
             };
         }
-        SymKind::ListAsTuple => {
-            out[0] = match handle(v(0)) {
-                Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
-                None => v(0),
-            };
+        SymKind::ListAmong { bracket } => {
+            out[0] = engine.list_among(handle(v(0)), bracket);
         }
         SymKind::SetToList => {
             out[0] = match handle(v(0)) {
@@ -1597,7 +1594,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::LiveList {
             n,
             width,
-            tuple,
+            bracket,
             kinds,
         } => {
             let live = cells[inputs[0].index()];
@@ -1623,11 +1620,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 }
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
-            out[0] = match entries.len() {
-                0 => MISSING,
-                1 => entries.pop().map_or(MISSING, Handle::to_value),
-                _ if tuple => engine.tuple(&entries).to_value(),
-                _ => engine.list(&entries).to_value(),
+            out[0] = match entries[..] {
+                [] if bracket != Bracketed::Entry => MISSING,
+                [one] if bracket != Bracketed::Entry => one.to_value(),
+                _ => {
+                    let list = engine.list(&entries);
+                    engine.list_among(Some(list), bracket)
+                }
             };
         }
         SymKind::ListOfMath | SymKind::ListOfProducts { .. } => {
@@ -2139,7 +2138,7 @@ fn run_text(
                 MISSING
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let shown = format!("\\({}\\)", latex.trim());
+                let shown = text_ops::delimited_latex(latex);
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,

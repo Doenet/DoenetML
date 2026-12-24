@@ -56,11 +56,20 @@ impl Linking<'_, '_> {
                 }
                 error => error,
             };
+            // Marked at the reference that names the module's own
+            // attribute, which the module is made without (NAMES-1.5).
+            if let Error::ModuleAttributeReadsItself { attr } = &error {
+                let d = self.rd.dast;
+                let at = d
+                    .attr_peek(node, attr)
+                    .and_then(|a| self.rd.single_macro(a))
+                    .unwrap_or(node);
+                found.push(Diagnostic::error(Some(at), &error));
+                continue;
+            }
             if matches!(
                 error,
-                Error::UnsupportedAttribute { .. }
-                    | Error::UndeclaredModuleAttribute { .. }
-                    | Error::ModuleAttributeReadsItself { .. }
+                Error::UnsupportedAttribute { .. } | Error::UndeclaredModuleAttribute { .. }
             ) {
                 found.push(Diagnostic::error(Some(node), &error));
                 continue;
@@ -260,6 +269,11 @@ fn unread_attributes(
             for a in dast.attrs(n).filter(|&a| {
                 !dast.attr_read(a) && crate::dast::same_attr("isResponse", dast.attr_name(a))
             }) {
+                // On a copy of a module that declares the name, the warning
+                // at the declaration says it (`doenet-w0075`).
+                if tag == "module" && crate::compile::stages::lint::declares_is_response(dast) {
+                    continue;
+                }
                 renamed.push(Diagnostic {
                     attribute: Some(dast.attr_name(a).to_string()),
                     ..Diagnostic::warning(

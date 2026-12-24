@@ -179,12 +179,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "$fi[4]"'
-    cells:
-        ref: "#3075"
-        reason: "a literal index past a fixed end is a silent ＿"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$fi[4]"'
 ```
 
 ```yaml case
