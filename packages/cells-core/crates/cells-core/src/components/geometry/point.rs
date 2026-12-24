@@ -140,6 +140,39 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
 /// Plans a point: coordinates from `coords`, from `xs`, or from `(a, b)`
 /// children, each overridden by `x` or `y`; its constraints, applied in
 /// order, make what it shows of them (ADR 0080).
+/// Whether content `nodes` of a `component_type` (a point, a vector) is
+/// one reference to a component with no value it reads (a `<line>`, an
+/// `<atom>`): a type mix, warned at the reference, which the caller makes
+/// the blank (#3263).
+pub(super) fn warn_valueless_content(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+    nodes: &[crate::dast::NodeId],
+) -> Result<bool> {
+    let Some((toks, _)) = ctx.math_tokens(nodes).ok() else {
+        return Ok(false);
+    };
+    let [Token::Cell(p)] = toks[..] else {
+        return Ok(false);
+    };
+    let Some(ty) = ctx
+        .reference_type(p)?
+        .filter(|&ty| crate::components::values::boolean::valueless_but_in_math(ty))
+    else {
+        return Ok(false);
+    };
+    let shown = ctx.ref_shown(p);
+    ctx.type_mix(
+        Some(p),
+        &format!(
+            "{shown} is a <{}>, which has no value a <{}> can read. To read one of its properties, name it, as {shown}.prop",
+            ty.tag(),
+            component_type.tag()
+        ),
+    );
+    Ok(true)
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     plan_as(ctx, ComponentType::Point, Vec::new())
 }
@@ -213,6 +246,10 @@ pub(super) fn plan_as(
         Some(given_coords(attrs.xs, |j| {
             GivenId::Attr(attr::xs, j as u32)
         }))
+    } else if let Some(nodes) = &attrs.children
+        && warn_valueless_content(ctx, component_type, nodes)?
+    {
+        Some(vec![Wire::missing()])
     } else if let Some((kind, suggestion, text)) = attrs
         .children
         .as_ref()

@@ -467,8 +467,8 @@ doenetML: |
 expect: { shows: "«a», «p», «q», «r», «s» «p», «q», «r», «s» |«r»|" }
 expectedFailures:
     cells:
-        ref: "#3901"
-        reason: 'a <repeat> named in an option is refused ("a <repeat> in a branch interface"), so the select is an error box and every path through it a blank'
+        ref: "#3901, #3015"
+        reason: 'a bare reference to a repeat whose iterations draw ($o[2].r) is refused (cells-unsupported), as any is; the paths into its iterations work'
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"

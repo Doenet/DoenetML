@@ -897,6 +897,11 @@ impl Outlining<'_> {
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
         let selects = !names.is_empty() || !list_responses.is_empty() || !entry_lists.is_empty();
+        // The types of the components written as responses, and whether a
+        // conditional among them has no else: then their places are known
+        // only as the document runs (TYPES-2.3).
+        let mut types: Vec<ComponentType> = Vec::new();
+        let mut placeless = false;
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].written();
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -961,11 +966,24 @@ impl Outlining<'_> {
                     && el.written() != NodeId::NONE
                     && self.settled.choices[cid.index()].reactive
                 {
-                    if self.rd().reactive_choice_of_ones(t, x).is_some() {
+                    if let Some((_, no_else)) = self.rd().cases_of_ones(t, x) {
+                        let b = self.settled.choices[cid.index()].branches[0];
+                        let case_ty = self
+                            .rd()
+                            .one_elem(b)
+                            .map(|one| self.outlined(b).elems[one.index()].component_type);
+                        types.extend(case_ty);
+                        placeless |= no_else;
+                        // With no else, the shown case's value, the
+                        // missing value while none is: read by its default
+                        // prop, as a value, never the case whole (#3668).
+                        let prop = case_ty
+                            .filter(|_| no_else)
+                            .and_then(|ty| Some(RefProp::of(ty, ty.default_sel()?)));
                         let p = self.ar.push_ref(RefPlan::made(
                             0,
                             vec![Step::Elem(x), Step::Iface(cid, Box::new([]))],
-                            None,
+                            prop,
                             RefDisplay::Spelled(
                                 "(the <conditionalContent> it considers a response)".into(),
                             ),
@@ -974,14 +992,18 @@ impl Outlining<'_> {
                             named.push((key, p, true));
                         }
                     } else if let Some(kinds) = self.rd().case_types(t, x)
-                        && !self.tables[t.index()].is_box(x)
+                        && !self.tables[t.index()].is_box(e)
                     {
+                        // The error is the conditional's, marked where it
+                        // is written; the answer, which shows no error of
+                        // a child's, is the box (DIAGNOSTICS-2.5).
+                        let mark = el.written();
                         self.boxes.box_in_place(
                             &self.settled.templates,
                             &mut self.tables,
                             t,
-                            x,
-                            Error::ResponseTypesInCases { kinds },
+                            e,
+                            Error::ResponseTypesInCases { kinds, mark },
                         );
                     }
                     continue;
@@ -992,6 +1014,7 @@ impl Outlining<'_> {
                 {
                     continue;
                 }
+                types.push(el.component_type);
                 let tag = d.str(el.written()).to_string();
                 let p = self.ar.push_ref(RefPlan::made(
                     0,
@@ -1003,6 +1026,9 @@ impl Outlining<'_> {
                     named.push((key, p, true));
                 }
             }
+        }
+        if placeless && types.iter().any(|&ty| ty != types[0]) {
+            self.settled.undecided_responses.insert((t, e), ());
         }
         for &(scope, n) in &names {
             if d.kind(n) != NodeKind::Macro {

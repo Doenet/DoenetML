@@ -760,3 +760,59 @@ fn an_index_past_an_iteration_or_into_a_group_of_it_says_what_it_holds() {
     assert!(said("$r[1][3]").contains("2 components"));
     assert!(said("$g[2]").contains("2 components"));
 }
+
+#[test]
+fn a_written_type_types_every_item_of_a_repeat_converting_as_a_list_does() {
+    // repeat.type, REPEATS-2.1, LISTS-2.8 (#3826): over a literal list
+    // with references and over a list of values, a `type` reads each
+    // item as its type, with no error; a boolean beside another type, and
+    // a math's entry as a text, are refused at the repeat, never read as
+    // another value.
+    let doc = load(
+        r#"<setup><text name="t">5</text><number name="n">3</number>
+        <list name="ml" type="math">1/4 3</list><list name="tl" type="text">a b</list>
+        <math name="m">(1/2, 3)</math></setup>
+        <p name="a"><repeat type="number" for="1 $t" valueName="v"><number>$v+1</number></repeat></p>
+        <p name="b"><repeat for="2 $n" type="text" valueName="v">[$v]</repeat></p>
+        <p name="c"><repeat for="$ml" type="number" valueName="v">$v</repeat></p>
+        <p name="d"><repeat for="$tl" type="math" valueName="v"><math>2$v</math></repeat></p>
+        <p name="e"><repeat for="$m" type="number" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    let text = |n| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("a"), "2, 6");
+    assert_eq!(text("b"), "[2], [3]");
+    assert_eq!(text("c"), "0.25, 3");
+    assert_eq!(text("d"), "2 a, 2 b");
+    assert_eq!(text("e"), "[0.5], [3]");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let refused =
+        load(r#"<setup><list name="nl" type="number">1 2</list></setup><p name="p"><repeat for="$nl" type="boolean" valueName="v">$v</repeat></p>"#)
+            .unwrap();
+    assert!(
+        refused
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("type=\"boolean\""))
+    );
+    let refused = load(
+        r#"<setup><math name="m">(1/2, x)</math></setup><p name="p"><repeat for="$m" type="text" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(
+        refused
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("entries of a math"))
+    );
+    assert_eq!(
+        refused.rendered_text(refused.resolve_path("p").unwrap()),
+        "[], []"
+    );
+}

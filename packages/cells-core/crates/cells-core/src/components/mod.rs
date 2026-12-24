@@ -1668,19 +1668,9 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
-            // A math's expression, where it has no `expr` of its own: its
-            // default where that is a math (a math choice input's
-            // `selectedValue`, #3731).
-            (_, Some(r))
-                if name == "expr"
-                    && self.prop_index(name).is_none()
-                    && self
-                        .prop_type(r)
-                        .and_then(|t| t.value_kind())
-                        .is_some_and(|k| k == crate::compile::api::ValueKind::Math) =>
-            {
-                Some(r)
-            }
+            // A math's expression: a math choice input's `selectedValue`,
+            // its default (#3731).
+            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
             _ => Some(name),
         }
     }
@@ -2791,10 +2781,12 @@ mod tests {
         // tuple, one input, with references in it (#4759).
         // `reading_one_value`: an operator on one value reads a list in it
         // outside brackets as a blank with a warning (LISTS-1.7).
+        // `collect_value_items`: a `<text>` of a collect of texts or
+        // booleans joins its items, as a capped list's (#3847).
         // `argument_not_a_value`, `names_nothing`: a reference given to a
         // function that names what is no value it takes is a blank with a
         // warning (#4581).
-        const PLAN_CTX_METHODS: usize = 187;
+        const PLAN_CTX_METHODS: usize = 188;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

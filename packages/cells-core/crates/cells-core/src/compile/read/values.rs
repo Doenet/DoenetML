@@ -177,6 +177,14 @@ impl<'a> SourceReader<'a> {
             return false;
         };
         let el = &self.outlined(cur_t).elems[e.index()];
+        // A collect named whole: the list of what it gathers (LISTS-1.2,
+        // LISTS-1.7).
+        if gathers_values(el.component_type)
+            && !(self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && self.dast.macro_has_index(plan.node))
+        {
+            return true;
+        }
         crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
             && el.node != NodeId::NONE
             && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
@@ -1079,4 +1087,20 @@ impl<'a> SourceReader<'a> {
             _ => Some("several".into()),
         }
     }
+}
+
+/// Whether `ty`'s value is the values it gathers (a `<collect>`): no
+/// default prop, and a prop of the values of what it gathers.
+fn gathers_values(ty: crate::components::ComponentType) -> bool {
+    use crate::components::{AggOp, Aggregate, Collection, PropFrom};
+    ty.default_prop().is_none()
+        && ty.prop_defs().iter().any(|d| {
+            matches!(
+                d.from,
+                PropFrom::Aggregate(Aggregate {
+                    op: AggOp::Values { first: None },
+                    over: Collection::Gathered,
+                })
+            )
+        })
 }

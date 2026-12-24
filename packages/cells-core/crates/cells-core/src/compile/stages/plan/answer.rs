@@ -3503,7 +3503,7 @@ impl<'a> Planning<'a> {
                 NodeKind::Element
                     if self.rd.elem_children(t, k).into_iter().any(|x| {
                         self.rd.owned_row(t, answer_e, x).node == n
-                            && (self.rd.reactive_choice_of_ones(t, x).is_some()
+                            && (self.rd.cases_of_ones(t, x).is_some()
                                 || self.tables[t.index()].is_box(x))
                     }) => {}
                 // A component written in it: a response of its value,
