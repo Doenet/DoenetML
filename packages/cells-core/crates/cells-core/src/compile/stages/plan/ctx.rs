@@ -3841,6 +3841,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// How many items the repeat `p` names whole makes, where the DoenetML
+    /// fixes it.
+    pub(crate) fn written_items(&self, p: RefId) -> Option<usize> {
+        self.p.written_items(self.t, p, &mut Vec::new(), false)
+    }
+
     /// The capped list `p` names whole, one [`Self::capped_items`] reads: a
     /// list of a live length (ADR 0129), or a named sequence of one
     /// (`$ci.selectedValues`, a bare `$ci` that selects several, #3691).

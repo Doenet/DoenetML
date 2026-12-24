@@ -346,13 +346,22 @@ pub(crate) fn live_operands_of(
     for entry in entries {
         if let ListEntry::Ref(p) = entry
             && let Some(q) = ctx.items_count(p)
-            && let Some(items) = (1..=MAX_LIVE_ITEMS)
+            && let written = ctx.written_items(p)
+            && let Some(items) = (1..=written.unwrap_or(MAX_LIVE_ITEMS))
                 .map(|k| ctx.item_ref(p, k))
                 .collect::<Option<Vec<_>>>()
             // Each item one value: an iteration of several components is
             // none (LISTS-2.5).
-            && ctx.entry_kind(&ListEntry::Ref(items[0])).is_some()
+            && items
+                .first()
+                .is_none_or(|&p| ctx.entry_kind(&ListEntry::Ref(p)).is_some())
         {
+            // A count the DoenetML fixes: so many entries, none past them.
+            if written.is_some() {
+                out.extend(items.into_iter().map(ListEntry::Ref));
+                last = false;
+                continue;
+            }
             counts.push(q);
             at = out.len();
             out.extend(items.into_iter().map(ListEntry::Ref));
@@ -478,11 +487,19 @@ pub(crate) fn wire_order(
     };
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
-        if n > crate::limits::MAX_VEC_IN - 1 {
+        // An order of texts and maths is told what each of its inputs is, of
+        // so many alone (`kinds_of`); numbers it reads as far as an
+        // operator reads.
+        let numbers = by_prop.is_none() && matches!(mode, Mode::Number | Mode::Boolean);
+        let most = if numbers {
+            crate::limits::MAX_WIDE_VEC_IN - 1
+        } else {
+            crate::limits::MAX_VEC_IN - 1
+        };
+        if n > most {
             return Err(Error::Unsupported(format!(
-                "<{}> of more than {} operands",
+                "<{}> of more than {most} operands",
                 ty.tag(),
-                crate::limits::MAX_VEC_IN - 1
             )));
         }
         // What the order compares: each operand's prop by `sortByProp`, a
