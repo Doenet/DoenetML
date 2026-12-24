@@ -125,9 +125,14 @@ impl ComponentType {
 
     /// The name after an entry of this type of list that is the entry
     /// itself, read and written as it: a vector list's entry is its
-    /// `displacement` (#4378).
+    /// `displacement` (#4378), whether the list holds its own pairs or is
+    /// over a value (#2989).
     pub(crate) fn entry_itself(self) -> Option<&'static str> {
-        (self == ComponentType::VectorList).then_some("displacement")
+        matches!(
+            self,
+            ComponentType::VectorList | ComponentType::OverValueVectorList
+        )
+        .then_some("displacement")
     }
 }
 

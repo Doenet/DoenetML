@@ -464,6 +464,56 @@ impl Outlining<'_> {
         }
     }
 
+    /// Register the names choice `own`, element `e` of template `t`, shows
+    /// again at the ancestors it is in (`$g.x` of `<group name="g">$s</group>`,
+    /// CHOICES-1.5, #3893): not in the template itself, where the bare
+    /// name is its source's, and not where an ancestor holds a component of
+    /// that name already, the source among them. Two shown in one ancestor
+    /// are ambiguous there (NAMES-1.2).
+    fn register_shown_names(&mut self, t: TemplateId, e: ElemId, own: ChoiceId) {
+        let def = &self.settled.choices[own.index()];
+        if !def.reactive && def.num_to_select != Some(1) {
+            return;
+        }
+        let branches = def.branches.clone();
+        let Settled {
+            names, templates, ..
+        } = &mut self.settled;
+        let mut ids: Vec<NameId> = branches
+            .iter()
+            .flat_map(|&b| {
+                templates[b.index()]
+                    .elems
+                    .iter()
+                    .map(move |el| (b, el.name))
+            })
+            .filter(|&(_, name)| name != StrId::NONE)
+            .filter_map(|(b, name)| {
+                let id = names.id_of(self.dast, name)?;
+                names.entry(b, ROOT_SCOPE, id).is_some().then_some(id)
+            })
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let tpl = &templates[t.index()];
+        for id in ids {
+            let mut a = tpl.elems[e.index()].name_scope;
+            while a != ROOT_SCOPE {
+                match names.by_scope.get(&(t, a, id)).copied() {
+                    None => {
+                        names.by_scope.insert((t, a, id), e);
+                        self.shown_names.insert((t, a, id));
+                    }
+                    Some(x) if x != e && self.shown_names.contains(&(t, a, id)) => {
+                        names.by_scope.insert((t, a, id), AMBIGUOUS);
+                    }
+                    Some(_) => {}
+                }
+                a = tpl.elems[a.index()].name_scope;
+            }
+        }
+    }
+
     /// The `<option>` an `<option copy="$o">` copies, by its path of names
     /// (`$o1`, `$s1.a`): the one element of the first name in the
     /// document, then the one of each next name inside it. None for an
@@ -943,6 +993,7 @@ impl Outlining<'_> {
                 && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
             {
                 self.link_rebuilt_branches(p, own, cid);
+                self.register_shown_names(t, e, own);
             }
             r
         })();
@@ -960,87 +1011,113 @@ impl Outlining<'_> {
     /// plain component of branch `k`, written in the same DoenetML,
     /// extends its counterpart in `src`'s branch `k` (ADR 0140 decision 3,
     /// as ADR 0128 decision 1 links a repeat's iterations), so the two are
-    /// one: one state, and a write to either is the source's. A select
-    /// links where it picks one, and one in a branch takes the picks of its
-    /// counterpart; the pick of a select of several, and a repeat, stay
-    /// their own, refused if they hold state (`refuse_stateful_extends`).
+    /// one: one state, and a write to either is the source's.
     pub(super) fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
-        let def = &self.settled.choices[src.index()];
-        if !def.reactive && def.num_to_select != Some(1) {
-            return;
+        let base = self.ar.refs[p.index()].clone();
+        if !dynamic_path(&base) {
+            self.link_branches(&base, own, src);
         }
-        let reactive = def.reactive;
+    }
+
+    /// [`Self::link_rebuilt_branches`], the source choice named by `base`
+    /// from the template `own` stands in. A conditional links each case to
+    /// the source's; a select each of its picks to the source's pick of
+    /// the same position, which is the same option.
+    fn link_branches(&mut self, base: &RefPlan, own: ChoiceId, src: ChoiceId) {
+        let def = &self.settled.choices[src.index()];
+        let (reactive, one) = (def.reactive, def.num_to_select == Some(1));
         let theirs = def.branches.clone();
         let mine = self.settled.choices[own.index()].branches.clone();
         if mine.len() != theirs.len() {
             return;
         }
-        let base = self.ar.refs[p.index()].clone();
-        if base.steps.iter().any(|s| match s {
-            Step::Iter(ix) | Step::Item(_, ix) => {
-                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
-            }
-            _ => false,
-        }) {
-            return;
-        }
         for (k, (&ys, &xs)) in mine.iter().zip(&theirs).enumerate() {
-            let by_node: HashMap<NodeId, ElemId> = self
-                .outlined(xs)
-                .elems
-                .iter()
-                .enumerate()
-                .filter(|(_, x)| x.node != NodeId::NONE)
-                .map(|(i, x)| (x.node, ElemId::from_index(i)))
-                .collect();
-            // A conditional's case `k`; a select's one pick, when it is
-            // this option.
-            let pick = if reactive { k as i64 + 1 } else { 1 };
-            for y in ElemId::below(self.outlined(ys).elems.len()) {
-                let row = &self.outlined(ys).elems[y.index()];
-                if row.cloned {
-                    continue;
+            let pick = if reactive {
+                IndexPlan::constant(k as i64 + 1)
+            } else if one {
+                IndexPlan::constant(1)
+            } else {
+                IndexPlan {
+                    terms: vec![IndexTerm::Iter(0)],
                 }
-                let Some(&x) = by_node.get(&row.node) else {
-                    continue;
-                };
-                // A choice in the branch, written there: its own branches
-                // are linked likewise, a select's picks its counterpart's.
-                let nested = match (&row.body, &self.outlined(xs).elems[x.index()].body) {
-                    (Body::Plain, Body::Plain) => None,
-                    (&Body::Choice(own), &Body::Choice(src)) if row.extend.is_none() => {
-                        Some((own, src))
-                    }
-                    _ => continue,
-                };
-                let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
-                steps.push(Step::Item(
-                    crate::components::Collection::Picks,
-                    IndexPlan::constant(pick),
-                ));
-                steps.push(Step::InOption(xs));
-                steps.push(Step::Elem(x));
-                let link = self.ar.push_ref(RefPlan::made(
-                    base.hops + 1,
-                    steps,
-                    None,
-                    RefDisplay::Spelled("(the choice's branch)".into()),
-                ));
-                if let Some((own, src)) = nested {
-                    if !self.settled.choices[src.index()].reactive {
-                        self.settled.choices[own.index()].follows = Some(link);
-                    }
-                    self.link_rebuilt_branches(link, own, src);
-                    continue;
-                }
-                let row = &mut self.outlined_mut(ys).elems[y.index()];
-                row.extend = Some(link);
-                row.cloned = true;
-                row.copy = CopyKind::Extend;
-                crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
-            }
+            };
+            let mut at = base.clone();
+            at.hops += 1;
+            at.steps = base.steps.iter().map(|s| s.shifted(1)).collect();
+            at.steps
+                .push(Step::Item(crate::components::Collection::Picks, pick));
+            at.steps.push(Step::InOption(xs));
+            self.link_body(&at, ys, xs, "(the choice's branch)");
         }
     }
+
+    /// Links body `ys`, shown again from body `xs`, which `at` names from
+    /// `ys`: each plain component to its counterpart, and what a repeat or
+    /// a choice in it holds the same way, one level down.
+    pub(super) fn link_body(
+        &mut self,
+        at: &RefPlan,
+        ys: TemplateId,
+        xs: TemplateId,
+        label: &'static str,
+    ) {
+        let by_node: HashMap<NodeId, ElemId> = self
+            .outlined(xs)
+            .elems
+            .iter()
+            .enumerate()
+            .filter(|(_, x)| x.node != NodeId::NONE)
+            .map(|(i, x)| (x.node, ElemId::from_index(i)))
+            .collect();
+        for y in ElemId::below(self.outlined(ys).elems.len()) {
+            let row = &self.outlined(ys).elems[y.index()];
+            if row.cloned {
+                continue;
+            }
+            let Some(&x) = by_node.get(&row.node) else {
+                continue;
+            };
+            let mut steps = at.steps.clone();
+            steps.push(Step::Elem(x));
+            let plan = RefPlan::made(at.hops, steps, None, RefDisplay::Spelled(label.into()));
+            match (&row.body, &self.outlined(xs).elems[x.index()].body) {
+                (Body::Plain, Body::Plain) => {}
+                (&Body::Repeat { template: yb }, &Body::Repeat { template: xb }) => {
+                    let mut inner = plan.clone();
+                    inner.hops += 1;
+                    inner.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                    inner.steps.push(Step::Iter(IndexPlan {
+                        terms: vec![IndexTerm::Iter(0)],
+                    }));
+                    self.link_body(&inner, yb, xb, label);
+                    continue;
+                }
+                (&Body::Choice(yc), &Body::Choice(xc)) => {
+                    self.link_branches(&plan, yc, xc);
+                    continue;
+                }
+                _ => continue,
+            }
+            let link = self.ar.push_ref(plan);
+            let row = &mut self.outlined_mut(ys).elems[y.index()];
+            row.extend = Some(link);
+            row.cloned = true;
+            row.copy = CopyKind::Extend;
+            self.work.clones.linked.insert((ys, y), (xs, x));
+            crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+        }
+    }
+}
+
+/// Whether path `p` has an index a value gives, which names no one
+/// component to link to.
+pub(super) fn dynamic_path(p: &RefPlan) -> bool {
+    p.steps.iter().any(|s| match s {
+        Step::Iter(ix) | Step::Item(_, ix) => {
+            ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
+        }
+        _ => false,
+    })
 }
 
 /// Whether node `n` is inside element `o`.

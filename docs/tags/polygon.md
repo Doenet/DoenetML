@@ -226,13 +226,6 @@ expectedFailures:
         reason: "the symbol is padded to the point (A, 0)"
         fails:
             - "after the load: $pg.vertices[2] is"
-    cells:
-        ref: "#4070, #3441"
-        reason: "the vertex is NaN, with a warning at the whole tag"
-        fails:
-            - "after the load: $pg.vertices[2] is"
-            - 'after the load: unexpected warning cells-point-not-numerical at "<polygon name=\"pg\"'
-            - 'after the load: unexpected warning cells-point-not-numerical at "<polygon name=\"q\"'
 ```
 
 ```yaml case

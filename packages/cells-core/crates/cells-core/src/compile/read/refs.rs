@@ -2151,10 +2151,11 @@ impl<'a> SourceReader<'a> {
                     At::Iteration
                         if self.child_named(cur_t, ROOT_SCOPE, names[i])?.is_none()
                             && let Some(x) = self.one_elem(cur_t)
-                            && names_prop(
+                            && (names_prop(
                                 self.outlined(cur_t).elems[x.index()].component_type,
                                 name,
-                            ) =>
+                            ) || name.trim() == "value"
+                                && self.item_itself(cur_t).is_some()) =>
                     {
                         steps.push(Step::Elem(x));
                         at = At::Elem(x);
@@ -2355,6 +2356,19 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     let (x, sel) = self.response_at(ar, cur_t, e, record, field, display)?;
+                    // What a line response is now, the line itself, so a line
+                    // can be made from it (TYPES-2.1, #4481).
+                    if !record.1
+                        && x != e
+                        && let Some((p, _)) = self.object_response(ar, cur_t, x)
+                        && ar.refs[p.index()].hops == 0
+                        && steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                        && let Some(&Step::Elem(line)) = ar.refs[p.index()].steps.last()
+                    {
+                        steps = ar.refs[p.index()].steps.clone();
+                        at = At::Elem(line);
+                        break;
+                    }
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
@@ -2757,8 +2771,24 @@ impl<'a> SourceReader<'a> {
                             let e = self
                                 .child_named(cur_t, ROOT_SCOPE, names[i])?
                                 .ok_or_else(|| Error::UnknownName(display.to_string()))?;
-                            steps.push(Step::Elem(e));
-                            at = At::Elem(e);
+                            // `$r[2].d`: an item that is a record is the
+                            // iteration it stands for, as `$d` is inside
+                            // the repeat (CHOICES-1.5, #3825).
+                            if matches!(at, At::Iteration)
+                                && e == ElemId::new(0)
+                                && let Some(record) = self.settled.records.get(&cur_t)
+                            {
+                                hops = record.seen_through(&mut steps, hops).ok_or_else(|| {
+                                    Error::Unsupported(format!(
+                                        "'${display}' reads an item that holds several components through a choice or a collection"
+                                    ))
+                                })?;
+                                cur_t = record.body;
+                                at = At::Iteration;
+                            } else {
+                                steps.push(Step::Elem(e));
+                                at = At::Elem(e);
+                            }
                         }
                         // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
                         // repeat-like type's items by the names it gives them
@@ -2908,8 +2938,19 @@ impl<'a> SourceReader<'a> {
                             // `value` is the same.
                             let in_points =
                                 matches!(steps.last(), Some(Step::Item(Collection::ListPoints, _)));
-                            let name = match component_type.entry_itself() {
-                                Some(itself) if in_points && name == "value" => itself,
+                            let itself = if in_points {
+                                component_type.entry_itself()
+                            } else if matches!(
+                                steps.as_slice(),
+                                [.., Step::Iter(_), Step::Elem(x)] if *x == e
+                            ) {
+                                // An entry of a list over a value (#2989).
+                                self.item_itself(cur_t)
+                            } else {
+                                None
+                            };
+                            let name = match itself {
+                                Some(itself) if name == "value" => itself,
                                 _ => name,
                             };
                             if component_type.entry_itself() == Some(name)
@@ -3281,6 +3322,17 @@ impl<'a> SourceReader<'a> {
                             // inside the handle; a number is a sequence of one).
                             // A matrix's `rows[2]`, `columns[2][1]`, derived
                             // (CORE-REQUESTS row 73), the same.
+                            // One feedback (`$ans.feedbacks[2]`): an entry of
+                            // those given, not of their joined text.
+                            let sel = if component_type.canonical_prop(name) == "feedbacks"
+                                && d.part_indices(part).next().is_some()
+                            {
+                                component_type
+                                    .derived_sel(crate::components::derived::FEEDBACK_ENTRIES)
+                                    .or(sel)
+                            } else {
+                                sel
+                            };
                             let in_handle = |s: PropSel| match s {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
@@ -3347,7 +3399,8 @@ impl<'a> SourceReader<'a> {
                                         && component_type.default_sel() == Some(one));
                                 // How many indices its value takes: a
                                 // matrix's two (a row, then an entry), a list
-                                // of points' two (a point, then a coordinate).
+                                // of points' two (a point, then a coordinate), a
+                                // text's pieces' or feedbacks' one.
                                 let depth = if component_type.def().flags.matrix
                                     && component_type.handle_sel() == Some(one)
                                     || component_type.entries_name_coords(name)
@@ -3355,6 +3408,11 @@ impl<'a> SourceReader<'a> {
                                         .contains(&component_type.canonical_prop(name))
                                 {
                                     Some(2)
+                                } else if one.derived().is_some_and(|(op, _)| {
+                                    crate::components::derived::pieces_split(op).is_some()
+                                }) {
+                                    // A piece of a text is a text.
+                                    Some(1)
                                 } else {
                                     None
                                 };
@@ -4169,6 +4227,19 @@ impl<'a> SourceReader<'a> {
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
             }
+        }
+        // The item of a repeat over objects is chosen among them cell by
+        // cell, which a list of the object's (its vertices) is not: refused,
+        // not a blank (#3825).
+        if matches!(steps.last(), Some(&Step::Elem(x)) if x == ElemId::new(0))
+            && self.settled.chosen_items.contains(&cur_t)
+            && (!entries.is_empty()
+                || matches!(prop, Some(RefProp { sel: PropSel::At(at), .. })
+                    if !matches!(at, PropAt::Position(_))))
+        {
+            return Err(Error::Unsupported(format!(
+                "'${display}' reads a list of the item of a <repeat> over several components"
+            )));
         }
         // The input a field with an index reaches: its response, the one
         // that iteration holds, or the answer's own (ANSWERS-1.2).
@@ -6089,6 +6160,16 @@ impl<'a> SourceReader<'a> {
         // A group stands for what it holds, which is not one type.
         let first = types.next()??;
         (!first.plays(Role::Group) && types.all(|ty| ty == Some(first))).then_some(first)
+    }
+
+    /// The name after an entry of a list over a value that is the entry
+    /// itself, where `t` is such a list's item: a vector list's
+    /// `displacement`, which its `value` reads (#4378, #2989).
+    fn item_itself(&self, t: TemplateId) -> Option<&'static str> {
+        let (pt, e) = self.outlined(t).parent?;
+        self.outlined(pt).elems[e.index()]
+            .component_type
+            .entry_itself()
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {

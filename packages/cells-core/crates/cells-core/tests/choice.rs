@@ -745,8 +745,8 @@ fn a_bare_reference_shows_the_whole_pick() {
 }
 
 /// A choice shown again shows what its source drew, in a select or a
-/// sampler inside a branch too (CHOICES-1.1, #3015); one it can't follow,
-/// in a repeat, is refused rather than drawn anew.
+/// sampler inside a branch, or in a repeat there, too (CHOICES-1.1,
+/// #3015).
 #[test]
 fn a_choice_shown_again_draws_nothing_anew() {
     let select = r#"<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select>"#;
@@ -755,6 +755,7 @@ fn a_choice_shown_again_draws_nothing_anew() {
         select.to_string(),
         sampler.to_string(),
         format!("<select><option>{select} y</option></select>"),
+        format!(r#"<repeat for="1 2">{sampler}</repeat>"#),
     ] {
         for choice in [
             format!(r#"<select name="s"><option>{held} z</option></select>"#),
@@ -772,8 +773,24 @@ fn a_choice_shown_again_draws_nothing_anew() {
             }
         }
     }
-    let (_, e) = load_error(&format!(
-        r#"<p><select name="s"><option><repeat for="1 2">{sampler}</repeat> z</option></select></p><p>$s</p>"#
-    ));
-    assert!(e.contains("would make them anew"), "{e}");
+}
+
+/// An input in a pick of a select of several shown again is the pick's own
+/// (ADR 0140): typed in one, the other follows.
+#[test]
+fn an_input_in_a_pick_of_several_shown_again_is_one_input() {
+    for seed in 0..3 {
+        let mut doc = load_seeded(
+            r#"<select name="s" numToSelect="2"><option><mathInput name="m" prefill="a"/></option><option><mathInput name="m" prefill="b"/></option><option><mathInput name="m" prefill="c"/></option></select>
+<select name="s2" extend="$s"/><p name="p">$s[1].m $s[2].m</p><p name="q">$s2[1].m $s2[2].m</p>"#,
+            seed,
+        );
+        assert_eq!(text(&doc, "p"), text(&doc, "q"));
+        type_into(&mut doc, "s2[2].m", "x");
+        assert!(text(&doc, "p").ends_with('x'), "{}", text(&doc, "p"));
+        assert_eq!(text(&doc, "p"), text(&doc, "q"));
+        type_into(&mut doc, "s[1].m", "y");
+        assert_eq!(text(&doc, "p"), "y x");
+        assert_eq!(text(&doc, "p"), text(&doc, "q"));
+    }
 }
