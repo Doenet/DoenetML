@@ -148,6 +148,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Text { latex })
     }
 
+    /// A reference to prop `name` of element child `k` where it is a
+    /// `<math>` written, shown: what a label of one math reads (#4375).
+    fn sole_math_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let row = self.p.rd.own_row(self.t, k);
+        let d = self.p.rd.dast;
+        if !crate::components::containers::label::labels_with_latex(row.component_type)
+            || row.node == NodeId::NONE
+            || d.attr_peek(row.node, "hide").is_some()
+        {
+            return None;
+        }
+        self.child_prop(k, name)
+    }
+
     /// A reference to element child `k`'s prop `name`, if its type has one.
     fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
         let ty = self.p.rd.own_row(self.t, k).component_type;
@@ -265,6 +279,23 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 return Ok(Some(Source::reference(p)));
             }
+            // A label of one `<math>` is its LaTeX between `\(` and `\)`,
+            // and a change written to the label sets the math's LaTeX, its
+            // delimiters taken off (#4375), as the current core has it.
+            if let Some(latex) = self.sole_math_prop(k, "latex") {
+                let latex = wiring.hidden(Source::reference(latex));
+                return Ok(Some(Source::computed(
+                    OpSpec::Sym(SymKind::DelimitedLatex),
+                    vec![latex],
+                )));
+            }
+        }
+        // Its text or LaTeX is the math's, which a change sets (#4375).
+        if let Joined::Text { latex } = mode
+            && let [Child::Elem(k)] = children[..]
+            && let Some(p) = self.sole_math_prop(k, if latex { "latex" } else { "text" })
+        {
+            return Ok(Some(Source::reference(p)));
         }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
@@ -1327,6 +1358,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// How a reference breaks its text when it names a text's
+    /// `characters`, `words` or `list` whole, no index (#2988).
+    pub(crate) fn ref_pieces(&self, p: RefId) -> Option<crate::program::text_ops::SplitBy> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rp = plan.prop.filter(|_| plan.entries.is_empty())?;
+        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
+    }
+
     /// A prop of the element a reference names, as an operator's argument.
     pub(crate) fn reference_prop(&mut self, p: RefId, prop: &'static str) -> Result<Arg> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
@@ -1522,6 +1561,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// to numbers.
     pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {
         self.p.ar.arena.is_numeric(id)
+    }
+
+    /// Math text `id` that is one reference naming, whole, a component
+    /// with no value a math reads (`<math>$ion</math>`): a warning at it,
+    /// and it names nothing, the blank (VALUES-1.3, #4513), as a
+    /// `<number>` or a `<boolean>` reads one.
+    pub(crate) fn blank_valueless_leaf(&mut self, id: ExprId) {
+        let Expr::Cell(p) = *self.p.ar.arena.get(id) else {
+            return;
+        };
+        let what = self.component_type().tag();
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return;
+        }
+        let Some(ty) = self
+            .p
+            .rd
+            .ref_target_type(&self.p.ar, self.t, p)
+            .ok()
+            .flatten()
+            .filter(|&ty| crate::components::values::boolean::valueless_in_math(ty))
+        else {
+            return;
+        };
+        let shown = self.ref_shown(p);
+        let message = format!(
+            "{shown} is a <{}>, which has no value a <{what}> can read. To read one of its properties, name it, as {shown}.prop",
+            ty.tag()
+        );
+        self.type_mix(Some(p), &message);
+        let plan = self.p.ar.ref_mut(p);
+        plan.steps = vec![Step::Nothing];
+        plan.hops = 0;
     }
 
     /// Whether math text `id` reads no cell: written alone, with no
@@ -3305,16 +3378,33 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// How many references attribute `name` of the element's child
+    /// `child` writes (`ref="$P $Q"`: 2); 0 when it isn't written.
+    pub(crate) fn child_attr_references(&self, child: &Inner, name: &str) -> usize {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return 0;
+        }
+        let d = self.p.rd.dast;
+        d.attr_peek(node, name).map_or(0, |a| {
+            d.attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                .count()
+        })
+    }
+
     /// A warning at the element's child `child`, which it is about, its
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
     /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
-    /// code's blank `subject`.
+    /// code's blank `subject`, and `more` its others.
     pub(crate) fn warn_at_child(
         &mut self,
         child: &Inner,
         code: &'static str,
         message: impl Fn(&str) -> String,
+        more: &[(&'static str, String)],
     ) -> Warned {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
@@ -3330,7 +3420,10 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
         };
-        let args = [("subject", subject.clone())].into_iter().collect();
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
         self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 

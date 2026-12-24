@@ -140,24 +140,44 @@ fn mod_written_in_math_text_is_evaluated() {
         r#"<number name="k">4</number>
         <graph><text anchor="(mod($k,3), 1)" name="u">D</text></graph>
         <p name="p"><number>mod(4,3)</number>|<number>mod(-1,3)</number>|<number>mod(7.5,2)</number>|<number>mod($k-1, 3)+1</number>|<math>mod(x,3)</math>|$u.anchor</p>
-        <p name="q"><math name="m">mod(17,3)</math>|<math simplify>mod($k,3)</math>|$m.isNumber</p>"#,
+        <p name="q"><math name="m">mod(17,3)</math>|<math simplify>mod($k,3)</math>|$m.isNumber</p>
+        <p name="r"><math name="e">mod(<number>17</number>,<number>3</number>)</math>|$e.isNumber|<math simplify>mod(<number>17</number>,3)</math>|<number>mod(<number>17</number>,3)</number></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "1|2|1.5|1|mod(x, 3)|(1, 1)");
     // A math keeps it as the current core does: no number until simplified.
     assert_eq!(text(&doc, "q"), "mod(17, 3)|1|false");
+    // So with elements inside it: as written, a number where one is read.
+    assert_eq!(text(&doc, "r"), "mod(17, 3)|false|2|2");
+}
+
+/// A `<math>` keeps `min` and `max` as written too, as the current core
+/// does, with numbers, elements or references in them; simplified, or
+/// in a `<number>`, they are evaluated (#4740).
+#[test]
+fn a_math_keeps_min_and_max_as_written() {
+    let doc = load(
+        r#"<setup><number name="a">3</number><number name="b">17</number></setup>
+        <p name="p"><math name="m0">min(3,17)</math>|<math simplify>min(3,17)</math>|<math name="m2">min(<number>3</number>,<number>17</number>)</math>|<math name="m3" simplify>max(<number>3</number><number>17</number>)</math>|<math name="m4">max($a,$b)</math>|<number>min(3,17)</number></p>
+        <p name="q">$m0.isNumber $m2.isNumber $m3.isNumber $m4.isNumber</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "min(3, 17)|3|min(3, 17)|51|max(3, 17)|3");
+    assert_eq!(text(&doc, "q"), "false false true false");
 }
 
 /// CORE-REQUESTS row 195: a `<number>` evaluates the engine's functions of
 /// numbers as the current core does, over literals and references; `log(x,
-/// b)` and `round(x, n)` take a base and places; `log(0)` is NaN; and a
-/// formula keeps `round`, `floor`, `min` and `max` as written.
+/// b)` and `round(x, n)` are kept as written, so NaN as a number; `log(0)`
+/// is NaN, a math's number too; and a formula keeps `round`, `floor`, `min`
+/// and `max` as written.
 #[test]
 fn the_engines_functions_are_evaluated_in_a_number() {
     let doc = load(
         r#"<number name="n">5</number>
         <p name="p"><number>erf(1)</number>|<number>acoth(2)</number>|<number>acsch(2)</number>|<number>asech(0.5)</number>|<number>atan2(1,2)</number>|<number>nPr(5,2)</number>|<number>nCr(5,2)</number>|<number>nthroot(-8,3)</number>|<number>5!</number>|<number>arg(-1)</number>|<number>re(3)</number>|<number>im(3)</number></p>
-        <p name="q"><number>log(0)</number>|<number>log(8,2)</number>|<number>round(2.345,2)</number>|<number>nCr($n,2)</number>|<number>$n!</number>|<number>log($n*8/5,2)</number></p>
+        <p name="q"><number>log(0)</number>|<number>log(8,2)</number>|<number>round(2.345,2)</number>|<number>nCr($n,2)</number>|<number>$n!</number>|<number>log($n*8/5,2)</number>|$l.number</p><math name="l">log(0)</math>
         <function name="f">round(x, 2)</function><function name="g">floor(x) + max(x, 1)</function>
         <p name="r">$$g(2.5)|<math>round(x)</math>|<math>log(8,2)</math>|<math>erf(1)</math></p>"#,
     )
@@ -166,7 +186,7 @@ fn the_engines_functions_are_evaluated_in_a_number() {
         text(&doc, "p"),
         "0.843|0.549|0.481|1.32|0.464|20|10|-2|120|3.14|3|0"
     );
-    assert_eq!(text(&doc, "q"), "NaN|3|2.35|10|120|3");
+    assert_eq!(text(&doc, "q"), "NaN|NaN|NaN|10|120|NaN|NaN");
     // A formula and a math keep them as written: the engine's to read.
     assert_eq!(text(&doc, "r"), "4.5|round(x)|log(8, 2)|erf(1)");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());

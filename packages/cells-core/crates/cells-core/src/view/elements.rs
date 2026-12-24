@@ -174,6 +174,11 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                                 let k = r.num(ci, "selectedIndex");
                                 value.is_empty() && (k.is_nan() || k == 0.0)
                             });
+                            // So is a bare `$a` of an answer not yet
+                            // submitted (answers.md, CORE-REQUESTS row 201);
+                            // a `$t` of an empty text input is empty.
+                            let answer = unsubmitted_answer_of(r, c);
+                            let blank = blank || (answer.is_some() && value.is_empty());
                             let value = if blank {
                                 super::read::BLANK.to_string()
                             } else {
@@ -185,7 +190,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ]);
                             // Drawn as the JS viewer's `_blank`, announced as a blank;
                             // sent either way, since an update merges its props.
-                            if input.is_some() {
+                            if input.is_some() || answer_of(r, c).is_some() {
                                 out.insert("blank".to_string(), blank.into());
                             }
                             super::graph::insert_text_style(r, c, &mut out);
@@ -1250,6 +1255,25 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
 
 /// The choice input whose `selectedValue` text `c` is a bare reference to
 /// (no element of its own): it shares that cell.
+/// The answer text `c` is a bare reference to (`$a`): a text made for
+/// the reference, whose referent is an answer.
+fn answer_of(r: &Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    let doc = r.doc;
+    if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
+        return None;
+    }
+    doc.components
+        .referent(c)
+        .filter(|&a| doc.component_type(a).tag() == "answer")
+}
+
+/// [`answer_of`], while that answer has never been submitted.
+fn unsubmitted_answer_of(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    let a = answer_of(r, c)?;
+    let n = r.num(a, "numSubmissions");
+    (n.is_nan() || n == 0.0).then_some(a)
+}
+
 fn selected_value_of(r: &Reader<'_>, c: CompIdx) -> Option<CompIdx> {
     let doc = r.doc;
     if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {

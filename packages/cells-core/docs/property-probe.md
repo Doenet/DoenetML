@@ -7,15 +7,15 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   130 | 6164 |    2% |
+| properties missing                                  |   118 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   101 |      |       |
-| … meta                                              |     4 |      |       |
+| … computed                                          |    90 |      |       |
+| … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   458 | 4863 |    9% |
+| attributes refused                                  |   447 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
-| attributes failing at the probe's value             |    56 |      |       |
+| attributes failing at the probe's value             |    57 |      |       |
 
 Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
@@ -46,7 +46,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
-| `bestFitLine`                    |          3/37 |    0 |     0 |    0 |        3 |          4/22 |
+| `bestFitLine`                    |          1/37 |    0 |     0 |    0 |        1 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -68,7 +68,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `chart`                          |         11/38 |    0 |     0 |    0 |       11 |          5/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
-| `circle`                         |          2/43 |    0 |     0 |    0 |        2 |         12/38 |
+| `circle`                         |          2/43 |    0 |     0 |    0 |        2 |          8/38 |
 | `clampFunction`                  |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
 | `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         14/40 |
@@ -91,7 +91,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeProduct`              |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeSum`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
-| `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          6/34 |
+| `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          5/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `derivative`                     |          2/54 |    0 |     2 |    0 |        0 |          5/35 |
@@ -134,7 +134,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `implies`                        |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `indexOf`                        |          1/13 |    0 |     0 |    0 |        1 |          2/14 |
 | `insert`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `intComma`                       |          9/25 |    0 |     0 |    0 |        9 |          2/11 |
+| `intComma`                       |          0/25 |    0 |     0 |    0 |        0 |          1/11 |
 | `integer`                        |          0/24 |    0 |     0 |    0 |        0 |          1/19 |
 | `intersection`                   |           0/3 |    0 |     0 |    0 |        0 |           1/7 |
 | `interval`                       |          0/50 |    0 |     0 |    0 |        0 |          1/27 |
@@ -193,7 +193,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `page`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `paginator`                      |           0/9 |    0 |     0 |    0 |        0 |           0/7 |
 | `paginatorControls`              |          0/11 |    0 |     0 |    0 |        0 |          0/10 |
-| `parabola`                       |          1/37 |    1 |     0 |    0 |        0 |         10/30 |
+| `parabola`                       |          0/37 |    0 |     0 |    0 |        0 |          5/30 |
 | `paragraphs`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `parsons`                        |          0/27 |    0 |     0 |    0 |        0 |          1/13 |
 | `part`                           |          0/33 |    0 |     0 |    0 |        0 |          0/33 |

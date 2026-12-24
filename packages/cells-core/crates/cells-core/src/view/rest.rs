@@ -4,7 +4,7 @@
 //! paginators, a code editor, a chart, a ref, a cascade and an animation's
 //! clock. The bridge's contracts for them (`contracts.ts`), ported.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::document::{Child, CompIdx, Document};
 use crate::program::SAMPLES;
@@ -14,6 +14,16 @@ use super::graph::{curve_props, run};
 use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
 use super::read::{Reader, children_of_type, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
+
+/// The components of type `tag` whose parent is `c`, in order: those a
+/// list's element children are, which its child list doesn't hold (a
+/// chart's `<series>`, CORE-REQUESTS row 199).
+fn held_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
+    (0..doc.n_components())
+        .map(CompIdx::from_index)
+        .filter(|&k| doc.parent(k) == Some(c) && doc.component_type(k).tag() == tag)
+        .collect()
+}
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -922,6 +932,59 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     // image's and a graph's.
                     ("decorative", r.bool(c, "decorative").into()),
                 ]);
+                // Its `<series>` children, each a series of its own, as the
+                // current core's `seriesData` (CORE-REQUESTS row 199): sent
+                // only where it has one. Its list holds no element child, so
+                // each is found as a component whose parent it is.
+                // Each in its own style number, else the chart's and one more
+                // for each series before it, as the current core's
+                // `seriesStyleNumbers`.
+                // A chart draws in a style's colors, so style 0, which draws
+                // none, is read as 1, as the current core's default.
+                let (chart_style, reads) = r.doc.style_number(c);
+                for cell in reads {
+                    r.cell(cell);
+                }
+                let chart_style = if chart_style == 0.0 { 1.0 } else { chart_style };
+                let series: Vec<Value> = held_of_type(r.doc, c, "series")
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, k)| {
+                        let (own, reads) = r.doc.written_style_number(k);
+                        for cell in reads {
+                            r.cell(cell);
+                        }
+                        let n = own.unwrap_or(chart_style + i as f64);
+                        let style: Map<String, Value> =
+                            match serde_json::from_str(&r.doc.selected_style_numbered(k, n)) {
+                                Ok(Value::Object(m)) => m,
+                                _ => Map::new(),
+                            };
+                        let values: Vec<Value> = list_cells(r.doc, k)
+                            .to_vec()
+                            .into_iter()
+                            .map(|cell| num(r.cell(cell)))
+                            .collect();
+                        // Its last `<label>`, which its list holds as no child.
+                        let label = match held_of_type(r.doc, k, "label").last() {
+                            Some(&l) => super::inputs::label_value(r, l),
+                            None => String::new(),
+                        };
+                        Value::Object(serde_json::Map::from_iter(props([
+                            (
+                                "labelHasLatex",
+                                super::inputs::label_has_latex(&label).into(),
+                            ),
+                            ("label", label.into()),
+                            ("values", values.into()),
+                            ("styleNumber", n.into()),
+                            ("selectedStyle", Value::Object(style)),
+                        ])))
+                    })
+                    .collect();
+                if !series.is_empty() {
+                    out.insert("series".into(), series.into());
+                }
                 for name in ["legend", "displayValues", "markers"] {
                     if r.doc.attr_through(c, name).is_some() {
                         out.insert(

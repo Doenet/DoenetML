@@ -125,16 +125,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => None,
         })
         .collect();
-    let [p1, p2] = refs[..] else {
-        return Err(Error::Unsupported(
-            "<regionBetweenCurves> whose children are not two functions".into(),
-        ));
-    };
     if refs.len() != toks.len() {
         return Err(Error::Unsupported(
-            "<regionBetweenCurves> whose children are not two functions".into(),
+            "<regionBetweenCurves> whose children are not functions".into(),
         ));
     }
+    // Between its first two functions, as the current core's; with fewer
+    // it has none, and nothing is drawn.
+    let &[p1, p2, ..] = &refs[..] else {
+        wiring.set_planned(Planned {
+            boundaryValue1: b1,
+            boundaryValue2: b2,
+            flipFunctions: Wire::constant(f64::from(attrs.flipFunctions)),
+            haveFunctions: Wire::constant(0.0),
+            function1: Wire::absent(),
+            variable1: Wire::absent(),
+            domainMin1: Wire::absent(),
+            domainMax1: Wire::absent(),
+            domainMinClosed1: Wire::absent(),
+            domainMaxClosed1: Wire::absent(),
+            function2: Wire::absent(),
+            variable2: Wire::absent(),
+            domainMin2: Wire::absent(),
+            domainMax2: Wire::absent(),
+            domainMinClosed2: Wire::absent(),
+            domainMaxClosed2: Wire::absent(),
+            functionKind1: Wire::constant(0.0),
+            functionKind2: Wire::constant(0.0),
+            // No samples to read.
+            curve: Wire::constant(0.0),
+            samples1: Wire::absent(),
+            samples2: Wire::absent(),
+        });
+        return Ok(wiring);
+    };
     let (f1, have1) = function_props(ctx, &mut wiring, p1)?;
     let (f2, have2) = function_props(ctx, &mut wiring, p2)?;
     let kind1 = function_kind(ctx, &mut wiring, p1)?;

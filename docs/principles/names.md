@@ -2098,12 +2098,6 @@ expectedFailures:
             - 'after step 3 (reload): p shows'
             - 'after step 3 (reload): no error at "$g[2].v"'
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
-    cells:
-        ref: "#3811"
-        reason: "a group copied from an iteration is refused (cells-uncopyable-type)"
-        fails:
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written

@@ -189,6 +189,33 @@ spec! {
         diagnostics["doenet-e0093"]
     }
 
+    // #4594, DIAGNOSTICS-2.7: a tag made from such a reference is built,
+    // with the blank, its error at the reference.
+    case "a tag made from a name a branch lacks is built with the blank" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><number name="x">1</number></case>
+                    <else><text>no</text></else>
+                  </conditionalContent>
+                  <number name="m" extend="$cc.x"/>"#;
+        expect { "m.value" = crate::program::MISSING }
+        diagnostics["doenet-e0093"]
+    }
+
+    // ADR 0143, decision 1 (#3840): a list of numbers beside a list of
+    // maths is one type, a list of maths, by index and as a value.
+    case "a list of numbers in one case and of maths in another is a list of maths" {
+        doenet r#"<booleanInput name="bi" prefill="true"/>
+                  <conditionalContent name="cc">
+                    <case condition="$bi"><list name="x" type="number">1 2</list></case>
+                    <else><list name="x" type="math">3 y</list></else>
+                  </conditionalContent>
+                  <number name="n">$cc.x.numItems</number><math name="m">$x[2]^2</math><math name="f">$cc.x[1]</math>"#;
+        expect { "n.value" = 2, "m.expr" = "2^2", "f.expr" = "1" }
+        request { "bi.value" = 0 }
+        expect { "n.value" = 2, "m.expr" = "y^2", "f.expr" = "3" }
+    }
+
     case "a one-pick select stands for the component it picks in a branch" {
         doenet r#"<boolean name="b">true</boolean>
                   <conditionalContent name="cc">

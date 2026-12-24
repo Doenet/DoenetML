@@ -2666,7 +2666,13 @@ mod tests {
         // wrong entry (CORE-REQUESTS row 175).
         // `reads_response`: a `<boolean>` of an answer's response, missing
         // before a submission, is false (ANSWERS-1.2).
-        const PLAN_CTX_METHODS: usize = 174;
+        // `ref_pieces`: a text reads `$t.words` whole as its pieces
+        // joined (#2988).
+        // `child_attr_references`: an annotation's `ref` PreFigure reads
+        // (CORE-REQUESTS row 187).
+        // `blank_valueless_leaf`: a reference that is a math to a component
+        // with no value a math reads is a warning and the blank (#4513).
+        const PLAN_CTX_METHODS: usize = 177;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

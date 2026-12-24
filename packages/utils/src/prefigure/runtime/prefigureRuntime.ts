@@ -7,7 +7,20 @@ import {
 const PREFIGURE_BUILD_DEBOUNCE_COLD_MS = 1000;
 const PREFIGURE_BUILD_DEBOUNCE_WARM_MS = 40;
 
-export type PrefigureModule = typeof import("@doenet/prefigure");
+/**
+ * What this uses of the `@doenet/prefigure` module, which it loads from a
+ * URL at run time (`PREFIGURE_MODULE_URL`), never at build time: the
+ * functions it calls, typed here so `@doenet/utils` needs neither the
+ * package nor its build (and none of its Pyodide runtime comes into
+ * `dist/`). They match `packages/prefigure/src/index.ts`.
+ */
+export type PrefigureModule = {
+    initPrefigure(indexURL?: string): Promise<void>;
+    compilePrefigure(
+        source: string,
+        options?: { mode?: "svg" | "tactile"; indexURL?: string },
+    ): Promise<PrefigureBuildResult>;
+};
 
 export type PrefigureBuildResult = {
     svg: string;
