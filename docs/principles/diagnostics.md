@@ -719,14 +719,6 @@ doenetML: |
     <textInput copy="$t"/>
 expect:
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4245"
-        reason: "each extend and copy is reported, the source's short description unread"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -828,14 +820,6 @@ doenetML: <setup><graph name="g"/><textInput name="ti"/><image name="i" source="
 expect:
     shows: x
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4245"
-        reason: "each is reported"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
 ```
 
 ```yaml case
@@ -848,12 +832,6 @@ doenetML: |
 expect:
     shows: x
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4245"
-        reason: "each is reported"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case

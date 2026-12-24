@@ -7713,12 +7713,6 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
-    cells:
-        ref: "#4703"
-        reason: "the errors list no types"
-        fails:
-            - 'after the load: no error at "type=\"banana\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"banana\""'
 ```
 
 ```yaml case
@@ -8268,20 +8262,6 @@ expectedFailures:
         reason: "the attributes' errors show no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4703"
-        reason: "the errors list no types"
-        fails:
-            - 'after the load: no error at "type=\"group\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"group\""'
-            - 'after the load: no error at "type=\"mathInput\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"mathInput\""'
-            - 'after the load: no error at "type=\"repeat\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"repeat\""'
-            - 'after the load: no error at "type=\"sum\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"sum\""'
-            - 'after the load: no error at "type=\"textList\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"textList\""'
 ```
 
 ```yaml case
