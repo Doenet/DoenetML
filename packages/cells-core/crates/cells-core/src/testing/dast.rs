@@ -211,7 +211,7 @@ pub fn build(nodes: impl IntoIterator<Item = Node>) -> Dast {
     let kids: Vec<NodeId> = nodes.into_iter().map(|n| write(&mut w, n)).collect();
     let mut dast = w.finish(&kids);
     // As every loader does (`Dast::from_json`).
-    dast.hide_empty_values(crate::components::attr_takes_one_value);
+    dast.settle_attributes();
     dast
 }
 
