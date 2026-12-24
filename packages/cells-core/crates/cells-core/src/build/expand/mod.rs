@@ -223,6 +223,9 @@ pub(in crate::build) struct Builder<'c> {
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// The stand-ins whose slots wait for a member that copies a list, and
+    /// their members (`size_stand_in`).
+    pub(in crate::build) unsized_stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
@@ -733,6 +736,7 @@ impl<'c> Builder<'c> {
             comp_choice: HashMap::default(),
             coord_maths: HashMap::default(),
             stand_ins: HashMap::default(),
+            unsized_stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
             missing: None,
             derived: HashMap::default(),
@@ -1466,6 +1470,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.size_stand_ins()?;
         self.expand_rows();
         let pending = std::mem::take(&mut self.pending);
         let mut waiting_refs = Vec::new();
@@ -1494,6 +1499,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.size_stand_ins()?;
         for inst in waiting {
             self.own_constants(inst.comp);
         }
@@ -2428,10 +2434,14 @@ impl<'c> Builder<'c> {
             return Ok(true);
         };
         let ri = self.comp_instance[referent.index()];
-        if !ri.is_none() {
+        if !ri.is_none() || self.unsized_stand_ins.contains_key(&referent) {
             visiting.push(inst.comp);
-            let r = self.instances[ri.index()];
-            let placed = self.place_list_copy(r, visiting)?;
+            let placed = if ri.is_none() {
+                self.size_stand_in(referent, visiting)?
+            } else {
+                let r = self.instances[ri.index()];
+                self.place_list_copy(r, visiting)?
+            };
             visiting.pop();
             if !placed {
                 self.wait_for_collects(inst);

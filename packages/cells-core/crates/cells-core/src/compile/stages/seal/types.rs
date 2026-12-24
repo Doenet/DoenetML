@@ -1302,7 +1302,11 @@ impl<'s, 'a> Types<'s, 'a> {
     fn single_components(&mut self, templates: &[TemplateId]) -> Vec<(TemplateId, ElemId)> {
         let mut out = Vec::new();
         for &bt in templates {
-            let children = self.seal.view(bt).children.clone();
+            let mut children = self.seal.view(bt).children.clone();
+            // A setup is no component of the branch (LISTS-2.4).
+            children.retain(|c| {
+                !matches!(c, Child::Elem(e) if self.seal.view(bt).row(*e).component_type.is_aside())
+            });
             let roots: Vec<ElemId> = children
                 .iter()
                 .filter_map(|c| match c {

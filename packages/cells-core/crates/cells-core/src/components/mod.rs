@@ -32,8 +32,8 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
+pub(crate) use shape::{SameCell, entry_item_type};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -1697,6 +1697,12 @@ impl ComponentType {
     /// Containers whose children are rendered; `extend` copies them deeply.
     pub fn container(self) -> bool {
         self.def().flags.container
+    }
+
+    /// A container never drawn (a `<setup>`): no component of the group,
+    /// iteration, pick or case that holds it (LISTS-2.4).
+    pub fn is_aside(self) -> bool {
+        self.container() && self.renders() == Renders::Never
     }
 
     /// Function, derivative and answer: planned as math cells.

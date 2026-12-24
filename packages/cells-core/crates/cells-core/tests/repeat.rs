@@ -477,27 +477,40 @@ fn a_path_into_an_iteration_names_a_component_inside_it() {
     assert_eq!(doc.resolve_path("r[1].nothing"), None);
 }
 
-/// `$a[2][1]`: the component at a literal place among an iteration's
-/// components, as `$a[2].b` names it by name (`repeatForSequence.test.ts`,
-/// "index into a nested repeatForSequence from outside a block").
+/// An index after an iteration holding one component reads into that
+/// component (LISTS-2.4): `$a[2][3]` is iteration 3 of the repeat iteration
+/// 2 holds, and `$a[2][1][3]` an index into the number iteration 1 of that
+/// repeat holds, an error (`indexSelectsInstances.test.ts`, "reads the old
+/// form of an index into nested repeats with the new meaning").
 #[test]
-fn an_index_after_an_iteration_names_a_component_of_it_by_place() {
+fn an_index_after_an_iteration_of_one_reads_into_its_component() {
     let doc = load(
         r#"<p><repeatForSequence from="1" to="3" valueName="i" name="a">
           <repeatForSequence from="1" to="3" valueName="j" name="b">
             <number name="c">$i + 3$j</number>
           </repeatForSequence>
         </repeatForSequence></p>
-        <number name="n1" extend="$a[2][1][3]" />
-        <number name="n3" extend="$a[2][1][3].c" />
-        <number name="n5">$a[2][1][3]</number>
-        <p name="p1">$a[2][1][3]</p>"#,
+        <number name="n1" extend="$a[2][3]" />
+        <number name="n3" extend="$a[2][3].c" />
+        <number name="n5">$a[2][3]</number>
+        <p name="p1">$a[2][3]</p>
+        <p name="p2">$a[2][1][3]</p>"#,
     )
     .unwrap();
     for name in ["n1", "n3", "n5", "p1"] {
         let c = doc.resolve_path(name).unwrap();
         assert_eq!(doc.rendered_text(c), "11", "{name}");
     }
+    let p2 = doc.resolve_path("p2").unwrap();
+    assert_eq!(doc.rendered_text(p2), "\u{ff3f}");
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("$a[2][1][3]"), "{errors:?}");
     assert_eq!(reference::check(&doc), None);
 }
 
