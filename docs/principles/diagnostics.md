@@ -550,6 +550,12 @@ expect:
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#4779"
+        reason: "the cells core warns at a `for` on a label in a graph, as tags/label.md's case expects (doenet-w0021); this case expects no warning: the two cases disagree, for the spec team"
+        fails:
+            - 'after the load: unexpected warning doenet-w0021 at "<label for=\"$tiInGraph\">A</label>": The `for` attribute on graphical `<label>` is ignored.'
 ```
 
 ```yaml case
@@ -574,12 +580,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```
 
 ```yaml case
@@ -2224,7 +2224,6 @@ expectedFailures:
         reason: "a repeat over the tally reads three items, and its categories are 1"
         fails:
             - 'after the load: r shows'
-            - 'after the load: c shows'
 ```
 
 ```yaml case

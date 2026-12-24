@@ -63,6 +63,9 @@ pub(crate) struct Echo {
     /// A list of words (`functionSymbols`): what is written as the
     /// current core shows its text list ([`words_shown`]).
     pub(crate) words: bool,
+    /// Whether the attribute it names is written (`expandSpecified` of
+    /// `expand`): `true` where it is, else the default, `false`.
+    pub(crate) specified: Option<&'static str>,
 }
 
 impl Echo {
@@ -112,6 +115,10 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::PeriodicSet,
     ComponentType::MathInput,
     ComponentType::Math,
+    // A math's kin that hold one too, a point's coordinates and an
+    // equation's right-hand side, as the current core's (#2866).
+    ComponentType::Coords,
+    ComponentType::RightHandSide,
     ComponentType::Abs,
     ComponentType::Ceil,
     ComponentType::ConvertSetToList,
@@ -141,15 +148,13 @@ const MATH_SHAPED: &[ComponentType] = &[
 /// point's coordinates, an equation's right-hand side), and a matrix,
 /// one row or column of which is a vector (#2866).
 const VECTOR_SHAPED: &[ComponentType] = &{
-    let mut out = [ComponentType::Math; MATH_SHAPED.len() + 3];
+    let mut out = [ComponentType::Math; MATH_SHAPED.len() + 1];
     let mut i = 0;
     while i < MATH_SHAPED.len() {
         out[i] = MATH_SHAPED[i];
         i += 1;
     }
-    out[i] = ComponentType::Coords;
-    out[i + 1] = ComponentType::RightHandSide;
-    out[i + 2] = ComponentType::Matrix;
+    out[i] = ComponentType::Matrix;
     out
 };
 
@@ -212,6 +217,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             choices: None,
             integer: false,
             words: false,
+            specified: None,
         }),
         up: None,
     }
@@ -255,6 +261,20 @@ const fn echo_words(
     row
 }
 
+/// The row of whether `of` writes attribute `attribute`
+/// ([`Echo::specified`]), named `name`.
+const fn echo_specified(
+    of: &'static [ComponentType],
+    name: &'static str,
+    attribute: &'static str,
+) -> Derived {
+    let mut row = echo(of, name, "false");
+    if let Some(echo) = row.echo.as_mut() {
+        echo.specified = Some(attribute);
+    }
+    row
+}
+
 /// The row of a keyword echo of `of` named `name`.
 const fn echo_choice(
     of: &'static [ComponentType],
@@ -271,6 +291,7 @@ const fn echo_choice(
             choices: Some(choices),
             integer: false,
             words: false,
+            specified: None,
         }),
         up: None,
     }
@@ -308,6 +329,23 @@ const FORMULA_FUNCTIONS: &[ComponentType] = &[
     ComponentType::Function,
     ComponentType::Derivative,
     ComponentType::PiecewiseFunction,
+];
+
+/// The function operators over a function (`<clampFunction>`,
+/// `<wrapFunctionPeriodic>`), functions too.
+const FUNCTION_OPERATORS: &[ComponentType] = &[
+    ComponentType::ClampFunction,
+    ComponentType::WrapFunctionPeriodic,
+];
+
+/// The functions with extrema: the formula functions and the function
+/// operators.
+const EXTREMA_FUNCTIONS: &[ComponentType] = &[
+    ComponentType::Function,
+    ComponentType::Derivative,
+    ComponentType::PiecewiseFunction,
+    ComponentType::ClampFunction,
+    ComponentType::WrapFunctionPeriodic,
 ];
 
 /// A function's `simplify` levels, `full` first: its default, and what a
@@ -837,40 +875,79 @@ pub(crate) const DERIVED: &[Derived] = &[
     // A function's minima's, maxima's and extrema's locations and values,
     // each a list, as the current core's.
     shape_row(
-        FORMULA_FUNCTIONS,
+        EXTREMA_FUNCTIONS,
         "minimumLocations",
         SymKind::Column { k: 1 },
         &["minima"],
     ),
     shape_row(
-        FORMULA_FUNCTIONS,
+        EXTREMA_FUNCTIONS,
         "minimumValues",
         SymKind::Column { k: 2 },
         &["minima"],
     ),
     shape_row(
-        FORMULA_FUNCTIONS,
+        EXTREMA_FUNCTIONS,
         "maximumLocations",
         SymKind::Column { k: 1 },
         &["maxima"],
     ),
     shape_row(
-        FORMULA_FUNCTIONS,
+        EXTREMA_FUNCTIONS,
         "maximumValues",
         SymKind::Column { k: 2 },
         &["maxima"],
     ),
     shape_row(
-        FORMULA_FUNCTIONS,
+        EXTREMA_FUNCTIONS,
         "extremumLocations",
         SymKind::Column { k: 1 },
         &["extrema"],
     ),
     shape_row(
-        FORMULA_FUNCTIONS,
+        EXTREMA_FUNCTIONS,
         "extremumValues",
         SymKind::Column { k: 2 },
         &["extrema"],
+    ),
+    // A numbered equation's and a row's LaTeX read as math, as `<m>`'s.
+    // (`<me>`'s stays a gap: it shares its type with `<md>`, which has
+    // none in the current core.)
+    shape_row(
+        &[ComponentType::NumberedEquation, ComponentType::MathRow],
+        "math",
+        SymKind::LatexAsMath,
+        &["latex"],
+    ),
+    // A character's text: itself, as the current core's.
+    echo(&[ComponentType::Ndash], "text", "–"),
+    echo(&[ComponentType::Mdash], "text", "—"),
+    echo(&[ComponentType::Nbsp], "text", "\u{a0}"),
+    echo(&[ComponentType::Ellipsis], "text", "…"),
+    echo(&[ComponentType::Lq], "text", "“"),
+    echo(&[ComponentType::Rq], "text", "”"),
+    echo(&[ComponentType::Lsq], "text", "‘"),
+    echo(&[ComponentType::Rsq], "text", "’"),
+    // A function operator's variable as a list and its domain, as a
+    // `<function>`'s. Its formula shows nothing in the current core (a
+    // function operator is evaluated numerically there), so its `text`
+    // and `latex` stay gaps.
+    shape_row(
+        FUNCTION_OPERATORS,
+        "variables",
+        SymKind::EntriesList,
+        &["variable"],
+    ),
+    shape_row(
+        FUNCTION_OPERATORS,
+        "domain",
+        SymKind::Domains { n: 1 },
+        &[
+            "domainMin",
+            "domainMax",
+            "domainMinClosed",
+            "domainMaxClosed",
+        ],
     ),
     // A `<round>`'s, which shows 14 digits where no setting says.
     Derived {
@@ -1312,10 +1389,38 @@ pub(crate) const DERIVED: &[Derived] = &[
         "functionSymbols",
         "f, g",
     ),
+    // A math input's function names, as written (the current core's
+    // lists, nothing where none is written).
+    echo_words(&[ComponentType::MathInput], "additionalFunctionNames", ""),
+    echo_words(&[ComponentType::MathInput], "removedFunctionNames", ""),
+    echo_words(&[ComponentType::MathInput], "resetFunctionNames", ""),
+    // A derivative's one derivative, by its function's first variable
+    // (`derivVariables` written is refused).
+    echo(&[ComponentType::Derivative], "numDerivatives", "1"),
+    shape_row(
+        &[ComponentType::Derivative],
+        "derivVariables",
+        SymKind::EntriesList,
+        &["variable"],
+    ),
     // How a function's formula is simplified and whether expanded (as
     // `curve::post_code` reads them): `full` unless written otherwise.
     echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),
     echo(FORMULA_FUNCTIONS, "expand", "false"),
+    echo_choice(FUNCTION_OPERATORS, "simplify", FUNCTION_SIMPLIFY),
+    // Whether a function writes `expand`, as the current core's; never
+    // a derivative's, which reads its function's.
+    echo_specified(
+        &[
+            ComponentType::Function,
+            ComponentType::PiecewiseFunction,
+            ComponentType::ClampFunction,
+            ComponentType::WrapFunctionPeriodic,
+        ],
+        "expandSpecified",
+        "expand",
+    ),
+    echo(&[ComponentType::Derivative], "expandSpecified", "false"),
     // The other types the current core makes maths of, which read their
     // text with the current core's default function symbols (#2866):
     // what is written, else `f, g`.
@@ -1584,6 +1689,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             choices: None,
             integer: false,
             words: false,
+            specified: None,
         }),
         up: None,
     },
@@ -1734,11 +1840,17 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
         // A number's math holds a math (#2987).
-        OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix | SymKind::NumberAsMath { .. }) => {
-            Some(Is(ComponentType::Math))
-        }
         OpSpec::Sym(
-            SymKind::EntriesList | SymKind::MatrixLines { .. } | SymKind::Column { .. },
+            SymKind::MathNumber
+            | SymKind::AsMatrix
+            | SymKind::NumberAsMath { .. }
+            | SymKind::LatexAsMath,
+        ) => Some(Is(ComponentType::Math)),
+        OpSpec::Sym(
+            SymKind::EntriesList
+            | SymKind::MatrixLines { .. }
+            | SymKind::Column { .. }
+            | SymKind::Domains { .. },
         ) => Some(ListOf(ComponentType::Math)),
         // A value's text: a text's `list` holds its text, not a math
         // input's entries (#2988).

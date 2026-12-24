@@ -269,6 +269,21 @@ spec! {
         expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 |  | 2 | 1" }
     }
 
+    // A derivative's one derivative and the variable it is by.
+    case "a derivative's numDerivatives and derivVariables" {
+        doenet r#"<function name="g" variables="s t">s t</function><derivative name="e">$g</derivative>
+                  <text name="o">$e.numDerivatives [$e.derivVariables] $e.derivVariables[1]</text>"#;
+        expect { "o.value" = "1 [s] s" }
+    }
+
+    // Whether it writes `expand`, its extend's too; a derivative's never.
+    case "its expandSpecified" {
+        doenet r#"<function name="f" expand>(x+1)^2</function><function name="g">x</function>
+                  <function name="h" extend="$f"/><derivative name="d" expand="false">$g</derivative>
+                  <text name="o">$f.expandSpecified $g.expandSpecified $h.expandSpecified $d.expandSpecified</text>"#;
+        expect { "o.value" = "true false true false" }
+    }
+
     // A comma separates its variables as a space does (#4687).
     case "its variables separated by commas" {
         doenet r#"<function name="f" variables="x, y">x - y</function>

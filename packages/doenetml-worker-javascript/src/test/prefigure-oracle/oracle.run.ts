@@ -9,6 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { it } from "vitest";
+import { createTranslator } from "@doenet/i18n";
 import { isErrorRecord, type DiagnosticRecord } from "@doenet/utils";
 import { graphToPrefigure, type CellsGraphView } from "@doenet/utils/prefigure";
 import { createTestCore } from "../utils/test-core";
@@ -36,18 +37,22 @@ function withPrefigureRenderer(source: string): string {
     });
 }
 
+/** A document with something PreFigure draws: a graph or a chart. */
+const DRAWN = /<(graph|chart)\b/;
+
 function corpusCases(): OracleCase[] {
     const cases: OracleCase[] = [];
     const seen = new Set<string>();
     if (CORPUS && fs.existsSync(CORPUS)) {
         for (const line of fs.readFileSync(CORPUS, "utf8").split("\n")) {
             if (!line.trim()) continue;
-            const { doenetML, theme, test } = JSON.parse(line);
+            const { doenetML, theme, test, file } = JSON.parse(line);
             const key = `${theme}\n${doenetML}`;
-            if (seen.has(key) || !doenetML.includes("<graph")) continue;
+            if (seen.has(key) || !DRAWN.test(doenetML)) continue;
             seen.add(key);
             cases.push({
                 source: "test",
+                family: file ?? "test",
                 name: test ?? "?",
                 doenetML,
                 theme: theme ?? undefined,
@@ -56,13 +61,14 @@ function corpusCases(): OracleCase[] {
     }
     if (process.env.PREFIGURE_ORACLE_DOCS !== "0") {
         for (const example of examplesInFiles(docsFiles())) {
-            if (!example.source.includes("<graph")) continue;
+            if (!DRAWN.test(example.source)) continue;
             const doenetML = withPrefigureRenderer(example.source);
             const key = `undefined\n${doenetML}`;
             if (seen.has(key)) continue;
             seen.add(key);
             cases.push({
                 source: "docs",
+                family: "docs",
                 name: `${example.file}:${example.line}`,
                 doenetML,
             });
@@ -80,21 +86,28 @@ async function jsSide(c: OracleCase) {
     const graphs = Object.entries(stateVariables)
         .filter(
             ([, v]: [string, any]) =>
-                v.componentType === "graph" &&
+                (v.componentType === "graph" || v.componentType === "chart") &&
                 typeof v.stateValues?.prefigureXML === "string",
         )
         .map(([idx, v]: [string, any]) => ({
             idx: Number(idx),
             xml: v.stateValues.prefigureXML as string,
+            annotated: v.stateValues.hasAuthorAnnotations === true,
         }))
         .sort((a, b) => a.idx - b.idx);
     const warnings = (
         (core as any).core.diagnostics as DiagnosticRecord[]
     ).filter((d) => PREFIGURE_CODES.has((d as any).code));
-    return { xmls: graphs.map((g) => g.xml), warnings };
+    return {
+        xmls: graphs.map((g) => g.xml),
+        annotated: graphs.map((g) => g.annotated),
+        warnings,
+    };
 }
 
 let cellsCore: DoenetCore | null = null;
+/** The built-in English, which names a chart's unlabeled series. */
+const ENGLISH = createTranslator(["en"], {});
 
 async function cellsSide(c: OracleCase) {
     cellsCore ??= await loadCore({
@@ -107,7 +120,7 @@ async function cellsSide(c: OracleCase) {
         const result = doc.load({ source: c.doenetML });
         const flat = doc.getFlatDast();
         const elements = flat.elements as CellsGraphView["elements"];
-        // The graphs not inside a graph, in document order.
+        // The graphs not inside a graph, and the charts, in document order.
         const graphIds: number[] = [];
         const walk = (children: unknown[], inGraph: boolean) => {
             for (const child of children) {
@@ -115,20 +128,24 @@ async function cellsSide(c: OracleCase) {
                 const el = elements[(child as { id: number }).id];
                 if (!el) continue;
                 const isGraph = el.type === "element" && el.name === "graph";
-                if (isGraph && !inGraph) graphIds.push(el.data.id);
+                const isChart = el.type === "element" && el.name === "chart";
+                if ((isGraph && !inGraph) || isChart) graphIds.push(el.data.id);
                 walk(el.children ?? [], inGraph || isGraph);
             }
         };
         walk(flat.children as unknown[], false);
         const xmls: string[] = [];
+        const annotated: boolean[] = [];
         const warnings: DiagnosticRecord[] = [];
         for (const graphId of graphIds) {
-            const out = graphToPrefigure({
-                elements,
-                graphId,
-                darkMode: c.theme === "dark",
-            });
-            if (out.xml !== null) xmls.push(out.xml);
+            const out = graphToPrefigure(
+                { elements, graphId, darkMode: c.theme === "dark" },
+                { translate: ENGLISH },
+            );
+            if (out.xml !== null) {
+                xmls.push(out.xml);
+                annotated.push(out.hasAuthorAnnotations);
+            }
             warnings.push(...out.warnings);
         }
         const errors = (result.diagnostics ?? []).filter((d) =>
@@ -136,10 +153,14 @@ async function cellsSide(c: OracleCase) {
         );
         return {
             xmls,
+            annotated,
             warnings,
             loadErrors: errors.length,
             loadErrorCodes: errors.map(
                 (d) => (d as { code?: string }).code ?? "?",
+            ),
+            loadErrorMessages: errors.map((d) =>
+                String((d as { message?: unknown }).message ?? ""),
             ),
         };
     } finally {

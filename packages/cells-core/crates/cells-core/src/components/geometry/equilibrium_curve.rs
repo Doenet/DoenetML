@@ -17,7 +17,7 @@ component! {
     renders: InGraph,
     props {
         // A curve's props, then `stable`.
-        curveType: by_planner { rendered },
+        curveType: by_planner { rendered, text },
         parMin: by_planner { rendered },
         parMax: by_planner { rendered },
         xmin: by_planner { rendered },

@@ -343,8 +343,8 @@ expectedFailures:
             - 'after the load: no info at "through=\"$A $B $C\""'
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
     cells:
-        ref: "#4168"
-        reason: "no diagnostic: an info would be decided at compile, and the points can change"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: a diagnostic is decided at compile, and the points can change"
         fails:
             - 'after the load: no info at "through=\"$A $B $C\""'
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
@@ -817,13 +817,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders c: label"
-            - 'after the load: no error at "label=\"att\""'
 ```
 
 ## Dragging

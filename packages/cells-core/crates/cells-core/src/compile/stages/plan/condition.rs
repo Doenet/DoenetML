@@ -27,6 +27,9 @@ pub(super) struct Compare {
     pub(super) unordered: bool,
     /// Entries match only where they stand (`matchByExactPositions`).
     pub(super) exact_positions: bool,
+    /// The answer, award or when whose `matchByExactPositions` this is,
+    /// where it is written on one ([`Planning::warn_exact_unneeded`]).
+    pub(super) exact_at: Option<NodeId>,
     /// How far numbers may differ (`allowedErrorInNumbers`, ADR 0077),
     /// relative unless `error_is_absolute`, in exponents too with
     /// `error_in_exponents`: 0 for exact.
@@ -37,6 +40,8 @@ pub(super) struct Compare {
     pub(super) match_blanks: bool,
     /// Texts match without regard to case (`caseInsensitiveMatch`).
     pub(super) case_insensitive: bool,
+    /// How many sign errors a match forgives (`numSignErrorsMatched`).
+    pub(super) sign_errors: u8,
     /// `simplifyOnCompare` is written as a literal level, not a
     /// reference: only then does a content comparison simplify
     /// ([`Compare::content_equals`]).
@@ -51,11 +56,13 @@ impl Default for Compare {
             partial: false,
             unordered: false,
             exact_positions: false,
+            exact_at: None,
             allowed_error: 0.0,
             error_is_absolute: false,
             error_in_exponents: false,
             match_blanks: false,
             case_insensitive: false,
+            sign_errors: 0,
             simplify_literal: true,
         }
     }
@@ -76,6 +83,7 @@ impl Compare {
             expand: false,
             match_blanks: self.match_blanks,
             case_insensitive: self.case_insensitive,
+            sign_errors: self.sign_errors,
         }
     }
 
@@ -125,6 +133,7 @@ impl Compare {
             || self.allowed_error > 0.0
             || self.match_blanks
             || self.case_insensitive
+            || self.sign_errors > 0
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
@@ -779,6 +788,9 @@ impl<'a> Planning<'a> {
         match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
                 let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
+                let mut c = compare;
+                c.unordered |= !unordered.is_empty() || !unordered_by_value.is_empty();
+                self.warn_exact_unneeded(&c, false);
                 let kinds = self.ref_kinds(t, &toks);
                 let mut p = CondParser {
                     t,
@@ -815,10 +827,102 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// `simplifyOnCompare` and `expandOnCompare` act only under
+    /// `symbolicEquality`: one written on an answer, an award or a when
+    /// whose comparison isn't symbolic changes nothing, a warning at it
+    /// (`answer.compare-settings`, DIAGNOSTICS-2.8; `doenet-w0071`, which
+    /// the current core gives at the answer). Warned once per attribute.
+    fn warn_needs_symbolic(&mut self, els: &[NodeId]) {
+        let d = self.rd.dast;
+        // An `unorderedCompare` beside a `matchByExactPositions` is
+        // ignored: a warning at it (`answer.compare-settings`).
+        let first = |name: &str| {
+            els.iter()
+                .copied()
+                .find(|&el| d.attr(el, name).is_some())
+                .filter(|&el| {
+                    self.rd.attr_on(el, name) && matches!(d.str(el), "answer" | "award" | "when")
+                })
+        };
+        if first("matchByExactPositions").is_some()
+            && let Some(el) = first("unorderedCompare")
+        {
+            self.ar.warn_at_attribute(
+                el,
+                "unorderedCompare",
+                "cells-attribute-ignored",
+                "unorderedCompare is ignored beside matchByExactPositions: entries match only where they stand",
+                Default::default(),
+            );
+        }
+        let symbolic = els
+            .iter()
+            .find(|&&el| d.attr(el, "symbolicEquality").is_some())
+            .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"));
+        if symbolic {
+            return;
+        }
+        for &el in els {
+            if !matches!(d.str(el), "answer" | "award" | "when") {
+                continue;
+            }
+            for name in ["simplifyOnCompare", "expandOnCompare"] {
+                if d.attr(el, name).is_some() {
+                    let message = format!(
+                        "The {name} attribute will have no effect without symbolicEquality set."
+                    );
+                    let args = std::iter::once((
+                        "attributes",
+                        crate::diagnostics::Arg::List(vec![name.to_string()]),
+                    ))
+                    .collect();
+                    self.ar
+                        .warn_at_attribute_args(el, name, "doenet-w0071", &message, args);
+                }
+            }
+        }
+    }
+
+    /// A `matchByExactPositions` that changes nothing: without
+    /// `matchPartial` and with nothing unordered to compare, or where the
+    /// written value is a set, whose elements have no positions
+    /// (`sets`): a warning at it (`answer.compare-settings`,
+    /// DIAGNOSTICS-2.8).
+    pub(super) fn warn_exact_unneeded(&mut self, c: &Compare, sets: bool) {
+        let Some(el) = c.exact_at else { return };
+        if (!c.partial && !c.unordered) || sets {
+            self.ar.warn_at_attribute(
+                el,
+                "matchByExactPositions",
+                "cells-attribute-ignored",
+                match sets {
+                    true => "matchByExactPositions changes nothing here: a set's elements have no positions",
+                    false => "matchByExactPositions changes nothing here: without matchPartial, nothing compared is unordered",
+                },
+                Default::default(),
+            );
+        }
+    }
+
+    /// Whether content `nodes` is a set written as text (`{1,2,3}`).
+    pub(super) fn content_is_set(&self, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let mut text = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                _ => return false,
+            }
+        }
+        let text = text.trim();
+        text.starts_with('{') && text.ends_with('}')
+    }
+
     /// How `=` compares, from the first of `els` that gives each attribute
     /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
     /// award's say, then its answer's.
-    pub(super) fn compare_attrs(&self, els: &[NodeId]) -> Result<Compare> {
+    pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
+        self.warn_needs_symbolic(els);
         let on = |name: &str| {
             els.iter()
                 .find(|&&el| self.rd.dast.attr(el, name).is_some())
@@ -867,7 +971,35 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // The sign errors a match forgives, the nearest given: a literal
+        // count, as the allowed error is. As written (`symbolicEquality`),
+        // the current core matches nothing with one (#2818): refused.
+        let sign_errors = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "numSignErrorsMatched"))
+        {
+            None => 0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<u8>() {
+                    Ok(0) => 0,
+                    Ok(n) if !syntactic => n,
+                    Ok(_) => {
+                        return Err(Error::Unsupported(
+                            "numSignErrorsMatched with symbolicEquality (#2818)".into(),
+                        ));
+                    }
+                    Err(_) => {
+                        return Err(Error::Unsupported(format!(
+                            "numSignErrorsMatched=\"{}\": only a literal count is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
         Ok(Compare {
+            sign_errors,
             allowed_error,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
@@ -875,6 +1007,14 @@ impl<'a> Planning<'a> {
             partial: on("matchPartial"),
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
+            exact_at: els
+                .iter()
+                .copied()
+                .find(|&el| self.rd.dast.attr(el, "matchByExactPositions").is_some())
+                .filter(|&el| {
+                    self.rd.attr_on(el, "matchByExactPositions")
+                        && matches!(self.rd.dast.str(el), "answer" | "award" | "when")
+                }),
             match_blanks: on("matchBlanks"),
             case_insensitive: on("caseInsensitiveMatch"),
             simplify_literal,
@@ -1614,6 +1754,16 @@ impl<'t> CondParser<'t> {
         let mut compare = self.compare;
         compare.unordered |= unordered;
         if !equality {
+            // A side with a reference that is no number as it stands
+            // (`5xy-5xy+9`) is ordered by its simplified value (#3698).
+            let (a, b) = if in_engine {
+                (a, b)
+            } else {
+                (
+                    self.simplified_number(cp, wiring, &a_op, a),
+                    self.simplified_number(cp, wiring, &b_op, b),
+                )
+            };
             return Ok(match rel {
                 "<" => wiring.hidden(Source::computed(OpSpec::Lt, vec![a, b])),
                 "<=" => wiring.hidden(Source::computed(OpSpec::Le, vec![a, b])),
@@ -1786,6 +1936,29 @@ impl<'t> CondParser<'t> {
                 wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]))
             }
         }
+    }
+
+    /// Number `n` of operand `a`, else, where `a` holds a reference to a
+    /// math and `n` is no number, the value of `a` simplified (#3698).
+    fn simplified_number(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        a: &Operand,
+        n: Port,
+    ) -> Port {
+        // Only a math can be an expression that is no number as it
+        // stands; a number, a boolean or a text reference can't.
+        let reads_math = self.toks[a.span.clone()].iter().any(|t| match t {
+            Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
+            _ => false,
+        });
+        if !reads_math {
+            return n;
+        }
+        let h = self.symbolic(cp, wiring, a, Post::Simplify);
+        let v = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]));
+        wiring.hidden(Source::computed(OpSpec::NanTo, vec![n, v]))
     }
 
     /// The operand as a math cell.

@@ -620,12 +620,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3,4] [answer] 3, 4 | 3, 4 | 3, 4" } }
     - { do: typeMath, name: mi, value: "", expect: {} }
     - { do: submit, name: a, expect: { shows: "[] [answer] | |" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "an empty list response shows ＿"
-        fails:
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -786,13 +780,6 @@ expectedFailures:
         reason: "the list response shows nothing before the first submission"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3706"
-        reason: "the submitted list shows 1, its entry is cells-not-indexable, and numResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-not-indexable at "$a.submittedResponses.ci[2]'
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

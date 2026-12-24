@@ -457,6 +457,8 @@ pub(crate) mod inline_math {
         tags: ["m"],
         flags: [container],
         encloses: Notation,
+        // Read where a value is, it is its math (#4267).
+        default_prop: math,
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
@@ -491,6 +493,8 @@ pub(crate) mod display_math {
         tags: ["md", "me"],
         flags: [container],
         encloses: Notation,
+        // Read where a value is, it is its text (#4267).
+        default_prop: text,
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
@@ -568,7 +572,9 @@ containers! {
     /// `<annotations>`: a graph's annotations for screen readers, each an
     /// `<annotation>`; nothing is drawn (ADR 0119).
     annotations: ["annotations"] {
-        renders: Never,
+        // Placed in a graph, not drawn: its annotations are read by the
+        // graph's `annotations` (CORE-REQUESTS row 188).
+        renders: InGraph,
     };
 
     /// `<cellBlock>` of a spreadsheet: its cells, rows and blocks, placed

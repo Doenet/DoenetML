@@ -342,6 +342,23 @@ fn a_paragraph_div_graph_or_choice_input_that_leads_a_list_item_says_so() {
     }
 }
 
+/// A graph says which renderer draws it, as written (`doenet` when not),
+/// a graph that extends another its own, and every graph `prefigure` when
+/// the host's flags draw every graph with PreFigure (PreTeXt export).
+#[test]
+fn a_graph_says_which_renderer_draws_it() {
+    let doc = load(
+        r#"<graph name="g"><point>(0,0)</point></graph><graph name="pf" renderer="prefigure" extend="$g" /><graph name="d" renderer="doenet" /><graph name="own" renderer="prefigure" />"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let renderer = |name: &str| props(element(&root, &v, &doc, name))["renderer"].clone();
+    assert_eq!(renderer("g"), "doenet");
+    assert_eq!(renderer("own"), "prefigure");
+    assert_eq!(renderer("pf"), "prefigure");
+    assert_eq!(renderer("d"), "doenet");
+}
+
 /// Which child leads a list item turns on which of them hide: hiding the
 /// lead hands the lead to the next, and its element says so again.
 #[test]
@@ -5241,4 +5258,166 @@ fn a_vectors_math_coordinate_shows_its_latex() {
         props(element(&root, &v, &doc, "v"))["latex"],
         r"\left( 1, 7 \right)"
     );
+}
+
+/// A property after an index into a sort or a shuffle of components is
+/// its `k`-th entry's, the child the run puts there, not its `k`-th
+/// child's (#4502): a math's value, text and LaTeX of one of maths,
+/// numbers and lists of them; refused where it isn't read so (`hide`).
+#[test]
+fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
+    let doc = load(
+        r#"<p><sort name="s"><number>3</number><number>1</number><mathList>4 2</mathList></sort></p><p name="p">$s[1] $s[1].latex $s[2].text $s[3].value $s[4].number</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1 1 2 3 4");
+    // No child writes a hide: each entry it shows is shown.
+    let doc = load(
+        r#"<p><sort name="s"><mathList>3 1</mathList><number>7</number></sort></p><p name="p">$s[1].hide $s[3].hidden</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false false");
+    let doc = load(
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+}
+
+/// A value in a graph that a reference made, not written, says so: its
+/// PreFigure drawing orders it after what is written (#2925).
+#[test]
+fn a_reference_in_a_graph_says_it_was_made_by_one() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+<graph name="g"><point name="Q">(1,2)</point>$P<list>$P (5,6)</list></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("madeByReference")
+            .is_none()
+    );
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "g") else {
+        panic!("a graph");
+    };
+    let made: Vec<bool> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(
+                props(&root.elements[&e.id]).get("madeByReference") == Some(&Value::Bool(true)),
+            ),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    // The reference in the graph says so; those in its list do not.
+    assert_eq!(made[..2], [false, true]);
+    assert!(made[2..].iter().all(|m| !m), "{made:?}");
+}
+
+/// An entry's hide and hidden: a computed list's (a `<cumulativeSum>`'s)
+/// are the list's own; a typed list of references, each to one value,
+/// reads its `k`-th one's; a vector list's entry `value` is its
+/// displacement, by index too; and an index past the end of a list in
+/// error is no second error (stream 14's reds of 167269889 and 482edbac5).
+#[test]
+fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
+    let doc = load(
+        r#"<setup><math name="a" hide>1</math><math name="b">2</math><sequence name="q" length="3"/><cumulativeSum name="c">$q</cumulativeSum></setup><mathList name="l">$a $b</mathList><list name="vl" type="vector">(1,2) (3,4)</list><p name="p">$l[1].hide $l[1].hidden $l[2].hide $l[2].hidden|$c[2].hide $c[2].hidden|$vl[2].value[1] $vl[2].value</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.rendered_text(p),
+        "true true false false|false false|3 (3, 4)"
+    );
+    // A reference after a sequence among other items, its list an error:
+    // the error is the list's alone.
+    let doc = load(
+        r#"<mathInput name="k" prefill="2"/><p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>7</number></list></p><p name="p">$s[4]</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-unsupported".to_string()]);
+}
+
+#[test]
+fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
+    // CORE-REQUESTS row 188: an annotation's texts and settings are
+    // outputs, sent on its graph as the nesting a screen reader walks; one
+    // whose `ref` names nothing is sent with no target, for the renderer to
+    // drop alone, beside the others.
+    let mut doc = load(
+        r#"<point name="Q">(3,3)</point>
+        <graph name="g"><point name="P">(1,2)</point>
+        <annotations>
+          <annotation ref="$g" text="the figure" circular>
+            <annotation name="a" ref="$P" text="P at $P.x" speech="a point" sonify/>
+            <annotation ref="$nothere" text="b"/>
+            <annotation text="no ref"/>
+          </annotation>
+        </annotations></graph>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let g = element_id(&root, &v, &doc, "g");
+    let p = element_id(&root, &v, &doc, "P");
+    let node = |text: &str, ref_id: Option<u32>, written: bool, children: Value| {
+        serde_json::json!({
+            "text": text,
+            "speech": if text == "P at 1" { "a point" } else { "" },
+            "sonify": text == "P at 1",
+            "circular": text == "the figure",
+            "hasRefAttribute": written,
+            "refResolutions": ref_id
+                .map(|id| vec![serde_json::json!({ "componentIdx": id, "unresolvedPath": null })])
+                .unwrap_or_default(),
+            "children": children,
+        })
+    };
+    let want = serde_json::json!([node(
+        "the figure",
+        Some(g),
+        true,
+        serde_json::json!([
+            node("P at 1", Some(p), true, serde_json::json!([])),
+            node("b", None, true, serde_json::json!([])),
+            node("no ref", None, false, serde_json::json!([])),
+        ]),
+    )]);
+    assert_eq!(props(&root.elements[&g])["annotations"], want);
+
+    // A text that reads a value is sent again when the value changes.
+    let x = doc.prop_cells(doc.resolve_path("P").unwrap(), "x").unwrap()[0];
+    let tick = doc.request(&[Request {
+        cell: x,
+        value: 5.0,
+    }]);
+    let diff = v.after_tick(&doc, &tick);
+    let changed = &diff.elements[&g];
+    let sent = match (&changed.changed_state, &changed.new_flat_dast_element) {
+        (Some(state), _) => state["annotations"].clone(),
+        (None, Some(whole)) => props(whole)["annotations"].clone(),
+        _ => panic!("the graph's annotations change"),
+    };
+    assert_eq!(sent[0]["children"][0]["text"], Value::from("P at 5"));
+
+    // A graph with no <annotations> sends none.
+    let doc = load(r#"<graph name="g"><point>(1,2)</point></graph>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(!props(element(&root, &v, &doc, "g")).contains_key("annotations"));
 }
