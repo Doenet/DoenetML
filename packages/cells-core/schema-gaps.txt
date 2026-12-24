@@ -149,8 +149,6 @@ attractToGrid.yOffset              #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
-bestFitLine.latex                  #2866
-bestFitLine.text                   #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
