@@ -1775,3 +1775,23 @@ fn a_credit_written_as_a_condition_is_one_or_zero() {
     }
     assert_eq!(common::text(&doc, "p"), "1 1");
 }
+
+#[test]
+fn a_boolean_response_is_a_blank_before_the_first_submission_and_a_boolean_made_from_it_false() {
+    // ANSWERS-1.2: a boolean response not yet submitted is missing, shown
+    // `＿`; a `<boolean>` made from it is false (VALUES-1.3).
+    let mut doc = load(
+        r#"<answer name="b"><booleanInput name="bi"/><award><when>$bi</when></award></answer>
+        <p name="p">$b.submittedResponse|$b.submittedResponses.bi|<boolean extend="$b.submittedResponse" />|<boolean>$b.submittedResponse</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "＿|＿|false|false");
+    common::set(&mut doc, "bi", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "＿|＿|false|false");
+    let b = doc.resolve_path("b").unwrap();
+    doc.submit(b);
+    assert_eq!(common::text(&doc, "p"), "true|true|true|true");
+    common::set(&mut doc, "bi", "value", 0.0);
+    doc.submit(b);
+    assert_eq!(common::text(&doc, "p"), "false|false|false|false");
+}

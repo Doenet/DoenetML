@@ -272,7 +272,6 @@ electronConfiguration@createVectors #2866
 electronConfiguration@expand       #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
-electronConfiguration.unordered    #2866
 endpoint.latex                     #2866
 endpoint.value                     #2866
 equilibriumCurve@numDiscretizationPoints #2866
@@ -311,7 +310,7 @@ functionIterates@initialValue      #2866
 gcd@createIntervals                #2866
 gcd@createVectors                  #2866
 indexOf@asList                     #2866
-indexOf.numItems                   #2866
+indexOf.numItems                   #4191
 intComma.math                      #2866
 intComma.text                      #2866
 interval@unordered                 #2866
@@ -340,7 +339,6 @@ matrix.y                           #2866
 matrixInput.rows                   #2866
 max@createIntervals                #2866
 max@createVectors                  #2866
-me.math                            #2866
 mean@createIntervals               #2866
 mean@createVectors                 #2866
 median@createIntervals             #2866
@@ -399,7 +397,7 @@ round@createIntervals              #2866
 round@createVectors                #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
-searchSorted.numItems              #2866
+searchSorted.numItems              #4191
 series@x                           #2866
 series.x                           #2866
 setSmallToZero@createIntervals     #2866

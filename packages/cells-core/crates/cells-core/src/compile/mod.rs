@@ -174,6 +174,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -328,7 +329,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    list.extend(crate::style::settle(dast).1);
+    let (styles, style_diagnostics) = crate::style::settle(dast);
+    list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, (warnings, written_maths))) = plan_and_check(
