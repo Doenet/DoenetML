@@ -206,10 +206,13 @@ impl<'c> Builder<'c> {
                                 Some(value) => {
                                     let s = self.slot(item, value);
                                     // A math's handle where the cell is typed
-                                    // math, a number where it is a number.
+                                    // math, as an alias of a math cell is
+                                    // (`$v.value` of an input, #3868); a
+                                    // number where it is a number.
                                     if self.typed_slots.iter().any(|&(t, k)| {
                                         t == s && k == crate::program::ValueType::Math
-                                    }) {
+                                    }) || self.value_type(s) == crate::program::ValueType::Math
+                                    {
                                         (s, s)
                                     } else if self.typed_slots.iter().any(|&(t, _)| t == s) {
                                         (self.missing_slot(), self.missing_slot())
@@ -269,12 +272,27 @@ impl<'c> Builder<'c> {
                     _ => None,
                 })
                 .collect();
+            // Its rows are its repeat's iterations and their boxes, as the
+            // graph stamps them (`grid_box`): not its label, whose notation
+            // has a default prop too (an `<m>`, #4267).
+            let Body::Repeat { template: row_t } =
+                plans.templates[inst.template.index()].row(inst.elem).body
+            else {
+                continue;
+            };
+            let in_template = |b: &Self, k: CompIdx, t: TemplateId| {
+                let ki = b.comp_instance[k.index()];
+                !ki.is_none() && b.instances[ki.index()].template == t
+            };
             for (pi, rows, cols) in grids {
                 let mut inputs = vec![
                     self.slot(c, usize::from(rows)),
                     self.slot(c, usize::from(cols)),
                 ];
                 for row in self.child_comps(c) {
+                    if !in_template(self, row, row_t) {
+                        continue;
+                    }
                     for b in self.child_comps(row) {
                         let ty = self.components.component_type[b.index()];
                         if let Some(at) = ty.box_expr() {

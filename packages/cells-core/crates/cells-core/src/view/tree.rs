@@ -119,6 +119,17 @@ impl View {
                 if tag == "label" && super::read::flag(doc, c, "maskLabel") {
                     props.insert("maskLabel".into(), true.into());
                 }
+                // Made by a reference (`$f`) written in the graph itself,
+                // not inside a list: the current core numbers it after
+                // what is written, and its PreFigure drawing orders by
+                // that number (#2925).
+                if doc.written_tag(c).is_none()
+                    && doc
+                        .parent(c)
+                        .is_some_and(|p| doc.component_type(p).tag() == "graph")
+                {
+                    props.insert("madeByReference".into(), true.into());
+                }
             }
             // A label written apart from what it labels: its style, and
             // what its `for` names.
@@ -259,6 +270,13 @@ impl View {
                 continue;
             }
             if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
+                continue;
+            }
+            // A graph draws no slider, which keeps its value (a warning
+            // at the graph, graph.children, #4263).
+            if is_tag(doc, owner, "graph")
+                && matches!(child, Child::Component(k) if is_tag(doc, k, "slider"))
+            {
                 continue;
             }
             self.child(r, child, out, owner);

@@ -1,6 +1,6 @@
 /**
- * Runs the JS core's graph PreFigure tests (not the chart or field ones,
- * which are stream PF2's) with `record.setup.ts`, to collect the oracle's
+ * Runs the JS core's PreFigure tests (all but the live validation, which
+ * runs PreFigure itself) with `record.setup.ts`, to collect the oracle's
  * corpus. See `README.md`.
  */
 import { defineConfig, mergeConfig } from "vitest/config";
@@ -11,14 +11,8 @@ export default mergeConfig(
     defineConfig({
         test: {
             setupFiles: ["./src/test/prefigure-oracle/record.setup.ts"],
-            include: [
-                "src/test/prefigure/graph-prefigure-core.test.ts",
-                "src/test/prefigure/graph-prefigure-geometry.test.ts",
-                "src/test/prefigure/graph-prefigure-text.test.ts",
-                "src/test/prefigure/grid.test.ts",
-                "src/test/prefigure/style.test.ts",
-                "src/test/prefigure/formula-utils.test.ts",
-            ],
+            include: ["src/test/prefigure/*.test.ts"],
+            exclude: ["src/test/prefigure/*-live-validation.test.ts"],
         },
     }),
 );

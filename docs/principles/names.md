@@ -979,13 +979,14 @@ expectedFailures:
         ref: "#3816, #4546"
         reason: "an index into one number or text of a list gives it, and one into a coordinate is a silent blank"
         fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
             - 'after the load: no error at "$bl[1][1]"'
             - 'after the load: no error at "$ml[1][1]"'
             - 'after the load: no error at "$ml[2][2][1]"'
+            - 'after the load: no error at "$nl[1].value[1]"'
             - 'after the load: no error at "$pl[1][1][1]"'
 ```
 
@@ -1495,6 +1496,262 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$tl[2][$k]"'
 ```
 
+```yaml case
+principle: [CHOICES-1.8, DIAGNOSTICS-2.7]
+name: 'an index after a one-pick select or a conditional reaches into the scalar it shows: an error where every branch is a scalar'
+doenetML: |
+    <group name="g"><math>5</math></group><select name="s"><option>$g</option></select>
+    <p name="p">[$s[1]]</p>
+expect:
+    shows: "5 5 [⟦⟧]"
+    diagnostics:
+        - { level: error, marks: '$s[1]', code: doenet-w0100 }
+steps:
+    - do: load
+      doenetML: |
+          <math name="m">5</math><select name="s"><option>$m</option></select>
+          <p name="p">[$s[1]]</p>
+      expect:
+          shows: "5 5 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$s[1]', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <setup><math name="m">x</math></setup><select name="s"><option>$m</option></select><p name="p">[$s[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[1]', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <setup><group name="g"><math>y</math></group></setup><select name="s"><option>$g</option></select><p name="p">[$s[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[1]', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <setup><group name="g"><math>y</math><math>z</math></group></setup><select name="s"><option>$g</option></select><p name="p">[$s[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[1]', quotes: ['$s[1]', 'option 1', $g], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc" condition="true"><math>5</math></conditionalContent>
+          <p name="p">[$cc[1]]</p>
+      expect:
+          shows: "5 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[1]', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="false"><math>5</math></case><else><math>7</math></else></conditionalContent>
+          <p name="p">[$cc[1]]</p>
+      expect:
+          shows: "7 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[1]', code: doenet-w0100 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$s[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s[1]": Cannot reference index `$s[1]`'
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$s[1]"'
+            - 'after step 1 (load): unexpected warning doenet-w0100 at "$s[1]": Cannot reference index `$s[1]`'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$s[1]"'
+            - 'after step 2 (load): unexpected warning doenet-w0100 at "$s[1]": Cannot reference index `$s[1]`'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): no error at "$s[1]"'
+            - 'after step 3 (load): unexpected warning doenet-w0100 at "$s[1]": Cannot reference index `$s[1]`'
+            - 'after step 5 (load): shows'
+            - 'after step 5 (load): no error at "$cc[1]"'
+            - 'after step 5 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
+            - 'after step 6 (load): shows'
+            - 'after step 6 (load): no error at "$cc[1]"'
+            - 'after step 6 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
+    cells:
+        ref: "#4547, #4584"
+        reason: "an index into one value is ignored, and an index after a one-pick select holding a group of several is cells-uncopyable-type"
+        fails:
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$s[1]"'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$s[1]"'
+            - 'after step 4 (load): no error at "$s[1]" quoting ["$s[1]","option 1","$g"]'
+            - 'after step 4 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <group>'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.7, DIAGNOSTICS-2.3]
+name: 'an index after a section, a paragraph or an option, which make nothing to select, is an error that says so'
+doenetML: |
+    <section name="sec"><math>a</math><math>b</math></section><p name="p">[$sec[2]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧]" }
+    diagnostics:
+        - { level: error, marks: '$sec[2]', quotes: ['$sec[2]', '<section>'], code: doenet-w0180 }
+steps:
+    - do: load
+      doenetML: |
+          <p name="q"><math>a</math></p><p name="p">[$q[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$q[1]', quotes: ['$q[1]', '<p>'], code: doenet-w0180 }
+    - do: load
+      doenetML: |
+          <select name="s"><option name="o"><math>a</math></option></select><p name="p">[$o[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$o[1]', quotes: ['$o[1]', '<option>'], code: doenet-w0180 }
+    - do: load
+      doenetML: |
+          <section name="sec"><math>a</math></section><p name="p">[$sec[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$sec[1]', quotes: ['$sec[1]', '<section>'], code: doenet-w0180 }
+    - do: load
+      doenetML: |
+          <setup name="st"><number>1</number><number>2</number></setup><p name="p">[$st[2]] [$st]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧] []" }
+          diagnostics:
+              - { level: error, marks: '$st[2]' }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$sec[2]"'
+            - 'after the load: unexpected warning doenet-w0180 at "$sec[2]": `$sec[2]`: an index cannot select anything in this `<section>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`.'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "$q[1]"'
+            - 'after step 1 (load): unexpected warning doenet-w0180 at "$q[1]": `$q[1]`: an index cannot select anything in this `<p>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`.'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$o[1]"'
+            - 'after step 2 (load): unexpected warning doenet-w0180 at "$o[1]": `$o[1]`: an index cannot select anything in this `<option>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`.'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): no error at "$sec[1]" quoting ["$sec[1]","<section>"]'
+            - 'after step 3 (load): unexpected warning doenet-w0180 at "$sec[1]": `$sec[1]`: an index cannot select anything in this `<section>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`.'
+            - 'after step 4 (load): p shows'
+            - 'after step 4 (load): no error at "$st[2]"'
+            - 'after step 4 (load): unexpected warning doenet-w0104 at "$st[2]": No referent found for reference: `$st[2]`'
+    cells:
+        ref: "#3045"
+        reason: "each error's message names the component, not the reference as written and the tag; the option's is an unknown reference to $o"
+        fails:
+            - 'after the load: no error at "$sec[2]" quoting ["$sec[2]","<section>"]'
+            - 'after the load: unexpected error cells-not-indexable at "$sec[2]"'
+            - 'after step 1 (load): no error at "$q[1]" quoting ["$q[1]","<p>"]'
+            - 'after step 1 (load): unexpected error cells-not-indexable at "$q[1]"'
+            - 'after step 2 (load): no error at "$o[1]" quoting ["$o[1]","<option>"]'
+            - 'after step 2 (load): unexpected error doenet-w0104 at "$o[1]"'
+            - 'after step 3 (load): no error at "$sec[1]" quoting ["$sec[1]","<section>"]'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$sec[1]"'
+```
+
+```yaml case
+principle: [CHOICES-1.8, DIAGNOSTICS-2.7]
+name: 'an index after a one-pick select of text, or after a text, is an index into a text, an error'
+doenetML: |
+    <select name="s"><option>hello</option></select>
+    <text name="t">hello</text>
+    <p name="p">[$s[1]] [$t[1]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+    diagnostics:
+        - { level: error, marks: '$s[1]', code: doenet-w0100 }
+        - { level: error, marks: '$t[1]', code: doenet-w0100 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s[1]"'
+            - 'after the load: no error at "$t[1]"'
+            - 'after the load: unexpected warning doenet-w0100 at "$s[1]": Cannot reference index `$s[1]`'
+            - 'after the load: unexpected warning doenet-w0100 at "$t[1]": Cannot reference index `$t[1]`'
+```
+
+```yaml case
+principle: SAVING-2.1
+name: 'an index into a math made from an iteration holding a name the branches declare follows the case each time it changes, and after a reload'
+doenetML: |
+    <booleanInput name="bi"/>
+    <conditionalContent name="cc"><case condition="$bi"><math name="x">(1,2,3)</math></case><else><math name="x">(4,5)</math></else></conditionalContent>
+    <repeat name="r" for="1" valueName="v">$cc.x</repeat>
+    <math name="e2" extend="$r[1]"/>
+    <p name="p">$e2 $e2[2]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "(4, 5) 5" }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 2, 3) 2" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          showsOf:
+              - { name: p, shows: "(4, 5) 5" }
+    - do: setBoolean
+      name: bi
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "(1, 2, 3) 2" }
+    - do: setBoolean
+      name: bi
+      value: false
+      expect:
+          showsOf:
+              - { name: p, shows: "(4, 5) 5" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "(4, 5) 5" }
+expectedFailures:
+    cells:
+        ref: "#3811"
+        reason: "a math made from an iteration is e0063 (made from the document)"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
+            - 'after step 5 (reload): p shows'
+            - 'after step 5 (reload): unexpected error doenet-e0063 at "<math name=\"e2\" extend=\"$r[1]\"/>": cannot extend a <document> (extend="$r") as a <math>: a <document> is not a <math>, and this core cannot make one of it yet'
+```
+
 ## Names in copies and other documents
 
 ### NAMES-1.4: names inside a copy, an extend or an iteration are reached through its name
@@ -1779,6 +2036,74 @@ steps:
               - { name: before, shows: "y y y y (1, 2)" }
               - { name: after, shows: "y y y y (1, 2)" }
               - { name: inRepeat, shows: "y y" }
+```
+
+```yaml case
+principle: [NAMES-1.3, DIAGNOSTICS-2.7]
+name: 'an index never reaches the setup a repeat adds for its value, in an iteration, in a copy of the repeat or of an iteration, or after a reload'
+doenetML: |
+    <sequence name="seq" length="2" />
+    <repeat name="r" for="$seq" valueName="v"><text>$v</text></repeat>
+    <repeat name="r2" copy="$r" />
+    <p name="p">[$r[2]] [$r[2][2].v] [$r2[1][2].v]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[2] [⟦⟧] [⟦⟧]" }
+    diagnostics:
+        - { level: error, marks: '$r[2][2].v', code: doenet-w0100 }
+        - { level: error, marks: '$r2[1][2].v', code: doenet-w0100 }
+steps:
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[2] [⟦⟧] [⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$r[2][2].v', code: doenet-w0100 }
+              - { level: error, marks: '$r2[1][2].v', code: doenet-w0100 }
+    - do: load
+      doenetML: |
+          <sequence name="seq" length="2" />
+          <repeat name="r" for="$seq" valueName="v"><text>$v</text></repeat>
+          <group name="g" copy="$r[1]" />
+          <p name="p">[$g[2].v]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$g[2].v', code: doenet-w0100 }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$g[2].v', code: doenet-w0100 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$r[2][2].v"'
+            - 'after the load: no error at "$r2[1][2].v"'
+            - 'after the load: unexpected warning doenet-w0100 at "$r[2][2].v": Cannot reference index `$r[2][2].v`'
+            - 'after the load: unexpected warning doenet-w0100 at "$r2[1][2].v": Cannot reference index `$r2[1][2].v`'
+            - 'after step 1 (reload): p shows'
+            - 'after step 1 (reload): no error at "$r[2][2].v"'
+            - 'after step 1 (reload): no error at "$r2[1][2].v"'
+            - 'after step 1 (reload): unexpected warning doenet-w0100 at "$r[2][2].v": Cannot reference index `$r[2][2].v`'
+            - 'after step 1 (reload): unexpected warning doenet-w0100 at "$r2[1][2].v": Cannot reference index `$r2[1][2].v`'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$g[2].v"'
+            - 'after step 2 (load): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
+            - 'after step 3 (reload): p shows'
+            - 'after step 3 (reload): no error at "$g[2].v"'
+            - 'after step 3 (reload): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
+    cells:
+        ref: "#3811"
+        reason: "a group copied from an iteration is refused (cells-uncopyable-type)"
+        fails:
+            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
+            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written

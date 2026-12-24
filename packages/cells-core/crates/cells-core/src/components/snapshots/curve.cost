@@ -1,15 +1,16 @@
-a function's graph, cut to its domain: cells 229 · essential 4 · constant 23 · instrs 2 · components 3
-a function's graph flipped is sampled over the graph's y-range (ADR 0092): cells 427 · essential 4 · constant 21 · instrs 3 · components 3
-a point rides a flipped graph by its y (ADR 0092): cells 431 · essential 5 · constant 22 · instrs 5 · components 4
-a parametric curve written as a tuple in its variable: cells 428 · essential 4 · constant 424 · instrs 0 · components 3
-a parametric curve of two functions, each in its own variable: cells 429 · essential 4 · constant 425 · instrs 0 · components 3
-a parametric curve of a function returning a tuple: cells 427 · essential 4 · constant 423 · instrs 0 · components 3
-a parameter range that follows an input: cells 427 · essential 5 · constant 22 · instrs 2 · components 4
+a function's graph, cut to its domain: cells 239 · essential 4 · constant 25 · instrs 10 · components 3
+a function's graph flipped is sampled over the graph's y-range (ADR 0092), its parameter range that widened a tenth (CORE-REQUESTS row 189): cells 437 · essential 4 · constant 23 · instrs 11 · components 3
+a point rides a flipped graph by its y (ADR 0092): cells 441 · essential 5 · constant 24 · instrs 13 · components 4
+a parametric curve written as a tuple in its variable: cells 429 · essential 4 · constant 425 · instrs 0 · components 3
+a parametric curve of two functions, each in its own variable: cells 430 · essential 4 · constant 426 · instrs 0 · components 3
+a parametric curve of a function returning a tuple: cells 428 · essential 4 · constant 424 · instrs 0 · components 3
+a parameter range that follows an input: cells 428 · essential 5 · constant 23 · instrs 2 · components 4
 a spline through points, which a drag moves: cells 465 · essential 12 · constant 21 · instrs 22 · components 3
 its spline's tension, as written: cells 865 · essential 12 · constant 21 · instrs 24 · components 4
-its spline form, as written: cells 1069 · essential 12 · constant 23 · instrs 26 · components 5
+its spline form, as written: cells 1079 · essential 12 · constant 25 · instrs 34 · components 5
 control vectors written as vectors: cells 884 · essential 32 · constant 20 · instrs 24 · components 4
 a control vector direction it does not know is an error: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
-its control directions, vectors and points, by its points (ADR 0091): cells 891 · essential 31 · constant 20 · instrs 29 · components 4
-a control vector or point by its side and point, or by the current core's indexing (ADR 0091): cells 471 · essential 27 · constant 20 · instrs 17 · components 9
+its control directions, vectors and points, by its points (ADR 0091): cells 892 · essential 31 · constant 21 · instrs 29 · components 4
+a control vector or point by its side and point, or by the current core's indexing (ADR 0091): cells 472 · essential 27 · constant 21 · instrs 17 · components 9
+a list of its critical points is a list of points, as the current core's (CORE-REQUESTS row 192): cells 476 · essential 12 · constant 24 · instrs 30 · components 6
 both control vectors at a point, or all of them, wait for a decision (ADR 0091): cells 447 · essential 8 · constant 23 · instrs 12 · components 5

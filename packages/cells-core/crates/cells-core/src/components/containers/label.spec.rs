@@ -64,4 +64,29 @@ spec! {
         expect { "t.value" = "t x|t x|y" }
         diagnostics []
     }
+
+    // A `for` naming what takes no label from it is a warning at the
+    // label (#4128): an answer with its inputs written in it, anything
+    // but an input or an answer, or more than one component; in a graph
+    // it is ignored. An answer that makes its own input takes it.
+    case "a label for an answer with its inputs written in it is a warning" {
+        doenet r#"<p><label for="$a">Speed</label></p><answer name="a"><mathInput/><award>x</award></answer>"#;
+        diagnostics["doenet-w0024"]
+    }
+
+    case "a label for what is no input or answer, or for two, is a warning" {
+        doenet r#"<p name="t">Hello</p><p><label for="$t">A</label></p>
+                  <textInput name="i" shortDescription="i"/><textInput name="j" shortDescription="j"/><p><label for="$i $j">B</label></p>"#;
+        diagnostics["doenet-w0026", "doenet-w0022"]
+    }
+
+    case "a label with for in a graph is a warning" {
+        doenet r#"<textInput name="i" shortDescription="i"/><graph decorative><label for="$i">C</label><point>(1,2)<label for="$i">D</label></point></graph>"#;
+        diagnostics["doenet-w0021", "doenet-w0021"]
+    }
+
+    case "a label for an answer making its input, or for an input, is no warning" {
+        doenet r#"<p><label for="$a">Speed</label></p><answer name="a">x</answer><p><label for="$mi">S</label></p><mathInput name="mi"/>"#;
+        diagnostics[]
+    }
 }

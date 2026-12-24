@@ -219,9 +219,11 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             None
         }
     };
+    // A literal prefill holding a string `removeStrings` takes out shows
+    // as written too, its value that LaTeX read as an entry (#2996).
     let prefill_latex = match r.doc.attr_text(c, "prefillLatex") {
         Some(text) => Some(text),
-        None => named_latex(r),
+        None => named_latex(r).or_else(|| r.doc.prefill_shown_latex(c)),
     }
     .filter(|_| untouched && typing.is_none());
     // Its value shows rounded by its display settings, 10 significant

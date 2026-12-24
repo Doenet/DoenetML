@@ -8,7 +8,9 @@ equation is a math value, and a point written as vector arithmetic. Follows ADR 
 ADR 0008 (no symbolic inverse).
 Amended by ADR 0115: the compile no longer reads math text with a parser of
 its own; text it once refused or read as a product of words is the
-engine's reading.
+engine's reading. Amended 2026-12-24 (CORE-REQUESTS row 195): more of the
+engine's functions lower, and a symbolic math keeps `round`, `floor`,
+`min` and `max`.
 
 ## Context
 
@@ -164,6 +166,34 @@ engine's reading.
   (`line.test.ts`, "dynamic equation") fail by the dropped drag; a
   line's `equation` prop (`$g.l.equation`) does not exist.
 - An angle along one line costs twelve cells more (`angle.cost`).
+
+## Amendment: the engine's functions and a formula's rounding (2026-12-24)
+
+CORE-REQUESTS row 195 (from the PreFigure differential): a `<number>` was
+NaN for functions the current core evaluates, and a formula refused
+`round`, `floor`, `min` and `max`, which the current core keeps as
+written. So:
+
+- The lowering knows more of the engine's functions: `acoth`, `acsch` and
+  `asech` (as `atanh`, `asinh` and `acosh` of `1 / x`), and `erf`, `n!`
+  (`factorial`), `arg`, `re`, `im`, `atan2`, `nPr`, `nCr` and `nthroot`,
+  each a scalar operator evaluated by the engine's own numerics
+  (`math_expressions::special_functions`, `program/special.rs`), so a
+  `<number>` gives what a `<math>`'s number gives; a value off the real
+  line is NaN. A `<math>` keeps a call to one as written, as it keeps
+  `sin(1)`.
+- `log(x, b)` is the logarithm to base `b` (`ln x / ln b`) and
+  `round(x, n)` rounds to `n` decimals, where they were refused for their
+  arity. A `<math>` keeps `round(x, n)` as written, as it keeps `mod(a,
+  b)` (row 190).
+- A `<number>`'s `log(0)` (and `log10(0)`) is NaN, as the current core's;
+  the engine's value at the pole stays -infinity (request 1), a listed
+  difference in `compile/ir/expr.spec.rs`.
+- A symbolic math (a `<function>`'s formula, a `<math>` over a symbol)
+  keeps `round`, `floor`, `min` and `max` as written, for the engine to
+  read and evaluate: "stay numeric only" above now holds for `clamp`
+  alone, which the engine does not read and which is still refused. A
+  numeric math still lowers all five.
 
 ## Migration
 

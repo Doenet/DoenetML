@@ -134,13 +134,13 @@ export function mark(root: DastRoot): Marks {
     const copied = new Set<string>();
     const findCopies = (node: DastNodes) => {
         if (!isElement(node)) return;
-        const macro =
-            node.name === "option"
-                ? (node.attributes as Record<string, any>).copy?.children?.find(
-                      (c: any) => c.type === "macro",
-                  )
-                : undefined;
-        // A path of two or more names: an option of a named select.
+        // A path of two or more names: what an option of a named select
+        // or a case of a named conditional names (`<option copy="$s.a">`,
+        // `<p copy="$cc.p">`), whose content shows through the copy, as it
+        // was when the copy was made (COPIES-1.1, #3840).
+        const macro = (
+            node.attributes as Record<string, any>
+        ).copy?.children?.find((c: any) => c.type === "macro");
         const name: string | undefined =
             macro?.path?.length > 1 ? macro.path[0].name : undefined;
         if (name) copied.add(name);

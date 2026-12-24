@@ -128,3 +128,107 @@ fn a_curve_is_not_extrapolated_and_hides_no_controls() {
     assert_eq!(common::text(&d, "h"), "false, false, false");
     assert_eq!(common::text(&d, "h2"), "false");
 }
+
+#[test]
+fn a_curves_kind_is_the_current_cores_word() {
+    let d = load(
+        r#"<graph><curve name="c" through="(1,2) (3,4) (5,1)"/>
+           <curve name="f"><function>x^2</function></curve><curve name="g">(t, t^2)</curve></graph>
+           <p name="p">$c.curveType $f.curveType $g.curveType</p>
+           <text name="t">$c.curveType</text>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&d, "p"), "bezier function parameterization");
+    assert_eq!(common::text(&d, "t"), "bezier");
+}
+
+/// A function's graph's parameter range, as the current core's
+/// (CORE-REQUESTS row 189): written first, else the domain cut to the
+/// graph's range widened by a tenth at each end.
+#[test]
+fn a_function_graphs_parameter_range_is_the_current_cores() {
+    let inf = f64::INFINITY;
+    for (src, want) in [
+        (
+            r#"<graph><curve name="c" parMin="-1" parMax="1"><function>x^2</function></curve></graph>"#,
+            (-1.0, 1.0),
+        ),
+        (
+            r#"<graph><curve name="c"><function domain="(0,3)">x^2</function></curve></graph>"#,
+            (0.0, 3.0),
+        ),
+        (
+            r#"<graph><curve name="c"><function>x^2</function></curve></graph>"#,
+            (-12.0, 12.0),
+        ),
+        (
+            r#"<graph xmin="-2" xmax="8"><curve name="c"><function domain="(-5,30)">x^2</function></curve></graph>"#,
+            (-3.0, 9.0),
+        ),
+        (
+            r#"<graph ymin="-4" ymax="6"><curve name="c" flipFunction><function>x^2</function></curve></graph>"#,
+            (-5.0, 7.0),
+        ),
+        (
+            r#"<curve name="c"><function domain="(0,3)">x^2</function></curve>"#,
+            (0.0, 3.0),
+        ),
+        (
+            r#"<curve name="c"><function>x^2</function></curve>"#,
+            (-inf, inf),
+        ),
+    ] {
+        // Read, so computed where nothing draws it.
+        let d = load(&format!(r#"{src}<p>$c.parMin $c.parMax</p>"#)).unwrap();
+        let got = (common::v(&d, "c", "parMin"), common::v(&d, "c", "parMax"));
+        assert_eq!(got, want, "{src}");
+    }
+}
+
+/// An equilibrium curve is a curve (the current core's `EquilibriumCurve`
+/// extends `Curve`): its analysis, extrapolate modes and hidden controls
+/// are a curve's through the same points.
+#[test]
+fn an_equilibrium_curves_analysis_is_a_curves() {
+    let props = [
+        "xCriticalPoints",
+        "numXCriticalPoints",
+        "yCriticalPoints",
+        "numYCriticalPoints",
+        "curvatureChangePoints",
+        "numCurvatureChangePoints",
+        "extrapolateBackwardMode",
+        "extrapolateForwardMode",
+        "hiddenControls",
+    ];
+    let read = |name: &str| -> String {
+        props
+            .iter()
+            .map(|p| format!("[${name}.{p}]"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let d = load(&format!(
+        r#"<graph><curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
+           <equilibriumCurve name="e" through="(-2,6) (0,0) (1,1) (-6,3)"/></graph>
+           <p name="pc">{}</p><p name="pe">{}</p>"#,
+        read("c"),
+        read("e")
+    ))
+    .unwrap();
+    let curve = common::text(&d, "pc");
+    // Not empty: the curve's own points.
+    assert!(curve.contains("[(1.01, 0.922)] [1]"), "{curve}");
+    assert_eq!(common::text(&d, "pe"), curve);
+    close_points(&d);
+}
+
+fn close_points(d: &Document) {
+    for prop in [
+        "xCriticalPoints",
+        "yCriticalPoints",
+        "curvatureChangePoints",
+    ] {
+        close(&points(d, "e", prop), &points(d, "c", prop));
+    }
+}

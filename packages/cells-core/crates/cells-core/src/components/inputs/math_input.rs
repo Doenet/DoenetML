@@ -237,7 +237,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => (None, None),
     };
     let prefill_latex = latex_written.as_deref().map(|l| ctx.intern(l));
-    let min_width = Texts {
+    let mut min_width = Texts {
         min_width: ctx.intern(&min_width),
         empty: ctx.intern(""),
         prefill_latex,
@@ -286,17 +286,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Bound to one value, it sees a list of one entry (INTERACTION-1.7).
     // Bound to a list over a value (its own pieces, another list input):
     // that value, a list, which typing writes whole, any count (ACTIONS-1.4).
+    // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
+    // as by `bindValueTo` (INTERACTION-1.7).
+    let bound_by = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
+    // Another list input: its value, a list, written whole (#4324). Read
+    // off what is written, as a type read is recorded.
+    let over_list = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+        ctx.ref_written_tag(p) == Some("mathInput")
+            && ctx
+                .ref_written_text(p, "list")
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+            || ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                // A `<collect>`: the list of what it gathers, a value no
+                // write reaches, so typing snaps back with a warning (#3178).
+                .is_some_and(|ty| {
+                    crate::components::values::over_value::is_over_value(ty) || ty.gathers()
+                })
+    };
     if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = attrs.bindValueTo
-        && ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            // A `<collect>`: the list of what it gathers, a value no write
-            // reaches, so typing snaps back with a warning (#3178).
-            .is_some_and(|ty| {
-                crate::components::values::over_value::is_over_value(ty) || ty.gathers()
-            })
+        && let Some(p) = bound_by
+        && over_list(ctx, p)
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
@@ -311,19 +328,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
-    // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
-    // as by `bindValueTo` (INTERACTION-1.7).
-    let bound_by = attrs
-        .bindValueTo
-        .or(match (&attrs.children.value, &attrs.prefill) {
-            (ChildValue::Reference(p), None) => Some(*p),
-            _ => None,
-        });
+    // Its content math with references in it (`$x, $y`): the list of its
+    // entries, each written through what it reads (INTERACTION-1.7, #3610).
+    if matches!(attrs.list, Some(Some(true)))
+        && attrs.bindValueTo.is_none()
+        && attrs.prefill.is_none()
+        && attrs.children.references > 0
+        && matches!(attrs.children.value, ChildValue::Math)
+    {
+        let nodes = attrs.children.nodes.to_vec();
+        let pieces = ctx.list_pieces(&nodes)?;
+        let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+        let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
+        return Ok(wiring);
+    }
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
     {
+        // A point's `xs`: its coordinates, the entries (#3610).
         let entries = ctx
             .reference_entries(p)
+            .or_else(|| {
+                ctx.list_part_refs(p)
+                    .map(|v| v.into_iter().map(ListEntry::Ref).collect())
+            })
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
         // A `<sequence>` takes no entries from a list input bound to it
         // whole, though each entry takes a write where `fixed="false"`:
@@ -457,6 +492,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         GivenId::Children(0)
     };
+    let entry = Entry {
+        remove: words(&attrs.removeStrings),
+        union_from_u: attrs.unionFromU,
+        split: attrs.splitSymbols,
+    };
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
@@ -477,6 +517,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 vec![*arg],
             )
             .into(),
+            // A math the build lowers, one number written (`<math>1</math>`):
+            // its number as math, which takes an entry that is no number
+            // as a symbolic number (ADR 0139, amended), as JS takes `x`.
+            Source::Flow(Flow::Alias(arg))
+                if matches!(*arg, Arg::Ref(p, _)
+                    if ctx.ref_written_tag(p) == Some("math")
+                        && ctx.ref_content_one_number(p, true)) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true,
+                    }),
+                    vec![*arg],
+                )
+                .into()
+            }
             Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(&value) {
                 // A `<math simplify>` lowered to numbers (ADR 0005), whose
                 // expression is its number: that number as math, which an
@@ -486,11 +543,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Some(id)
                     if ctx.expr_is_numeric(id)
                         && matches!(*arg, Arg::Ref(p, _)
-                            if ctx.reference_type(p).ok().flatten() == Some(ComponentType::Math)
+                            // Read off what is written: a type read is recorded, and
+                            // would make the input an error where the math is one.
+                            if ctx.ref_written_tag(p) == Some("math")
                                 && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
                                 // One number, not a tuple of them or a math of
                                 // symbols.
-                                && ctx.ref_content_one_number(p)) =>
+                                && ctx.ref_content_one_number(p, false)) =>
                 {
                     Source::op(
                         OpSpec::Sym(SymKind::NumberAsMath {
@@ -525,6 +584,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             engine.parse_tree_as(text, Some(&opts))
         };
         match parsed {
+            // A prefill whose LaTeX, as the box shows it, holds a string
+            // `removeStrings` takes out starts as that LaTeX read as an
+            // entry is (mathInput.remove-strings, #2996).
+            // Its `rawRendererValue` is that LaTeX until it is touched,
+            // as a `prefillLatex` is.
+            Ok(tree) if matches!(given, GivenId::Attr(..)) => {
+                match prefill_read_as_entry(&mut engine, &tree, &entry, &opts) {
+                    Some((read, shown)) => {
+                        min_width.prefill_latex = Some(ctx.intern(&shown));
+                        Some(read)
+                    }
+                    None => Some(tree),
+                }
+            }
             Ok(tree) => Some(tree),
             Err(reason) => {
                 // What the build's parse can't hold (LaTeX, `&#36;x`):
@@ -643,6 +716,49 @@ fn words_of(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// How an entry is read before it is parsed: the strings taken out, and
+/// whether `U` is a union and symbols split.
+struct Entry {
+    remove: Vec<String>,
+    union_from_u: bool,
+    split: bool,
+}
+
+/// A literal prefill `tree` read again as an entry is, and the LaTeX the
+/// box shows for it, where that LaTeX holds a string `removeStrings` takes
+/// out: `prefill="$10" removeStrings="$"` is `10`, shown `\$ 10`. None
+/// where it holds none, or where that LaTeX, so read, does not parse
+/// (mathInput.remove-strings, #2996).
+fn prefill_read_as_entry<L: crate::sym::Leaf>(
+    engine: &mut crate::sym::Engine,
+    tree: &crate::sym::Tree<L>,
+    entry: &Entry,
+    opts: &crate::sym::ParseOpts,
+) -> Option<(crate::sym::Tree<L>, String)> {
+    let remove = entry.remove.clone();
+    if remove.is_empty() {
+        return None;
+    }
+    let h = engine.import(tree);
+    let shown = engine.latex(h);
+    let removed = crate::sym::latex_input::remove_strings(&shown, &remove);
+    if removed == shown {
+        return None;
+    }
+    let normalized = crate::sym::latex_input::normalize(&removed, entry.union_from_u);
+    let wrapped = crate::sym::latex_input::wrap_words(&normalized, entry.split, opts.scientific);
+    let latex_opts = crate::sym::ParseOpts {
+        latex: true,
+        input_latex: Some(crate::sym::InputLatex {
+            remove_strings: remove,
+            union_from_u: entry.union_from_u,
+        }),
+        ..opts.clone()
+    };
+    let read = engine.parse_tree_as(&wrapped, Some(&latex_opts)).ok()?;
+    Some((read, shown))
+}
+
 /// The words of a literal attribute separated by spaces: `removeStrings`.
 fn words(text: &Option<String>) -> Vec<String> {
     text.as_deref()
@@ -664,7 +780,14 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
         [("additionalFunctionNames", &attrs.additionalFunctionNames)]
     };
     for (attribute, text) in read {
-        let invalid: Vec<String> = words(text).into_iter().filter(|n| !valid(n)).collect();
+        let invalid: Vec<String> = text
+            .as_deref()
+            .map(names_of)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|n| !valid(n))
+            .map(str::to_string)
+            .collect();
         if invalid.is_empty() {
             continue;
         }
@@ -678,6 +801,20 @@ fn function_names(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
             ),
             &[("attribute", attribute.to_string()), ("names", names)],
         );
+    }
+}
+
+/// The names of a literal list of function names, as the current core
+/// reads a text list: separated by commas when there are any, else by
+/// spaces.
+fn names_of(text: &str) -> Vec<&str> {
+    if text.contains(',') {
+        text.split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .collect()
+    } else {
+        text.split_whitespace().collect()
     }
 }
 
@@ -723,15 +860,16 @@ pub(crate) fn effective_function_names(
         }
     };
     if let Some(reset) = reset {
-        for name in reset.split_whitespace().filter(|n| valid_function_name(n)) {
+        for name in names_of(reset)
+            .into_iter()
+            .filter(|n| valid_function_name(n))
+        {
             push(name, &mut out);
         }
         return Some(out);
     }
-    let removed: Vec<&str> = removed
-        .map(|r| r.split_whitespace().collect())
-        .unwrap_or_default();
-    let additional = additional.map(|a| a.split_whitespace().filter(|n| valid_function_name(n)));
+    let removed: Vec<&str> = removed.map(names_of).unwrap_or_default();
+    let additional = additional.map(|a| names_of(a).into_iter().filter(|n| valid_function_name(n)));
     for name in DEFAULT_FUNCTION_NAMES
         .iter()
         .copied()
