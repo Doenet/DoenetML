@@ -2983,6 +2983,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// literally as its content (`<point>(1,2)</point>`: 2), nothing else
     /// giving them; None otherwise (#4120, INTERACTION-1.6).
     pub(crate) fn ref_written_dims(&mut self, p: RefId) -> Option<usize> {
+        if let Some(dims) = self.written_entry_dims(p) {
+            return Some(dims);
+        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         let whole = match &plan.prop {
             None => true,
@@ -3023,6 +3026,61 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
         crate::compile::tuple_dims(&text)
+    }
+
+    /// The count of coordinates of entry `k` of a list of points or
+    /// vectors written as its own pieces of text (`$vl[1].displacement`,
+    /// `$pl[2].coords` of `<list type="vector">(1,2) (3,4,5)</list>`), the
+    /// index a number written: the entries of that piece, fixed at the
+    /// load (#2989, ACTIONS-1.3). None for any other reference.
+    fn written_entry_dims(&mut self, p: RefId) -> Option<usize> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if let Some(rp) = plan.prop
+            && !matches!(rp.name().as_ref(), "coords" | "head" | "displacement")
+        {
+            return None;
+        }
+        // `[k]` on a list of points (a point of it), or on a list over a
+        // value, an iteration and its one item.
+        let n = plan.steps.len();
+        let k = match (&plan.steps[n.saturating_sub(2)..], &plan.entries[..]) {
+            ([.., Step::Item(_, index)], []) => {
+                let k = index.constant_value()?;
+                plan.steps.pop();
+                k
+            }
+            ([Step::Iter(index), Step::Elem(_)], []) => {
+                let k = index.constant_value()?;
+                plan.steps.truncate(n - 2);
+                k
+            }
+            _ => return None,
+        };
+        if k < 1 {
+            return None;
+        }
+        plan.prop = None;
+        let q = self.p.ar.push_ref(plan);
+        let row = self.ref_written_row(q)?;
+        if !(row.component_type.lists_points()
+            || matches!(row.component_type.tag(), "pointList" | "vectorList"))
+        {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        let node = row.node;
+        if node == NodeId::NONE
+            || d.children(node).is_empty()
+            || !d
+                .children(node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            return None;
+        }
+        let text: String = d.children(node).iter().map(|&n| d.str(n)).collect();
+        let pieces = crate::components::values::list::split_pieces(&text);
+        crate::compile::tuple_dims(pieces.get(k as usize - 1)?)
     }
 
     /// The tag written for the element reference `p` names by a path of
