@@ -1638,7 +1638,8 @@ impl Reader<'_> {
             // Blank text beside one reference (kept between pieces of
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
-                ChildValue::Reference(self.plan_value_ref(ar, t, scope, macro_node, "a value")?)
+                let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
+                ChildValue::Reference(self.shown_by_choice(ar, t, p).unwrap_or(p))
             }
             (0, 1..) => ChildValue::Text {
                 text: texts.iter().map(|&n| d.str(n)).collect(),

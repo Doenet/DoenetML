@@ -274,13 +274,16 @@ impl Outlining<'_> {
         {
             return;
         }
+        let mut of_groups = true;
         let given: Vec<Given> = branches
             .iter()
             .map(|&b| {
                 let NameHit::One(x) = self.rd().iface_hit(b, &path) else {
                     return Given::Unread;
                 };
-                self.item_given_by(b, x, m, i, expr, &index)
+                let (given, group) = self.item_given_by(b, x, m, i, expr, &index);
+                of_groups &= group || matches!(given, Given::Nothing);
+                given
             })
             .collect();
         self.ar.warnings.truncate(warned);
@@ -312,13 +315,15 @@ impl Outlining<'_> {
             .push(BranchItem {
                 path,
                 index,
+                of_groups,
                 rest: rest.into(),
                 id,
             });
     }
 
     /// What `index`, written as `expr` at place `i` of reference `m`, and
-    /// the names after it read in collection `x` of branch `b`.
+    /// the names after it read in collection `x` of branch `b`, and whether
+    /// it is a group standing for its one component.
     fn item_given_by(
         &mut self,
         b: TemplateId,
@@ -327,38 +332,47 @@ impl Outlining<'_> {
         i: usize,
         expr: &[NodeId],
         index: &IndexPlan,
-    ) -> Given {
+    ) -> (Given, bool) {
         self.ar.index_given = Some((expr[0], index.clone()));
         let planned = self
             .with_clones(|cp| Reader::new(cp.dast, &cp.settled).plan_from(&mut cp.ar, b, x, m, i));
         self.ar.index_given = None;
         let Ok(p) = planned else {
-            return Given::Unread;
+            return (Given::Unread, false);
         };
         // Past what this case has: nothing, while it shows.
         if self.ar.refs[p.index()].names_nothing() {
-            return Given::Nothing;
+            return (Given::Nothing, false);
         }
         let ty = match self.rd().ref_type(&self.ar, b, p) {
             Typed::Is(PropType::Is(ty)) if ty.copyable() && !ty.symbolic() => ty,
             _ => {
                 self.unplan(p);
-                return Given::Unread;
+                return (Given::Unread, false);
             }
         };
+        // A group of one there stands for its component.
+        let group = matches!(self.rd().ref_target(&self.ar, b, p),
+            Ok((_, Some((gt, g)))) if self.outlined(gt).elems[g.index()].component_type.plays(Role::Group));
+        let p = Reader::new(self.dast, &self.settled)
+            .stand_in_plan(&mut self.ar, b, p)
+            .unwrap_or(p);
         // Through a cell only a value is read, not the component; and a
         // value a repeat names (`$cc.x[1].v`) is no component of its type.
-        if self.ar.refs[p.index()].prop.is_none()
-            && (index.is_dynamic()
-                || !matches!(self.rd().ref_target_type(&self.ar, b, p), Ok(Some(at)) if at == ty))
-        {
-            let Some(sel) = ty.resolve_prop("value") else {
-                self.unplan(p);
-                return Given::Unread;
+        if self.ar.refs[p.index()].prop.is_none() {
+            let of = match self.rd().ref_target_type(&self.ar, b, p) {
+                Ok(Some(of)) => of,
+                _ => ty,
             };
-            self.ar.ref_mut(p).prop = Some(RefProp::of(ty, sel));
+            if index.is_dynamic() || of != ty {
+                let Some(sel) = of.resolve_prop("value") else {
+                    self.unplan(p);
+                    return (Given::Unread, false);
+                };
+                self.ar.ref_mut(p).prop = Some(RefProp::of(of, sel));
+            }
         }
-        Given::Is(p, ty)
+        (Given::Is(p, ty), group)
     }
 
     /// Make reference `p`, planned to see what it reads and read by nothing,

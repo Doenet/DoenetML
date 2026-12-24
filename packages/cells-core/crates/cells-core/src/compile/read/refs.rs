@@ -2720,7 +2720,7 @@ impl<'a> SourceReader<'a> {
             && d.part_indices(parts[0]).next().is_some()
             && let el = self.outlined(cur_t).elems[e0.index()].name
             && (el == StrId::NONE || self.names().id_of(d, el) != self.names().id_of(d, names[0]))
-            && let Ok((step, ..)) = self.iface_step(cid, d.strings.get(names[0]), &display)
+            && let Ok((step, ..)) = self.iface_step(cid, d.strings.get(names[0]), display)
         {
             steps.push(step);
             if let Some(p) = self.index_each_case(ar, t, scope, hops, &steps, m, first, display)? {
@@ -7556,6 +7556,35 @@ impl<'a> SourceReader<'a> {
             display: RefDisplay::Written,
             node: m,
         })))
+    }
+
+    /// The conditional reference `p` reads through an index after a name
+    /// its cases declare, and the elements made in them for it, where what
+    /// it names in each is a group.
+    pub(in crate::compile) fn group_items(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        let [id] = path[..] else {
+            return None;
+        };
+        let item = self.settled.branch_items.get(cid)?;
+        item.iter().find(|item| item.id == id && item.of_groups)?;
+        let xs: Option<Vec<ElemId>> = self
+            .choice(*cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
     }
 
     /// The names of reference `m` after the one at place `at`, a `.` before

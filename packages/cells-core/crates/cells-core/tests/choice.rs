@@ -1747,3 +1747,79 @@ fn a_component_a_cell_picks_in_each_case_is_refused_where_it_is_read() {
         assert_eq!(text(&doc, "after"), "seen");
     }
 }
+
+#[test]
+fn a_conditional_is_the_one_value_its_cases_show_however_they_hold_it() {
+    // A conditional, a one-pick select, a group, and references to them, in
+    // the cases (CHOICES-1.8, #3015).
+    let cond = |name: &str, a: &str, b: &str| {
+        format!(
+            r#"<conditionalContent name="{name}"><case condition="$b">{a}</case><else>{b}</else></conditionalContent>"#
+        )
+    };
+    let select = |k: u32| format!("<select><option><math>{k}</math></option></select>");
+    let group = |k: u32| format!("<group><math>{k}</math></group>");
+    let nested = |x: u32, y: u32| {
+        cond(
+            "inner",
+            &format!("<math>{x}</math>"),
+            &format!("<math>{y}</math>"),
+        )
+        .replace(" name=\"inner\"", "")
+    };
+    let through = format!(
+        r#"<group name="g2"><math>7</math></group>{}{}"#,
+        cond("g1", "$g2", "$g2"),
+        cond("cc", "$g1", "$g1")
+    );
+    for (setup, off, on) in [
+        (cond("cc", "<math>1</math>", "<math>4</math>"), 4, 1),
+        (cond("cc", &nested(1, 2), &nested(3, 4)), 4, 1),
+        (cond("cc", &nested(1, 2), "<math>4</math>"), 4, 1),
+        (cond("cc", &select(1), &select(4)), 4, 1),
+        (cond("cc", &group(1), &group(4)), 4, 1),
+        (through, 7, 7),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><setup>{setup}</setup><p name="p"><math>$cc+1</math>|$cc|<math extend="$cc"/>|<number>$cc</number>|<boolean>$cc = {off}</boolean></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{setup}"
+        );
+        assert_eq!(
+            text(&doc, "p"),
+            format!("{off} + 1|{off}|{off}|{off}|true"),
+            "{setup}"
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(
+            text(&doc, "p"),
+            format!("{on} + 1|{on}|{on}|{on}|{}", on == off),
+            "{setup}"
+        );
+    }
+    // With no else, nothing while no case is shown; a boolean is never
+    // blank (VALUES-1.3).
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math>3</math></case></conditionalContent><conditionalContent name="cb"><case condition="$b"><boolean>true</boolean></case></conditionalContent></setup><p name="p"><number>$cc</number>|<boolean>$cb</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "\u{ff3f}|false");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "3|true");
+}
+
+#[test]
+fn a_group_named_after_an_index_in_each_case_is_copied_as_the_shown_cases() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2"><group name="m"><math>x</math></group></repeat></case><else><repeat name="r" for="1 2"><group name="m"><math>y</math></group></repeat></else></conditionalContent></setup><p name="p"><group extend="$cc.r[1].m"/>|<math>$cc.r[2].m+1</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "y|y + 1");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "x|x + 1");
+}

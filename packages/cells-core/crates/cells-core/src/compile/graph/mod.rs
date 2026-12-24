@@ -1222,21 +1222,17 @@ impl<'c> Stamp<'c> {
             let def = &self.c.plans.choices[cid.index()];
             let one_each = def.reactive || def.num_to_select == Some(1);
             if one_each {
-                let ones: Option<Vec<Comp>> = def
+                let ones: Option<Vec<ElemId>> = def
                     .branches
                     .iter()
-                    .map(|&o| match self.wrapped(o)[..] {
-                        [c @ Comp::Elem(..)] => Some(c),
-                        _ => None,
-                    })
+                    .map(|&o| self.c.plans.shown_in_branch(o))
                     .collect();
                 if let Some(ones) = ones {
-                    return ones
-                        .into_iter()
-                        .flat_map(|c| match c {
-                            Comp::Elem(t, x) => self.picked_members(t, x),
-                            other => vec![other],
-                        })
+                    return def
+                        .branches
+                        .iter()
+                        .zip(ones)
+                        .flat_map(|(&o, x)| self.picked_members(o, x))
                         .collect();
                 }
             }

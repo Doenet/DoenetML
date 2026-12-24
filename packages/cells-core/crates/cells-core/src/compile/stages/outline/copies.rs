@@ -190,6 +190,16 @@ impl Outlining<'_> {
         {
             return self.copy_iface_cases(t, e, p, cid, &xs);
         }
+        // A group named after an index into each case's collection (`<group
+        // extend="$cc.r[1].g"/>`): the component each case's stands for,
+        // case by case (#4596).
+        if self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::Group)
+            && let Some((cid, xs)) = self.rd().group_items(&self.ar, p)
+        {
+            return self.copy_iface_cases(t, e, p, cid, &xs);
+        }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
         // The referent: an element of this template, or of another the
         // path reaches (a group copied into a case), whose children are

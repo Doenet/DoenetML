@@ -2929,7 +2929,9 @@ mod tests {
         // in space (#2989).
         // `operand_rows`: a sort's operands, whose settings its rows show by
         // (#3857).
-        const PLAN_CTX_METHODS: usize = 205;
+        // `shows_nothing_at_times`: a `<boolean>` of a conditional with no
+        // else is false while no case is shown (VALUES-1.3, #3015).
+        const PLAN_CTX_METHODS: usize = 206;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

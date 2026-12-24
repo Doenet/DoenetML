@@ -125,6 +125,9 @@ pub(in crate::compile) struct BranchItem {
     pub(in crate::compile) path: Box<[NameId]>,
     /// The index, as read from a case.
     pub(in crate::compile) index: IndexPlan,
+    /// Whether what it reads in every case is a group, which each element
+    /// made stands for the one component of.
+    pub(in crate::compile) of_groups: bool,
     /// The names after the index, a `.` before each.
     pub(in crate::compile) rest: Box<str>,
     /// The name the elements carry.
