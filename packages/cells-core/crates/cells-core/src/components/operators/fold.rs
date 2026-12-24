@@ -147,7 +147,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Fold::Count => Spelled::Never,
     };
     let attrs = Attrs::of(ctx.record());
-    let mut pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
+    let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
@@ -186,13 +186,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // (ADR 0129), not spliced into entries: reduced inside its value of
     // its live entries, as a math value's are.
     let capped = match pieces[..] {
-        [ListEntry::Ref(p)] => ctx.names_capped(p).map(|c| c.whole),
+        [ListEntry::Ref(p)] => ctx.names_capped(p).map(|_| p),
         _ => None,
     };
     one_value = capped.or(one_value);
-    if let Some(whole) = capped {
-        pieces = vec![ListEntry::Ref(whole)];
-    }
     // A count or a median of one math value, read from the value itself.
     // A median reads it whatever kind it is (a repeat's or a sequence's
     // values, #4176): a number is its own median.

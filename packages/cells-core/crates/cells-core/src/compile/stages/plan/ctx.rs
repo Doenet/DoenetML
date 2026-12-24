@@ -105,8 +105,6 @@ pub(crate) enum Numbers {
 /// A capped list a reference names whole ([`PlanCtx::names_capped`]).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct NamesCapped {
-    /// The reference to it by its own name: `$ci.selectedValues` for `$ci`.
-    pub whole: RefId,
     /// Whether it is a named sequence, not the component's own list.
     pub sequence: bool,
     /// How many entries it has, live or not, where the records tell.
@@ -3780,10 +3778,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (`$ci.selectedValues`, a bare `$ci` that selects several, #3691).
     pub(crate) fn names_capped(&mut self, p: RefId) -> Option<NamesCapped> {
         if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
-            let mut whole = self.p.ar.refs[p.index()].clone();
-            whole.prop = Some(seq.prop);
             return Some(NamesCapped {
-                whole: self.p.ar.push_ref(whole),
                 sequence: true,
                 entries: seq.entries,
             });
@@ -3793,7 +3788,6 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         self.reference_type(p).ok().flatten()?.live_len()?;
         Some(NamesCapped {
-            whole: p,
             sequence: false,
             entries: None,
         })

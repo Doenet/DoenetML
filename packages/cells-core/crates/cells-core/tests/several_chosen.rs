@@ -60,7 +60,8 @@ fn bare_it_is_the_list_of_what_is_chosen() {
             (r#"<list type="text">z $ci</list>"#, "z", "z, cat, monkey"),
             ("<count>$ci</count>", "0", "2"),
             ("<count>$ci.selectedValues</count>", "0", "2"),
-            ("<sum>$ci.selectedIndices</sum>", "＿", "4"),
+            ("<sum>$ci.selectedIndices</sum>", "0", "4"),
+            ("<sum>$ci.selectedIndices 10</sum>", "10", "14"),
             ("<math>$ci.selectedIndices</math>", "＿", "1, 3"),
             ("<list>$ci.selectedIndices</list>", "", "1, 3"),
             ("$ci.selectedValue", "", "cat"),
@@ -77,7 +78,8 @@ fn of_math_choices_it_lists_their_maths() {
             ("<text>$ci</text>", "", "x, z"),
             ("<list>$ci</list>", "", "x, z"),
             ("<math>$ci</math>", "＿", "x, z"),
-            ("<sum>$ci</sum>", "＿", "x + z"),
+            ("<sum>$ci</sum>", "0", "x + z"),
+            ("<sum>$ci y</sum>", "y", "x + z + y"),
             (r#"<list type="math">$ci</list>"#, "", "x, z"),
             ("<count>$ci</count>", "0", "2"),
         ],
@@ -105,11 +107,18 @@ fn what_cannot_take_the_list_is_an_error() {
     }
 }
 
-/// The mean and the greatest of the numbers of the choices chosen.
+/// The mean and the greatest of the numbers of the choices chosen, a blank
+/// where none is.
 #[test]
 fn an_operator_takes_the_numbers_of_the_choices_chosen() {
-    assert_eq!(shows(CI, "<mean>$ci.selectedIndices</mean>").1, "2");
-    assert_eq!(shows(CI, "<max>$ci.selectedIndices</max>").1, "3");
+    check(
+        CI,
+        &[
+            ("<mean>$ci.selectedIndices</mean>", "＿", "2"),
+            ("<max>$ci.selectedIndices</max>", "＿", "3"),
+            ("<variance>$ci.selectedIndices</variance>", "＿", "2"),
+        ],
+    );
 }
 
 /// An input bound to it holds one value, so it is refused (its first

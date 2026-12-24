@@ -894,6 +894,9 @@ impl<'a> Planning<'a> {
         let mut pieces = pieces;
         for piece in pieces.iter_mut() {
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
+                if matches!(piece, ListPiece::Reference(_)) {
+                    self.rd.name_chosen(&mut self.ar, t, p);
+                }
                 if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);
                 } else {
