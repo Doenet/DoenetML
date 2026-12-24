@@ -121,6 +121,14 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The template and element that hold template `t`, if any does.
+    pub(in crate::compile) fn outlined_parent(
+        &self,
+        t: TemplateId,
+    ) -> Option<(TemplateId, ElemId)> {
+        self.outlined(t).parent
+    }
+
     /// The template `hops` levels up from `t`: the one a plan's names are
     /// looked up in.
     pub(in crate::compile) fn template_up(&self, mut t: TemplateId, hops: u32) -> TemplateId {
@@ -1366,6 +1374,24 @@ impl<'a> SourceReader<'a> {
             })
             .unwrap_or(m);
         ar.warn(at, "doenet-i0054", &message);
+    }
+
+    /// The input, as written, that the count of the list or the repeat
+    /// reference `p` names whole is read from, as
+    /// [`length_from_input`](Self::length_from_input) finds it.
+    pub(in crate::compile) fn count_from_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<String> {
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.elem(rt, x).component_type;
+        let count = match ty.structure_kind() {
+            Some(crate::components::StructureKind::Repeat { .. }) => REPEAT_COUNT_ATTRS,
+            _ => ty.def().structural?.when,
+        };
+        self.length_from_input(rt, x, count)
     }
 
     /// The reference, as written, by which element `x` of template `t`
@@ -6264,9 +6290,26 @@ impl<'a> SourceReader<'a> {
                     let Ok(p) = self.plan_ref(ar, t, e, n) else {
                         return false;
                     };
-                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) {
+                    // A vector is ordered as its displacement, a point.
+                    let vector = || {
+                        self.ref_target_type(ar, t, p)
+                            .ok()
+                            .flatten()
+                            .is_some_and(|ty| ty.resolve_prop("displacement").is_some())
+                            && ar.refs[p.index()].prop.is_none()
+                    };
+                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) && !vector() {
                         return false;
                     }
+                    any = true;
+                }
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                        ty.resolve_prop("displacement").is_some()
+                            || crate::components::PropType::Is(ty).value_kind()
+                                == Some(ValueKind::Point)
+                    }) =>
+                {
                     any = true;
                 }
                 _ => return false,

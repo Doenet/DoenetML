@@ -1699,8 +1699,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
-        // A statistic passes over an item with no finite value.
-        if let Reduction::Statistic(_) = op {
+        // A statistic passes over an item with no finite value, and a
+        // position is one of any item.
+        if matches!(
+            op,
+            Reduction::Statistic(_)
+                | Reduction::ArgMin
+                | Reduction::ArgMax
+                | Reduction::IndexOf
+                | Reduction::SearchSorted { .. }
+        ) {
             let vs = self.values_of(&xs);
             let v = op.eval(&vs);
             return if v.is_nan() {

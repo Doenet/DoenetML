@@ -5074,12 +5074,6 @@ expect:
               marks: <sort><text>b</text><number>3</number></sort>,
               code: doenet-e0076,
           }
-expectedFailures:
-    cells:
-        ref: "#3857"
-        reason: "a sorted entry loses its source's displayDigits: 1.23"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9000,12 +8994,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a point of four coordinates is blank; no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
+        reason: "a point of four coordinates is blank, with an info at the sequence from the load; none of the infos while the sequence or the list is empty, which the sequence becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - "after the load: shows"
-            - 'no info at "$l"'
             - 'no info at "$e"'
-            - 'no info at "<sequence length=\"$n\"/>"'
             - "after step 4 (typeMath): shows"
 ```
 
@@ -9075,11 +9067,10 @@ doenetML: |
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
 expectedFailures:
     cells:
-        ref: "#4315, #4681"
-        reason: "a number of brackets holding a list is an error; an evaluation in a math is refused"
+        ref: "#4681"
+        reason: "an evaluation in a math is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<number>($l, 7)</number>"'
             - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 
@@ -10737,11 +10728,6 @@ expectedFailures:
             - "after the load: s shows"
             - "after the load: h shows"
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
-    cells:
-        ref: "#4658"
-        reason: "the sort's displayDigits wins over the one written on the number in it: 2.72"
-        fails:
-            - "after the load: s shows"
 ```
 
 ```yaml case

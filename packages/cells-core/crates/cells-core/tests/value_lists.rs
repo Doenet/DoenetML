@@ -111,8 +111,8 @@ fn a_typed_list_holding_a_repeat_holds_its_values() {
 }
 
 /// A repeat written in a math is the list of its items (#3163 D); one
-/// beside other items of a typed list is refused, its count known only
-/// when built (#4176), rather than read as one entry.
+/// beside other items of a typed list is as many entries as it makes
+/// (#3847).
 #[test]
 fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
     let doc = cells_core::testing::test_utils::load_unpruned(
@@ -121,13 +121,8 @@ fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
     )
     .unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2, 3");
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported"),
-        "{:?}",
-        doc.diagnostics()
-    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("l").unwrap()), "1, 2, 5");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
 
 /// A repeat's values alone in parentheses in a math are the tuple of
