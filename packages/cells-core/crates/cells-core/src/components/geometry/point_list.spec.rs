@@ -106,12 +106,15 @@ spec! {
         expect { "n.value" = 1 }
     }
 
-    case "a callAction on an entry calls the row's action; one past the end does nothing" {
+    // One past the points the DoenetML writes is an error at the reference
+    // (DIAGNOSTICS-2.7, #3075), and does nothing.
+    case "a callAction on an entry calls the row's action; one past the end is an error and does nothing" {
         doenet r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>
                   <number name="n">0</number><number name="np">$n + 1</number>
                   <updateValue name="u" target="$n" newValue="$np" triggerWhenObjectsClicked="$pl[2]"/>
                   <callAction name="ca" target="$pl[2]" actionName="pointClicked"><label>a</label></callAction>
                   <callAction name="cb" target="$pl[5]" actionName="pointClicked"><label>b</label></callAction>"#;
+        diagnostics["cells-bad-index"]
         act("cb", "trigger")
         expect { "n.value" = 0 }
         act("ca", "trigger")

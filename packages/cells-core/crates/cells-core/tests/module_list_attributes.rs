@@ -43,3 +43,11 @@ fn a_text_of_a_capped_list_shows_its_live_entries() {
     let src = r#"<mathInput name="k" prefill="3"/><repeatForSequence name="xs" from="1" to="$k" indexName="j"><number>2$j</number></repeatForSequence><numberList name="vb">$xs</numberList><p name="q"><text>v: $vb</text> <label>w $vb</label></p>"#;
     assert_eq!(shown(src, "q"), "v: 2, 4, 6 w 2, 4, 6");
 }
+
+/// An index into a searchSorted of a module's list attribute reads its
+/// entry in a copy, as at top level (CORE-REQUESTS row 203).
+#[test]
+fn an_index_into_a_search_sorted_of_a_list_attribute_reads_its_entry() {
+    let src = r#"<setup><module name="d"><moduleAttributes><numberList name="values"/></moduleAttributes><setup><searchSorted name="f" allowUnsorted target="$values">$values</searchSorted></setup><p name="q">$f[1] $f</p></module></setup><module copy="$d" values="3 1 2" name="m"/>"#;
+    assert_eq!(shown(src, "m.q"), "3 3, 1, 2");
+}
