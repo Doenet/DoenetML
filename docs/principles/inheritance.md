@@ -5718,18 +5718,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#2987, #4378"
-        reason: "a number entry's math property, $nl[2].math, is refused as too deep, and $ev.number is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 1 (typeMath): shows"
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
