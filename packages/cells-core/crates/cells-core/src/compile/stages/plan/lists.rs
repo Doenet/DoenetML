@@ -83,6 +83,16 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// How many points reference `p`, planned from template `t`, names when
+    /// it names a list of points whole, as many as the source counts.
+    pub(super) fn static_points(&self, t: TemplateId, p: RefId) -> Option<usize> {
+        match self.splice_within(t, p, &mut Vec::new(), true) {
+            Splice::Entries(n) => Some(n),
+            Splice::Nothing => None,
+            Splice::Value => self.rd.array_items_of_plan(&self.ar, t, p).ok()?,
+        }
+    }
+
     /// An error at reference `p`, planned from template `t`, when it is a
     /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
@@ -826,6 +836,16 @@ impl<'a> Planning<'a> {
                                             return None;
                                         }
                                     }
+                                }
+                                // A shape's points (`$pg.vertices`), as many
+                                // as its source counts.
+                                Splice::Value
+                                    if points
+                                        && el.component_type.lists_points()
+                                        && let Ok(Some(k)) =
+                                            self.rd.array_items_of_plan(&self.ar, t, *q) =>
+                                {
+                                    k
                                 }
                                 Splice::Value | Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
@@ -1644,6 +1664,9 @@ impl<'a> Planning<'a> {
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
+                        None if self.rd.names_live_points(&self.ar, t, p) => {
+                            return Err(crate::compile::read::live_points());
+                        }
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
                             // A collect's points, where its source counts

@@ -290,7 +290,13 @@ impl<'a> SourceReader<'a> {
             Some(rp) if rp.of == ty => rp.sel,
             _ => return None,
         };
-        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) {
+        // The list of points of a type that shows as many as a count says
+        // is one too (a cobweb's `vertices`).
+        let points = sel == PropSel::At(PropAt::List)
+            && ty.lists_points()
+            && plan.entries.is_empty()
+            && plan.prop.is_some();
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !points {
             return None;
         }
         let shape = crate::components::ListShape::new(ty, None);
@@ -4941,8 +4947,10 @@ impl<'a> SourceReader<'a> {
                 }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
+                // So is one of a list of points whose count is a cell.
+                let live_points = ek.lists_points() && ek.live_len().is_some();
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
-                    && ek.list_width() == 1
+                    && (ek.list_width() == 1 || live_points)
                 {
                     // One value picked or sampled is that value, a scalar:
                     // an index into it names nothing (#4547).
@@ -4953,7 +4961,8 @@ impl<'a> SourceReader<'a> {
                     // A sort or a shuffle of points holds points, two
                     // cells an entry: `$s[k]` is the `k`-th point, and
                     // `$s[k].x` its coordinate (LISTS-2.3, #4313).
-                    let points = prop.is_none() && self.orders_points(ar, cur_t, e);
+                    let points =
+                        prop.is_none() && (live_points || self.orders_points(ar, cur_t, e));
                     // `$s[k].x`: its coordinate, read by the name after it.
                     let coord_next = points
                         && i + 2 == parts.len()

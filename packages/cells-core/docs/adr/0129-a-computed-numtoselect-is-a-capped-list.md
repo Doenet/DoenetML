@@ -72,7 +72,9 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   (`<p>$c</p>`, `$ci.selectedValues`, an answer's
   `submittedResponses.ci`) is a made value list of its own capped type
   (`CappedNumberList`, `CappedMathList`, `CappedTextList`,
-  `CappedBooleanList`): its entries the referent's cells, its live
+  `CappedBooleanList`, and `CappedPointList` for a cobweb's `vertices`,
+  which a `<list>` of points ending with one settles as too): its
+  entries the referent's cells, its live
   length the referent's (`ListShape::live_of`: a capped list's `live`,
   a named sequence's own, a choice input's `numSelectedIndices`, or for
   an answer's recorded places the count of those that hold a value,

@@ -597,6 +597,9 @@ pub enum Role {
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// As [`Role::PointValues`], where the list has a live length of its
+    /// own (a cobweb's `vertices`).
+    CappedPointValues,
     /// What an `<indexOf>` whose `target` is a list settles as (#3984):
     /// a number list, one position per target entry.
     IndexPositions,
@@ -688,6 +691,7 @@ impl Role {
         Role::CappedTextValues,
         Role::CappedBooleanValues,
         Role::PointValues,
+        Role::CappedPointValues,
         Role::IndexPositions,
         Role::Case,
         Role::Response,

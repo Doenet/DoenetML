@@ -1446,7 +1446,7 @@ impl ComponentType {
                 ("componentOrder", ListOf(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
-            Intersection => &[],
+            Intersection | CappedPointList => &[],
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],

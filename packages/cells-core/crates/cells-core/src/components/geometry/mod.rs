@@ -11,6 +11,7 @@ use crate::components::ComponentType;
 use crate::error::Result;
 
 pub(crate) mod angle;
+pub(crate) mod capped_point_list;
 pub mod circle;
 mod drag;
 pub mod line;

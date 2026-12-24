@@ -256,6 +256,7 @@ component_types! {
     CappedTextList => values::capped_text_list::DEFINITION,
     CappedBooleanList => values::capped_boolean_list::DEFINITION,
     CappedMathList => values::capped_math_list::DEFINITION,
+    CappedPointList => geometry::capped_point_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
@@ -1256,6 +1257,25 @@ impl ComponentType {
             ListPoints::Given { attribute, max, .. } => Some((attribute?, max)),
             ListPoints::Table(_) => None,
         }
+    }
+
+    /// How many points a shape has whatever it is given: a triangle's
+    /// three vertices, a rectangle's four.
+    pub(crate) fn fixed_points(self) -> Option<usize> {
+        match self {
+            ComponentType::Triangle => Some(3),
+            ComponentType::Rectangle => Some(4),
+            _ => None,
+        }
+    }
+
+    /// How many entries the type's list holds, the prop that says
+    /// (`numVertices`), where the list counts them itself.
+    pub(crate) fn list_len_prop(self) -> Option<&'static str> {
+        self.prop_defs()
+            .iter()
+            .find(|p| matches!(p.from, PropFrom::ListLen))
+            .map(|p| p.name)
     }
 
     /// The points of the list `name` when they are the table's props
@@ -2929,7 +2949,9 @@ mod tests {
         // in space (#2989).
         // `operand_rows`: a sort's operands, whose settings its rows show by
         // (#3857).
-        const PLAN_CTX_METHODS: usize = 205;
+        // `names_live_points`, `static_points`, `points_count`: whether a list
+        // of points has a live count, and how many it has (#4315).
+        const PLAN_CTX_METHODS: usize = 208;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
