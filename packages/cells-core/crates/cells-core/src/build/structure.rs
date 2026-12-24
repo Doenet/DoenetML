@@ -36,6 +36,18 @@ pub struct Repeat {
     pub iterations: u32,
 }
 
+/// A case a `<collect>` gathers through (#3848): what the case holds is
+/// gathered only while it is shown, so a change of that rebuilds.
+#[derive(Debug, Clone, Copy)]
+pub struct Gate {
+    /// The case's component.
+    pub case: CompIdx,
+    /// The scope of what it holds, which names it in every build.
+    pub scope: ScopeId,
+    /// Whether the build gathered through it.
+    pub open: bool,
+}
+
 /// A reference site as built (a core API `showReference`, ADR 0120): the
 /// site, by its place in the DAST's sites, the component it stands in as
 /// if its last child (in the iteration it is in), and the component the
@@ -124,6 +136,8 @@ pub struct Structure {
     pub essential_defaults: Vec<f64>,
     /// Every repeat it expanded.
     pub repeats: Vec<Repeat>,
+    /// Every case a collect gathers through.
+    pub gates: Vec<Gate>,
     /// Every reference site it built.
     pub sites: Vec<SiteComp>,
     /// Each seeded cell of a copy with state (ADR 0056), in component

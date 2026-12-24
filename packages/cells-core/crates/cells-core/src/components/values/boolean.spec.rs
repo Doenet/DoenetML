@@ -25,6 +25,16 @@ spec! {
         expect { "one.value" = 0, "ten.value" = 0 }
     }
 
+    // A list is not one value, whatever its count (LISTS-1.7, LISTS-2.8,
+    // #4458): false, with a warning at the reference.
+    case "a list of one or of none is not true or false" {
+        doenet r#"<list name="one" type="boolean">true</list><list name="none" type="number"/>
+                  <boolean name="a">$one</boolean><boolean name="b">$none</boolean>
+                  <boolean name="entry">$one[1]</boolean>"#;
+        diagnostics["doenet-w0203", "doenet-w0203"]
+        expect { "a.value" = 0, "b.value" = 0, "entry.value" = 1 }
+    }
+
     // Two numbers compare within an allowed error, relative to the
     // larger or absolute (#3535).
     case "allowedErrorInNumbers between numbers" {

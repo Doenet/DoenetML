@@ -946,7 +946,6 @@ expectedFailures:
         reason: "an index into a math that is one number is a silent blank or gives it"
         fails:
             - "after the load: p1 shows"
-            - "after the load: p2 shows"
             - 'after the load: no error at "$ml[1][1]"'
             - 'after the load: no error at "$ml[2][2][1]"'
 ```
@@ -1222,13 +1221,6 @@ name: an index after a property that is a list selects its entry, of a math or o
 doenetML: |
     <setup><math name="m" format="latex">\begin{bmatrix}1 & 2 & 3\\4 & 5 & 6\end{bmatrix}</math><list name="ml">x y</list></setup><p>$m.matrixSize[2]|$ml[1].functionSymbols[1]</p>
 expect: { shows: '3|f' }
-expectedFailures:
-    cells:
-        ref: "#2987, #4469, #4378"
-        reason: "a math has no matrixSize or functionSymbols property"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$ml[1].functionSymbols[1]"'
 ```
 
 ```yaml case

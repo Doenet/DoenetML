@@ -596,6 +596,11 @@ pub enum SymKind {
         /// Whether a text that is a math but no number is NaN.
         nan: bool,
     },
+    /// The word input 0, a boolean, shows as, `true` or `false`: a text
+    /// input bound to a boolean (#3552). Its inverse reads the text written
+    /// as the word, in any case and with the spaces around it left out
+    /// (#3543), and refuses any other. Reads and makes strings.
+    BooleanWord,
     /// The expression the text of input 0 (a string id) is, read as math
     /// reads text, as a handle; the blank expression for text that is no
     /// math, and the missing value for a missing text: a text inside math
@@ -1290,15 +1295,23 @@ pub enum Post {
         expand: bool,
     },
     /// Its entries, a list by row, made a matrix of `rows` by `cols`
-    /// (ADR 0041, decision 8), then simplified as the flag says: a
+    /// (ADR 0041, decision 8), its entries' tuples made vectors and pairs
+    /// intervals, then simplified and expanded, as a `<math>`'s are: a
     /// `<matrix>`'s post.
     Matrix {
         /// How many rows.
         rows: u32,
         /// How many columns.
         cols: u32,
-        /// Simplified after.
-        simplify: bool,
+        /// How far it is simplified after.
+        simplify: Simplify,
+        /// Expanded after.
+        expand: bool,
+        /// Its entries' tuples made vectors (`createVectors`).
+        vectors: bool,
+        /// Its entries' tuples and arrays of two made intervals
+        /// (`createIntervals`).
+        intervals: bool,
     },
     /// Its numerator over its denominator, the blank when both are blank
     /// ([`Engine::as_fraction`](crate::sym::Engine::as_fraction)): a
@@ -1460,9 +1473,13 @@ impl Post {
                 rows,
                 cols,
                 simplify,
+                expand,
+                vectors,
+                intervals,
             } => {
                 let h = engine.matrix(h, rows, cols);
-                if simplify { engine.simplify(h) } else { h }
+                let h = engine.normalize_shapes(h, vectors, intervals);
+                Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Fraction => engine.as_fraction(h),
             Post::Reduce {
@@ -1581,6 +1598,8 @@ impl SymKind {
             SymKind::TextAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
+            // The word asked, true or false, to the boolean (#3552).
+            SymKind::BooleanWord => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
@@ -1617,6 +1636,7 @@ impl SymKind {
             self,
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
+                | SymKind::BooleanWord
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
@@ -1678,6 +1698,7 @@ impl SymKind {
             self,
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
+                | SymKind::BooleanWord
                 | SymKind::Order { .. }
                 | SymKind::Tally { .. }
                 | SymKind::TallyDistinct { .. }
@@ -2007,6 +2028,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::BooleanWord) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
@@ -2191,6 +2213,7 @@ mod arity {
             OpSpec::Vec(VecOp::ProjectLine),
             OpSpec::Vec(VecOp::First { n: 3 }),
             OpSpec::Vec(VecOp::Choose { n: 3 }),
+            OpSpec::Vec(VecOp::ChooseY { n: 3 }),
             OpSpec::Vec(VecOp::Follow),
             OpSpec::Vec(VecOp::WeightedMean { n: 3 }),
             OpSpec::Vec(VecOp::Clamp),
@@ -2389,6 +2412,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::BooleanWord),
             OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
@@ -2523,6 +2547,7 @@ mod arity {
                 VecOp::ProjectLine => 8,
                 VecOp::First { .. } => 9,
                 VecOp::Choose { .. } => 10,
+                VecOp::ChooseY { .. } => 171,
                 VecOp::Follow => 150,
                 VecOp::WeightedMean { .. } => 11,
                 VecOp::Clamp => 12,
@@ -2702,13 +2727,14 @@ mod arity {
                     SymKind::PlaceMath { .. } => 136,
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
+                    SymKind::BooleanWord => 142,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 170;
+    const N_TAGS: usize = 172;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

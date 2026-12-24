@@ -395,12 +395,6 @@ name: an index into a list entry, through a repeat's value, keeps the entry's di
 principle: [LISTS-1.4, PROPERTIES-1.1]
 doenetML: <setup><list name="lv"><math displayDecimals="1">(1.23456, 2.34567)</math><math>(1.23456, 2.34567)</math></list></setup><p><repeat for="$lv" valueName="x"><math>$x[2]</math></repeat></p>
 expect: { shows: "2.3, 2.35" }
-expectedFailures:
-    cells:
-        ref: "#3810"
-        reason: "$x[2] loses the entry's displayDecimals: 2.35, 2.35"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2846,8 +2840,7 @@ warning); #3553 (a number written as an expression in a `<boolean>`, such as `ab
 when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
 true or false, with no warning), #4513 (the cells core: a component a value tag can't read is an
 error or has no warning), #4541 (a boolean in a point's `x` counts as 1), #4542 (and a number in
-`<and>`, `<or>` or `<not>` as true). The cells core reads a number or a math bound to a
-`<booleanInput>` as a boolean, with no warning (#3614).
+`<and>`, `<or>` or `<not>` as true).
 
 **Cases.**
 
@@ -2902,21 +2895,6 @@ expectedFailures:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (setBoolean): shows"
             - "after step 3 (setBoolean): shows"
-    cells:
-        ref: "#3614"
-        reason: "a number is read as a boolean, 1 as checked, with no warning; a text is refused (cells-value-does-not-fit), and there is no input to check"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$n"'
-            - 'after the load: no warning at "$t"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no warning at "$n"'
-            - 'after step 1 (setBoolean): no warning at "$t"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): no warning at "$n"'
-            - 'after step 2 (setBoolean): no warning at "$t"'
-            - "after step 3 (setBoolean): Error"
-            - 'unexpected error cells-value-does-not-fit at "<booleanInput name=\"bt\">$t</booleanInput>"'
 ```
 
 ```yaml case
@@ -2949,15 +2927,6 @@ expectedFailures:
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (setBoolean): shows"
-    cells:
-        ref: "#3614"
-        reason: "the math is read as a boolean, with no warning, and checking writes 1 into it"
-        fails:
-            - 'after the load: no warning at "$m"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no warning at "$m"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): no warning at "$m"'
 ```
 
 ```yaml case
@@ -3704,19 +3673,6 @@ expectedFailures:
             - 'after step 3 (setBoolean): no warning at "$n"'
             - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$t\""'
             - 'after step 3 (setBoolean): unexpected warning doenet-w0203 at "bindValueTo=\"$n\""'
-    cells:
-        ref: "#3614"
-        reason: "a number is read as a boolean, with no warning, and a text is refused, with no input to check"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$t"'
-            - 'after the load: no warning at "$n"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<booleanInput name=\"a\"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no warning at "$t"'
-            - 'after step 1 (setBoolean): no warning at "$n"'
-            - 'after step 1 (setBoolean): unexpected error cells-value-does-not-fit at "<booleanInput name=\"a\"'
-            - "after step 2 (setBoolean): Error"
 ```
 
 ```yaml case
@@ -3908,17 +3864,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no warning at "$ml"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$ml</boolean>"'
-    cells:
-        ref: "#4513, #3445"
-        reason: "a list in a boolean is an error, and a list of vectors is unsupported"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$ml"'
-            - 'after the load: no warning at "$pl"'
-            - 'after the load: no warning at "$vl"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$ml</boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$pl</boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$vl</boolean>"'
 ```
 
 ```yaml case

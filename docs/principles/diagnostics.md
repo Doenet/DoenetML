@@ -26,14 +26,16 @@ missing (VALUES-1.2), with an info, or a warning when the author should write so
 (DIAGNOSTICS-2.2).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<booleanInput name="b"/><conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>` | `e0104` at `$nothing` at load, though the case isn't shown. Checking `b` adds no error |
-| `<selectFromSequence from="1" to="2" numToSelect="3"/>` | `e0036` at the tag, in every variant |
-| `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>` | `e0073` at the second tag, in every variant: "when `$a` = 1, it has 1 value to select 3 from" |
-| `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | no error: shows `＿`, with an info `w0104` at `$l[$i]`. Typing `2` shows `2`, and the info goes |
+
+| Written                                                                                                        | Result                                                                                          |
+| -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `<booleanInput name="b"/><conditionalContent><case condition="$b"><p>$nothing</p></case></conditionalContent>` | `e0104` at `$nothing` at load, though the case isn't shown. Checking `b` adds no error          |
+| `<selectFromSequence from="1" to="2" numToSelect="3"/>`                                                        | `e0036` at the tag, in every variant                                                            |
+| `<selectFromSequence name="a" from="1" to="5"/><selectFromSequence from="1" to="$a" numToSelect="3"/>`         | `e0073` at the second tag, in every variant: "when `$a` = 1, it has 1 value to select 3 from"   |
+| `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>`                                                | no error: shows `＿`, with an info `w0104` at `$l[$i]`. Typing `2` shows `2`, and the info goes |
 
 **Exceptions.**
+
 - An error found at load shows to readers too. The author sees it first.
 - A selection that can't select in some variant is an error in every variant (CHOICES-2.5); one
   that a value decides is proven at load, as in the third example.
@@ -146,6 +148,7 @@ expectedFailures:
 is used. Each error shows as an error box in the rendered document, where the author wrote its
 cause, not only in the diagnostics list. One error is one error box. Warnings and infos are in the
 diagnostics list only.
+
 - **A child in error** shows its error box in place of the child.
 - **In a tag that can't show a child's error inside it** (a `<math>`, a list, an `<answer>`, a
   graphical object), the error box follows the tag, or is drawn below a `<graph>`.
@@ -157,12 +160,13 @@ diagnostics list only.
   so the error box is there from the start.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<p>3/7<foo/></p>` | shows `3/7` and an error box in the `<p>`, `e0002` at `<foo/>` |
-| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>` | the graph is drawn with its point, an error box below it, then `c` |
-| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, an error box, `after`; `e0104` at `$nothing` |
-| `<answer allowedErrorInNumber="0.00051">3/7</answer>` | a working answer, then an error box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
+
+| Written                                                         | Result                                                                                        |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `<p>3/7<foo/></p>`                                              | shows `3/7` and an error box in the `<p>`, `e0002` at `<foo/>`                                |
+| `<graph><point>(1,2)</point><bogus/></graph><p>c</p>`           | the graph is drawn with its point, an error box below it, then `c`                            |
+| `<p>before</p><setup><math>$nothing</math></setup><p>after</p>` | `before`, an error box, `after`; `e0104` at `$nothing`                                        |
+| `<answer allowedErrorInNumber="0.00051">3/7</answer>`           | a working answer, then an error box; `e0004` at the attribute (it is `allowedErrorInNumbers`) |
 
 **Exceptions.** Accessibility diagnostics (`doenet-a…`) are not errors, and show no error box.
 
@@ -210,7 +214,11 @@ doenetML: <answer allowedErrorInNumber="0.00051">3/7</answer>
 expect:
     shows: "[answer] ⟦e0004⟧"
     diagnostics:
-        - { level: error, marks: allowedErrorInNumber="0.00051", code: doenet-e0004 }
+        - {
+              level: error,
+              marks: allowedErrorInNumber="0.00051",
+              code: doenet-e0004,
+          }
 expectedFailures:
     js:
         ref: "#2825"
@@ -267,18 +275,20 @@ inside something so hidden, a case whose condition is written `false`), isn't re
 accessibility diagnostic draws nothing: no error box, and the component is drawn as without it.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<graph/>` | level 1 at `<graph` |
-| `<graph><shortDescription>A parabola</shortDescription></graph>`, `<image source="a.png" decorative/>`, `<textInput><label>Name</label></textInput>` | none |
-| `<answer>x</answer>` | level 1 at `<answer`: the input it makes has no name |
-| `<m>x = <textInput/> + 3</m>` | none: the equation names the input, `x = blank + 3` |
-| `<textInput name="ti"><label>$ti</label></textInput>` | level 1 at `<textInput` at load, as with no label; typing `x` keeps it |
-| `<booleanInput name="b" prefill="true"><label>Hide</label></booleanInput><textInput hide="$b"/>` | level 1 at `<textInput` at load, though it is hidden; unchecking `b` shows it and adds none |
-| `<setup><graph name="g"/></setup>`; `<textInput hide/>` | none |
-| `<matching><match><premise>a</premise><response>1</response></match></matching>` | level 1 at `<matching` |
+
+| Written                                                                                                                                              | Result                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `<graph/>`                                                                                                                                           | level 1 at `<graph`                                                                         |
+| `<graph><shortDescription>A parabola</shortDescription></graph>`, `<image source="a.png" decorative/>`, `<textInput><label>Name</label></textInput>` | none                                                                                        |
+| `<answer>x</answer>`                                                                                                                                 | level 1 at `<answer`: the input it makes has no name                                        |
+| `<m>x = <textInput/> + 3</m>`                                                                                                                        | none: the equation names the input, `x = blank + 3`                                         |
+| `<textInput name="ti"><label>$ti</label></textInput>`                                                                                                | level 1 at `<textInput` at load, as with no label; typing `x` keeps it                      |
+| `<booleanInput name="b" prefill="true"><label>Hide</label></booleanInput><textInput hide="$b"/>`                                                     | level 1 at `<textInput` at load, though it is hidden; unchecking `b` shows it and adds none |
+| `<setup><graph name="g"/></setup>`; `<textInput hide/>`                                                                                              | none                                                                                        |
+| `<matching><match><premise>a</premise><response>1</response></match></matching>`                                                                     | level 1 at `<matching`                                                                      |
 
 **Exceptions.**
+
 - Which tags a short description names, and what it reads as: the `<shortDescription>` spec
   (`shortDescription.names`, `shortDescription.slider`). Math in a short description is an
   advisory of level 2 at the `<shortDescription` (`shortDescription.math`), not this rule.
@@ -576,7 +586,11 @@ doenetML: |
     <answer name="ans" handGraded><textInput name="first"/><textInput name="second"/></answer>
 expect:
     diagnostics:
-        - { level: warning, marks: '<label for="$ans">Prompt</label>', code: doenet-w0024 }
+        - {
+              level: warning,
+              marks: '<label for="$ans">Prompt</label>',
+              code: doenet-w0024,
+          }
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
@@ -876,6 +890,7 @@ expectedFailures:
 ### DIAGNOSTICS-2.1: a diagnostic's level says what the author should do
 
 **Rule.**
+
 - **Error:** the DoenetML is invalid, or can't be honored as written. Something is not made, or is
   replaced by the error. The author must change it.
 - **Warning:** the DoenetML is valid, but almost certainly not what was meant, or part of it does
@@ -914,23 +929,25 @@ drawn either, with a warning that suggests an input in the math answered with `f
 (`m.answer`).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<p>$nothing</p>` | error `e0104` at `$nothing`: an error box in the `<p>` |
-| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | error `e0056` at the second `<repeat>`, an error box in its place |
-| `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored" |
-| `<math simplify simplify="none">x+x</math>` | shows `2 x`; warning `w0201` at `simplify="none"` |
-| `<section><constrainToGrid/></section><p>a</p>` | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` serves only its parent, so it does nothing there |
-| `<ol><li>a</li><p>b</p></ol>` | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`) |
-| `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>` | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular |
-| `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>` | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet |
-| `<sideBySide><p>a</p><answer>x</answer></sideBySide>` | shows `a [answer]`, in two panels; warning `w0107` at the `<sideBySide>` that says to put the answer in a `<stack>`: a side by side holds blocks, and an answer means something on its own, so it is drawn in a panel of its own (`sideBySide.panels`) |
-| `<p>a <m>x <p>y</p></m> b</p>` | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`) |
-| `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>` | shows `＿`; info `w0104` at `$l[$i]` |
-| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>` |
-| `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>` | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`) |
+
+| Written                                                                                                                                                                                         | Result                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `<p>$nothing</p>`                                                                                                                                                                               | error `e0104` at `$nothing`: an error box in the `<p>`                                                                                                                                                                                                 |
+| `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>`                                                                                            | error `e0056` at the second `<repeat>`, an error box in its place                                                                                                                                                                                      |
+| `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>`                                                                                                                                      | shows `(1, 1)`; warning `w0007` at `head="(3,4)"`: "The `head` attribute is ignored"                                                                                                                                                                   |
+| `<math simplify simplify="none">x+x</math>`                                                                                                                                                     | shows `2 x`; warning `w0201` at `simplify="none"`                                                                                                                                                                                                      |
+| `<section><constrainToGrid/></section><p>a</p>`                                                                                                                                                 | shows `a`; warning `w0107` at the `<section>`: a `<constrainToGrid>` serves only its parent, so it does nothing there                                                                                                                                  |
+| `<ol><li>a</li><p>b</p></ol>`                                                                                                                                                                   | shows `a b`; warning `w0107` at the `<ol>`: the `<p>` means something on its own, so it is still drawn (`ol.content`)                                                                                                                                  |
+| `<p>a <tabular><row><cell>1</cell></row></tabular> b</p>`                                                                                                                                       | warning `w0107` at the `<p>`: a paragraph doesn't hold a tabular                                                                                                                                                                                       |
+| `<p>a <spreadsheet><cell>1</cell></spreadsheet> b</p>`                                                                                                                                          | the spreadsheet is drawn; warning `w0107` at the `<p>`: a paragraph doesn't hold a spreadsheet                                                                                                                                                         |
+| `<sideBySide><p>a</p><answer>x</answer></sideBySide>`                                                                                                                                           | shows `a [answer]`, in two panels; warning `w0107` at the `<sideBySide>` that says to put the answer in a `<stack>`: a side by side holds blocks, and an answer means something on its own, so it is drawn in a panel of its own (`sideBySide.panels`) |
+| `<p>a <m>x <p>y</p></m> b</p>`                                                                                                                                                                  | shows `a x b`; warning `w0107` at the `<m>`: a paragraph can't be typeset inside LaTeX (`m.block-tags`)                                                                                                                                                |
+| `<list name="l">1 2 3</list><mathInput name="i"/><p>$l[$i]</p>`                                                                                                                                 | shows `＿`; info `w0104` at `$l[$i]`                                                                                                                                                                                                                   |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | shows nothing; info `w0072` at the `<collect>`                                                                                                                                                                                                         |
+| `<graph name="g"><point>(1,2)</point></graph><p>\|<collect from="$g"/>\|</p>`                                                                                                                   | error at the `<collect>`: with no `componentType` it can't do what it is for; an error box in its place (`collect.no-component-type`)                                                                                                                  |
 
 **Exceptions.**
+
 - Where an error is reported and how it shows: DIAGNOSTICS-1.2, DIAGNOSTICS-2.4, DIAGNOSTICS-2.5.
 - Which references are errors: DIAGNOSTICS-2.7. Which attributes: DIAGNOSTICS-2.8.
 - An accessibility diagnostic (`doenet-a…`) isn't an error, a warning or an info: the cores give it
@@ -1041,7 +1058,11 @@ doenetML: <section><constrainToGrid/></section><p>a</p>
 expect:
     shows: a
     diagnostics:
-        - { level: warning, marks: <section><constrainToGrid/></section>, code: doenet-w0107 }
+        - {
+              level: warning,
+              marks: <section><constrainToGrid/></section>,
+              code: doenet-w0107,
+          }
 ```
 
 ```yaml case
@@ -1086,8 +1107,16 @@ doenetML: |
 expect:
     shows: "[graph: polygon, polyline] 0 0"
     diagnostics:
-        - { level: warning, marks: "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>", code: doenet-w0107 }
-        - { level: warning, marks: "<polyline name=\"c\">(1,2) (3,4) (5,0)</polyline>", code: doenet-w0107 }
+        - {
+              level: warning,
+              marks: '<polygon name="pg"><point>(1,2)</point><point>(3,4)</point></polygon>',
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: '<polyline name="c">(1,2) (3,4) (5,0)</polyline>',
+              code: doenet-w0107,
+          }
 ```
 
 ```yaml case
@@ -1101,9 +1130,21 @@ doenetML: |
 expect:
     shows: "x y u v w z 2"
     diagnostics:
-        - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>', code: doenet-w0107 }
-        - { level: warning, marks: '<p>u <polyline vertices="(1,2) (3,4)"/> v</p>', code: doenet-w0107 }
-        - { level: warning, marks: "<p>w <rectangle/> z</p>", code: doenet-w0107 }
+        - {
+              level: warning,
+              marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>',
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: '<p>u <polyline vertices="(1,2) (3,4)"/> v</p>',
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: "<p>w <rectangle/> z</p>",
+              code: doenet-w0107,
+          }
 ```
 
 ```yaml case
@@ -1117,10 +1158,26 @@ doenetML: |
     <tabular><row><cell>B</cell></row><cell>C</cell></tabular>
 expect:
     diagnostics:
-        - { level: warning, marks: "<row>loose <cell>A</cell></row>", code: doenet-w0107 }
-        - { level: warning, marks: '<row><sequence from="1" to="2"/></row>', code: doenet-w0107 }
-        - { level: warning, marks: "<tabular>text<row><cell>B</cell></row></tabular>", code: doenet-w0107 }
-        - { level: warning, marks: "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>", code: doenet-w0107 }
+        - {
+              level: warning,
+              marks: "<row>loose <cell>A</cell></row>",
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: '<row><sequence from="1" to="2"/></row>',
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: "<tabular>text<row><cell>B</cell></row></tabular>",
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>",
+              code: doenet-w0107,
+          }
 expectedFailures:
     cells:
         ref: "#4024"
@@ -1139,7 +1196,11 @@ expect:
     diagnostics:
         - { level: warning, marks: "<p>x <cell>A</cell> y</p>" }
         - { level: warning, marks: "<cell>B</cell>" }
-        - { level: warning, marks: "<p>u <row><cell>C</cell></row> v</p>", code: doenet-w0107 }
+        - {
+              level: warning,
+              marks: "<p>u <row><cell>C</cell></row> v</p>",
+              code: doenet-w0107,
+          }
         - { level: warning, marks: "<row><cell>D</cell></row>" }
 expectedFailures:
     js:
@@ -1190,9 +1251,21 @@ doenetML: |
 expect:
     shows: "x y u v w z 2 3"
     diagnostics:
-        - { level: warning, marks: "<p>x <circle radius=\"1\"/> y</p>", code: doenet-w0107 }
-        - { level: warning, marks: "<p>u <triangle/> v</p>", code: doenet-w0107 }
-        - { level: warning, marks: "<p>w <regionHalfPlane/> z</p>", code: doenet-w0107 }
+        - {
+              level: warning,
+              marks: '<p>x <circle radius="1"/> y</p>',
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: "<p>u <triangle/> v</p>",
+              code: doenet-w0107,
+          }
+        - {
+              level: warning,
+              marks: "<p>w <regionHalfPlane/> z</p>",
+              code: doenet-w0107,
+          }
 ```
 
 ```yaml case
@@ -1217,6 +1290,7 @@ expectedFailures:
 
 **Rule.** The same condition can be reported at different levels, so the level is decided where
 it is reported, not by its code.
+
 - **From what the author wrote** (literals, the structure of the document), a condition is a
   mistake: a warning, or an error by DIAGNOSTICS-2.1.
 - **From a value that can change**, it is an info. Finding the condition only as the document runs
@@ -1224,6 +1298,7 @@ it is reported, not by its code.
   since the author should write `copy` (COPIES-1.3).
 
 **A value can change** when it is, or reads:
+
 - an input, an answer, a slider or a random choice;
 - anything the reader can write to: what a `bindValueTo` references; an input's value child
   (`<mathInput>$a</mathInput>` writes `a`; `prefill` and a label don't); the target of
@@ -1243,15 +1318,17 @@ display or rounding attribute, `hide` or `fixed` written with a changing value
 (`<number displayDigits="$n">`) leaves a warning a warning.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1 2 3</list><number name="i">0</number><p>$l[$i]</p>` | shows `＿`; **warning** `w0104` at `$l[$i]` |
-| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | shows `＿`; **info** `w0104` at `$l[$i]` |
-| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>` | samples nothing, so shows `＿` (one `＿` for each of `numSamples`) and an error box; **error** at `standardDeviation="-1"`: the draw can't be honored as written (DIAGNOSTICS-2.1) |
-| `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | shows `＿`; **info** `w0126` at the tag |
-| `<math name="m">8/</math><updateValue target="$m" newValue="3"/>` | shows `\frac{8}{＿}`; **info** at the `<math>` (math.display-blanks: a warning when nothing writes to it); click the button: `3`, no diagnostic |
+
+| Written                                                                              | Result                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<list name="l">1 2 3</list><number name="i">0</number><p>$l[$i]</p>`                | shows `＿`; **warning** `w0104` at `$l[$i]`                                                                                                                                        |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>`          | shows `＿`; **info** `w0104` at `$l[$i]`                                                                                                                                           |
+| `<sampleRandomNumbers type="gaussian" standardDeviation="-1"/>`                      | samples nothing, so shows `＿` (one `＿` for each of `numSamples`) and an error box; **error** at `standardDeviation="-1"`: the draw can't be honored as written (DIAGNOSTICS-2.1) |
+| `<mathInput name="s"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>` | shows `＿`; **info** `w0126` at the tag                                                                                                                                            |
+| `<math name="m">8/</math><updateValue target="$m" newValue="3"/>`                    | shows `\frac{8}{＿}`; **info** at the `<math>` (math.display-blanks: a warning when nothing writes to it); click the button: `3`, no diagnostic                                    |
 
 **Exceptions.**
+
 - **A condition the DoenetML decides can't be an info**, even inside a case, option or iteration:
   what is written there is still the author's.
 - **When it isn't clear whether a value can change, the level leans to info.** A false info costs
@@ -1327,7 +1404,12 @@ expect:
     diagnostics:
         - { level: info, marks: "$g[$n]" }
 steps:
-    - { do: typeMath, name: n, value: "1", expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" } }
+    - {
+          do: typeMath,
+          name: n,
+          value: "1",
+          expect: { shows: "[1] 7 1 7 2 7 3 7 4 7 5 7 3 7" },
+      }
 expectedFailures:
     cells:
         ref: "#3794, #3949 (decided 2026-12-21; ADR 0013)"
@@ -1423,42 +1505,86 @@ steps:
       expect:
           shows: "| 1, 2"
           diagnostics:
-              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
+              - {
+                    level: info,
+                    marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>',
+                    code: doenet-w0043,
+                }
     - do: click
       name: third
       expect:
           shows: "| 1, 2"
           diagnostics:
-              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
-              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+              - {
+                    level: info,
+                    marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>',
+                    code: doenet-w0043,
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="third" target="$two[3]" newValue="7"/>',
+                    code: doenet-w0043,
+                }
     - do: click
       name: add
       expect:
           shows: "5 | 1, 2"
           diagnostics:
-              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
-              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+              - {
+                    level: info,
+                    marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>',
+                    code: doenet-w0043,
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="third" target="$two[3]" newValue="7"/>',
+                    code: doenet-w0043,
+                }
     - do: click
       name: first
       expect:
           shows: "6 | 1, 2"
           diagnostics:
-              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
-              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+              - {
+                    level: info,
+                    marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>',
+                    code: doenet-w0043,
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="third" target="$two[3]" newValue="7"/>',
+                    code: doenet-w0043,
+                }
     - do: click
       name: addTwo
       expect:
           shows: "6 | 1, 2, 3"
           diagnostics:
-              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
-              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+              - {
+                    level: info,
+                    marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>',
+                    code: doenet-w0043,
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="third" target="$two[3]" newValue="7"/>',
+                    code: doenet-w0043,
+                }
     - do: click
       name: third
       expect:
           shows: "6 | 1, 2, 7"
           diagnostics:
-              - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
-              - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
+              - {
+                    level: info,
+                    marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>',
+                    code: doenet-w0043,
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="third" target="$two[3]" newValue="7"/>',
+                    code: doenet-w0043,
+                }
 ```
 
 ```yaml case
@@ -1485,160 +1611,457 @@ expect:
         - { name: pts, shows: "(3, 4), (1, 2) | (3, 4), (1, 2)" }
         - { name: btn, shows: "⟦⟧ ⟦⟧ ⟦⟧ ⟦⟧" }
     diagnostics:
-        - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-        - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-        - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-        - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+        - {
+              level: error,
+              marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+          }
+        - {
+              level: error,
+              marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+          }
+        - {
+              level: error,
+              marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+          }
+        - {
+              level: error,
+              marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+          }
 steps:
     - do: click
       name: u1
       expect:
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u2
       expect:
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u3
       expect:
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u4
       expect:
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u5
       expect:
           showsOf:
-              - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - {
+                    name: v,
+                    shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2",
+                }
               - { name: pts, shows: "(3, 4), (1, 2) | (3, 4), (1, 2)" }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: setBoolean
       name: bi
       value: false
       expect:
           showsOf:
-              - { name: v, shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - {
+                    name: v,
+                    shows: "1, 2 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2",
+                }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u1
       expect:
           showsOf:
-              - { name: v, shows: "5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - {
+                    name: v,
+                    shows: "5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2",
+                }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u2
       expect:
           showsOf:
-              - { name: v, shows: "5, 6 | 5 6 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - {
+                    name: v,
+                    shows: "5, 6 | 5 6 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2",
+                }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u3
       expect:
           showsOf:
-              - { name: v, shows: "5, 6 | 5 6 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2" }
+              - {
+                    name: v,
+                    shows: "5, 6 | 5 6 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2",
+                }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u4
       expect:
           showsOf:
-              - { name: v, shows: "5, 6 | 5 6 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2" }
+              - {
+                    name: v,
+                    shows: "5, 6 | 5 6 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2",
+                }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
     - do: click
       name: u5
       expect:
           showsOf:
               - { name: pts, shows: "(5, 6), (7, 8) | (3, 4), (7, 8)" }
           diagnostics:
-              - { level: info, marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>' }
-              - { level: info, marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw" target="$w" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>' }
-              - { level: error, marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>' }
-              - { level: error, marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>' }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u1" target="$l1" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u2" target="$l2" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u3" target="$l3" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u4" target="$l4" newValue="5 6"/>',
+                }
+              - {
+                    level: info,
+                    marks: '<updateValue name="u5" target="$l5" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw" target="$w" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw2" target="$w2" newValue="5 6"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw3" target="$w3" newValue="(5, 6) (7, 8)"/>',
+                }
+              - {
+                    level: error,
+                    marks: '<updateValue name="uw4" target="$w4" newValue="5 6"/>',
+                }
 expectedFailures:
     js:
         ref: "#4120"
@@ -1739,10 +2162,10 @@ doenetML: |
     <setup><boolean name="b">true</boolean><number name="n">2</number></setup>
     <conditionalContent><case condition="false"><math>$b + 1</math><boolean>$n</boolean></case></conditionalContent><p>end</p>
 expect:
-    shows: 'end'
+    shows: "end"
     diagnostics:
-        - { level: warning, marks: '$b' }
-        - { level: warning, marks: '$n' }
+        - { level: warning, marks: "$b" }
+        - { level: warning, marks: "$n" }
 expectedFailures:
     js:
         ref: "#3210"
@@ -1763,10 +2186,11 @@ attributes, never internal ones. An error says why, and what to write instead. I
 an author learns the rule, so it is part of the rule.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104`: "`$l[0]` names nothing: an index written as a number must be a whole number from 1." |
-| `<p>$$f(2)</p>` | `e0104`: "`$$f(2)` names nothing: no component named `f` can be reached from where it is written. …" |
+
+| Written                                                                                              | Result                                                                                                                                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<list name="l">1 2 3</list><p>$l[0]</p>`                                                            | `e0104`: "`$l[0]` names nothing: an index written as a number must be a whole number from 1."                                                                                                                                               |
+| `<p>$$f(2)</p>`                                                                                      | `e0104`: "`$$f(2)` names nothing: no component named `f` can be reached from where it is written. …"                                                                                                                                        |
 | `<repeat name="r1" for="1 2" valueName="v"><math>$v</math></repeat><repeat extend="$r1" for="3 4"/>` | `e0056`: "A `<repeat>` makes its content from `for`. An `extend` shows the same content as `$r1`, so it can't change `for`. To show the content of `$r1` again, remove `for`. To make a new `<repeat>` with a different `for`, use `copy`." |
 
 **Related.** DIAGNOSTICS-2.4.
@@ -1815,13 +2239,14 @@ reported once, at its cause. A reference to a component in error shows a blank (
 and a copy of content holding one shows the error box again; neither reports anything more.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<math extend="$nothing"/>` | `e0104` at `$nothing` |
-| `<math foo="1">x</math>` | `e0004` at `foo="1"` |
-| `<math name="a">$b</math><math name="b">$a</math>` | two `e0005`, at `$b` and at `$a` |
-| `<math name="m"><bogus/></math><p>$m</p>` | one `e0002`, at `<bogus/>`; the `<p>` shows `＿` |
-| `<p name="p">a<foo/></p>$p` | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the error box |
+
+| Written                                            | Result                                                           |
+| -------------------------------------------------- | ---------------------------------------------------------------- |
+| `<math extend="$nothing"/>`                        | `e0104` at `$nothing`                                            |
+| `<math foo="1">x</math>`                           | `e0004` at `foo="1"`                                             |
+| `<math name="a">$b</math><math name="b">$a</math>` | two `e0005`, at `$b` and at `$a`                                 |
+| `<math name="m"><bogus/></math><p>$m</p>`          | one `e0002`, at `<bogus/>`; the `<p>` shows `＿`                 |
+| `<p name="p">a<foo/></p>$p`                        | one `e0002`, at `<foo/>`; both `<p>`s show `a` and the error box |
 
 **Related.** DIAGNOSTICS-2.3, DIAGNOSTICS-2.5, NAMES-1.7.
 
@@ -1913,27 +2338,12 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "$g[1]"'
             - 'after the load: unexpected warning doenet-w0181 at "$h[1]"'
             - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$g[1]\"/>"'
-            - 'after step 1 (load): p shows'
-            - 'after step 1 (load): no error at "<select name=\"s\"/>"'
-            - 'after step 1 (load): unexpected error doenet-e0103 at "$s[1]"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "<select name=\"s\"/>"'
-            - 'after step 2 (load): unexpected error doenet-e0103 at "<math name=\"m\" extend=\"$s[1]\"/>"'
-    cells:
-        ref: "#3903"
-        reason: "no error at the select; $s and $s[1] are cells-unsupported, shown as their boxes, and so is an index after a group holding it"
-        fails:
-            - 'after the load: no error at "<select name=\"s\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$s[1]"'
             - "after step 1 (load): p shows"
             - 'after step 1 (load): no error at "<select name=\"s\"/>"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "$s[1]"'
+            - 'after step 1 (load): unexpected error doenet-e0103 at "$s[1]"'
             - "after step 2 (load): shows"
             - 'after step 2 (load): no error at "<select name=\"s\"/>"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<math name=\"m\" extend=\"$s[1]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$g[1]"'
-            - 'after the load: unexpected error cells-unsupported at "$h[1]"'
-            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$g[1]\"/>"'
+            - 'after step 2 (load): unexpected error doenet-e0103 at "<math name=\"m\" extend=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -1953,38 +2363,66 @@ doenetML: |
     <answer><mathInput/><award><math>3, 4</math></award></answer><answer><mathInput/><award>$m</award></answer><answer name="a"><award>$n</award></answer>
 expect:
     diagnostics:
-        - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
-        - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
-        - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+        - {
+              level: error,
+              marks: '<math name="m">1, 2</math>',
+              code: doenet-e0098,
+          }
+        - {
+              level: error,
+              marks: '<number name="n">1, 2</number>',
+              code: doenet-e0098,
+          }
+        - { level: error, marks: "<math>3, 4</math>", code: doenet-e0098 }
 steps:
     - do: typeMath
       name: a
       value: "7"
       expect:
           diagnostics:
-              - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
-              - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
-              - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+              - {
+                    level: error,
+                    marks: '<math name="m">1, 2</math>',
+                    code: doenet-e0098,
+                }
+              - {
+                    level: error,
+                    marks: '<number name="n">1, 2</number>',
+                    code: doenet-e0098,
+                }
+              - { level: error, marks: "<math>3, 4</math>", code: doenet-e0098 }
     - do: submit
       name: a
       expect:
           references: [{ ref: $a.submittedResponse, value: 7 }]
           diagnostics:
-              - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
-              - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
-              - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+              - {
+                    level: error,
+                    marks: '<math name="m">1, 2</math>',
+                    code: doenet-e0098,
+                }
+              - {
+                    level: error,
+                    marks: '<number name="n">1, 2</number>',
+                    code: doenet-e0098,
+                }
+              - { level: error, marks: "<math>3, 4</math>", code: doenet-e0098 }
 ```
 
 ```yaml case
 principle: CHOICES-1.5
-name: 'a collect with no componentType in a branch, or read by one, is the one error: the every-branch check says nothing more'
+name: "a collect with no componentType in a branch, or read by one, is the one error: the every-branch check says nothing more"
 doenetML: |
     <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
 expect:
     showsOf:
         - { name: p, shows: "＿" }
     diagnostics:
-        - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+        - {
+              level: error,
+              marks: '<collect name="x" from="$g"/>',
+              code: doenet-w0252,
+          }
 steps:
     - do: load
       doenetML: |
@@ -1993,8 +2431,16 @@ steps:
           showsOf:
               - { name: p, shows: "＿" }
           diagnostics:
-              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
-              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="x" from="$g"/>',
+                    code: doenet-w0252,
+                }
+              - {
+                    level: error,
+                    marks: '<collect name="x" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><conditionalContent><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent></case><else><list name="x" type="text">c</list></else></conditionalContent><p name="p">$cc.x</p>
@@ -2002,55 +2448,93 @@ steps:
           showsOf:
               - { name: p, shows: "＿" }
           diagnostics:
-              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="x" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x.numItems</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="x" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v" type="math">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><group name="x">$q</group></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', quotes: [componentType], code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    quotes: [componentType],
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><group name="gq">$q</group><conditionalContent name="cc"><case condition="true"><group name="x">$gq</group></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', quotes: [componentType], code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    quotes: [componentType],
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a b</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><sort name="x">$q</sort></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><select name="x" numToSelect="2"><option>$q</option><option>$q</option></select></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    code: doenet-w0252,
+                }
     - do: load
       doenetML: |
           <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v">$q[1]</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
@@ -2058,19 +2542,23 @@ steps:
           showsOf:
               - { name: p, shows: "＿, ＿" }
           diagnostics:
-              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - {
+                    level: error,
+                    marks: '<collect name="q" from="$g"/>',
+                    code: doenet-w0252,
+                }
 expectedFailures:
     js:
         ref: "#3872, #4683"
         reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank; a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - 'after step 1 (load): p shows'
+            - "after step 1 (load): p shows"
             - 'after step 1 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after step 1 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - 'after step 2 (load): p shows'
+            - "after step 2 (load): p shows"
             - 'after step 2 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after step 2 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
             - 'after step 3 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
@@ -2083,29 +2571,29 @@ expectedFailures:
             - 'after step 6 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
             - 'after step 7 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
             - 'after step 7 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - "after step 7 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Write `type` on the `<repeat>` to say which, such as `type=\"math\"`."
+            - 'after step 7 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Write `type` on the `<repeat>` to say which, such as `type="math"`.'
             - 'after step 8 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
             - 'after step 8 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - "after step 8 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<sort>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+            - 'after step 8 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Give the `<sort>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.'
             - 'after step 9 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
             - 'after step 9 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - "after step 9 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<select>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+            - 'after step 9 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Give the `<select>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.'
             - 'after step 10 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
             - 'after step 10 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - "after step 10 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Write `type` on the `<repeat>` to say which, such as `type=\"math\"`."
+            - 'after step 10 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Write `type` on the `<repeat>` to say which, such as `type="math"`.'
             - 'after step 11 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
             - 'after step 11 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
-            - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+            - 'after step 11 (load): unexpected warning doenet-w0224 at "$cc.x": `$cc.x`: the type of the items of `x` in case 1 of `cc` can''t be read when the document loads, so it can''t be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type.'
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
     cells:
         ref: "#4671, #3847"
         reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
         fails:
-            - 'after the load: p shows'
-            - 'after step 1 (load): p shows'
+            - "after the load: p shows"
+            - "after step 1 (load): p shows"
             - 'after step 1 (load): unexpected error cells-unsupported at "$cc.x": unsupported: a <collect> in a branch interface (''x'')'
-            - 'after step 2 (load): p shows'
-            - 'after step 11 (load): p shows'
+            - "after step 2 (load): p shows"
+            - "after step 11 (load): p shows"
             - 'after step 11 (load): unexpected error cells-not-indexable at "$q[1]": ''$q'' is'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
@@ -2129,13 +2617,17 @@ expect:
     showsOf:
         - { name: p, shows: "[＿]" }
     diagnostics:
-        - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+        - {
+              level: error,
+              marks: '<collect name="x" from="$g"/>',
+              code: doenet-w0252,
+          }
 expectedFailures:
     js:
         ref: "#3872"
         reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
             - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
 ```
@@ -2184,6 +2676,7 @@ expectedFailures:
 **Rule.** The component in error shows its error box in its place, or beside what it can still show
 (DIAGNOSTICS-1.2). The rest of the document renders. A reference to a component in error is
 missing (VALUES-1.2) and shows `＿`.
+
 - **Inside a tag that can't show an error** (a `<math>`, a list, a list operator such as a
   `<sort>`, a `<shuffle>`, a `<tally>` or an `<indexOf>`, an `<answer>`, a `<line>`, a
   `<feedback>` or table cell holding a `<p>`), the tag is made with `＿` in the error's place, and
@@ -2195,13 +2688,14 @@ missing (VALUES-1.2) and shows `＿`.
   rest renders (NAMES-1.7).
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<p>a <bogus/> b</p><p>c</p>` | `a`, an error box, `b`; then `c` |
-| `<math>1 + $nothing</math><p>c</p>` | shows `1 + ＿`, an error box after the math, then `c`; `e0104` at `$nothing` |
-| `<tally><bogus/> 3 1</tally><p>c</p>` | shows `1, 1` (the blank is in no category), an error box after the tally, then `c`; `e0002` at `<bogus/>` |
-| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two error boxes, then `c`; `e0005` at `$b` and at `$a` |
-| `<answer><award credit="$typo">x</award></answer>` | a working answer, then an error box; `e0104` at `$typo` |
+
+| Written                                                    | Result                                                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `<p>a <bogus/> b</p><p>c</p>`                              | `a`, an error box, `b`; then `c`                                                                          |
+| `<math>1 + $nothing</math><p>c</p>`                        | shows `1 + ＿`, an error box after the math, then `c`; `e0104` at `$nothing`                              |
+| `<tally><bogus/> 3 1</tally><p>c</p>`                      | shows `1, 1` (the blank is in no category), an error box after the tally, then `c`; `e0002` at `<bogus/>` |
+| `<math name="a">$b</math><math name="b">$a</math><p>c</p>` | two error boxes, then `c`; `e0005` at `$b` and at `$a`                                                    |
+| `<answer><award credit="$typo">x</award></answer>`         | a working answer, then an error box; `e0104` at `$typo`                                                   |
 
 **Exceptions.** What the rest of a tag does with `＿` in an attribute (the credit
 `<award credit="$typo">` gives, whether `hide="$typo"` hides) is not specified: the error must be
@@ -2310,9 +2804,23 @@ doenetML: |
 expect:
     shows: "1 ＿, 2 ⟦e0106⟧ ＿, 2 ⟦e0106⟧"
     diagnostics:
-        - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
-        - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
-        - { level: warning, marks: <mathList>$x.nothere 2</mathList>, code: doenet-w0267 }
+        - {
+              level: error,
+              marks: $x.nothere,
+              quotes: [$x.nothere],
+              code: doenet-e0106,
+          }
+        - {
+              level: error,
+              marks: $x.nothere,
+              quotes: [$x.nothere],
+              code: doenet-e0106,
+          }
+        - {
+              level: warning,
+              marks: <mathList>$x.nothere 2</mathList>,
+              code: doenet-w0267,
+          }
 ```
 
 ```yaml case
@@ -2350,7 +2858,11 @@ expect:
     diagnostics:
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
         - { level: error, marks: <mathInput/>, code: doenet-e0100 }
-        - { level: warning, marks: <mathList name="l2"><mathInput/> 3</mathList>, code: doenet-w0267 }
+        - {
+              level: warning,
+              marks: <mathList name="l2"><mathInput/> 3</mathList>,
+              code: doenet-w0267,
+          }
         - { level: error, marks: "<math>1, 2</math>", code: doenet-e0098 }
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
         - { level: error, marks: <bogus/>, code: doenet-e0002 }
@@ -2360,30 +2872,30 @@ expectedFailures:
         ref: "#2857"
         reason: "the error box takes the item's place, and the list is the error: a repeat over it, or an index into it, reads one blank"
         fails:
-            - 'after the load: l1p shows'
-            - 'after the load: l2p shows'
-            - 'after the load: l3p shows'
-            - 'after the load: l5p shows'
-            - 'after the load: l6p shows'
-            - 'after the load: l8p shows'
-            - 'after the load: r1 shows'
-            - 'after the load: r2 shows'
-            - 'after the load: r3 shows'
-            - 'after the load: i1 shows'
-            - 'after the load: r5 shows'
-            - 'after the load: r6 shows'
-            - 'after the load: r8 shows'
+            - "after the load: l1p shows"
+            - "after the load: l2p shows"
+            - "after the load: l3p shows"
+            - "after the load: l5p shows"
+            - "after the load: l6p shows"
+            - "after the load: l8p shows"
+            - "after the load: r1 shows"
+            - "after the load: r2 shows"
+            - "after the load: r3 shows"
+            - "after the load: i1 shows"
+            - "after the load: r5 shows"
+            - "after the load: r6 shows"
+            - "after the load: r8 shows"
     cells:
         ref: "#4575, #4280, #4576"
         reason: "the input is shown with no error, the comma math's error marks the whole list, and a repeat over a list holding an input, a comma math or an error is refused"
         fails:
-            - 'after the load: l3p shows'
-            - 'after the load: l5p shows'
-            - 'after the load: l6p shows'
-            - 'after the load: l8p shows'
-            - 'after the load: r3 shows'
-            - 'after the load: r5 shows'
-            - 'after the load: r8 shows'
+            - "after the load: l3p shows"
+            - "after the load: l5p shows"
+            - "after the load: l6p shows"
+            - "after the load: l8p shows"
+            - "after the load: r3 shows"
+            - "after the load: r5 shows"
+            - "after the load: r8 shows"
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
@@ -2409,15 +2921,15 @@ expectedFailures:
         ref: "#4620"
         reason: "the tally is the error and shows its pieces as text, a repeat over it reads one blank, and its categories are an error"
         fails:
-            - 'after the load: t shows'
-            - 'after the load: r shows'
-            - 'after the load: c shows'
+            - "after the load: t shows"
+            - "after the load: r shows"
+            - "after the load: c shows"
             - 'after the load: unexpected error doenet-e0091 at "$l7.categories"'
     cells:
         ref: "#4621"
         reason: "a repeat over the tally reads three items, and its categories are 1"
         fails:
-            - 'after the load: r shows'
+            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -2426,8 +2938,18 @@ principle: [VALUES-1.3, VALUES-2.3]
 doenetML: |
     <setup><number name="n">2</number></setup><p name="p"><sum>$nothing 3</sum></p><p name="q"><sum>$n.foo 3</sum></p><p name="r"><and>$nothing true</and></p>
 expect:
-    showsOf: [{ name: p, shows: "＿+3 ⟦⟧" }, { name: q, shows: "＿+3 ⟦⟧" }, { name: r, shows: "false ⟦⟧" }]
-    diagnostics: [{ level: error, marks: $nothing }, { level: error, marks: $n.foo }, { level: error, marks: $nothing }]
+    showsOf:
+        [
+            { name: p, shows: "＿+3 ⟦⟧" },
+            { name: q, shows: "＿+3 ⟦⟧" },
+            { name: r, shows: "false ⟦⟧" },
+        ]
+    diagnostics:
+        [
+            { level: error, marks: $nothing },
+            { level: error, marks: $n.foo },
+            { level: error, marks: $nothing },
+        ]
 expectedFailures:
     cells:
         ref: "#4234"
@@ -2442,12 +2964,13 @@ expectedFailures:
 **Rule.** A reload restores what the reader saw (SAVING-2.1), and that includes the diagnostics.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded | info `w0104` at `$l[$i]`, before and after |
-| `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after |
-| `<booleanInput name="b"><label>Hide</label></booleanInput><textInput hide="$b"/>`, with `b` checked, then reloaded | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-1.3) |
-| `<textInput name="ti" prefill="my label"><label>$ti</label></textInput>`, cleared, then reloaded | none, before and after (decided at load, DIAGNOSTICS-1.3) |
+
+| Written                                                                                                                          | Result                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="1"/><p>$l[$i]</p>`, with `0` typed, then reloaded                       | info `w0104` at `$l[$i]`, before and after                                                 |
+| `<mathInput name="s" prefill="1"/><sampleRandomNumbers type="gaussian" standardDeviation="$s"/>`, with `-1` typed, then reloaded | info `w0126` at the tag, before and after                                                  |
+| `<booleanInput name="b"><label>Hide</label></booleanInput><textInput hide="$b"/>`, with `b` checked, then reloaded               | accessibility level 1 at `<textInput`, before and after (decided at load, DIAGNOSTICS-1.3) |
+| `<textInput name="ti" prefill="my label"><label>$ti</label></textInput>`, cleared, then reloaded                                 | none, before and after (decided at load, DIAGNOSTICS-1.3)                                  |
 
 **Related.** SAVING-2.1, DIAGNOSTICS-2.9, DIAGNOSTICS-1.3.
 
@@ -2584,21 +3107,23 @@ that may give something as the document runs is missing instead, with an info or
 a case or iteration not made yet.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<math name="mass">2</math><p>$mas</p>` | `e0104` at `$mas`: "… Check its spelling, or give the component it should name that name." |
-| `<section><math name="x">1</math></section><section><math name="x">2</math></section><p>$x</p>` | `e0105` at `$x`: "more than one component has that name where it is written" |
-| `<math name="m">x</math><p>$m.foo</p>` | `e0106` at `$m.foo`: "a `<math>` has no property `foo`" |
-| `<list name="l">1 2 3</list><p>$l[0]</p>` | `e0104` at `$l[0]` |
-| `<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet><p>$s.cellC1</p>` | an error at `$s.cellC1`: an address past the edge of a grid whose size the DoenetML fixes |
-| `<point name="P">(1,2)</point><updateValue name="pz" target="$P.xs[3]" newValue="7"/>` | an error at `$P.xs[3]`, an error box after the `<updateValue>`'s tag |
-| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`" |
-| the same, with `<text name="x">no</text>` in the `<else>` | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another" |
-| `<math extend="$nothing"/><p>c</p>` | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing` |
-| `<p>[<list name="L" extend="$nothing"/>]</p><p>$L.numItems</p>` | the list is made without the reference and holds nothing: shows `[`, an error box, `]`, then `0`; `e0104` at `$nothing` |
-| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>` | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end |
+
+| Written                                                                                                                                                                  | Result                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `<math name="mass">2</math><p>$mas</p>`                                                                                                                                  | `e0104` at `$mas`: "… Check its spelling, or give the component it should name that name."                              |
+| `<section><math name="x">1</math></section><section><math name="x">2</math></section><p>$x</p>`                                                                          | `e0105` at `$x`: "more than one component has that name where it is written"                                            |
+| `<math name="m">x</math><p>$m.foo</p>`                                                                                                                                   | `e0106` at `$m.foo`: "a `<math>` has no property `foo`"                                                                 |
+| `<list name="l">1 2 3</list><p>$l[0]</p>`                                                                                                                                | `e0104` at `$l[0]`                                                                                                      |
+| `<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet><p>$s.cellC1</p>`                                                                    | an error at `$s.cellC1`: an address past the edge of a grid whose size the DoenetML fixes                               |
+| `<point name="P">(1,2)</point><updateValue name="pz" target="$P.xs[3]" newValue="7"/>`                                                                                   | an error at `$P.xs[3]`, an error box after the `<updateValue>`'s tag                                                    |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><text>no</text></else></conditionalContent><p>$cc.x</p>` | `e0093` at `$cc.x`: "the `<else>` of `cc` has no `x`"                                                                   |
+| the same, with `<text name="x">no</text>` in the `<else>`                                                                                                                | `e0094` at `$cc.x`: "`x` is a `<math>` in one case of `cc` and a `<text>` in another"                                   |
+| `<math extend="$nothing"/><p>c</p>`                                                                                                                                      | the math is made without the reference and shows `＿`, then an error box, then `c`; `e0104` at `$nothing`               |
+| `<p>[<list name="L" extend="$nothing"/>]</p><p>$L.numItems</p>`                                                                                                          | the list is made without the reference and holds nothing: shows `[`, an error box, `]`, then `0`; `e0104` at `$nothing` |
+| `<mathInput name="n" prefill="2"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence><p>$r[3]</p>`                                 | no error, since the length can change: shows `＿`, with an info at `$r[3]` while it is past the end                     |
 
 **Exceptions.**
+
 - Wrong content inside a tag that is still made is not covered: an invalid child is a warning
   (`w0107`), and a type mix in content is a warning with `＿` in its place (VALUES-1.4).
 - Where the load can't tell, the reference stays a warning or an info: a false error is worse than
@@ -2834,7 +3359,7 @@ doenetML: |
     <updateValue name="uv4" target="$nope" newValue="5"/>
     <updateValue name="freeClick" target="$n" newValue="$n+1"/>
 expect:
-    showsOf: [ { name: p, shows: "1" } ]
+    showsOf: [{ name: p, shows: "1" }]
     diagnostics:
         - { level: error, marks: $n.invalid }
         - { level: error, marks: "$l.points[1].bad" }
@@ -2844,7 +3369,7 @@ steps:
     - do: click
       name: uv1
       expect:
-          showsOf: [ { name: p, shows: "1" } ]
+          showsOf: [{ name: p, shows: "1" }]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
@@ -2853,7 +3378,7 @@ steps:
     - do: click
       name: uv2
       expect:
-          showsOf: [ { name: p, shows: "1" } ]
+          showsOf: [{ name: p, shows: "1" }]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
@@ -2862,8 +3387,8 @@ steps:
     - do: click
       name: uv3
       expect:
-          showsOf: [ { name: p, shows: "1" } ]
-          references: [ { ref: "$r[1].k", value: 1 } ]
+          showsOf: [{ name: p, shows: "1" }]
+          references: [{ ref: "$r[1].k", value: 1 }]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
@@ -2872,7 +3397,7 @@ steps:
     - do: click
       name: freeClick
       expect:
-          showsOf: [ { name: p, shows: "2" } ]
+          showsOf: [{ name: p, shows: "2" }]
           diagnostics:
               - { level: error, marks: $n.invalid }
               - { level: error, marks: "$l.points[1].bad" }
@@ -2919,7 +3444,11 @@ expectedFailures:
 name: a property the component doesn't have is an error on a tag, as it is bare
 principle: REFERENCES-1.2
 doenetML: <number name="n">3</number><p>$n.foo <number extend="$n.foo"/></p>
-expect: { diagnostics: [{ level: error, marks: $n.foo }, { level: error, marks: $n.foo }] }
+expect:
+    {
+        diagnostics:
+            [{ level: error, marks: $n.foo }, { level: error, marks: $n.foo }],
+    }
 expectedFailures:
     js:
         ref: "#3886"
@@ -2957,6 +3486,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0104 at "$g[2].Text"'
             - 'after the load: unexpected warning doenet-w0104 at "$g[2].nothing"'
 ```
+
 ```yaml case
 name: an index written as a letter names nothing in a list or a property, an error at each reference
 doenetML: <graph><point name="P">(3,4)</point></graph><list name="l">1 2</list><p>$P.xs[x]</p><p>$l[x]</p><p name="end">end</p>
@@ -2982,8 +3512,18 @@ expect:
     showsOf: [{ name: p, shows: "1, 2, 3" }]
     diagnostics: &d [{ level: error, marks: "$l[5]" }]
 steps:
-    - { do: typeMath, name: mp, value: "7", expect: { showsOf: [{ name: p, shows: "1, 2, 3" }], diagnostics: *d } }
-    - { do: typeMath, name: mi, value: "7", expect: { showsOf: [{ name: p, shows: "1, 7, 3" }], diagnostics: *d } }
+    - {
+          do: typeMath,
+          name: mp,
+          value: "7",
+          expect: { showsOf: [{ name: p, shows: "1, 2, 3" }], diagnostics: *d },
+      }
+    - {
+          do: typeMath,
+          name: mi,
+          value: "7",
+          expect: { showsOf: [{ name: p, shows: "1, 7, 3" }], diagnostics: *d },
+      }
 expectedFailures:
     js:
         ref: "#2674"
@@ -3003,26 +3543,31 @@ expect:
         - { name: p, shows: "＿, 2 ⟦e0104⟧" }
         - { name: q, shows: "2 2" }
     diagnostics:
-        - { level: error, marks: "$x[3]", quotes: ["$x[3]"], code: doenet-w0100 }
+        - {
+              level: error,
+              marks: "$x[3]",
+              quotes: ["$x[3]"],
+              code: doenet-w0100,
+          }
 expectedFailures:
     js:
         ref: "#2674"
         reason: "a warning (w0100), not an error, and no error box"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: no error at "$x[3]" quoting ["$x[3]"]'
             - 'after the load: unexpected warning doenet-w0100 at "$x[3]"'
 ```
 
 ```yaml case
 principle: [NAMES-1.3, DIAGNOSTICS-2.3]
-name: 'an index past the iterations or picks the DoenetML fixes is an error, in a repeat and through groups'
+name: "an index past the iterations or picks the DoenetML fixes is an error, in a repeat and through groups"
 doenetML: |
     <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
     <repeatForSequence from="1" to="3" indexName="i"><math>$s[$i].x</math></repeatForSequence>
 expect:
     diagnostics:
-        - { level: error, marks: '$s[$i].x', code: doenet-w0181 }
+        - { level: error, marks: "$s[$i].x", code: doenet-w0181 }
 steps:
     - do: load
       doenetML: |
@@ -3032,8 +3577,18 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧] [⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$g[3]', quotes: ['$g[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
-              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
+              - {
+                    level: error,
+                    marks: "$g[3]",
+                    quotes: ["$g[3]", "<repeat>", "2 iterations"],
+                    code: doenet-w0181,
+                }
+              - {
+                    level: error,
+                    marks: "$r[3]",
+                    quotes: ["$r[3]", "<repeat>", "2 iterations"],
+                    code: doenet-w0181,
+                }
 expectedFailures:
     js:
         ref: "#2674"
@@ -3041,7 +3596,7 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s[$i].x"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[$i].x": `$s[$i].x`: the `<select>` made only 2 picks.'
-            - 'after step 1 (load): p shows'
+            - "after step 1 (load): p shows"
             - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$g[3]": `$g[3]`: the `<repeat>` made only 2 iterations.'
@@ -3055,14 +3610,19 @@ expectedFailures:
 
 ```yaml case
 principle: [NAMES-1.3, DIAGNOSTICS-2.3]
-name: 'an index past the picks, iterations or items the DoenetML fixes is an error that says how many there are'
+name: "an index past the picks, iterations or items the DoenetML fixes is an error that says how many there are"
 doenetML: |
     <select name="s" numToSelect="2"><option><math>a</math></option><option><math>b</math></option></select><p name="p">[$s[3]]</p>
 expect:
     showsOf:
         - { name: p, shows: "[⟦⟧]" }
     diagnostics:
-        - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<select>', '2 picks'], code: doenet-w0181 }
+        - {
+              level: error,
+              marks: "$s[3]",
+              quotes: ["$s[3]", "<select>", "2 picks"],
+              code: doenet-w0181,
+          }
 steps:
     - do: load
       doenetML: |
@@ -3071,7 +3631,12 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeatForSequence>', '2 iterations'], code: doenet-w0181 }
+              - {
+                    level: error,
+                    marks: "$r[3]",
+                    quotes: ["$r[3]", "<repeatForSequence>", "2 iterations"],
+                    code: doenet-w0181,
+                }
     - do: load
       doenetML: |
           <repeatForSequence name="r" length="2" valueName="i"><repeatForSequence length="3" valueName="j"><math>$i+$j</math><math>x</math></repeatForSequence></repeatForSequence><p name="p">[$r[1][4]]</p>
@@ -3079,7 +3644,12 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$r[1][4]', quotes: ['$r[1][4]', '<repeatForSequence>', '3 iterations'], code: doenet-w0181 }
+              - {
+                    level: error,
+                    marks: "$r[1][4]",
+                    quotes: ["$r[1][4]", "<repeatForSequence>", "3 iterations"],
+                    code: doenet-w0181,
+                }
     - do: load
       doenetML: |
           <repeatForSequence name="r" length="0"><math>x</math><math>y</math></repeatForSequence><p name="p">[$r[1]]</p>
@@ -3087,7 +3657,12 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$r[1]', quotes: ['$r[1]', '<repeatForSequence>', 'no iterations'], code: doenet-w0181 }
+              - {
+                    level: error,
+                    marks: "$r[1]",
+                    quotes: ["$r[1]", "<repeatForSequence>", "no iterations"],
+                    code: doenet-w0181,
+                }
     - do: load
       doenetML: |
           <section name="sec"><p>a</p><p>b</p></section><collect name="c" from="$sec" componentType="p" /><p name="p">[$c[3]]</p>
@@ -3095,38 +3670,38 @@ steps:
           showsOf:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
-              - { level: error, marks: '$c[3]', quotes: ['$c[3]', '<collect>', '2 items'], code: doenet-w0181 }
+              - {
+                    level: error,
+                    marks: "$c[3]",
+                    quotes: ["$c[3]", "<collect>", "2 items"],
+                    code: doenet-w0181,
+                }
 expectedFailures:
     js:
         ref: "#2674"
         reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
         fails:
-            - 'after the load: p shows'
+            - "after the load: p shows"
             - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]": `$s[3]`: the `<select>` made only 2 picks.'
-            - 'after step 1 (load): p shows'
+            - "after step 1 (load): p shows"
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeatForSequence>` made only 2 iterations.'
-            - 'after step 2 (load): p shows'
+            - "after step 2 (load): p shows"
             - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
             - 'after step 2 (load): unexpected warning doenet-w0181 at "$r[1][4]": `$r[1][4]`: the `<repeatForSequence>` made only 3 iterations.'
-            - 'after step 3 (load): p shows'
+            - "after step 3 (load): p shows"
             - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
             - 'after step 3 (load): unexpected warning doenet-w0181 at "$r[1]": `$r[1]`: the `<repeatForSequence>` made no iterations.'
-            - 'after step 4 (load): p shows'
+            - "after step 4 (load): p shows"
             - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
             - 'after step 4 (load): unexpected warning doenet-w0181 at "$c[3]": `$c[3]`: the `<collect>` has only 2 items.'
-    cells:
-        ref: "#3075, #3846"
-        reason: "an index past a collect of two paragraphs is a silent blank"
-        fails:
-            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
-            - "after step 4 (load): p shows"
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
 
 **Rule.**
+
 - **An attribute the tag doesn't have** is error `e0004` at the attribute, whether the tag is
   written plainly or with `copy`, `copyWithState` or `extend`. The tag is made as if the attribute
   weren't written, and an error box follows it (DIAGNOSTICS-1.2). A `<module>`'s attribute it doesn't
@@ -3147,16 +3722,17 @@ expectedFailures:
 - **An attribute an `extend` can't apply** follows REFERENCES-1.9.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<math foo="1">x</math>` | shows `x`; `e0004` at `foo="1"` |
-| `<math name="m">x</math><math copy="$m" foo="1"/>` | shows `x` twice; `e0004` at `foo="1"` |
-| `<module name="m"><moduleAttributes><math name="a">1</math></moduleAttributes><p>$a</p></module><module extend="$m" b="2"/>` | the module is shown twice; `e0004` at `b="2"` |
-| `<list type="banana">1 2</list>` | a list of maths, `1, 2`, typed from what it holds; `e0099` at `type="banana"` |
-| `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>` | shows `(1, 1)`; `w0007` at `head="(3,4)"` |
-| `<sampleRandomNumbers type="uniform" mean="3"/>` | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
-| `<graph><line slope=""/></graph>` | the line written with no slope, the x-axis; warning at `slope=""` |
-| `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "` |
+
+| Written                                                                                                                                                                                                                       | Result                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `<math foo="1">x</math>`                                                                                                                                                                                                      | shows `x`; `e0004` at `foo="1"`                                                                         |
+| `<math name="m">x</math><math copy="$m" foo="1"/>`                                                                                                                                                                            | shows `x` twice; `e0004` at `foo="1"`                                                                   |
+| `<module name="m"><moduleAttributes><math name="a">1</math></moduleAttributes><p>$a</p></module><module extend="$m" b="2"/>`                                                                                                  | the module is shown twice; `e0004` at `b="2"`                                                           |
+| `<list type="banana">1 2</list>`                                                                                                                                                                                              | a list of maths, `1, 2`, typed from what it holds; `e0099` at `type="banana"`                           |
+| `<vector tail="(1,2)" head="(3,4)" displacement="(1,1)"/>`                                                                                                                                                                    | shows `(1, 1)`; `w0007` at `head="(3,4)"`                                                               |
+| `<sampleRandomNumbers type="uniform" mean="3"/>`                                                                                                                                                                              | `w0217` at `mean="3"`: "a `<sampleRandomNumbers>` reads it only when `type` is `gaussian` or `poisson`" |
+| `<graph><line slope=""/></graph>`                                                                                                                                                                                             | the line written with no slope, the x-axis; warning at `slope=""`                                       |
+| `<mathInput name="mi" prefill="x"/><textInput name="ti" prefill="t"/><answer name="a"><award><when><math extend="$mi" isResponse=" "/> = x and <text isResponse>$ti</text> = t</when></award></answer><p>$a.numResponses</p>` | shows `[x] [t] [answer] 1`: the math is no response; warning at `isResponse=" "`                        |
 
 **Exceptions.** A value that comes from a reference that can change is judged as the document
 runs: while it is invalid, the attribute is read as not written, with an info (DIAGNOSTICS-2.2).
@@ -3424,7 +4000,15 @@ doenetML: |
     </graph>
 expect:
     renders:
-        P: { style: { markerColor: "#D4042D", markerStyle: square, markerSize: 5 } }
+        P:
+            {
+                style:
+                    {
+                        markerColor: "#D4042D",
+                        markerStyle: square,
+                        markerSize: 5,
+                    },
+            }
         l: { style: { lineStyle: solid, lineWidth: 4 } }
         c: { style: { fillOpacity: 0.3 } }
         R: { style: { markerStyle: diamond, markerSize: 8 } }
@@ -3474,27 +4058,27 @@ steps:
       name: s
       value: "-3"
       expect:
-        renders:
-            P: { style: { markerSize: 5, markerStyle: diamond } }
-        diagnostics:
-            - { level: info, marks: markerSize="$s" }
+          renders:
+              P: { style: { markerSize: 5, markerStyle: diamond } }
+          diagnostics:
+              - { level: info, marks: markerSize="$s" }
     - do: typeText
       name: k
       value: blob
       expect:
-        renders:
-            P: { style: { markerSize: 5, markerStyle: circle } }
-        diagnostics:
-            - { level: info, marks: markerSize="$s" }
-            - { level: info, marks: markerStyle="$k" }
+          renders:
+              P: { style: { markerSize: 5, markerStyle: circle } }
+          diagnostics:
+              - { level: info, marks: markerSize="$s" }
+              - { level: info, marks: markerStyle="$k" }
     - do: typeMath
       name: s
       value: "4"
       expect:
-        renders:
-            P: { style: { markerSize: 4, markerStyle: circle } }
-        diagnostics:
-            - { level: info, marks: markerStyle="$k" }
+          renders:
+              P: { style: { markerSize: 4, markerStyle: circle } }
+          diagnostics:
+              - { level: info, marks: markerStyle="$k" }
 expectedFailures:
     js:
         ref: "#3072"
@@ -3582,7 +4166,12 @@ doenetML: |
     <p name="p"><number convertBoolean="">$b</number>|<number copy="$k" convertBoolean="">$b</number>|<number convertBoolean>$b</number></p>
 expect:
     showsOf: [{ name: p, shows: "＿|1|1" }]
-    diagnostics: [{ level: warning, marks: 'convertBoolean=""' }, { level: warning, marks: 'convertBoolean=""' }, { level: warning, marks: $b }]
+    diagnostics:
+        [
+            { level: warning, marks: 'convertBoolean=""' },
+            { level: warning, marks: 'convertBoolean=""' },
+            { level: warning, marks: $b },
+        ]
 expectedFailures:
     js:
         ref: "#4615, #3210"
@@ -3690,7 +4279,11 @@ expect:
 name: a select's type that names no type is an error at it, also when its options are written
 doenetML: |
     <p name="p"><select type="banana"><option><math>x+x</math></option></select></p>
-expect: { showsOf: [{ name: p, shows: "x + x ⟦⟧" }], diagnostics: [{ level: error, marks: type="banana" }] }
+expect:
+    {
+        showsOf: [{ name: p, shows: "x + x ⟦⟧" }],
+        diagnostics: [{ level: error, marks: type="banana" }],
+    }
 expectedFailures:
     js:
         ref: "#3072"
@@ -3734,10 +4327,11 @@ case that isn't chosen; content hidden with `hide` still counts as shown. A diag
 its component is deleted.
 
 **Examples.**
-| Written | Result |
-|---|---|
-| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>` | info `w0104` at `$l[$i]`; typing `2` shows `2` and removes it; typing `0` brings it back, once |
-| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | info `w0072`; checking `b` removes it; unchecking brings it back |
+
+| Written                                                                                                                                                                                         | Result                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `<list name="l">1 2 3</list><mathInput name="i" prefill="0"/><p>$l[$i]</p>`                                                                                                                     | info `w0104` at `$l[$i]`; typing `2` shows `2` and removes it; typing `0` brings it back, once |
+| `<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><section name="S"><math>x</math></section></case></conditionalContent><collect from="$cc.S" componentType="math"/>` | info `w0072`; checking `b` removes it; unchecking brings it back                               |
 
 **Exceptions.** A `copy` keeps the diagnostic it was made with, as it keeps what it shows
 (COPIES-1.1), through a reload too. A component with no name is reported at load from what is
