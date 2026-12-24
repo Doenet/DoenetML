@@ -214,7 +214,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if ctx.supersedes(crate::components::ComponentType::Math) {
         ctx.warn_with(
             "doenet-w0194",
-            "A <matrix> uses one <math> child, the last one written, so the others are ignored. To make one expression from several, write it in one <math>.",
+            "A `<matrix>` uses one `<math>` child, the last one written, so the others are ignored. To make one expression from several, write it in one `<math>`.",
             &[("reason", "several".into())],
         );
     }

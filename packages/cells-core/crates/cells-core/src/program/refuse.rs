@@ -210,10 +210,12 @@ impl Graph for ProgramGraph<'_> {
     }
 
     fn first_only(&self, node: InstrIdx) -> bool {
-        matches!(
-            self.instrs[node.index()].op,
-            Op::Sym(_, _, s, _) if self.syms[s.index()].kind.reads_fallback()
-        )
+        match self.instrs[node.index()].op {
+            Op::Sym(_, _, s, _) => self.syms[s.index()].kind.reads_fallback(),
+            // A coordinate's math shows it; its number is written.
+            Op::NumberOrMath(..) => true,
+            _ => false,
+        }
     }
 
     fn is_essential(&self, cell: CellIdx) -> bool {

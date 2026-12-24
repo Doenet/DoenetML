@@ -1776,3 +1776,89 @@ fn a_misplaced_table_part_or_description_is_a_warning() {
         assert_eq!(warnings(src), Vec::<String>::new(), "{src}");
     }
 }
+
+/// DIAGNOSTICS-2.8: what a graph writes that can't all be as written, and
+/// an attribute of one value written empty, are each a diagnostic.
+#[test]
+fn a_graph_setting_ignored_and_an_empty_style_setting_are_told() {
+    for (src, codes) in [
+        (
+            r#"<graph xMin="5" xMax="-5"/>"#,
+            vec!["cells-graph-bounds-cross"],
+        ),
+        (r#"<graph xMin="20"/>"#, vec!["cells-graph-bounds-cross"]),
+        (r#"<graph xMin="-20" yMax="3"/>"#, vec![]),
+        (
+            r#"<graph size="small" width="500px"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph fixed fixAxes="false"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph identicalAxisScales aspectRatio="2" xMin="0" xMax="10" yMin="0" yMax="10"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph identicalAxisScales aspectRatio="2" xMin="0" xMax="20" yMin="0" yMax="10"/>"#,
+            vec![],
+        ),
+        (
+            r#"<graph><text anchor="(3,4)" positionFromAnchor="bogus">a</text></graph>"#,
+            vec!["cells-bad-keyword"],
+        ),
+        (
+            r#"<graph><text anchor="(3,4)" positionFromAnchor="upperRight">a</text></graph>"#,
+            vec![],
+        ),
+        (
+            r#"<graph><point styleNumber="" markerSize="">(1,2)</point></graph>"#,
+            vec!["doenet-e0072", "doenet-e0072"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// DIAGNOSTICS-1.3, VALUES-1.4, #4164: what a reader never meets, or a copy
+/// named by its source, isn't reported; each boolean read as a number is
+/// warned about; and an equation with no variable left is no line.
+#[test]
+fn unnamed_components_booleans_as_numbers_and_empty_equations_are_told() {
+    for (src, codes) in [
+        (r#"<graph/>"#, vec!["doenet-a0001"]),
+        (r#"<setup><graph/><answer>x</answer></setup>"#, vec![]),
+        (
+            r#"<p hide><textInput/></p><textInput hide="false"/>"#,
+            vec!["doenet-a0003"],
+        ),
+        (
+            r#"<graph name="g"><shortDescription>A</shortDescription></graph><graph name="h" extend="$g"/><graph copy="$h"/>"#,
+            vec![],
+        ),
+        (
+            r#"<graph name="g" decorative/><graph extend="$g"/><graph extend="$g" decorative="false"/>"#,
+            vec!["doenet-a0001"],
+        ),
+        (
+            r#"<boolean name="a">true</boolean><boolean>$a$a = true</boolean>"#,
+            vec!["doenet-w0203", "doenet-w0203"],
+        ),
+        (
+            r#"<graph decorative><line>1 = 2</line><line>x = x</line><line>y = x</line></graph>"#,
+            vec!["doenet-w0004", "doenet-w0004"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}

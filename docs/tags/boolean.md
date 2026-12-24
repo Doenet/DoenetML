@@ -137,13 +137,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>false</boolean>"'
             - 'after the load: no warning at "$a"'
             - 'after the load: no warning at "$b"'
-    cells:
-        ref: "#4368"
-        reason: "a warning only at the first boolean of each pair"
-        fails:
-            - 'after the load: no warning at "<boolean>false</boolean>"'
-            - 'after the load: no warning at "<boolean>true</boolean>"'
-            - 'after the load: no warning at "$b"'
 ```
 
 ```yaml case
@@ -171,13 +164,6 @@ expectedFailures:
             - 'after the load: no warning at "$a"'
             - 'after the load: no warning at "$b"'
             - 'after the load: no warning at "$f"'
-    cells:
-        ref: "#4368"
-        reason: "a warning only at the first boolean of each pair"
-        fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$f"'
-            - 'after the load: no warning at "$a"'
 ```
 
 ### boolean.logic: `not`, `and` and `or`, with brackets; a comparison groups first, then `not`, then `and`, then `or`
