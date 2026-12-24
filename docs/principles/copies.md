@@ -1725,18 +1725,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4554, #3477"
-        reason: "simplify after a copy of a math is unsupported, and a copy of a math's value doesn't keep how it was simplified and expanded"
+        reason: "a copy of a math's value as a <math> is refused (cells-unsupported), so it shows nothing and keeps nothing of how the math was simplified and expanded"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 1 (click): q shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
-            - "after step 2 (setBoolean): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - 'unexpected error cells-unsupported at "<math name=\"mc\" copy=\"$m.value\"/>"'
+            - "q shows"
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
+            - "p shows"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -2253,17 +2247,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4438, #2989"
-        reason: "a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so the input bound to the copy's entry is refused and typing into it throws"
+        reason: "a copy of an extended list stays linked: a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so $P.xs extends as an entry too many, the last blank, and the copy of it and the input bound to its entry are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
-            - "after step 4 (typeMath): Error"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (reload): shows"
 ```
 
 ```yaml case

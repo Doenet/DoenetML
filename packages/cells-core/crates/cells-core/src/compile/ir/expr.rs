@@ -256,9 +256,7 @@ pub(crate) enum Func {
     Max,
     /// `clamp(x, lo, hi)`, with number bounds.
     Clamp,
-    /// `mod(a, b)`: `a` less the multiple of `b` at or below it, as the
-    /// `<mod>` operator and the current core compute it (`mod(-4, 3)` is
-    /// 2, `mod(7, 0)` is 7).
+    /// `mod(a, b)`, as `<mod>` computes it (CORE-REQUESTS row 190).
     Mod,
     Sqrt,
     Cbrt,

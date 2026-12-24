@@ -193,8 +193,11 @@ pub(crate) enum EntryOf {
     /// The list's element child as it stands.
     Elem(ElemId),
     /// A made row, whose `styleNumber` is that of the component the
-    /// reference names, where it is of the row's type: an entry is a copy
-    /// of what it names (INHERITANCE-1.7, #2983).
+    /// reference (or the element written there) names, where it is of
+    /// the row's type: an entry is a copy of what it names
+    /// (INHERITANCE-1.7, #2983). It shows by that component's display
+    /// settings where neither it nor the list writes one (LISTS-1.5,
+    /// #4658).
     StyleOf(RefId),
 }
 
