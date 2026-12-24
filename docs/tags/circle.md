@@ -518,14 +518,6 @@ expectedFailures:
         reason: "the symbol is padded to the point (A, ＿)"
         fails:
             - "after the load: $c.center is"
-    cells:
-        ref: "#4070, #3441"
-        reason: "the center is NaN, and a center or a through point that isn't a point is a warning at the whole tag"
-        fails:
-            - "after the load: $c.center is"
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
-            - 'after the load: unexpected warning cells-point-not-numerical at "<circle name=\"d\"'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"d\"'
 ```
 
 ```yaml case

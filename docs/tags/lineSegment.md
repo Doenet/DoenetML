@@ -153,15 +153,6 @@ expectedFailures:
             - "after the load: $s.endpoints[1] is"
             - "after the load: $s.endpoints[2] is"
             - "after the load: $t.endpoints[1] is"
-    cells:
-        ref: "#4070, #3441"
-        reason: "each endpoint is NaN, with a warning at the whole tag"
-        fails:
-            - "after the load: $s.endpoints[1] is"
-            - "after the load: $s.endpoints[2] is"
-            - "after the load: $t.endpoints[1] is"
-            - 'after the load: unexpected warning cells-point-not-numerical at "<lineSegment name=\"s\"'
-            - 'after the load: unexpected warning cells-point-not-numerical at "<lineSegment name=\"t\"'
 ```
 
 ```yaml case
