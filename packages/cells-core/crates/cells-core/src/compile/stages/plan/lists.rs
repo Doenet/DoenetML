@@ -114,6 +114,119 @@ impl<'a> Planning<'a> {
                 .is_some_and(|n| k as usize > n)
     }
 
+    /// `$l[k]` alone, `p` planned from template `t`, of a typed list
+    /// holding a component that writes its `hide` (#2982): the entry at
+    /// `k` is counted as [`Self::list_len`] counts the list's pieces. Where
+    /// it is that component, one entry, a reference to the component, so
+    /// it is hidden while the component is. Where the place can't be
+    /// counted (an index only the run knows, a reference before it whose
+    /// entries aren't fixed), an error: which entry it is, and so whether
+    /// it is hidden, isn't known at load. None to keep `p`.
+    pub(super) fn entry_component(&mut self, t: TemplateId, p: RefId) -> Option<Result<RefId>> {
+        let plan = &self.ar.refs[p.index()];
+        let [only] = &plan.entries[..] else {
+            return None;
+        };
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        if only.width != 1 || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let rt = self.rd.template_up(t, plan.hops);
+        let row = self.rd.referent_row(rt, x);
+        let ty = row.component_type;
+        let names_list = match plan.prop {
+            None => true,
+            Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
+        };
+        if !names_list
+            || !crate::components::values::list::holds_sources(ty)
+            || ty.def().flags.takes_no_whole_write
+            || row.extend.is_some()
+            || row.cloned
+        {
+            return None;
+        }
+        let k = only.index.constant_value();
+        let pieces = self.parsed.record_ref(rt, x)?.list_pieces().to_vec();
+        // The component a piece is, when it writes its `hide`.
+        let hiding = |pl: &Self, q: RefId| -> Option<ElemId> {
+            let Some(&Step::Elem(c)) = pl.ar.refs[q.index()].steps.last() else {
+                return None;
+            };
+            let node = pl.rd.referent_row(rt, c).node;
+            (node != NodeId::NONE && pl.rd.dast.attr_peek(node, "hide").is_some()).then_some(c)
+        };
+        if !pieces
+            .iter()
+            .any(|pc| matches!(pc, ListPiece::Element(q) if hiding(self, *q).is_some()))
+        {
+            return None;
+        }
+        let written = self.rd.dast.macro_written(self.ar.refs[p.index()].node);
+        let unknown = || {
+            Some(Err(Error::Unsupported(format!(
+                "`${written}` may name a component written in the list with its own `hide`: which entry it is, and so whether it is hidden, isn't known at load (#2982)"
+            ))))
+        };
+        let Some(k) = k.and_then(|k| usize::try_from(k).ok()) else {
+            return unknown();
+        };
+        let mut before = 0usize;
+        let mut visiting = vec![(rt, x)];
+        for pc in &pieces {
+            let (n, component) = match pc {
+                ListPiece::Text(_) | ListPiece::Math(_) => (Some(1), None),
+                ListPiece::Element(q) => match self.splice_within(rt, *q, &mut visiting, false) {
+                    Splice::Entries(n) => (Some(n), None),
+                    // One component, unless it lists entries not fixed (a
+                    // collect, a repeat).
+                    _ => {
+                        let lists = self
+                            .rd
+                            .static_target(&self.ar, rt, *q)
+                            .map(|(qt, qx)| self.rd.referent_row(qt, qx))
+                            .is_none_or(|r| {
+                                r.component_type.lists_entries() || !matches!(r.body, Body::Plain)
+                            });
+                        if lists {
+                            (None, None)
+                        } else {
+                            (Some(1), hiding(self, *q))
+                        }
+                    }
+                },
+                ListPiece::Reference(q) => match self.splice_within(rt, *q, &mut visiting, false) {
+                    Splice::Entries(n) => (Some(n), None),
+                    // One value, unless it names a list whose entries
+                    // aren't fixed.
+                    _ => {
+                        let list = self
+                            .rd
+                            .static_target(&self.ar, rt, *q)
+                            .map(|(qt, qx)| self.rd.referent_row(qt, qx).component_type)
+                            .is_none_or(|qty| qty.default_sel() == Some(PropSel::At(PropAt::List)));
+                        (if list { None } else { Some(1) }, None)
+                    }
+                },
+            };
+            let Some(n) = n else {
+                return unknown();
+            };
+            if k <= before + n {
+                let c = component.filter(|_| n == 1)?;
+                let mut named = self.ar.refs[p.index()].clone();
+                named.entries.clear();
+                named.prop = None;
+                named.steps.push(Step::Elem(c));
+                return Some(Ok(self.ar.push_ref(named)));
+            }
+            before += n;
+        }
+        None
+    }
+
     /// The error at reference `p`, which [`Splice::Nothing`] found past a
     /// fixed end. One below 1 is reported where the reference is planned.
     fn report_past_end(&mut self, t: TemplateId, p: RefId) {
