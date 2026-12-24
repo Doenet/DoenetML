@@ -9265,13 +9265,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$l</group>"'
-    cells:
-        ref: "#3309"
-        reason: "an error at the list (e0076), not at the group, or joined with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>$l</group>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group>$l</group> 3</list>"'
 ```
 
 ```yaml case
