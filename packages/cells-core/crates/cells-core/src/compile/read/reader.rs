@@ -53,6 +53,10 @@ pub(in crate::compile) type Walked = std::result::Result<RefId, Box<Error>>;
 pub(in crate::compile) struct Arenas {
     /// The reference arena: every reference's plan, by [`RefId`].
     pub(in crate::compile) refs: Vec<RefPlan>,
+    /// References an earlier compile found an error on a tag, each
+    /// planned as naming nothing, its error reported already
+    /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
+    pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// The names a `<label for>` written apart from its input names,

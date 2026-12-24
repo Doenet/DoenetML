@@ -222,7 +222,11 @@ impl<'a> Outlining<'a> {
             dast,
             settled,
             tables: Vec::new(),
-            ar: Arenas::default(),
+            ar: {
+                let mut ar = Arenas::default();
+                ar.naming_nothing = boxes.naming_nothing.cloned().unwrap_or_default();
+                ar
+            },
             boxes,
             work: Outline::default(),
             container_copies: Vec::new(),
@@ -309,6 +313,9 @@ impl<'a> Outlining<'a> {
         // A typed list reading an `<indexOf>` that just became a list of
         // positions whose count is a cell is the capped list of its type.
         self.cap_lists_of_positions();
+        // A typed list's repeat whose iterations are each a bare
+        // reference: each an entry of the list's type (row 175).
+        self.wrap_bare_iterations();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {

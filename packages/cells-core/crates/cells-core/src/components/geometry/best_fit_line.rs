@@ -46,6 +46,25 @@ component! {
         // variables.
         equation: by_planner { expr_of: equation },
         variables: by_planner,
+        // How its equation's numbers show (ADR 0058), and its equation as
+        // text and as LaTeX, rounded as they ask, derived (ADR 0127), as
+        // a line's.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
     }
     list {
         names: [points],

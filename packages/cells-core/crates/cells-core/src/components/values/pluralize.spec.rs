@@ -46,7 +46,7 @@ spec! {
     case "its pieces, math and number" {
         doenet r#"<pluralize name="p">dog</pluralize><latex name="l">\frac{1}{2}, x</latex>
                   <text name="t">[$p.words][$p.characters][$p.math][$p.number][$l.words[2]]</text>"#;
-        expect { "t.value" = "[dogs][dogs][d o g s][NaN][x]" }
+        expect { "t.value" = "[dogs][d, o, g, s][d o g s][NaN][x]" }
         diagnostics []
     }
 }
