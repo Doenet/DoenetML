@@ -310,7 +310,7 @@ pub(in crate::build) struct Builder<'c> {
     /// The cell leaves of the build's arena that read a value that is
     /// math, or a text, where a coordinate may read one
     /// (`Plans::coord_maths`).
-    pub(in crate::build) math_leaves: crate::fx::HashSet<ExprId>,
+    pub(in crate::build) math_leaves: crate::compile::ir::expr::ExprSet,
     /// Each node of the build's arena lowered, to its slot.
     pub(in crate::build) lowered: HashMap<ExprId, SlotId>,
     /// The node of the element whose expansion or resolution failed; none

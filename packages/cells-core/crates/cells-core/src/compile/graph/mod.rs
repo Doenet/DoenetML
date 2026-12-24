@@ -740,7 +740,7 @@ pub(super) struct Stamp<'c> {
     pub(super) instantiated: FxMap<(ExprId, TemplateId), ExprId>,
     /// The cell leaves of `x` that read a value that is math, or a text,
     /// where a coordinate may read one (`Plans::coord_maths`).
-    pub(super) math_leaves: crate::fx::HashSet<ExprId>,
+    pub(super) math_leaves: crate::compile::ir::expr::ExprSet,
     /// Each node of `x` lowered, to its node; NONE before it is.
     pub(super) lowered: Vec<GraphNode>,
     /// Whether the element whose ports are being stamped shares its math.
@@ -958,6 +958,9 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
+            if !in_graph && ty.def().flags.value_in_text {
+                as_value.insert(c, true);
+            }
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
