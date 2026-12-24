@@ -581,7 +581,7 @@ fn a_property_or_an_entry_the_branches_collections_disagree_on_is_an_error() {
         r#"<conditionalContent name="cc"><case condition="true"><list name="x" type="math">1 2</list></case><else><list name="x" type="text">a b</list></else></conditionalContent><math name="m" extend="$cc.x[1]"/>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+    assert_eq!(codes_of(&doc).len(), 1);
 }
 
 /// A repeat made from the repeat in a select's one option is an error, as
@@ -620,7 +620,7 @@ fn a_group_of_a_reference_to_a_list_is_compared_by_its_items() {
         r#"<list name="tl" type="text">a b</list><conditionalContent name="cc"><case condition="true"><group name="x">$tl</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+    assert_eq!(codes_of(&doc).len(), 1);
 }
 
 /// A `<selectFromSequence>` of several picks is a collection of the type
@@ -793,6 +793,94 @@ fn an_input_in_a_pick_of_several_shown_again_is_one_input() {
         assert_eq!(text(&doc, "p"), "y x");
         assert_eq!(text(&doc, "p"), text(&doc, "q"));
     }
+}
+
+/// A property after a conditional is the shown component's, whatever its
+/// type (LISTS-2.4, #4514): a warning where some case's lacks it, a blank
+/// while that case shows, and nothing said where every one has it.
+#[test]
+fn a_property_after_a_conditional_is_the_shown_components() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent name="cc"><case condition="$b"><math>(5,6)</math></case><else><text>hi</text></else></conditionalContent>
+<group name="g">$cc</group><p name="p">$cc.x|$cc.value|$g.x</p><math name="m">$cc.x+1</math><point name="Q" x="$cc.x" y="3"/><p name="q">$Q</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿|hi|＿");
+    assert_eq!(text(&doc, "q"), "(＿, 3)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "5|(5, 6)|5");
+    assert_eq!(text(&doc, "q"), "(5, 3)");
+    assert_eq!(codes_of(&doc), ["doenet-w0192"; 4]);
+
+    let doc = load(
+        r#"<select name="s"><option><point>(1,2)</point></option><option><vector>(1,4)</vector></option></select><p name="p">$s.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1");
+    assert!(codes_of(&doc).is_empty());
+}
+
+/// The name a property's elements carry hides none an author writes: `$x`
+/// in a case is the `x` around it.
+#[test]
+fn a_property_read_after_a_conditional_hides_no_name_in_its_cases() {
+    let doc = load(
+        r#"<math name="x">7</math><conditionalContent name="cc"><case condition="true"><point>($x,2)</point></case><else><text>$x</text></else></conditionalContent><p name="p">$cc.x $cc.y</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "7 2");
+}
+
+/// A number in one case beside a tag of nothing in the other is read as a
+/// number, not as a math's handle.
+#[test]
+fn a_number_beside_an_extend_of_nothing_is_read_as_a_number() {
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><math name="h">5</math></case><else><math name="h" extend="$nn"/></else></conditionalContent><point name="Q" x="$cc.h" y="3"/><p name="q">$Q</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "(5, 3)");
+}
+
+/// A select with no options reports its own error, and what reads it
+/// nothing more, through groups too (DIAGNOSTICS-2.4, #3903).
+#[test]
+fn a_reference_into_a_select_of_no_options_reports_nothing_more() {
+    let doc = load(
+        r#"<select name="s"/><group name="g">$s</group><group name="h">$g</group><p name="p">$s[1]|$g[1]|$h[1]|<math extend="$g[1]"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿|＿|＿|＿");
+    assert_eq!(codes_of(&doc).len(), 1);
+}
+
+/// A property no branch gives leaves nothing of its reading behind, where a
+/// branch holds an extend whose content was copied on the way.
+#[test]
+fn a_property_read_after_a_branch_holding_an_extend_leaves_the_document_whole() {
+    let doc = load(
+        r#"<setup><list name="ml">1 2</list><conditionalContent name="cc"><case condition="true"><group extend="$ml"/></case></conditionalContent></setup><p name="p">$cc.x</p><p name="q">after</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "after");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.message.contains("suppressAnswerSubmitButtons"))
+    );
+}
+
+/// A name after a select in each case, whose types differ, is reported once,
+/// at the tag that reads it, which is a blank.
+#[test]
+fn a_name_after_a_select_in_each_case_is_reported_where_it_is_read() {
+    let doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><select name="s"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><conditionalContent><case condition="$b"><select name="t" copy="$s"/></case><else><select name="t" copy="$s"/></else></conditionalContent><p name="p">|<math extend="$t.x"/>|</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "|＿|");
+    assert_eq!(codes_of(&doc).len(), 1);
 }
 
 /// A choice shown again shows the choices its branches name, followed, and

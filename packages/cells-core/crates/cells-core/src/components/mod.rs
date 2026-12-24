@@ -2879,6 +2879,8 @@ mod tests {
         // input alone, marked at it (REFERENCES-1.11, #3075).
         // `follow_dims`: a point or a vector whose coordinates are one
         // reference to a point takes its dimension (#2989).
+        // `child_hides`: a choice's text leaves out a list's entries hidden
+        // by a hide of their own (#4278).
         // `point_math`: a list of points of any dimension reads the math a
         // point of it is, so a write reaches that math once (#2989).
         // `live_coords`: a point's or a vector's coordinates with a list among
@@ -2886,7 +2888,9 @@ mod tests {
         // such a tuple named by them (#4315).
         // `entry_written`: what the DoenetML writes for a list's entry, read to
         // warn of a search's items written out of order (#4352, #4179).
-        const PLAN_CTX_METHODS: usize = 199;
+        // `list_as_one_value`: a `<boolean>` of a list is false, with a
+        // warning (LISTS-2.8, #4458).
+        const PLAN_CTX_METHODS: usize = 201;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

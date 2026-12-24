@@ -37,7 +37,7 @@ impl<'c> Builder<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
-                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) => None,
+                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) | EntryOf::Piece(_) => None,
                 })
                 .collect();
             self.rows_of(comp, &rows);
@@ -55,10 +55,27 @@ impl<'c> Builder<'c> {
                         run = Some((p, k, j));
                         self.row_hidden_with(comp, k as usize, j, p, inst.scope);
                     }
+                    EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
                     EntryOf::Elem(_) => {}
                 }
             }
         }
+    }
+
+    /// Piece `k` (0-based) of capped list `comp` is what reference `p`
+    /// names (`EntryOf::Piece`).
+    fn list_piece(&mut self, comp: CompIdx, k: usize, p: RefId, scope: ScopeId) {
+        let Ok((named, None)) = self.resolve(p, scope) else {
+            return;
+        };
+        let Ok(of) = self.single_component(named, p) else {
+            return;
+        };
+        let pieces = self.components.pieces.entry(comp).or_default();
+        if pieces.len() <= k {
+            pieces.resize(k + 1, None);
+        }
+        pieces[k] = Some(of);
     }
 
     /// Row `k` (0-based) of list `comp`, made, is hidden while the
@@ -94,12 +111,26 @@ impl<'c> Builder<'c> {
         else {
             return;
         };
-        let Ok((Resolved::Comp(of), None)) = self.resolve(p, scope) else {
-            return;
+        let named = match self.resolve(p, scope) {
+            Ok((named, None)) => named,
+            // An entry of a list (`$l[2]`).
+            Ok((Resolved::Comp(list), Some(rp))) => {
+                if let Some(j) = self.entry_named(rp.sel, p) {
+                    self.components.row_of_entry.insert(row, (list, j));
+                }
+                return;
+            }
+            _ => return,
         };
         // Its value's source, whose display settings it shows by after
-        // its own and the list's (LISTS-1.5, #4658).
-        self.components.settings_from.entry(row).or_insert(of);
+        // its own and the list's (LISTS-1.5, #4658): of an iteration, the
+        // one component it holds.
+        if let Ok(of) = self.single_component(named.clone(), p) {
+            self.components.settings_from.entry(row).or_insert(of);
+        }
+        let Resolved::Comp(of) = named else {
+            return;
+        };
         let ty = self.components.component_type[row.index()];
         if self.components.component_type[of.index()] != ty {
             return;

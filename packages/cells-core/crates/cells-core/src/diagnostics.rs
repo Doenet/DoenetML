@@ -431,6 +431,7 @@ impl Error {
                 "doenet-e0063"
             }
             ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            ExtendsSeveral { .. } => "doenet-e0064",
             // The principles' code (`type-change-input-from-value`).
             InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",
@@ -473,7 +474,7 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) => "cells-list-of-lists",
+            ListOfLists | RepeatOfLists(_) | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
@@ -495,6 +496,7 @@ impl Error {
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             IndexIntoBranches { .. } => "doenet-e0095",
+            PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",
             OnlyFromItsTag { .. } => "doenet-e0071",
