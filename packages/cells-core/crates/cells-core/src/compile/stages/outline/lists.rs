@@ -124,7 +124,12 @@ impl Outlining<'_> {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
                     if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
-                        if self.holds_live_collection(t, e, &refs[k]) {
+                        // A module's attribute too (ADR 0117, amended): a
+                        // copy of the module may give it as many entries as
+                        // it writes, so what reads it reads its live ones.
+                        if self.holds_live_collection(t, e, &refs[k])
+                            || self.rd().declares_module_attr(&self.ar, t, e)
+                        {
                             let el = &mut self.outlined_mut(t).elems[e.index()];
                             el.component_type = capped;
                             el.planned_as = capped;

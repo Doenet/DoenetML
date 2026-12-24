@@ -492,6 +492,17 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// The text of the `n` texts after inputs 0 and 1 at the place input
+    /// 0 names, from 1, input 1 where it names none (the empty text, or
+    /// the missing value): a choice input's selected value, its choices'
+    /// texts by its selected index (#3695). The texts are string ids. The
+    /// inverse writes the place of the text asked, as
+    /// [`TextPlace`](Self::TextPlace) finds it, to input 0; a text naming
+    /// none is refused.
+    PlaceText {
+        /// How many texts follow input 0.
+        n: u8,
+    },
     /// Which of the `n` texts after input 0 an item of the text of input
     /// 0, split at its commas, names, letter case and the spaces around
     /// each ignored: bit `i` of the number is set when the text `i + 1`
@@ -557,6 +568,11 @@ pub enum SymKind {
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,
+    /// [`SymKind::TextAsMath`] of a text as one shows a math, its Unicode
+    /// subscripts and superscripts read back (`x²/2` is `x^2/2`): a
+    /// choice's text a choice input bound to a math compares, as the
+    /// current core's choice of a math reads as that math.
+    ShownTextAsMath,
     /// The expression the text of input 0 (a string id) is, read as LaTeX
     /// (a `<text isLatex>`'s `math`, #2988), as a handle; the blank
     /// expression for LaTeX that is no math, the missing value for a
@@ -699,7 +715,9 @@ pub enum SymKind {
     /// them, a list among them its items (ADR 0041 decision 5's
     /// `mergeMathLists`): a list target's new value of text and
     /// references, `$l 4`, as many entries as they hold (ACTIONS-1.4).
-    /// One-way.
+    /// Run backward, a value of as many entries as it holds writes each
+    /// entry, and each list the items where it stands; another count
+    /// writes nothing (#4106).
     ListJoin {
         /// How many inputs.
         n: u8,
@@ -709,6 +727,9 @@ pub enum SymKind {
         lists: u64,
         /// What each input holds, filled in when it is bound.
         kinds: u128,
+        /// Whether it runs backward: a list input's binding does; a list
+        /// target's new value and a sequence's join do not.
+        writes: bool,
     },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
@@ -730,6 +751,14 @@ pub enum SymKind {
     /// `piecewise((f1, c1), (f2, c2), ..)`, each condition inequalities in
     /// the variable, `true` for otherwise ([`crate::sym::piecewise`]).
     PiecewiseCases,
+    /// What a `<piecewiseFunction>` evaluates numerically (ADR 0104), from
+    /// the inputs [`SymKind::PiecewiseCases`] reads: a list of a tuple per
+    /// piece, its formula in the function's variable (an interpolated
+    /// piece's pieces, a list, too) and its domain's endpoints and
+    /// closedness, as [`SymKind::EvalFunction`] reads an interpolated
+    /// function's pieces as one piece: at `x`, the first piece whose
+    /// domain holds it.
+    PiecewisePieces,
     // What `<extractMath>` and `<extractMathOperator>` take out of a math
     // (ADR 0104, [`crate::sym::extract`]).
     /// Inputs (math, number): the part of the math `what` names, the
@@ -1478,10 +1507,15 @@ impl SymKind {
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
             }
+            // The place of the text asked, to the place it reads.
+            SymKind::PlaceText { .. } => 1,
             // The texts named, joined, to what it reads.
             SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
+            // A list joining lists writes each entry and each list its
+            // items, at the count it holds (#4106).
+            SymKind::ListJoin { writes: true, .. } => u64::MAX,
             // A capped list read whole writes its live entries, never its
             // live length (#3892).
             SymKind::LiveList { width: 1, .. } => !1,
@@ -1508,6 +1542,7 @@ impl SymKind {
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
+                | SymKind::PlaceText { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
@@ -1557,12 +1592,14 @@ impl SymKind {
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::TextPlace { .. }
+                | SymKind::PlaceText { .. }
                 | SymKind::TextItemsNamed { .. }
                 | SymKind::SheetEvaluated
                 | SymKind::TextOnBlank
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
+                | SymKind::ShownTextAsMath
                 | SymKind::LatexAsMath
                 | SymKind::TextLength
                 | SymKind::HasLatex
@@ -1648,8 +1685,10 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::ShownTextAsMath
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
+                | SymKind::PiecewisePieces
                 | SymKind::ExtractMath { .. }
                 | SymKind::SimplifyAssuming { .. }
                 | SymKind::Normalize { .. }
@@ -1841,7 +1880,7 @@ impl OpSpec {
                 | SymKind::ListItem,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
-            OpSpec::Sym(SymKind::PiecewiseCases) => usize::MAX,
+            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
             OpSpec::Sym(SymKind::MergeExtrema) => 2,
             OpSpec::Sym(SymKind::Interpolate { n }) => 3 + INTERPOLATE_POINT_CELLS * *n as usize,
             OpSpec::Sym(SymKind::Grid) => usize::MAX,
@@ -1854,6 +1893,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::PlaceText { n }) => 2 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
@@ -1863,6 +1903,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedLatex) => 1,
@@ -1965,7 +2006,9 @@ impl OpSpec {
             // Any number of entries, none included.
             OpSpec::Sym(SymKind::ListOfMath | SymKind::ListOfProducts { .. }) => true,
             // The variable and any number of pieces.
-            OpSpec::Sym(SymKind::PiecewiseCases) => n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS),
+            OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => {
+                n >= 1 && (n - 1).is_multiple_of(PIECE_CELLS)
+            }
             _ => self.arity() == n,
         }
     }
@@ -2078,6 +2121,7 @@ mod arity {
                 decreasing: true,
             }),
             OpSpec::Vec(VecOp::Shuffle { n: 3 }),
+            OpSpec::Vec(VecOp::ChosenPlaces { n: 3 }),
             OpSpec::Vec(VecOp::Draws {
                 dist: crate::program::Dist::Uniform,
                 n: 2,
@@ -2195,6 +2239,7 @@ mod arity {
                 n: 2,
                 lists: 0b01,
                 kinds: 0,
+                writes: false,
             }),
             OpSpec::Sym(SymKind::MatrixSize {
                 cols: true,
@@ -2217,6 +2262,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
+            OpSpec::Sym(SymKind::PlaceText { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
@@ -2225,6 +2271,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::DelimitedLatex),
@@ -2254,7 +2301,7 @@ mod arity {
                 n_exclude: 2,
                 count: false,
             }),
-            OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
+            OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
@@ -2263,6 +2310,7 @@ mod arity {
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
             OpSpec::Sym(SymKind::PiecewiseCases),
+            OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
             }),
@@ -2367,6 +2415,7 @@ mod arity {
                 VecOp::Scan { .. } => 21,
                 VecOp::Sort { .. } => 22,
                 VecOp::Shuffle { .. } => 23,
+                VecOp::ChosenPlaces { .. } => 163,
                 VecOp::Draws { .. } => 24,
                 VecOp::BestFitLine { .. } => 25,
                 VecOp::Intersect { .. } => 26,
@@ -2522,13 +2571,16 @@ mod arity {
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
                     SymKind::DelimitedLatex => 130,
+                    SymKind::ShownTextAsMath => 132,
+                    SymKind::PiecewisePieces => 133,
+                    SymKind::PlaceText { .. } => 134,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 160;
+    const N_TAGS: usize = 164;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2600,7 +2652,7 @@ mod arity {
                     7 + 2 * BEZIER_POINT_CELLS
                 }
                 OpSpec::Sym(SymKind::Extrema { .. }) => 1 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::PiecewiseCases) => 1 + PIECE_CELLS,
+                OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => 1 + PIECE_CELLS,
                 OpSpec::Sym(SymKind::MathText { .. }) => 9,
                 OpSpec::Sym(
                     SymKind::EntriesList

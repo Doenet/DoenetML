@@ -235,6 +235,7 @@ fn of_reference(
                 }
             }
         }
+        None if let Some(source) = capped_text(ctx, wiring, p) => source.into(),
         None if let Some(by) = ctx.ref_pieces(p) => pieces_joined(wiring, p, by).into(),
         None => match ctx.entry_kind(&one) {
             Some(kind) => shown(ctx, wiring, p, kind)
@@ -296,6 +297,9 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         let commas = !ctx.referent_without_commas(p);
         return super::joined_as(wiring, entries, kind == Some(ValueKind::Boolean), commas);
     }
+    if let Some(source) = capped_text(ctx, wiring, p) {
+        return source;
+    }
     // A point's coordinates read whole (`$v.xs`): each one's text,
     // joined with commas (#2989).
     if let Some(refs) = ctx.list_part_refs(p) {
@@ -315,6 +319,55 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         None => valueless(ctx, p),
     }
     .unwrap_or_else(|| Source::reference(p))
+}
+
+/// The text of reference `p` to a capped list whole (ADR 0129; a module's
+/// list attribute, ADR 0117 amended): its live entries joined, each past
+/// the live length hidden as its row is. None for anything else.
+fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
+    if ctx.ref_prop_name(p).is_some() {
+        return None;
+    }
+    ctx.reference_type(p).ok().flatten()?.live_len()?;
+    let (count, items) = ctx.capped_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    let kind = items
+        .first()
+        .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
+    if kind == Some(ValueKind::Point) {
+        return None;
+    }
+    let booleans = kind == Some(ValueKind::Boolean);
+    let empty = ctx.intern("");
+    let count = wiring.hidden(Source::reference(count));
+    let one = wiring.hidden(Source::constant(1.0));
+    let blank = wiring.hidden(Source::constant(empty.to_value()));
+    // Entry k shows while k is within the live length, the blank past it,
+    // which the join leaves out.
+    let parts: Vec<Port> = items
+        .into_iter()
+        .enumerate()
+        .map(|(i, q)| {
+            let value = wiring.hidden(Source::reference(q));
+            let text = wiring.hidden(super::join(vec![value], booleans));
+            let k = wiring.hidden(Source::constant((i + 1) as f64));
+            let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
+            let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+            wiring.hidden(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, text, blank],
+            ))
+        })
+        .collect();
+    let sep = match ctx.referent_without_commas(p) {
+        false => crate::program::texts::Sep::Commas,
+        true => crate::program::texts::Sep::Empty,
+    };
+    let join = SymKind::JoinWith {
+        n: crate::limits::byte(parts.len()),
+        kinds: 0,
+        sep,
+    };
+    Some(Source::computed(OpSpec::Sym(join), parts))
 }
 
 /// A reference to a list of several cells a text can't be formed from

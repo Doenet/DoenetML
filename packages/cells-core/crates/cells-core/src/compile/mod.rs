@@ -1007,6 +1007,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
+                // A center, as a point or by coordinate, is its `cx` and
+                // `cy` (a cobweb's, derived).
+                "center" | "centerX1" | "centerX2" => &["cx", "cy"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
                 // joined by row and by place (#2970).
                 p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[

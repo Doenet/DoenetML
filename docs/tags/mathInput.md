@@ -970,18 +970,14 @@ expectedFailures:
         ref: "#4329, #3627"
         reason: "the immediate value is a blank; the core API's edit of an input bound to a fixed math doesn't reach the core (the bridge's side: the core holds and draws an edit it is sent), so the box shows the value"
         fails:
-            - "after the load: p shows"
             - "after step 1 (editMath): mf shows"
             - "after step 1 (editMath): mx shows"
             - "after step 1 (editMath): p shows"
-            - "after step 2 (typeMath): p shows"
             - "after step 3 (editMath): mf shows"
             - "after step 3 (editMath): mx shows"
             - "after step 3 (editMath): p shows"
-            - "after step 4 (typeMath): p shows"
             - "after step 5 (editMath): mg shows"
             - "after step 5 (editMath): p shows"
-            - "after step 6 (typeMath): p shows"
 ```
 
 ```yaml case

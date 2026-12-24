@@ -29,9 +29,9 @@ a label is the answer's, shown on the input it makes: cells 74 · essential 24 �
 choices are an input the answer makes and credits: cells 54 · essential 11 · constant 26 · instrs 16 · components 7
 a choice named in the answer says whether it is chosen: cells 47 · essential 10 · constant 21 · instrs 15 · components 7
 a choice input answer earns the submitted choice's credit: cells 54 · essential 11 · constant 26 · instrs 16 · components 6
-a choice answer that selects several earns credit when all are right: cells 96 · essential 19 · constant 31 · instrs 43 · components 6
-a choice answer that selects several of many choices: cells 376 · essential 75 · constant 115 · instrs 169 · components 20
-a choice answer that selects several, matched in part: cells 96 · essential 19 · constant 31 · instrs 43 · components 6
+a choice answer that selects several earns credit when all are right: cells 81 · essential 19 · constant 28 · instrs 31 · components 6
+a choice answer that selects several of many choices: cells 291 · essential 75 · constant 98 · instrs 101 · components 20
+a choice answer that selects several, matched in part: cells 81 · essential 19 · constant 28 · instrs 31 · components 6
 a choice input that selects several, matched in part, in an answer: cells 133 · essential 23 · constant 42 · instrs 64 · components 7
 a math of a choice answer's submitted is a number: cells 49 · essential 10 · constant 22 · instrs 16 · components 6
 a bare text answer makes the text input it reads: cells 39 · essential 11 · constant 16 · instrs 11 · components 3
@@ -69,7 +69,7 @@ a when beside other content is content, compared with neither of two inputs: cel
 content beside considerAsResponses of a forAnswer input is compared with none: cells 41 · essential 13 · constant 15 · instrs 12 · components 5
 an indexed reference to a repeat of whens is a condition: cells 59 · essential 19 · constant 21 · instrs 18 · components 10
 content beside a forAnswer text input is compared with a text input the answer adds: cells 86 · essential 34 · constant 20 · instrs 30 · components 9
-refused: referencesAreResponses naming an index into a group: cells 27 · essential 9 · constant 14 · instrs 4 · components 5
+referencesAreResponses naming an index into a group of one: cells 44 · essential 14 · constant 18 · instrs 11 · components 7
 a hand-graded answer types into an input and earns nothing: cells 84 · essential 35 · constant 24 · instrs 23 · components 7
 refused: a text answer with nothing to check: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 refused: handGraded given by a reference: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
@@ -97,6 +97,7 @@ considerAsResponses naming a text records it (ANSWERS-2.1): cells 27 · essentia
 an award of credit 0 that holds is awarded: cells 48 · essential 12 · constant 19 · instrs 16 · components 5
 of two awards that hold, only the one used is awarded: cells 47 · essential 12 · constant 19 · instrs 15 · components 5
 simplifyOnCompare simplifies both sides of a content comparison: cells 122 · essential 48 · constant 24 · instrs 48 · components 10
+simplifyOnCompare with an allowed error folds pi into numbers: cells 94 · essential 36 · constant 20 · instrs 36 · components 7
 caseInsensitiveMatch on an answer holding a text input: cells 69 · essential 22 · constant 20 · instrs 25 · components 9
 caseInsensitiveMatch on an answer holding a text input: cells 69 · essential 22 · constant 20 · instrs 25 · components 9
 a unit in an answer's or an award's content: cells 97 · essential 36 · constant 22 · instrs 37 · components 8

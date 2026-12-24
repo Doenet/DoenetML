@@ -282,7 +282,23 @@ pub(crate) fn plan_list_as(
     } else {
         (entries, Vec::new())
     };
-    let n = entries.len();
+    // A capped list of no collection, a module's list attribute (ADR 0117,
+    // amended): its written entries, then the missing value up to the cap
+    // a collection's has, so every copy of the module holds as many cells
+    // whatever it writes; its live length counts the written ones.
+    let written = entries.len();
+    let padded = component_type.live_len().is_some() && counts.is_empty() && ctx.is_module_attr();
+    if padded && written > crate::components::operators::sort::MAX_LIVE_ITEMS {
+        return Err(crate::error::Error::Unsupported(format!(
+            "a module's list attribute of more than {} entries",
+            crate::components::operators::sort::MAX_LIVE_ITEMS
+        )));
+    }
+    let n = if padded {
+        crate::components::operators::sort::MAX_LIVE_ITEMS
+    } else {
+        written
+    };
     // Its rows count a capped list read whole as its cap only where it is
     // listed so.
     ctx.element_rows(&pieces, n, wide);
@@ -358,12 +374,18 @@ pub(crate) fn plan_list_as(
             },
             (entry, None) => entry_wire(ctx, &mut wiring, kind, intervals, entry),
         })
+        .chain(std::iter::repeat_with(Wire::missing))
+        .take(n)
         .collect();
     wiring.set_entries(entries);
     if component_type.live_len().is_some() {
         // Entries past each collection's count are the missing value; its
         // rows hide past the live length, which counts them all.
-        let others = n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS;
+        let others = if padded {
+            written
+        } else {
+            n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS
+        };
         let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
         wiring.set_live(live);
     }
@@ -879,6 +901,13 @@ pub(crate) mod evaluate {
             }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
+                // A piecewise function evaluates numerically its pieces
+                // (`evalExpr`), which its formula can't write when one is
+                // interpolated.
+                let eval_expr = match ty.filter(|&ty| has_prop(ty, "evalExpr")) {
+                    Some(_) => reference(ctx, &mut wiring, "evalExpr")?,
+                    None => expr_port,
+                };
                 // Its own variable and domain where it has them (a
                 // piecewise function's: its first piece's variable), else
                 // `x` on the whole line.
@@ -897,7 +926,7 @@ pub(crate) mod evaluate {
                     "expr",
                     Of {
                         expr: expr_port,
-                        eval_expr: expr_port,
+                        eval_expr,
                         variable: x,
                         variables: x,
                         domain,
