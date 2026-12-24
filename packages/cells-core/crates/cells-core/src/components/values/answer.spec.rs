@@ -951,10 +951,12 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
-    case "refused: referencesAreResponses naming an index into a group" {
+    // An index after a group of one reads into its component (LISTS-2.4,
+    // #4584): `$g[1]` is the point's first coordinate, a response.
+    case "referencesAreResponses naming an index into a group of one" {
         doenet r#"<group name="g"><point/></group><mathInput name="mi"/>
                   <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#;
-        diagnostics["cells-not-indexable", "cells-unsupported"]
+        diagnostics[]
     }
 
     // A hand-graded answer (ADR 0098) records what is submitted and earns

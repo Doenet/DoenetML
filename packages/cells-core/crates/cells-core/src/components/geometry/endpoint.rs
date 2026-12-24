@@ -35,6 +35,10 @@ component! {
         hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
         controlOrder: echo("0"),
+        // Its coordinates: two, as it has only `x` and `y`. Rendered: the
+        // view reads it for its coordinates' LaTeX, which blanks a point
+        // whose count is missing, and pruning keeps only what is read.
+        numDimensions: computed(OpSpec::Copy, [(2.0)]) { rendered },
         switchable: echo("false"),
     }
     combined_props {

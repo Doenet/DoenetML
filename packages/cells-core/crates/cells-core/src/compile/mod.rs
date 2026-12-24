@@ -970,6 +970,20 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
         read.push(name);
     }
+    // A label of one `<math>` is its math's LaTeX (#4375).
+    let label_of_math = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "label"
+                && dast
+                    .children(n)
+                    .iter()
+                    .any(|&c| element(c) && dast.str(c) == "math")
+        });
+    if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;

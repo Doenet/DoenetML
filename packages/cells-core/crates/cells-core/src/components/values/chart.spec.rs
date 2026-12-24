@@ -17,6 +17,19 @@ spec! {
         expect { "r.values" = [1, 7] }
     }
 
+    // A title, a description or a label is no value; `<series>` children
+    // are its series, its values theirs one after another, and values
+    // beside them are not drawn (CORE-REQUESTS row 199).
+    case "a title is no value, and series are series" {
+        doenet r#"<chart name="c" type="bar" categories="a b c" decorative><title>x</title><label>l</label>3 5 2</chart>
+                  <chart name="s" type="bar" decorative><series>3 5 2</series><series>1 2 3</series></chart>
+                  <chart name="w" type="bar" decorative><series>3 5</series>7</chart>"#;
+        diagnostics ["doenet-w0147"]
+        expect { "c.values" = [3, 5, 2], "c.numValues" = 3, "c.value1" = 3, "c.numSeries" = 1,
+                 "s.values" = [3, 5, 2, 1, 2, 3], "s.numValues" = 6, "s.numSeries" = 2,
+                 "w.values" = [3, 5], "w.numSeries" = 1 }
+    }
+
     case "no type, or one it does not know, is none" {
         doenet r#"<chart name="c" categories="A B C"><number>4</number><number>9</number><number>2</number></chart>
                   <chart name="d" type="donut"><number>4</number></chart>"#;

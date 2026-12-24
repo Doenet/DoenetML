@@ -1859,6 +1859,19 @@ impl<'c> Builder<'c> {
                     }
                     _ => false,
                 };
+                // A label's value, shown, is drawn as the label is: its math
+                // typeset (#4375), as the current core makes a label of it.
+                let label_value = match &target {
+                    Resolved::Comp(c)
+                        if crate::components::containers::label::value_drawn_as_label(
+                            self.components.component_type[c.index()],
+                            &prop.name(),
+                        ) =>
+                    {
+                        Some(*c)
+                    }
+                    _ => None,
+                };
                 let mut targets = self.port_targets(target, Some(prop), plan, Some(1), scope)?;
                 // A list prop of no entries (a multivariate sample's
                 // `means` with no categories) names no cell (#3913).
@@ -1919,6 +1932,11 @@ impl<'c> Builder<'c> {
                     BuiltSource::Alias(targets[0])
                 };
                 self.set_source(s, source);
+                if let Some(label) = label_value
+                    && then.is_none()
+                {
+                    self.components.referent[idx.index()] = label;
+                }
                 // An answer's credit shows the digits the answer asks
                 // (`displayDigitsForCreditAchieved`, #3760).
                 if let Some((answer, digits)) = credit_digits
