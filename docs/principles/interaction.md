@@ -1869,11 +1869,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4531"
-        reason: "a list holding a select is refused, with w0213 at the select"
+        reason: "a list holding a select that shows a list is refused (cells-unsupported), so a name in it names nothing"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"so\">'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"so\">'
             - 'after the load: unexpected error doenet-w0104 at "$e"'
 ```
 

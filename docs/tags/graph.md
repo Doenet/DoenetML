@@ -195,12 +195,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
             - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
-    cells:
-        ref: "#4079"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<graph name=\"g1\" xMin=\"5\" xMax=\"-5\"/>"'
-            - 'after the load: no warning at "<graph name=\"g2\" yMin=\"3\" yMax=\"3\"/>"'
 ```
 
 ```yaml case
@@ -218,11 +212,6 @@ expect:
         - { level: warning, marks: '<graph name="g" xMin="20"/>' }
 expectedFailures:
     js:
-        ref: "#4079"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<graph name=\"g\" xMin=\"20\"/>"'
-    cells:
         ref: "#4079"
         reason: "no warning"
         fails:
@@ -631,10 +620,11 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "fixAxes=\"false\""'
     cells:
-        ref: "#4080, #3320"
-        reason: "no warning, and $g.fixAxes is 1"
+        ref: "#4080"
+        reason: "the steps leave out the warning, which is there from the load on"
         fails:
-            - 'after the load: no warning at "fixAxes=\"false\""'
+            - 'after step 1 (navigate): unexpected warning cells-attribute-ignored at "fixAxes=\"false\""'
+            - 'after step 2 (navigate): unexpected warning cells-attribute-ignored at "fixAxes=\"false\""'
 ```
 
 ```yaml case
@@ -1757,11 +1747,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "width=\"500px\""'
-    cells:
-        ref: "#4080"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "width=\"500px\""'
 ```
 
 ```yaml case
@@ -1906,12 +1891,6 @@ expect:
         - { level: warning, marks: 'yMax="8"' }
 expectedFailures:
     js:
-        ref: "#4080"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "xMax=\"10\""'
-            - 'after the load: no warning at "yMax=\"8\""'
-    cells:
         ref: "#4080"
         reason: "no warning"
         fails:
@@ -4472,11 +4451,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "positionFromAnchor=\"bogus\""'
             - 'after the load: unexpected info doenet-i0048 at "<text name=\"t\"'
-    cells:
-        ref: "#4238"
-        reason: "no diagnostic at a positionFromAnchor that isn't a position"
-        fails:
-            - 'after the load: no error at "positionFromAnchor=\"bogus\""'
 ```
 
 ```yaml case
