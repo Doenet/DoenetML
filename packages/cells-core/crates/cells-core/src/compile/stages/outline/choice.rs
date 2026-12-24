@@ -238,8 +238,31 @@ impl Outlining<'_> {
             // each piece of its bare text in, one option a piece
             // (`<select type="number">1 5 7</select>`, `selectSugar`): its
             // options say it, so the select itself reads nothing more of
-            // it (ADR 0074).
-            d.attr(el, "type");
+            // it (ADR 0074). One that names no type is an error at it
+            // (DIAGNOSTICS-2.8, #3072): the parser reports it where it
+            // read text as options; here, where the options are written.
+            if let Some(a) = d.attr(el, "type")
+                && let Some(text) = self.rd().attr_text(a)
+            {
+                let text = text.trim().to_string();
+                let known = ["math", "text", "number", "boolean"]
+                    .iter()
+                    .any(|k| k.eq_ignore_ascii_case(&text));
+                let reported = d.parse_errors().iter().any(|e| {
+                    e.code.as_deref() == Some("doenet-e0099")
+                        && e.args.iter().any(|(k, v)| k == "type" && *v == text)
+                });
+                if !known && !reported {
+                    self.ar.error_at(
+                        el,
+                        &Error::BadKeyword {
+                            attr: "type".into(),
+                            text,
+                            allowed: "math, text, number, boolean".into(),
+                        },
+                    );
+                }
+            }
             let num = match d.attr(el, "numToSelect") {
                 Some(a) if self.rd().attr_text(a).is_some() => {
                     Some(self.rd().literal_attr(a, "numToSelect")?)

@@ -3181,6 +3181,41 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
     assert_eq!(p["blank"], false);
 }
 
+/// A bare `$a` of an answer not yet submitted is sent as the blank,
+/// flagged as one, and once submitted the flag is sent false; a `$t` of
+/// an empty text input stays empty, with no flag (CORE-REQUESTS row 201).
+#[test]
+fn a_bare_reference_to_an_unsubmitted_answer_is_the_blank() {
+    let mut doc = load(
+        r#"<p><answer name="a" type="text"><award>x</award></answer></p><p name="p">$a</p><textInput name="t"/><p name="q">$t</p>"#,
+    )
+    .unwrap();
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id]).clone()
+    };
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["blank"], false);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -5240,16 +5275,6 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert_eq!(p["layout"], Value::from("stacked"));
     assert!(!p.contains_key("displayValues"));
     assert!(!p.contains_key("closed"));
-    let types = |name: &str| {
-        props(element(&root, &view, &doc, name))["fDefinitions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|d| d["functionType"].as_str().unwrap().to_string())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(types("r"), ["interpolated", "formula"]);
-    assert_eq!(types("q"), ["piecewise", "formula"]);
     let d = props(element(&root, &view, &doc, "d"));
     assert_eq!(d["values"], serde_json::json!([1.0]));
     assert!(!d.contains_key("legend"));
@@ -5383,22 +5408,44 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     );
 }
 
-/// A typed list holding a repeat whose iterations are each a bare
-/// reference is refused, not one entry of the whole repeat (a NaN in a
-/// number list); with each written in a tag it is the iterations' values
+/// A repeat written in a typed list whose iterations are each a bare
+/// reference: each iteration is an entry of the list's type, as
+/// `<number extend="$ns[$j]"/>` would be; a repeat named by a reference
+/// with such iterations is refused, not one wrong entry (a NaN); and an
+/// `<indexOf>` reads a capped list's live entries as its operands, so
+/// row 175's repro (without its constraint) draws its points
 /// (CORE-REQUESTS row 175).
 #[test]
-fn a_typed_list_of_a_repeat_of_bare_references_is_refused() {
+fn a_typed_list_reads_a_repeat_of_bare_references_by_iteration() {
     let doc = load(
-        r#"<numberList name="ns">3 1 2</numberList><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><numberList name="ok"><repeatForSequence from="1" to="3" valueName="j"><number>$ns[$j]</number></repeatForSequence></numberList></setup><p name="p">$vals[2]|$ok[2]</p>"#,
+        r#"<numberList name="ns">3 1 2</numberList><mathInput name="k" prefill="2"/><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><list type="math" name="cap"><repeatForSequence from="1" to="$k" valueName="j">$ns[$j]</repeatForSequence></list><repeatForSequence name="r" from="1" to="3" valueName="j">$ns[$j]</repeatForSequence><sequence name="idx" from="1" to="3"/><sortIndices name="perm">$vals</sortIndices><indexOf name="pos" target="$idx">$perm</indexOf></setup><p name="p">$vals|$vals[2]|$cap|$cap[3]|$perm|$pos</p><p><numberList name="nl">$r</numberList></p>"#,
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
-    assert_eq!(doc.rendered_text(p), "\u{ff3f}|1");
+    assert_eq!(
+        doc.rendered_text(p),
+        "3, 1, 2|1|3, 1|\u{ff3f}|2, 3, 1|3, 1, 2"
+    );
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-unsupported")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("bare reference"));
+    let doc = load(
+        r#"<numberList name="ns">1 2 3</numberList><graph><shortDescription>g</shortDescription><repeatForSequence from="1" to="3" indexName="i" name="Ps"><point name="P">($ns[$i], <number fixed>$pos[$i]</number>)</point></repeatForSequence></graph><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$Ps[$j].P.x</repeatForSequence></numberList><sequence name="idx" from="1" to="3"/><sortIndices name="perm">$vals</sortIndices><indexOf name="pos" target="$idx">$perm</indexOf></setup><p name="p">$vals|$pos|$Ps[3].P</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2, 3|1, 2, 3|(3, 3)");
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("bare reference"))
+            .all(|d| d.code != "doenet-e0005" && !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
     );
 }
 
@@ -5520,6 +5567,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
            <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
            <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
            <slopeField name="f">y - x</slopeField>
+           <slopeField name="i"><piecewiseFunction><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction></slopeField>
            <regionBetweenCurves name="r" boundaryValues="0 2">$g<function>x</function></regionBetweenCurves>
            <regionBetweenCurves name="q" boundaryValues="0 2">$h<function>x</function></regionBetweenCurves></graph>"#,
     )
@@ -5542,6 +5590,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     assert_eq!(kind("d"), one("formula"));
     assert_eq!(kind("e"), (false, vec![]));
     assert_eq!(kind("f"), one("formula"));
+    assert_eq!(kind("i"), one("piecewise"));
     let types = |name: &str| {
         props(element(&root, &view, &doc, name))["fDefinitions"]
             .as_array()
@@ -5585,4 +5634,74 @@ fn a_region_with_fewer_than_two_functions_has_none() {
         assert_eq!(p["haveFunctions"], have, "{name}");
         assert_eq!(p["fDefinitions"].as_array().unwrap().len(), defs, "{name}");
     }
+}
+
+/// An endpoint's and an equilibrium point's coordinates shown in text are
+/// their LaTeX: their count of coordinates, read by the view, is kept
+/// through pruning (PreTeXt reference/endpoint.mdx).
+#[test]
+fn an_endpoints_coordinates_in_text_show_as_latex() {
+    let doc = load(
+        r#"<graph><endpoint name="ep" x="-2" y="4"/><equilibriumPoint name="eq" x="1" y="3"/></graph>
+           <p name="a">$ep.coords</p><p name="b">$eq.coords</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for (p, want) in [
+        ("a", "\\left( -2, 4 \\right)"),
+        ("b", "\\left( 1, 3 \\right)"),
+    ] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, p) else {
+            panic!("{p} is an element");
+        };
+        let Some(FlatDastContent::Element(copy)) = children.first() else {
+            panic!("{p} shows its copy");
+        };
+        let FlatDastElement::Element { data, .. } = &root.elements[&copy.id] else {
+            panic!("{p}'s copy is an element");
+        };
+        assert_eq!(data.props["coordsLatex"], Value::from(want), "{p}");
+    }
+}
+
+/// A chart's `<title>` is no value, and its `<series>` are sent as series,
+/// each its values, its label and its style: its own number, else the
+/// chart's and one more for each series before it (CORE-REQUESTS row 199).
+#[test]
+fn a_chart_sends_its_series_and_no_title_as_a_value() {
+    let doc = load(
+        r#"<chart name="c" type="bar" categories="a b c" decorative><title>x</title>3 5 2</chart>
+           <chart name="s" type="bar" decorative><series styleNumber="3">3 5 2</series><series><label>B</label>1 2 3</series><series>4</series></chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let props = |name: &str| match element(&root, &view, &doc, name) {
+        FlatDastElement::Element { data, .. } => data.props.clone(),
+        FlatDastElement::Error { .. } => panic!("{name} is an error"),
+    };
+    let c = props("c");
+    assert_eq!(c["values"], serde_json::json!([3.0, 5.0, 2.0]));
+    assert!(!c.contains_key("series"));
+    let s = props("s");
+    let series = s["series"].as_array().unwrap();
+    let summary: Vec<_> = series
+        .iter()
+        .map(|x| {
+            (
+                x["label"].clone(),
+                x["values"].clone(),
+                x["styleNumber"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("".into(), serde_json::json!([3.0, 5.0, 2.0]), 3.0.into()),
+            ("B".into(), serde_json::json!([1.0, 2.0, 3.0]), 2.0.into()),
+            ("".into(), serde_json::json!([4.0]), 3.0.into()),
+        ]
+    );
+    assert_ne!(series[0]["selectedStyle"], series[1]["selectedStyle"]);
+    assert_eq!(series[0]["selectedStyle"], series[2]["selectedStyle"]);
 }
