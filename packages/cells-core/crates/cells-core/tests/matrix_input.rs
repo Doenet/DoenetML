@@ -3,6 +3,8 @@
 //! resizing, and the matrix they make are in its spec
 //! (`src/components/inputs/matrix_input.spec.rs`).
 
+mod common;
+
 use cells_core::components::ComponentType;
 use cells_core::testing::test_utils::load_unpruned;
 use cells_core::{Child, CompIdx, Document};
@@ -55,4 +57,17 @@ fn a_matrix_has_rows_and_columns() {
     assert_eq!(text("r21"), "3");
     assert_eq!(text("cn"), "[[2], [4]]");
     assert_eq!(text("c3"), "＿");
+}
+
+/// A label's notation is no box: an `<m>`, whose default prop is its math
+/// (#4267), in a matrix input's label leaves its grid as its boxes make it
+/// (a build once took the `<m>` for a box of a row and found no cell).
+#[test]
+fn a_label_holding_notation_is_no_box() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<matrixInput name="A" prefill="(a,b)^T" numColumns="2" defaultEntry="0"><label>Matrix <m>A</m></label></matrixInput>
+        <p name="p"><m>A = $A</m> $A.numRows</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "A = [[a, b]] 1");
 }
