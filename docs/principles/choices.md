@@ -5413,13 +5413,6 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$cc.x[1]"'
             - "after step 2 (load): unexpected error doenet-e0094 at \"<text name=\\\"t\\\" extend=\\\"$cc.x[1]\\\"/>\": `$cc.x[1]` can't be used: `x` holds `<math>` items in one case of `cc` and `<text>` items in another, so the type of its items would change with what is shown. Use the same type, or different names."
-    cells:
-        ref: "#3894, #4594"
-        reason: "an index after the name on a tag is refused (cells-banned at the tag), and a tag made from a reference in error is the box alone"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x[1]"'
-            - 'after the load: unexpected error cells-banned at "<math name=\"m\" extend=\"$cc.x[1]\"/>"'
 ```
 
 ```yaml case
