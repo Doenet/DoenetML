@@ -1903,3 +1903,65 @@ fn a_copy_of_a_math_in_an_award_is_its_content() {
         }
     }
 }
+
+/// A collection of texts or booleans in an award of a math answer can
+/// never earn credit, and as a collection is no warning: compared with
+/// nothing (#3668). A `<list>` of texts written in a group or a select
+/// there is the warning a list of texts written alone is, at the list. A
+/// `<collect>` with no `componentType` is its own error, nothing more.
+#[test]
+fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
+    let setup = r#"<setup>
+        <group name="g"><text>a</text><text>b</text></group>
+        <group name="gm"><math>1</math><math>2</math></group>
+        <collect name="c" from="$g" componentType="text"/>
+        <group name="gr">$c</group>
+        <repeat name="r" for="a b" valueName="v"><text>$v</text></repeat>
+        <select name="s1"><option><list type="text">a b</list></option></select>
+    </setup>"#;
+    for (award, codes) in [
+        (r#"<collect from="$g" componentType="text"/>"#, &[][..]),
+        ("$c", &[]),
+        ("$r", &[]),
+        ("$gr", &[]),
+        ("$s1", &[]),
+        (r#"<sequence type="letters" length="2"/>"#, &[]),
+        (
+            r#"<group><group><collect from="$g" componentType="text"/></group></group>"#,
+            &[],
+        ),
+        (
+            r#"<group><list type="text">a b</list></group>"#,
+            &["doenet-w0205"],
+        ),
+        (
+            r#"<select><option><list type="text">c d</list></option></select>"#,
+            &["doenet-w0205"],
+        ),
+        (r#"<collect from="$gm"/>"#, &["cells-bad-collect"]),
+        (
+            r#"<group><collect from="$gm"/></group>"#,
+            &["cells-bad-collect"],
+        ),
+    ] {
+        let src = format!(
+            r#"{setup}<answer name="b"><mathInput><label>x</label></mathInput><award>{award}</award></answer>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let got: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(got, codes, "{award}");
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for typed in ["a", "b"] {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(0.0),
+                "{award} {typed}"
+            );
+        }
+    }
+}

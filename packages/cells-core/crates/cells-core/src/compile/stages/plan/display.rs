@@ -544,12 +544,7 @@ impl Planning<'_> {
         // its own default, as the current core's sole child passes on no
         // default (#3630). An extend may write its settings elsewhere.
         if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
-            && matches!(
-                ty,
-                ComponentType::MathInput
-                    | ComponentType::MatrixInput
-                    | ComponentType::FractionInput
-            )
+            && crate::components::has_own_display_defaults(ty)
         {
             let node = self.rd.outlined_elem(rt, re)?.node;
             let written = |n: &str| d.attr(node, n).is_some();
