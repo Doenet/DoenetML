@@ -1811,6 +1811,24 @@ impl<'a> Planning<'a> {
         Ok(id)
     }
 
+    /// How element `e`, a list, reads the text of its items: as its own
+    /// attributes say, and a matrix's row or column as its matrix's do.
+    pub(super) fn read_opts_of(&self, t: TemplateId, e: ElemId) -> Option<crate::sym::ParseOpts> {
+        let row = self.rd.own_row(t, e);
+        let around = if matches!(
+            row.component_type,
+            ComponentType::MatrixRow | ComponentType::MatrixColumn
+        ) {
+            self.rd
+                .enclosing_row(t, e)
+                .filter(|(_, _, m)| m.component_type == ComponentType::Matrix)
+                .map_or(NodeId::NONE, |(_, _, m)| m.node)
+        } else {
+            NodeId::NONE
+        };
+        self.rd.list_read_opts(row.node, around)
+    }
+
     /// How a math list's entry mixing text and references, `frags`, is
     /// read (#2986): as its list's `splitSymbols` and `functionSymbols`
     /// say, as its text entries are, with the references its
@@ -1828,7 +1846,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let d = self.rd.dast;
-        let mut opts = self.rd.list_read_opts(row.node).unwrap_or_default();
+        let mut opts = self.read_opts_of(t, e).unwrap_or_default();
         if row.node != NodeId::NONE
             && let Some(a) = d.attr(row.node, "referencesAreFunctionSymbols")
         {

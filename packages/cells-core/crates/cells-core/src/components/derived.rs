@@ -1460,6 +1460,14 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),
     echo(FORMULA_FUNCTIONS, "expand", "false"),
     echo_choice(FUNCTION_OPERATORS, "simplify", FUNCTION_SIMPLIFY),
+    echo(FUNCTION_OPERATORS, "expand", "false"),
+    // The variable it solves for, as a list, as the current core's.
+    shape_row(
+        &[ComponentType::SolveEquations],
+        "variables",
+        SymKind::EntriesList,
+        &["variable"],
+    ),
     // Whether a function writes `expand`, as the current core's; never
     // a derivative's, which reads its function's.
     echo_specified(

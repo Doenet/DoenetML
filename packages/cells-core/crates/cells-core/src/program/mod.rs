@@ -1535,7 +1535,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
-        | SymKind::ListJoin { kinds, .. } => {
+        | SymKind::ListJoin { kinds, .. }
+        | SymKind::Bracketed { kinds, .. } => {
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
@@ -1571,6 +1572,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     engine.joined_list(&hs, lists & !blanks)
                 }
                 SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
+                SymKind::Bracketed {
+                    lists, brackets, ..
+                } => engine.bracketed(&hs, lists, brackets.shape()),
                 // A point that is one math, no point, is that math (#4070).
                 _ if inputs.len() > 1 && is_whole(v(0), v(1)) => hs[0],
                 _ => engine.tuple(&hs),

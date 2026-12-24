@@ -1011,7 +1011,7 @@ steps:
           shows: "y 5 kiwi false z y, z [y] [z] [5] [kiwi] [false]"
 expectedFailures:
     cells:
-        ref: "#3178"
+        ref: "#4794"
         reason: "a warning at load at the input bound to the fixed entry"
         fails:
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
