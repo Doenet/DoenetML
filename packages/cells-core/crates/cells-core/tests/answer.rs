@@ -467,6 +467,41 @@ fn a_choice_input_for_an_answer_takes_its_awards_credit() {
     assert_eq!(credit(&doc, mi), 0.0);
 }
 
+/// An answer holding a choice input whose awards each decide by a
+/// `<when>` credits as the whens say (#3754), and nothing chosen earns
+/// nothing, though `!=` holds of it (ANSWERS-1.9).
+#[test]
+fn a_choice_input_with_awards_decided_by_whens() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="ci"><choice>a</choice><choice>b</choice></choiceInput>
+        <award><when>$ci.selectedIndex != 1</when></award></answer>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.code.starts_with("cells")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (a, ci) = (
+        doc.resolve_path("a").unwrap(),
+        doc.resolve_path("ci").unwrap(),
+    );
+    doc.submit(a);
+    assert_eq!(
+        doc.value("a", "creditAchieved"),
+        Some(0.0),
+        "nothing chosen"
+    );
+    doc.act(ci, "updateSelectedIndices", &[2.0]);
+    doc.submit(a);
+    assert_eq!(doc.value("a", "creditAchieved"), Some(1.0));
+    doc.act(ci, "updateSelectedIndices", &[1.0]);
+    doc.submit(a);
+    assert_eq!(doc.value("a", "creditAchieved"), Some(0.0));
+}
+
 /// A copied award's `<when>` reads its references under the copy (ADR
 /// 0130): each answer holding the when, written or copied, credits from
 /// its own submission, and an award in a `<setup>` copied into several

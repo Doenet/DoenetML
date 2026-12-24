@@ -7,6 +7,16 @@ use crate::compile::read::Rebaser;
 use crate::compile::*;
 use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
+/// The attributes that say how a math or an entry is read (TYPES-2.5): a
+/// reference in one is an error at it, and the element is made without it.
+const READING_SETTINGS: &[&str] = &[
+    "format",
+    "splitSymbols",
+    "functionSymbols",
+    "parseScientificNotation",
+    "unionFromU",
+];
+
 /// What sort of literal an attribute's value failed to be.
 #[derive(Clone, Copy)]
 enum InvalidKind {
@@ -1708,7 +1718,10 @@ impl Reader<'_> {
         };
         // A kind read as written takes no reference: reading one as absent
         // or as its text gave the default, or a wrong value, with no
-        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5).
+        // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry
+        // is read (TYPES-2.5's reading settings) is an error at the
+        // attribute, and the element is made as if it were not written
+        // (DIAGNOSTICS-2.8), as a literal that is no number is.
         let literal_only = matches!(
             decl.kind,
             AttrKind::Bool { .. }
@@ -1719,9 +1732,16 @@ impl Reader<'_> {
                 | AttrKind::Length
         );
         if literal_only && self.attr_text(a).is_none() {
-            return Err(Error::AttributeWrittenAsReference {
-                attr: d.attr_name(a).to_string(),
-            });
+            let attr = d.attr_name(a).to_string();
+            let error = Error::AttributeWrittenAsReference { attr };
+            if READING_SETTINGS
+                .iter()
+                .any(|r| crate::dast::same_attr(r, decl.name))
+            {
+                ar.error_at(node, &error);
+                return Ok(AttrValue::Absent);
+            }
+            return Err(error);
         }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
@@ -1906,7 +1926,7 @@ impl Reader<'_> {
             // through (INTERACTION-1.3, CORE-REQUESTS row 168).
             AttrKind::Ref
                 if decl.name == "bindValueTo"
-                    && d.str(node) == "mathInput"
+                    && matches!(d.str(node), "mathInput" | "slider")
                     && self.attr_text(a).is_none()
                     && self.single_macro(a).is_none() =>
             {

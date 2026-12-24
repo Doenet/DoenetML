@@ -936,3 +936,66 @@ fn an_error_is_one_box_where_it_is_shown() {
     let doc = load(r#"<repeatForSequence length="2"><p>$nothing</p></repeatForSequence>"#).unwrap();
     assert_eq!(drawn_boxes(&doc), 2);
 }
+
+/// An error at a reference names the reference as written, so an author
+/// finds it (#3045): an index after a conditional, which names only the
+/// conditional in its own words.
+#[test]
+fn an_error_at_a_reference_quotes_it_as_written() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean>
+<conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><text>a</text></else></conditionalContent>
+<p>$cc.nope $cc.x.y[2]</p>"#,
+    )
+    .unwrap();
+    let errors = errors(doc.diagnostics());
+    assert!(!errors.is_empty(), "{:?}", doc.diagnostics());
+    for e in errors {
+        assert!(
+            e.message.contains("$cc.nope") || e.message.contains("$cc.x.y[2]"),
+            "{}",
+            e.message
+        );
+    }
+}
+
+/// A style's contrast diagnostic marks the attribute that sets the color
+/// judged: of a text color and a background color, the one written later,
+/// in one element as across elements (#4611).
+#[test]
+fn a_contrast_diagnostic_marks_the_attribute_that_sets_the_color() {
+    let marked = |src: &str| -> Vec<String> {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("doenet-a000"))
+            .map(|d| d.attribute.clone().unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(
+        marked(r##"<styleDefinition styleNumber="1" textColor="#ff9900"/>"##),
+        ["textColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="15" textColor="#777777" backgroundColor="#c8c8c8"/>"##
+        ),
+        ["backgroundColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="15" backgroundColor="#c8c8c8" textColor="#777777"/>"##
+        ),
+        ["textColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="21" textColor="#777777"/><styleDefinition styleNumber="21" backgroundColor="#c8c8c8"/>"##
+        ),
+        ["backgroundColor"]
+    );
+    assert_eq!(
+        marked(r##"<styleDefinition styleNumber="13" lineOpacity="0.1"/>"##),
+        ["lineOpacity", "lineOpacity"]
+    );
+}

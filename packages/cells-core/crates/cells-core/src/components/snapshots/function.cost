@@ -23,6 +23,9 @@ an interpolated function evaluates numerically, through its pieces: cells 59 · 
 a function of two variables: inputs a list, a vector or one by one (ADR 0081): cells 31 · essential 0 · constant 31 · instrs 0 · components 10
 a function returning a tuple returns a vector: cells 17 · essential 0 · constant 17 · instrs 0 · components 4
 a function of two variables on a domain in each: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
+its text, latex, simplify and expand: cells 21 · essential 0 · constant 21 · instrs 0 · components 5
+its extrema's locations and values: cells 41 · essential 0 · constant 41 · instrs 0 · components 7
+its variables separated by commas: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
 its variables and its domain read as lists: cells 33 · essential 0 · constant 33 · instrs 0 · components 8
 a function of four variables: x_1 to x_4 by default: cells 19 · essential 0 · constant 19 · instrs 0 · components 4
 a point constrained to an interpolated function rides it: cells 95 · essential 5 · constant 88 · instrs 2 · components 5

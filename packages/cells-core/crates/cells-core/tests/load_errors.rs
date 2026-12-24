@@ -664,3 +664,15 @@ fn a_reference_with_an_empty_path_is_refused() {
     let bytes = dast.to_binary();
     assert!(cells_core::Document::from_bytes(&bytes).is_err());
 }
+
+/// A group made from a select of one component per option loads: each
+/// option's component stands in it as a copy (#3893), not an element
+/// planned with no text of its own (an internal error).
+#[test]
+fn a_group_made_from_a_select_loads() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<select name="s"><option><math>2</math></option><option><math>2</math></option></select><group name="m" extend="$s"/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2");
+}

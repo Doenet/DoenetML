@@ -7,6 +7,18 @@ use crate::spec;
 spec! {
     evaluate;
 
+    // Its formula: the function's at its inputs, evaluated symbolically;
+    // a piecewise function's, and with no function, the blank, as the
+    // current core's.
+    case "its formula" {
+        doenet r#"<function name="f">x^2+a</function><function name="g" variables="s t">s t</function>
+                  <piecewiseFunction name="p"><function>x^2</function></piecewiseFunction>
+                  <evaluate name="e1" function="$f" input="3"/><evaluate name="e2" function="$g" input="2 z"/>
+                  <evaluate name="e3" function="$p" input="-2"/><evaluate name="e4" input="3"/>
+                  <text name="o">$e1.formula | $e2.formula | $e3.formula | $e4.formula</text>"#;
+        expect { "o.value" = "a + 9 | 2 z | ＿ | ＿" }
+    }
+
     case "a symbolic math at a number follows both" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <numberInput name="t" value="3"><label>t</label></numberInput>
@@ -139,5 +151,18 @@ spec! {
             "et.value" = "4", "vt.value" = "(2, 4)", "vl.value" = "\\left( 2, 4 \\right)",
             "r.value" = 2, "c.value" = 1, "d.value" = 2, "er.value" = 1,
         }
+    }
+
+    // Its `formula`: its function at its inputs as an expression,
+    // symbolic whatever `forceNumeric` or the function's `symbolic` say;
+    // the blank with no function (the current core's).
+    case "formula is the function at the inputs, symbolic" {
+        doenet r#"<function name="f">x^2+a</function><function name="h" symbolic="false">x^2</function>
+                  <evaluate name="e" function="$f" input="3"/>
+                  <evaluate name="n" forceNumeric function="$f" input="y"/>
+                  <evaluate name="m" function="$h" input="t"/>
+                  <evaluate name="g"/>
+                  <text name="t">$e.formula|$n.formula|$m.formula|$g.formula</text>"#;
+        expect { "t.value" = "a + 9|y^2 + a|t^2|＿" }
     }
 }

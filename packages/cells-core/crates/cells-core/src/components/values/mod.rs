@@ -658,6 +658,10 @@ pub(crate) mod evaluate {
             input: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // Its function at its inputs as an expression, symbolic
+            // whatever `forceNumeric` says, as the current core's
+            // `formula`. Made only where read (ADR 0127).
+            formula: by_planner { derived, expr_of: formula },
             // How its value shows (ADR 0058): its own, else its
             // function's (ADR 0095).
             displayDigits: display,
@@ -747,6 +751,8 @@ pub(crate) mod evaluate {
                 input,
                 expr: Wire::absent(),
                 value: Wire::absent(),
+                // The blank, as the current core's.
+                formula: Wire::missing(),
             });
             return Ok(wiring);
         };
@@ -839,7 +845,20 @@ pub(crate) mod evaluate {
             }
             _ => {
                 let expr_port = reference(ctx, &mut wiring, "expr")?;
-                let x = wiring.hidden(ctx.symbol("x"));
+                // Its own variable and domain where it has them (a
+                // piecewise function's: its first piece's variable), else
+                // `x` on the whole line.
+                let own = ty.filter(|&ty| has_prop(ty, "variable") && has_prop(ty, "domainMin"));
+                let (x, domain) = match own {
+                    Some(_) => {
+                        let mut fp = Vec::new();
+                        for name in FUNCTION_PROPS {
+                            fp.push(reference(ctx, &mut wiring, name)?);
+                        }
+                        (fp[0], Some([fp[1], fp[2], fp[3], fp[4]]))
+                    }
+                    None => (wiring.hidden(ctx.symbol("x")), None),
+                };
                 (
                     "expr",
                     Of {
@@ -847,7 +866,7 @@ pub(crate) mod evaluate {
                         eval_expr: expr_port,
                         variable: x,
                         variables: x,
-                        domain: None,
+                        domain,
                         domains: None,
                         symbolic: None,
                         post: None,
@@ -920,11 +939,21 @@ pub(crate) mod evaluate {
             }
             None => Wire::absent(),
         };
+        // A type evaluated numerically (a piecewise function) has no
+        // formula: the blank, as the current core's.
+        let formula = if !ctx.reads_prop("formula") {
+            Wire::absent()
+        } else if ty.is_some_and(|ty| ty.def().flags.evaluated_numerically) {
+            Wire::missing()
+        } else {
+            Wire::own(at_inputs(&mut wiring, Some(1.0)))
+        };
         let numeric = numeric(&mut wiring);
         wiring.set_planned(Planned {
             function,
             input,
             expr,
+            formula,
             value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)

@@ -1,6 +1,10 @@
 /**
  * A `<graph>` of the cells core's view converted to PreFigure (#2925): the
  * same XML, and the same warnings, as the JS core's `prefigureXML`.
+ *
+ * `cellsGraphToPrefigureInput` reads the view into the core-independent
+ * input the converters take (what the JS core's `stateVariable.ts` gathers
+ * from its dependencies), and `prefigureFromInput` runs them.
  */
 import { createPrefigureXML } from "../graph";
 import type {
@@ -12,7 +16,13 @@ import type { DiagnosticRecord } from "../../diagnostics/types";
 import type { CellsAdapterTable } from "./adapters";
 import { GEOMETRY_ADAPTERS } from "./geometry";
 import { FIELD_ADAPTERS } from "./fields";
-import type { CellsGraphView } from "./view";
+import { GRAPHICAL_TYPES } from "./jsTypes";
+import {
+    viewChildIds,
+    viewElement,
+    type CellsFlatDastElement,
+    type CellsGraphView,
+} from "./view";
 
 export * from "./view";
 export * from "./adapters";
@@ -22,6 +32,20 @@ export const CELLS_ADAPTERS: CellsAdapterTable = {
     ...GEOMETRY_ADAPTERS,
     ...FIELD_ADAPTERS,
 };
+
+/**
+ * Elements drawn in a graph that are not graphical in the JS core's sense
+ * and so are neither drawn nor reported unsupported there: the graph's
+ * controls and its descriptions.
+ */
+const NOT_GRAPHICAL = new Set([
+    "description",
+    "shortDescription",
+    "annotations",
+    "annotation",
+    "xLabel",
+    "yLabel",
+]);
 
 /** The core-independent input `createPrefigureXML` takes. */
 export interface PrefigureGraphInput {
@@ -36,19 +60,122 @@ export interface PrefigureGraphInput {
 
 /** The output of a conversion. */
 export interface PrefigureResult {
-    /** The `<diagram>`, or `null` for a graph that draws none (one inside a graph). */
+    /**
+     * The `<diagram>`, or `null` for a graph that draws none: one inside a
+     * graph, which draws into the graph it is in.
+     */
     xml: string | null;
     /** Its diagnostics, as the JS core's `prefigureXML` raises them. */
     warnings: DiagnosticRecord[];
 }
 
+/** Whether `id` is inside a graph other than itself. */
+function insideGraph(view: CellsGraphView, id: number): boolean {
+    // The flat DAST names children, not parents: search from each graph.
+    for (const el of Object.values(view.elements)) {
+        if (el.type !== "element" || el.name !== "graph" || el.data.id === id) {
+            continue;
+        }
+        const stack = viewChildIds(el);
+        while (stack.length > 0) {
+            const next = stack.pop()!;
+            if (next === id) return true;
+            const child = viewElement(view, next);
+            if (child) stack.push(...viewChildIds(child));
+        }
+    }
+    return false;
+}
+
+/** The graph's own props as the JS core's graph dependencies name them. */
+function graphDependencyValues(
+    graph: CellsFlatDastElement,
+): GraphDependencyValues {
+    const p = graph.data.props;
+    return {
+        xMin: p.xMin,
+        xMax: p.xMax,
+        yMin: p.yMin,
+        yMax: p.yMax,
+        width: (p.width as { size?: unknown } | undefined) ?? null,
+        aspectRatio: p.aspectRatio,
+        grid: p.grid,
+        displayXAxis: p.displayXAxis,
+        displayYAxis: p.displayYAxis,
+        xLabel: p.xLabel ?? "",
+        xLabelHasLatex: p.xLabelHasLatex ?? false,
+        xLabelPosition: p.xLabelPosition ?? "right",
+        yLabel: p.yLabel ?? "",
+        yLabelHasLatex: p.yLabelHasLatex ?? false,
+        yLabelPosition: p.yLabelPosition ?? "top",
+    };
+}
+
 /** Adapts the cells view of a graph to the converter input. */
 export function cellsGraphToPrefigureInput(
     view: CellsGraphView,
+    adapters: CellsAdapterTable = CELLS_ADAPTERS,
 ): PrefigureGraphInput | null {
-    // Skeleton (PF1): filled in by the graph-assembly port.
-    void view;
-    return null;
+    const graph = viewElement(view, view.graphId);
+    if (!graph || graph.name !== "graph" || insideGraph(view, graph.data.id)) {
+        return null;
+    }
+
+    const descendants: Descendant[] = [];
+    const unsupported: Descendant[] = [];
+    const allDescendants: Descendant[] = [];
+
+    // What is drawn, in document order: a graph inside the graph draws
+    // into it, so its children are walked as the graph's own.
+    let order = 0;
+    const walk = (el: CellsFlatDastElement) => {
+        for (const id of viewChildIds(el)) {
+            const child = viewElement(view, id);
+            if (!child) continue;
+            allDescendants.push({
+                componentType: child.name,
+                componentIdx: id,
+            });
+            if (child.name === "graph") {
+                walk(child);
+                continue;
+            }
+            if (NOT_GRAPHICAL.has(child.name)) continue;
+            const adapter = adapters[child.name];
+            const adapted = adapter
+                ? adapter(child, { view, graph, order: order++ })
+                : undefined;
+            // Its own type, where the view names it otherwise (a function
+            // is named `polyline` in a graph).
+            const componentType =
+                typeof child.data.props.componentType === "string"
+                    ? child.data.props.componentType
+                    : child.name;
+            if (adapted === undefined) {
+                // Reported as the JS core reports it: a graphical type it
+                // does not convert. Anything else (an input, an image) is
+                // left out silently.
+                if (GRAPHICAL_TYPES.has(componentType)) {
+                    unsupported.push({ componentType, componentIdx: id });
+                }
+            } else if (adapted !== null) {
+                descendants.push(
+                    ...(Array.isArray(adapted) ? adapted : [adapted]),
+                );
+            }
+        }
+    };
+    walk(graph);
+
+    return {
+        dependencyValues: { ...graphDependencyValues(graph), allDescendants },
+        descendants,
+        unsupported,
+        annotations: null,
+        graphComponentIdx: graph.data.id,
+        functionToCurveComponentIdx: {},
+        darkMode: view.darkMode ?? false,
+    };
 }
 
 /** Converts a core-independent input to PreFigure. */

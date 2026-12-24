@@ -63,14 +63,19 @@ every document.
    program does too, in a cold path beside the numbers: a pair's ends
    (`VecOp::Pair`: a vector's head, its tail plus its displacement), and
    a difference of coordinates (`Op::SubCoord`: a vector's or a ray's
-   displacement from its two ends), where an input is a symbolic number are made by the engine,
+   displacement from its two ends), a mean of points (`VecOp::Centroid`:
+   a segment's midpoint, a polygon's center), and a segment's length
+   (`VecOp::SegmentMeasures`, `sqrt((x2 - x1)^2 + (y2 - y1)^2)`), where an
+   input is a symbolic number are made by the engine,
    `math_expressions::simplify`d as the current core's `.simplify()`,
    and stored, a new symbolic number of a new expression, never an
    input's bits. The engine keeps one handle per distinct expression,
    so repeated values reuse theirs: a long run of changes over the same
-   values doesn't grow it, and each new value is one expression, never
-   reclaimed (`tests/symbolic_growth.rs`). Arithmetic a `<number>` computes
-   stays NaN, as the current core's `<number>` of a math is.
+   values doesn't grow it, and each new value is one expression, reclaimed
+   once nothing holds it (ADR 0142, `tests/symbolic_growth.rs`). Arithmetic a `<number>` computes
+   stays NaN, as the current core's `<number>` of a math is. A
+   reference to a number prop shown as math (`$s.length`) shows its math
+   (`NumberAsMath { symbolic: true }`).
    A pair run backward (a drag of a vector) leaves a symbolic coordinate
    as it is: a symbolic number asked for counts as not asked, and an
    input left as it is doesn't block the others' writes, so a vector

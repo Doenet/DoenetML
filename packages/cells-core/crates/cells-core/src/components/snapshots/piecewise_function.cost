@@ -1,3 +1,4 @@
+an evaluate of one whose pieces are in t, and outside its domain: cells 44 · essential 0 · constant 44 · instrs 0 · components 11
 a step: each piece on its domain, the last everywhere else: cells 232 · essential 4 · constant 26 · instrs 2 · components 5
 its domain is its pieces' hull, closed where one closes it: cells 233 · essential 4 · constant 27 · instrs 2 · components 6
 a piece whose domain is no number is left out: cells 236 · essential 4 · constant 30 · instrs 2 · components 5
@@ -7,5 +8,5 @@ its formula is its pieces as cases, in its variable (ADR 0104): cells 233 · ess
 a math reads its formula: cells 233 · essential 4 · constant 27 · instrs 2 · components 5
 its extrema: its pieces' and its corners' (ADR 0061): cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 math reads its formula, and a copy is one: cells 12 · essential 0 · constant 12 · instrs 0 · components 6
-an evaluation is the number of the piece at the input: cells 30 · essential 0 · constant 30 · instrs 0 · components 12
+an evaluation is the number of the piece at the input: cells 34 · essential 0 · constant 34 · instrs 0 · components 12
 it says how it evaluates, its variables and its label: cells 30 · essential 0 · constant 30 · instrs 0 · components 9
