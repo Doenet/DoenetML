@@ -2733,12 +2733,6 @@ expectedFailures:
         fails:
             - "after step 12 (submit): shows"
             - "after step 16 (submit): shows"
-    cells:
-        ref: "#3744"
-        reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
-        fails:
-            - "after step 12 (submit): shows"
-            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -3095,13 +3089,6 @@ steps:
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3710"
-        reason: "unorderedCompare isn't read on a <when>, so the comparison stays as the math says"
-        fails:
-            - "after step 16 (submit): cr shows"
-            - "after step 20 (submit): cr shows"
 ```
 
 ```yaml case
