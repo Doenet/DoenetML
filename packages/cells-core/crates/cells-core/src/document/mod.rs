@@ -503,7 +503,9 @@ impl Document {
             };
             return Ok(self.math.engine.parse_as(text, Some(&opts))?.to_value());
         }
-        if list {
+        if list && text.trim().is_empty() {
+            Ok(self.math.engine.empty_list().to_value())
+        } else if list {
             self.parse_saved_math(text)
         } else {
             self.parse_math(text)
@@ -524,6 +526,11 @@ impl Document {
         latex: &str,
     ) -> std::result::Result<f64, String> {
         let (wrapped, opts, list) = self.math_latex_reading(input, latex);
+        // Nothing entered in a list input: the empty list, no entry
+        // (ACTIONS-1.4), where a blank math would be one blank entry.
+        if list && latex.trim().is_empty() {
+            return Ok(self.math.engine.empty_list().to_value());
+        }
         let h = self.math.engine.parse_as(&wrapped, Some(&opts))?;
         if !list && crate::sym::extract::operator(self.math.engine.expr(h)) == "list" {
             return Err(several_values(latex));

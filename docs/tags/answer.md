@@ -1210,8 +1210,8 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#3780"
-        reason: "the comma entry is a blank, as on the JavaScript core, but with no info"
+        ref: "#3780 (decided 2026-12-21; ADR 0013)"
+        reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
         fails:
             - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
             - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
