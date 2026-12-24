@@ -405,13 +405,23 @@ pub enum TextFind {
     },
 }
 
+/// What a [`TextFind`] compares an input by, as a sort orders them
+/// (LISTS-2.5): a numerical value, before every text; else a text.
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
+pub(crate) enum FindKey {
+    /// A number, or a math that evaluates to one.
+    Value(f64),
+    /// A string, or a math with no numerical value as the engine prints it.
+    Word(String),
+}
+
 impl TextFind {
-    /// The 1-based position among `words` (no word: no value, passed
+    /// The 1-based position among `words` (no key: no value, passed
     /// over) it finds, input 0 the target when it takes one; 0 for none.
-    pub(crate) fn position(self, words: &[Option<String>]) -> f64 {
+    pub(crate) fn position(self, words: &[Option<FindKey>]) -> f64 {
         match self {
             TextFind::Least | TextFind::Greatest => {
-                let mut best: Option<(usize, &String)> = None;
+                let mut best: Option<(usize, &FindKey)> = None;
                 for (k, w) in words.iter().enumerate() {
                     let Some(w) = w else { continue };
                     let better = match best {
@@ -439,7 +449,7 @@ impl TextFind {
                 if xs.is_empty() {
                     return 0.0;
                 }
-                let before = |x: &String| x < target || (right && x == target);
+                let before = |x: &FindKey| x < target || (right && x == target);
                 if unsorted {
                     return (xs.iter().flatten().filter(|x| before(x)).count() + 1) as f64;
                 }
