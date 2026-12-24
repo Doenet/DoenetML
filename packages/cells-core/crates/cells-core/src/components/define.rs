@@ -540,6 +540,7 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             takes_no_whole_write: false,
+            value_is_list: false,
             drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
@@ -922,6 +923,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// Its value is a list of its own ([`super::Flags::value_is_list`]).
+    pub(super) const fn value_is_list(mut self) -> Self {
+        self.flags.value_is_list = true;
         self
     }
     /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
