@@ -288,12 +288,6 @@ impl Lower<'_> {
                 {
                     self.written(e)
                 }
-                // A `mod` of other than two arguments (a group given as its
-                // items, whose items multiply, LISTS) is the engine's, as
-                // written.
-                E::Sym(f) if Func::named(&f.name()) == Some(Func::Mod) && args.len() != 2 => {
-                    self.written(e)
-                }
                 E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
                     self.call(func, &f.name(), args)
                 }
