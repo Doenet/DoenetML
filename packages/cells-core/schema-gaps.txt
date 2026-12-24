@@ -62,7 +62,6 @@
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
 *.currentResponse                  #2866
-*.data                             #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
@@ -79,7 +78,6 @@
 *.numValues                        #2866
 *.numVectors                       #2866
 *.outliers                         #2866
-*.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
@@ -161,11 +159,9 @@ controlVectors@asList              #2866
 controlVectors@maxNumber           #2866
 controlVectors@unordered           #2866
 controlVectors.avoidScientificNotation #2866
-controlVectors.direction           #2866
 controlVectors.displayDecimals     #2866
 controlVectors.displayDigits       #2866
 controlVectors.displaySmallAsZero  #2866
-controlVectors.numDimensions       #2866
 controlVectors.numItems            #2866
 controlVectors.padZeros            #2866
 controlVectors.unordered           #2866
