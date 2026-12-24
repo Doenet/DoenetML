@@ -128,3 +128,16 @@ fn a_curve_is_not_extrapolated_and_hides_no_controls() {
     assert_eq!(common::text(&d, "h"), "false, false, false");
     assert_eq!(common::text(&d, "h2"), "false");
 }
+
+#[test]
+fn a_curves_kind_is_the_current_cores_word() {
+    let d = load(
+        r#"<graph><curve name="c" through="(1,2) (3,4) (5,1)"/>
+           <curve name="f"><function>x^2</function></curve><curve name="g">(t, t^2)</curve></graph>
+           <p name="p">$c.curveType $f.curveType $g.curveType</p>
+           <text name="t">$c.curveType</text>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&d, "p"), "bezier function parameterization");
+    assert_eq!(common::text(&d, "t"), "bezier");
+}

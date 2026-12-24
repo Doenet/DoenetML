@@ -45,6 +45,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(parsed);
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));
+    list.extend(stray_labels_and_descriptions(dast, &shown));
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
@@ -274,6 +275,72 @@ fn parents(d: &Dast) -> Vec<NodeId> {
         }
     }
     parent
+}
+
+/// A `<label>` or a `<description>` written where it does nothing, a
+/// warning (#4128): a `<description>` in a `<p>`, a `<div>` or directly
+/// in the `<document>`, which take none, at that parent (`doenet-w0107`,
+/// DIAGNOSTICS-2.1); a `<label>` in a graph with `for`, which a graph's
+/// label ignores, at the label (`doenet-w0021`). A group, a repeat or a
+/// case is looked through; one in a `<setup>` is referenced, not drawn.
+fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| t == "label" || t == "description")) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let within = |n: NodeId, tag: &str| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if el(at) == Some(tag) {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while el(p).is_some_and(|t| LOOKED_THROUGH.contains(&t)) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let mut found: Vec<Diagnostic> = Vec::new();
+    for n in NodeId::below(d.len()) {
+        let Some(t) = el(n) else { continue };
+        if within(n, "setup") {
+            continue;
+        }
+        match t {
+            "description" => {
+                let Some(o) = owner(n) else { continue };
+                let Some(parent_tag) = el(o).filter(|p| matches!(*p, "p" | "div" | "document"))
+                else {
+                    continue;
+                };
+                if !found.iter().any(|f| f.node == Some(o)) {
+                    found.push(Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(o),
+                        format!(
+                            "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                        ),
+                    ));
+                }
+            }
+            "label" if d.attr(n, "for").is_some() && within(n, "graph") => {
+                found.push(Diagnostic::warning(
+                    "doenet-w0021",
+                    Some(n),
+                    "The `for` attribute on graphical `<label>` is ignored.".to_string(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    found
 }
 
 /// What is drawn only in a graph, written where it does nothing, a

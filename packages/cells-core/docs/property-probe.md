@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   199 | 6164 |    3% |
+| properties missing                                  |   183 | 6164 |    3% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   169 |      |       |
+| … computed                                          |   153 |      |       |
 | … meta                                              |     5 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   466 | 4863 |   10% |
+| attributes refused                                  |   463 | 4863 |   10% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -35,7 +35,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `animateFromSequence`            |          0/14 |    0 |     0 |    0 |        0 |          0/17 |
 | `annotation`                     |          0/11 |    0 |     0 |    0 |        0 |          0/11 |
 | `annotations`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
-| `answer`                         |          1/59 |    0 |     0 |    1 |        0 |          7/46 |
+| `answer`                         |          1/59 |    0 |     0 |    1 |        0 |          6/46 |
 | `anyOrder`                       |           0/3 |    0 |     0 |    0 |        0 |           2/8 |
 | `argMax`                         |          4/49 |    0 |     0 |    1 |        3 |         11/29 |
 | `argMin`                         |          4/49 |    0 |     0 |    1 |        3 |         11/29 |
@@ -45,7 +45,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           1/8 |
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
-| `award`                          |          3/33 |    0 |     0 |    1 |        2 |          5/25 |
+| `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
 | `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
@@ -85,7 +85,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           1/6 |
 | `controlVectors`                 |       unnamed |    0 |     0 |    0 |        0 |          5/16 |
 | `convertSetToList`               |          1/49 |    0 |     0 |    1 |        0 |         10/27 |
-| `coords`                         |          8/50 |    0 |     0 |    0 |        8 |          1/27 |
+| `coords`                         |          0/50 |    0 |     0 |    0 |        0 |          1/27 |
 | `count`                          |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `cumulativeMax`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
@@ -223,7 +223,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `regularPolygon`                 |          0/45 |    0 |     0 |    0 |        0 |          3/47 |
 | `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           0/9 |
 | `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          0/15 |
-| `rightHandSide`                  |          8/50 |    0 |     0 |    0 |        8 |          1/28 |
+| `rightHandSide`                  |          0/50 |    0 |     0 |    0 |        0 |          1/28 |
 | `round`                          |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `row`                            |          0/13 |    0 |     0 |    0 |        0 |          0/12 |
 | `rq`                             |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
@@ -290,7 +290,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          3/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
-| `when`                           |          1/24 |    0 |     0 |    0 |        1 |          3/19 |
+| `when`                           |          1/24 |    0 |     0 |    0 |        1 |          2/19 |
 | `wrapFunctionPeriodic`           |         15/54 |    0 |     2 |    0 |       13 |         16/35 |
 | `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
