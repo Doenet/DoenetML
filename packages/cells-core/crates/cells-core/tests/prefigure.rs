@@ -316,4 +316,17 @@ fn a_chart_value_prefigure_cannot_draw_is_a_warning_at_it() {
         codes(r#"<number name="n">-1</number><chart type="pie" decorative>1 $n</chart>"#)
             .is_empty()
     );
+    // A pie and a histogram draw one series.
+    let series = |t: &str| {
+        coded(&format!(
+            r#"<chart type="{t}" decorative><series>1 2</series><series>3 4</series></chart>"#
+        ))
+        .into_iter()
+        .map(|(c, ..)| c)
+        .filter(|c| c == "doenet-w0152" || c == "doenet-w0157")
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(series("pie"), ["doenet-w0152"]);
+    assert_eq!(series("histogram"), ["doenet-w0157"]);
+    assert!(series("bar").is_empty());
 }

@@ -1,5 +1,5 @@
-//! `<chart>`: the data of a chart of one series of values, as the current
-//! core's `Chart.js` reads it. The current core draws a chart with
+//! `<chart>`: the data of a chart, its values or its `<series>`, as the
+//! current core's `Chart.js` reads it. The current core draws a chart with
 //! PreFigure (`prefigureXML`), which the cells core has no renderer for,
 //! so only what a chart *says* is kept: its `type`, its values and how
 //! many there are. Its values are its children, as a `<numberList>`'s
@@ -20,7 +20,8 @@ component! {
     /// `box` and `histogram`; without one, or with any other, it has none
     /// and says so (`cells-chart-no-type`), as the current core draws
     /// nothing. Its values are `values` (`value1`, ...), `numValues` how
-    /// many, and `numSeries` the one series they make.
+    /// many, and `numSeries` the one series they make, or how many
+    /// `<series>` children it has, each a series of its own.
     tags: ["chart"],
     flags: [copyable],
     // A chart says something only a short description tells a reader
@@ -126,6 +127,9 @@ fn checked(
     ))
 }
 
+/// The current core's warning for values written beside `<series>`.
+const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
+
 /// The warning for a chart with no type it knows.
 const NO_TYPE: &str = "cells-chart-no-type";
 
@@ -133,9 +137,66 @@ const NO_TYPE: &str = "cells-chart-no-type";
 /// and trimmed, when it is one of [`TYPES`], else none with a warning.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
+    // Its values are its pieces of text and its value children; a
+    // `<title>`, a description or a label says what it is, and is left out
+    // (CORE-REQUESTS row 199). With `<series>` children, its values are
+    // theirs, series by series, each series its own (`numSeries`), and
+    // values written beside them are not drawn, with a warning, as the
+    // current core's `seriesData`.
+    let mut values = Vec::with_capacity(attrs.children.len());
+    let mut series = Vec::new();
+    for piece in attrs.children {
+        if let ListPiece::Element(p) = piece {
+            match ctx.reference_type(p)? {
+                Some(ComponentType::Series) => {
+                    series.push(piece);
+                    continue;
+                }
+                Some(
+                    ComponentType::Title
+                    | ComponentType::ShortDescription
+                    | ComponentType::Description
+                    | ComponentType::Label,
+                ) => continue,
+                _ => {}
+            }
+        }
+        values.push(piece);
+    }
+    let n_series = series.len().max(1);
+    let pieces = if series.is_empty() {
+        values
+    } else {
+        if !values.is_empty() {
+            ctx.warn(
+                VALUES_OUTSIDE_SERIES,
+                "A chart with `<series>` children draws only the values inside them, so values written beside a series were not drawn. Move them into a series of their own.",
+            );
+        }
+        series
+    };
     let written = attrs.r#type.as_deref().map(|t| t.trim().to_lowercase());
-    prefigure_value_warnings(ctx, written.as_deref(), &attrs.children);
-    let (mut wiring, n) = plan_list(ctx, attrs.children, f64::INFINITY)?;
+    prefigure_value_warnings(ctx, written.as_deref(), &pieces);
+    // A pie and a histogram draw their first series alone (CORE-REQUESTS
+    // row 187).
+    if n_series > 1 {
+        match written.as_deref() {
+            Some("pie") => {
+                ctx.warn(
+                    "doenet-w0152",
+                    "A pie chart draws one series, so only the first was drawn. Chart the others separately, or use a type that draws several series at once.",
+                );
+            }
+            Some("histogram") => {
+                ctx.warn(
+                    "doenet-w0157",
+                    "A histogram draws one series, so only the first was drawn. Chart the others separately, or compare them with `type=\"box\"`.",
+                );
+            }
+            _ => {}
+        }
+    }
+    let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
     let r#type = match written.as_deref() {
         Some(t) if TYPES.contains(&t) => {
             let t = ctx.intern(t);
@@ -265,7 +326,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         size,
         width,
         r#type,
-        numSeries: Wire::constant(1.0),
+        numSeries: Wire::constant(n_series as f64),
         aspectRatio: aspect_ratio,
         barWidth: bar_width,
         title,

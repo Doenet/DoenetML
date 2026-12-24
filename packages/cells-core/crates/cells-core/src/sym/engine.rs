@@ -2194,6 +2194,16 @@ impl Engine {
             }
             return;
         }
+        // A piecewise function's cases (ADR 0104): each value as
+        // [`Self::evaluate`] gives it, the formula of the row whose
+        // condition holds (a curve given a `<piecewiseFunction>` samples
+        // it, CORE-REQUESTS row 197).
+        if super::piecewise::rows(&self.exprs[h.index()]).is_some() {
+            for (o, &x) in out.iter_mut().zip(xs) {
+                *o = self.evaluate(h, Some((var, x)));
+            }
+            return;
+        }
         let ys = me::evaluate_many(&self.exprs[h.index()], var, xs);
         out.copy_from_slice(&ys[..out.len()]);
         self.real_where_nan(h, var, xs, out);

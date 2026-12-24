@@ -5373,22 +5373,44 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     );
 }
 
-/// A typed list holding a repeat whose iterations are each a bare
-/// reference is refused, not one entry of the whole repeat (a NaN in a
-/// number list); with each written in a tag it is the iterations' values
+/// A repeat written in a typed list whose iterations are each a bare
+/// reference: each iteration is an entry of the list's type, as
+/// `<number extend="$ns[$j]"/>` would be; a repeat named by a reference
+/// with such iterations is refused, not one wrong entry (a NaN); and an
+/// `<indexOf>` reads a capped list's live entries as its operands, so
+/// row 175's repro (without its constraint) draws its points
 /// (CORE-REQUESTS row 175).
 #[test]
-fn a_typed_list_of_a_repeat_of_bare_references_is_refused() {
+fn a_typed_list_reads_a_repeat_of_bare_references_by_iteration() {
     let doc = load(
-        r#"<numberList name="ns">3 1 2</numberList><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><numberList name="ok"><repeatForSequence from="1" to="3" valueName="j"><number>$ns[$j]</number></repeatForSequence></numberList></setup><p name="p">$vals[2]|$ok[2]</p>"#,
+        r#"<numberList name="ns">3 1 2</numberList><mathInput name="k" prefill="2"/><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><list type="math" name="cap"><repeatForSequence from="1" to="$k" valueName="j">$ns[$j]</repeatForSequence></list><repeatForSequence name="r" from="1" to="3" valueName="j">$ns[$j]</repeatForSequence><sequence name="idx" from="1" to="3"/><sortIndices name="perm">$vals</sortIndices><indexOf name="pos" target="$idx">$perm</indexOf></setup><p name="p">$vals|$vals[2]|$cap|$cap[3]|$perm|$pos</p><p><numberList name="nl">$r</numberList></p>"#,
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
-    assert_eq!(doc.rendered_text(p), "\u{ff3f}|1");
+    assert_eq!(
+        doc.rendered_text(p),
+        "3, 1, 2|1|3, 1|\u{ff3f}|2, 3, 1|3, 1, 2"
+    );
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-unsupported")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("bare reference"));
+    let doc = load(
+        r#"<numberList name="ns">1 2 3</numberList><graph><shortDescription>g</shortDescription><repeatForSequence from="1" to="3" indexName="i" name="Ps"><point name="P">($ns[$i], <number fixed>$pos[$i]</number>)</point></repeatForSequence></graph><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$Ps[$j].P.x</repeatForSequence></numberList><sequence name="idx" from="1" to="3"/><sortIndices name="perm">$vals</sortIndices><indexOf name="pos" target="$idx">$perm</indexOf></setup><p name="p">$vals|$pos|$Ps[3].P</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2, 3|1, 2, 3|(3, 3)");
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-unsupported" && d.message.contains("bare reference"))
+            .all(|d| d.code != "doenet-e0005" && !d.code.starts_with("cells-")),
+        "{:?}",
+        doc.diagnostics()
     );
 }
 
@@ -5577,4 +5599,74 @@ fn a_region_with_fewer_than_two_functions_has_none() {
         assert_eq!(p["haveFunctions"], have, "{name}");
         assert_eq!(p["fDefinitions"].as_array().unwrap().len(), defs, "{name}");
     }
+}
+
+/// An endpoint's and an equilibrium point's coordinates shown in text are
+/// their LaTeX: their count of coordinates, read by the view, is kept
+/// through pruning (PreTeXt reference/endpoint.mdx).
+#[test]
+fn an_endpoints_coordinates_in_text_show_as_latex() {
+    let doc = load(
+        r#"<graph><endpoint name="ep" x="-2" y="4"/><equilibriumPoint name="eq" x="1" y="3"/></graph>
+           <p name="a">$ep.coords</p><p name="b">$eq.coords</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for (p, want) in [
+        ("a", "\\left( -2, 4 \\right)"),
+        ("b", "\\left( 1, 3 \\right)"),
+    ] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, p) else {
+            panic!("{p} is an element");
+        };
+        let Some(FlatDastContent::Element(copy)) = children.first() else {
+            panic!("{p} shows its copy");
+        };
+        let FlatDastElement::Element { data, .. } = &root.elements[&copy.id] else {
+            panic!("{p}'s copy is an element");
+        };
+        assert_eq!(data.props["coordsLatex"], Value::from(want), "{p}");
+    }
+}
+
+/// A chart's `<title>` is no value, and its `<series>` are sent as series,
+/// each its values, its label and its style: its own number, else the
+/// chart's and one more for each series before it (CORE-REQUESTS row 199).
+#[test]
+fn a_chart_sends_its_series_and_no_title_as_a_value() {
+    let doc = load(
+        r#"<chart name="c" type="bar" categories="a b c" decorative><title>x</title>3 5 2</chart>
+           <chart name="s" type="bar" decorative><series styleNumber="3">3 5 2</series><series><label>B</label>1 2 3</series><series>4</series></chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let props = |name: &str| match element(&root, &view, &doc, name) {
+        FlatDastElement::Element { data, .. } => data.props.clone(),
+        FlatDastElement::Error { .. } => panic!("{name} is an error"),
+    };
+    let c = props("c");
+    assert_eq!(c["values"], serde_json::json!([3.0, 5.0, 2.0]));
+    assert!(!c.contains_key("series"));
+    let s = props("s");
+    let series = s["series"].as_array().unwrap();
+    let summary: Vec<_> = series
+        .iter()
+        .map(|x| {
+            (
+                x["label"].clone(),
+                x["values"].clone(),
+                x["styleNumber"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("".into(), serde_json::json!([3.0, 5.0, 2.0]), 3.0.into()),
+            ("B".into(), serde_json::json!([1.0, 2.0, 3.0]), 2.0.into()),
+            ("".into(), serde_json::json!([4.0]), 3.0.into()),
+        ]
+    );
+    assert_ne!(series[0]["selectedStyle"], series[1]["selectedStyle"]);
+    assert_eq!(series[0]["selectedStyle"], series[2]["selectedStyle"]);
 }
