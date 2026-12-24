@@ -3089,6 +3089,17 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     after_iface = true;
                 }
+                // `$cc[2]` of a conditional whose cases don't each hold one
+                // component of one type: an error at the reference, decided
+                // at load whatever is shown (CHOICES-1.8, `doenet-e0095`).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.choice(cid).reactive
+                    && !self.choice(cid).branches.is_empty()
+                {
+                    return Err(self.index_into_branches(cur_t, e, cid, display, m));
+                }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
                         return Err(Error::Banned(format!(
@@ -4915,6 +4926,84 @@ impl<'a> SourceReader<'a> {
         crate::components::types::join(&types)
     }
 
+    /// The error of an index after conditional `e` of template `t`
+    /// (choice `cid`), written `display` at `mark`, whose cases don't each
+    /// hold one component of one type (`doenet-e0095`).
+    fn index_into_branches(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        cid: ChoiceId,
+        display: impl std::fmt::Display,
+        mark: NodeId,
+    ) -> Error {
+        let def = self.choice(cid);
+        let label = self.elem_label(t, e);
+        let container = if label.starts_with('<') {
+            format!("the {label}")
+        } else {
+            format!("`{label}`")
+        };
+        let count = |b: TemplateId| {
+            self.outlined(b)
+                .children
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+                    _ => true,
+                })
+                .count()
+        };
+        let several: Vec<usize> = (0..def.branches.len())
+            .filter(|&k| count(def.branches[k]) != 1)
+            .collect();
+        let detail = if several.is_empty() {
+            let mut types = def.branches.iter().filter_map(|&b| {
+                self.one_elem(b)
+                    .map(|x| self.outlined(b).elems[x.index()].component_type)
+            });
+            let first = types.next();
+            let second = types.find(|&ty| Some(ty) != first);
+            match (first, second) {
+                (Some(a), Some(b)) => format!(
+                    "one holds a `<{}>` and another a `<{}>`. Hold one type in each.",
+                    a.tag(),
+                    b.tag()
+                ),
+                _ => "their types do not join. Hold one type in each.".into(),
+            }
+        } else {
+            let is_else = |k: usize| def.conditions.get(k).is_some_and(Option::is_none);
+            let cases: Vec<String> = several
+                .iter()
+                .filter(|&&k| !is_else(k))
+                .map(|k| (k + 1).to_string())
+                .collect();
+            let with_else = several.iter().any(|&k| is_else(k));
+            let cases = match cases.len() {
+                0 => String::new(),
+                1 => format!("case {}", cases[0]),
+                _ => format!("cases {}", cases.join(", ")),
+            };
+            let who = match (cases.is_empty(), with_else) {
+                (true, true) => "the `<else>` holds".to_string(),
+                (false, true) => format!("{cases} and the `<else>` hold"),
+                (false, false) if several.len() == 1 => format!("{cases} holds"),
+                _ => format!("{cases} hold"),
+            };
+            format!(
+                "{who} several. To use a component inside, give it a name in each and refer to it by that name."
+            )
+        };
+        Error::IndexIntoBranches {
+            written: format!("${display}"),
+            reason: format!(
+                "an index after {container} reaches into what the case shown holds, which must be one component of one type in every case, and {detail}"
+            ),
+            mark,
+        }
+    }
+
     /// Whether every branch's element named `id` of choice `cid` is a
     /// collection, whatever its item type: sealing compares them by their
     /// items (ADR 0143, decision 2), so outlining refuses none of them.
@@ -5004,6 +5093,7 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }
             | Error::NameTypeChangesWithBranch { .. }
+            | Error::IndexIntoBranches { .. }
     )
 }
 
