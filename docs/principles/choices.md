@@ -3429,15 +3429,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s.cc[1]"'
             - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$s.cc[1]\"/>"'
-    cells:
-        ref: "#3894, #4584"
-        reason: "an index after a name in the branches is refused (cells-banned), and one after an iteration's name is cells-not-indexable, errors whose messages don't quote the reference; the math made from $s.cc[1] is refused too"
-        fails:
-            - 'after the load: no error at "$t.cc[1]"'
-            - 'after the load: unexpected error cells-banned at "$t.cc[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s.cc[1]"'
-            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$s.cc[1]\"/>"'
 ```
 
 ```yaml case
