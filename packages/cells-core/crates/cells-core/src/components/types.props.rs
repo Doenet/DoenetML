@@ -1299,6 +1299,8 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
+                // An interval per input, as a function's.
+                ("domain", ListOf(Math)),
                 ("dx", Is(Number)),
                 ("dy", Is(Number)),
                 ("xoffset", Is(Number)),

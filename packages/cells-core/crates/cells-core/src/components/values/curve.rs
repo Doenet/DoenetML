@@ -491,7 +491,7 @@ fn domains_expr(ports: Vec<Port>) -> Wire {
 
 /// A function's `domain` prop from its domains, four ports per variable
 /// (`SymKind::Domains`).
-fn domain_of(ports: Vec<Port>) -> Wire {
+pub(crate) fn domain_of(ports: Vec<Port>) -> Wire {
     let n = u8::try_from(ports.len() / 4).expect("a function of at most 63 variables");
     Wire::computed(OpSpec::Sym(SymKind::Domains { n }), ports)
 }
