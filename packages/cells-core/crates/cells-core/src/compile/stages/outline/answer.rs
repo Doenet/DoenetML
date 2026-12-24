@@ -1207,6 +1207,20 @@ impl Outlining<'_> {
             else {
                 return;
             };
+            // A bare reference to notation (an `<me>`) is the math it
+            // writes as content, not its text (#3666).
+            if self.ar.refs[p.index()].prop.is_none()
+                && self
+                    .rd()
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, x)| {
+                        crate::compile::read::shows_notation(
+                            self.outlined(rt).elems[x.index()].component_type,
+                        )
+                    })
+            {
+                return;
+            }
             let Some(k) = self.rd().ref_value_kind(&self.ar, t, p) else {
                 return;
             };

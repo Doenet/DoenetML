@@ -108,14 +108,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3666"
-        reason: "an <m> or <me> in an answer, or a bare reference to an <m>, is refused"
+        reason: "an <me> written as an answer's content is read as its text, not the math it writes, so it matches nothing"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error."
+            - "after step 28 (submit): shows"
 ```
 
 ```yaml case
