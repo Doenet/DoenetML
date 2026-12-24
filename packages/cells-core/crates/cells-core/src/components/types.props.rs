@@ -726,6 +726,7 @@ impl ComponentType {
                 ("circular", Is(Boolean)),
             ],
             DisplayDoenetML => &[("value", Is(Text))],
+            ComponentSize => &[("value", Is(Number)), ("isAbsolute", Is(Boolean))],
             Lorem => &[
                 ("minSentencesPerParagraph", Is(Number)),
                 ("maxSentencesPerParagraph", Is(Number)),

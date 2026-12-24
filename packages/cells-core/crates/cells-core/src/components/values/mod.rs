@@ -42,6 +42,8 @@ pub(crate) mod structural_sequence;
 pub(crate) mod typed_sequence;
 pub mod when;
 // markup-text group
+/// `<componentSize>`: a size written as text (CORE-REQUESTS row 212).
+pub(crate) mod component_size;
 /// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
 pub(crate) mod display_doenetml;
 // structure-pages group

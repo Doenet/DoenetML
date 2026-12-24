@@ -549,6 +549,8 @@ component_types! {
     Lorem => structure::lorem::LOREM,
     /// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
     DisplayDoenetML => values::display_doenetml::DEFINITION,
+    /// `<componentSize>`: a size written as text (CORE-REQUESTS row 212).
+    ComponentSize => values::component_size::DEFINITION,
     // parsons group
     /// `<parsons>`: blocks a student arranges into a solution column.
     Parsons => inputs::parsons::DEFINITION,
