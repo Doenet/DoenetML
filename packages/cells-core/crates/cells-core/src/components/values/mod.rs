@@ -535,7 +535,7 @@ fn entry_wire(
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
-fn fit_entry(
+pub(crate) fn fit_entry(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     kind: EntryKind,

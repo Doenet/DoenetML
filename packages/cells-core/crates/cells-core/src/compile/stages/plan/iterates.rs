@@ -839,9 +839,11 @@ impl<'a> Planning<'a> {
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
-                let entry = Source::reference(self.ar.push_ref(plan));
+                let q = self.ar.push_ref(plan);
+                let n_table = it.prop_defs().len();
+                let (entry, hidden) = self.typed_entry(t, e, ty, it, q, true)?;
                 Some(
-                    (0..it.prop_defs().len())
+                    (0..n_table)
                         .map(|i| {
                             if i == port {
                                 entry.clone()
@@ -849,6 +851,7 @@ impl<'a> Planning<'a> {
                                 Source::absent()
                             }
                         })
+                        .chain(hidden)
                         .collect::<Vec<_>>(),
                 )
             });
@@ -1138,9 +1141,11 @@ impl<'a> Planning<'a> {
                 });
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
-                let entry = Source::reference(self.ar.push_ref(plan));
+                let q = self.ar.push_ref(plan);
+                let n_table = it.prop_defs().len();
+                let (entry, hidden) = self.typed_entry(t, e, ty, it, q, false)?;
                 Some(
-                    (0..it.prop_defs().len())
+                    (0..n_table)
                         .map(|i| {
                             if i == port {
                                 entry.clone()
@@ -1148,6 +1153,7 @@ impl<'a> Planning<'a> {
                                 Source::absent()
                             }
                         })
+                        .chain(hidden)
                         .collect::<Vec<_>>(),
                 )
             });
@@ -1166,6 +1172,124 @@ impl<'a> Planning<'a> {
             self.tables[sub.index()].plans[0].props = props;
         }
         Some(())
+    }
+
+    /// The value of item `it` of repeat `e` of template `t` over a list of
+    /// type `ty`, whose entry `i` reference `q` reads: the entry itself,
+    /// or, under a written `type`, which made the item of another value
+    /// type, the entry read as the item's type, as a typed `<list>` reads it (repeat.type, LISTS-2.8):
+    /// a math as its number, a text as the number it writes, a number or a
+    /// math as the text it shows, a text as the expression it writes. With
+    /// the item's hidden ports after its table ports. Where a
+    /// boolean meets another type, an error at the repeat and a blank.
+    fn typed_entry(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+        it: ComponentType,
+        q: RefId,
+        in_handle: bool,
+    ) -> Option<(Source, Vec<Source>)> {
+        let n_table = it.prop_defs().len();
+        use super::repeat_literal::item_type;
+        use crate::components::EntryKind;
+        // Read, so a written `type` is not refused as unread; the item's
+        // type, which outlining settled from it, says what to read.
+        let row = self.rd.own_row(t, e).clone();
+        let d = self.rd.dast;
+        let written = d.attr(row.attr_node(d, "type"), "type").is_some();
+        let want = [
+            EntryKind::Number,
+            EntryKind::Text,
+            EntryKind::Boolean,
+            EntryKind::Math,
+        ]
+        .into_iter()
+        .find(|&k| item_type(k) == it);
+        let entry = Source::reference(q);
+        // A handle's entries (a math's value) are maths.
+        let have = if in_handle {
+            Some(EntryKind::Math)
+        } else {
+            ty.list_entry()
+        };
+        let (true, Some(want), Some(have)) = (written, want, have) else {
+            return Some((entry, Vec::new()));
+        };
+        let whole = || vec![Arg::Ref(q, Sel::Whole)];
+        let math_cell = |this: &mut Self| {
+            let id = this.ar.arena.push(Expr::Cell(q));
+            this.ar.sym_text.insert(id, SymText::Leaf(q));
+            Source::sym_expr(id, Post::None)
+        };
+        Some(match (want, have) {
+            _ if want == have => (entry, Vec::new()),
+            (EntryKind::Math, EntryKind::Number) => (entry, Vec::new()),
+            (EntryKind::Number, EntryKind::Math) => (
+                Source::op(OpSpec::Sym(SymKind::Evaluate), whole()),
+                Vec::new(),
+            ),
+            (EntryKind::Number, EntryKind::Text) => (
+                Source::op(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), whole()),
+                Vec::new(),
+            ),
+            (EntryKind::Math, EntryKind::Text) => (math_cell(self), Vec::new()),
+            (EntryKind::Text, EntryKind::Number | EntryKind::Boolean) => (
+                Source::op(
+                    OpSpec::Sym(SymKind::Join {
+                        n: 1,
+                        kinds: 0,
+                        booleans: have == EntryKind::Boolean,
+                    }),
+                    whole(),
+                ),
+                Vec::new(),
+            ),
+            // A math's entry read as a text: its entry inside the handle
+            // is not reached this way (it prints the whole math), so
+            // refused below rather than shown wrong.
+            (EntryKind::Text, EntryKind::Math) if !in_handle => {
+                let math = math_cell(self);
+                (
+                    Source::op(
+                        OpSpec::Sym(SymKind::Join {
+                            n: 1,
+                            kinds: 0,
+                            booleans: false,
+                        }),
+                        vec![Arg::Own(Port::table(n_table))],
+                    ),
+                    vec![math],
+                )
+            }
+            // A boolean beside another type: the type mix of VALUES-1.4
+            // is not planned here; nor a math's entry as a text. An error
+            // at the repeat, and a blank of the item's type, never a value
+            // read as another.
+            _ => {
+                let name = |k: EntryKind| match k {
+                    EntryKind::Number => "number",
+                    EntryKind::Text => "text",
+                    EntryKind::Boolean => "boolean",
+                    _ => "math",
+                };
+                self.ar.error_at(
+                    row.node,
+                    &Error::Unsupported(format!(
+                        "<repeat type=\"{}\"> over {} {}s: the cells core does not read one as the other",
+                        name(want),
+                        if in_handle { "the entries of a math, which are" } else { "a list of" },
+                        name(have)
+                    )),
+                );
+                let blank = match want {
+                    EntryKind::Text => Source::Leaf(Leaf::GivenText(None)),
+                    _ => Source::constant(crate::program::MISSING),
+                };
+                (blank, Vec::new())
+            }
+        })
     }
 
     /// Repeat `e` of template `t` (element `el`, body `sub`) over the
