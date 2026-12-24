@@ -1587,18 +1587,6 @@ steps:
               - { ref: $a6.creditAchieved, value: 0 }
           diagnostics:
               - { level: warning, marks: <award><group><math>x</math></group></award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> or <conditionalContent> in an award, and a <when> outside one, are cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group><math>x</math></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
-            - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - 'after the load: unexpected warning doenet-w0206 at "<award>$g</award>"'
 ```
 
 ```yaml case
