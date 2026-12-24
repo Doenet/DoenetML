@@ -8489,13 +8489,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$k"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\">$k (1,2)</list>"'
-    cells:
-        ref: "#3263"
-        reason: "`$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"point\">$k (1,2)</list>"'
 ```
 
 ```yaml case
@@ -8710,13 +8703,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "<atom symbol=\"H\"/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\"><atom'
-    cells:
-        ref: "#3263"
-        reason: "the list refuses it: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<atom symbol=\"H\"/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"point\"><atom'
 ```
 
 ```yaml case
@@ -8731,13 +8717,6 @@ expectedFailures:
     js:
         ref: "#3263"
         reason: "`<vector>` reads an `<m>` as one coordinate, so the list refuses it: e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<m>x</m>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list type=\"vector\"><m>x</m>'
-    cells:
-        ref: "#3263"
-        reason: "the list refuses it: e0076"
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "<m>x</m>"'
@@ -8760,13 +8739,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$k"'
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"l\" type=\"interval\"'
-    cells:
-        ref: "#3263"
-        reason: "`$k` has no default prop: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$k"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l\" type=\"interval\"'
 ```
 
 ```yaml case
@@ -10241,11 +10213,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$g"'
-    cells:
-        ref: "#3163"
-        reason: "the error is at `$g`, but the missing point shows as `( ＿, ＿ )`, not `＿`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
