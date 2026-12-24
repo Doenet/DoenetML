@@ -931,9 +931,10 @@ pub(crate) fn tokenize_with(
             out.push(match c {
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
                 // The percent unit after what it follows (`40%`, `$n%`,
-                // `<number>50</number>%`), the engine's to read, as text
-                // notation's `25%` is (math.notation).
-                '%' => Token::Op(c),
+                // `<number>50</number>%`) and the dollar before (`$5`: a
+                // reference is read before the text is), the engine's to
+                // read, as text notation's units are (math.notation).
+                '%' | '$' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,
