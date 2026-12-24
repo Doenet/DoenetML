@@ -1524,6 +1524,14 @@ impl<'a> Outlining<'a> {
                 self.lists.push((t, e, settle));
                 return Ok(());
             }
+            Some(Settle::MathChoices(settled)) => {
+                if let Some(ty) = settled(d, el) {
+                    let elem = &mut self.outlined_mut(t).elems[e.index()];
+                    elem.component_type = ty;
+                    elem.planned_as = ty;
+                }
+                return Ok(());
+            }
             None => return Ok(()),
         };
         self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
@@ -1689,9 +1697,9 @@ impl<'a> Outlining<'a> {
                     // are written (#3694).
                     if matches!(tag, "shuffle" | "sort")
                         && owner.is_some_and(|o| {
-                            self.outlined(t).elems[o.index()]
-                                .component_type
-                                .plays(Role::ImplicitChoiceInput)
+                            crate::components::is_choice_input(
+                                self.outlined(t).elems[o.index()].component_type,
+                            )
                         })
                     {
                         let names: Vec<String> =

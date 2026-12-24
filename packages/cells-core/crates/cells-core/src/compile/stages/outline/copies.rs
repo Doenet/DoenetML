@@ -1097,11 +1097,16 @@ impl Outlining<'_> {
         // the build (a copy). A container copy names its referent itself.
         let mut component_type = self.outlined(t).elems[e.index()].component_type;
         // What extends a referent may be of its type (slider.items).
+        let writes_children = self
+            .dast
+            .children(node)
+            .iter()
+            .any(|&c| self.dast.kind(c) == crate::dast::NodeKind::Element);
         if self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
-            && component_type.extending(rt) != component_type
+            && component_type.extending(rt, writes_children) != component_type
         {
-            component_type = component_type.extending(rt);
+            component_type = component_type.extending(rt, writes_children);
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.component_type = component_type;
             el.planned_as = component_type;

@@ -5463,7 +5463,7 @@ impl SourceReader<'_> {
             } else {
                 row.node
             };
-            row.component_type.plays(Role::ImplicitChoiceInput)
+            crate::components::is_choice_input(row.component_type)
                 && node != NodeId::NONE
                 && self.attr_on(node, "selectMultiple")
         })

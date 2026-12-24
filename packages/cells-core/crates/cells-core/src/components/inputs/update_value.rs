@@ -277,11 +277,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // compares them (#3770), can never act: an error at load (#4120,
     // ACTIONS-1.6).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-        && ctx
-            .reference_type(*p)
-            .ok()
-            .flatten()
-            .is_some_and(|ty| ty == ComponentType::ChoiceInput)
+        && ctx.reference_type(*p).ok().flatten().is_some_and(|ty| {
+            matches!(
+                ty,
+                ComponentType::ChoiceInput | ComponentType::MathChoiceInput
+            )
+        })
         && let Some(literal) = attrs
             .newValue
             .as_ref()
