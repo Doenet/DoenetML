@@ -314,14 +314,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList'
-    cells:
-        ref: "#2957, #3015"
-        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of a paragraph holding a bare reference to the repeat is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "asList'
-            - "after the load: unexpected warning doenet-w0108"
-            - 'after the load: unexpected error cells-uncopyable-type at "<p extend=\"$p3\"/>"'
 ```
 
 ```yaml case
@@ -976,21 +968,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] [x], [y] [x], [y] x, y 1a: x, y 1b: x, y 1c: x, y 1d: x, y 1e: x, y" } }
     - { do: typeMath, name: "w[1]", value: "u", expect: { shows: "[2] [u], [y] [u], [y] [u], [y] [u], [y] [u], [y] u, y 1a: u, y 1b: u, y 1c: u, y 1d: u, y 1e: u, y" } }
     - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3847, #3868"
-        reason: "a reference to a collect, a repeat over one and an extend of a group holding a repeat are refused, so the entries can't be typed into"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - 'after step 3 (typeMath): Error: "w[2]" does not resolve: notFound'
-            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0065 at "<list name=\"values1a\" extend=\"$values1\"/>"'
 ```
 
 ```yaml case
@@ -6556,12 +6533,6 @@ doenetML: |
     <setup><function name="f" variables="x, y">x - y</function></setup>
     <p>$f.numInputs $$f(2, 3)</p>
 expect: { shows: "[1], [2], [3]|[1], [2], [3]|[x + 1], [y] 2 -1" }
-expectedFailures:
-    cells:
-        ref: "#4687"
-        reason: "variables separated by a comma: `x,` is read as a variable, with a warning"
-        fails:
-            - 'after the load: unexpected warning cells-bad-variable at "<function name=\"f\" variables=\"x, y\">x - y</function>"'
 ```
 
 ```yaml case
@@ -8394,12 +8365,6 @@ expect:
         - { level: error, marks: '<list><list type="text"/> <point>(1,2)</point></list>', code: doenet-e0076 }
         - { level: error, marks: <list>$pl <text>a</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$tl $nl</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a repeat over an empty list of texts stops the load"
-        fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
 ```
 
 ```yaml case
@@ -9723,27 +9688,12 @@ steps:
     - do: submit
       name: ans
       expect: { shows: "\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{\\}|\\{x, \\{\\}\\}|[\\{\\}, 2)|\\{\\} < x \\le 2|true|\\{35203423.0235234, \\{\\}\\}|\\{35203423.0235234, \\{\\}\\} [answer]1" }
-expectedFailures:
-    cells:
-        ref: "#4705"
-        reason: "a written {} is a set holding a blank, so {$l} = {} is false and the answer earns 0"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
 name: the points of a repeat in brackets are a tuple of vectors
 doenetML: <math>(<repeat for="1 2" valueName="n"><point>($n, $n^2)</point></repeat>)</math>
 expect: { shows: "((1,1),(2,4))" }
-expectedFailures:
-    cells:
-        ref: "#3796"
-        reason: "a repeat inside a math is refused: an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>(<repeat for=\"1 2\" valueName=\"n\"><point>($n, $n^2)</point></repeat>)</math>"'
 ```
 
 ```yaml case
