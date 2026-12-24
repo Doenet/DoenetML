@@ -625,6 +625,28 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Body::Choice(cid) = row.body {
             return self.choice_shown(k, cid, wiring, show);
         }
+        // A list, or a text's pieces, a reference among this element's
+        // children makes (`$l`, `$t.words`): as that reference shows
+        // (#3847).
+        if row.node != NodeId::NONE
+            && self.p.rd.dast.kind(row.node) == NodeKind::Macro
+            && (matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+                || matches!(row.body, Body::Repeat { .. }))
+            && self
+                .elem()
+                .children
+                .iter()
+                .any(|c| matches!(c, Child::Elem(j) if *j == k))
+        {
+            let node = row.node;
+            let scope = self.p.rd.child_scope(self.t, self.e);
+            let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+            if matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+                || self.ref_pieces(p).is_some()
+            {
+                return Ok(Some(show(self, wiring, p)));
+            }
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -3226,6 +3248,54 @@ impl<'a> PlanCtx<'_, 'a> {
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
         Some((count, items))
+    }
+
+    /// The `<collect>` of texts or booleans `p` names whole by a path of
+    /// names alone, as a capped list's items (#3847): a reference to how
+    /// many it gathers, one to each of its first `cap` (`$c[k]`), the
+    /// missing value past its end, and one to each one's `hide`. None for
+    /// anything else.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn collect_value_items(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some()
+            || !r.entries.is_empty()
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        if !matches!(
+            crate::components::PropType::Is(component_type).value_kind(),
+            Some(ValueKind::Text | ValueKind::Boolean)
+        ) {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let items = (1..=cap)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<Vec<_>>>()?;
+        // Each item's `hide`, read as the item's own prop.
+        let hide = component_type.resolve_prop("hide")?;
+        let hides = items
+            .iter()
+            .map(|&q| {
+                let mut plan = self.p.ar.refs[q.index()].clone();
+                plan.prop = Some(RefProp::of(component_type, hide));
+                self.p.ar.push_ref(plan)
+            })
+            .collect();
+        Some((count, items, hides))
     }
 
     /// The iterates of a `<functionIterates>` whose `numIterates` is not

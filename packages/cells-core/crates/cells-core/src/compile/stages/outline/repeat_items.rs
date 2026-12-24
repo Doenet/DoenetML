@@ -395,8 +395,24 @@ impl Outlining<'_> {
             }
             // Over the value a math or a math input holds, a math value
             // per entry (ADR 0041, decision 2: inside the handle).
+            // Over a list of values, a `type` written types the item: its
+            // entries are read as that type, as a typed `<list>` reads
+            // them (repeat.type, LISTS-2.8).
+            let written = (ty.def().item.is_none()
+                && (ty.list_entry().is_some() || ty.handle_sel().is_some()))
+            .then(|| self.dast.attr(node, "type"))
+            .flatten()
+            .and_then(|a| self.rd().attr_text(a))
+            .map(|w| match w.trim() {
+                "number" => EntryKind::Number,
+                "text" => EntryKind::Text,
+                "boolean" => EntryKind::Boolean,
+                _ => EntryKind::Math,
+            });
             let item = if live_sequence {
                 Some(crate::compile::stages::plan::item_type(EntryKind::Math))
+            } else if let Some(kind) = written {
+                Some(crate::compile::stages::plan::item_type(kind))
             } else {
                 match ty.def().item {
                     Some(item) => Some(item.ty),
@@ -1071,14 +1087,11 @@ impl Outlining<'_> {
                     .flatten()
             });
         }
-        // A written `type` types every item: each must be of it, or of
-        // the other of number and math, which convert (REPEATS-2.1,
-        // repeat.type).
+        // A written `type` types every item: a value of another value
+        // type converts, as on a `<list>` (REPEATS-2.1, repeat.type,
+        // LISTS-2.5, LISTS-2.8); anything that isn't a value is an error.
         if let Some(written) = written {
-            use crate::components::EntryKind;
-            let numeric = |k: EntryKind| matches!(k, EntryKind::Number | EntryKind::Math);
-            let fits = |k: EntryKind| k == written || (numeric(written) && numeric(k));
-            if kinds.len() == items.len() && kinds.iter().all(|&k| fits(k)) {
+            if kinds.len() == items.len() {
                 return Some(written);
             }
             if !self.tables[t.index()].is_box(e) {

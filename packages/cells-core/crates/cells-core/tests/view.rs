@@ -5895,3 +5895,33 @@ fn a_hidden_list_written_or_named_in_a_list_keeps_its_entries_hidden() {
     assert_eq!(count("m", "math"), 1);
     assert_eq!(count("d", "math"), 1);
 }
+
+#[test]
+fn a_text_reads_a_collect_of_texts_and_a_paragraph_a_texts_words() {
+    // #3847: a `<text>` of a collect of texts or booleans is its items
+    // joined, as many as it gathers; a `<p>` holding a text's words has
+    // a text a reference can read.
+    let doc = load(
+        r#"<mathInput name="mi" prefill="2"/>
+        <section name="s"><repeatForSequence from="1" to="$mi" valueName="v"><text>a$v</text></repeatForSequence><boolean>true</boolean></section>
+        <collect name="ct" from="$s" componentType="text"/><collect name="cb" from="$s" componentType="boolean"/>
+        <p name="p"><text>$ct</text>|<text>$ct kiwi</text>|<text>$cb</text></p>
+        <text name="t">one two</text><p name="w">$t.words</p><text name="u">$w.text</text><p name="q">$u</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "a1, a2|a1, a2 kiwi|true"
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("q").unwrap()),
+        "one, two"
+    );
+    let found: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-") || d.code == "doenet-w0203")
+        .map(|d| d.code)
+        .collect();
+    assert!(found.is_empty(), "{found:?}");
+}
