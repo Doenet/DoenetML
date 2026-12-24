@@ -27,6 +27,7 @@ pub use instr::{
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
+pub(crate) use scalar::modulo;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,

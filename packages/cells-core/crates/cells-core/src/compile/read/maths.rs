@@ -892,7 +892,21 @@ impl SourceReader<'_> {
             plans: plans.clone().into(),
             opts: opts.clone().map(Box::new),
         };
-        let parsed = self.parse_tokens(ar, &toks, mt.src());
+        // A `<math>` keeps `mod(a, b)` as written, as the current core
+        // does (`mod(17, 3)`, no number): the engine's to read; where a
+        // number is read, it lowers (CORE-REQUESTS row 190).
+        let keeps_as_written = mt.read.is_some()
+            && toks
+                .windows(2)
+                .any(|w| matches!(&w[0], Token::Ident(f) if f == "mod") && w[1] == Token::LParen);
+        let parsed = if keeps_as_written {
+            Err(Error::BadMath {
+                text: mt.src().text(self.dast),
+                reason: "kept as written".into(),
+            })
+        } else {
+            self.parse_tokens(ar, &toks, mt.src())
+        };
         // Text too deep to parse is not handed to the engine, whose walks
         // recurse as deep.
         if let Err(Error::BadMath { reason, .. }) = &parsed
