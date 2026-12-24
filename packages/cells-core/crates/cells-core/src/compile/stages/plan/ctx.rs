@@ -1821,6 +1821,43 @@ impl<'a> PlanCtx<'_, 'a> {
             .then_some(nodes)
     }
 
+    /// Whether attribute `name` is written as one tuple of several entries,
+    /// `(2, 3)` or `($a, $b)`, a reference or an element in it standing
+    /// for one value (LISTS-1.7: a tuple is one input, #4759).
+    pub(crate) fn attr_written_tuple(&self, name: &str) -> bool {
+        let Some(nodes) = self.written_attr_nodes(name) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let mut text = String::new();
+        for &n in &nodes {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                NodeKind::Macro | NodeKind::Element => text.push('$'),
+                NodeKind::Other => {}
+            }
+        }
+        let text = text.trim();
+        let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) else {
+            return false;
+        };
+        // One bracket pair around it all, with a comma at its top level.
+        let mut depth = 0i32;
+        let mut comma = false;
+        for c in inner.chars() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                ',' if depth == 0 => comma = true,
+                _ => {}
+            }
+            if depth < 0 {
+                return false;
+            }
+        }
+        depth == 0 && comma
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -1828,6 +1865,63 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let d = self.p.rd.dast;
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
+    }
+
+    /// How many inputs the function reference `p` names takes, where its
+    /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
+    /// `<derivative>` written with no extend, copy or `derivVariables` and
+    /// its content as text, its `variables` (or
+    /// `variable`) written as literal names, else its literal `numInputs`,
+    /// else one. None where a reference or a value may decide it.
+    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(rt, re);
+        let node = row.node;
+        if node == NodeId::NONE || !row.component_type.plays(crate::components::Role::Function) {
+            return None;
+        }
+        let d = rd.dast;
+        let written = |name: &str| d.attr_peek(node, name);
+        // A derivative's `derivVariables` decide its inputs too.
+        if ["extend", "copy", "derivVariables", "derivVariable"]
+            .iter()
+            .any(|a| written(a).is_some())
+        {
+            return None;
+        }
+        // Its content written as text alone: a reference or an element
+        // there may bring its variables.
+        if d.children(node)
+            .iter()
+            .any(|&c| d.kind(c) != NodeKind::Text)
+        {
+            return None;
+        }
+        let names = |a| {
+            rd.attr_text(a).map(|t| {
+                t.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|s| !s.is_empty())
+                    .count()
+            })
+        };
+        match (
+            written("variables").or(written("variable")),
+            written("numInputs"),
+        ) {
+            (Some(a), _) => names(a).filter(|&n| n > 0),
+            (None, Some(a)) => rd
+                .attr_text(a)?
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .filter(|&n| n > 0),
+            (None, None) => Some(1),
+        }
     }
 
     /// How the number reference `p` names shows its digits, when the

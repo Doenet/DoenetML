@@ -3,6 +3,7 @@ import { Label } from "./doenet/label";
 import type { GraphRenderers } from "./graph-renderers";
 import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
 import { lazyRenderer, registerLazyTags } from "./lazy-renderers";
+import { setMayTypesetTags } from "../lazy-mathjax";
 import {
     loadPrefigureRenderers,
     prefigureRenderers,
@@ -557,8 +558,9 @@ const TYPESETTING = new Set<unknown>([
 
 /**
  * The tags of a source that may typeset: those drawn by a renderer that
- * typesets, a graph (its labels and values), and an answer (the inputs the
- * core makes for it). A source with none of them loads no MathJax up front
+ * typesets, a graph (its labels and values), an answer (the inputs the
+ * core makes for it), and those below; `test/may-typeset.test.tsx` checks
+ * that no renderer that typesets is left out. A source with none of them loads no MathJax up front
  * (`LazyMathJaxContext`); one that typesets all the same loads it when it
  * first does.
  */
@@ -568,18 +570,13 @@ export const MAY_TYPESET_TAGS: readonly string[] = [
         .map(([tag]) => tag),
     "graph",
     "answer",
+    // A math input in each cell.
+    "matrixInput",
+    // Its results, the DoenetML entered in it, drawn.
+    "codeEditor",
 ];
 
-let mayTypesetPattern: RegExp | undefined;
-
-/** Whether `source` names a tag of `MAY_TYPESET_TAGS`, in any case. */
-export function mayTypesetMath(source: string): boolean {
-    mayTypesetPattern ??= new RegExp(
-        `<(?:${MAY_TYPESET_TAGS.join("|")})\\b`,
-        "i",
-    );
-    return mayTypesetPattern.test(source);
-}
+setMayTypesetTags(MAY_TYPESET_TAGS);
 
 /**
  * The elements a core sends for a value, which a graph would draw as a label
