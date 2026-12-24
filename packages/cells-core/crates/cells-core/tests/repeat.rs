@@ -875,3 +875,97 @@ fn a_repeat_over_a_sequence_of_maths_iterates_its_terms() {
     assert_eq!(text("d"), "[x], [x + 1]");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+/// What `name` shows, and the codes of the core's own diagnostics.
+fn shows_and_codes(src: &str, name: &str) -> (String, Vec<String>) {
+    let doc = load(src).unwrap();
+    let codes = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    (doc.rendered_text(doc.resolve_path(name).unwrap()), codes)
+}
+
+/// The item of a repeat over a repeat, read through an iteration of its
+/// own repeat (`$r[2].d`, `$r[2].d.P`), is the iteration it stands for,
+/// from inside other repeats as well (#3825).
+#[test]
+fn an_item_of_several_is_read_through_its_iteration() {
+    let source = r#"<setup><repeat name="s" for="1 2" valueName="k"><math name="P">$k</math><text>z</text></repeat></setup>"#;
+    let over = r#"<repeat for="$s" valueName="d" name="r">[$d.P]</repeat>"#;
+    let (text, codes) = shows_and_codes(
+        &format!(r#"{source}<p>{over}</p><p name="p">$r[2].d $r[2].d.P $r[1].d.P</p>"#),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("2z 2 1", vec![]));
+    let (text, codes) = shows_and_codes(
+        &format!(
+            r#"{source}<p><repeat for="1 2" name="q">{over}</repeat></p><p name="p">$q[2].r[2].d.P $q[1].r[1].d</p>"#
+        ),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("2 1z", vec![]));
+    // The source in the outer iteration too: that iteration's.
+    let (text, codes) = shows_and_codes(
+        r#"<p><repeat for="1 2" valueName="j" name="q"><setup><repeat name="s" for="1 2" valueName="k"><number name="P">$k+10*$j</number><text>z</text></repeat></setup><repeat for="$s" valueName="d" name="r">[$d.P]</repeat></repeat></p><p name="p">$q[2].r[1].d.P $q[1].r[2].d.P</p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("21 12", vec![]));
+}
+
+/// A group whose conditionals never show a case is no item, and one beside
+/// a component is a part of one item, whatever it shows (REPEATS-2.1).
+#[test]
+fn a_group_with_conditionals_is_one_item_or_none() {
+    let (text, codes) = shows_and_codes(
+        r#"<setup><group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent><conditionalContent><case condition="false"><text>a</text></case></conditionalContent></group><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p name="p"><repeat name="r" for="$none $g" valueName="d">[$d.P]</repeat> $r.numItems</p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("[(1, 0)] 1", vec![]));
+    let (text, codes) = shows_and_codes(
+        r#"<booleanInput name="b"/><setup><group name="g"><math name="P">1</math><conditionalContent><case condition="$b"><math>9</math></case></conditionalContent></group></setup><p name="p"><repeat for="$g" valueName="d">[$d.P / $d]</repeat></p>"#,
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("[1 / 1]", vec![]));
+    // One that may show nothing, alone: an item or none, refused rather
+    // than always counted.
+    let (_, codes) = shows_and_codes(
+        r#"<booleanInput name="b"/><setup><group name="g"><conditionalContent><case condition="$b"><math>9</math></case></conditionalContent></group></setup><p name="p"><repeat for="$g" valueName="d">[$d]</repeat></p>"#,
+        "p",
+    );
+    assert_eq!(codes, ["cells-unsupported"]);
+}
+
+/// Objects of tags built on one common tag are of that tag: a rectangle
+/// beside a triangle, polygons (REPEATS-2.1, LISTS-2.5). A list of the
+/// item's (its vertices) is refused, not a blank.
+#[test]
+fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
+    let shapes =
+        r#"<rectangle name="A" width="4"/><triangle name="B" vertices="(0,0) (2,0) (0,2)"/>"#;
+    let (text, codes) = shows_and_codes(
+        &format!(
+            r#"<graph>{shapes}</graph><p name="p"><repeat for="$A $B" valueName="v">$v.numVertices $v.area</repeat></p>"#
+        ),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("4 4, 3 2", vec![]));
+    let list = format!(r#"<graph><list name="l">{shapes}</list></graph>"#);
+    let (text, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.numVertices</repeat></p>"#),
+        "p",
+    );
+    assert_eq!((text.as_str(), codes), ("4, 3", vec![]));
+    let (_, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.width</repeat></p>"#),
+        "p",
+    );
+    assert_eq!(codes, ["cells-unknown-prop"]);
+    let (_, codes) = shows_and_codes(
+        &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
+        "p",
+    );
+    assert_eq!(codes, ["cells-unsupported"]);
+}
