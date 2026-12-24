@@ -1036,3 +1036,54 @@ fn a_bare_group_reference_across_a_repeat_shows_the_group() {
         );
     }
 }
+
+/// A name every case declares as a collection of one item type, read
+/// whole, is copied case by case (ADR 0143, decision 3, #3840): a repeat
+/// beside a select of several shows the shown case's items, and two
+/// repeats each case's iterations.
+#[test]
+fn a_collection_every_case_declares_is_shown_case_by_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p name="p">$cc.x</p><p name="q"><group copy="$cc.x"/></p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    let text =
+        |doc: &cells_core::Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    assert_eq!(text(&doc, "p"), "1, 2");
+    assert_eq!(text(&doc, "q"), "1, 2");
+    set(&mut doc, "bi", "value", 0.0);
+    // A select's picks join with no separator in this text (the page
+    // shows them as a list).
+    assert_eq!(text(&doc, "p").replace(", ", ""), "33");
+}
+
+/// A prop of a name every case declares as a collection is the shown
+/// case's (`$cc.x.numItems`), and collections of item types that join at
+/// nothing are the every-branch error, naming the item types (ADR 0143,
+/// decision 2, #3840).
+#[test]
+fn a_collection_every_case_declares_is_compared_by_its_items() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2 3" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><number name="n">$cc.x.numItems</number>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    assert_eq!(v(&doc, "n", "value"), 3.0);
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(v(&doc, "n", "value"), 2.0);
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><p>$cc.x</p>"#,
+    )
+    .unwrap();
+    let d = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-e0094")
+        .expect("the every-branch error");
+    assert!(
+        d.message.contains("`<math>`") && d.message.contains("`<text>`"),
+        "{}",
+        d.message
+    );
+}

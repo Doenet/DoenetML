@@ -895,7 +895,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             for &t in &shown_ports {
                 args.push(match () {
                     _ if math => {
-                        wiring.hidden(Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![t]))
+                        // Its text as it shows a math (`x²`), read back.
+                        wiring.hidden(Source::computed(
+                            OpSpec::Sym(SymKind::ShownTextAsMath),
+                            vec![t],
+                        ))
                     }
                     _ if number => wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextAsNumber),

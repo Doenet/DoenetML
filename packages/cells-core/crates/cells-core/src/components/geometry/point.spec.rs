@@ -11,6 +11,15 @@ use crate::spec;
 spec! {
     point;
 
+    // CORE-REQUESTS row 175: a graph's bounds hold each coordinate apart,
+    // so a coordinate may read the other.
+    case "a coordinate that reads the other, held in a graph" {
+        doenet r#"<graph><point name="Q">(1, <number fixed>$Q.x</number>)<constrainToGraph/></point></graph>"#;
+        expect { "Q.coords" = (1, 1), "Q.constraintUsed" = 1 }
+        request { "Q.x" = 30 }
+        expect { "Q.coords" = (9.8, 9.8) }
+    }
+
     // A point in a repeat is attracted to one outside it, named up the
     // template nesting.
     case "a point in a repeat attracted to a point outside it" {
@@ -393,6 +402,27 @@ spec! {
         // Dragged back near the line, attracted again.
         request { "p.x" = -1, "p.y" = 0.4 }
         expect { "p.coords" = (-1, 0) }
+    }
+
+    case "a named attraction reads back its attributes, and still attracts (CORE-REQUESTS row 198)" {
+        doenet r#"<graph>
+                    <line name="ground">y = 0</line>
+                    <point name="p">(0, 5)<attractTo name="a" threshold="2">$ground</attractTo></point>
+                    <point name="q">(1, 2)<attractTo name="r" relativeToGraphScales>$ground</attractTo></point>
+                    <point name="g"><attractToGrid name="grid" xThreshold="0.1" dy="4" yOffset="1"/></point>
+                    <polygon name="tri" vertices="(0, 0) (4, 0) (2, 3)"/>
+                    <point name="s" coords="(6, -1)">
+                      <attractToConstraint name="snap" threshold="0.4"><constrainToInterior>$tri</constrainToInterior></attractToConstraint>
+                    </point>
+                  </graph>"#;
+        expect {
+            "a.threshold" = 2, "r.threshold" = 0.02, "r.relativeToGraphScales" = 1,
+            "grid.dx" = 1, "grid.dy" = 4, "grid.xOffset" = 0, "grid.yOffset" = 1,
+            "grid.xThreshold" = 0.1, "grid.yThreshold" = 0.2, "grid.includeGridlines" = 0,
+            "snap.threshold" = 0.4, "p.coords" = (0, 5), "s.coords" = (6, -1),
+        }
+        request { "p.x" = 3, "p.y" = 1.5 }
+        expect { "p.coords" = (3, 0) }
     }
 
     case "attracted to a point: lands on it only when near it" {

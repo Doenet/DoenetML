@@ -2963,6 +2963,19 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     continue;
                 }
+                // `$g[2]`: a group holding one component, a setup aside,
+                // stands for it, and the index reads into it, through
+                // groups of one (LISTS-2.4, #4584).
+                while let At::Elem(e) = at
+                    && prop.is_none()
+                    && let Some(x) = self.group_one_elem(cur_t, e)
+                    // A math written with no entries takes no index: the
+                    // group's error, at the reference (NAMES-1.3).
+                    && self.written_entries(cur_t, x) != Some(0)
+                {
+                    steps.push(Step::Elem(x));
+                    at = At::Elem(x);
+                }
                 // `$s[1][2]`: a pick whose every option holds one component,
                 // of types that join, stands for it, and the index reads
                 // into it, through the choice's interface (LISTS-2.4,
@@ -2993,11 +3006,13 @@ impl<'a> SourceReader<'a> {
                     && (!def.reactive || def.conditions.iter().any(Option::is_none))
                     && !def.branches.is_empty()
                     && def.branches.iter().all(|&b| self.one_elem(b).is_some())
-                    // Points, whose coordinates the index reads; a pick of a
-                    // number or a math is still `$s[1]`, the pick.
+                    // A conditional's case of any type the cases join in
+                    // (#4584); points, whose coordinates the index reads,
+                    // of a select: a pick of a number or a math is still
+                    // `$s[1]`, the pick.
                     && self
                         .branches_type(&def.branches)
-                        .is_some_and(|ty| ty.plays(Role::ListPoint))
+                        .is_some_and(|ty| def.reactive || ty.plays(Role::ListPoint))
                 {
                     let b = def.branches[0];
                     let x = self.one_elem(b).expect("each branch holds one");
@@ -4514,6 +4529,7 @@ impl<'a> SourceReader<'a> {
             // A container a copy or extend reads is copied case by case
             // by outlining (#3840); read whole anywhere else, refused here.
             && !(case_copy && ty.container())
+            && !(case_copy && self.iface_collection(*cid, id).is_some())
             && (!ty.copyable() || ty.symbolic())
         {
             return Err(Error::Unsupported(format!(
@@ -4587,7 +4603,11 @@ impl<'a> SourceReader<'a> {
         // Every case's stands as one type that is no value (a paragraph,
         // a group of two): one that is a value is read through the
         // interface's stand-in, and cases that differ are refused there.
-        if self.iface_stand_type(*cid, path)?.copyable() {
+        // Collections of one item type, whatever their tags, are copied
+        // case by case too (ADR 0143, decision 3).
+        if self.iface_collection(*cid, path).is_none()
+            && self.iface_stand_type(*cid, path)?.copyable()
+        {
             return None;
         }
         let xs: Option<Vec<ElemId>> = self
@@ -4697,6 +4717,110 @@ impl<'a> SourceReader<'a> {
             }
         }
         el.component_type
+    }
+
+    /// The one component plain group `e` of template `t` holds, a setup
+    /// (a container never drawn) aside: what an index after the group
+    /// reads into (LISTS-2.4). None for anything else, or a group of
+    /// another number of components, or one holding a reference.
+    pub(in crate::compile) fn group_one_elem(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let el = self.outlined(t).elems.get(e.index())?;
+        if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+            return None;
+        }
+        let mut comps = el.children.iter().filter(|c| match c {
+            Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+            Child::Elem(x) => {
+                let ty = self.outlined(t).elems[x.index()].component_type;
+                !(ty.container() && ty.renders() == crate::components::Renders::Never)
+            }
+            _ => true,
+        });
+        match (comps.next(), comps.next()) {
+            (Some(&Child::Elem(x)), None) => Some(x),
+            _ => None,
+        }
+    }
+
+    /// The item type element `x` of template `t` is a collection of, in a
+    /// branch interface (ADR 0143, decision 2): a typed list's item type, a
+    /// repeat's iteration's one component's, a select of several's
+    /// options' one component's, joined; through a group of one. None for
+    /// what is no collection.
+    pub(in crate::compile) fn collection_item(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<ComponentType> {
+        let x = self.stood_for(t, x);
+        let el = &self.outlined(t).elems[x.index()];
+        if let Some(i) = el.component_type.list_item_type() {
+            return Some(i);
+        }
+        let one_type = |b: TemplateId| self.one_elem(b).map(|y| self.stand_type_of(b, y, 0));
+        match el.body {
+            Body::Repeat { template } => one_type(template),
+            Body::Choice(c) => {
+                let def = self.choice(c);
+                if def.reactive || def.num_to_select == Some(1) {
+                    return None;
+                }
+                let types: Vec<ComponentType> = def
+                    .branches
+                    .iter()
+                    .map(|&b| one_type(b))
+                    .collect::<Option<_>>()?;
+                crate::components::types::join(&types)
+            }
+            _ => None,
+        }
+    }
+
+    /// A group of one component, through any number of them: that
+    /// component; else `x` itself.
+    fn stood_for(&self, t: TemplateId, mut x: ElemId) -> ElemId {
+        for _ in 0..8 {
+            let el = &self.outlined(t).elems[x.index()];
+            if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+                break;
+            }
+            let mut one = None;
+            for c in &el.children {
+                match *c {
+                    Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                    Child::Elem(y) if one.is_none() => one = Some(y),
+                    _ => return x,
+                }
+            }
+            match one {
+                Some(y) => x = y,
+                None => break,
+            }
+        }
+        x
+    }
+
+    /// The item type every branch's element named `id` of choice `cid` is a
+    /// collection of, joined (a number beside a math a math), when every
+    /// branch's is a collection (ADR 0143, decision 2).
+    pub(in crate::compile) fn iface_collection(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+    ) -> Option<ComponentType> {
+        if id.is_empty() {
+            return None;
+        }
+        let types: Vec<ComponentType> = self
+            .choice(cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, id) {
+                NameHit::One(x) => self.collection_item(b, x),
+                _ => None,
+            })
+            .collect::<Option<_>>()?;
+        crate::components::types::join(&types)
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {

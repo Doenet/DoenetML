@@ -777,6 +777,16 @@ pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
 impl ComponentType {
     /// The item type of a list of numbers or of maths (a math, a number,
     /// an integer); none for any other type.
+    /// The item type of a typed list (`TypeDecl::ListOf`).
+    pub fn list_item_type(self) -> Option<ComponentType> {
+        match self.type_decl() {
+            TypeDecl::ListOf(i) => Some(i),
+            _ => None,
+        }
+    }
+
+    /// The item type of a list of numbers or of maths (a math, a number,
+    /// an integer); none for any other type.
     pub fn numeric_list_item(self) -> Option<ComponentType> {
         use ComponentType as C;
         match self.type_decl() {
