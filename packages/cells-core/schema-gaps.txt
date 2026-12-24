@@ -186,11 +186,6 @@ electronConfiguration@createVectors #2866
 electronConfiguration@expand       #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
-endpoint.latex                     #2866
-endpoint.value                     #2866
-equilibriumCurve@numDiscretizationPoints #2866
-equilibriumPoint.latex             #2866
-equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866
 evaluate@format                    #2866
@@ -205,7 +200,6 @@ ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
 legend@applyStyleToLabel           #2866
-list.numItems                      #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
 matrix@expand                      #2866
@@ -229,16 +223,10 @@ periodicSet@createIntervals        #2866
 periodicSet@createVectors          #2866
 periodicSet@expand                 #2866
 periodicSet@format                 #2866
-periodicSet@functionSymbols        #2866
-periodicSet@parseScientificNotation #2866
 periodicSet@simplify               #2866
-periodicSet@splitSymbols           #2866
 periodicSet@unordered              #2866
-piecewiseFunction@expand           #2866
-piecewiseFunction@simplify         #2866
 piecewiseFunction@throughSlopes    #2866
 piecewiseFunction.text             #2866
-point.latex                        #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
@@ -259,7 +247,6 @@ subsetOfReals@createIntervals      #2866
 subsetOfReals@createVectors        #2866
 subsetOfReals@expand               #2866
 subsetOfReals@simplify             #2866
-vector.latex                       #2866
 wrapFunctionPeriodic@extrema       #2866
 wrapFunctionPeriodic@maxima        #2866
 wrapFunctionPeriodic@minima        #2866
