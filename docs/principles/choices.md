@@ -2571,13 +2571,9 @@ expectedFailures:
         ref: "#3901, #4584"
         reason: "a repeat named in a branch is refused (cells-unsupported, \"a <repeat> in a branch interface\"), and an index after the name is refused (cells-banned), so with a repeat in both branches the name and the index are error boxes"
         fails:
-            - 'after step 3 (load): p1 shows'
             - 'after step 3 (load): p2 shows'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
             - "after step 3 (load): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
-            - 'after step 4 (setBoolean): p1 shows'
             - 'after step 4 (setBoolean): p2 shows'
-            - "after step 4 (setBoolean): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
             - "after step 4 (setBoolean): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
 ```
 
@@ -4663,7 +4659,6 @@ expectedFailures:
         ref: "#4594, #4584, #3045"
         reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $cc[1].x is cells-not-indexable"
         fails:
-            - "after step 1 (load): shows"
             - 'after step 2 (load): no error at "$cc[1].x"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc[1].x"'
 ```
@@ -4722,7 +4717,6 @@ expectedFailures:
         ref: "#4594, #4600, #3045"
         reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is cells-unknown-prop"
         fails:
-            - "after step 3 (load): shows"
             - 'after step 4 (load): no error at "$t.x"'
             - 'after step 4 (load): unexpected error cells-unknown-prop at "$t.x"'
 ```
@@ -5596,7 +5590,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$cc.x[1]"'
             - "after the load: unexpected error cells-banned at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
-            - 'after step 1 (load): shows'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$cc.x[1]"'
             - "after step 2 (load): unexpected error cells-banned at \"<text name=\\\"t\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
@@ -6738,13 +6731,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case

@@ -2904,12 +2904,10 @@ expectedFailures:
             - 'after step 1 (reload): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
             - 'after step 1 (reload): unexpected error cells-banned at "$s.x"'
             - 'after step 1 (reload): unexpected error cells-banned at "<text name=\"t\">$s.x</text>"'
-            - 'after step 2 (load): q2 shows'
             - 'after step 2 (load): no error at "$g.x" quoting ["$g.x","$g[1].x"]'
             - 'after step 2 (load): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
             - 'after step 2 (load): unexpected error cells-unknown-prop at "$g.x"'
             - 'after step 2 (load): unexpected error cells-banned at "$s.x"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$g[2].P.x"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -4480,8 +4478,6 @@ expectedFailures:
         fails:
             - 'after step 1 (load): q shows'
             - 'after step 2 (load): p shows'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h5[1]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h5[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[1]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[2]"'
             - 'after step 4 (load): p shows'
@@ -4620,25 +4616,18 @@ expectedFailures:
             - 'after step 2 (load): p shows'
             - 'after step 2 (load): unexpected error cells-banned at "<number>$s[1][1]+$s[2][1]</number>"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$r[2][2]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc2[1]"'
             - 'after step 3 (load): p shows'
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): unexpected error cells-banned at "$s[2][2]"'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$y[2][1]"'
             - 'after step 5 (typeMath): p shows'
             - 'after step 5 (typeMath): unexpected error cells-banned at "$s[2][2]"'
-            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$y[2][1]"'
-            - 'after step 6 (load): unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 7 (typeMath): p shows'
-            - 'after step 7 (typeMath): unexpected error cells-not-indexable at "$g[2]"'
             - 'after step 8 (load): m shows'
             - 'after step 8 (load): unexpected error cells-ambiguous-iteration at "<math name=\"m\" extend=\"$r[1]\"/>"'
             - 'after step 9 (load): q shows'
             - 'after step 9 (load): p shows'
             - 'after step 9 (load): no error at "$r[1][2].n"'
             - 'after step 9 (load): unexpected error cells-unsupported at "$s[2]"'
-            - 'after step 9 (load): unexpected error cells-uncopyable-type at "$r[1][2]"'
 ```
 
 ```yaml case
@@ -4734,8 +4723,6 @@ expectedFailures:
         reason: "an index after a group of one holding a reference is refused (cells-not-indexable), an error box, and where the reference names nothing or a cycle, that error is reported at the index too"
         fails:
             - 'after step 3 (load): p shows'
-            - 'after step 4 (load): p shows'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 6 (load): p shows'
             - 'after step 8 (load): p shows'
             - 'after step 3 (load): unexpected error doenet-w0104 at "$g[1]"'

@@ -76,7 +76,6 @@
 *.fs                               #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
-*.includeGridlines                 #2866
 *.items                            #2866
 *.margins                          #2866
 *.maxNumber                        #2866
@@ -97,9 +96,7 @@
 *.widths                           #2866
 *.xLabel                           #2866
 *.xs                               #2866
-*.xThreshold                       #2866
 *.yLabel                           #2866
-*.yThreshold                       #2866
 *.z                                #2866
 *.zOffset                          #2866
 *.zThreshold                       #2866
@@ -135,13 +132,6 @@ argMin@splitSymbols                #2866
 argMin@unordered                   #2866
 argMin.x                           #2866
 argMin.y                           #2866
-attractTo.relativeToGraphScales    #2866
-attractTo.threshold                #2866
-attractToConstraint.threshold      #2866
-attractToGrid.dx                   #2866
-attractToGrid.dy                   #2866
-attractToGrid.xOffset              #2866
-attractToGrid.yOffset              #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866

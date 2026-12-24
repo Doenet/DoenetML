@@ -1737,7 +1737,6 @@ expectedFailures:
         reason: "no warning; a list input bound to a list of a collect is refused (cells-arity-mismatch), an error box"
         fails:
             - "after the load: shows"
-            - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
