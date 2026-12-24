@@ -312,7 +312,7 @@ const POSITIONS: &[&str] = &[
 
 /// A number's display settings, after its value twice, as
 /// `SymKind::MathText` reads them.
-const NUMBER_SHOWN: &[&str] = &[
+pub(crate) const NUMBER_SHOWN: &[&str] = &[
     "value",
     "value",
     "displayDigits",
@@ -375,7 +375,7 @@ const FORMULA_SHOWN: &[&str] = &[
 ];
 
 /// A math's value and display settings, as `SymKind::MathText` reads them.
-const MATH_SHOWN: &[&str] = &[
+pub(crate) const MATH_SHOWN: &[&str] = &[
     "expr",
     "value",
     "displayDigits",
@@ -457,7 +457,7 @@ const MATH_SHOWN_OPERATORS: &[ComponentType] = &[
 
 /// A number's value and display settings, as `SymKind::MathText` reads
 /// them, where it has no `displayBlanks`: its value is never blank.
-const NUMBER_SHOWN_NEVER_BLANK: &[&str] = &[
+pub(crate) const NUMBER_SHOWN_NEVER_BLANK: &[&str] = &[
     "value",
     "value",
     "displayDigits",
@@ -918,6 +918,12 @@ pub(crate) const DERIVED: &[Derived] = &[
         "math",
         SymKind::LatexAsMath,
         &["latex"],
+    ),
+    // An electron configuration is ordered, as the current core's.
+    echo(
+        &[ComponentType::ElectronConfiguration],
+        "unordered",
+        "false",
     ),
     // A character's text: itself, as the current core's.
     echo(&[ComponentType::Ndash], "text", "–"),

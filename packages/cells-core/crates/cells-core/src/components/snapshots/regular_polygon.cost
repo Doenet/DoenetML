@@ -1,4 +1,5 @@
 no attributes: a triangle about the origin, a vertex at (1, 0): cells 51 · essential 9 · constant 30 · instrs 5 · components 6
+every vertex dragged together moves the center to their mean: cells 55 · essential 9 · constant 32 · instrs 6 · components 7
 a square of a given area, and its sizes: cells 56 · essential 9 · constant 32 · instrs 7 · components 7
 an area from a number, which a vertex drag writes: cells 56 · essential 9 · constant 32 · instrs 7 · components 8
 a pentagon of a given side about a center: cells 60 · essential 9 · constant 34 · instrs 8 · components 8
