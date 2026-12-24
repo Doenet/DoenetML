@@ -1327,6 +1327,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// How a reference breaks its text when it names a text's
+    /// `characters`, `words` or `list` whole, no index (#2988).
+    pub(crate) fn ref_pieces(&self, p: RefId) -> Option<crate::program::text_ops::SplitBy> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rp = plan.prop.filter(|_| plan.entries.is_empty())?;
+        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
+    }
+
     /// A prop of the element a reference names, as an operator's argument.
     pub(crate) fn reference_prop(&mut self, p: RefId, prop: &'static str) -> Result<Arg> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
@@ -3325,12 +3333,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
     /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
-    /// code's blank `subject`.
+    /// code's blank `subject`, and `more` its others.
     pub(crate) fn warn_at_child(
         &mut self,
         child: &Inner,
         code: &'static str,
         message: impl Fn(&str) -> String,
+        more: &[(&'static str, String)],
     ) -> Warned {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
@@ -3346,7 +3355,10 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
         };
-        let args = [("subject", subject.clone())].into_iter().collect();
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
         self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 
