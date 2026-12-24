@@ -283,17 +283,22 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Unless its display settings round a number in it: then the value's
     // own LaTeX, rounded, as the current core's box shows after an entry
     // (`mathInput.box`, #3630).
+    // Padding and the notation are not rounding: the box keeps what was
+    // typed under `padZeros` and `avoidScientificNotation` (#3603).
     let rounds = expr.is_some_and(|cell| {
         !handle.is_nan() && {
-            let full = crate::sym::Display {
-                digits: 17.0,
-                decimals: f64::NAN,
-                small_as_zero: 0.0,
+            let shown = crate::sym::Display {
                 pad_zeros: false,
                 avoid_scientific_notation: false,
                 ..display
             };
-            r.doc.display_plain_text(cell, &display) != r.doc.display_plain_text(cell, &full)
+            let full = crate::sym::Display {
+                digits: 17.0,
+                decimals: f64::NAN,
+                small_as_zero: 0.0,
+                ..shown
+            };
+            r.doc.display_plain_text(cell, &shown) != r.doc.display_plain_text(cell, &full)
         }
     });
     let mut saved = || {

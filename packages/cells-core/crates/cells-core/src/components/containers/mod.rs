@@ -523,6 +523,13 @@ containers! {
     /// graph's curves appear.
     legend: ["legend"] {
         renders: InGraph,
+        // Its label as the current core's graphical components find
+        // one (INHERITANCE-1.9, `plan_label`): its last `<label>`, else
+        // its name with `labelIsName`, else empty; planned only where
+        // read (ADR 0127), as its labels are its entries.
+        props {
+            label: display { text, derived },
+        }
         // Where it sits, a box behind it, and a rectangle swatch for a
         // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
         // row 21): the renderer reads the first two, the view the third.

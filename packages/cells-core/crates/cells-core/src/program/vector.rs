@@ -2753,11 +2753,16 @@ impl VecOp {
                 out[0] = cx;
                 out[1] = cy;
                 out[2] = fmath::hypot(inp[0] - cx, inp[1] - cy);
+                // Points that make no circle (three in a line) leave its
+                // center and radius blank (VALUES-1.2, #4168).
+                no_shape(inp, out);
             }
             VecOp::CircleTwoPointsRadius => {
                 let (cx, cy) = circle_two_points_radius(inp[0], inp[1], inp[2], inp[3], inp[4]);
                 out[0] = cx;
                 out[1] = cy;
+                // Two points too far apart for the radius: as above.
+                no_shape(inp, out);
             }
             VecOp::PolarSlope => {
                 // At distance zero the points coincide whatever the slope
@@ -4350,6 +4355,15 @@ fn slope_and_signed_length(e1: [f64; 2], e2: [f64; 2], fallback: f64) -> (f64, f
         (f64::INFINITY, dy)
     } else {
         (dy / dx, fmath::hypot(dx, dy) * dx.signum())
+    }
+}
+
+/// Outputs of numbers that make no shape, blank: where every input is a
+/// number and an output is NaN, every output is the missing value
+/// (VALUES-1.2, #4168). An input that is no number keeps its NaN.
+fn no_shape(inp: &[f64], out: &mut [f64]) {
+    if out.iter().any(|x| x.is_nan()) && !inp.iter().any(|x| x.is_nan()) {
+        out.fill(crate::program::MISSING);
     }
 }
 

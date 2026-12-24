@@ -284,13 +284,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: no warning at "through=\"(0,0) (1,1) (2,2)\""'
-    cells:
-        ref: "#4168"
-        reason: "the radius and the area are NaN, and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no warning at "through=\"(0,0) (1,1) (2,2)\""'
 ```
 
 ```yaml case
@@ -310,12 +303,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "through=\"(-4,0) (4,0)\""'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c\"'
-    cells:
-        ref: "#4168, #4164"
-        reason: "the center is NaN, and there is no warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(-4,0) (4,0)\""'
 ```
 
 ```yaml case
@@ -357,11 +344,9 @@ expectedFailures:
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
     cells:
         ref: "#4168"
-        reason: "the radius is NaN, and there is no diagnostic"
+        reason: "no diagnostic: an info would be decided at compile, and the points can change"
         fails:
-            - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B $C\""'
-            - "after step 2 (drag): p shows"
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
 ```
 
