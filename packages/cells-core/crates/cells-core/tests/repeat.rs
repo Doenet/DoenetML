@@ -711,3 +711,29 @@ fn a_repeat_over_content_shows_each_item_and_names_in_it() {
         "[1], [2]"
     );
 }
+
+/// An extend of an iteration holding one `$ref` is a copy of what the
+/// reference names, typed as it is, here a math a conditional's branches
+/// declare, following the case shown (#3811; NAMES' case).
+#[test]
+fn an_extend_of_an_iteration_holding_a_reference_is_what_it_names() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/>
+           <conditionalContent name="cc"><case condition="$bi"><math name="x">(1,2,3)</math></case><else><math name="x">(4,5)</math></else></conditionalContent>
+           <math name="m">(6,7)</math>
+           <repeat name="r" for="1" valueName="v">$cc.x</repeat>
+           <repeat name="s" for="1" valueName="v">$m</repeat>
+           <math name="e" extend="$r[1]"/><math name="f" extend="$s[1]"/>
+           <p name="p">$e $e[2] $f</p>"#,
+    )
+    .unwrap();
+    let shows = |doc: &Document| doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shows(&doc).as_deref(), Some("(4, 5) 5 (6, 7)"));
+    let bi = doc.resolve_path("bi").unwrap();
+    let value = doc.prop_cells(bi, "value").unwrap()[0];
+    doc.request(&[Request {
+        cell: value,
+        value: 1.0,
+    }]);
+    assert_eq!(shows(&doc).as_deref(), Some("(1, 2, 3) 2 (6, 7)"));
+}

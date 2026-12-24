@@ -1209,7 +1209,7 @@ impl Outlining<'_> {
             && !over_points(self)
             && let Ok((Some(rt), at)) = self.rd().ref_target(&self.ar, t, p)
         {
-            let referent = self.rd().dast.macro_display(m);
+            let referent = self.rd().dast.macro_written(m);
             // A `<group>` holding nothing: the element is missing, a blank,
             // with an info (VALUES-1.2, `doenet-i0055`).
             if let Some((rt_t, re)) = at

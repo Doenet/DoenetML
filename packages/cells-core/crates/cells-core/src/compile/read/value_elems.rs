@@ -50,9 +50,8 @@ impl SourceReader<'_> {
         if owner.plays(crate::components::Role::BooleanValue) && self.is_list_element(n) {
             return true;
         }
-        // In math, a `<list>` is the typed list too: a list where one value
-        // is read, the blank with a warning, and its items in brackets
-        // (LISTS-1.7, LISTS-2.9).
+        // In a `<math>`, a `<list>` is its value written there: a blank
+        // outside brackets, its items in them (LISTS-1.7, LISTS-2.9, #4315).
         if def.children.kind == ChildrenKind::Math && self.is_list_element(n) {
             return true;
         }
