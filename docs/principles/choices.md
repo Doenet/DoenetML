@@ -2566,19 +2566,6 @@ steps:
       value: true
       expect:
           showsOf: [{ name: p1, shows: "1, 2" }, { name: p2, shows: "2" }]
-expectedFailures:
-    cells:
-        ref: "#3901, #4584"
-        reason: "a repeat named in a branch is refused (cells-unsupported, \"a <repeat> in a branch interface\"), and an index after the name is refused (cells-banned), so with a repeat in both branches the name and the index are error boxes"
-        fails:
-            - 'after step 3 (load): p1 shows'
-            - 'after step 3 (load): p2 shows'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
-            - "after step 3 (load): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
-            - 'after step 4 (setBoolean): p1 shows'
-            - 'after step 4 (setBoolean): p2 shows'
-            - "after step 4 (setBoolean): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
-            - "after step 4 (setBoolean): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
 ```
 
 ```yaml case

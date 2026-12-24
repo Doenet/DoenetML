@@ -2742,11 +2742,33 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `p`, an element written among this element's children (a `<group>`
     /// of one, then what it holds): what hides that operand here (#2982).
     /// None for one a `$ref` names, which is shown wherever its source is
-    /// hidden, and for any path but one of elements.
+    /// hidden, and for any path but one of elements. An entry of a list
+    /// written there (a `<shuffle>`'s inside a `<sort>`, #4178) is hidden
+    /// by that entry's hide too.
     pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
         let r = &self.p.ar.refs[p.index()];
+        let entry = match &r.entries[..] {
+            [] => None,
+            [e] if e.width == 1 => Some(e.index.constant_value()?),
+            _ => return None,
+        };
+        if let Some(k) = entry {
+            let mut whole = r.clone();
+            whole.entries = Vec::new();
+            let whole = self.p.ar.push_ref(whole);
+            let n = self.static_entries(whole)?;
+            let k = usize::try_from(k).ok().filter(|k| (1..=n).contains(k))?;
+            let mut list = self.p.ar.refs[p.index()].clone();
+            list.entries = Vec::new();
+            list.prop = None;
+            let list = self.p.ar.push_ref(list);
+            let mut out = self.path_hides(list)?;
+            if let Some(hides) = self.entry_hides(list, n) {
+                out.extend(hides.get(k - 1).copied());
+            }
+            return Some(out);
+        }
         if r.hops != 0
-            || !r.entries.is_empty()
             || (r.node != NodeId::NONE
                 && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro)
             || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
