@@ -62,7 +62,7 @@ refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 �
 an award extending one with a when is an error at it: cells 42 · essential 12 · constant 16 · instrs 13 · components 7
 an award extending another with content of its own is an error at it: cells 43 · essential 12 · constant 17 · instrs 13 · components 5
 referencesAreResponses may name a point: cells 46 · essential 15 · constant 18 · instrs 12 · components 7
-referencesAreResponses names an indexed reference a when reads: cells 93 · essential 31 · constant 26 · instrs 34 · components 23
+referencesAreResponses names an indexed reference a when reads: cells 91 · essential 31 · constant 26 · instrs 32 · components 23
 referencesAreResponses names a reference through an index from an input: cells 63 · essential 16 · constant 35 · instrs 11 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 49 · essential 13 · constant 19 · instrs 16 · components 9
 a when beside other content is content, compared with neither of two inputs: cells 56 · essential 21 · constant 16 · instrs 18 · components 8

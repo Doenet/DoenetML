@@ -158,8 +158,9 @@ pub(in crate::compile) struct Settled {
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
-    /// The elements made for them, each planned as one written with
-    /// `extend` is.
+    /// The elements made for them, and for the values of an iteration a
+    /// group extends by a cell (`$r[$k]`, #3811), each planned as one
+    /// written with `extend` is.
     pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one

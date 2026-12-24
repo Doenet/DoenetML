@@ -1554,18 +1554,6 @@ expectedFailures:
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): no error at "$st[2]"'
             - 'after step 4 (load): unexpected warning doenet-w0104 at "$st[2]": No referent found for reference: `$st[2]`'
-    cells:
-        ref: "#3045"
-        reason: "each error's message names the component, not the reference as written and the tag; the option's is an unknown reference to $o"
-        fails:
-            - 'after the load: no error at "$sec[2]" quoting ["$sec[2]","<section>"]'
-            - 'after the load: unexpected error cells-not-indexable at "$sec[2]"'
-            - 'after step 1 (load): no error at "$q[1]" quoting ["$q[1]","<p>"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$q[1]"'
-            - 'after step 2 (load): no error at "$o[1]" quoting ["$o[1]","<option>"]'
-            - 'after step 2 (load): unexpected error doenet-w0104 at "$o[1]"'
-            - 'after step 3 (load): no error at "$sec[1]" quoting ["$sec[1]","<section>"]'
-            - 'after step 3 (load): unexpected error cells-not-indexable at "$sec[1]"'
 ```
 
 ```yaml case
@@ -2801,16 +2789,6 @@ doenetML: |
     <p><list name="l6">1 <list>5 <math simplify>$l6[1]+1</math></list> <math simplify>$l6[3]+10</math></list></p>
     <p><list name="ls"><sequence length="2"/><math>3</math><math simplify>$ls[3]+1</math></list></p>
 expect: { shows: "7, 8 1, 5, 6, 16 1, 5, 6, 16 1, 1, 2, 12 1, 4, 5, 6, 16 1, 4, 5, 15 1, 7, 8, 18 1, 7, 8, 18 1, 5, 2, 12 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#4176, #3822"
-        reason: "an entry read past a repeat written before it is a cycle (e0005), and its list a type mix (e0076)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l3\">1 <repeat for=\"3 4\" '
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l5\">1 <repeat for=\"$k\" '
-            - 'after the load: unexpected error doenet-e0005 at "$l3[3]"'
-            - 'after the load: unexpected error doenet-e0005 at "$l5[3]"'
 ```
 
 ```yaml case

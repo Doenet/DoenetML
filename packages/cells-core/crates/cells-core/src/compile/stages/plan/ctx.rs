@@ -2966,6 +2966,11 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.point_entries(self.t, self.e, pieces, max)
     }
 
+    /// Whether `p` names whole a list of points whose count is a cell.
+    pub(crate) fn names_live_points(&self, p: RefId) -> bool {
+        self.p.rd.names_live_points(&self.p.ar, self.t, p)
+    }
+
     /// Record which of the element's `n` entries, from its children
     /// `pieces`, are its element children as they stand, each its own
     /// row (ADR 0041, decision 4): a value list's, whose entries are its
@@ -3019,6 +3024,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
     pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
         self.p.names_group_of_several(self.t, p)
+    }
+
+    /// How many components the `<group>` of several reference `p` names
+    /// holds, and the tag of the first; None for anything else.
+    pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
+        self.p.held_by_group(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal
@@ -3212,6 +3223,35 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         }
         self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
+    }
+
+    /// The `<math>` reference `p` names, as math, where the build lowers it
+    /// to numbers (ADR 0005): as written (math.content), its value written
+    /// by a request, run back through its formula (INTERACTION-1.3). One
+    /// that is a number written takes a math that is no number too, as a
+    /// symbolic number (ADR 0139, amended). None for any other referent.
+    pub(crate) fn lowered_math(&mut self, p: RefId) -> Option<Source> {
+        if self.ref_written_tag(p) != Some("math") {
+            return None;
+        }
+        let symbolic = self.ref_content_one_number(p, Numbers::Literal);
+        if !symbolic && !self.ref_content_one_number(p, Numbers::Lowered) {
+            return None;
+        }
+        let whole = |p| Arg::Ref(p, crate::compile::ir::Sel::Whole);
+        let ty = self.ref_elem_type(p)?;
+        // `written` is private, no name an author's reference resolves.
+        let mut cell = |name: &str| {
+            let at = ty.prop_defs().iter().position(|d| d.name == name)?;
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+            Some(self.p.ar.push_ref(plan))
+        };
+        let (written, expr) = (cell("written")?, cell("expr")?);
+        Some(Source::op(
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic }),
+            vec![whole(p), whole(written), whole(expr)],
+        ))
     }
 
     /// Whether the element's own content `nodes` is one number, as
@@ -4211,6 +4251,27 @@ impl<'a> PlanCtx<'_, 'a> {
     /// sequence (a select of one names one); None when it names one value.
     pub(crate) fn static_entries(&self, p: RefId) -> Option<usize> {
         self.p.static_entries(self.t, p)
+    }
+
+    /// How many points the list of points reference `p` names whole has, a
+    /// shape's (`$pg.vertices`) among them, as many as the source counts.
+    pub(crate) fn static_points(&self, p: RefId) -> Option<usize> {
+        self.p.static_points(self.t, p)
+    }
+
+    /// A reference to how many points the list of points `p` names whole
+    /// has, by the prop that says (`$pg.numVertices`).
+    pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
+        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let whole = match r.prop {
+            None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
+            Some(rp) => rp == RefProp::of(ty, PropSel::At(PropAt::List)),
+        };
+        if !whole || !r.entries.is_empty() || !ty.lists_points() {
+            return None;
+        }
+        self.ref_prop(p, ty.list_len_prop()?)
     }
 
     /// Whether reference `p` names a combined prop read as a list of its

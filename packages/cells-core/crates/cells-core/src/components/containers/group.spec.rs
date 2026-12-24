@@ -62,9 +62,9 @@ spec! {
         diagnostics[]
     }
 
-    case "a group extending an iteration by an index a reader changes is refused" {
+    case "a group extending an iteration by an index a reader changes follows it" {
         doenet r#"<mathInput name="k" prefill="2" labelIsName/><repeatForSequence from="5" to="7" valueName="v" name="r"><number>$v</number></repeatForSequence>
                   <group extend="$r[$k]" name="h"/>"#;
-        diagnostics["cells-uncopyable-type"]
+        diagnostics["doenet-i0054"]
     }
 }

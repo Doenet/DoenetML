@@ -1912,3 +1912,72 @@ fn a_sequences_invalid_parameters_are_told_and_not_read() {
         assert_eq!(text(&doc, "t"), shown, "{src}");
     }
 }
+
+/// An error at a reference or a sort quotes what the author wrote: a
+/// function reference whole, what an index can't select in, and the group
+/// a sort can't compare (DIAGNOSTICS-2.7, #3045).
+#[test]
+fn an_error_quotes_what_the_author_wrote() {
+    const SECTION: &str = r#"<section name="sec"><math>a</math><p name="q">b</p></section>"#;
+    const OPTION: &str = r#"<select name="s"><option name="o"><math>a</math></option></select>"#;
+    const GROUP: &str = r#"<setup><group name="g"><math>3</math><text>4</text></group></setup>"#;
+    for (before, src, code, quotes) in [
+        ("", "<p>$$f(2)</p>", "doenet-w0104", vec!["`$$f(2)`"]),
+        (
+            "<math name=\"m\">2</math>",
+            "<p>$$f($m, 3)</p>",
+            "doenet-w0104",
+            vec!["`$$f($m, 3)`"],
+        ),
+        (
+            "",
+            r#"<evaluate function="$f" input="2"/>"#,
+            "doenet-w0104",
+            vec!["'$f'"],
+        ),
+        (
+            SECTION,
+            "<p>$sec[2]</p>",
+            "doenet-w0180",
+            vec!["`$sec[2]`", "`<section>`"],
+        ),
+        (
+            SECTION,
+            "<p>$sec.q[1]</p>",
+            "doenet-w0180",
+            vec!["`$sec.q[1]`", "`<p>`"],
+        ),
+        (
+            OPTION,
+            "<p>$o[1]</p>",
+            "doenet-w0180",
+            vec!["`$o[1]`", "`<option>`"],
+        ),
+        (
+            GROUP,
+            "<sort>$g</sort>",
+            "doenet-e0077",
+            vec!["`<sort>`", "`<group>` of 2 components", "\"math\""],
+        ),
+        (
+            GROUP,
+            "<sortIndices>$g</sortIndices>",
+            "doenet-e0077",
+            vec!["`<sortIndices>`", "`<group>` of 2 components"],
+        ),
+    ] {
+        let doc = load(&format!("{before}{src}")).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .collect();
+        assert!(!errors.is_empty(), "{src}");
+        assert_eq!(errors[0].code, code, "{src}: {}", errors[0].message);
+        for quote in quotes {
+            assert!(
+                errors[0].message.contains(quote),
+                "{src}: {}",
+                errors[0].message
+            );
+        }
+    }
+}

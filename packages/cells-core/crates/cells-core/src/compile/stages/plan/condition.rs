@@ -150,6 +150,15 @@ impl Compare {
 
 /// Planning, conditions: comparisons and boolean operators over math, as hidden
 /// ports of the element. Never reads another element's plan (ADR 0029).
+/// The values chosen in a choice input, a list of texts whose count follows
+/// the choice ([`Planning::chosen_texts`]).
+struct ChosenTexts {
+    /// How many are chosen.
+    count: RefId,
+    /// Each entry it can have, the missing value past its end.
+    items: Vec<RefId>,
+}
+
 impl<'a> Planning<'a> {
     /// A condition as hidden ports of element `e`; returns the port holding
     /// 1 or 0. Comparisons (`< <= > >= = !=`), `and`/`&&`, `or`/`||`,
@@ -306,11 +315,10 @@ impl<'a> Planning<'a> {
                     && after.starts_with(')')
             })
         };
-        if !refs
-            .iter()
-            .enumerate()
-            .any(|(k, &m)| self.rd.node_reads_text(t, scope, m) && !in_isblank(k))
-        {
+        if !refs.iter().enumerate().any(|(k, &m)| {
+            (self.rd.node_reads_text(t, scope, m) && !in_isblank(k))
+                || self.chosen_texts(t, scope, m).is_some()
+        }) {
             return Ok(None);
         }
         let clauses = Clauses {
@@ -390,6 +398,7 @@ impl<'a> Planning<'a> {
                 partial: compare.partial,
                 unordered,
                 exact: compare.exact_positions,
+                live: 0,
             }),
             args,
         ))))
@@ -420,6 +429,9 @@ impl<'a> Planning<'a> {
             },
         };
         enum Side {
+            /// The texts chosen in a choice input that selects several, or
+            /// its `selectedValues`: a list whose count follows the choice.
+            Chosen(ChosenTexts),
             /// A list, by its reference, and whether its entries are texts.
             List(RefId, bool),
             /// A text read by reference: one entry.
@@ -436,6 +448,10 @@ impl<'a> Planning<'a> {
             sides.push(match lone {
                 Some(k) => {
                     let n = refs[k];
+                    if let Some(chosen) = self.chosen_texts(t, scope, n) {
+                        sides.push(Side::Chosen(chosen));
+                        continue;
+                    }
                     let list = self
                         .rd
                         .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
@@ -456,8 +472,8 @@ impl<'a> Planning<'a> {
                 None => Side::Lit(s.to_string()),
             });
         }
-        let text_list = |s: &Side| matches!(s, Side::List(_, true));
-        let any_list = |s: &Side| matches!(s, Side::List(..));
+        let text_list = |s: &Side| matches!(s, Side::List(_, true) | Side::Chosen(_));
+        let any_list = |s: &Side| matches!(s, Side::List(..) | Side::Chosen(_));
         let equality = matches!(rel, "=" | "!=");
         // Two lists of any type, compared: only an empty one is decided
         // here, as the engine reads an empty list as a blank.
@@ -481,9 +497,12 @@ impl<'a> Planning<'a> {
                     super::lists::Splice::Entries(n) if n < 32 => n,
                     _ => return Ok(None),
                 },
+                Side::Chosen(c) => c.items.len(),
                 _ => 1,
             };
         }
+        let live = |k: usize| matches!(sides[k], Side::Chosen(_));
+        let live = [live(0), live(1)];
         let constant = |wiring: &mut ElemWiring, v: bool| {
             wiring.hidden(Source::constant(if v { 1.0 } else { 0.0 }))
         };
@@ -494,7 +513,7 @@ impl<'a> Planning<'a> {
                 p
             }
         };
-        if equality && (counts[0] == 0 || counts[1] == 0) {
+        if equality && (counts[0] == 0 || counts[1] == 0) && live == [false; 2] {
             let eq = counts[0] == counts[1];
             return Ok(Some(constant(wiring, eq == (rel == "="))));
         }
@@ -506,6 +525,11 @@ impl<'a> Planning<'a> {
         let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
         for (k, s) in sides.iter().enumerate() {
             entries.push(match s {
+                Side::Chosen(c) => c
+                    .items
+                    .iter()
+                    .map(|&q| wiring.hidden(Source::reference(q)))
+                    .collect(),
                 Side::List(p, _) => {
                     let (rt, x) = self
                         .rd
@@ -536,6 +560,13 @@ impl<'a> Planning<'a> {
             });
         }
         if equality {
+            // A list of none known at load beside one that follows a value:
+            // read second, as the first is never counted empty.
+            if entries[0].is_empty() {
+                entries.swap(0, 1);
+            }
+            let swapped = counts[0] == 0;
+            let live = if swapped { [live[1], live[0]] } else { live };
             let (typed, wanted) = (entries[0].len(), entries[1].len());
             let eq = wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::TextListEquals {
@@ -545,6 +576,7 @@ impl<'a> Planning<'a> {
                     partial: compare.partial,
                     unordered,
                     exact: compare.exact_positions,
+                    live: u8::from(live[0]) | u8::from(live[1]) << 1,
                 }),
                 entries.concat(),
             ));
@@ -556,24 +588,38 @@ impl<'a> Planning<'a> {
             Some(r) => (true, r),
             None => (false, rel),
         };
-        let (inner, outer) = match rel {
+        let (inner, outer, at) = match rel {
             "superset" => (
                 entries.pop().expect("two sides"),
                 entries.pop().expect("two sides"),
+                1,
             ),
-            "elementof" if counts[0] != 1 => return Ok(None),
+            // A list is an element of nothing here.
+            "elementof" if counts[0] != 1 || live[0] => return Ok(None),
             _ => {
                 let outer = entries.pop().expect("two sides");
-                (entries.pop().expect("two sides"), outer)
+                (entries.pop().expect("two sides"), outer, 0)
             }
+        };
+        // How many of the smaller side's entries there are, where that
+        // follows a value: one past them is not asked for. (No text equals
+        // the missing value past the larger side's.)
+        let inner_count = match &sides[at] {
+            Side::Chosen(c) => Some(wiring.hidden(Source::reference(c.count))),
+            _ => None,
         };
         let text_eq = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: compare.case_insensitive,
             exact: true,
         });
         let mut all: Option<Port> = None;
-        for &a in &inner {
-            let mut any: Option<Port> = None;
+        for (i, &a) in inner.iter().enumerate() {
+            let mut any: Option<Port> = inner_count.map(|count| {
+                wiring.hidden(Source::op(
+                    OpSpec::Lt,
+                    vec![Arg::Own(count), Arg::Const((i + 1) as f64)],
+                ))
+            });
             for &b in &outer {
                 let eq = wiring.hidden(Source::computed(text_eq, vec![a, b]));
                 any = Some(match any {
@@ -591,6 +637,31 @@ impl<'a> Planning<'a> {
         Ok(Some(negated(wiring, holds, not)))
     }
 
+    /// The texts chosen in the choice input `n` names, one that selects
+    /// several (a bare `$ci`), or that `n`'s `$ci.selectedValues` lists
+    /// (choiceInput.select-multiple, #3691): how many, and a reference to
+    /// each entry it can have, the missing value past its end. None for
+    /// anything else, choices of maths among them, and where the records
+    /// don't tell how many choices there are.
+    fn chosen_texts(&mut self, t: TemplateId, scope: ElemId, n: NodeId) -> Option<ChosenTexts> {
+        let p = self
+            .rd
+            .plan_value_ref(&mut self.ar, t, scope, n, "a condition")
+            .ok()?;
+        let seq = self.rd.live_sequence(&self.ar, t, p)?;
+        let cap = seq
+            .entries
+            .filter(|&k| k <= crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+        let mut whole = self.ar.refs[p.index()].clone();
+        let mut count = whole.clone();
+        (whole.prop, count.prop) = (Some(seq.prop), Some(seq.live));
+        let (whole, count) = (self.ar.push_ref(whole), self.ar.push_ref(count));
+        let items: Vec<RefId> = (1..=cap).map(|k| self.entry_ref(t, whole, k)).collect();
+        let first = *items.first()?;
+        (self.rd.ref_value_kind(&self.ar, t, first) == Some(ValueKind::Text))
+            .then_some(ChosenTexts { count, items })
+    }
+
     /// Clause `tree` of a condition holding a text value, as a port.
     fn plan_clause(
         &mut self,
@@ -600,6 +671,14 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         match tree {
             Clause::Leaf(s) => {
+                // The values chosen in a choice input that selects several,
+                // compared as they are alone (#3691).
+                if placeholders(s).any(|k| self.chosen_texts(c.t, c.scope, c.refs[k]).is_some())
+                    && let Some(port) =
+                        self.list_relation(c.t, c.scope, s.trim(), c.refs, c.compare, wiring)?
+                {
+                    return Ok(port);
+                }
                 let reads_text =
                     placeholders(s).any(|k| self.rd.macro_reads_text(c.t, c.scope, c.refs[k]));
                 if reads_text {
