@@ -399,6 +399,7 @@ impl Outlining<'_> {
             follows: None,
             follow_pick: None,
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -669,6 +670,7 @@ impl Outlining<'_> {
             follows: None,
             follow_pick: None,
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())

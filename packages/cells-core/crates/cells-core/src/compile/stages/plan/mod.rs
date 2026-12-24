@@ -1296,8 +1296,8 @@ impl<'a> Planning<'a> {
             // A conditional following another, made for a copy of an
             // interface name (#3840): planned by type, its case that one's.
             if let Body::Choice(c) = row.body
-                && self.rd.choice(c).follows.is_some()
-                && self.rd.choice(c).reactive
+                && ((self.rd.choice(c).follows.is_some() && self.rd.choice(c).reactive)
+                    || self.rd.choice(c).by_iteration)
             {
                 return Ok(ElemShape::ByType(None));
             }

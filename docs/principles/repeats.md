@@ -1082,13 +1082,6 @@ expect: { shows: "1, 3" }
 name: a paragraph and a group of paragraphs are content, one type
 doenetML: <setup><p name="a">one</p><group name="g"><p>two</p><p>three</p></group></setup><repeat for="$a $g" valueName="v"><div>$v</div></repeat>
 expect: { shows: "one two three" }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a for of several references is cells-unsupported: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$a $g\"'
 ```
 
 ```yaml case
