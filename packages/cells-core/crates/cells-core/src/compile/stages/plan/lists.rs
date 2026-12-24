@@ -585,10 +585,12 @@ impl<'a> Planning<'a> {
         // list fixes (#4176). Refused, not read as one entry.
         let mut pieces = pieces;
         for piece in pieces.iter_mut() {
-            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
-                && let Some(q) = self.blank_valueless(t, e, piece, p)
-            {
-                *piece = ListPiece::Reference(q);
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
+                if let Some(q) = self.blank_valueless(t, e, piece, p) {
+                    *piece = ListPiece::Reference(q);
+                } else {
+                    self.read_shown_equation(t, e, p);
+                }
             }
         }
         if converts && !capped && pieces.len() > 1 {
@@ -1197,6 +1199,31 @@ impl<'a> Planning<'a> {
         }
         out.truncate(cut_at(out.len(), max));
         Ok(out)
+    }
+
+    /// Reference `p` of list `e` of template `t`, a list of maths, where it
+    /// names a `<line>` whole: its equation, as a `<math>` reads it
+    /// (REFERENCES-2.2, #4166).
+    fn read_shown_equation(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let own = self.rd.own_row(t, e).component_type;
+        if !matches!(own.type_decl(), TypeDecl::ListOf(x) if x.tag() == "math") {
+            return;
+        }
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return;
+        }
+        let Some(ty) = self.rd.ref_target_type(&self.ar, t, p).ok().flatten() else {
+            return;
+        };
+        if ty.def().default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows {
+                prop: "equation", ..
+            }) = ty.typing().and_then(|t| t.stands_in)
+            && let Some(prop) = RefProp::named(ty, "equation")
+        {
+            self.ar.ref_mut(p).prop = Some(prop);
+        }
     }
 
     /// Piece `piece`, reference `p`, of list `e` of template `t`, where
