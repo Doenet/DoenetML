@@ -227,11 +227,11 @@ impl Dast {
             out.push(0);
         }
         u32s(&mut out, StrId::u32s(&self.str_));
-        // An attribute written empty is written where it stands, past its
-        // element's others (`Dast::hide_empty_values`), which loading hides
-        // again.
+        // An attribute written empty, or one of the parser's bookkeeping,
+        // is written where it stands, past its element's others
+        // (`Dast::hide_empty_values`), which loading hides again.
         let mut a_count = self.a_count.clone();
-        for &(n, _) in self.emptied() {
+        for &(n, _) in self.emptied().iter().chain(self.bookkeeping()) {
             a_count[n.index()] += 1;
         }
         for v in [&self.a_start, &a_count, &self.c_start, &self.c_count] {

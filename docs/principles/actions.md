@@ -3251,14 +3251,13 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
     cells:
         ref: "#2989, #4098"
-        reason: "a list of vectors of mixed dimension is refused (a vector list's entry is a pair), and a write that would change an entry's dimension is no error at load"
+        reason: "a write that would change an entry's dimension is no error at load, and a point read in a math newValue is cells-bad-math"
         fails:
             - "v shows"
             - "b shows"
             - 'no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-            - 'unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
             - 'unexpected info doenet-w0223 at "<updateValue name=\"u5\" target=\"$pl[2].coords\" newValue=\"(5,6,7)\"/>"'
 ```
@@ -3283,17 +3282,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "(1, 2) | (1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#3445, #2989"
-        reason: 'unsupported: a <list type="vector">; a point has two coordinates, so the piece 2 is (2, ＿)'
-        fails:
-            - "after the load: v shows"
-            - "after step 1 (click): v shows"
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
-            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
-            - "after step 2 (click): v shows"
-            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) 2</list>"'
 ```
 
 ```yaml case
