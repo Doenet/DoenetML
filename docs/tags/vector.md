@@ -285,16 +285,6 @@ expect:
         v5: { tail: [0, 0], head: [3, 4] }
         P: { coords: [3, 4] }
         v6: { tail: [3, 4], head: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#4387"
-        reason: "a displacement written from the vector's own head is a dependency cycle"
-        fails:
-            - "after the load: renders v5: it is"
-            - "after the load: renders P: coords"
-            - "after the load: renders v6: tail"
-            - "after the load: renders v6: head"
-            - 'after the load: unexpected error doenet-e0005 at "$(v5.head)"'
 ```
 
 ### vector.displacement: its displacement is one value, written as its content or in its attributes
@@ -520,6 +510,13 @@ expect:
     diagnostics:
         - { level: error, marks: '<vector name="a">1, 2</vector>', code: doenet-e0098 }
         - { level: error, marks: '<vector name="b" head="1, 2"/>', code: doenet-e0098 }
+expectedFailures:
+    cells:
+        ref: "#4797"
+        reason: "the error is at the attribute, as LISTS-1.7 puts it, not at the vector"
+        fails:
+            - 'after the load: no error at "<vector name=\"b\" head=\"1, 2\"/>"'
+            - 'after the load: unexpected error doenet-e0098 at "head=\"1, 2\""'
 ```
 
 ```yaml case

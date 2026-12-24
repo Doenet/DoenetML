@@ -62,6 +62,16 @@ impl SlotCells {
     fn live_roots(&self, x: &Expanded<'_>) -> Vec<SlotId> {
         let mut stack: Vec<SlotId> = Vec::new();
         let (rendered, in_sticky, as_value) = x.components.placement(x.root);
+        // The hides of the entries of an ordered list, where one shows
+        // elsewhere (`Stamp::view_reads_hides`).
+        let shown = [&x.components.hidden_with, &x.components.entry_of];
+        #[allow(clippy::iter_over_hash_type, reason = "roots of a walk, a set")]
+        for &(c, _) in shown.into_iter().flat_map(|m| m.values()) {
+            let (shape, np) = (x.components.shape(c), x.slots().n_public(c));
+            for pi in shape.hide_slots(np).chain(shape.own_hide_slots(np)) {
+                stack.push(self.cell_of(x.slots().slot(c, pi)));
+            }
+        }
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);

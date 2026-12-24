@@ -220,17 +220,19 @@ impl<'a> Planning<'a> {
                     None => default(def.default, pi),
                 },
                 (None, PropFrom::AttributeOr { alias }) => {
-                    match site_attr(d, &sites, def.attr_name()) {
+                    let given = match site_attr(d, &sites, def.attr_name()) {
                         Some((si, a)) => {
                             let site = &sites[si];
-                            let v = self.rd.plan_value(
-                                &mut self.ar,
-                                site.t,
-                                site.scope,
-                                def.attr_name(),
-                                d.attr_children(a),
-                                None,
-                            )?;
+                            let node = self.rd.own_row(site.t, site.e).node;
+                            self.rd
+                                .plan_number_attr(&mut self.ar, site.t, site.scope, node, a)?
+                                .map(|v| (si, v))
+                        }
+                        None => None,
+                    };
+                    match given {
+                        Some((si, v)) => {
+                            let site = &sites[si];
                             // A number, as the prop it stands in for is.
                             let v = self.number_of_math_ref(site.t, v);
                             self.read_at_site(site, v)
@@ -251,6 +253,15 @@ impl<'a> Planning<'a> {
                 (None, PropFrom::Children) => match &children.value {
                     // A mathInput's `prefill` stands in for blank children.
                     ChildValue::Blank => match def.attr.and_then(|a| site_attr(d, &sites, a)) {
+                        // Several values where one is read: an error at
+                        // it, and it is as if not written (LISTS-1.7).
+                        Some((si, a))
+                            if let node = self.rd.own_row(sites[si].t, sites[si].e).node
+                                && let Some(error) = self.rd.attr_commas(node, a) =>
+                        {
+                            self.ar.error_at(node, &error);
+                            default(def.default, pi)
+                        }
                         Some((si, a)) => {
                             let site = &sites[si];
                             let v = match self.rd.try_value(
@@ -353,7 +364,7 @@ impl<'a> Planning<'a> {
                     || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
                         && writes(Some(def.attr_name())))
                     || (matches!(def.from, PropFrom::Children) && child_site == 0);
-                if !written && is_seeded_leaf(&source) {
+                if !written && is_seeded_leaf(&source, &self.ar.coord_exprs) {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
                         self.referent_port_arg(&sites[1], Port::table(pi)),
                     )))
@@ -402,7 +413,7 @@ impl<'a> Planning<'a> {
                 // (#2987).
                 if matches!(
                     source,
-                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                    Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_) | Leaf::GivenMath(_))
                 ) {
                     self.planned
                         .given
@@ -636,11 +647,13 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.type_mix(node, &message)
             }
-            // A repeat, a select of several or a group holding a repeat is
-            // several components, not the one value a `<number>` reads: a
+            // A list, a repeat, a select of several or a group holding a repeat
+            // is several (a list whatever its count, #4458), not the one value a `<number>` reads: a
             // type mismatch, the blank (LISTS-1.7, #3015), as in a math.
             ChildValue::Reference(p)
-                if shows_number && self.rd.names_several_whole(&self.ar, t, *p) =>
+                if shows_number
+                    && (self.rd.names_several_whole(&self.ar, t, *p)
+                        || self.rd.names_a_list_value(&self.ar, t, *p)) =>
             {
                 let node = self.ar.refs[p.index()].node;
                 let message = list_in_math(&self.rd.dast.macro_display(node));
@@ -650,6 +663,12 @@ impl<'a> Planning<'a> {
             // math text of it.
             ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {
                 Source::math(self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)?)
+            }
+            // A boolean counted as 1 or 0: a `hide` not given is 0.
+            ChildValue::Reference(p)
+                if shows_number && let Some(p) = self.ar.own_hide_as_number(*p) =>
+            {
+                Source::reference(p)
             }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
@@ -675,6 +694,10 @@ impl<'a> Planning<'a> {
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
+                // A `<number>` is one value: a list in it outside brackets
+                // is a type mismatch, as in a `<math>` (LISTS-1.7, #4458).
+                let one_value = self.ar.one_value_math;
+                self.ar.one_value_math |= shows_number;
                 let r = if scientific {
                     self.rd
                         .scientific_math_text(&v.nodes)
@@ -683,6 +706,7 @@ impl<'a> Planning<'a> {
                     self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
                 };
                 self.ar.booleans_in_math = was;
+                self.ar.one_value_math = one_value;
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
@@ -892,17 +916,19 @@ impl<'a> Planning<'a> {
 }
 
 /// Whether `source` is a given value a copy with state seeds from its
-/// referent's (ADR 0056): a given leaf, or a seed of its own.
-pub(super) fn is_seeded_leaf(source: &Source) -> bool {
-    matches!(
-        source,
-        Source::Leaf(
-            Leaf::Given(_)
-                | Leaf::GivenText(_)
-                | Leaf::GivenMath(_)
-                | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol
+/// (one of `coords`), or a seed of its own.
+pub(super) fn is_seeded_leaf(source: &Source, coords: &crate::fx::HashSet<ExprId>) -> bool {
+    matches!(source, Source::Flow(Flow::Math(x)) if coords.contains(x))
+        || matches!(
+            source,
+            Source::Leaf(
+                Leaf::Given(_, _)
+                    | Leaf::GivenText(_)
+                    | Leaf::GivenMath(_)
+                    | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+            )
         )
-    )
 }
 
 #[cfg(test)]

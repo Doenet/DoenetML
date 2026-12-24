@@ -121,6 +121,9 @@ type RefKey<'c> = (u32, &'c [Step], Option<RefProp>, &'c [EntryIndex], u8);
 /// (a key's bytes are counted at load).
 fn then_code(then: Option<ValueText>) -> u8 {
     then.map_or(0, |t| {
+        if let Some((k, _)) = t.words {
+            return 1 << 7 | k;
+        }
         1 | u8::from(t.latex) << 1
             | u8::from(t.boolean) << 2
             | u8::from(t.number) << 3
@@ -400,7 +403,9 @@ impl Share<'_> {
                     .as_ref()
                     .map_or(String::new(), |o| format!("\u{3}{o:?}"));
                 let mut plans = plans.iter();
-                for &n in nodes.iter() {
+                // As it is read ([`SymText::spell`]): a group written in it
+                // is its content, a setup nothing.
+                for &n in spliced(self.dast, nodes).iter() {
                     match self.dast.kind(n) {
                         NodeKind::Text => text.push_str(self.dast.str(n)),
                         NodeKind::Macro | NodeKind::Element => {
@@ -465,6 +470,8 @@ impl Share<'_> {
             Flow::MathHandle(x, _) | Flow::MathValue(x) if self.c.arena.no_cells(*x) => {
                 return None;
             }
+            // Nor is a coordinate written as a symbol (`(2x, 2)`).
+            Flow::Math(x) if self.c.coord_exprs.contains(x) => return None,
             // Lowered from its expression alone.
             Flow::Math(x) if own_math => {
                 (What::Math(self.c.expr_class[x.index()].get()), None, vec![])

@@ -32,8 +32,8 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
+pub(crate) use shape::{SameCell, entry_item_type};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -1709,9 +1709,17 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
-            // A math's expression: a math choice input's `selectedValue`,
-            // its default (#3731).
-            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
+            // A math's expression: a math choice input's `selectedValue`
+            // (#3731) and a subset input's `subsetValue`, their defaults.
+            (_, Some(r))
+                if name == "expr"
+                    && matches!(
+                        self,
+                        ComponentType::MathChoiceInput | ComponentType::SubsetOfRealsInput
+                    ) =>
+            {
+                Some(r)
+            }
             _ => Some(name),
         }
     }
@@ -1733,6 +1741,12 @@ impl ComponentType {
     /// Containers whose children are rendered; `extend` copies them deeply.
     pub fn container(self) -> bool {
         self.def().flags.container
+    }
+
+    /// A container never drawn (a `<setup>`): no component of the group,
+    /// iteration, pick or case that holds it (LISTS-2.4).
+    pub fn is_aside(self) -> bool {
+        self.container() && self.renders() == Renders::Never
     }
 
     /// Function, derivative and answer: planned as math cells.
@@ -1908,9 +1922,11 @@ impl ComponentType {
     }
 
     /// Whether a `<collect>` gathers from inside an element of this type:
-    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    /// not from a `<setup>`, whose content is defined, not shown (#3873),
+    /// nor the vertices of a shape over a repeat's or a collect's points,
+    /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
-        self != ComponentType::Setup
+        self != ComponentType::Setup && self.def().machinery != Some(Machinery::OverIterations)
     }
 
     /// The structural cell of a type built like a repeat (one scope per
@@ -2259,13 +2275,26 @@ impl ComponentType {
 
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
-/// (DIAGNOSTICS-2.8, #3250). A boolean written empty is true, and a text,
-/// a list or a keyword written empty is a value of its own.
-pub(crate) fn attr_takes_one_value(tag: &str, attr: &str) -> bool {
+/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
+/// a text, a list or a keyword written empty is a value of its own. One
+/// holding only `spaces` is written empty, a boolean's too
+/// (ATTRIBUTES-1.1, #4588).
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
     use crate::compile::api::ValueKind as K;
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
+    if spaces
+        && (attr.eq_ignore_ascii_case("isResponse")
+            || ty
+                .prop_defs()
+                .iter()
+                .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+                .is_some_and(|d| boolean(ty.prop_type(d.name))))
+    {
+        return true;
+    }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own
     // reading of a bare attribute (a flag's on).
@@ -2839,7 +2868,32 @@ mod tests {
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
-        const PLAN_CTX_METHODS: usize = 189;
+        // `names_several`: an action's target that is a wrapper of several
+        // is refused, saying what to write (ACTIONS-1.6, #4120).
+        // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
+        // `names_points_collect`: a best-fit line reads a collect of points
+        // whose count changes as the list of them (#3847).
+        // `own_one_number`: whether a `<mathInput>`'s own formula is one
+        // number, so an entry solves it for its number (#3601).
+        // `input_as_content`: the error of an input whose content is another
+        // input alone, marked at it (REFERENCES-1.11, #3075).
+        // `follow_dims`: a point or a vector whose coordinates are one
+        // reference to a point takes its dimension (#2989).
+        // `child_hides`: a choice's text leaves out a list's entries hidden
+        // by a hide of their own (#4278).
+        // `point_math`: a list of points of any dimension reads the math a
+        // point of it is, so a write reaches that math once (#2989).
+        // `live_coords`: a point's or a vector's coordinates with a list among
+        // them whose count follows a value; `names_a_listed_tuple`: a math of
+        // such a tuple named by them (#4315).
+        // `entry_written`: what the DoenetML writes for a list's entry, read to
+        // warn of a search's items written out of order (#4352, #4179).
+        // `own_prop_named`: which of its element's own props a reference
+        // names, so a vector's displacement from its own end is no cycle
+        // (#4387).
+        // `list_as_one_value`: a `<boolean>` of a list is false, with a
+        // warning (LISTS-2.8, #4458).
+        const PLAN_CTX_METHODS: usize = 202;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

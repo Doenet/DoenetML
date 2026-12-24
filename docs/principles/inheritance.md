@@ -791,15 +791,10 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
     cells:
-        ref: "#4166, #3178"
-        reason: "a bare reference to a line in a math is refused, and there is no warning at a binding that can never write"
+        ref: "#4166"
+        reason: "an entry through a math reading a whole line changes nothing"
         fails:
-            - 'after the load: no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - "after step 4 (typeMath): hk shows"
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
 ```
 
 ```yaml case
@@ -1877,12 +1872,6 @@ expect:
     shows: "[graph: point] (1, 2)"
     renders:
         Q: { kind: point, coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#3944"
-        reason: "$P.coords of a hidden point is hidden with it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4530,12 +4519,6 @@ expectedFailures:
             - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
-    cells:
-        ref: "#3204"
-        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after the load: $g3.A.fixed is"
 ```
 
 ```yaml case
@@ -4651,13 +4634,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
-expectedFailures:
-    cells:
-        ref: "#4746"
-        reason: "an extend of a list is not fixed by the fixed paragraph, or the location-fixed group, it sits in"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -4773,16 +4749,6 @@ steps:
       name: h2
       value: true
       expect: { shows: "[false] [true] [-3] a: dog a1: dog b: b1:" }
-expectedFailures:
-    cells:
-        ref: "#3871"
-        reason: "a tag made from a hidden conditional doesn't take its hide, and shows what the case shows"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 5 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -5031,12 +4997,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] s1 s2 s1 s1 s1 s1 [s1] [s1] [] [s1] [s1] [s1] [w] [t] [s1]" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a select is refused (cells-uncopyable-type), an error box, so $x2.tin is unknown"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5104,12 +5064,6 @@ steps:
           shows: "[false] hi [] hi more"
           references:
               - { ref: $c.text, value: a hi b }
-expectedFailures:
-    cells:
-        ref: "#4585"
-        reason: "the choice's text includes the hidden reference: a hi b"
-        fails:
-            - 'after the load: $c.text is'
 ```
 
 ```yaml case
@@ -5333,14 +5287,6 @@ steps:
               g2.A: { coords: [3, 4] }
               g3.A: { coords: [1, 2] }
               g4.A: { coords: [9, 0] }
-expectedFailures:
-    cells:
-        ref: "#3843"
-        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after step 2 (drag): renders g3.A: coords"
-            - "after step 3 (drag): renders g3.A: coords"
 ```
 
 ```yaml case
@@ -5745,18 +5691,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#2987, #4378"
-        reason: "a number entry's math property, $nl[2].math, is refused as too deep, and $ev.number is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 1 (typeMath): shows"
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it
@@ -6074,13 +6008,6 @@ expectedFailures:
 name: a label child that is empty or hidden is the label, not the name, whatever labelIsName says
 doenetML: <graph><point name="Pa" labelIsName><label><m></m></label></point><point name="Pb" labelIsName><label hide>H</label></point></graph><p name="p">[$Pa.label] [$Pb.label]</p>
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { Pa: { label: "" }, Pb: { label: "" } } }
-expectedFailures:
-    cells:
-        ref: "#4376"
-        reason: "an empty math is drawn as LaTeX's delimiters, and hide on a label is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders Pa: label"
 ```
 
 ```yaml case
@@ -6096,12 +6023,6 @@ expect: { showsOf: [{ name: p, shows: "[T]" }] }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
     - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "[T]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4376"
-        reason: "hide on a label is refused"
-        fails:
-            - "after step 1 (setBoolean): p shows"
 ```
 
 ```yaml case

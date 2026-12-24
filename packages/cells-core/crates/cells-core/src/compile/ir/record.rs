@@ -1089,66 +1089,19 @@ impl Reader<'_> {
     }
 
     /// A comma outside brackets in what element `node`, of type
-    /// `component_type`, reads as one math value, its content or an
-    /// attribute (LISTS-1.7): `doenet-e0098`, saying what to write instead
+    /// `component_type`, reads its content as, one math value (LISTS-1.7):
+    /// `doenet-e0098`, saying what to write instead
     /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
-    /// keeps its commas.
+    /// keeps its commas. An attribute's is [`Self::attr_commas`].
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
-        use crate::components::one_value::{comma_message, comma_outside_brackets};
         let d = self.dast;
-        if d.attr_peek(node, "list").is_some() {
-            return Ok(());
-        }
-        // The text written, the references left out, and as written.
-        let written = |nodes: &[NodeId]| {
-            let (mut text, mut items) = (String::new(), String::new());
-            for &n in nodes {
-                match d.kind(n) {
-                    NodeKind::Text => {
-                        text.push_str(d.str(n));
-                        items.push_str(d.str(n));
-                    }
-                    NodeKind::Macro => {
-                        text.push(' ');
-                        items.push('$');
-                        items.push_str(&d.macro_display(n));
-                    }
-                    _ => {}
-                }
-            }
-            (text, items.trim().to_string())
-        };
-        // Only a text with a comma can have one outside brackets: most
-        // have none, and are not written out.
-        let commas = |nodes: &[NodeId]| {
-            nodes
-                .iter()
-                .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
-        };
-        let tag = d.str(node);
         if let Some(fix) = component_type.content_one_value()
-            && commas(d.children(node))
+            && d.attr_peek(node, "list").is_none()
+            && let Some(items) = self.several_written(d.children(node))
         {
-            let (text, items) = written(d.children(node));
-            if comma_outside_brackets(&text) {
-                return Err(Error::MathCommas(comma_message(tag, None, fix, &items)));
-            }
-        }
-        for a in d.attrs(node) {
-            let name = d.attr_name(a);
-            if let Some(fix) = component_type.attr_one_value(name)
-                && commas(d.attr_children(a))
-            {
-                let (text, items) = written(d.attr_children(a));
-                if comma_outside_brackets(&text) {
-                    return Err(Error::MathCommas(comma_message(
-                        tag,
-                        Some(name),
-                        fix,
-                        &items,
-                    )));
-                }
-            }
+            let message =
+                crate::components::one_value::comma_message(d.str(node), None, fix, &items);
+            return Err(Error::MathCommas(message));
         }
         Ok(())
     }
@@ -1174,10 +1127,13 @@ impl Reader<'_> {
         for decl in decls {
             // A `hide` written as a condition, which the type's planner
             // reads (`hide="not $b"`, ATTRIBUTES-1.3).
-            if def.flags.hide_condition
-                && decl.name == "hide"
-                && self.condition_attr(node, decl.name)
-            {
+            // So is a `prefill` its planner reads as one (#3649).
+            let by_planner = match decl.name {
+                "hide" => def.flags.hide_condition,
+                "prefill" => def.flags.prefill_condition,
+                _ => false,
+            };
+            if by_planner && self.condition_attr(node, decl.name) {
                 record.values.push(AttrValue::Absent);
                 continue;
             }
@@ -1315,7 +1271,18 @@ impl Reader<'_> {
             // join of them keeps the space between (`$verb $animal`).
             ChildrenKind::Value => {
                 let spaced = self.with_inner_blanks(kids, &content);
-                Content::Value(self.parse_value_children(ar, t, scope, spaced)?)
+                // A `<number>`'s one reference to a select of several names
+                // it whole, a list where one value is read (LISTS-1.7).
+                let several = matches!(
+                    ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
+                    Some(crate::components::TextKind::Number(_))
+                ) && spaced
+                    .iter()
+                    .any(|&n| self.several_picks(ar, t, scope, n).is_some());
+                let was = std::mem::replace(&mut ar.whole_select, several);
+                let children = self.parse_value_children(ar, t, scope, spaced);
+                ar.whole_select = was;
+                Content::Value(children?)
             }
             ChildrenKind::List => {
                 Content::List(self.parse_list_children(ar, t, scope, tag, &content)?)
@@ -1786,6 +1753,10 @@ impl Reader<'_> {
         let Some(a) = d.attr(node, decl.name) else {
             return Ok(AttrValue::Absent);
         };
+        if let Some(error) = self.attr_commas(node, a) {
+            ar.error_at(node, &error);
+            return Ok(AttrValue::Absent);
+        }
         // A kind read as written takes no reference: reading one as absent
         // or as its text gave the default, or a wrong value, with no
         // diagnostic (ATTRIBUTES-1.2, TYPES-2.5). How a math or an entry
@@ -1813,6 +1784,17 @@ impl Reader<'_> {
             }
             return Err(error);
         }
+        // Whether an input takes a list is its type, decided at load
+        // (TYPES-2.5): an error at a `list` written with a reference, and
+        // the input a plain one (#3625).
+        if matches!(decl.kind, AttrKind::LiteralFlag)
+            && crate::dast::same_attr("list", decl.name)
+            && self.attr_text(a).is_none()
+        {
+            let attr = d.attr_name(a).to_string();
+            ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
+            return Ok(AttrValue::Absent);
+        }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
         if matches!(decl.kind, AttrKind::Flag { .. })
@@ -1837,6 +1819,31 @@ impl Reader<'_> {
             AttrKind::Scalar => {
                 let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
                 let mut v = blank_on_bad_math(ar, r)?;
+                // A coordinate keeps the exact number it is written as
+                // (`x="1/2"`, ADR 0141).
+                // One written as a symbol (`x="2a"`) is its math.
+                if matches!(decl.name, "x" | "y" | "z") {
+                    let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
+                    match v {
+                        Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
+                            v = self.plan_coord(ar, t, id, &toks()?);
+                        }
+                        // A math named: the math where it gives no number,
+                        // as in the content (`($m, 2)`).
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                            if ar.refs[p.index()].entries.is_empty()
+                                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+                                && !self.names_a_list_value(ar, t, p) =>
+                        {
+                            let id = ar.arena.push(Expr::Cell(p));
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
+                        ref given if given.literal().is_some() => {
+                            v = self.exact_literal(ar, v, &toks()?);
+                        }
+                        _ => {}
+                    }
+                }
                 // One an evaluation gives (`y="$$f(2)"`) is computed, not
                 // given: a drag doesn't write it (CORE-REQUESTS row 50).
                 if let Some(x) = v.literal()
@@ -1861,6 +1868,12 @@ impl Reader<'_> {
                     v = Source::constant(crate::program::MISSING);
                 }
                 AttrValue::Scalar(v)
+            }
+            // A checkbox's first value written bare is true, as a flag is
+            // (`<booleanInput prefill/>`); `prefill=""` is not bare. Only
+            // a checkbox's `prefill` is one value.
+            AttrKind::Value if decl.name == "prefill" && d.attr_children(a).is_empty() => {
+                AttrValue::Scalar(Source::given(1.0))
             }
             AttrKind::Value => {
                 let r = self.plan_value(ar, t, scope, decl.name, d.attr_children(a), None);
@@ -1904,7 +1917,14 @@ impl Reader<'_> {
                         ar.error_at(node, &Error::BadNumber { attr, text });
                         AttrValue::Absent
                     }
-                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
+                    // An action's target is refused by its planner, which
+                    // says what to write (ACTIONS-1.6).
+                    Ok(v)
+                        if !(decl.name == "target" && d.str(node) == "updateValue")
+                            && self.several_in_one(ar, t, a, &v) =>
+                    {
+                        AttrValue::Absent
+                    }
                     r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                 }
             }
@@ -1921,7 +1941,10 @@ impl Reader<'_> {
                 Err(e) => return Err(e),
             }),
             AttrKind::Points {
-                planar, spatial, ..
+                planar,
+                spatial,
+                live,
+                ..
             } => {
                 use crate::compile::read::PointDims;
                 let dims = match (planar, spatial) {
@@ -1929,9 +1952,11 @@ impl Reader<'_> {
                     (true, false) => PointDims::Planar,
                     (false, false) => PointDims::Any,
                 };
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live)?)
             }
-            AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
+            AttrKind::Scalars => {
+                AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
+            }
             AttrKind::Entries => {
                 AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
             }
@@ -2119,6 +2144,10 @@ impl SourceReader<'_> {
         // text before each, and the text after the last.
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
+        // The picks of each select of several named whole outside brackets
+        // (LISTS-2.5, #3015), which its first pick stands for until its
+        // entry is read.
+        let mut selects: Vec<Vec<RefId>> = Vec::new();
         let mut depth = 0i32;
         // Brackets that don't balance are ignored: the separators split
         // the text wherever they are (`doenet-i0058`, which outlining
@@ -2206,11 +2235,26 @@ impl SourceReader<'_> {
                     if !piece.is_empty() {
                         frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     }
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                    let refs = self.list_item_refs(ar, t, scope, n)?;
+                    frags.push(PieceFrag::Ref(refs[0]));
+                    selects.extend((refs.len() > 1).then_some(refs));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                    let refs = self.list_item_refs(ar, t, scope, n)?;
+                    if depth <= 0 {
+                        frags.push(PieceFrag::Ref(refs[0]));
+                        selects.extend((refs.len() > 1).then_some(refs));
+                        continue;
+                    }
+                    // In brackets, its picks are the tuple's entries
+                    // (LISTS-1.7).
+                    for (k, p) in refs.into_iter().enumerate() {
+                        if k > 0 {
+                            frags.push(PieceFrag::Text(", ".into()));
+                        }
+                        frags.push(PieceFrag::Ref(p));
+                    }
                 }
                 // Left out of a `<list>`, with a warning outlining gave.
                 NodeKind::Element
@@ -2238,7 +2282,69 @@ impl SourceReader<'_> {
             }
         }
         end(&mut frags, &mut piece, &mut pieces, commas && !filled);
-        Ok(pieces)
+        if selects.is_empty() {
+            return Ok(pieces);
+        }
+        let mut out = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            let picks_of = |p: RefId| selects.iter().find(|picks| picks[0] == p);
+            // The reference alone in its entry.
+            let alone = match &piece {
+                ListPiece::Reference(p) => Some(*p),
+                ListPiece::Math(frags) => {
+                    let mut written = frags
+                        .iter()
+                        .filter(|f| !matches!(f, PieceFrag::Text(text) if text.trim().is_empty()));
+                    match (written.next(), written.next()) {
+                        (Some(PieceFrag::Ref(p)), None) => Some(*p),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            match piece {
+                _ if let Some(picks) = alone.and_then(picks_of) => {
+                    out.extend(picks.iter().map(|&q| ListPiece::Reference(q)));
+                }
+                // Beside text it is a list in a math (`2$s`): the blank,
+                // with a warning (LISTS-1.7).
+                ListPiece::Math(frags) => {
+                    let frags = frags.into_iter().map(|f| match f {
+                        PieceFrag::Ref(p) if picks_of(p).is_some() => {
+                            let node = ar.refs[p.index()].node;
+                            let shown = d.macro_display(node);
+                            PieceFrag::Ref(
+                                ar.mix_ref(p, &crate::compile::read::list_in_math(&shown)),
+                            )
+                        }
+                        f => f,
+                    });
+                    out.push(ListPiece::Math(frags.collect()));
+                }
+                piece => out.push(piece),
+            }
+        }
+        Ok(out)
+    }
+
+    /// What reference `n` gives a list written in `t`: itself, or, of a
+    /// select of several named whole, each of its picks (LISTS-2.5, #3015).
+    pub(in crate::compile) fn list_item_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+    ) -> Result<Vec<RefId>> {
+        match self.plan_ref(ar, t, scope, n) {
+            Ok(p) => Ok(vec![p]),
+            // Not one whose options hold text beside their component, which
+            // no item would show.
+            Err(error) => match self.plan_whole_select(ar, t, scope, n) {
+                Some((_, cid)) if self.options_hold_text(cid) => Err(error),
+                _ => self.select_picks(ar, t, scope, n).ok_or(error),
+            },
+        }
     }
 }
 

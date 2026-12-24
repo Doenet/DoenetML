@@ -123,23 +123,24 @@ impl<'c> Builder<'c> {
             let plans = self.compiled.plans;
             // Each a list of values, or of products where each iteration
             // holds several (ADR 0136).
-            let lists: Vec<(usize, Option<u8>, bool)> = plans.templates[inst.template.index()]
-                .plan(inst.elem)
-                .props
-                .iter()
-                .enumerate()
-                .filter_map(|(pi, p)| match p {
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Values { first },
-                        over: Collection::Iterations | Collection::Gathered,
-                    })) => Some((pi, *first, false)),
-                    Source::Flow(Flow::Aggregate(Aggregate {
-                        op: AggOp::Products,
-                        over: Collection::Iterations,
-                    })) => Some((pi, None, true)),
-                    _ => None,
-                })
-                .collect();
+            let lists: Vec<(usize, Option<u8>, Collection, bool)> = plans.templates
+                [inst.template.index()]
+            .plan(inst.elem)
+            .props
+            .iter()
+            .enumerate()
+            .filter_map(|(pi, p)| match p {
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Values { first },
+                    over: over @ (Collection::Iterations | Collection::Gathered),
+                })) => Some((pi, *first, *over, false)),
+                Source::Flow(Flow::Aggregate(Aggregate {
+                    op: AggOp::Products,
+                    over: over @ Collection::Iterations,
+                })) => Some((pi, None, *over, true)),
+                _ => None,
+            })
+            .collect();
             // The components an iteration holds: its template's.
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
                 Body::Repeat { template } => plans.templates[template.index()]
@@ -149,7 +150,7 @@ impl<'c> Builder<'c> {
                     .count(),
                 _ => 1,
             };
-            for (pi, first, products) in lists {
+            for (pi, first, over, products) in lists {
                 // (expression, value) pairs (`SymKind::ListOfMath`).
                 let mut inputs: Vec<SlotId> = first
                     .map(|f| self.slot(c, usize::from(f)))
@@ -157,9 +158,11 @@ impl<'c> Builder<'c> {
                     .flat_map(|s| [s, s])
                     .collect();
                 for item in self.child_comps(c) {
-                    // A collect's copy reads its original's slots.
+                    // A collect's copy reads its original's slots; an
+                    // iteration's extend its own, which alias them, as the
+                    // template graph has it.
                     let item = match self.components.referent[item.index()] {
-                        r if r != CompIdx::NONE => r,
+                        r if r != CompIdx::NONE && over == Collection::Gathered => r,
                         _ => item,
                     };
                     let ty = self.components.component_type[item.index()];
@@ -226,17 +229,38 @@ impl<'c> Builder<'c> {
                     inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
-                let source = if inputs.len() > u8::MAX as usize {
+                let (kind, unit) = if products {
+                    let per = crate::limits::byte(per);
+                    (SymKind::ListOfProducts { per }, 2 * usize::from(per).max(1))
+                } else {
+                    (SymKind::ListOfMath, 2)
+                };
+                // More items than one instruction reads: lists of them,
+                // joined.
+                let most = u8::MAX as usize;
+                let chunk = most / unit * unit;
+                let source = if inputs.len() <= most {
+                    self.op_source(OpSpec::Sym(kind), &inputs)
+                } else if chunk == 0 || inputs.len() > 64 * chunk {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    let kind = if products {
-                        SymKind::ListOfProducts {
-                            per: crate::limits::byte(per),
-                        }
-                    } else {
-                        SymKind::ListOfMath
+                    let lists: Vec<SlotId> = inputs
+                        .chunks(chunk)
+                        .map(|some| {
+                            let list = self.op_slot(OpSpec::Sym(kind), some, inst.scope);
+                            self.derived.insert(list, crate::program::ValueType::Math);
+                            self.typed_slots
+                                .push((list, crate::program::ValueType::Math));
+                            list
+                        })
+                        .collect();
+                    let join = SymKind::ListJoin {
+                        n: crate::limits::byte(lists.len()),
+                        lists: u64::MAX,
+                        kinds: 0,
+                        writes: false,
                     };
-                    self.op_source(OpSpec::Sym(kind), &inputs)
+                    self.op_source(OpSpec::Sym(join), &lists)
                 };
                 let op = if products {
                     AggOp::Products
@@ -372,6 +396,7 @@ impl<'c> Builder<'c> {
             );
             self.copy_into(copy, c);
             self.collect_style(copy, c, comp, inst);
+            self.collect_flags(copy, c, comp, inst);
             self.copy_children(copy, c, inst.scope);
             copies.push(copy);
         }
@@ -416,6 +441,40 @@ impl<'c> Builder<'c> {
         };
         let s = self.slot(copy, pi);
         self.set_source(s, BuiltSource::Alias(around));
+    }
+
+    /// The collect's flags on its copy `copy` of `of`, where `of` writes
+    /// none ([`Plans::collect_flags`], as the template graph asks): each is
+    /// set while its source's or the collect's is, and holds the copy.
+    fn collect_flags(&mut self, copy: CompIdx, of: CompIdx, collect: CompIdx, inst: Instance) {
+        let i = self.comp_instance[of.index()];
+        if i.is_none() {
+            return;
+        }
+        let source = self.instances[i.index()];
+        for flag in self.compiled.plans.collect_flags(
+            self.compiled.dast,
+            (source.template, source.elem),
+            (inst.template, inst.elem),
+        ) {
+            let s = self.slot(copy, flag.port);
+            let set = match flag.of {
+                None => BuiltSource::Const(1.0),
+                Some(at) => {
+                    let (Some(own), Some(around)) = (
+                        self.slot_or_const(of, flag.port),
+                        self.slot_or_const(collect, at),
+                    ) else {
+                        continue;
+                    };
+                    self.op_source(OpSpec::Max, &[own, around])
+                }
+            };
+            self.set_source(s, set);
+            if let Some(spares) = flag.spares {
+                self.entry_flags.push((copy, s, spares));
+            }
+        }
     }
 
     /// Give `copy`, a bare copy of collect `collect`, copies of what the

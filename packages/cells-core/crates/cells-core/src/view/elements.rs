@@ -178,7 +178,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             // submitted (answers.md, CORE-REQUESTS row 201);
                             // a `$t` of an empty text input is empty.
                             let answer = unsubmitted_answer_of(r, c);
-                            let blank = blank || (answer.is_some() && value.is_empty());
+                            let blank = blank
+                                || (answer.is_some()
+                                    && (value.is_empty() || value == super::read::BLANK));
                             let value = if blank {
                                 super::read::BLANK.to_string()
                             } else {

@@ -26,6 +26,10 @@ pub(crate) struct Derived {
     pub(crate) up: Option<Up>,
 }
 
+/// The name of the row that reads `hide` as 1 or 0, which the planner
+/// alone uses: no reference can name it.
+pub(crate) const OWN_HIDE: &str = "own hide";
+
 /// The `of` of a prop of every type (ADR 0133).
 pub(crate) const EVERY_TYPE: &[ComponentType] = &[];
 
@@ -1456,6 +1460,14 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_choice(FORMULA_FUNCTIONS, "simplify", FUNCTION_SIMPLIFY),
     echo(FORMULA_FUNCTIONS, "expand", "false"),
     echo_choice(FUNCTION_OPERATORS, "simplify", FUNCTION_SIMPLIFY),
+    echo(FUNCTION_OPERATORS, "expand", "false"),
+    // The variable it solves for, as a list, as the current core's.
+    shape_row(
+        &[ComponentType::SolveEquations],
+        "variables",
+        SymKind::EntriesList,
+        &["variable"],
+    ),
     // Whether a function writes `expand`, as the current core's; never
     // a derivative's, which reads its function's.
     echo_specified(
@@ -1752,6 +1764,17 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: Some(Up::Hidden),
     },
+    // Its own `hide` where a number counts it (`<number
+    // convertBoolean>$n.hide</number>`): 0 where it isn't given, as
+    // `$n.hide` shows `false`. Its name can't be written in a reference.
+    Derived {
+        of: EVERY_TYPE,
+        name: OWN_HIDE,
+        spec: OpSpec::Truthy,
+        args: &["hide"],
+        echo: None,
+        up: None,
+    },
     // `disabled` of a type with no flag of its own: its nearest
     // ancestor's (ADR 0133).
     Derived {
@@ -1979,6 +2002,10 @@ pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
 /// index takes that piece (`SplitPiece`).
 pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {
     let d = &DERIVED[op as usize];
+    // A list of words an element writes (`$m.functionSymbols[2]`, #2987).
+    if d.echo.is_some_and(|e| e.words) {
+        return Some(crate::program::text_ops::SplitBy::ListItem);
+    }
     if d.name == FEEDBACK_ENTRIES {
         return Some(crate::program::text_ops::SplitBy::Entry);
     }

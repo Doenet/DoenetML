@@ -170,4 +170,9 @@ spec! {
         expect { "t.numbers" = [2, 2], "u.numbers" = [1, 1] }
         diagnostics["doenet-w0142"]
     }
+
+    case "numItems is how many counts it holds" {
+        doenet r#"<tally name="t">1 4 1</tally><number name="n">$t.numItems</number>"#;
+        expect { "n.value" = 2 }
+    }
 }

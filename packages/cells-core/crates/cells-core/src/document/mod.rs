@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use crate::sym::Handle;
 
-use crate::build::{Repeat, ScopeId, Structure};
+use crate::build::{Gate, Repeat, ScopeId, Structure};
 use crate::session::{Counts, MathStore, Session};
 
 use crate::components::{ComponentType, Role, StructureKind, TextKind};
@@ -104,10 +104,6 @@ pub struct Built {
     /// All cells: the constants, then the essential cells, then the
     /// derived ones.
     pub cells: Vec<f64>,
-    /// The exact number a cell's value is, where a reader typed one into a
-    /// math lowered to numbers and exact arithmetic carried it (ADR 0141):
-    /// a math handle, beside the number. Empty unless one was typed.
-    pub exact: crate::fx::FxMap<CellIdx, u32>,
     /// Number of essential cells, which follow the constants.
     pub n_essential: usize,
     /// Number of constants, `cells[..n_const]`: values no tick changes.
@@ -232,7 +228,6 @@ impl Built {
             strings.push(s);
         }
         let mut built = Built {
-            exact: Default::default(),
             cells,
             n_essential,
             n_const,
@@ -434,7 +429,7 @@ impl Document {
             // A lowered math's exact form (ADR 0141). Marking is the same
             // in any order.
             #[allow(clippy::iter_over_hash_type)]
-            for &h in built.exact.values() {
+            for &h in built.sym.exact.values() {
                 root(f64::from(h));
             }
         });
@@ -766,8 +761,17 @@ impl Document {
             .map(|h| self.math.engine.text(crate::sym::Handle::new(h)))
     }
 
+    /// The value of `cell` as what shows it as math reads it: a number
+    /// with an exact form (`1/2`, ADR 0141) as the symbolic number of it.
+    pub(crate) fn shown_value(&self, cell: CellIdx) -> f64 {
+        match self.sym.exact.get(&cell) {
+            Some(&h) => crate::program::symbolic(h),
+            None => self.cells[cell.index()],
+        }
+    }
+
     /// The handle of the math number component `c` shows for its value
-    /// `v`: a symbolic number (a point's coordinate `a`, #3441) shown by
+    /// `v` ([`Self::shown_value`]): a symbolic number (a point's coordinate `a`, #3441) shown by
     /// what a reference made, `$P.x`, which the current core holds as
     /// math; none for a `<number>` written with it,
     /// `<number>$P.x</number>`, or a reference to one, which it evaluates

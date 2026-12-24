@@ -99,9 +99,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A prefill naming a value, which the input follows until a value is
     // written to it (#3649).
     let mut follows = None;
+    // One of text and references, `$a there`: what they show, joined.
+    let mut follows_joined = None;
     let mut literal_prefill = None;
     let value: Wire = match (attrs.children.value, attrs.bindValueTo) {
         _ if element => {
+            if let Some(error) = ctx.input_as_content() {
+                return Err(error);
+            }
             return Err(Error::Unsupported(
                 "<textInput> with content other than one reference".into(),
             ));
@@ -123,15 +128,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Some(ChildValue::Text { text, .. }) => text.clone(),
                 Some(ChildValue::Blank) | None => String::new(),
                 Some(_) => {
-                    return Err(Error::Unsupported(
-                        "<textInput> with a prefill other than text or one reference".into(),
-                    ));
+                    follows_joined = attrs.prefill.clone();
+                    String::new()
                 }
             };
             let id = ctx.intern(&written);
             // A literal prefill a document reads (`$ti.prefill`) is the
             // text written, as the current core reads it.
-            if follows.is_none() && crate::compile::name_read("prefill") {
+            if follows.is_none() && follows_joined.is_none() && crate::compile::name_read("prefill")
+            {
                 literal_prefill = Some(id);
             }
             Wire::given_text(given, id)
@@ -186,6 +191,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             at.prefill,
             Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))),
         )]);
+    }
+    if let Some(written) = follows_joined {
+        follows = ctx.content_joined(
+            &written,
+            &mut wiring,
+            crate::components::values::text::text_of,
+        )?;
+        if follows.is_none() {
+            return Err(Error::Unsupported(
+                "<textInput> with a prefill that shows in no text".into(),
+            ));
+        }
     }
     if let Some(prefill) = follows {
         let entered = wiring.param(param::ENTERED, 0.0);
@@ -386,12 +403,17 @@ fn bound(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<RefId> {
 /// The input's value bound by reference `p` ([`bound`]): a number, an
 /// integer or a math named whole is bound by its text, as its `text`
 /// writes it, which an entry is read back into: as a number's content, or
-/// as math in text notation, one that is neither refused (#3613). Any
-/// other aliases what it names.
+/// as math in text notation, one that is neither refused (#3613). A
+/// boolean is bound by its word (#3552). Any other aliases what it names.
 fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     use crate::components::derived::{MATH_SHOWN, NUMBER_SHOWN, NUMBER_SHOWN_NEVER_BLANK};
     let q = bound(ctx, p)?;
     let whole = ctx.ref_prop_name(q).is_none();
+    // A boolean, by its word (#3552).
+    if ctx.ref_kind(q) == Some(ValueKind::Boolean) {
+        let word = OpSpec::Sym(crate::program::SymKind::BooleanWord);
+        return Ok(Source::op(word, vec![Arg::Ref(q, crate::compile::ir::Sel::Whole)]).into());
+    }
     let (number, names) = match ctx.reference_type(q).ok().flatten() {
         Some(ComponentType::Number) if whole => (true, NUMBER_SHOWN),
         Some(ComponentType::Integer) if whole => (true, NUMBER_SHOWN_NEVER_BLANK),

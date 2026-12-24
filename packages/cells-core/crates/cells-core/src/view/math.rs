@@ -36,7 +36,8 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     let value = r.num(c, "value");
     let display = r.display(c);
-    match r.doc.number_shown_math(c, value) {
+    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.shown_value(cell));
+    match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
         Some(h) => r.doc.math.engine.display_text(h, &display),
@@ -67,7 +68,7 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
     if r.missing(c, prop) {
         return BLANK.into();
     }
-    let v = r.num(c, prop);
+    let v = prop_cell(r.doc, c, prop).map_or(f64::NAN, |cell| r.shown_value(cell));
     if v.is_finite() {
         number_latex(v)
     } else {
@@ -164,8 +165,11 @@ pub(crate) fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx
             r.doc.display_latex(cell, &display)
         }
         Some(ValueType::Text) | Some(ValueType::Math) => r.held_latex(cell),
-        _ if !r.missing_cell(cell) && v.is_finite() => r.display(c).number_latex(v),
-        _ => r.held_latex(cell),
+        _ if r.missing_cell(cell) => r.held_latex(cell),
+        _ => {
+            let (shown, display) = (r.shown_value(cell), r.display(c));
+            r.number_shown_latex(shown, &display)
+        }
     }
 }
 

@@ -58,6 +58,24 @@ pub struct ComponentTable {
     /// while the component is, or while the component's own row at that
     /// place is (#4278).
     pub hidden_with: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// The pieces of each capped list with one whose count is a cell
+    /// (`<list>$r</list>` of a repeat), in order: the component each
+    /// names, None for a value written there. Each entry shows by the
+    /// display settings of the component it comes from (#4658).
+    pub pieces: crate::fx::HashMap<CompIdx, Vec<Option<CompIdx>>>,
+    /// Each component a reference to one entry of a list of values shows
+    /// or extends by (`$l[2]`), with the list and the entry's place
+    /// (0-based): it is hidden while the entry is by its own hide
+    /// (LISTS-1.5, #4378).
+    pub entry_of: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each row of a list that one entry of a list gives (`<list>$l[2]
+    /// </list>`), with that list and the entry's place (0-based): it
+    /// shows by the entry's display settings (LISTS-1.5, #4658).
+    pub row_of_entry: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each `$ref` child that names its referent's own value by a prop
+    /// (`$P.coords`), shown as the referent is: a value, drawn though the
+    /// referent is hidden (#3944).
+    pub shown_as_value: crate::fx::HashSet<CompIdx>,
     /// Each copy of an answer's response (`$a.submittedResponse`,
     /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
     /// `response` it records, whose `displayDigitsForResponses` it shows
@@ -239,6 +257,10 @@ impl ComponentTable {
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
             + self.hidden_with.capacity() * 12
+            + self.pieces.capacity() * 28
+            + self.entry_of.capacity() * 12
+            + self.row_of_entry.capacity() * 12
+            + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
     }
@@ -779,7 +801,8 @@ impl Document {
                         ));
                     }
                     EntryKind::Point => {
-                        let y = entry.get(1).map_or(f64::NAN, |c| self.cells[c.index()]);
+                        let y = entry.get(1).map_or(f64::NAN, |&c| self.shown_value(c));
+                        let v = self.shown_value(cell);
                         // An entry that is no coordinates (a list of
                         // vectors' `[5,6]`, row 70) is the blank.
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
@@ -807,6 +830,7 @@ impl Document {
             self.push_items_text(c, ty, out);
             return;
         }
+        let shown = |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value(cell));
         match ty.text_kind() {
             Some(TextKind::Text(pi)) => out.push_str(&self.text_value(cells[pi])),
             // A type with display settings shows its number rounded by
@@ -815,7 +839,7 @@ impl Document {
                 let v = value(pi).unwrap_or(f64::NAN);
                 if crate::program::is_missing(v) {
                     out.push_str(BLANK);
-                } else if let Some(h) = self.number_shown_math(c, v) {
+                } else if let Some(h) = self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number, `$P.x` of `(a, 2)`,
                     // which the current core holds as math (#3441).
                     let display = self.display_settings(c).0;
@@ -826,7 +850,7 @@ impl Document {
             }
             Some(TextKind::Number(pi)) => {
                 let v = value(pi).unwrap_or(f64::NAN);
-                match self.number_shown_math(c, v) {
+                match self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number (#3441).
                     Some(h) => out.push_str(&self.math.engine.text(h)),
                     None => out.push_str(&format_number(v)),
@@ -836,7 +860,7 @@ impl Document {
             // Where the math shows no formula of its own (`2 * 25`, #3471).
             Some(TextKind::Math(expr, pi))
                 if self.shown_expr(c, expr).is_none()
-                    && let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+                    && let Some(&h) = cells.get(pi).and_then(|cell| self.sym.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
                 out.push_str(
@@ -987,7 +1011,7 @@ impl Document {
     /// The text of what `cell` holds, as [`Self::held_text`], a number or
     /// an expression rounded and written by `display`.
     fn held_display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
-        let v = self.cells[cell.index()];
+        let v = self.shown_value(cell);
         match self.value_types[cell.index()] {
             crate::program::ValueType::Math if v.is_nan() => BLANK.into(),
             crate::program::ValueType::Math => self.display_text(cell, display),
@@ -1015,7 +1039,7 @@ impl Document {
             crate::program::ValueType::Math => self.math_text(cell),
             crate::program::ValueType::Text => self.text_value(cell),
             crate::program::ValueType::Number => {
-                match crate::program::symbolic_handle(self.cells[cell.index()]) {
+                match crate::program::symbolic_handle(self.shown_value(cell)) {
                     // A math that is no number, a point's `a` (#3441).
                     Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
                     None => format_number(self.cells[cell.index()]),

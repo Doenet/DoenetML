@@ -65,9 +65,9 @@ referencesAreResponses may name a point: cells 46 · essential 15 · constant 18
 referencesAreResponses names an indexed reference a when reads: cells 93 · essential 31 · constant 26 · instrs 34 · components 23
 referencesAreResponses names a reference through an index from an input: cells 63 · essential 16 · constant 35 · instrs 11 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 49 · essential 13 · constant 19 · instrs 16 · components 9
-a when beside other content is content, compared with neither of two inputs: cells 48 · essential 19 · constant 16 · instrs 12 · components 6
+a when beside other content is content, compared with neither of two inputs: cells 56 · essential 21 · constant 16 · instrs 18 · components 8
 content beside considerAsResponses of a forAnswer input is compared with none: cells 41 · essential 13 · constant 15 · instrs 12 · components 5
-an indexed reference to a repeat of whens is a condition: cells 59 · essential 19 · constant 21 · instrs 18 · components 10
+an indexed reference to a repeat of whens is a condition: cells 67 · essential 21 · constant 21 · instrs 24 · components 12
 content beside a forAnswer text input is compared with a text input the answer adds: cells 86 · essential 34 · constant 20 · instrs 30 · components 9
 referencesAreResponses naming an index into a group of one: cells 44 · essential 14 · constant 18 · instrs 11 · components 7
 a hand-graded answer types into an input and earns nothing: cells 84 · essential 35 · constant 24 · instrs 23 · components 7
@@ -79,7 +79,7 @@ inputs of several types, each read by a when, grade: cells 114 · essential 35 �
 an answer's responses are a record reached by name: cells 99 · essential 32 · constant 22 · instrs 43 · components 15
 refused: the singular response of an answer with several: cells 62 · essential 20 · constant 15 · instrs 26 · components 9
 refused: a field of the responses naming no input: cells 63 · essential 20 · constant 16 · instrs 26 · components 10
-refused: an index after the responses: cells 62 · essential 20 · constant 15 · instrs 26 · components 9
+refused: an index after the responses: cells 65 · essential 20 · constant 17 · instrs 27 · components 9
 every input written in the answer is a response: cells 59 · essential 20 · constant 16 · instrs 22 · components 9
 a field may pass through a named element outside the answer: cells 49 · essential 13 · constant 20 · instrs 15 · components 8
 inputs inside composites in an answer are its responses: cells 127 · essential 45 · constant 30 · instrs 50 · components 24

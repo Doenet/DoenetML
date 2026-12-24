@@ -125,6 +125,14 @@ impl Wire {
             given: Some(id),
         }
     }
+    /// A given number held as a number alone, whatever exact one it was
+    /// written as (ADR 0141).
+    pub(crate) fn inexact(mut self) -> Self {
+        if let Source::Leaf(Leaf::Given(_, exact)) = &mut self.source {
+            *exact = StrId::NONE;
+        }
+        self
+    }
     /// A given value `v` of attribute `attr` (its first leaf).
     pub(crate) fn given_by(attr: Attr, v: f64) -> Self {
         Wire::given(GivenId::Attr(attr, 0), v)
@@ -218,7 +226,12 @@ impl Wire {
     /// anything else what it computes.
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
-            Source::Leaf(Leaf::Given(v)) => Wire::given(id, v),
+            // Math text too: a coordinate written as a symbol, `(2x, 2)`,
+            // holds what is written to it.
+            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Math(_)) => Wire {
+                source,
+                given: Some(id),
+            },
             other => other.into(),
         }
     }
@@ -251,10 +264,7 @@ impl Wire {
     /// A point's two coordinates, a literal coordinate a given leaf whose
     /// identity `id` names by coordinate.
     pub(crate) fn point_given(p: &GivenPoint, id: impl Fn(usize) -> GivenId) -> [Self; 2] {
-        std::array::from_fn(|j| match p.coord(j) {
-            Source::Leaf(Leaf::Given(v)) => Wire::given(id(j), v),
-            other => other.into(),
-        })
+        std::array::from_fn(|j| Wire::scalar(p.coord(j), id(j)))
     }
 }
 
@@ -819,10 +829,17 @@ impl ElemWiring {
     /// `<textInput>` holds), or state the planner adds (an input's edit,
     /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
     /// not when a setting: a text setting a copy doesn't write (a
-    /// `<video>`'s `size`) follows the copy's own settings.
-    pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
+    /// `<video>`'s `size`) follows the copy's own settings. A coordinate
+    /// written as a symbol (`(2x, 2)`, one of `coords`) is as a number is.
+    pub(in crate::compile) fn is_given(
+        &self,
+        port: Port,
+        id: GivenId,
+        coords: &crate::fx::HashSet<ExprId>,
+    ) -> bool {
         match self.props[port.index()] {
-            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_))) => true,
+            Some(Source::Flow(Flow::Math(x))) => coords.contains(&x),
+            Some(Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",

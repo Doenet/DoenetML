@@ -354,6 +354,14 @@ pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
     })
 }
 
+/// An error at a `simplify` written as a keyword it does not take
+/// (DIAGNOSTICS-2.8), for a type whose value it does not change.
+pub(crate) fn told_simplify(ctx: &mut PlanCtx<'_, '_>, simplify: Option<&str>) {
+    if let Err(error) = level_post(simplify, false) {
+        ctx.error_not_boxing(&error);
+    }
+}
+
 /// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
 /// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {
@@ -440,6 +448,96 @@ fn with_entry_cells(
     Ok(wiring)
 }
 
+/// A math of lists and values in brackets, `($l, x)` (LISTS-2.9): a list
+/// whose entries the DoenetML fixes is each of them, any other the list its
+/// value is, whose items join there; a value written there is held as its
+/// own, so what is entered in its place stays as the lists change
+/// (INTERACTION-1.3). What the brackets make of them
+/// ([`SymKind::Bracketed`]) writes each where it stands.
+fn with_bracket_parts(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    brackets: crate::sym::Brackets,
+    parts: Vec<BracketPart>,
+    post: Post,
+) -> Result<ElemWiring> {
+    /// The inputs one operator takes: a bit of `lists` each.
+    const MOST: usize = 64;
+    let mut wiring = ElemWiring::with_list(ty, 0);
+    let mut cells = Vec::with_capacity(parts.len());
+    let mut lists = 0u64;
+    let count = parts.len();
+    for (k, part) in parts.into_iter().enumerate() {
+        let left = count - k - 1;
+        match part {
+            BracketPart::Value(id) => {
+                let wire = match ctx.plan_expr(id) {
+                    // A value named: its number, or its expression where it
+                    // is symbolic.
+                    Source::Flow(Flow::Alias(_)) => Source::Flow(Flow::MathEntry(id)).into(),
+                    Source::Flow(Flow::Math(id)) if ctx.expr_reads_nothing(id) => Wire::given_as(
+                        GivenId::Children(k as u32),
+                        Source::Flow(Flow::MathHandle(id, Post::None)),
+                    ),
+                    Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
+                    planned => planned.into(),
+                };
+                cells.push(wiring.hidden_wire(wire));
+            }
+            BracketPart::List(p, id) => {
+                // A list too long to take entry by entry: its value.
+                let entries = ctx
+                    .reference_entries(p)
+                    .filter(|entries| cells.len() + entries.len() + left <= MOST);
+                match entries {
+                    Some(entries) => {
+                        cells.extend(super::list::entry_ports(ctx, &mut wiring, &entries)?)
+                    }
+                    None => {
+                        if cells.len() >= MOST {
+                            return Err(Error::Unsupported(
+                                "a list past the 64th entry of a math in brackets".into(),
+                            ));
+                        }
+                        lists |= 1 << cells.len();
+                        cells.push(wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None))));
+                    }
+                }
+            }
+        }
+    }
+    if cells.len() > MOST {
+        return Err(Error::Unsupported(
+            "a math in brackets of more than 64 entries".into(),
+        ));
+    }
+    let n = cells.len() as u8;
+    let made = Wire::computed(
+        OpSpec::Sym(SymKind::Bracketed {
+            n,
+            lists,
+            kinds: 0,
+            brackets,
+        }),
+        cells,
+    );
+    let expr = if post == Post::None {
+        made
+    } else {
+        let made = wiring.hidden_wire(made);
+        Wire::computed(OpSpec::Sym(SymKind::Normalize { post }), vec![made])
+    };
+    let at = Props::PORTS;
+    wiring.set_planned(Planned {
+        assumptions: Wire::absent(),
+        functionSymbols: Wire::absent(),
+        expr,
+        value: Source::value_of(at.expr, at.expr).into(),
+        written: Wire::absent(),
+    });
+    Ok(wiring)
+}
+
 /// Plans a `<math>`: a tuple holding its entries ([`with_entry_cells`]),
 /// or a math cell, simplified or expanded as its attributes say.
 /// A `<coords>` ([`MathKind::Coords`]) is planned as a math whose tuples
@@ -506,6 +604,9 @@ fn planned_math(
 ) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries, post)?,
+        ParsedMath::Bracketed(brackets, parts) => {
+            with_bracket_parts(ctx, ty, brackets, parts, post)?
+        }
         ParsedMath::Expr(id) => {
             ctx.blank_valueless_leaf(id);
             // Tuples made vectors and pairs made intervals before the rest

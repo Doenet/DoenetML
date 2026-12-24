@@ -235,6 +235,49 @@ fn a_percent_after_a_reference_or_a_component_is_read() {
     assert_eq!(graded(when, "40"), "0");
 }
 
+/// `mod(a, b)` written in math is evaluated where math is numeric, as the
+/// current core does (CORE-REQUESTS row 190, the user's decision): in a
+/// `<number>`, over references, and in a graph's anchor. A symbolic math
+/// keeps it as written unless simplified. The value is the `<mod>`
+/// operator's: `a` less the multiple of `b` at or below it, `a` for a `b`
+/// of 0. A percent in a number is its share.
+#[test]
+fn mod_written_in_math_is_evaluated_where_math_is_numeric() {
+    let src = r#"<number name="k">5</number><number name="c">3</number>
+<p name="n"><number>mod(4,3)</number>|<number>mod(-4,3)</number>|<number>mod(4,-3)</number>|<number>mod(5.5,2)</number>|<number>mod(-5.5,2)</number>|<number>mod($k-1, $c)+1</number>|<number>mod(7,0)</number></p>
+<p name="m"><math>mod(4,3)</math>|<math>mod($k, $c)</math>|<math>mod(x, 3)</math>|<math simplify>mod($k, $c)</math></p>
+<graph decorative><text name="t" anchor="(mod(5,3), 1)">hi</text></graph><p name="ta">$t.anchor</p>
+<math name="pm">50%</math><math name="dm">180 deg</math><p name="pct"><number>50%</number>|<number>$pm</number>|<number>180 deg</number>|<number>$dm</number>|<number>$5</number></p>"#;
+    let doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("n"), "1|2|-2|1.5|0.5|2|7");
+    assert_eq!(text("m"), "mod(4, 3)|mod(5, 3)|mod(x, 3)|2");
+    assert_eq!(text("ta"), "(2, 1)");
+    // Units are their values, as the current core's: a percent its share,
+    // a degree its radians and a dollar its amount.
+    assert_eq!(text("pct"), "0.5|0.5|3.14|3.14|5");
+}
+
+/// A reference in a number's or a math's text is still a reference beside
+/// the units the text reads (`$5`, `50%`, `180 deg`): `$m`, `$(m)` and
+/// `$P.x` are the values they name, and a math with one shows its units as
+/// written, as the current core's (#4790's prime, `$m'`, aside).
+#[test]
+fn references_beside_units_are_references() {
+    let src = r#"<number name="m">2</number><point name="P">(3,4)</point>
+<p name="n"><number>$m+1</number>|<number>$(m)+1</number>|<number>$P.x+1</number>|<number>$m%</number>|<number>$5+$m</number></p>
+<p name="a"><math>$m+1</math>|<math>$(m)+1</math>|<math>$P.x+1</math>|<math>$m%</math>|<math>$5+$m</math>|<math>180 deg+$m</math>|<math>50%+$m</math></p>"#;
+    let doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("n"), "3|3|4|0.02|7");
+    assert_eq!(
+        text("a"),
+        "2 + 1|2 + 1|3 + 1|2 %|$ 5 + 2|180 deg + 2|50 % + 2"
+    );
+}
+
 /// An `<m>` read where a value is is its math: in a `<math>`, with a blank
 /// for an empty input in it, and in a `<mathInput>`; an `<m>`, an `<me>`
 /// read as a text is the text of its math, and an extend of one is made

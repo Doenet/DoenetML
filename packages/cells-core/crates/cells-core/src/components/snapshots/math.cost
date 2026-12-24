@@ -13,7 +13,9 @@ simplify and expand: cells 12 · essential 1 · constant 7 · instrs 4 · compon
 a tuple counts its entries: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
 a text read as math in its own notation: cells 20 · essential 0 · constant 20 · instrs 0 · components 9
 a math copy of a number prop: cells 29 · essential 7 · constant 22 · instrs 0 · components 5
-a list in a tuple is its items: cells 18 · essential 0 · constant 18 · instrs 0 · components 7
+a list in a tuple is its items: cells 19 · essential 0 · constant 19 · instrs 0 · components 7
+a math of a list and a value in brackets is written item by item, all or none: cells 60 · essential 23 · constant 19 · instrs 18 · components 22
+a value in brackets beside a sequence stays as the sequence's length changes: cells 44 · essential 14 · constant 15 · instrs 13 · components 10
 format=latex reads LaTeX: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 LaTeX holding a reference or a math reads each as its value; a math inside takes the reading settings but the format: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 symbols split unless splitSymbols is false: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
@@ -44,7 +46,7 @@ a simplified tuple simplifies its entries: cells 38 · essential 8 · constant 2
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
 a tuple writes each entry it changes: cells 52 · essential 24 · constant 13 · instrs 15 · components 12
 an index or an entry's name is that entry: cells 40 · essential 8 · constant 24 · instrs 8 · components 14
-a literal index past its entries names none: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
+a literal index past its entries names none: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
 a point's coordinates from a math are its entries, which a drag writes: cells 45 · essential 12 · constant 25 · instrs 4 · components 12
 valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 9
 its shape reads back as a list and a matrix: cells 35 · essential 0 · constant 35 · instrs 0 · components 14

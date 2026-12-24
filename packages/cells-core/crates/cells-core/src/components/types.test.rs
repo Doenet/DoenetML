@@ -845,3 +845,23 @@ fn a_value_at_a_place_fits_as_the_place_wants() {
     assert_eq!(at(C::Point, Place::Attr("hide")).fit(Code), None);
     assert_eq!(at(C::Sort, Place::Children).fit(Is(C::Number)), None);
 }
+
+/// A type read as one with an `expr` gives it one: else a math holding the
+/// bare reference shows the missing value, 0 (`<m>S = $S</m>` of a
+/// `<subsetOfRealsInput>`).
+#[test]
+fn a_type_read_as_an_expression_has_one() {
+    let without: Vec<_> = ComponentType::ALL
+        .iter()
+        .filter(|&&t| {
+            let Some(as_type) = t.reads_as() else {
+                return false;
+            };
+            as_type.prop_index("expr").is_some()
+                && t.value_alias(as_type, "expr")
+                    .and_then(|n| t.prop_index(n))
+                    .is_none()
+        })
+        .collect();
+    assert!(without.is_empty(), "{without:?}");
+}

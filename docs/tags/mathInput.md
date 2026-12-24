@@ -635,12 +635,11 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
     cells:
-        ref: "#3602, #3639"
-        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays (#3602); a unit in a math input's content is a warning (#3639)"
+        ref: "#3602"
+        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays"
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-            - 'unexpected warning cells-bad-math at "<mathInput name=\"pf\">$100</mathInput>"'
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
 ```
@@ -1650,13 +1649,6 @@ steps:
       name: mi
       value: 2y+1
       expect: { shows: "y [2 y + 1]" }
-expectedFailures:
-    cells:
-        ref: "#3601"
-        reason: "the input shows an empty box, and an entry does nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1696,13 +1688,6 @@ steps:
       name: mi
       value: 2z
       expect: { shows: "x [2 z]" }
-expectedFailures:
-    cells:
-        ref: "#3607"
-        reason: "bindValueTo is used: the input shows x, and an entry writes m"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ## `<mathInput list>`
@@ -1793,12 +1778,6 @@ doenetML: <booleanInput name="b"/><mathInput name="mi" list="$b"/>
 expect:
     diagnostics:
         - { level: error, marks: list="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3625"
-        reason: "no error: the input is made a plain one"
-        fails:
-            - 'after the load: no error at "list=\"$b\""'
 ```
 
 ```yaml case

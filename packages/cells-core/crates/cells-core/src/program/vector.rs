@@ -24,6 +24,7 @@
 //! |                          | that holds, or 0                      |                                                                      |                   |
 //! | `Choose{n}`              | (choice, n branch cells) → the active | the active branch's cell only                                        | every branch cell,|
 //! |                          | branch's cell                         |                                                                      | never the choice  |
+//! | `ChooseY{n}`             | as `Choose`, `WHOLE` for no branch    | as `Choose`                                                          | as `Choose`       |
 //! | `WeightedMean{n}`        | (n weights, n credits) → (mean,       | none: credit is not set by a request                                 | none              |
 //! |                          | total weight)                         |                                                                      |                   |
 //! | `Centroid{n}`            | n points → their mean                 | translate every point by the requested center's shift                | every point       |
@@ -281,6 +282,13 @@ pub enum VecOp {
     /// not an integer from 1 to `n` (ADR 0041). The inverse writes the
     /// active branch only.
     Choose {
+        /// How many branches.
+        n: u8,
+    },
+    /// As `Choose`, of the entries' second coordinates (`$pg.vertices[$k]`):
+    /// a choice that names no entry gives [`WHOLE`](super::WHOLE), so what
+    /// shows the point shows one blank, not two.
+    ChooseY {
         /// How many branches.
         n: u8,
     },
@@ -1510,7 +1518,9 @@ impl Reduction {
                 let Some((&target, xs)) = inp.split_first() else {
                     return f64::NAN;
                 };
-                if xs.is_empty() {
+                // A target with no value takes no part in the ordering, so
+                // it has no place (LISTS-2.12).
+                if xs.is_empty() || target.is_nan() {
                     return 0.0;
                 }
                 let before = |x: f64| x < target || (right && x == target);
@@ -2412,7 +2422,7 @@ impl VecOp {
             VecOp::ProjectCircle => 5,
             VecOp::ProjectLine => 6,
             VecOp::First { n } => n as usize,
-            VecOp::Choose { n } => n as usize + 1,
+            VecOp::Choose { n } | VecOp::ChooseY { n } => n as usize + 1,
             VecOp::Follow => 3,
             VecOp::WeightedMean { n } => 2 * n as usize,
             VecOp::Clamp => 3,
@@ -2489,7 +2499,7 @@ impl VecOp {
             | VecOp::Draws { .. }
             | VecOp::Moments { .. } => 0,
             VecOp::ChosenPlaces { n } => first(n as usize),
-            VecOp::Choose { n } => first(n as usize + 1) & !1,
+            VecOp::Choose { n } | VecOp::ChooseY { n } => first(n as usize + 1) & !1,
             // The flag and the held value; never the source.
             VecOp::Follow => 0b101,
             VecOp::Clamp | VecOp::Wrap => 1,
@@ -2560,10 +2570,12 @@ impl VecOp {
             VecOp::First { n } => Range::Span(0.0, n as f64),
             // A choice that is no integer chooses none (NaN), so only one
             // known branch has a range.
-            VecOp::Choose { n } => match inputs.first().and_then(|r| r.as_point()) {
-                Some(k) if active_branch(k, n).is_some() => inputs[k as usize],
-                _ => Range::Top,
-            },
+            VecOp::Choose { n } | VecOp::ChooseY { n } => {
+                match inputs.first().and_then(|r| r.as_point()) {
+                    Some(k) if active_branch(k, n).is_some() => inputs[k as usize],
+                    _ => Range::Top,
+                }
+            }
             // As the forward pass: a flag of 0 or NaN follows the source.
             VecOp::Follow => match inputs.first().and_then(|r| r.as_point()) {
                 Some(f) if f == 0.0 || f.is_nan() => inputs[1],
@@ -2644,6 +2656,7 @@ impl VecOp {
             VecOp::PolygonMeasures { .. } => 2,
             VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::ChooseY { .. }
             | VecOp::Follow
             | VecOp::Clamp
             | VecOp::SequencePick { .. }
@@ -2682,6 +2695,13 @@ impl VecOp {
         }
     }
 
+    /// Whether its output is one of its inputs, as it is, chosen by a cell:
+    /// a symbolic number passes through it, and a write of one back (`a` of
+    /// `$pg.vertices[$k]`, ADR 0139).
+    pub fn picks(&self) -> bool {
+        matches!(self, VecOp::Choose { .. } | VecOp::ChooseY { .. })
+    }
+
     /// Whether a missing input makes every output missing (ADR 0046): a
     /// shape, a projection, a fit or a numeric or boolean reduction made
     /// from a missing value is missing. A choice, a selection, a reorder
@@ -2697,6 +2717,7 @@ impl VecOp {
             | VecOp::Scan { .. }
             | VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::ChooseY { .. }
             | VecOp::WeightedMean { .. }
             | VecOp::SequencePick { .. }
             | VecOp::Sort { .. }
@@ -2713,6 +2734,9 @@ impl VecOp {
             | VecOp::BinCounts { .. }
             | VecOp::Constrain { .. }
             | VecOp::Intersect { .. } => false,
+            // A fit leaves out each point that is no numbers, a missing one
+            // among them (past the end of a collect, #3847).
+            VecOp::BestFitLine { .. } => false,
             // A point left where it is when what attracts it is missing,
             // a coordinate missing of its own kept (a point held in a
             // region, `region_between_curves.rs`).
@@ -2847,8 +2871,12 @@ impl VecOp {
                     .position(|&c| c != 0.0 && !c.is_nan())
                     .map_or(0.0, |k| (k + 1) as f64);
             }
-            VecOp::Choose { n } => {
-                out[0] = active_branch(inp[0], n).map_or(crate::program::MISSING, |k| inp[k]);
+            VecOp::Choose { n } | VecOp::ChooseY { n } => {
+                let none = match self {
+                    VecOp::ChooseY { .. } => crate::program::WHOLE,
+                    _ => crate::program::MISSING,
+                };
+                out[0] = active_branch(inp[0], n).map_or(none, |k| inp[k]);
             }
             VecOp::Follow => {
                 out[0] = if inp[0] == 0.0 || inp[0].is_nan() {
@@ -3394,13 +3422,15 @@ impl VecOp {
                 let asked_a = desired[0].is_some();
                 invert_parabola(through as usize, vertex, inputs, inp, abc, asked_a, out)
             }
-            VecOp::Choose { n } => match (active_branch(inp[0], n), desired[0]) {
-                (Some(k), Some(d)) => {
-                    out.write(inputs[k], d);
-                    true
+            VecOp::Choose { n } | VecOp::ChooseY { n } => {
+                match (active_branch(inp[0], n), desired[0]) {
+                    (Some(k), Some(d)) => {
+                        out.write(inputs[k], d);
+                        true
+                    }
+                    _ => false,
                 }
-                _ => false,
-            },
+            }
             // A write takes over from the source, whatever the flag is.
             // The flag is set whether or not `held` takes the write: that
             // relies on `held` being an essential given math, as the math
@@ -3816,7 +3846,7 @@ fn bezier_control(first: bool, last: bool, uniform: bool, inp: &[f64]) -> [[f64;
 /// x2, y2, ...`) whose coordinates are finite, as `[m, k]`: the current
 /// core's normal equations, which give slope 0 through the mean when the
 /// points share one x. NaN with no such point.
-fn best_fit_line(p: &[f64]) -> [f64; 2] {
+pub(super) fn best_fit_line(p: &[f64]) -> [f64; 2] {
     let points = || {
         p.as_chunks::<2>()
             .0
@@ -4651,6 +4681,7 @@ mod writes {
             VecOp::ProjectLine,
             VecOp::First { n: 2 },
             VecOp::Choose { n: 3 },
+            VecOp::ChooseY { n: 3 },
             VecOp::WeightedMean { n: 2 },
             VecOp::Clamp,
             VecOp::Centroid { n: 3 },
@@ -4998,6 +5029,7 @@ mod writes {
             }
             VecOp::First { .. }
             | VecOp::Choose { .. }
+            | VecOp::ChooseY { .. }
             | VecOp::Follow
             | VecOp::WeightedMean { .. }
             | VecOp::Clamp

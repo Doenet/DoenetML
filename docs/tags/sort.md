@@ -141,8 +141,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$l[$five]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: no info, since only the value of $five decides that the index names nothing"
         fails:
             - 'after the load: no info at "$l[$five]"'
 ```
@@ -448,8 +448,8 @@ expectedFailures:
             - 'after the load: no info at "$l[$i]"'
             - 'after step 2 (typeMath): no info at "$l[$i]"'
     cells:
-        ref: "#3075"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value, and stays"
         fails:
             - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
 ```

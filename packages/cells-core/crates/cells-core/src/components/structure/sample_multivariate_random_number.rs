@@ -60,7 +60,7 @@ component! {
     // `resample` draws again from the same parameters (CHOICES-1.1, #3011).
     actions { resample: resample }
     params { RESAMPLES }
-    static_count: count,
+    counted_entries { pieces: categories, count: one_each }
     children: None,
     planner: Plan(plan),
 }
@@ -186,9 +186,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// How many numbers its record draws: one per category.
-fn count(record: &Record) -> Option<usize> {
-    Some(Attrs::of(record).numInCategories.len())
+/// What its record writes in `numInCategories`, one number per category:
+/// a reference among them may name a list of several.
+fn categories(record: &Record) -> Vec<ListPiece> {
+    Attrs::of(record)
+        .numInCategories
+        .into_iter()
+        .map(|s| match s {
+            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) => {
+                ListPiece::Reference(p)
+            }
+            _ => ListPiece::Text(String::new()),
+        })
+        .collect()
+}
+
+/// How many numbers it draws: one per category.
+fn one_each(_: &Record, categories: usize) -> usize {
+    categories
 }
 
 /// Its `numInCategories` where read: the categories joined as a list

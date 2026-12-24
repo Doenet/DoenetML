@@ -12,6 +12,10 @@
  */
 import type { DiagnosticFormatter } from "@doenet/i18n";
 import type { DiagnosticRecord } from "@doenet/utils";
+import {
+    type DiagnosticPolicy,
+    withDiagnosticPolicy,
+} from "../../diagnostic-fallback";
 
 /** One diagnostic as the list shows it. */
 export type DiagnosticLine = {
@@ -22,18 +26,24 @@ export type DiagnosticLine = {
 };
 
 /**
- * The diagnostics the core sent, each in `format`'s language, or as the
+ * The diagnostics the core sent, each in `format`'s language where
+ * `policy` allows it (the editor passes `DIAGNOSTIC_POLICY`), or as the
  * worker wrote it in English when there is no `format`.
  */
 export function diagnosticLines(
     diagnostics: readonly DiagnosticRecord[],
     format?: DiagnosticFormatter,
+    policy?: DiagnosticPolicy,
 ): DiagnosticLine[] {
+    // The host's words only where the diagnostics policy allows them
+    // (`src/diagnostic-fallback.ts`); else the core's own message.
+    const shown =
+        format && policy ? withDiagnosticPolicy(format, policy) : format;
     return diagnostics.map((d) => ({
         type: d.type,
         where: d.position
             ? `${d.position.start.line}:${d.position.start.column}`
             : null,
-        message: format ? format(d) : d.message,
+        message: shown ? shown(d) : d.message,
     }));
 }

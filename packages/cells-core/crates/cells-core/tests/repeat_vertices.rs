@@ -37,3 +37,17 @@ fn a_repeat_of_points_among_vertices_adds_one_per_iteration() {
         "4 (2, 1)"
     );
 }
+
+/// Several points an iteration, as a step curve writes them (#3015).
+#[test]
+fn a_repeat_of_two_points_among_vertices_adds_both() {
+    for (vertices, count) in [("(0,0) $s (10,10)", "6"), ("$s", "4")] {
+        assert_eq!(
+            shown(&format!(
+                r#"<setup><repeatForSequence name="s" from="1" to="2" valueName="i"><point>($i,1)</point><point>($i,2)</point></repeatForSequence></setup>
+                <graph shortDescription="g"><polyline name="pl" vertices="{vertices}"/></graph><p name="q">$pl.numVertices $pl.vertices[3]</p>"#
+            )),
+            format!("{count} {}", if count == "6" { "(1, 2)" } else { "(2, 1)" })
+        );
+    }
+}

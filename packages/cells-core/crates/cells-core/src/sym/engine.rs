@@ -145,6 +145,17 @@ fn exp_below_floor(e: &Expr) -> bool {
 /// that one's value is the `f64` walk's, which reads it as 0 against
 /// anything else. Every constant the core folds goes through here.
 pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
+    // A unit is its value, as the current core evaluates one (math.notation):
+    // `50%` is 0.5, `180 deg` is π and `$5` is 5 (the dollar, which
+    // desugaring leaves a factor, only marks its value). A unit with no
+    // value (`circ`) stays.
+    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+        let plain = me::desugar_units(e);
+        if plain != *e {
+            let dollar = HashMap::from([("$".to_string(), number(1.0))]);
+            return evaluate_to_constant(&me::substitute(&plain, &dollar));
+        }
+    }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
     } else {
@@ -192,6 +203,91 @@ fn join_whole(e: &mut Expr) {
             let blank = HashMap::from([(NO_COORDINATE.to_string(), Expr::Blank)]);
             *e = me::substitute(e, &blank);
         }
+        _ => {}
+    }
+}
+
+/// The operator a list in brackets among other entries is while the math
+/// around it is made, over its entries ([`Engine::list_among`]): never in
+/// a math a reader gets.
+const ENTRIES: &str = "\u{0}entries";
+
+/// The entries `e` stands for, when it is a list in brackets among others.
+fn entries_there(e: &Expr) -> Option<&[Expr]> {
+    match e {
+        Expr::OtherOp(op, xs) if *op == me::Sym::new(ENTRIES) => Some(xs),
+        _ => None,
+    }
+}
+
+/// Makes each list in brackets among others in `e` ([`ENTRIES`]) its
+/// entries in the shape or among the arguments around it (LISTS-2.9).
+/// Brackets left with one entry are that entry, with none the blank; a set
+/// is a set of any count.
+fn splice_entries(e: &mut Expr) {
+    use me::expr::SeqKind;
+    fn flatten(xs: &mut Vec<Expr>) -> bool {
+        if !xs.iter().any(|x| entries_there(x).is_some()) {
+            xs.iter_mut().for_each(splice_entries);
+            return false;
+        }
+        for mut x in std::mem::take(xs) {
+            match entries_there(&x) {
+                Some(items) => xs.extend_from_slice(items),
+                None => {
+                    splice_entries(&mut x);
+                    xs.push(x);
+                }
+            }
+        }
+        true
+    }
+    match e {
+        // Where no shape takes them (none should be left).
+        Expr::OtherOp(..) if entries_there(e).is_some() => {
+            let items = entries_there(e).expect("checked").to_vec();
+            *e = match <[Expr; 1]>::try_from(items) {
+                Ok([one]) => one,
+                Err(items) if items.is_empty() => Expr::Blank,
+                Err(items) => Expr::Seq(SeqKind::List, items),
+            };
+        }
+        Expr::Seq(kind, xs) => {
+            if flatten(xs) && *kind != SeqKind::Set && xs.len() < 2 {
+                *e = xs.pop().unwrap_or(Expr::Blank);
+            }
+        }
+        Expr::Apply(f, xs) => {
+            splice_entries(f);
+            flatten(xs);
+            if xs.is_empty() {
+                xs.push(Expr::Blank);
+            }
+        }
+        Expr::Add(xs)
+        | Expr::Mul(xs)
+        | Expr::And(xs)
+        | Expr::Or(xs)
+        | Expr::Union(xs)
+        | Expr::Intersect(xs)
+        | Expr::OtherOp(_, xs)
+        | Expr::Relation { operands: xs, .. } => xs.iter_mut().for_each(splice_entries),
+        Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => {
+            splice_entries(a);
+            splice_entries(b);
+        }
+        // An interval has two endpoints: with a list of several for one, it
+        // is the blank; of none, that endpoint is.
+        Expr::Interval { endpoints, .. } => {
+            let several = |x: &Expr| entries_there(x).is_some_and(|items| items.len() > 1);
+            if several(&endpoints.0) || several(&endpoints.1) {
+                *e = Expr::Blank;
+                return;
+            }
+            splice_entries(&mut endpoints.0);
+            splice_entries(&mut endpoints.1);
+        }
+        Expr::Neg(x) | Expr::Not(x) | Expr::Prime(x) => splice_entries(x),
         _ => {}
     }
 }
@@ -679,6 +775,8 @@ impl Engine {
         }
         let mut subs = HashMap::with_capacity(leaves.len());
         let mut whole = false;
+        // Whether a leaf is a list's entries for the shape around it.
+        let mut entries = false;
         for &(cell, math) in leaves.iter() {
             let v = cells[cell as usize];
             // A point that is one math (#4070) goes in as that math.
@@ -692,7 +790,9 @@ impl Engine {
             let e = if crate::program::is_missing(v) || (math && v.is_nan()) {
                 Expr::Blank
             } else if math {
-                self.exprs[Handle::from_value(v).index()].clone()
+                let e = self.exprs[Handle::from_value(v).index()].clone();
+                entries |= entries_there(&e).is_some();
+                e
             } else if let Some(h) = crate::program::symbolic_handle(v) {
                 // A coordinate that is no number is its math (ADR 0139).
                 self.exprs[h as usize].clone()
@@ -705,7 +805,31 @@ impl Engine {
         if whole {
             join_whole(&mut e);
         }
+        if entries {
+            splice_entries(&mut e);
+        }
         self.push(e)
+    }
+
+    /// The value of a list in brackets (LISTS-2.9), `h` the math it is,
+    /// none for a list of none: what brackets of a kind around it alone
+    /// make of its entries, or, one entry among others, its entries for
+    /// [`Self::instantiate`] to splice into the shape around it.
+    pub(crate) fn list_among(&mut self, h: Option<Handle>, bracket: super::Bracketed) -> f64 {
+        use super::Bracketed;
+        let items = match h.map(|h| &self.exprs[h.index()]) {
+            None => Vec::new(),
+            Some(Expr::Seq(me::expr::SeqKind::List, xs)) => xs.clone(),
+            Some(e) => vec![e.clone()],
+        };
+        let e = match (bracket, items.len()) {
+            (Bracketed::Entry, _) => Expr::OtherOp(me::Sym::new(ENTRIES), items),
+            (_, 0) => return crate::program::MISSING,
+            (Bracketed::Alone(kind), 2..) => shape_expr(kind, items),
+            (Bracketed::None, 2..) => Expr::Seq(me::expr::SeqKind::List, items),
+            (_, _) => items.into_iter().next().expect("one entry"),
+        };
+        self.push(e).to_value()
     }
 
     /// `h` simplified to `level` (ADR 0095): numbers folded, with or
@@ -855,10 +979,24 @@ impl Engine {
         }
     }
 
-    /// `h` read as [`Engine::matrix_size`] reads it, made a matrix: a
-    /// matrix itself, a tuple or vector `n` by 1, a transposed one 1 by
-    /// `n`, anything else 1 by 1 (#2996).
+    /// The size of `h` as a matrix ([`Engine::as_matrix`]): as
+    /// [`Engine::matrix_size`] reads it, but a list, which a matrix input
+    /// holds as one entry, `n` by 1.
+    pub fn columned_size(&self, h: Handle) -> (u32, u32) {
+        match &self.exprs[h.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) => (xs.len() as u32, 1),
+            _ => self.matrix_size(h),
+        }
+    }
+
+    /// `h` read as [`Engine::columned_size`] reads it, made a matrix: a
+    /// matrix itself, a tuple, a vector or a list `n` by 1, a transposed
+    /// one 1 by `n`, anything else 1 by 1 (#2996).
     pub fn as_matrix(&mut self, h: Handle) -> Handle {
+        if let Expr::Seq(me::expr::SeqKind::List, xs) = &self.exprs[h.index()] {
+            let m = me::Mat::new(xs.len() as u32, 1, xs.clone());
+            return self.push(m.map(Expr::Matrix).unwrap_or(Expr::Blank));
+        }
         let m = match grid_of(&self.exprs[h.index()]) {
             Grid::Matrix(_) => return h,
             Grid::Column(xs) => me::Mat::new(xs.len() as u32, 1, xs.to_vec()),
@@ -1088,27 +1226,102 @@ impl Engine {
             .collect()
     }
 
-    /// For a `template` that is a sum, each term that is one cell leaf
-    /// alone, as (cell, is math, value): what that term would be for the
-    /// sum to be `desired`, the other terms at their current values
-    /// (`value_of` a cell's, as a math or a number), simplified, when that
-    /// is a number (INTERACTION-1.3: `$r + $w` set to 10 with `r` 1 gives
-    /// `w` 9). None for a template that is no sum, or a leaf with no
-    /// current value.
-    pub fn sum_term_values(
+    /// The cell leaves of `template`, as (cell, is math), one for each place
+    /// a leaf stands.
+    pub fn template_leaves(&self, template: Handle) -> Vec<(u32, bool)> {
+        fn walk(e: &Expr, out: &mut Vec<(u32, bool)>) {
+            if let Expr::Sym(s) = e {
+                out.extend(leaf_of(&s.name()));
+            }
+            for c in e.children() {
+                walk(c, out);
+            }
+        }
+        let mut out = Vec::new();
+        walk(&self.exprs[template.index()], &mut out);
+        out
+    }
+
+    /// `template` solved for its one changeable leaf (one of `changeable`),
+    /// as (cell, is math, value): what the leaf is for the template to be
+    /// `desired`, the other leaves at their current values (`value_of` a
+    /// cell's, as a math or a number). It runs back through sums, products,
+    /// negations and division by a constant, however nested, and a constant
+    /// or an entry may be an expression (INTERACTION-1.3): `2$a+1` set to 11
+    /// gives `a` 5, and set to `y`, `y/2 - 1/2`. A tuple (or list) set to one
+    /// of as many entries is solved entry by entry (INTERACTION-2.4), an
+    /// entry first matched as [`Self::template_binds`] does when it is
+    /// `as_written`; one that is already what is asked keeps its leaf, and
+    /// a leaf two entries give takes the first. Empty when nothing is
+    /// solved: no changeable leaf or more than one, a power, a factor of
+    /// zero or with a vector (INTERACTION-2.2). A decimal typed is that
+    /// decimal unless `exact` (ADR 0141).
+    pub fn solve_template(
         &mut self,
         template: Handle,
         desired: Handle,
-        value_of: &dyn Fn(u32, bool) -> Option<f64>,
-    ) -> Option<Vec<(u32, bool, Handle)>> {
-        let (terms, product) = match self.exprs[template.index()].clone() {
-            Expr::Add(terms) => (terms, false),
-            // A product's one changeable factor takes the value over the
-            // others (`2$a` set to 5 gives `a` 5/2, ADR 0141).
-            Expr::Mul(terms) => (terms, true),
-            _ => return None,
+        as_written: bool,
+        exact: bool,
+        changeable: &dyn Fn(u32) -> bool,
+        value_of: &dyn Fn(u32) -> Option<f64>,
+    ) -> Vec<(u32, bool, Handle)> {
+        let t = self.exprs[template.index()].clone();
+        let Some(d) = self.exprs.get(desired.index()).cloned() else {
+            return Vec::new();
         };
-        let d = self.exprs.get(desired.index())?.clone();
+        let (Expr::Seq(tk, ts), Expr::Seq(dk, ds)) = (&t, &d) else {
+            return self
+                .solve_scalar(&t, &d, exact, changeable, value_of)
+                .into_iter()
+                .collect();
+        };
+        if tk != dk || ts.len() != ds.len() {
+            return Vec::new();
+        }
+        let mut out: Vec<(u32, bool, Handle)> = Vec::new();
+        for (te, de) in ts.iter().zip(ds) {
+            let dh = self.push(de.clone());
+            let leaf = match te {
+                Expr::Sym(s) => leaf_of(&s.name()),
+                _ => None,
+            };
+            let binds = if let Some((cell, math)) = leaf {
+                (math || self.evaluate(dh, None).is_finite()).then(|| vec![(cell, math, dh)])
+            } else if as_written {
+                let th = self.push(te.clone());
+                self.template_binds(th, dh)
+            } else {
+                None
+            };
+            let binds = binds.unwrap_or_else(|| {
+                let solved = self.solve_scalar(te, de, exact, changeable, value_of);
+                // An entry a write only carries is what it was.
+                let kept = solved.is_some() && self.is_value_of(te, dh, value_of);
+                solved.filter(|_| !kept).into_iter().collect()
+            });
+            for b in binds {
+                if out.iter().all(|&(cell, _, _)| cell != b.0) {
+                    out.push(b);
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether the template `t`, its leaves at their values, is the number
+    /// `h` is.
+    fn is_value_of(&mut self, t: &Expr, h: Handle, value_of: &dyn Fn(u32) -> Option<f64>) -> bool {
+        let Some(now) = self.filled(t, value_of) else {
+            return false;
+        };
+        let now = self.push(now);
+        let v = self.evaluate(h, None);
+        v.is_finite() && self.evaluate(now, None) == v
+    }
+
+    /// The template `t` with each leaf at its current value; None when one
+    /// has none.
+    fn filled(&self, t: &Expr, value_of: &dyn Fn(u32) -> Option<f64>) -> Option<Expr> {
         fn leaves(e: &Expr, out: &mut Vec<String>) {
             if let Expr::Sym(s) = e {
                 out.push(s.name().to_string());
@@ -1118,13 +1331,13 @@ impl Engine {
             }
         }
         let mut names = Vec::new();
-        leaves(&self.exprs[template.index()].clone(), &mut names);
+        leaves(t, &mut names);
         let mut subs: HashMap<String, Expr> = HashMap::new();
         for name in names {
             let Some((cell, math)) = leaf_of(&name) else {
                 continue;
             };
-            let v = value_of(cell, math)?;
+            let v = value_of(cell)?;
             let e = if math {
                 self.exprs.get(Handle::from_value(v).index())?.clone()
             } else {
@@ -1132,88 +1345,101 @@ impl Engine {
             };
             subs.insert(name, e);
         }
-        let mut out = Vec::new();
-        for (i, t) in terms.iter().enumerate() {
-            let Expr::Sym(sym) = t else {
-                continue;
-            };
-            let Some((cell, math)) = leaf_of(&sym.name()) else {
-                continue;
-            };
-            let others: Vec<Expr> = terms
-                .iter()
-                .enumerate()
-                .filter(|&(j, _)| j != i)
-                .map(|(_, e)| me::substitute(e, &subs))
-                .collect();
-            let w = if product {
-                let rest = Expr::Mul(others);
-                // A factor of zero, or of no number, takes nothing.
-                let k = self.push(rest.clone());
-                let kv = self.evaluate(k, None);
-                if !(kv.is_finite() && kv != 0.0) {
-                    continue;
-                }
-                me::simplify(&Expr::Mul(vec![
-                    d.clone(),
-                    Expr::Pow(Box::new(rest), Box::new(Expr::Num(Number::Int(-1)))),
-                ]))
-            } else {
-                me::simplify(&Expr::Add(vec![
-                    d.clone(),
-                    Expr::Neg(Box::new(Expr::Add(others))),
-                ]))
-            };
-            // A number only, unless it is the sum's one term (a unary plus,
-            // `+$a` set to `y`): an expression of another shape (`x + y`
-            // set to `x*3`) writes nothing (CORE-REQUESTS row 77).
-            let h = self.push(w);
-            if terms.len() == 1 || self.evaluate(h, None).is_finite() {
-                out.push((cell, math, h));
-            }
-        }
-        Some(out)
+        Some(me::substitute(t, &subs))
     }
 
-    /// [`Self::template_binds`] entry by entry, when `template` and
-    /// `desired` are tuples (or lists) of as many entries: each entry's
-    /// binds, a leaf alone bound to its entry, and None for an entry that
-    /// runs no way back (a power) or matches no other way. None when they
-    /// are not such tuples (INTERACTION-2.4: a tuple writes the
-    /// coordinates that run backward).
-    #[allow(
-        clippy::type_complexity,
-        reason = "per entry, the binds template_binds gives"
-    )]
-    pub fn template_entry_binds(
+    /// [`Self::solve_template`] of a template that is no tuple.
+    fn solve_scalar(
         &mut self,
-        template: Handle,
-        desired: Handle,
-    ) -> Option<Vec<Option<Vec<(u32, bool, Handle)>>>> {
-        let t = self.exprs[template.index()].clone();
-        let d = self.exprs.get(desired.index())?.clone();
-        let (Expr::Seq(tk, ts), Expr::Seq(dk, ds)) = (&t, &d) else {
-            return None;
-        };
-        if tk != dk || ts.len() != ds.len() {
+        t: &Expr,
+        d: &Expr,
+        exact: bool,
+        changeable: &dyn Fn(u32) -> bool,
+        value_of: &dyn Fn(u32) -> Option<f64>,
+    ) -> Option<(u32, bool, Handle)> {
+        /// The changeable leaves of `e`, one for each place.
+        fn count(e: &Expr, changeable: &dyn Fn(u32) -> bool) -> usize {
+            let own = match e {
+                Expr::Sym(s) => leaf_of(&s.name()).is_some_and(|(c, _)| changeable(c)),
+                _ => false,
+            };
+            usize::from(own)
+                + e.children()
+                    .iter()
+                    .map(|c| count(c, changeable))
+                    .sum::<usize>()
+        }
+        fn any(e: &Expr, is: &dyn Fn(&Expr) -> bool) -> bool {
+            is(e) || e.children().into_iter().any(|c| any(c, is))
+        }
+        let blank = |e: &Expr| any(e, &|e| matches!(e, Expr::Blank));
+        if count(t, changeable) != 1 || blank(d) {
             return None;
         }
-        Some(
-            ts.iter()
-                .zip(ds)
-                .map(|(te, de)| {
-                    let dh = self.push(de.clone());
-                    if let Expr::Sym(sym) = te
-                        && let Some((cell, math)) = leaf_of(&sym.name())
-                    {
-                        return (math || self.evaluate(dh, None).is_finite())
-                            .then(|| vec![(cell, math, dh)]);
+        let mut t = t;
+        let mut d = if exact { d.clone() } else { with_decimals(d) };
+        loop {
+            t = match t {
+                Expr::Sym(s) => {
+                    let (cell, math) = leaf_of(&s.name())?;
+                    let w = me::simplify(&me::expand(&d));
+                    return Some((cell, math, self.push(w)));
+                }
+                Expr::Neg(x) => {
+                    d = Expr::Neg(Box::new(d));
+                    x
+                }
+                Expr::Add(xs) | Expr::Mul(xs) => {
+                    let at = xs.iter().position(|x| count(x, changeable) == 1)?;
+                    let mut others = Vec::with_capacity(xs.len());
+                    for (_, x) in xs.iter().enumerate().filter(|&(j, _)| j != at) {
+                        others.push(self.filled(x, value_of)?);
                     }
-                    let th = self.push(te.clone());
-                    self.template_binds(th, dh)
-                })
-                .collect(),
-        )
+                    if others.iter().any(blank) {
+                        return None;
+                    }
+                    if matches!(t, Expr::Add(_)) {
+                        if !others.is_empty() {
+                            d = Expr::Add(vec![d, Expr::Neg(Box::new(Expr::Add(others)))]);
+                        }
+                    } else {
+                        let k = Expr::Mul(others);
+                        if !self.divides(&k) {
+                            return None;
+                        }
+                        d = Expr::Div(Box::new(d), Box::new(k));
+                    }
+                    &xs[at]
+                }
+                Expr::Div(a, b) if count(b, changeable) == 0 => {
+                    let k = self.filled(b, value_of)?;
+                    if blank(&k) || !self.divides(&k) {
+                        return None;
+                    }
+                    d = Expr::Mul(vec![d, k]);
+                    a
+                }
+                _ => return None,
+            };
+        }
+    }
+
+    /// `h` with its decimals as decimals ([`with_decimals`]).
+    pub fn decimals(&mut self, h: Handle) -> Handle {
+        let e = with_decimals(&self.exprs[h.index()]);
+        self.push(e)
+    }
+
+    /// Whether the constant `k` can be divided by: it is no zero, no
+    /// infinity, and has no vector or matrix in it.
+    fn divides(&mut self, k: &Expr) -> bool {
+        fn grid(e: &Expr) -> bool {
+            matches!(e, Expr::Seq(..) | Expr::Matrix(_)) || e.children().into_iter().any(grid)
+        }
+        let simple = me::simplify(k);
+        let h = self.push(simple);
+        let v = self.evaluate(h, None);
+        !grid(k) && v != 0.0 && !v.is_infinite()
     }
 
     /// The entries of `h`, by row, when it is a `rows` by `cols` matrix.
@@ -1433,6 +1659,16 @@ impl Engine {
         }
     }
 
+    /// The number each of `xs` evaluates to, NaN for one with none.
+    fn values_of(&mut self, xs: &[Expr]) -> Vec<f64> {
+        xs.iter()
+            .map(|x| {
+                let h = self.push(x.clone());
+                self.evaluate(h, None)
+            })
+            .collect()
+    }
+
     /// The reduction `op` of the entries of `h`, read as a list's (ADR
     /// 0063), as an operator over those entries spells it (ADR 0043): a
     /// sum, a product, the mean as the sum over the count, a call of the
@@ -1448,6 +1684,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
+        // A statistic passes over an item with no finite value.
+        if let Reduction::Statistic(_) = op {
+            let vs = self.values_of(&xs);
+            let v = op.eval(&vs);
+            return if v.is_nan() {
+                self.push(Expr::Blank)
+            } else {
+                self.num(v)
+            };
+        }
         // A sum of none is 0; another reduction of none the blank.
         if n == 0 {
             return if op == Reduction::Sum {
@@ -1455,6 +1701,11 @@ impl Engine {
             } else {
                 self.push(Expr::Blank)
             };
+        }
+        // One item has no sample variance (variance.md).
+        if n == 1 && !population && matches!(op, Reduction::Variance | Reduction::StandardDeviation)
+        {
+            return self.push(Expr::Blank);
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
@@ -1507,6 +1758,14 @@ impl Engine {
                 }
             };
             if !v.is_nan() {
+                return self.num(v);
+            }
+        }
+        // So is a gcd, an lcm or a mod of numbers it takes.
+        if matches!(op, Reduction::Gcd | Reduction::Lcm) || op == Reduction::Mod && n == 2 {
+            let vs = self.values_of(&xs);
+            let v = op.eval(&vs);
+            if xs.iter().all(is_number) && !v.is_nan() {
                 return self.num(v);
             }
         }
@@ -1600,6 +1859,24 @@ impl Engine {
             }
         }
         self.exprs.get(h.index()).is_some_and(exact)
+    }
+
+    /// The exact number `text` writes, simplified as the current core
+    /// simplifies a coordinate (`2/4` is 1/2, `sqrt(2)/2` stays): none for
+    /// text with a decimal in it, or that is no finite number (ADR 0141).
+    pub fn exact_of_text(&mut self, text: &str) -> Option<Handle> {
+        fn decimal(e: &Expr) -> bool {
+            matches!(
+                e,
+                Expr::Num(Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal))
+            ) || e.children().into_iter().any(decimal)
+        }
+        let e = me::simplify(&self.convert_text(text).ok()?);
+        if decimal(&e) || matches!(e, Expr::Blank) {
+            return None;
+        }
+        let h = self.push(e);
+        self.evaluate(h, None).is_finite().then_some(h)
     }
 
     /// Whether `h`, as parsed, is a decimal literal (`2.5`): a rational
@@ -1809,6 +2086,35 @@ impl Engine {
         self.push(Expr::Seq(me::expr::SeqKind::List, items))
     }
 
+    /// The coordinates of the points in the list `h`, two each: of a tuple
+    /// or a vector of two its entries as numbers, NaN for one that is
+    /// none; of any other item two NaN. One point alone is a list of it.
+    pub(crate) fn point_list(&mut self, h: Handle) -> Vec<f64> {
+        use me::expr::SeqKind;
+        let items = match &self.exprs[h.index()] {
+            Expr::Seq(SeqKind::List, xs) => xs.clone(),
+            e => vec![e.clone()],
+        };
+        let mut out = Vec::with_capacity(2 * items.len());
+        for e in items {
+            match e {
+                Expr::Seq(kind, xs) if is_vector(kind) && xs.len() == 2 => {
+                    for x in xs {
+                        out.push(match x {
+                            Expr::Num(n) => n.to_f64(),
+                            x => {
+                                let h = self.store(x);
+                                self.evaluate(h, None)
+                            }
+                        });
+                    }
+                }
+                _ => out.extend([f64::NAN; 2]),
+            }
+        }
+        out
+    }
+
     /// The list of the expressions `hs`, in order, each of those `lists`
     /// marks (bit `i` for `hs[i]`) a list value whose items join (ADR 0041
     /// decision 5's `mergeMathLists`), none for a blank one, an empty
@@ -1829,6 +2135,84 @@ impl Engine {
             }
         }
         self.push(Expr::Seq(me::expr::SeqKind::List, items))
+    }
+
+    /// What brackets of `shape` make of the items of `hs`, those `lists`
+    /// marks lists whose items join ([`Engine::joined_list`]): one item
+    /// itself and none the blank, but in braces a set of any count
+    /// (LISTS-2.9).
+    pub(crate) fn bracketed(&mut self, hs: &[Handle], lists: u64, shape: Shape) -> Handle {
+        let mut items = Vec::with_capacity(hs.len());
+        for (k, &h) in hs.iter().enumerate() {
+            items.extend(self.bracket_items(h, k < 64 && lists >> k & 1 == 1));
+        }
+        let e = match items.len() {
+            0 if shape != Shape::Set => Expr::Blank,
+            1 if shape != Shape::Set => items.pop().expect("one item"),
+            _ => shape_expr(shape, items),
+        };
+        self.push(e)
+    }
+
+    /// The items `h` gives between brackets: a list's, none for the blank,
+    /// an empty list's, when it is one of `list`s; else itself.
+    fn bracket_items(&self, h: Handle, list: bool) -> Vec<Expr> {
+        let e = &self.exprs[h.index()];
+        match Self::list_items(e) {
+            Some(xs) if list => xs.to_vec(),
+            None if list && self.is_wholly_blank(h) => Vec::new(),
+            _ => vec![e.clone()],
+        }
+    }
+
+    /// The value asked of each of `hs` when [`Engine::bracketed`] of them
+    /// is asked to be `desired`: its items where they stand, `None` for an
+    /// input whose items stay. None for a value in other brackets, or of
+    /// another count of items.
+    pub(crate) fn unbracketed(
+        &mut self,
+        hs: &[Handle],
+        lists: u64,
+        shape: Shape,
+        desired: Handle,
+    ) -> Option<Vec<Option<Handle>>> {
+        let held: Vec<Vec<Expr>> = hs
+            .iter()
+            .enumerate()
+            .map(|(k, &h)| self.bracket_items(h, k < 64 && lists >> k & 1 == 1))
+            .collect();
+        let total: usize = held.iter().map(Vec::len).sum();
+        let want = self.exprs[desired.index()].clone();
+        let mut items = if total == 1 && shape != Shape::Set {
+            vec![want]
+        } else {
+            // The same brackets, read off what they make of nothing.
+            match (shape_expr(shape, Vec::new()), want) {
+                (Expr::Seq(kind, _), Expr::Seq(k, xs)) if k == kind && xs.len() == total => xs,
+                _ => return None,
+            }
+        }
+        .into_iter();
+        let mut out = Vec::with_capacity(hs.len());
+        for (&h, held) in hs.iter().zip(&held) {
+            let mine: Vec<Expr> = items.by_ref().take(held.len()).collect();
+            let same = mine.len() == held.len() && {
+                let pairs: Vec<_> = mine.iter().cloned().zip(held.iter().cloned()).collect();
+                pairs.into_iter().all(|(a, b)| {
+                    let (a, b) = (self.push(a), self.push(b));
+                    self.equals_syntax(a, b)
+                })
+            };
+            out.push(if same {
+                None
+            } else if Self::list_items(&self.exprs[h.index()]).is_some() {
+                Some(self.push(Expr::Seq(me::expr::SeqKind::List, mine)))
+            } else {
+                let one = mine.into_iter().next()?;
+                Some(self.push(one))
+            });
+        }
+        Some(out)
     }
 
     /// The tuple of the expressions `hs`, in order: a `<math>` written as
@@ -2696,6 +3080,14 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
             Err(_) => Expr::Blank,
         },
+        Shape::Degree => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("deg")]),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Dollar => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![Expr::sym("$"), x]),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -3009,12 +3401,26 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             Tree::Shape(Shape::Equation, all(operands)?)
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
-        // A percent of what it follows (`$n%`, math.notation).
+        // A unit, which a math shows as written (math.notation): a
+        // percent or a degree of what it follows (`$n%`, `$n deg`), a
+        // dollar before its amount (`$5`).
         Expr::OtherOp(name, args)
             if name.name() == "unit"
                 && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "%") =>
         {
             Tree::Shape(Shape::Percent, vec![to_tree(&args[0])?])
+        }
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "deg") =>
+        {
+            Tree::Shape(Shape::Degree, vec![to_tree(&args[0])?])
+        }
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [Expr::Sym(u), _] if u.name() == "$") =>
+        {
+            Tree::Shape(Shape::Dollar, vec![to_tree(&args[1])?])
         }
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
@@ -3089,6 +3495,22 @@ fn row_tag(row: &str) -> (Option<&str>, &str) {
         from = start;
     }
     (None, row)
+}
+
+/// `e` with its decimals as decimals: the parser keeps `2.5` exact, which a
+/// reader typed as a decimal (ADR 0141). A fraction typed is a quotient.
+fn with_decimals(e: &Expr) -> Expr {
+    let all = |xs: &[Expr]| xs.iter().map(with_decimals).collect();
+    let one = |x: &Expr| Box::new(with_decimals(x));
+    match e {
+        Expr::Num(n @ Number::Rat(..)) => number(n.to_f64()),
+        Expr::Neg(x) => Expr::Neg(one(x)),
+        Expr::Add(xs) => Expr::Add(all(xs)),
+        Expr::Mul(xs) => Expr::Mul(all(xs)),
+        Expr::Div(a, b) => Expr::Div(one(a), one(b)),
+        Expr::Seq(k, xs) => Expr::Seq(*k, all(xs)),
+        e => e.clone(),
+    }
 }
 
 #[cfg(test)]

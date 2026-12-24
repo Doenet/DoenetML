@@ -7,7 +7,7 @@ mod common;
 use common::*;
 
 use cells_core::testing::reference;
-use cells_core::testing::test_utils::{load, load_error};
+use cells_core::testing::test_utils::load;
 
 /// A number attribute: an expression over references is recomputed, and
 /// plain text is a number as math reads it.
@@ -153,8 +153,9 @@ fn a_list_attributes_items_may_be_expressions() {
     move_point(&mut doc, "C", 11.0, 4.0);
     assert_eq!(v(&doc, "n", "value"), 5.0);
     assert_eq!((v(&doc, "C", "x"), v(&doc, "C", "y")), (11.0, 4.0));
-    let (code, _) = load_error(r#"<point xs="x 1"/>"#);
-    assert_eq!(code, "cells-bad-attribute-value");
+    // An item that is no number is its math, as in the content.
+    let doc = load(r#"<p name="p"><point xs="x 1"/></p>"#).unwrap();
+    assert_eq!(text(&doc, "p"), "(x, 1)");
 }
 
 /// A math input whose binding or content reads a math in error is a math

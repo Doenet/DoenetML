@@ -14,8 +14,8 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// and type, never its plan (ADR 0029).
 impl<'a> Planning<'a> {
     /// Whether reference `p` names an answer's boolean response record
-    /// (`$a.submittedResponse`, `$a.currentResponses.bi`), missing before
-    /// the first submission (ANSWERS-1.2). Only a boolean one: any other
+    /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
+    /// or its input's, missing before the first submission (ANSWERS-1.2). Only a boolean one: any other
     /// is no boolean, a type mismatch (VALUES-1.2).
     pub(super) fn reads_response(&self, t: TemplateId, p: RefId) -> bool {
         self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
@@ -23,7 +23,12 @@ impl<'a> Planning<'a> {
                 .rd
                 .static_target(&self.ar, t, p)
                 .is_some_and(|(rt, x)| {
-                    self.rd.own_row(rt, x).component_type == crate::components::Role::Response.ty()
+                    let ty = self.rd.own_row(rt, x).component_type;
+                    ty == crate::components::Role::Response.ty()
+                        || (ty.def().machinery == Some(crate::components::Machinery::Answer)
+                            && self.ar.refs[p.index()]
+                                .prop
+                                .is_none_or(|rp| rp.is("submitted")))
                 })
     }
 
@@ -52,6 +57,25 @@ impl<'a> Planning<'a> {
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        // One value can't be made from a property that is a list, whatever
+        // its count (`<math extend="$P.xs"/>`, LISTS-1.3, #4735).
+        let plan = &self.ar.refs[p.index()];
+        if matches!(
+            component_type.def().extend_value,
+            Some(ExtendValue::Point(_) | ExtendValue::Expr(_))
+        ) && plan.entries.is_empty()
+            && plan.then.is_none()
+            && plan.prop.is_some_and(|rp| {
+                rp.sel.is_list_parts()
+                    || matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+            })
+        {
+            return Err(Error::ExtendsSeveral {
+                referent: self.ar.ref_display(self.rd.dast, p).to_string(),
+                kind: "property".into(),
+                component_type: component_type.tag().into(),
+            });
+        }
         // A text can't be made from a point (TYPES-2.1): a point-valued
         // prop (`$c.center`) is no text.
         if let Some(ExtendValue::Scalar(value)) = component_type.def().extend_value
@@ -78,6 +102,45 @@ impl<'a> Planning<'a> {
                 referent: self.ar.ref_display(self.rd.dast, p).to_string(),
                 referent_type: "text".into(),
                 component_type: component_type.tag().into(),
+            });
+        }
+        // Nor a boolean from a number, a math or a point (REFERENCES-2.2):
+        // `<boolean extend="$m[1]"/>`. An answer's response, whose type the
+        // submission tells, may be one.
+        let response = self
+            .rd
+            .static_target(&self.ar, t, p)
+            .is_some_and(|(rt, x)| {
+                let ty = self.rd.own_row(rt, x).component_type;
+                ty == crate::components::Role::Response.ty() || ty.tag() == "answer"
+            });
+        if component_type.plays(crate::components::Role::BooleanValue)
+            && !response
+            && let Some(kind) = self.rd.ref_value_kind(&self.ar, t, p)
+            && let Some(referent_type) = match kind {
+                ValueKind::Number => Some("number"),
+                ValueKind::Math => Some("math"),
+                ValueKind::Point => Some("point"),
+                _ => None,
+            }
+        {
+            let d = self.rd.dast;
+            let node = self.ar.refs[p.index()].node;
+            let referent = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+                d.macro_written(node)
+            } else {
+                self.ar.ref_display(d, p).to_string()
+            };
+            let hint = if kind == ValueKind::Point {
+                String::new()
+            } else {
+                format!(". To test it, write <boolean>${referent} != 0</boolean>")
+            };
+            return Err(Error::ExtendNotA {
+                referent,
+                referent_type: referent_type.into(),
+                component_type: component_type.tag().into(),
+                hint,
             });
         }
         // A text made from a value (REFERENCES-2.2), by an extend or a copy
@@ -252,7 +315,28 @@ impl<'a> Planning<'a> {
             // props are none.
             Some(ExtendValue::List) => {
                 self.tables[t.index()].plans[e.index()].from = Some(p);
-                vec![Source::absent(); component_type.prop_defs().len()]
+                let mut props = vec![Source::absent(); component_type.prop_defs().len()];
+                // As many as that list has.
+                let len_of = |ty: ComponentType| {
+                    ty.prop_defs()
+                        .iter()
+                        .position(|d| matches!(d.from, crate::components::PropFrom::ListLen))
+                };
+                if let Some(rp) = self.ar.refs[p.index()].prop
+                    && let Some(own) = len_of(component_type)
+                {
+                    if rp.sel == PropSel::TableList {
+                        let n = rp.of.table_points().map_or(0, <[_]>::len);
+                        props[own] = Source::constant(n as f64);
+                    } else if let Some(count) = len_of(rp.of)
+                        && rp.sel == PropSel::At(PropAt::List)
+                    {
+                        let name = rp.of.prop_defs()[count].name;
+                        let count = self.rd.plan_with_prop(&mut self.ar, t, p, name)?;
+                        props[own] = Source::reference(count);
+                    }
+                }
+                props
             }
             // `<vector extend="$v.displacement"/>`, `<numberList
             // extend="$A.matrixSize"/>`: the value given as an attribute or
@@ -510,19 +594,6 @@ impl<'a> Planning<'a> {
             })
             .collect();
         mark_aggregates(component_type, &mut props);
-        // A copy of what a whole select picks is hidden with the select
-        // too (INHERITANCE-2.4, #3897).
-        if let Some(pi) = component_type.prop_index("hide")
-            && let Some(hide) = self.choice_hide(t, extend)
-        {
-            let n = props.len();
-            let own = std::mem::replace(&mut props[pi], Source::absent());
-            props.push(own);
-            props.push(Source::reference(hide));
-            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n)]));
-            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n + 1)]));
-            props[pi] = Source::computed(OpSpec::Max, vec![Port::table(n + 2), Port::table(n + 3)]);
-        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
         if component_type.given_coords().is_some() {
@@ -530,42 +601,85 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// The `hide` of the select reference `p`, planned from template `t`,
-    /// names whole, when it reads through the select's picks: what hides
-    /// the select hides what it picks, read by reference.
+    /// What stands for a whole select's pick, or for the component of the
+    /// case a conditional shows (`<text extend="$s"/>`, `<p extend="$s"/>`),
+    /// and writes no `hide`, is hidden with the choice, else as what it is
+    /// a copy of is (INHERITANCE-2.4, #3897).
+    pub(super) fn hide_with_choice(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let (node, component_type) = (row.node, row.component_type);
+        if node != NodeId::NONE && self.rd.dast.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let extend = plan.extend;
+        let Some(p) = extend.or_else(|| self.rd.pick_copied(t, e)) else {
+            return;
+        };
+        let Some(pi) = component_type
+            .prop_index("hide")
+            .filter(|&pi| pi < plan.props.len())
+        else {
+            return;
+        };
+        let Some(hide) = self.choice_hide(t, p) else {
+            return;
+        };
+        let source = match extend {
+            Some(q) => Source::op(
+                OpSpec::ZeroTo,
+                vec![
+                    Arg::Ref(hide, Sel::Whole),
+                    Arg::Ref(q, Sel::Port(u16::try_from(pi).unwrap_or(u16::MAX))),
+                ],
+            ),
+            None => Source::reference(hide),
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// The `hide` of the choice reference `p`, planned from template `t`,
+    /// names whole: a select read as its one pick, or a conditional as the
+    /// component of its case shown. What hides the choice hides what stands
+    /// for it. An entry of it (`$s[1]`), a name in it (`$s.x`) and a
+    /// property are parts, shown (INHERITANCE-2.4).
     fn choice_hide(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
         let plan = &self.ar.refs[p.index()];
-        let [
-            Step::Elem(x),
-            Step::Item(crate::components::Collection::Picks, _),
-            ..,
-        ] = plan.steps[..]
-        else {
-            return None;
+        let (last, path) = plan.steps.split_last()?;
+        let whole = match last {
+            Step::Item(crate::components::Collection::Picks, _) => {
+                plan.node == NodeId::NONE || !self.rd.dast.macro_ends_in_index(plan.node)
+            }
+            Step::Iface(_, names) => names.is_empty(),
+            _ => false,
         };
-        let rt = self.rd.template_up(t, plan.hops);
+        if !whole || plan.prop.is_some() {
+            return None;
+        }
+        let steps = path.to_vec();
+        let hops = plan.hops;
+        let choice = self.ar.push_ref(RefPlan::made(
+            hops,
+            steps,
+            None,
+            RefDisplay::Spelled("(the choice's hide)".into()),
+        ));
+        let (rt, x) = self.rd.ref_target(&self.ar, t, choice).ok()?.1?;
         let row = self.rd.referent_row(rt, x);
         if !matches!(row.body, Body::Choice(_)) {
             return None;
         }
-        // One that writes no `hide` is never hidden by its own.
+        // One that writes no `hide`, made from none, is never hidden by
+        // its own.
         let d = self.rd.dast;
         let written = |n: NodeId| n != NodeId::NONE && d.attr_peek(n, "hide").is_some();
-        if !written(row.node) && !written(row.source) {
+        if !written(row.node) && !written(row.source) && row.extend.is_none() {
             return None;
         }
         let ty = row.component_type;
         let sel = ty.resolve_prop("hide")?;
-        let hops = plan.hops;
-        Some(self.ar.push_ref(RefPlan {
-            then: None,
-            hops,
-            steps: vec![Step::Elem(x)],
-            prop: Some(RefProp::of(ty, sel)),
-            entries: Vec::new(),
-            display: RefDisplay::Spelled("(the select's hide)".into()),
-            node: NodeId::NONE,
-        }))
+        self.ar.ref_mut(choice).prop = Some(RefProp::of(ty, sel));
+        Some(choice)
     }
 
     /// The prop whose rise presses element `e` of template `t`, an extend
@@ -636,11 +750,9 @@ impl<'a> Planning<'a> {
         let copy = self.rd.own_row(t, e).copy;
         // A copy of what is no element written in the source (an
         // iteration's `valueName`) holds no state of its own: it reads it
-        // as a bare extend does.
-        let bare = !copy.unlinked()
-            || extend.is_some_and(|p| {
-                self.extend_referent(t, p).is_none() && !self.ar.refs[p.index()].names_nothing()
-            });
+        // as a bare extend does; so does a copy of a reference that names
+        // nothing, whose error is at the reference (DIAGNOSTICS-2.7).
+        let bare = !copy.unlinked() || extend.is_some_and(|p| self.extend_referent(t, p).is_none());
         // A figure or a table takes a number of its own where it is
         // drawn, and its name and enumeration say that number, so even a
         // bare extend of one is planned (#3001).
@@ -651,6 +763,11 @@ impl<'a> Planning<'a> {
             .def()
             .counted
             .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
+        // A list made from a reference that names nothing holds nothing, so
+        // it is a list of no entries, with a count of 0 (DIAGNOSTICS-2.7).
+        let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())
+            && self.rd.own_row(t, e).component_type.lists_entries();
+        let extend = extend.filter(|_| !empty_list);
         if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
             self.plan_bare_copy(t, e);
             return Ok(());
@@ -793,7 +910,7 @@ impl<'a> Planning<'a> {
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
                 };
-                if own || !wiring.is_given(port, id) {
+                if own || !wiring.is_given(port, id, &self.ar.coord_exprs) {
                     continue;
                 }
                 self.planned.shares.push(Share {

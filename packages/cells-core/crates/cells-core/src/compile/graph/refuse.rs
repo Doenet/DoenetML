@@ -159,6 +159,7 @@ impl Graph for Cells<'_> {
                     crate::program::SymKind::Tuple { .. }
                         | crate::program::SymKind::ListOf { .. }
                         | crate::program::SymKind::LiveList { .. }
+                        | crate::program::SymKind::Bracketed { .. }
                 ))
             )
         )
@@ -219,8 +220,10 @@ pub(crate) fn refuse_warnings(
         // An input on its value, bound to a cell another component asked
         // first (a circle's radius, a graph's bound): asked again for the
         // input, where a binding that can never write is warned (#3178).
-        // A point's coordinate is not: its cases take a held point's
-        // coordinate through an input without one (PROPERTIES-1.2).
+        // A point's coordinate the input names itself (`$P.x`) is not: its
+        // cases take a held point's coordinate without one
+        // (PROPERTIES-1.2). One reached through a math of it is
+        // (INHERITANCE-1.2).
         for pi in 0..np {
             let cell = d.cell_of(comp.base.offset(pi));
             if !ty.is_interactive_prop(np, pi) {
@@ -275,7 +278,7 @@ pub(crate) fn refuse_warnings(
             };
             if fc == usize::MAX
                 || fc == ci
-                || is_coordinate(g, (fc, fp))
+                || (is_coordinate(g, (fc, fp)) && names_coordinate(c, g, ci))
                 || (on_value(g.comps[fc], fp) && !(author_bound(fc) && author_bound(ci)))
             {
                 continue;
@@ -762,6 +765,30 @@ fn on_value(comp: GraphComp, pi: usize) -> bool {
     }
 }
 
+/// Whether component `ci` of `g` names a coordinate in the reference it is
+/// bound to (`$P.x`), or is bound by no reference of the author's.
+fn names_coordinate(c: CompiledRef<'_>, g: &TemplateGraph, ci: usize) -> bool {
+    let Some((t, e)) = g.comps[ci].elem else {
+        return true;
+    };
+    let n = c.plans.templates[t.index()].row(e).node;
+    if n.is_none() {
+        return true;
+    }
+    let d = c.dast;
+    let nodes = match d.attr_peek(n, "bindValueTo") {
+        Some(a) => d.attr_children(a),
+        None => d.children(n),
+    };
+    nodes
+        .iter()
+        .find(|&&k| d.kind(k) == crate::dast::NodeKind::Macro)
+        .is_none_or(|&m| {
+            let written = d.macro_written(m);
+            [".x", ".y", ".z"].iter().any(|p| written.ends_with(p))
+        })
+}
+
 /// Whether `(ci, pi)`, a component and its prop, is a point's coordinate
 /// (`x`, `y`, `z`).
 fn is_coordinate(g: &TemplateGraph, (ci, pi): (usize, usize)) -> bool {
@@ -795,7 +822,7 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
         // A value an iteration takes from a generated sequence: every
         // entry the choose picks among a constant. One from literal text
         // (`for="1 2"`) or a selection takes a change through its entry.
-        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => op
+        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::ChooseY { .. })) => op
             .inputs()
             .iter()
             .skip(1)

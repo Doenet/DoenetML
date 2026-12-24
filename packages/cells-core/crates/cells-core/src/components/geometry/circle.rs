@@ -225,7 +225,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let tps: Vec<[Port; 2]> = wiring.items().collect();
     let tp = |k: usize, j: usize| tps[k][j];
     let [center_x, center_y] = match &center {
-        Some(c) => Wire::point(c, attr::center, 0),
+        // The current core holds a center as numbers, `1/2` as 0.5.
+        Some(c) => Wire::point(c, attr::center, 0).map(Wire::inexact),
         None => [Wire::own(at.cx), Wire::own(at.cy)],
     };
     // The through points the circle can use; more are ignored, with a

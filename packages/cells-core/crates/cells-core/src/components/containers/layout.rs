@@ -135,7 +135,7 @@ pub(crate) fn enumeration(
 pub(crate) fn number_flag(number: crate::compile::api::Source) -> crate::compile::api::Source {
     use crate::compile::api::*;
     match number {
-        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
         other => other,
     }
 }

@@ -214,7 +214,7 @@ impl<'a> Planning<'a> {
                 // expression, the item of iteration 1 would read a later
                 // iteration's number as an expression's handle.
                 props[port.index()] = match firsts.next() {
-                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_))) => source,
+                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_, _))) => source,
                     Some(source) => {
                         let held = Port::table(props.len());
                         props.push(source);
@@ -459,7 +459,7 @@ impl<'a> Planning<'a> {
             .map(|part| {
                 let id = self.rd.parse_tokens(&mut self.ar, part, src)?;
                 Ok(match self.rd.plan_from_expr(&self.ar, id) {
-                    Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+                    Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
                     other => other,
                 })
             })
@@ -610,12 +610,17 @@ impl<'a> Planning<'a> {
         }
         // One number, text or boolean: one item, as a literal list's
         // reference is (REPEATS-2.1).
-        if self.ar.refs[fp.index()].prop.is_none()
+        // So is each response of an answer's record of several (#3706).
+        let one_value = self.ar.refs[fp.index()].prop.is_none()
             && self.ar.refs[fp.index()].entries.is_empty()
-            && let Some((rt, re)) = self.rd.static_target(&self.ar, t, fp)
-            && super::repeat_literal::one_value_kind(self.rd.referent_row(rt, re).component_type)
-                .is_some()
-        {
+            && self
+                .rd
+                .static_target(&self.ar, t, fp)
+                .is_some_and(|(rt, re)| {
+                    let ty = self.rd.referent_row(rt, re).component_type;
+                    super::repeat_literal::one_value_kind(ty).is_some()
+                });
+        if one_value || self.rd.record_responses(&self.ar, t, fp).is_some() {
             self.rd.dast.attr(el, "type");
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
@@ -1024,6 +1029,7 @@ impl<'a> Planning<'a> {
             self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Some(());
         }
+        let mut settings_from = None;
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -1141,6 +1147,18 @@ impl<'a> Planning<'a> {
                     display: RefDisplay::Spelled("(iteration index)".into()),
                     node: NodeId::NONE,
                 });
+                // It shows by its entry's display settings, the list's row
+                // at the iteration's place (LISTS-2.3).
+                let mut shows = plan.clone();
+                shows.entries.push(EntryIndex {
+                    index: IndexPlan {
+                        terms: vec![IndexTerm::Iter(0)],
+                    },
+                    width: 1,
+                });
+                shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+                shows.node = NodeId::NONE;
+                settings_from = Some(self.ar.push_ref(shows));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
@@ -1183,6 +1201,7 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
+            self.tables[sub.index()].plans[0].settings_from = settings_from;
         }
         Some(())
     }

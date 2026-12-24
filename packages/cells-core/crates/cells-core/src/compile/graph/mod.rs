@@ -404,6 +404,10 @@ pub(crate) struct TemplateGraph {
     /// The seeded nodes that are a copy with state's (ADR 0056): each takes
     /// its source's value as it is, of its own type.
     pub(crate) copied_seeds: HashSet<GraphNode>,
+    /// The hide cells of each ordered list that a row or an entry's
+    /// reference elsewhere hides by, which the view reads wherever the
+    /// list is ([`Stamp::view_reads_hides`]).
+    pub(crate) view_reads: Vec<GraphNode>,
     /// The binary operators lowered from the author's math, in the order
     /// lowered, which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -414,6 +418,10 @@ pub(crate) struct TemplateGraph {
     /// repeats and load-time choices before it in its sequence, which
     /// decide it: a count that reads it is a loop (#4346).
     pub(crate) number_counts: Vec<(GraphNode, Vec<GraphNode>)>,
+    /// Each case a collect gathers through, by the node that says whether
+    /// it is shown, with the nodes of what the collect makes: one that reads
+    /// them is a loop (#3848).
+    pub(crate) gates: Vec<(GraphNode, Vec<GraphNode>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -625,6 +633,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collects_done: false,
         waiting: Vec::new(),
         copy_origin: FxMap::default(),
+        entry_flags: Vec::new(),
         step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
         missing: None,
@@ -702,6 +711,9 @@ pub(super) struct Stamp<'c> {
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
+    /// Each flag a collect holds an entry it gathered by, with the
+    /// entry's ports it spares ([`Plans::collect_flags`]).
+    pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,
     /// Each step of a type with a step gate (ADR 0062): the component
     /// whose step it is, and its gate, as a build has them.
     pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
@@ -1213,7 +1225,7 @@ impl<'c> Stamp<'c> {
                 let ones: Option<Vec<Comp>> = def
                     .branches
                     .iter()
-                    .map(|&o| match self.root_children(o)[..] {
+                    .map(|&o| match self.wrapped(o)[..] {
                         [c @ Comp::Elem(..)] => Some(c),
                         _ => None,
                     })
@@ -1425,7 +1437,17 @@ impl<'c> Stamp<'c> {
         {
             self.extends.insert((t, e), referent);
         }
-        if self.g.list_copies.contains_key(&(t, e)) {
+        if let Some(&n) = self.g.list_copies.get(&(t, e)) {
+            // The settings of its own, as the build keeps them.
+            let ty = c.plans.templates[t.index()].row(e).component_type;
+            for pi in crate::compile::ir::own_settings(ty, plan) {
+                if pi < n {
+                    let from = self.g.port(t, e, pi);
+                    let def = self.source(t, e, pi, from, &plan.props[pi]);
+                    self.origin = None;
+                    self.set(from, def);
+                }
+            }
             return;
         }
         self.share_math = !c.plans.expr_class.is_empty() && plan.hold.is_off();
@@ -1471,7 +1493,7 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::Given(v, _) => Def::Given(Known::of(*v)),
                 Leaf::GivenText(id) => {
                     Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
                 }
@@ -1556,13 +1578,17 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),
-                Flow::Math(id) => {
-                    let id = self.instantiate(*id, t);
+                Flow::Math(written) => {
+                    let id = self.instantiate(*written, t);
                     if let Expr::Num(v) = *self.x.get(id) {
                         // Its own cell: lowering gives a shared constant.
                         Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
                         Def::Alias(self.lower(id, t))
+                    } else if self.c.plans.coord_exprs.contains(written) {
+                        // A coordinate written as math of no reference is
+                        // the author's value, as a build gives it.
+                        Def::Given(Known::NONE)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }
@@ -1872,6 +1898,13 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// Whether component `c` is an element that writes a `hide`.
+    pub(super) fn writes_hide(&self, c: Comp) -> bool {
+        let Comp::Elem(t, e) = c else { return false };
+        let node = self.c.plans.templates[t.index()].row(e).node;
+        !node.is_none() && self.c.dast.attr_peek(node, "hide").is_some()
+    }
+
     /// The layout of component `c`'s list: its type's, with the entries
     /// it decides, or its referent's when it copies one (ADR 0053).
     pub(super) fn shape(&self, c: Comp) -> ListShape {
@@ -1998,6 +2031,14 @@ impl<'c> Stamp<'c> {
         self.child_comps(t, &self.c.plans.templates[t.index()].children)
     }
 
+    /// The components template `t` holds as a wrapper: its children, a
+    /// setup aside (LISTS-2.4).
+    pub(super) fn wrapped(&self, t: TemplateId) -> Vec<Comp> {
+        let mut all = self.root_children(t);
+        all.retain(|&c| !self.component_type(c).is_aside());
+        all
+    }
+
     /// The components among `children` of template `t`.
     fn child_comps(&self, t: TemplateId, children: &[Child]) -> Vec<Comp> {
         children
@@ -2073,7 +2114,9 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
-                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow)) => {
+                    GraphOp::Spec(OpSpec::Vec(
+                        VecOp::Choose { .. } | VecOp::ChooseY { .. } | VecOp::Follow,
+                    )) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {

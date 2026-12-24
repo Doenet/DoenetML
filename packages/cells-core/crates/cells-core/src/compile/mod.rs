@@ -390,6 +390,35 @@ pub(crate) fn constant_ranges(
     graph::Constants::new(&g, &defined, compiled).port_ranges()
 }
 
+/// Each refusal of this core's own (a `cells-` code) that boxes a tag made
+/// from a reference names the tag and the reference as written
+/// (DIAGNOSTICS-2.3, #4730), before why it can't be built.
+fn name_what_copies_are_of(dast: &Dast, errors: &mut [Diagnostic]) {
+    for d in errors {
+        let Some(n) = d.node else { continue };
+        if d.kind != Kind::Error
+            || !d.code.starts_with("cells-")
+            || d.attribute.is_some()
+            || dast.kind(n) != NodeKind::Element
+        {
+            continue;
+        }
+        let Some(m) = dast
+            .attrs(n)
+            .filter(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
+            .flat_map(|a| dast.attr_children(a).iter().copied())
+            .find(|&c| dast.kind(c) == NodeKind::Macro)
+        else {
+            continue;
+        };
+        let of = format!("${}", dast.macro_written(m));
+        let tag = format!("<{}>", dast.str(n));
+        if !(d.message.contains(&of) && d.message.contains(&tag)) {
+            d.message = format!("the `{tag}` made from `{of}` can't be built: {}", d.message);
+        }
+    }
+}
+
 /// The compile's loop: plan `dast`, boxing every element that fails where
 /// it fails; then run `check` on the plan. An element `check` fails on, or
 /// a failure no element could carry, is boxed and the plan made again;
@@ -528,7 +557,12 @@ fn plan_and_check<T>(
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());
                 errors.extend(boxed_here);
+                // A reference boxed for an error also reported at it (one
+                // past a fixed end, read again among a tag's children) is
+                // one error (DIAGNOSTICS-1.2).
+                warnings.retain(|d| d.kind != Kind::Error || !errors.contains(d));
                 errors.extend(warnings);
+                name_what_copies_are_of(dast, errors);
                 return Ok((plans, checked));
             }
             Err(f) => {
@@ -597,6 +631,9 @@ impl Compiler {
         // From here on, every stage reads what outlining settled and none
         // changes it: the element set is outlining's (ADR 0030, ADR 0031),
         // and planning and linking make none.
+        // Outlining's are planned over templates it was still nesting; each
+        // reference it settled is planned again below.
+        ar.literal_indices.clear();
         boxes.enter(Stage::Parse);
         let parsed = stages::parse::parse(
             Reader::new(dast, &settled),
@@ -650,6 +687,7 @@ impl Compiler {
         // 0031).
         let Arenas {
             refs,
+            gathered_counts,
             arena,
             sym_text,
             coord_exprs,
@@ -678,6 +716,7 @@ impl Compiler {
                 })
                 .collect(),
             refs,
+            gathered_counts,
             arena,
             sym_text,
             coord_exprs,
@@ -886,6 +925,9 @@ fn derived_names() -> &'static [&'static str] {
             // And the feedbacks an index takes one of, joined apart from
             // the text they show (`$ans.feedbacks[2]`, PROPERTIES-1.5).
             .chain(std::iter::once("feedbacks"))
+            // And what an input shows as it is typed, which one bound to a
+            // number makes math where a reference reads it.
+            .chain(std::iter::once("immediateValue"))
             .collect();
         names.sort_unstable();
         names.dedup();

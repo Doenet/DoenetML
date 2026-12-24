@@ -133,19 +133,6 @@ expectedFailures:
             - "after the load (variant 3): shows"
             - 'after the load (variant 3): no error at "<select/>"'
             - 'after the load (variant 3): no error at "<select numToSelect=\"2\"/>"'
-    cells:
-        ref: "#3903"
-        reason: "the select shows nothing, with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "<select/>"'
-            - 'after the load (variant 1): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "<select/>"'
-            - 'after the load (variant 2): no error at "<select numToSelect=\"2\"/>"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): no error at "<select/>"'
-            - 'after the load (variant 3): no error at "<select numToSelect=\"2\"/>"'
 ```
 
 ```yaml case
@@ -623,15 +610,6 @@ expect:
     shows: "«a» «b» |«a» «b»|⟦e0095⟧|"
     diagnostics:
         - { level: error, marks: "$s[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3912"
-        reason: "the text beside the math is dropped: $s and $s[1] show only the math, with no error"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$s[1]"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$s[1]"'
 ```
 
 ```yaml case

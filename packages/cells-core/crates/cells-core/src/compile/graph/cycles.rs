@@ -52,7 +52,55 @@ pub(crate) fn check_cycles(
     })?;
     check_loops(g, c)?;
     check_number_counts(g, c)?;
-    Ok(findings)
+    check_gates(g, c)?;
+    Ok(CycleFindings {
+        // A case shown may decide another's: a pass each at most.
+        structural_depth: findings.structural_depth + g.gates.len() as u32,
+        ..findings
+    })
+}
+
+/// A case whose condition reads what a collect gathers through it
+/// (`<case condition="$c[1] > 0">`, `c` collecting from the case): what is
+/// gathered would decide itself (DIAGNOSTICS-2.5).
+fn check_gates(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
+    for (gate, made) in &g.gates {
+        let made: HashSet<GraphNode> = made.iter().copied().collect();
+        if let Some(members) = path_to(g, *gate, |v| made.contains(&v)) {
+            return Err(loop_failure(g, c, &members));
+        }
+    }
+    Ok(())
+}
+
+/// The nodes from the first `found` accepts among what `from` reads, by
+/// however many steps, back to `from`; none where it accepts none.
+fn path_to(
+    g: &TemplateGraph,
+    from: GraphNode,
+    found: impl Fn(GraphNode) -> bool,
+) -> Option<Vec<GraphNode>> {
+    let mut prev: FxMap<GraphNode, GraphNode> = FxMap::default();
+    prev.insert(from, from);
+    let mut stack = vec![from];
+    while let Some(v) = stack.pop() {
+        if found(v) {
+            let mut members = vec![v];
+            let mut v = v;
+            while v != from {
+                v = prev[&v];
+                members.push(v);
+            }
+            return Some(members);
+        }
+        for &w in g.reads(v) {
+            if let std::collections::hash_map::Entry::Vacant(slot) = prev.entry(w) {
+                slot.insert(v);
+                stack.push(w);
+            }
+        }
+    }
+    None
 }
 
 /// A count of a repeat or a load-time choice that reads a number its own
@@ -63,31 +111,9 @@ pub(crate) fn check_cycles(
 fn check_number_counts(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
     for (s, counts) in &g.number_counts {
         for &k in counts {
-            let mut prev: FxMap<GraphNode, GraphNode> = FxMap::default();
-            prev.insert(k, k);
-            let mut stack = vec![k];
-            let mut found = false;
-            while let Some(v) = stack.pop() {
-                if v == *s {
-                    found = true;
-                    break;
-                }
-                for &w in g.reads(v) {
-                    if let std::collections::hash_map::Entry::Vacant(slot) = prev.entry(w) {
-                        slot.insert(v);
-                        stack.push(w);
-                    }
-                }
-            }
-            if !found {
+            let Some(members) = path_to(g, k, |v| v == *s) else {
                 continue;
-            }
-            let mut members = vec![*s];
-            let mut v = *s;
-            while v != k {
-                v = prev[&v];
-                members.push(v);
-            }
+            };
             return Err(loop_failure(g, c, &members));
         }
     }
@@ -158,7 +184,17 @@ fn check_counts(
     };
     let label = |i: usize| {
         let k = Comp::Elem(g.repeats[i].0, g.repeats[i].1);
-        cycle_at(c, g, Some(k), comp_label(c, g, k))
+        let ty = tpls[g.repeats[i].0.index()]
+            .row(g.repeats[i].1)
+            .component_type;
+        let count = ty.count_prop().expect("a repeat has a count");
+        let member = g.port(g.repeats[i].0, g.repeats[i].1, count);
+        marked(
+            c,
+            g,
+            &[member],
+            cycle_at(c, g, Some(k), comp_label(c, g, k)),
+        )
     };
 
     let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
@@ -399,12 +435,23 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
         .find(named)
         .or_else(|| by_order.iter().find(|n| comp(**n).is_some()))
         .unwrap_or(&by_order[0]);
-    let mut failure = cycle_at(
+    let failure = cycle_at(
         c,
         g,
         comp_of_node(g, *at).map(|(k, _)| k),
         node_label(c, g, *at),
     );
+    marked(c, g, members, failure)
+}
+
+/// `failure`, of a loop through `members`, marked at the references
+/// written on it ([`loop_references`]), where any is found.
+fn marked(
+    c: CompiledRef<'_>,
+    g: &TemplateGraph,
+    members: &[GraphNode],
+    mut failure: Failure,
+) -> Failure {
     let (marks, mut boxes) = loop_references(c, g, members, failure.node);
     if !marks.is_empty()
         && let Error::Cycle(label) = &failure.error
@@ -475,6 +522,21 @@ fn loop_references(
             _ => None,
         }
     };
+    // The element whose entry or item plan `p` names by an index
+    // (`$a[1]` of a sequence): asked where no path names an element on
+    // the loop itself.
+    let indexed = |t: TemplateId, p: &RefPlan| -> Option<(TemplateId, ElemId)> {
+        let named = p.steps.iter().take_while(|s| matches!(s, Step::Elem(_)));
+        let last = named.last()?;
+        let mut at = t;
+        for _ in 0..p.hops {
+            at = tpls[at.index()].parent?.0;
+        }
+        match last {
+            Step::Elem(x) => Some((at, *x)),
+            _ => None,
+        }
+    };
     // The source in document order (an element's attributes, then its
     // children), and the elements a `<moduleAttributes>` declares.
     let mut order: FxMap<NodeId, usize> = FxMap::default();
@@ -513,6 +575,7 @@ fn loop_references(
         .flat_map(|tpl| tpl.view().rows().map(|r| r.node))
         .collect();
     let mut marks: Vec<(bool, NodeId)> = Vec::new();
+    let mut by_index: Vec<(bool, NodeId, NodeId)> = Vec::new();
     // The member elements each mark is written on.
     let mut holders: Vec<(bool, NodeId)> = Vec::new();
     let mut boxes = Vec::new();
@@ -566,7 +629,31 @@ fn loop_references(
             {
                 marks.push((declared(x), m));
                 holders.push((declared(x), node));
+            } else if let Some(x) = indexed(t, p)
+                && elems.binary_search(&x).is_ok()
+            {
+                by_index.push((declared(x), m, node));
             }
+            // An index on the loop (`$l[$i]` in `i`): an error at it and at
+            // the reference it is written in (NAMES-1.7).
+            for i in d
+                .macro_parts(m)
+                .flat_map(|part| d.part_indices(part).flatten().copied())
+            {
+                if d.kind(i) == crate::dast::NodeKind::Macro
+                    && let Some(x) = plan_of.get(&i).and_then(|p| target(t, p))
+                    && elems.binary_search(&x).is_ok()
+                {
+                    marks.extend([(declared(x), m), (declared(x), i)]);
+                    holders.push((declared(x), node));
+                }
+            }
+        }
+    }
+    if marks.is_empty() {
+        for (declared, m, node) in by_index {
+            marks.push((declared, m));
+            holders.push((declared, node));
         }
     }
     if marks.iter().any(|&(d, _)| !d) {

@@ -1153,12 +1153,6 @@ expect:
     shows: "[] [] end"
     diagnostics:
         - { level: warning, marks: 'labelPosition="start"' }
-expectedFailures:
-    cells:
-        ref: "#3728"
-        reason: "no warning for labelPosition on a list of buttons"
-        fails:
-            - 'after the load: no warning at "labelPosition=\"start\""'
 ```
 
 ```yaml case

@@ -416,11 +416,6 @@ expectedFailures:
         reason: "an extend's display settings replace the entry's own displayDigits"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4283"
-        reason: "an extend's display settings replace the entry's own displayDigits"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

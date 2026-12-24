@@ -4,9 +4,11 @@
 //!
 //! This is a check, not an analysis. It reads two literals the author
 //! wrote, the element's own text and the index, and no fact about a value:
-//! an element that takes its value from somewhere else (an `extend`, a
-//! reference in its text) is not written with its entries, and any index
-//! into it loads, the missing value where it names nothing (ADR 0041).
+//! an element that takes its value from somewhere else (a reference in its
+//! text, an extend of a prop) is not written with its entries, and any
+//! index into it loads, the missing value where it names nothing (ADR
+//! 0041). An extend that writes no value of its own is its referent, whose
+//! text is read (CHOICES-1.8, #4584).
 
 use crate::compile::*;
 
@@ -14,11 +16,16 @@ impl SourceReader<'_> {
     /// How many entries element `e` of template `t` is written with: a
     /// `<math>` whose own text is a parenthesized tuple has its entries,
     /// one whose own text has no brackets or top-level commas none. `None`
-    /// for an element not written with its entries: one with an `extend`
-    /// or no text of its own, a reference in its text, a bracketed value,
+    /// for an element not written with its entries: one with no text of its
+    /// own or its referent's, a reference in its text, a bracketed value,
     /// any other type.
-    pub(in crate::compile) fn written_entries(&self, t: TemplateId, e: ElemId) -> Option<usize> {
-        self.written_entries_at(t, e, &[])
+    pub(in crate::compile) fn written_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<usize> {
+        self.written_entries_at(ar, t, e, &[])
     }
 
     /// [`Self::written_entries`] of the entry `path` names, entry inside
@@ -26,10 +33,12 @@ impl SourceReader<'_> {
     /// where an entry on the way is past those written.
     pub(in crate::compile) fn written_entries_at(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         path: &[usize],
     ) -> Option<usize> {
+        let (t, e) = self.written_as(ar, t, e);
         let el = self.elem(t, e);
         if el.node != NodeId::NONE && el.component_type.tag() == "matrix" {
             return self.written_matrix_entries(t, e, path);
@@ -64,6 +73,30 @@ impl SourceReader<'_> {
             .iter()
             .any(|t| t.opens() || t.closes() || *t == Token::Comma);
         (!bracketed).then_some(0)
+    }
+
+    /// The element whose DoenetML writes the value of math `e` of template
+    /// `t`: itself, or along the extends that write none of their own.
+    fn written_as(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> (TemplateId, ElemId) {
+        let (mut t, mut e) = (t, e);
+        for _ in 0..64 {
+            let el = self.elem(t, e);
+            let own = el.node != NodeId::NONE
+                && self.dast.kind(el.node) == NodeKind::Element
+                && (!self.dast.children(el.node).is_empty()
+                    || self.dast.attr_peek(el.node, "format").is_some());
+            let Some(p) = el.extend.filter(|_| !own) else {
+                break;
+            };
+            if ar.refs[p.index()].prop.is_some() {
+                break;
+            }
+            match self.static_target(ar, t, p) {
+                Some((rt, r)) if self.elem(rt, r).planned_as == el.planned_as => (t, e) = (rt, r),
+                _ => break,
+            }
+        }
+        (t, e)
     }
 
     /// A math written `format="latex"` as one matrix of literal entries
@@ -197,8 +230,91 @@ impl SourceReader<'_> {
         Err(Error::NoEntry {
             display: format!("{display}{inside}"),
             entry,
-            referent: format!("${}{inside}", self.elem_label(t, e)),
+            referent: match self.elem_label(t, e).to_string() {
+                // One with no name, reached through what holds it.
+                tag if tag.starts_with('<') => format!("the `{tag}`"),
+                name => format!("${name}{inside}"),
+            },
             has,
         })
+    }
+
+    /// The count of sequence `row` (a `<sequence>`, a
+    /// `<repeatForSequence>`) when its parameters are written literally,
+    /// as numbers, and it excludes none; None otherwise.
+    pub(in crate::compile) fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        let d = self.dast;
+        let number = |name: &str| -> Option<Option<f64>> {
+            match d.attr_peek(row.attr_node(d, name), name) {
+                None => Some(None),
+                Some(a) => self.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+            }
+        };
+        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some()
+        {
+            return None;
+        }
+        let (_, _, n) = crate::program::sequence_parameters(
+            number("from")?,
+            number("to")?,
+            number("step")?,
+            number("length")?,
+        )?;
+        Some(n)
+    }
+
+    /// How many iterations repeat `e` of template `t` makes, when its
+    /// DoenetML fixes it: a `<repeatForSequence>` with literal parameters,
+    /// a `<repeat>` over literal pieces (`for="1 2"`). `None` otherwise.
+    pub(in crate::compile) fn written_iterations(&self, t: TemplateId, e: ElemId) -> Option<i64> {
+        let d = self.dast;
+        let row = &self.outlined(t).elems[e.index()];
+        // A `<functionIterates>` with its `numIterates` written: rounded, as
+        // it counts them.
+        if row.component_type.def().machinery
+            == Some(crate::components::Machinery::FunctionIterates)
+        {
+            let node = row.attr_node(d, "numIterates");
+            if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+                return None;
+            }
+            let n: f64 = self
+                .attr_text(d.attr_peek(node, "numIterates")?)?
+                .trim()
+                .parse()
+                .ok()?;
+            return n
+                .is_finite()
+                .then(|| (n + 0.5).floor().clamp(0.0, 10_000.0) as i64);
+        }
+        let node = row.attr_node(d, "for");
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return None;
+        }
+        if d.str(node).eq_ignore_ascii_case("repeatForSequence") {
+            return self
+                .literal_sequence_count(row)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map(|n| n as i64);
+        }
+        if !d.str(node).eq_ignore_ascii_case("repeat") {
+            return None;
+        }
+        let mut n = 0;
+        for &c in d.attr_children(d.attr_peek(node, "for")?) {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                // A piece the normalizer made an element, one value each.
+                NodeKind::Element
+                    if matches!(d.str(c), "math" | "number" | "text" | "boolean")
+                        && d.children(c).iter().all(|&k| d.kind(k) == NodeKind::Text) =>
+                {
+                    n += 1;
+                }
+                _ => return None,
+            }
+        }
+        (n > 0).then_some(n)
     }
 }

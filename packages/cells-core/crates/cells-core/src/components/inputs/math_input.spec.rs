@@ -236,4 +236,72 @@ spec! {
         dropped(1)
         expect { "a.value" = 2, "b.value" = 6 }
     }
+
+    // Bound to a number, which has no expression, what it shows while
+    // nothing is typed is that number.
+    case "immediateValue of an input bound to a number is that number" {
+        doenet r#"<number name="n">5</number><mathInput name="a">$n</mathInput><mathInput name="b"/>
+                  <math name="m">$a.immediateValue</math><text name="t">[$a.immediateValue] [$b.prefill]</text>"#;
+        expect { "m.expr" = "5", "t.value" = "[5] [＿]" }
+        request { "a.value" = 8 }
+        expect { "m.expr" = "8", "t.value" = "[8] [＿]" }
+    }
+
+    // Its content a formula of a reference: an entry is written back
+    // through it (mathInput.child-formula, #3601).
+    case "content mixing text and a reference is a formula written back through" {
+        doenet r#"<math name="m">x</math><number name="n">3</number>
+                  <mathInput name="mi"><label>a</label>2$m+1</mathInput>
+                  <mathInput name="mj"><label>b</label>2$n+1</mathInput>"#;
+        expect { "mi.expr" = "2 x + 1", "mj.value" = 7 }
+        request { "mi.expr" = "2y+1" }
+        expect { "m.expr" = "y", "mi.expr" = "2 y + 1" }
+        request { "mj.expr" = "11" }
+        expect { "n.value" = 5, "mj.value" = 11 }
+    }
+
+    // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
+    case "content comes before bindValueTo" {
+        doenet r#"<math name="m">x</math><number name="n">3</number>
+                  <mathInput name="mi" bindValueTo="$m"><label>a</label>y</mathInput>
+                  <mathInput name="mj" bindValueTo="$m"><label>b</label>$n</mathInput>
+                  <mathInput name="mk" bindValueTo="$m"><label>c</label></mathInput>"#;
+        expect { "mi.expr" = "y", "mj.value" = 3, "mk.expr" = "x" }
+        request { "mi.expr" = "2z" }
+        expect { "mi.expr" = "2 z", "m.expr" = "x" }
+        request { "mj.value" = 5 }
+        expect { "n.value" = 5, "m.expr" = "x" }
+    }
+
+    // `list` is read at load: an error at a reference there, and the input
+    // a plain one (TYPES-2.5, #3625).
+    case "list written with a reference is an error, and the input is plain" {
+        doenet r#"<booleanInput name="b"><label>b</label></booleanInput>
+                  <mathInput name="mi" list="$b" prefill="x"><label>a</label></mathInput>"#;
+        diagnostics["doenet-e0090"]
+        expect { "mi.expr" = "x" }
+    }
+
+    // Math with references in it is followed as one reference is, and never
+    // written through (INTERACTION-1.2, #3649).
+    case "a prefill of math with references is followed until an entry" {
+        doenet r#"<mathInput name="m" prefill="2"/><mathInput name="n" prefill="$m+x"/>
+                  <mathInput name="o" prefill="$m+1"/>"#;
+        expect { "n.expr" = "2 + x", "o.expr" = "2 + 1", "o.value" = 3 }
+        request { "m.expr" = "5" }
+        expect { "n.expr" = "5 + x", "o.expr" = "5 + 1" }
+        request { "o.expr" = "10" }
+        expect { "m.expr" = "5", "o.expr" = "10" }
+        request { "m.expr" = "y" }
+        expect { "n.expr" = "y + x", "o.expr" = "10" }
+    }
+
+    // A point's coordinate written as math of no reference is the author's
+    // value, which typing changes as it changes a number written there.
+    case "bound to a symbolic coordinate, typing writes it" {
+        doenet r#"<point name="Q">(2x,2)</point><mathInput name="mi" bindValueTo="$Q.x"/>"#;
+        expect { "mi.expr" = "2 x" }
+        request { "mi.expr" = "3y" }
+        expect { "mi.expr" = "3 y" }
+    }
 }

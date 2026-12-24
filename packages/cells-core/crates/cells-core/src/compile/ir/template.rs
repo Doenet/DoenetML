@@ -206,6 +206,12 @@ pub(crate) enum EntryOf {
     /// reference gives (#4278). A hidden list's entries are hidden in a
     /// list it is written in, as in a reference to it.
     HiddenWith(RefId),
+    /// Not a row but a piece, by its place among the list's pieces, of a
+    /// capped list with a piece whose count is a cell (`$r` of a repeat):
+    /// the reference naming what its entries come from. Which rows they
+    /// are is known as the document runs; each shows by the display
+    /// settings of its own (LISTS-1.5, #4658).
+    Piece(RefId),
 }
 
 /// What planning makes of one element, indexed by [`ElemId`] in its
@@ -299,6 +305,36 @@ impl ElemPlan {
     pub(crate) fn shape(&self, component_type: ComponentType) -> ListShape {
         ListShape::new(component_type, self.list.own_entry())
     }
+}
+
+/// The display props of a copy made whole from its referent
+/// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
+/// gives a source of their own rather than the referent's: a `hide` it is
+/// hidden by too (INHERITANCE-2.4, #3897), a setting it writes, a flag
+/// (`fixed`) it writes or the container it sits in does (#4746). None
+/// written as a text or echoed, which the views read as written; none that
+/// reads a port of the element's own past the referent's, which such a
+/// copy does not have, nor a value a change sets.
+pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
+    let of_its_own = |s: &Source| match s {
+        Source::Leaf(Leaf::Const(v)) => !v.is_nan(),
+        Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole))) => true,
+        Source::Flow(Flow::Op(_, args)) => !args.iter().any(|a| matches!(a, Arg::Own(_))),
+        _ => false,
+    };
+    ty.prop_defs()
+        .iter()
+        .enumerate()
+        .filter(|(pi, d)| {
+            matches!(
+                d.from,
+                crate::components::PropFrom::Display | crate::components::PropFrom::Hold
+            ) && d.choices.is_none()
+                && d.echo.is_none()
+                && plan.props.get(*pi).is_some_and(of_its_own)
+        })
+        .map(|(pi, _)| pi)
+        .collect()
 }
 
 /// A stage of the compile, as recorded for the stage that made a box.
@@ -587,7 +623,7 @@ impl Kept {
             plan,
             Some(Source::Leaf(
                 Leaf::Const(_)
-                    | Leaf::Given(_)
+                    | Leaf::Given(_, _)
                     | Leaf::GivenText(_)
                     | Leaf::GivenMath(None)
                     | Leaf::Scope(_)
