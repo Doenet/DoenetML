@@ -320,20 +320,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3811"
-        reason: "a <group> extending an iteration is cells-uncopyable-type, so $g.v and $h.v are error boxes"
+        reason: "a <group> extending an iteration by an index a reader changes ($r[$k]) is cells-uncopyable-type, so $h.v and $h.i are error boxes; by a literal index it is read"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[3]\"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.v"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.i"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.v"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.i"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[3]\"'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g.v"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g.i"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.v"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.i"'
 ```
@@ -364,15 +358,13 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
         ref: "#3811"
-        reason: '<group extend="$r[2]"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
+        reason: 'a copy of a withheld iteration shows a blank where its text is, not nothing; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "<group extend=\"$r[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "unexpected info doenet-i0054"
 ```
 

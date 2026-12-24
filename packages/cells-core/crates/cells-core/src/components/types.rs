@@ -545,6 +545,18 @@ impl ComponentType {
                 prop: "value",
                 ty: Text,
             })),
+            // An `<m>` shows its math: read where a value is, it is the
+            // math of its LaTeX (#4267).
+            InlineMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "math",
+                ty: Math,
+            })),
+            // An `<me>` or `<md>` shows its text, the text of its math
+            // (#4267).
+            DisplayMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
+                ty: Text,
+            })),
             // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134).
             SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "text",
@@ -568,8 +580,6 @@ impl ComponentType {
             | Ref
             | List
             | ListItem
-            | InlineMath
-            | DisplayMath
             | MathRow
             | NumberedEquation
             | NumberedDisplayMath

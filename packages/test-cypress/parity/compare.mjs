@@ -310,10 +310,13 @@ export function compareRenders(js, proto) {
     // markup is reported once below.
     const rootA = rootOf(A);
     const rootB = rootOf(B);
+    // The prototype marks a nested document's root (a code editor's
+    // preview) with `doenet-document` too, as at the page root: the class
+    // alone is no difference there either.
     const key = (n) =>
         n === rootA || n === rootB
             ? "\0document root"
-            : `${n.comp}\0${lineOf(n)}`;
+            : `${n.comp}\0${lineOf(n).replace(/\.doenet-document\b/, "")}`;
     const parts = diffArrays(A.map(key), B.map(key));
     const dom = []; // {side, comp, line}
     const styles = []; // {comp, sig, prop, old, new}

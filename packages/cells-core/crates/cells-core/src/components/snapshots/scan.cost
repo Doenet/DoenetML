@@ -7,7 +7,7 @@ an operand from an input follows it: cells 13 · essential 1 · constant 9 · in
 a request on an entry cannot change it: cells 25 · essential 6 · constant 16 · instrs 3 · components 7
 a copy has the referent's entries: cells 12 · essential 0 · constant 12 · instrs 0 · components 9
 a piece that is no number makes it symbolic: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
-a math list's entries are the numbers they hold: cells 28 · essential 0 · constant 28 · instrs 0 · components 11
+a math list's entries are the numbers they hold: cells 24 · essential 0 · constant 24 · instrs 0 · components 11
 over math, each entry the expression over its prefix: cells 28 · essential 0 · constant 28 · instrs 0 · components 24
 over a math list of numbers, the numbers; forced, as forced: cells 23 · essential 0 · constant 23 · instrs 0 · components 17
 an operand that becomes an expression makes its entries expressions: cells 26 · essential 7 · constant 13 · instrs 6 · components 7

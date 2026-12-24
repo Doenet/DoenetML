@@ -15,16 +15,8 @@
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'dx' is not supported on <constrainToGrid> in this core: nothing reads it, so the tag is made without it"
     },
-    "reference/bestFitLine.mdx#579ff89366": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'line1' has no prop 'equation'"
-    },
     "reference/bestFitLine.mdx#b1d1bf4af7": {
         "ref": "#3163",
         "reason": "cells-unsupported-attribute: attribute 'variables' is not supported on <bestFitLine> in this core: nothing reads it, so the tag is made without it"
-    },
-    "reference/bestFitLine.mdx#f98664fe50": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'line1' has no prop 'equation'"
     }
 }

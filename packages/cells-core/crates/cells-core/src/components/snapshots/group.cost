@@ -2,3 +2,6 @@ its children are named through it: cells 15 · essential 2 · constant 13 · ins
 rendered is a condition: the children while it holds: cells 17 · essential 3 · constant 11 · instrs 3 · components 5
 asList is displayWithCommas, deprecated: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 asList beside displayWithCommas is ignored: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
+a group holding one reference stands for what it names: cells 78 · essential 12 · constant 59 · instrs 7 · components 31
+a group extending an iteration copies it and reads its value and index: cells 54 · essential 0 · constant 41 · instrs 13 · components 15
+a group extending an iteration by an index a reader changes is refused: cells 45 · essential 7 · constant 34 · instrs 4 · components 10

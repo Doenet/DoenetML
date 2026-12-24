@@ -979,13 +979,14 @@ expectedFailures:
         ref: "#3816, #4546"
         reason: "an index into one number or text of a list gives it, and one into a coordinate is a silent blank"
         fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
             - 'after the load: no error at "$bl[1][1]"'
             - 'after the load: no error at "$ml[1][1]"'
             - 'after the load: no error at "$ml[2][2][1]"'
+            - 'after the load: no error at "$nl[1].value[1]"'
             - 'after the load: no error at "$pl[1][1][1]"'
 ```
 
@@ -2579,7 +2580,6 @@ expectedFailures:
         ref: "#3780, #3630"
         reason: "a comma entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"$l[1]\"/>"'
 ```
 
