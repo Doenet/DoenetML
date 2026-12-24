@@ -276,7 +276,8 @@ describe("graphToPrefigure on the cells view", () => {
                                         ["tuple", true, true],
                                     ],
                                 ],
-                                ["tuple", ["^", "x", 2], true],
+                                ["tuple", ["^", "x", 2], ["ge", "x", 5]],
+                                ["tuple", 0, true],
                             ],
                         },
                     ],
@@ -285,9 +286,8 @@ describe("graphToPrefigure on the cells view", () => {
         );
         expect(warnings).toEqual([]);
         expect(xml).toContain('function="curve_0_0_f(x)=x^3" domain="(-2,2)"');
-        expect(xml).toContain(
-            'function="curve_0_1_f(x)=x^2" domain="(-12,-2)"',
-        );
+        expect(xml).toContain('function="curve_0_1_f(x)=x^2" domain="(5,12)"');
+        expect(xml).toContain('function="curve_0_3_f(x)=0" domain="(-12,-2)"');
     });
 
     it("draws nothing for a graph inside a graph", () => {

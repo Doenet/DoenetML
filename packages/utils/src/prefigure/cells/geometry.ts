@@ -147,6 +147,93 @@ export const FUNCTION_TYPES = new Set([
 ]);
 
 /**
+ * A piece's condition as its domain's ends: `["lts", ["tuple", lo, x, hi],
+ * ["tuple", strictLo, strictHi]]` for two ends, or one comparison of the
+ * variable with a number (`["<", "x", 3]`, `["ge", "x", 3]`, either way
+ * round) for one, the other infinite. Null for any other form.
+ */
+function conditionBounds(condition: unknown): {
+    lo: unknown;
+    hi: unknown;
+    strictLo: boolean;
+    strictHi: boolean;
+} | null {
+    if (!Array.isArray(condition)) return null;
+    if (condition[0] === "lts") {
+        if (
+            !Array.isArray(condition[1]) ||
+            condition[1].length !== 4 ||
+            !Array.isArray(condition[2])
+        ) {
+            return null;
+        }
+        return {
+            lo: condition[1][1],
+            hi: condition[1][3],
+            strictLo: condition[2][1] === true,
+            strictHi: condition[2][2] === true,
+        };
+    }
+    // A point: the cells core writes a piece's condition as what of its
+    // domain no earlier piece takes, which can be one number.
+    if (condition[0] === "=" && condition.length === 3) {
+        const value =
+            typeof condition[1] === "string" ? condition[2] : condition[1];
+        return { lo: value, hi: value, strictLo: false, strictHi: false };
+    }
+    // Several parts: their hull, of which earlier pieces take the rest
+    // again, as the JS core finds each piece's effective domain.
+    if (condition[0] === "or") {
+        const parts = condition.slice(1).map(conditionBounds);
+        if (parts.length === 0 || parts.some((p) => p === null)) return null;
+        const value = (t: unknown) =>
+            typeof t === "number"
+                ? t
+                : Number(me.fromAst(t as never).evaluate_to_constant());
+        let hull = parts[0]!;
+        for (const p of parts.slice(1) as NonNullable<(typeof parts)[0]>[]) {
+            const [lo, hullLo] = [value(p.lo), value(hull.lo)];
+            const [hi, hullHi] = [value(p.hi), value(hull.hi)];
+            hull = {
+                lo: lo < hullLo ? p.lo : hull.lo,
+                strictLo:
+                    lo < hullLo
+                        ? p.strictLo
+                        : lo === hullLo
+                          ? hull.strictLo && p.strictLo
+                          : hull.strictLo,
+                hi: hi > hullHi ? p.hi : hull.hi,
+                strictHi:
+                    hi > hullHi
+                        ? p.strictHi
+                        : hi === hullHi
+                          ? hull.strictHi && p.strictHi
+                          : hull.strictHi,
+            };
+        }
+        return hull;
+    }
+    const ops: Record<string, { below: boolean; strict: boolean }> = {
+        "<": { below: true, strict: true },
+        le: { below: true, strict: false },
+        ">": { below: false, strict: true },
+        ge: { below: false, strict: false },
+    };
+    const op = ops[condition[0] as string];
+    if (!op || condition.length !== 3) return null;
+    const [, left, right] = condition;
+    // `x < a` bounds it above; `a < x` below.
+    const variableLeft = typeof left === "string";
+    const value = variableLeft ? right : left;
+    const above = variableLeft === op.below;
+    // The definition stays in memory: an infinite end is the number.
+    const infinity = (sign: number) => (sign < 0 ? -Infinity : Infinity);
+    return above
+        ? { lo: infinity(-1), hi: value, strictLo: true, strictHi: op.strict }
+        : { lo: value, hi: infinity(1), strictLo: op.strict, strictHi: true };
+}
+
+/**
  * A formula definition whose formula is a piecewise function's cases
  * (`["piecewise", ["tuple", expr, condition], ...]`, as the cells core
  * writes a `<piecewiseFunction>`), made the JS core's `piecewise`
@@ -170,6 +257,7 @@ function piecewiseDefinition(definition: unknown): unknown {
         return definition;
     }
     const constant = (tree: unknown) => {
+        if (typeof tree === "number") return tree;
         try {
             return Number(me.fromAst(tree as never).evaluate_to_constant());
         } catch {
@@ -200,17 +288,9 @@ function piecewiseDefinition(definition: unknown): unknown {
             ]);
             continue;
         }
-        if (
-            !Array.isArray(condition) ||
-            condition[0] !== "lts" ||
-            !Array.isArray(condition[1]) ||
-            condition[1].length !== 4 ||
-            !Array.isArray(condition[2])
-        ) {
-            return definition;
-        }
-        const [, lo, , hi] = condition[1];
-        const [, strictLo, strictHi] = condition[2];
+        const bounds = conditionBounds(condition);
+        if (bounds === null) return definition;
+        const { lo, hi, strictLo, strictHi } = bounds;
         const min = constant(lo);
         const max = constant(hi);
         if (Number.isNaN(min) || Number.isNaN(max)) return definition;
@@ -237,7 +317,7 @@ function piecewiseDefinition(definition: unknown): unknown {
         numericalDomainsOfChildren: domains,
         // As math expressions, which the JS core gives here.
         domain: Array.isArray(d.domain)
-            ? d.domain.map((tree) => ({ tree }))
+            ? d.domain.map((tree) => me.fromAst(tree))
             : null,
         component: 0,
     };
