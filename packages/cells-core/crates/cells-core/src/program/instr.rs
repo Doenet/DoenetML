@@ -481,6 +481,19 @@ pub enum SymKind {
         /// Whether a percentage is a share of something here.
         percent: bool,
     },
+    /// A side-by-side's layout for `n` panels (ATTRIBUTES-1.3, #3010):
+    /// inputs 0 to 4 the texts it writes for `widths`, `width`,
+    /// `margins`, `vAligns` and `vAlign`, 5 to 9 its `<sbsGroup>`'s, each
+    /// a string id, or the missing value where not written. Writes each
+    /// panel's width, the two margins and the gap, in percent of the row,
+    /// then each panel's alignment as its place, from 1, among `middle`,
+    /// `top` and `bottom` (`table_layout::panel_layout`), as the view
+    /// resolves a layout written as literal text. Reads the strings and
+    /// makes none.
+    PanelLayout {
+        /// How many panels.
+        n: u8,
+    },
     /// The place, from 1, of the first of the `n` texts after input 0
     /// that is the text of input 0, letter case and the spaces around
     /// each ignored, else 0: the choice a choice input bound to a text
@@ -863,6 +876,14 @@ pub enum SymKind {
     /// entries, anything else as it is: a repeat's or a collect's values
     /// alone in parentheses, `(<repeat>…</repeat>)` (LISTS-2.9). One-way.
     ListAsTuple,
+    /// Input 0 the missing value as a list of no entries, anything else
+    /// as it is: a list input's value or response where no list is (a
+    /// list input not shown, ANSWERS-1.2, #3681). One-way.
+    EmptyIfMissing {
+        /// Input 0 a text (a choice input selecting several): the missing
+        /// value as the empty text. Else a math.
+        text: bool,
+    },
     /// Input 0 a math: a tuple's or a vector's entries as a list, a list
     /// itself, anything else a list of it: a math input's `list` (#2996).
     /// One-way.
@@ -1464,6 +1485,7 @@ impl SymKind {
             SymKind::Tally { k, .. } => k as usize,
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::LineCoeffs => 3,
+            SymKind::PanelLayout { n } => 2 * n as usize + 3,
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
@@ -1563,6 +1585,7 @@ impl SymKind {
                 | SymKind::TextOnBlank
                 | SymKind::Lorem
                 | SymKind::EmptyText
+                | SymKind::EmptyIfMissing { text: true }
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
@@ -1604,9 +1627,11 @@ impl SymKind {
                 | SymKind::TallyDistinct { .. }
                 | SymKind::TextFind { .. }
                 | SymKind::TextEquals { .. }
+                | SymKind::EmptyIfMissing { text: true }
                 | SymKind::TextListEquals { .. }
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
+                | SymKind::PanelLayout { .. }
                 | SymKind::TextPlace { .. }
                 | SymKind::PlaceText { .. }
                 | SymKind::TextItemsNamed { .. }
@@ -1690,6 +1715,7 @@ impl SymKind {
                 | SymKind::ListOfMath
                 | SymKind::ListOfProducts { .. }
                 | SymKind::ListAsTuple
+                | SymKind::EmptyIfMissing { text: false }
                 | SymKind::ListJoin { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
@@ -1914,6 +1940,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
+            OpSpec::Sym(SymKind::PanelLayout { .. }) => 10,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
@@ -1956,6 +1983,7 @@ impl OpSpec {
             OpSpec::Sym(
                 SymKind::SetToList
                 | SymKind::ListAsTuple
+                | SymKind::EmptyIfMissing { .. }
                 | SymKind::EntriesList
                 | SymKind::EntriesVector
                 | SymKind::AsMatrix
@@ -2284,6 +2312,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
+            OpSpec::Sym(SymKind::PanelLayout { n: 2 }),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
@@ -2350,6 +2379,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::ListAsTuple),
+            OpSpec::Sym(SymKind::EmptyIfMissing { text: false }),
             OpSpec::Sym(SymKind::EntriesList),
             OpSpec::Sym(SymKind::EntriesVector),
             OpSpec::Sym(SymKind::AsMatrix),
@@ -2577,6 +2607,7 @@ mod arity {
                     SymKind::TextItemsNamed { .. } => 112,
                     SymKind::SheetEvaluated => 115,
                     SymKind::ListAsTuple => 114,
+                    SymKind::EmptyIfMissing { .. } => 137,
                     SymKind::ListOfProducts { .. } => 117,
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
@@ -2592,6 +2623,7 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::PiecewisePieces => 133,
                     SymKind::PlaceText { .. } => 134,
+                    SymKind::PanelLayout { .. } => 138,
                     SymKind::PlaceMath { .. } => 136,
                 }
             }
@@ -2599,7 +2631,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 165;
+    const N_TAGS: usize = 167;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

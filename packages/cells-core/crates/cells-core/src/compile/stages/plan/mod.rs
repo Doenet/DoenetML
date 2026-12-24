@@ -252,6 +252,15 @@ impl<'a> Planning<'a> {
             {
                 self.error_past_fixed_end(t, p);
             }
+            // `$l[k]` that may be a component written with its own `hide`
+            // (#2982): that component, or an error where it can't be told.
+            let planned = match planned {
+                Ok(p) if written_here => match self.entry_component(t, p) {
+                    Some(named) => named,
+                    None => Ok(p),
+                },
+                other => other,
+            };
             let plan = match planned {
                 Ok(p) => RefChildPlan::Ref(p),
                 // A reference that cannot be planned is boxed where it

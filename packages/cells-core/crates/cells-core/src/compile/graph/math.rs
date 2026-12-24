@@ -70,11 +70,19 @@ impl<'c> Stamp<'c> {
     fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
         if self.value_type(target) == PortType::Text {
-            let number = self.op(
-                t,
-                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
-                vec![target],
-            );
+            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // it writes evaluates to.
+            let number = if self.c.plans.latex_texts.contains(&p) {
+                let math = self.op(t, OpSpec::Sym(SymKind::LatexAsMath), vec![target]);
+                self.label(math, target, &label);
+                self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![math])
+            } else {
+                self.op(
+                    t,
+                    OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                    vec![target],
+                )
+            };
             self.label(number, target, &label);
             return (number, Label::new());
         }

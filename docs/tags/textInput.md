@@ -198,12 +198,6 @@ expectedFailures:
         reason: "NaN for xy, with an info i0053 at the <number>"
         fails:
             - 'after step 2 (typeText): unexpected info doenet-i0053 at "<number><text extend=\"$ti.value\" isLatex/></number>"'
-    cells:
-        ref: "#4336"
-        reason: "isLatex is ignored on a <text>, so its LaTeX is a blank in a math and a number"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeText): shows"
 ```
 
 ### textInput.bound: bound to a number, a math or a boolean, it shows the value as a text and writes what is entered back as that type

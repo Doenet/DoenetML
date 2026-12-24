@@ -1753,6 +1753,15 @@ impl ComponentType {
                 .any(|owner| owner.inner().iter().any(|i| i.ty == self))
     }
 
+    /// Whether its value is a set of real numbers, which has no entries:
+    /// an index into it names nothing (NAMES-1.3, #4547).
+    pub fn holds_a_set(self) -> bool {
+        matches!(
+            self,
+            ComponentType::SubsetOfReals | ComponentType::SubsetOfRealsInput
+        )
+    }
+
     /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
     /// object, or a button. Its default style is 1, and style 0, the
     /// page's text, which draws no graphics, is read on it as not written.

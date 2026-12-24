@@ -1524,6 +1524,10 @@ pub struct Flags {
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.
     pub takes_no_whole_write: bool,
+    /// Its value is a list of its own, kept as one entry where a list
+    /// holds it (a `<convertSetToList>`'s): no one coordinate of a point
+    /// whose brackets splice that list (#4315).
+    pub value_is_list: bool,
     /// An extend of it with no children that writes only how it is drawn
     /// (`placeHolder`, `inline="false"`) is its source again, its own
     /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).

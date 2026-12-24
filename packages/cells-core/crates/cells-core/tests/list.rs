@@ -400,3 +400,24 @@ fn a_list_of_vectors_keeps_each_entry_s_own_dimension() {
         "(1, 2), (3, 4, 5) | (1, 2) | (1, 2), (3, 4)"
     );
 }
+
+#[test]
+fn a_write_that_would_change_an_entry_s_dimension_is_an_error_at_load() {
+    // ACTIONS-1.3, #2989: an entry of a list written as its own pieces has
+    // the dimension its piece writes; a newValue of another is an error at
+    // load, one of the same is none.
+    let doc = cells_core::testing::test_utils::load(
+        r#"<list name="vl" type="vector">(1,2) (3,4,5)</list><list name="pl" type="point">(1,2) (3,4,5)</list>
+        <updateValue name="u1" target="$vl[1].displacement" newValue="(5,6,7)"/>
+        <updateValue name="u2" target="$vl[2].displacement" newValue="(5,6)"/>
+        <updateValue name="u3" target="$pl[1].coords" newValue="(5,6,7)"/>
+        <updateValue name="u4" target="$vl[1].displacement" newValue="(5,6)"/>"#,
+    )
+    .unwrap();
+    let never: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-action-never-acts")
+        .collect();
+    assert_eq!(never.len(), 3, "{:?}", doc.diagnostics());
+}

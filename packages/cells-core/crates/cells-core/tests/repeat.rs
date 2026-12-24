@@ -712,6 +712,43 @@ fn a_repeat_over_content_shows_each_item_and_names_in_it() {
     );
 }
 
+/// A repeat over content skips an empty group and takes a group of
+/// several as one item, but leaves a group of composites alone (which may
+/// hold nothing at run time) and a list holding an item in error to the
+/// path they had: neither fails the load (ADR 0144).
+#[test]
+fn a_repeat_over_content_leaves_what_may_hold_nothing_or_is_in_error() {
+    let doc = load(
+        r#"<setup><group name="e"/><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p name="x"><repeat for="$e $g" valueName="d">[$d.P]</repeat></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("x").unwrap()),
+        "[(1, 0)]"
+    );
+    let doc = load(
+        r#"<setup><group name="none"><conditionalContent><case condition="false"><point name="P">(1,0)</point></case></conditionalContent></group><group name="g"><point name="P">(1,0)</point><text>z</text></group></setup><p><repeat for="$none $g" valueName="d">[$d.P]</repeat></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert!(!codes.iter().any(|c| c == "doenet-e0093"), "{codes:?}");
+    let doc = load(
+        r#"<p><list name="l5"><bogus/> 3</list></p><p><repeat for="$l5" valueName="v"><math>$v</math></repeat></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert!(codes.iter().any(|c| c == "doenet-e0002"), "{codes:?}");
+}
+
 /// An extend of an iteration holding one `$ref` is a copy of what the
 /// reference names, typed as it is, here a math a conditional's branches
 /// declare, following the case shown (#3811; NAMES' case).
@@ -815,4 +852,26 @@ fn a_written_type_types_every_item_of_a_repeat_converting_as_a_list_does() {
         refused.rendered_text(refused.resolve_path("p").unwrap()),
         "[], []"
     );
+}
+
+#[test]
+fn a_repeat_over_a_sequence_of_maths_iterates_its_terms() {
+    // REPEATS-2.1, ADR 0074: a `<sequence type="math">` lists maths, so a
+    // repeat over it makes a math per term, `1/4, 1.25`, not the numbers
+    // its positions less one (`0, 1`); a written type converts them.
+    let doc = load(
+        r#"<setup><sequence name="sm" type="math" from="1/4" to="2"/>
+        <sequence name="sx" type="math" from="x" length="2"/></setup>
+        <p name="a"><repeat for="$sm" valueName="v">$v</repeat></p>
+        <p name="b"><repeat for="$sx" valueName="v"><math>2$v</math></repeat></p>
+        <p name="c"><repeat for="$sm" type="number" valueName="v">$v</repeat></p>
+        <p name="d"><repeat for="$sx" type="text" valueName="v">[$v]</repeat></p>"#,
+    )
+    .unwrap();
+    let text = |n| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("a"), "1/4, 1.25");
+    assert_eq!(text("b"), "2 x, 2 (x + 1)");
+    assert_eq!(text("c"), "0.25, 1.25");
+    assert_eq!(text("d"), "[x], [x + 1]");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
