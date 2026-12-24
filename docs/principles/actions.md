@@ -2295,12 +2295,6 @@ expectedFailures:
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "$r.n"'
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$r.n"'
-    cells:
-        ref: "#3854"
-        reason: "a click of uv adds a warning (w0223)"
-        fails:
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
 ```
 
 ```yaml case
@@ -2329,11 +2323,6 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$r.value"'
             - 'after step 1 (click): unexpected warning doenet-w0200 at "$r.value"'
-    cells:
-        ref: "#3854"
-        reason: "a click of uv adds a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$r.value\" newValue=\"7\"/>"'
 ```
 
 ```yaml case
@@ -2369,22 +2358,15 @@ expectedFailures:
             - "after step 2 (click): shows"
     cells:
         ref: "#3854"
-        reason: "a click of uv1 or uv2 adds a warning (w0223), with the error at $r.mi and one at $r.mi.value (cells-path-too-deep)"
+        reason: "after a click, the errors at $r.mi (cells-unknown-prop) and $r.mi.value (cells-path-too-deep) are not the ones expected"
         fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.mi"'
             - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.mi"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r.mi.value\" newValue=\"8\"/>"'
             - 'after step 2 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$r.mi"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r.mi.value\" newValue=\"8\"/>"'
             - 'after step 3 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 4 (click): unexpected error cells-unknown-prop at "$r.mi"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r.mi.value\" newValue=\"8\"/>"'
             - 'after step 4 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
 ```
 
@@ -3011,12 +2993,6 @@ expectedFailures:
             - "after the load: shows"
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
-    cells:
-        ref: "#3854"
-        reason: "a click of ub adds a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"ub\" target=\"$pts.x\" newValue=\"7\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"ub\" target=\"$pts.x\" newValue=\"7\"/>"'
 ```
 
 ```yaml case
@@ -3083,17 +3059,6 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0200 at "$c.xs[2]"'
             - 'after step 4 (click): no error at "$c.xs[2]"'
             - 'after step 4 (click): unexpected warning doenet-w0200 at "$c.xs[2]"'
-    cells:
-        ref: "#2989, #3854"
-        reason: "a point has no xs property: every target is an error, so no click changes anything, each adding a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"ucys\" target=\"$c.xs[2]\" newValue=\"6\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"ucys\" target=\"$c.xs[2]\" newValue=\"6\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"ucys\" target=\"$c.xs[2]\" newValue=\"6\"/>"'
 ```
 
 ```yaml case
@@ -3963,15 +3928,6 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0043 at "<updateValue name=\"uv1\"'
             - 'after step 3 (click): unexpected warning doenet-w0188 at "$grp[5].x"'
             - 'after step 3 (click): unexpected warning doenet-w0043 at "<updateValue name=\"uv2\"'
-    cells:
-        ref: "#3854"
-        reason: "an error at load (cells-not-indexable), and each click adds a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$grp[3].x\" newValue=\"9\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$grp[3].x\" newValue=\"9\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$grp[5].x\" newValue=\"9\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$grp[3].x\" newValue=\"9\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$grp[5].x\" newValue=\"9\"/>"'
 ```
 
 ```yaml case
@@ -4117,13 +4073,6 @@ expectedFailures:
             - 'no error at "$r[1].value"'
             - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv1\"'
             - 'unexpected warning doenet-w0044 at "<updateValue name=\"uv2\"'
-    cells:
-        ref: "#3854"
-        reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$g.value\" newValue=\"7\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$g.value\" newValue=\"7\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r[1].value\" newValue=\"7\"/>"'
 ```
 
 ```yaml case

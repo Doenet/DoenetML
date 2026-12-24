@@ -12,7 +12,7 @@ component! {
     /// `<endpoint open switchable>(4, 0)</endpoint>`: a point with a 0/1
     /// `open` (0 by default), which the renderer's switch requests.
     tags: ["endpoint"],
-    flags: [copyable, located],
+    flags: [copyable, located, hide_condition],
     default_prop: coords,
     props {
         x: by_planner { interactive, rendered },
