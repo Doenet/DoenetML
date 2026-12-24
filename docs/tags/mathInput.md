@@ -1650,13 +1650,6 @@ steps:
       name: mi
       value: 2y+1
       expect: { shows: "y [2 y + 1]" }
-expectedFailures:
-    cells:
-        ref: "#3601"
-        reason: "the input shows an empty box, and an entry does nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
