@@ -689,7 +689,11 @@ impl<'a> SourceReader<'a> {
             _ => true,
         });
         if !held {
-            return Some(Vec::new());
+            // Points it makes (`$rp.vertices` of a `<regularPolygon>`), as
+            // many as its count, which a point beside them can't follow.
+            let points = el.component_type.def().item.map(|i| i.ty)
+                == Some(crate::components::Role::ListPoint.ty());
+            return (!points).then(Vec::new);
         }
         // The points each iteration holds, in order, when it holds nothing
         // else (#3015: two steps of a curve, say).

@@ -2198,7 +2198,17 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ControlVectors
         )
+    }
+
+    /// Whether an element of the type is `holder`'s to read: `holder` owns
+    /// it, or owns what owns it (a `<curve>`'s `<controlVectors>`, in its
+    /// `<bezierControls>`).
+    pub fn owned_within(self, holder: ComponentType) -> bool {
+        self.def().owner.is_some_and(|owner| {
+            owner == holder || (owner.def().flags.owned && owner.owned_within(holder))
+        })
     }
 
     /// Why an element of an owned type standing free is refused: what owns
@@ -2970,7 +2980,9 @@ mod tests {
         // else is false while no case is shown (VALUES-1.3, #3015).
         // `written_items`: a repeat's items where the DoenetML fixes how
         // many, in a list or a sort of any number of them (#3847).
-        const PLAN_CTX_METHODS: usize = 211;
+        // `lowered_math`: a math lowered to numbers, as written where a list
+        // or a math input reads it as math (ADR 0139, amended).
+        const PLAN_CTX_METHODS: usize = 212;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

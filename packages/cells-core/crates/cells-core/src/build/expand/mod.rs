@@ -304,6 +304,10 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) share_math: bool,
     /// Each expression class instantiated, by scope.
     pub(in crate::build) instantiated: HashMap<(ExprId, ScopeId), ExprId>,
+    /// The cell leaves of the build's arena that read a value that is
+    /// math, or a text, where a coordinate may read one
+    /// (`Plans::coord_maths`).
+    pub(in crate::build) math_leaves: crate::fx::HashSet<ExprId>,
     /// Each node of the build's arena lowered, to its slot.
     pub(in crate::build) lowered: HashMap<ExprId, SlotId>,
     /// The node of the element whose expansion or resolution failed; none
@@ -854,6 +858,7 @@ impl<'c> Builder<'c> {
             author_ops: Vec::new(),
             share_math: false,
             instantiated: HashMap::default(),
+            math_leaves: Default::default(),
             lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,
@@ -3178,7 +3183,7 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(v)
                     } else if self.arena.is_numeric(id) {
                         let number = self.lower(id, inst.scope);
-                        if self.is_math_coord(*expr, inst.scope) {
+                        if self.is_math_coord(*expr, id) {
                             // Its number, or its math where a math it reads
                             // gives none (#4070).
                             let math = self.coord_math(*expr, inst.scope)?;

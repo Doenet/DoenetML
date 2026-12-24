@@ -23,13 +23,14 @@ impl<'c> Stamp<'c> {
             return done;
         }
         let e = self.c.plans.arena.get(id).clone();
+        let mut math = false;
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
             // `e` and infinity where math is numeric (ADR 0083).
             Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
             Expr::Sym(s) => Expr::Sym(s),
             Expr::Cell(plan) => {
-                let (target, label) = self.math_ref(plan, t);
+                let (target, label) = self.math_ref(plan, t, &mut math);
                 Expr::Cell(self.leaf(target, t, &label))
             }
             Expr::Add(a, b)
@@ -56,6 +57,9 @@ impl<'c> Stamp<'c> {
             }
         };
         let done = self.x.push(out);
+        if math {
+            self.math_leaves.insert(done);
+        }
         if let Some(key) = class {
             self.instantiated.insert(key, done);
         }
@@ -66,9 +70,12 @@ impl<'c> Stamp<'c> {
     /// reference's label: one cell, else a failure (the missing value
     /// stands in). A text is the number it writes, read in the tick
     /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as a build reads it:
-    /// the read carries the reference's label.
-    fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
+    /// the read carries the reference's label. `math` is set where what it
+    /// names is math, or a text, and a coordinate may read it.
+    fn math_ref(&mut self, p: RefId, t: TemplateId, math: &mut bool) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
+        *math = !self.c.plans.coord_maths.is_empty()
+            && (self.value_type(target) == PortType::Text || self.math_target(target).is_some());
         if self.value_type(target) == PortType::Text {
             // A text read as LaTeX (VALUES-2.7, #4336): the number the math
             // it writes evaluates to.
@@ -324,18 +331,13 @@ impl<'c> Stamp<'c> {
         self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![math])
     }
 
-    /// Whether coordinate `id`, math with references, reads a value that is
-    /// math, or a text, as a build asks it.
-    pub(super) fn is_math_coord(&mut self, id: ExprId, t: TemplateId) -> bool {
-        if !self.c.plans.coord_maths.contains(&id) {
-            return false;
-        }
-        let mut plans = Vec::new();
-        self.c.plans.arena.cell_leaves(id, &mut plans);
-        plans.into_iter().any(|p| {
-            let (n, _) = self.one_ref(p, t);
-            self.value_type(n) == PortType::Text || self.math_target(n).is_some()
-        })
+    /// Whether coordinate `id`, math with references, instantiated as
+    /// `made`, reads a value that is math, or a text, as a build asks it.
+    pub(super) fn is_math_coord(&self, id: ExprId, made: ExprId) -> bool {
+        self.c.plans.coord_maths.contains(&id)
+            && self
+                .x
+                .any_cell(made, &|leaf| self.math_leaves.contains(&leaf))
     }
 
     /// The leaf nodes of reference leaves `plans`, in order, appended to
