@@ -4734,16 +4734,6 @@ expect:
     diagnostics:
         - { level: error, marks: "$t[1].x", quotes: ["$t[1].x", "<math>", "<text>"], code: doenet-e0095 }
         - { level: error, marks: $t.x, quotes: ["$t.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned): an error box, and the references after it are cells-not-indexable and cells-unknown-prop, whose messages don't quote them"
-        fails:
-            - 'after the load: no error at "$t[1].x"'
-            - 'after the load: no error at "$t.x"'
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "name=\"x\""'
-            - 'after the load: unexpected error cells-path-too-deep at "$t[1].x"'
 ```
 
 ```yaml case
@@ -6675,12 +6665,6 @@ principle:
 name: a copy of a copy picking several is a collection
 doenetML: <select name="s"><option><math>1</math></option><option><math>2</math></option></select><select name="s2" copy="$s" numToSelect="2"/><select name="s3" copy="$s2"/><p>$s3.numItems</p><p>|$s3[2]|</p>
 expect: { shows: "«a» «b», «c» «d», «e» 2 | «e» |" }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned), so its numItems and index are refused"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

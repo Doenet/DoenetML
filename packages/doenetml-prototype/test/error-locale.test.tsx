@@ -109,15 +109,13 @@ describe("the in-document error box follows the reader's language", () => {
         expect(box).toContain("Encontrado en las líneas 2 a 3");
     });
 
-    it("renders the box a `<select>` replaces itself with in the core's English, the location line in Spanish", async () => {
-        // The core sends this code without `variantName`, which its
-        // message names, so the Spanish would read `{$variantName}`: the
-        // core's English is shown instead, and the line it was found on
-        // is still the reader's.
+    it("renders the box a `<select>` replaces itself with in Spanish, the location line too", async () => {
+        // The core sends this code with `variantName`, which its message
+        // names, so the reader's own entry is shown, filled.
         const boxes = await errorBoxes(SELECT_WITH_MISSING_VARIANT, "es");
         const box = boxes.find((b) => b.includes("select"));
         expect(box, boxes.join(" | ")).toContain(
-            "Some variants are specified for select but no options are specified for possible variant name: dos.",
+            "Se especifican variantes para select, pero no se especifica ninguna opción para el posible nombre de variante: dos.",
         );
         expect(box).toContain("Encontrado en");
         expect(box).not.toMatch(/\{\s*\$/);
