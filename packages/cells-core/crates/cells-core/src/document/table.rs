@@ -5,6 +5,10 @@ use super::*;
 use crate::components::{EntryKind, ListShape, PropAt};
 use crate::fmath;
 
+/// What one operand of a list that orders them is: a component, or the
+/// entry at a place (0-based) of a list.
+pub(crate) type Operand = (CompIdx, Option<u32>);
+
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
 /// each `i` in `k.prop_defs()`, then two per point of its list, up to
@@ -63,6 +67,11 @@ pub struct ComponentTable {
     /// names, None for a value written there. Each entry shows by the
     /// display settings of the component it comes from (#4658).
     pub pieces: crate::fx::HashMap<CompIdx, Vec<Option<CompIdx>>>,
+    /// The operands of each list that orders them itself (a `<sort>`), in
+    /// the order written: the component each is, or a list and its
+    /// entry's place (0-based), None for a value written there. The row
+    /// that shows one shows by its display settings (#3857).
+    pub operands: crate::fx::HashMap<CompIdx, Vec<Option<Operand>>>,
     /// Each component a reference to one entry of a list of values shows
     /// or extends by (`$l[2]`), with the list and the entry's place
     /// (0-based): it is hidden while the entry is by its own hide
@@ -72,6 +81,11 @@ pub struct ComponentTable {
     /// </list>`), with that list and the entry's place (0-based): it
     /// shows by the entry's display settings (LISTS-1.5, #4658).
     pub row_of_entry: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each component showing one entry of a list by an index a cell gives
+    /// (`$l[$i]`, the item of a repeat over a list), with that list, what
+    /// is added to the index, and its cell: it shows by the settings of
+    /// the entry there now (LISTS-1.4, #3810).
+    pub entry_by_cell: crate::fx::HashMap<CompIdx, (CompIdx, i64, CellIdx)>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -258,8 +272,10 @@ impl ComponentTable {
             + self.settings_from.capacity() * 8
             + self.hidden_with.capacity() * 12
             + self.pieces.capacity() * 28
+            + self.operands.capacity() * 28
             + self.entry_of.capacity() * 12
             + self.row_of_entry.capacity() * 12
+            + self.entry_by_cell.capacity() * 24
             + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8

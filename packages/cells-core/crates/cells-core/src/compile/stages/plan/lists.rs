@@ -574,7 +574,9 @@ impl<'a> Planning<'a> {
                 _ => Splice::Value,
             };
         }
-        if !is_value_list(ty, points) {
+        // A sort of points gives points.
+        let points_in_order = points && self.rd.orders_only_points(rt, x);
+        if !points_in_order && !is_value_list(ty, points) {
             return Splice::Value;
         }
         // The list itself, by its default prop or its list prop by name.
@@ -1336,14 +1338,18 @@ impl<'a> Planning<'a> {
         let children = self.rd.elem_children(t, e);
         let capped = self.rd.own_row(t, e).component_type.live_len().is_some();
         let mut rows = Vec::new();
-        // A capped list with a piece of a live count: where each entry
-        // comes from is found by its pieces.
+        // A capped list with a piece of a live count, or of several entries
+        // (a sort): where each entry comes from is found by its pieces.
         let points = row.entry_ports().len() == 2;
         if capped
             && !points
             && pieces.iter().any(|piece| {
                 matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
-                    if self.live_piece(t, *q, &mut Vec::new(), points, wide))
+                if self.live_piece(t, *q, &mut Vec::new(), points, wide)
+                    || matches!(
+                        self.splice_within(t, *q, &mut Vec::new(), points),
+                        Splice::Entries(_)
+                    ))
             })
         {
             rows.extend((0..).zip(pieces).filter_map(|(at, piece)| match piece {
@@ -1957,7 +1963,15 @@ impl<'a> Planning<'a> {
                 .component_type;
             plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
         }
-        let width = plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8);
+        let of_points = self
+            .rd
+            .static_target(&self.ar, t, p)
+            .is_some_and(|(rt, x)| self.rd.orders_only_points(rt, x));
+        let width = if of_points {
+            2
+        } else {
+            plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8)
+        };
         plan.entries.push(EntryIndex {
             index: IndexPlan::constant(k as i64),
             width,

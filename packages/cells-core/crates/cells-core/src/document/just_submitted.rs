@@ -73,6 +73,12 @@ impl Document {
         };
         let cells = self.comp_cells(c);
         let just = cells[just_submitted];
+        // An answer that reads another's (one in an extend of a
+        // `<conditionalContent>`) is submitted, and cleared, where the
+        // other's is stored: a write here would show until a reload.
+        if !self.is_essential(just) {
+            return None;
+        }
         let mut pairs = self.answer_responses(c);
         // A list response's entries, each a live cell and its submitted
         // copy (ADR 0077, amended).

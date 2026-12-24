@@ -40,12 +40,16 @@ impl Outlining<'_> {
     /// Give every container copy its clones. A copy of a copy is expanded
     /// after its referent, whatever the document's order.
     pub(super) fn expand_container_copies(&mut self) {
-        for (t, e) in std::mem::take(&mut self.container_copies) {
-            // Nothing is expanding between two copies here, so none is
-            // reached again; were one, it is boxed like any failure.
-            if let Err(error) = self.expand_container_copy(t, e) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+        // One made again as a choice may outline others in its branches:
+        // until none is left, a choice holding itself being an error.
+        while !self.container_copies.is_empty() {
+            for (t, e) in std::mem::take(&mut self.container_copies) {
+                // Nothing is expanding between two copies here, so none is
+                // reached again; were one, it is boxed like any failure.
+                if let Err(error) = self.expand_container_copy(t, e) {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
             }
         }
     }
@@ -247,6 +251,13 @@ impl Outlining<'_> {
                 .component_type
                 .plays(Role::Group)
             && self.group_made_a_choice(rt, r)
+            // A copy of what a conditional shows is not that conditional
+            // again (#3841).
+            && (self.outlined(rt).elems[r.index()]
+                .component_type
+                .choice_prop()
+                .is_none()
+                || self.only_links(self.outlined(t).elems[e.index()].node))
         {
             let ty = self.outlined(rt).elems[r.index()].component_type;
             {
@@ -254,8 +265,11 @@ impl Outlining<'_> {
                 el.component_type = ty;
                 el.planned_as = ty;
             }
+            // Found already: the path may lead through a branch.
+            self.choice_extend_target = Some((rt, r));
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            self.choice_extend_target = None;
             // The lists its options hold settle now, as the group's did.
             self.settle_lists();
             return Ok(());
@@ -295,12 +309,13 @@ impl Outlining<'_> {
     }
 
     /// Whether element `e` of template `t` is a `<group>` written to
-    /// extend a select, made again as that select (#3893): a choice now,
-    /// holding what it shows, so no container copy.
+    /// extend a select or a conditional, made again as that (#3893): a
+    /// choice now, holding what it shows, so no container copy.
     fn group_made_a_choice(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
-        matches!(el.body, Body::Choice(c) if !self.settled.choices[c.index()].reactive)
+        matches!(el.body, Body::Choice(_))
             && el.source != NodeId::NONE
+            && el.source != el.node
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
@@ -538,6 +553,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
@@ -720,6 +736,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: def.conditions.clone(),
             num_to_select: def.num_to_select,
+            count_at: None,
             with_replacement: false,
             weights: def.weights.clone(),
             for_variants: Vec::new(),
@@ -958,7 +975,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c))?;
                         if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
                             && (path.is_some() || copy != CopyKind::Copy)
                         {
@@ -990,7 +1007,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c))?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
                         if !copy.unlinked()
@@ -1117,31 +1134,54 @@ impl Outlining<'_> {
         }
         let tag = d.str(node);
         // A list over a repeat's points is its own type (ADR 0091).
-        let of_points = el.component_type.over_iterations().is_some()
-            || d.attr_peek(node, "type").is_some_and(|a| {
-                self.rd().attr_text(a).is_some_and(|ty| {
-                    let ty = ty.trim();
-                    ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
-                })
-            });
+        // One over a sort's is its items, as any list of a sort is.
+        let of_points = self.rd().names_an_order(&self.ar, t, p).is_none()
+            && (el.component_type.over_iterations().is_some()
+                || d.attr_peek(node, "type").is_some_and(|a| {
+                    self.rd().attr_text(a).is_some_and(|ty| {
+                        let ty = ty.trim();
+                        ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
+                    })
+                }));
         let is_list = (tag == "list" && !of_points)
             || ComponentType::from_tag(tag)
                 .is_some_and(|ty| ty.list_entry().is_some() && ty.over_iterations().is_none());
-        if !is_list
-            || !d.attr_name(a).eq_ignore_ascii_case("extend")
-                && !d.attr_name(a).eq_ignore_ascii_case("copy")
+        if !d.attr_name(a).eq_ignore_ascii_case("extend")
+            && !d.attr_name(a).eq_ignore_ascii_case("copy")
         {
             return false;
         }
-        // A tag that is a list, not a math, which only holds one.
-        let whole = tag == "list"
-            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         let blank = d.children(node).iter().all(|&k| match d.kind(k) {
             NodeKind::Text => d.str(k).trim().is_empty(),
             NodeKind::Other => true,
             _ => false,
         });
         let plan = &self.ar.refs[p.index()];
+        // One thing that is no list (`<list extend="$a"/>` of an atom, a
+        // math, a repeat's `$r[1]`): the list of it alone (LISTS-1.8,
+        // #4579).
+        if blank
+            && tag == "list"
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && rt.entry_row().is_none()
+            && rt.structure_kind().is_none()
+            && !rt.plays(Role::Group)
+            && !rt.plays(Role::Refused)
+            && matches!(
+                crate::components::types::extend_as(rt, el.component_type, ""),
+                ExtendAs::NotBuilt | ExtendAs::NotA(_)
+            )
+        {
+            return true;
+        }
+        if !is_list {
+            return false;
+        }
+        // A tag that is a list, not a math, which only holds one.
+        let whole = tag == "list"
+            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         // The pick of a select of one that extends another: the pick is made
         // again after this list's type settles, so it is read as content.
         if blank
@@ -1167,7 +1207,9 @@ impl Outlining<'_> {
             && matches!(
                 self.rd().ref_target(&self.ar, t, p),
                 Ok((Some(rt), Some((rt_t, re))))
-                    if match self.outlined(rt_t).elems[re.index()].body {
+                    // A shuffle made from a shuffle is a copy: it draws
+                    // what that one drew (ADR 0059).
+                    if rt != el.component_type && match self.outlined(rt_t).elems[re.index()].body {
                         // A repeat written with a body, not one whose
                         // items follow a table (a regular polygon's).
                         Body::Repeat { template } => {
@@ -1182,6 +1224,8 @@ impl Outlining<'_> {
                         Body::Collect { .. } => {
                             rt.def().machinery == Some(crate::components::Machinery::Collect)
                         }
+                        // A sort or a shuffle: its items, in its order.
+                        Body::Plain if rt.reads_literals_as_math() => true,
                         // A select of several picks (LISTS-2.5).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];
@@ -1258,6 +1302,16 @@ impl Outlining<'_> {
         // as `<list>$r</list>` reads it (names.md, #3015).
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
+            // A list of components shows its items: the reference is its
+            // one child, as written in it.
+            if self.outlined(t).elems[e.index()]
+                .component_type
+                .plays(Role::ItemList)
+            {
+                let kids =
+                    self.add_children(t, Some(e), name_scope, self.dast.attr_children(a), false);
+                self.outlined_mut(t).elems[e.index()].children.extend(kids);
+            }
             return Ok(None);
         }
         // A tag made from a name a `<conditionalContent>` with no `<else>`
@@ -1343,14 +1397,18 @@ impl Outlining<'_> {
         }
         // A `<group>` extending a `<group rendered>`, which is a
         // conditional (PLACEMENT-1.2, #3868): that conditional rebuilt
-        // where the extend stands, as an extend of one is (#3767).
+        // where the extend stands, as an extend of one is (#3767). So is a
+        // `<conditionalContent>` a group adds nothing to (REFERENCES-2.2,
+        // #3811).
         if component_type.plays(Role::Group)
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(rt), Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && rt.choice_prop().is_some()
             && {
                 let source = self.source_node(rt_t, re);
-                source != NodeId::NONE && self.dast.str(source) == "group"
+                source != NodeId::NONE
+                    && (self.dast.str(source) == "group"
+                        || (self.only_links(node) && self.dast.str(source) == "conditionalContent"))
             }
         {
             {
@@ -1360,6 +1418,8 @@ impl Outlining<'_> {
             }
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            // The lists its cases hold settle now, as the source's did.
+            self.settle_lists();
             return Ok(Some(p));
         }
         // A `<group>` extending a select, of one pick or several: that

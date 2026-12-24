@@ -369,12 +369,6 @@ name: a repeat's value shows with its list's display settings, unless the templa
 principle: LISTS-1.5
 doenetML: <setup><list name="l" type="number" displayDigits="2">0.12345 1.2345</list></setup><p><repeat for="$l" valueName="x"><number>$x</number></repeat></p><p><repeat for="$l" valueName="x"><number>$x + 1</number></repeat></p><p><repeat for="$l" valueName="x"><number displayDigits="4">$x</number></repeat></p>
 expect: { shows: "0.12, 1.2 1.12, 2.23 0.1235, 1.235" }
-expectedFailures:
-    cells:
-        ref: "#3810"
-        reason: "the value shows the default digits, 0.123, 1.23, not the list's"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -382,12 +376,6 @@ name: each list entry's own display settings follow it through a repeat's value 
 principle: LISTS-1.4
 doenetML: <list name="l"><math displayDigits="2">1.23456</math><math displayDigits="5">1.23456</math></list><p><repeat name="r" for="$l" valueName="x"><math>$x</math></repeat></p><p><repeatForSequence from="1" to="2" indexName="i"><math>$l[$i]</math></repeatForSequence></p><p><repeat for="$l" valueName="x"><math displayDecimals="1">$x</math></repeat></p><p>$r[1] $r[2]</p>
 expect: { shows: "1.2, 1.2346 1.2, 1.2346 1.2, 1.2346 1.2, 1.2 1.2 1.2346" }
-expectedFailures:
-    cells:
-        ref: "#3810"
-        reason: "the value $x, an index $l[$i] and $r[k] show the default digits, 1.23, 1.23; the template's own displayDecimals is kept"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

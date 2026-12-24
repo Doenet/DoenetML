@@ -6,7 +6,7 @@ an attribute of the same name on the module around a copy: cells 18 · essential
 a module copy inside a copied group: cells 14 · essential 0 · constant 14 · instrs 0 · components 18
 a copy of a module copy reads the attribute where it was written: cells 29 · essential 2 · constant 27 · instrs 0 · components 31
 an extend of a module copy, and copies of it: cells 15 · essential 0 · constant 15 · instrs 0 · components 29
-a copy of a copy keeps what the copy was given: cells 47 · essential 0 · constant 47 · instrs 0 · components 50
+a copy of a copy keeps what the copy was given: cells 51 · essential 0 · constant 51 · instrs 0 · components 50
 the module's own attribute is the content too: cells 13 · essential 0 · constant 13 · instrs 0 · components 13
 a math, from a value its copy names: cells 47 · essential 18 · constant 23 · instrs 6 · components 14
 an extend of a module can't set its attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 6

@@ -95,12 +95,6 @@ principle: LISTS-1.5
 name: a list's display settings act on its entries in a sort
 doenetML: <p><sort><list type="number" displayDigits="5"><number>sqrt(2)</number> 10 -3</list><math>e</math></sort></p>
 expect: { shows: "-3, 1.4142, e, 10" }
-expectedFailures:
-    cells:
-        ref: "#3857"
-        reason: "the entry's displayDigits from its list is dropped: 1.4142135623730951"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -169,12 +163,6 @@ principle: LISTS-1.4
 name: an item keeps its own display
 doenetML: <p><sort><number displayDigits="2">3.14159</number><number>1</number></sort></p>
 expect: { shows: "1, 3.1" }
-expectedFailures:
-    cells:
-        ref: "#3857"
-        reason: "the item's displayDigits is dropped: 3.14"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

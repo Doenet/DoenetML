@@ -2895,7 +2895,9 @@ mod tests {
         // warning (LISTS-2.8, #4458).
         // `names_three`: a segment placed by a midpoint of three coordinates is
         // in space (#2989).
-        const PLAN_CTX_METHODS: usize = 203;
+        // `operand_rows`: a sort's operands, whose settings its rows show by
+        // (#3857).
+        const PLAN_CTX_METHODS: usize = 204;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
