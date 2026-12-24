@@ -258,7 +258,12 @@ impl Seal<'_> {
                     // every pick, read through the pick, never a stand-in
                     // (#3901).
                     Some((component_type, _))
-                        if (!component_type.copyable() || component_type.symbolic())
+                        if (!component_type.copyable()
+                            || component_type.symbolic()
+                            // An action stood in for is not the action a
+                            // branch holds: what is chained to it would
+                            // never run (actions.md, #3163).
+                            || component_type.def().flags.warns_when_dropped)
                             && self.choice_seals[cid].read_whole.contains(name)
                             && !(!def.reactive && def.branches.len() == 1) =>
                     {
