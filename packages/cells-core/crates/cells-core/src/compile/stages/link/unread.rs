@@ -381,7 +381,7 @@ fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
     use ComponentType as C;
     match component_type {
         C::Select => attr.eq_ignore_ascii_case("type"),
-        C::ChoiceInput => attr.eq_ignore_ascii_case("inline"),
+        C::ChoiceInput | C::MathChoiceInput => attr.eq_ignore_ascii_case("inline"),
         _ => false,
     }
 }

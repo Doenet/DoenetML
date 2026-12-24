@@ -2641,13 +2641,6 @@ expect:
     shows: 1 ⟦e0056⟧ ＿
     diagnostics:
         - { level: error, marks: type="math", code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"math\""'
 ```
 
 ```yaml case
