@@ -143,3 +143,86 @@ fn a_triangle_marker_prefigure_draws_as_a_diamond_is_a_warning_at_it() {
         "{got:?}"
     );
 }
+
+/// An annotation whose `ref` names several components, one outside the
+/// graph or one PreFigure doesn't draw, and one with no text: a warning at
+/// each, in the graph's last `<annotations>` alone.
+#[test]
+fn an_annotation_prefigure_cannot_follow_is_a_warning_at_it() {
+    let got = coded(
+        r#"<point name="out">(5,5)</point>
+<graph renderer="prefigure" decorative name="g">
+  <point name="P">(1,2)</point><point name="Q">(0,0)</point><parabola name="pb"/>
+  <annotations><annotation ref="$P" text="ignored, not the last"/></annotations>
+  <annotations>
+    <annotation ref="$g" text="the figure">
+      <annotation ref="$P $Q" text="two"/>
+      <annotation ref="$out" text="outside"/>
+      <annotation ref="$pb" text="a parabola"/>
+      <annotation ref="$P"/>
+      <annotation ref="$Q" text="fine"/>
+    </annotation>
+  </annotations>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .filter(|(c, ..)| {
+            [
+                "doenet-w0096",
+                "doenet-w0097",
+                "doenet-w0098",
+                "doenet-w0099",
+            ]
+            .contains(&c.as_str())
+        })
+        .map(|(c, ..)| c.as_str())
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            "doenet-w0096",
+            "doenet-w0097",
+            "doenet-w0098",
+            "doenet-w0099"
+        ],
+        "{got:?}"
+    );
+}
+
+/// A field PreFigure can't draw from its function, a slope field's mark
+/// length it ignores and a field's dashed line it draws solid: a warning
+/// at each field.
+#[test]
+fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
+    let got = coded(
+        r#"<graph renderer="prefigure" decorative>
+  <slopeField name="s"><function through="(0,0) (1,1)"/></slopeField>
+  <slopeField name="m" markLength="5">x y</slopeField>
+  <slopeField markLength="20">x y</slopeField>
+  <vectorField name="v" lineStyle="dashed">(y, -x)</vectorField>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .map(|(c, _, m)| (c.as_str(), m.as_str()))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            (
+                "doenet-w0171",
+                "<slopeField> (s): PreFigure can draw a field only from a function given by a formula, not one of type 'interpolated'; descendant skipped."
+            ),
+            (
+                "doenet-w0173",
+                "<slopeField> (m): PreFigure sizes each slope mark from the lattice spacing, so `markLength` is ignored."
+            ),
+            (
+                "doenet-w0175",
+                "<vectorField> (v): PreFigure draws a field's marks as solid lines; `lineStyle` 'dashed' is ignored."
+            ),
+        ],
+        "{got:?}"
+    );
+}

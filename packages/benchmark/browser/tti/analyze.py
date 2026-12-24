@@ -52,7 +52,7 @@ for d in DOCS:
 
 if "--waterfall" in sys.argv:
     for d in DOCS:
-        for n in ["slow4g"]:
+        for n in [a.split("=", 1)[1] for a in sys.argv if a.startswith("--net=")] or ["slow4g"]:
             rs = g.get((d, n, "cold"))
             if not rs: continue
             r = rs[0]

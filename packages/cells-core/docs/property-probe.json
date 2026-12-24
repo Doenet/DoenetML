@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 101,
-            "meta": 4,
+            "computed": 94,
+            "meta": 3,
             "style": 9
         },
-        "missing_properties": 130,
+        "missing_properties": 122,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 458,
+        "refused_attributes": 447,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -394,13 +394,9 @@
             "properties": 43,
             "refused": [
                 "disabled",
-                "flipFunction",
-                "numDiscretizationPoints",
                 "periodic",
-                "splineTension",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "splineForm",
                 "showCoordsWhenDragging",
                 "nearestPointAsCurve",
                 "addControls",
@@ -633,7 +629,6 @@
             ],
             "refused": [
                 "disabled",
-                "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
@@ -733,7 +728,12 @@
         "endpoint": {
             "attributes": 30,
             "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
+                "computed": [
+                    "numDimensions",
+                    "xs",
+                    "numDimensionsForConstraints",
+                    "z"
+                ]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -772,7 +772,12 @@
         "equilibriumPoint": {
             "attributes": 30,
             "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
+                "computed": [
+                    "numDimensions",
+                    "xs",
+                    "numDimensionsForConstraints",
+                    "z"
+                ]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -975,21 +980,9 @@
         },
         "intComma": {
             "attributes": 11,
-            "missing": {
-                "computed": [
-                    "text",
-                    "math",
-                    "number",
-                    "numWords",
-                    "words",
-                    "numCharacters",
-                    "characters",
-                    "numListItems",
-                    "list"
-                ]
-            },
+            "missing": {},
             "properties": 25,
-            "refused": ["disabled", "isLatex"]
+            "refused": ["disabled"]
         },
         "integer": {
             "attributes": 19,
@@ -1373,20 +1366,13 @@
         },
         "parabola": {
             "attributes": 30,
-            "missing": {
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 37,
             "refused": [
                 "disabled",
-                "draggable",
-                "flipFunction",
-                "numDiscretizationPoints",
                 "periodic",
-                "splineTension",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "splineForm",
                 "nearestPointAsCurve"
             ]
         },

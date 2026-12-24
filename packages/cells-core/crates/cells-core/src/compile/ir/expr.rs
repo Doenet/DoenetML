@@ -389,15 +389,13 @@ impl Func {
         )
     }
 
-    /// Whether `n` arguments are allowed: `min` and `max` take two or more;
-    /// `log(x, b)` is the logarithm to base `b` and `round(x, n)` rounds to
-    /// `n` decimals, as the current core evaluates them (CORE-REQUESTS row
-    /// 195).
+    /// Whether `n` arguments are allowed: `min` and `max` take two or more.
+    /// (`log(x, b)` and `round(x, n)` are the engine's, kept as written,
+    /// as the current core keeps them: `Lowering::expr`.)
     pub(crate) fn takes(self, n: usize) -> bool {
         match self {
             Func::Min | Func::Max => n >= 2,
             Func::Clamp => n == 3,
-            Func::Ln | Func::Round => n == 1 || n == 2,
             Func::Mod | Func::Atan2 | Func::NPr | Func::NCr | Func::NthRoot => n == 2,
             _ => n == 1,
         }
@@ -465,9 +463,7 @@ impl Func {
     pub(crate) fn eval(self, args: &[f64]) -> f64 {
         let x = args[0];
         match self {
-            Func::Round => {
-                crate::program::round_to_decimals(x, args.get(1).copied().unwrap_or(0.0))
-            }
+            Func::Round => crate::program::round_to_decimals(x, 0.0),
             Func::Floor => args[0].floor(),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
@@ -487,7 +483,6 @@ impl Func {
             }
             Func::Ceil => x.ceil(),
             Func::Exp => crate::fmath::exp(x),
-            Func::Ln if args.len() == 2 => crate::program::ln(x) / crate::program::ln(args[1]),
             Func::Ln => crate::program::ln(x),
             Func::Log10 => crate::program::log10(x),
             Func::Sin => crate::fmath::sin(x),

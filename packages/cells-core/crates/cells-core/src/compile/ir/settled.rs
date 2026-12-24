@@ -41,6 +41,11 @@ pub(in crate::compile) struct Clones {
     /// it (COPIES-1.10), by (template, element): the container copy it
     /// belongs to.
     pub(in crate::compile) rebuilt: HashMap<(TemplateId, ElemId), ElemId>,
+    /// Each row of a repeat rebuilt for an extend, linked to its
+    /// counterpart in the source's iteration (`link_rows`), by (template,
+    /// row): that counterpart, with its template. An answer's made
+    /// children are linked through it too (#3015).
+    pub(in crate::compile) linked: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
 }
 
 /// One container copy's clones.

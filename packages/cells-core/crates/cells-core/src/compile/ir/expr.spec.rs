@@ -198,32 +198,7 @@ const TEXTS: &[&str] = &[
 /// decision, not a tolerance. Where the engine is the one to change, the
 /// core works around it (`sym::workarounds`) and the request is listed in
 /// `docs/math-expressions-requests.md`, so nothing is listed here.
-const KNOWN: &[(&str, &str)] = &[
-    (
-        "log(0)",
-        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
-    ),
-    (
-        "log($a), a = 0",
-        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
-    ),
-    (
-        "ln(0)",
-        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
-    ),
-    (
-        "ln($a), a = 0",
-        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
-    ),
-    (
-        "log10(0)",
-        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
-    ),
-    (
-        "log10($a), a = 0",
-        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
-    ),
-];
+const KNOWN: &[(&str, &str)] = &[];
 
 /// The engine's value of `text`, as a `<math>` reads it.
 fn engine_value(text: &str) -> f64 {

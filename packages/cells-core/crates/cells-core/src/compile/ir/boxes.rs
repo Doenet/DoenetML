@@ -37,6 +37,11 @@ pub(in crate::compile) struct Boxes<'a> {
     restart: Option<Failure>,
     /// The stage running now, which boxes what it boxes (`enter`).
     stage: Stage,
+    /// References an earlier compile found an error on a tag (a name a
+    /// branch lacks, or gives another type, CHOICES-1.5): each names
+    /// nothing now, and the tag is made with the blank (DIAGNOSTICS-2.7,
+    /// #4594). Outlining hands them to the arenas.
+    pub(in crate::compile) naming_nothing: Option<&'a HashSet<NodeId>>,
 }
 
 /// What boxing records: the boxes' errors, and the failure to compile again
@@ -49,7 +54,15 @@ impl<'a> Boxes<'a> {
             here: HashSet::default(),
             restart: None,
             stage: Stage::Outline,
+            naming_nothing: None,
         }
+    }
+
+    /// The same record, with the references an earlier compile found name
+    /// nothing ([`Boxes::naming_nothing`]).
+    pub(in crate::compile) fn naming_nothing(mut self, refs: &'a HashSet<NodeId>) -> Self {
+        self.naming_nothing = Some(refs);
+        self
     }
 
     /// The same record, reading `prior` again: what a stage returns, its
@@ -62,6 +75,7 @@ impl<'a> Boxes<'a> {
             here: self.here,
             restart: self.restart,
             stage: self.stage,
+            naming_nothing: None,
         }
     }
 

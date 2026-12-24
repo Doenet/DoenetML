@@ -52,7 +52,9 @@ fn what_cannot_be_delimited_is_left_to_the_engine() {
 #[test]
 fn infinities_and_poles_have_values() {
     let inf = f64::INFINITY;
-    assert_eq!(value("log(0)"), -inf);
+    // The logarithm at 0 has none, as the current core's (CORE-REQUESTS
+    // row 195).
+    assert!(value("log(0)").is_nan());
     assert_eq!(value("exp(-infinity)"), 0.0);
     assert_eq!(value("sqrt(infinity)"), inf);
     assert_eq!(value("atan(infinity)"), std::f64::consts::FRAC_PI_2);

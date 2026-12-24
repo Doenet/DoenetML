@@ -279,12 +279,22 @@ impl Lower<'_> {
                 self.push(Expr::Neg(a))
             }
             E::Apply(head, args) => match &**head {
-                // A call of the engine's own (`mod`) that the lowering does
-                // not take is the engine's to read, as written.
+                // `log(x, b)` and `round(x, n)` are the engine's, kept as
+                // written, a `<number>` of them NaN, as the current core
+                // keeps them (CORE-REQUESTS row 195).
                 E::Sym(f)
-                    if let Some(func) = Func::named(&f.name())
-                        && (func.takes(args.len()) || func != Func::Mod) =>
+                    if matches!(Func::named(&f.name()), Some(Func::Ln | Func::Round))
+                        && args.len() == 2 =>
                 {
+                    self.written(e)
+                }
+                // A `mod` of other than two arguments (a group given as its
+                // items, whose items multiply, LISTS) is the engine's, as
+                // written.
+                E::Sym(f) if Func::named(&f.name()) == Some(Func::Mod) && args.len() != 2 => {
+                    self.written(e)
+                }
+                E::Sym(f) if let Some(func) = Func::named(&f.name()) => {
                     self.call(func, &f.name(), args)
                 }
                 _ => self.written(e),

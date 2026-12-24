@@ -484,7 +484,8 @@ const PREFIGURE_UNDRAWN: &[&str] = &[
 /// (`doenet-w0063`, `doenet-w0064`), each at its attribute; each
 /// descendant it doesn't draw (`doenet-w0084`), a curve's label it omits
 /// (`doenet-w0086`), and a region it can't draw, flipped (`doenet-w0088`)
-/// or between functions given by points (`doenet-w0089`), at it. A
+/// or between functions given by points (`doenet-w0089`), at it (a
+/// field's own planner warns of what it can't draw of it). A
 /// labelPosition PreFigure can't place (`doenet-w0090`) is none a
 /// segment or point takes; a curve's function of a type it can't draw
 /// (`doenet-w0087`) is decided by its value. A graph in a graph
@@ -550,16 +551,23 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
     // those whose `within` is `i + 1`.
     let reached = ctx.children_through(|_| true);
     let held = |i: usize| reached.iter().filter(move |r| r.within == Some(i + 1));
-    let flag = |ctx: &PlanCtx<'_, '_>, child: &Inner, name: &str| {
+    let flag = |ctx: &PlanCtx<'_, '_>, child: &Inner, name: &str| -> bool {
         ctx.child_written_attr_text(child, name)
             .is_some_and(|t| matches!(t.trim().to_ascii_lowercase().as_str(), "" | "true"))
     };
     for (i, r) in reached.iter().enumerate() {
         let tag = r.ty.tag();
         if PREFIGURE_UNDRAWN.contains(&tag) {
-            ctx.warn_at_child(&r.inner, "doenet-w0084", |subject| {
-                format!("{subject}: unsupported in graph prefigure renderer; descendant skipped.")
-            });
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0084",
+                |subject| {
+                    format!(
+                        "{subject}: unsupported in graph prefigure renderer; descendant skipped."
+                    )
+                },
+                &[],
+            );
             continue;
         }
         // One hidden isn't drawn, so is warned of nothing.
@@ -580,7 +588,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
                     format!(
                         "{subject}: labels are not supported on converted curve elements; label omitted."
                     )
-                });
+                }, &[]);
             }
             // A region drawn with its functions flipped, or between
             // functions given by points, isn't drawn.
@@ -589,7 +597,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
                     format!(
                         "{subject}: unsupported flipFunctions attribute on regionBetweenCurves; descendant skipped."
                     )
-                });
+                }, &[]);
             }
             "regionBetweenCurves"
                 if held(i)
@@ -605,9 +613,100 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
                     format!(
                         "{subject}: only formula-typed child functions are supported on regionBetweenCurves; descendant skipped."
                     )
-                });
+                }, &[]);
             }
             _ => {}
+        }
+    }
+    annotation_warnings(ctx, &reached, &flag);
+}
+
+/// PreFigure's warnings about the annotations it walks, those of the
+/// graph's last `<annotations>` (CORE-REQUESTS row 187): an annotation
+/// whose `ref` names several components (`doenet-w0096`), one outside the
+/// graph (`doenet-w0097`) or one PreFigure doesn't draw (`doenet-w0098`),
+/// and one with no text (`doenet-w0099`), each at the annotation. A `ref`
+/// that names nothing is an error of its own; one PreFigure finds by the
+/// run (in a repeat) is the run's, so warns of nothing (ADR 0013).
+fn annotation_warnings(
+    ctx: &mut PlanCtx<'_, '_>,
+    reached: &[Reached],
+    flag: &dyn Fn(&PlanCtx<'_, '_>, &Inner, &str) -> bool,
+) {
+    let Some(j) = reached
+        .iter()
+        .rposition(|r| r.within.is_none() && r.ty.tag() == "annotations")
+    else {
+        return;
+    };
+    let under = |i: usize| {
+        let mut at = reached[i].within;
+        while let Some(w) = at {
+            if w - 1 == j {
+                return true;
+            }
+            at = reached[w - 1].within;
+        }
+        false
+    };
+    let graph = ctx.own_elem();
+    for (i, r) in reached.iter().enumerate() {
+        if r.ty.tag() != "annotation" || !under(i) {
+            continue;
+        }
+        let Some(record) = &r.record else { continue };
+        let a = crate::components::containers::annotation::Attrs::of(record);
+        let refs = ctx.child_attr_references(&r.inner, "ref");
+        let warned = if refs > 1 {
+            Some((
+                "doenet-w0096",
+                "`<annotation>`: `ref` resolved to multiple targets; using the first target.",
+            ))
+        } else if let Some(LinkAttr::Component(p)) = &a.r#ref {
+            match ctx.target_elem(*p) {
+                // The graph itself is the figure.
+                Some(e) if e == graph => None,
+                Some(e) => match reached.iter().find(|x| x.inner.elem() == e) {
+                    None => Some((
+                        "doenet-w0097",
+                        "`<annotation>`: invalid `ref`; target is outside the containing graph. Annotation omitted.",
+                    )),
+                    Some(x)
+                        if PREFIGURE_UNDRAWN.contains(&x.ty.tag())
+                            || flag(ctx, &x.inner, "hide") =>
+                    {
+                        Some((
+                            "doenet-w0098",
+                            "`<annotation>`: invalid `ref`; target is not a supported graphical object in prefigure conversion. Annotation omitted.",
+                        ))
+                    }
+                    Some(_) => None,
+                },
+                None => continue,
+            }
+        } else {
+            None
+        };
+        if let Some((code, message)) = warned {
+            ctx.warn_at_child(&r.inner, code, |_| message.to_string(), &[]);
+            if code != "doenet-w0096" {
+                continue;
+            }
+        }
+        // Text written as no text, or not written.
+        let blank = match &a.text {
+            None => true,
+            Some(_) => ctx
+                .child_written_attr_text(&r.inner, "text")
+                .is_some_and(|t| t.trim().is_empty()),
+        };
+        if blank {
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0099",
+                |_| "`<annotation>`: missing or empty `text`; emitting empty text.".to_string(),
+                &[],
+            );
         }
     }
 }

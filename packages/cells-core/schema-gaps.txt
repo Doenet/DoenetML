@@ -149,8 +149,6 @@ attractToGrid.yOffset              #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
-bestFitLine.latex                  #2866
-bestFitLine.text                   #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -164,10 +162,6 @@ chart.xMax                         #2866  parked: chart geometry, with the PreFi
 chart.xMin                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMax                         #2866  parked: chart geometry, with the PreFigure drawing port
 chart.yMin                         #2866  parked: chart geometry, with the PreFigure drawing port
-circle@flipFunction                #2866
-circle@numDiscretizationPoints     #2866
-circle@splineForm                  #2866
-circle@splineTension               #2866
 clampFunction@domain               #2866
 clampFunction@expand               #2866
 clampFunction@extrema              #2866
@@ -246,7 +240,6 @@ convertSetToList@simplify          #2866
 convertSetToList@splitSymbols      #2866
 count@createIntervals              #2866
 count@createVectors                #2866
-curve@numDiscretizationPoints      #2866
 derivative@applyStyleToLabel       #2866
 electronConfiguration@assumptions  #2866
 electronConfiguration.assumptions  #2866
@@ -334,12 +327,6 @@ odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
 option@selectWeight                #3900  read by the select of an <option copy>
 option.selectForVariants           #2866
-parabola@draggable                 #2866
-parabola@flipFunction              #2866
-parabola@numDiscretizationPoints   #2866
-parabola@splineForm                #2866
-parabola@splineTension             #2866
-parabola.draggable                 #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
 periodicSet.assumptions            #2866
