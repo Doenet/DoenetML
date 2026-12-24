@@ -686,3 +686,76 @@ fn a_copy_of_a_select_picks_as_many_as_it_writes_or_its_referent() {
     // Two picks, joined with no separator in this text.
     assert_eq!(text(&doc, "p"), "11");
 }
+
+/// What is drawn or typed in what an extend shows again is its source's,
+/// however deep (ADR 0140, #3893): a select, a sequence's pick or a repeat
+/// in a pick, a case or an iteration, and an input in a pick of a select of
+/// several; written before its source too.
+#[test]
+fn what_an_extend_shows_again_draws_as_its_source_does() {
+    const NESTED: &str = r#"<p><selectFromSequence from="1" to="90"/> <select type="number">1 2 3 4 5 6 7 8 9</select><repeat for="1 2"><select numToSelect="2" type="number">1 2 3 4 5 6 7 8 9</select></repeat></p>"#;
+    let sources = [
+        format!(
+            r#"<select name="s" numToSelect="2" withReplacement><option>{NESTED}</option><option>b{NESTED}</option></select>"#
+        ),
+        format!(r#"<select name="s"><option>{NESTED}</option><option>b{NESTED}</option></select>"#),
+        format!(
+            r#"<conditionalContent name="s"><case condition="true">{NESTED}</case></conditionalContent>"#
+        ),
+        format!(r#"<repeat name="s" for="1 2 3">{NESTED}</repeat>"#),
+    ];
+    for source in &sources {
+        let tag = source[1..].split(' ').next().unwrap();
+        for src in [
+            format!(
+                r#"<div name="a">{source}</div><div name="b"><{tag} name="s2" extend="$s"/></div><div name="c"><{tag} extend="$s2"/></div><div name="d">$s</div><div name="e" extend="$a"/>"#
+            ),
+            format!(
+                r#"<div name="b"><{tag} name="s2" extend="$s"/></div><div name="c"><{tag} extend="$s2"/></div><div name="d">$s</div><div name="a">{source}</div><div name="e" extend="$a"/>"#
+            ),
+        ] {
+            for seed in 0..4 {
+                let doc = load_seeded(&src, seed);
+                assert!(
+                    doc.diagnostics().is_empty(),
+                    "{:?}: {src}",
+                    doc.diagnostics()
+                );
+                let shown = text(&doc, "a");
+                assert!(shown.chars().any(|c| c.is_ascii_digit()), "{src}");
+                for name in ["b", "c", "d", "e"] {
+                    assert_eq!(shown, text(&doc, name), "{name}, seed {seed}: {src}");
+                }
+            }
+        }
+    }
+    // A copy draws its own.
+    let src = format!(
+        r#"<div name="a">{}</div><div name="b"><select copy="$s"/></div>"#,
+        sources[0]
+    );
+    assert!((0..4).any(|seed| {
+        let doc = load_seeded(&src, seed);
+        text(&doc, "a") != text(&doc, "b")
+    }));
+}
+
+/// An input in a pick of a select of several shown again is the pick's own
+/// (ADR 0140): typed in one, the other follows.
+#[test]
+fn an_input_in_a_pick_of_several_shown_again_is_one_input() {
+    for seed in 0..3 {
+        let mut doc = load_seeded(
+            r#"<select name="s" numToSelect="2"><option><mathInput name="m" prefill="a"/></option><option><mathInput name="m" prefill="b"/></option><option><mathInput name="m" prefill="c"/></option></select>
+<select name="s2" extend="$s"/><p name="p">$s[1].m $s[2].m</p><p name="q">$s2[1].m $s2[2].m</p>"#,
+            seed,
+        );
+        assert_eq!(text(&doc, "p"), text(&doc, "q"));
+        type_into(&mut doc, "s2[2].m", "x");
+        assert!(text(&doc, "p").ends_with('x'), "{}", text(&doc, "p"));
+        assert_eq!(text(&doc, "p"), text(&doc, "q"));
+        type_into(&mut doc, "s[1].m", "y");
+        assert_eq!(text(&doc, "p"), "y x");
+        assert_eq!(text(&doc, "p"), text(&doc, "q"));
+    }
+}

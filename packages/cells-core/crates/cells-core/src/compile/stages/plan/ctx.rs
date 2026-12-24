@@ -1784,6 +1784,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.arena.is_numeric(id)
     }
 
+    /// Whether math text `id` is a number once `i` is read as the
+    /// imaginary unit (`i^2`), which only the engine evaluates.
+    pub(crate) fn expr_is_complex(&self, id: ExprId) -> bool {
+        self.p.ar.arena.is_complex(id)
+    }
+
     /// Math text `id` that is one reference naming, whole, a component
     /// with no value a math reads (`<math>$ion</math>`): a warning at it,
     /// and it names nothing, the blank (VALUES-1.3, #4513), as a
