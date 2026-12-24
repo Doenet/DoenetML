@@ -1038,6 +1038,7 @@ impl Planning<'_> {
         }
         let mut usable = Vec::with_capacity(groups.len());
         let mut values = Vec::with_capacity(2);
+        let mut from_input = false;
         for group in &groups {
             let mut toks = Vec::new();
             for piece in group {
@@ -1058,6 +1059,20 @@ impl Planning<'_> {
                                 )));
                             }
                         }
+                        // An input a reader enters (a math input).
+                        if !from_input && self.rd.plan_elem_target(&self.ar, t, p).is_some() {
+                            from_input = self
+                                .rd
+                                .referent_type(
+                                    &self.ar,
+                                    self.boxes.visible(&self.tables),
+                                    &mut self.planned.reads,
+                                    t,
+                                    e,
+                                    p,
+                                )?
+                                .is_some_and(|ty| ty.response().is_some());
+                        }
                         toks.push(Token::Cell(p));
                     }
                 }
@@ -1076,6 +1091,22 @@ impl Planning<'_> {
                 e,
                 Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(value)]),
             ));
+        }
+        // Spacings read from what a reader enters: the default while they
+        // are not positive numbers, an info at the attribute, decided at
+        // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949), as
+        // for a setting read from typed text.
+        if from_input {
+            let attr = d.attr_name(a).to_string();
+            let mut info = crate::Diagnostic::info(
+                "cells-setting-default",
+                Some(node),
+                format!(
+                    "`{attr}` is read from what a reader enters: while its spacings are not two positive numbers, `{default}` is used"
+                ),
+            );
+            info.attribute = Some(attr);
+            self.ar.report(info);
         }
         let mut all = usable[0];
         for &u in &usable[1..] {

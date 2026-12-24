@@ -393,7 +393,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "a sampler draws from the variant: the host (the bridge) gives no seed of a load's own, apart from the variant's, so a new load in the same variant draws the same"
+        reason: "needs a prototype-side seed: the host (the bridge) gives no seed of a load's own, apart from the variant's, so a new load in the same variant draws the same; the core draws from whatever seed it is given"
         fails:
             - "after step 1 (load) (variant 1): shows"
             - "after step 1 (load) (variant 2): shows"
@@ -473,14 +473,6 @@ steps:
       expect:
           showsOf:
               - { name: r, shows: "5, 5, 5" }
-expectedFailures:
-    cells:
-        ref: "#3011"
-        reason: "an exclude read from a list whose length can change (a list input's) is read as one value, so it excludes nothing but that (parked: spliced as its entries, they reach the draw as constant blanks at build)"
-        fails:
-            - "after the load: r shows"
-            - "after step 1 (typeMath): r shows"
-            - "after step 2 (typeMath): r shows"
 ```
 
 ```yaml case

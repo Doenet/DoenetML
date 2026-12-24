@@ -1,14 +1,4 @@
 {
-    "reference/point.mdx#0b601ff63b": {
-        "ref": "#2985",
-        "reason": "hideOffGraphIndicator is an unsupported attribute, and no property",
-        "fails": [
-            "after the load: shows",
-            "after the load: $A.hideOffGraphIndicator is",
-            "after the load: $B.hideOffGraphIndicator is",
-            "unexpected error cells-unsupported-attribute at \"hideOffGraphIndicator\""
-        ]
-    },
     "reference/point.mdx#1c0f86f0a1": {
         "ref": "#3320",
         "reason": "the point is missing from <m>P = $p</m>",

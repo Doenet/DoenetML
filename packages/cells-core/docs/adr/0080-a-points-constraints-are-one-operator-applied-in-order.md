@@ -98,3 +98,33 @@ in document order, each to the previous one's result, and
   point as the current core's.
 - ADR 0135: a `<conditionalContent>` of constraints, or of a constraint's
   objects, is code `CASES`, the program of the case shown.
+
+## Amendment (2026-12-24): a named attraction is a component a reference reads
+
+The current core makes each constraint a component, so a name on one
+reaches its attributes as props: `$attractToGround.threshold`,
+`$gridAttract.dx`, `$snap.threshold` (the reference pages of
+`<attractTo>`, `<attractToGrid>` and `<attractToConstraint>`). Here a
+constraint was read only by its point, from where it is written, and
+never made, so a name on one was refused as an attribute nothing reads
+(CORE-REQUESTS row 198, #3163).
+
+- **An `<attractTo>`, `<attractToGrid>` or `<attractToConstraint>`
+  written with a name directly in its point is also made**
+  (`ComponentType::named_in_owner`). It is one of the point's never-drawn
+  children, as a constraint's value elements are, and it builds no
+  children of its own: those stay the point's. The point still reads the
+  constraint from where it is written, as this ADR decides, so naming one
+  changes nothing about how the point is constrained.
+- **Its props are its attributes, read back** with the defaults its point
+  uses: an attraction's `threshold` and `relativeToGraphScales` (a
+  threshold of 0.02 when measured in the graph's scales and the point is
+  in a graph, else 0.5); a grid's `dx`, `dy`, `xOffset`, `yOffset`,
+  `xThreshold`, `yThreshold` and `includeGridlines` (1, 1, 0, 0, 0.2,
+  0.2, false); an `<attractToConstraint>`'s `threshold` (0.5). A
+  reference reads them and does not write them.
+- **Not done:** a name on the other constraints (`<constrainTo>`,
+  `<constrainToGrid>`, ...), whose reference pages read none of their
+  props, and on an attraction inside a `<constraints>` group, a
+  `<conditionalContent>`, or another constraint. Each is still refused as
+  an attribute nothing reads.

@@ -420,7 +420,10 @@ impl<'a> Planning<'a> {
                 _ => false,
             });
             visiting.pop();
-            if live {
+            // A module's attribute (ADR 0117, amended): each copy of the
+            // module may give it as many entries as it writes, not its
+            // default's, so it counts none the record tells either.
+            if live || self.rd.declares_module_attr(&self.ar, t, x) {
                 return None;
             }
         }

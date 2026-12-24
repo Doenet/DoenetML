@@ -512,13 +512,47 @@ impl<'a> Planning<'a> {
             }
             return;
         }
-        let r = self
+        let mut r = self
             .plan_elem_body(t, e)
             .and_then(|()| self.check_ports(t, e));
+        // A copy of a value in error, writing nothing of its own, is
+        // missing, not a box: it shows the blank, and the error is reported
+        // once, at its cause (DIAGNOSTICS-2.5, VALUES-1.2, #3668). It
+        // extends nothing. One that writes attributes or children of its
+        // own is boxed as its referent's reader (ADR 0027).
+        if matches!(r, Err(Error::BoxedReferent(_)))
+            && let Some(p) = self.rd.own_row(t, e).extend
+            && self.ar.refs[p.index()].prop.is_none()
+            && !planned_as.container()
+            && crate::components::PropType::Is(planned_as)
+                .value_kind()
+                .is_some()
+            && self.writes_nothing_of_its_own(t, e)
+        {
+            let q = self.ar.ref_mut(p);
+            q.steps = vec![Step::Nothing];
+            q.hops = 0;
+            self.tables[t.index()].plans[e.index()].extend = Some(p);
+            self.plan_bare_copy(t, e);
+            r = self.check_ports(t, e);
+        }
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// Whether element `e`, written in the source, writes no attribute
+    /// but its name and its `copy` or `extend`, and no content.
+    fn writes_nothing_of_its_own(&self, t: TemplateId, e: ElemId) -> bool {
+        let d = self.rd.dast;
+        let el = self.rd.own_row(t, e).node;
+        el != NodeId::NONE
+            && d.attrs(el).all(|a| {
+                let n = d.attr_name(a);
+                n == "name" || crate::dast::is_extend_attr(n)
+            })
+            && d.children(el).iter().all(|&n| self.rd.is_not_content(n))
     }
 
     /// The element clone `e` copies, when a module's attribute gives that
@@ -899,6 +933,18 @@ impl<'a> Planning<'a> {
                     "extend on a <{}>: reference its interface names instead",
                     component_type.tag()
                 )))
+            }
+            // One only its owner reads, built where it is named in its
+            // owner (`named_in_owner`): its planner reads its attributes
+            // back for references, as its owner reads them.
+            ElemShape::ByType(extend)
+                if component_type.named_in_owner()
+                    && let Planner::Plan(plan) = Self::planner(component_type)
+                    && self.rd.enclosing_row(t, e).is_some_and(|(_, _, row)| {
+                        Some(row.component_type) == component_type.def().owner
+                    }) =>
+            {
+                self.plan_with_extend(t, e, extend, plan)
             }
             ElemShape::ByType(_) if component_type.def().flags.owned => self.plan_owned(t, e),
             ElemShape::ByType(_) if let Some(m) = component_type.def().machinery => {
@@ -1284,8 +1330,8 @@ impl<'a> Planning<'a> {
             // A conditional following another, made for a copy of an
             // interface name (#3840): planned by type, its case that one's.
             if let Body::Choice(c) = row.body
-                && self.rd.choice(c).follows.is_some()
-                && self.rd.choice(c).reactive
+                && ((self.rd.choice(c).follows.is_some() && self.rd.choice(c).reactive)
+                    || self.rd.choice(c).by_iteration)
             {
                 return Ok(ElemShape::ByType(None));
             }

@@ -1,6 +1,0 @@
-{
-    "reference/md.mdx#e7fe93f5fb": {
-        "ref": "#2998",
-        "reason": "cells-unsupported-attribute: attribute 'derivVariables' is not supported on <derivative> in this core: nothing reads it, so the tag is made without it"
-    }
-}

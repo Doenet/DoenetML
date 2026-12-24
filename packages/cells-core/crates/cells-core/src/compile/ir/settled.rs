@@ -130,6 +130,10 @@ pub(in crate::compile) struct Settled {
     /// actionName="addChildren">` with a static target) has to the count
     /// of the children it adds, its target's `_addedChildren` (ADR 0138).
     pub(in crate::compile) added: HashMap<(TemplateId, ElemId), RefId>,
+    /// By (template, list), the node of the list of its own pieces a bare
+    /// `copy` copies, which outlining settled as a list of its own of those
+    /// pieces, its `extend` dropped (#4106).
+    pub(in crate::compile) copied_lists: HashMap<(TemplateId, ElemId), NodeId>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
