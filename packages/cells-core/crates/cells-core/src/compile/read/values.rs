@@ -837,7 +837,7 @@ impl<'a> SourceReader<'a> {
             ar.sym_text
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
-            ar.coord_exprs.insert(id);
+            return Source::Flow(Flow::Symbol(id));
         }
         // Math with references, `2$m`: its number, or its math where what it
         // reads is math that gives none.

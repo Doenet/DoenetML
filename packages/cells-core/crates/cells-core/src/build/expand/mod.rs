@@ -3114,29 +3114,25 @@ impl<'c> Builder<'c> {
                         // Math with a symbol of its own, `2$m+c`.
                         BuiltSource::Alias(self.coord_math(*expr, inst.scope)?)
                     } else {
-                        // A coordinate that is no number, `a`, is the
-                        // symbolic number of its expression, which shows
-                        // it (#3441); one written blank is the missing
-                        // value, as `SymKind::Coordinate` gives it (ADR
-                        // 0046, #4140). Reading nothing, it is the
-                        // author's value, state when a student can write
-                        // it, as a number written there is (ADR 0018).
-                        let coord = self.compiled.plans.coord_exprs.contains(expr);
-                        match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
-                            Some(Ok(BuiltSource::Const(h)))
-                                if !h.is_nan()
-                                    && self.engine.is_blank(crate::sym::Handle::new(h as u32)) =>
-                            {
-                                BuiltSource::Given(crate::program::MISSING)
-                            }
-                            Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
-                                let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
-                                BuiltSource::Given(crate::program::symbolic(h.get()))
-                            }
-                            _ => BuiltSource::Const(f64::NAN),
-                        }
+                        BuiltSource::Const(f64::NAN)
                     }
                 }
+                // Its expression's symbolic number, which shows it (#3441);
+                // one written blank the missing value, as
+                // `SymKind::Coordinate` gives it (ADR 0046, #4140). Reading
+                // nothing, it is the author's value, state when a student
+                // can write it, as a number written there is (ADR 0018).
+                Flow::Symbol(expr) => match self.sym_source(*expr, Post::None, inst.scope) {
+                    Ok(BuiltSource::Const(h)) if !h.is_nan() => {
+                        let h = crate::sym::Handle::new(h as u32);
+                        BuiltSource::Given(if self.engine.is_blank(h) {
+                            crate::program::MISSING
+                        } else {
+                            crate::program::symbolic(self.engine.simplify(h).get())
+                        })
+                    }
+                    _ => BuiltSource::Const(f64::NAN),
+                },
                 Flow::MathHandle(expr, post) => {
                     // Symbolic when the compile typed the port math (ADR 0032).
                     if self
