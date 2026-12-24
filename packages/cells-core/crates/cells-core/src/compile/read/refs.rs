@@ -1427,13 +1427,20 @@ impl<'a> SourceReader<'a> {
                     let plan = ar.walked_plan(p);
                     Ok(ar.push_ref(plan))
                 }
-                Err(e) => Err(e),
+                Err(e) => {
+                    if !ar.walking.is_empty() {
+                        // A cycle kept is this one's own: it is on the loop,
+                        // and what walks here is not.
+                        ar.failed_within = Some((e.to_string(), ar.walking.len()));
+                    }
+                    Err(e)
+                }
             };
         }
         // A reference whose walk reaches itself again names itself through
         // a list's item (#4579): a cycle, not an endless walk.
-        if ar.walking.contains(&key) {
-            return Err(Error::Cycle(format!(
+        if let Some(first) = ar.walking.iter().position(|k| *k == key) {
+            let e = Error::Cycle(format!(
                 "${}",
                 self.dast
                     .macro_path(m)
@@ -1441,11 +1448,38 @@ impl<'a> SourceReader<'a> {
                     .map(|&p| self.dast.strings.get(p))
                     .collect::<Vec<_>>()
                     .join(".")
-            )));
+            ));
+            ar.failed_within = Some((e.to_string(), first));
+            return Err(e);
         }
         ar.walking.push(key);
+        ar.failed_within = None;
         let r = self.walk_ref(ar, t, scope, m);
         ar.walking.pop();
+        let depth = ar.walking.len();
+        // One that fails by the reference it passes through, or that leads
+        // into a loop it is not on, names nothing: that reference is where
+        // the error is (DIAGNOSTICS-2.4, NAMES-1.7).
+        let r = match r {
+            Err(e) => match ar.failed_within.take() {
+                Some((said, first)) if said == e.to_string() => match &e {
+                    Error::Cycle(_) if depth < first => Ok(self.nothing(ar, m)),
+                    Error::Cycle(_) => {
+                        ar.failed_within = Some((said, first));
+                        Err(e)
+                    }
+                    Error::UnknownName(_) => Ok(self.nothing(ar, m)),
+                    _ => Err(e),
+                },
+                _ => {
+                    if depth > 0 {
+                        ar.failed_within = Some((e.to_string(), 0));
+                    }
+                    Err(e)
+                }
+            },
+            r => r,
+        };
         if ar.walks.is_some() {
             let walked = match &r {
                 Ok(p) => {
@@ -2994,7 +3028,8 @@ impl<'a> SourceReader<'a> {
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
                         if let Some(Step::Iface(cid, path)) = steps.last()
-                            && self.iface_items_differ(*cid, path, m, &display).is_some()
+                            && (self.iface_items_differ(*cid, path, m, &display).is_some()
+                                || self.iface_several_beside_one(*cid, path))
                         {
                             return Ok(ar.push_ref(RefPlan {
                                 then: None,
@@ -3089,7 +3124,8 @@ impl<'a> SourceReader<'a> {
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
                         if let Some(Step::Iface(cid, path)) = steps.last()
-                            && self.iface_items_differ(*cid, path, m, &display).is_some()
+                            && (self.iface_items_differ(*cid, path, m, &display).is_some()
+                                || self.iface_several_beside_one(*cid, path))
                         {
                             return Ok(ar.push_ref(RefPlan {
                                 then: None,
@@ -6729,6 +6765,38 @@ impl<'a> SourceReader<'a> {
                     NameHit::One(x) => self.collection_item(b, x).is_some(),
                     _ => false,
                 })
+    }
+
+    /// Whether the branches' elements named `id` of choice `cid` are
+    /// collections of two tags, one of whose items are one component each
+    /// and another's several (`<repeat>` of a math and a text beside a
+    /// `<select>` of maths): sealing's every-branch error, by their tags.
+    /// Of one tag, sealing would tell them the same: not this.
+    fn iface_several_beside_one(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        let mut tags = Vec::new();
+        let (mut one, mut several) = (false, false);
+        for &b in &self.choice(cid).branches {
+            let NameHit::One(x) = self.iface_hit(b, id) else {
+                return false;
+            };
+            let el = &self.outlined(b).elems[x.index()];
+            tags.push(el.component_type);
+            if self.collection_item(b, x).is_some() {
+                one = true;
+            } else if match el.body {
+                Body::Repeat { .. } => true,
+                Body::Choice(c) => {
+                    let def = self.choice(c);
+                    !def.reactive && def.num_to_select.is_some_and(|n| n >= 2)
+                }
+                _ => false,
+            } {
+                several = true;
+            } else {
+                return false;
+            }
+        }
+        !id.is_empty() && one && several && tags.iter().any(|&t| t != tags[0])
     }
 
     /// The every-branch error for reference `m` (written `display`) to

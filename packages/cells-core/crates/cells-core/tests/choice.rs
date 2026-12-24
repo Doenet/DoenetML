@@ -1109,3 +1109,53 @@ fn a_copy_of_a_repeat_in_a_branch_is_in_a_copy_of_its_choice() {
         .count();
     assert_eq!(errors, 1, "{:?}", doc.diagnostics());
 }
+
+/// An index after a group whose one component is a reference in error, or
+/// on a cycle, is a blank: the error is where that reference is written
+/// (DIAGNOSTICS-2.4, NAMES-1.7, #4584).
+#[test]
+fn an_index_through_a_reference_in_error_reports_nothing_more() {
+    for (held, want) in [
+        (r#"<group name="g">$nothere</group>"#, 1),
+        (r#"<select name="g"><option>$nothere</option></select>"#, 1),
+        (r#"<group name="g">$g[1]</group>"#, 1),
+        (
+            r#"<group name="g">$b[1]</group><group name="b">$g[1]</group>"#,
+            2,
+        ),
+    ] {
+        for doc in [
+            format!(r#"{held}<p name="p">[$g[1]]</p>"#),
+            format!(r#"<p name="p">[$g[1]]</p>{held}"#),
+        ] {
+            let d = load(&doc).unwrap();
+            assert_eq!(text(&d, "p"), "[＿]", "{doc}");
+            let errors = d
+                .diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .count();
+            assert_eq!(errors, want, "{doc}: {:?}", d.diagnostics());
+        }
+    }
+}
+
+/// A name that is a repeat of several components in one case and a select
+/// of maths in another is the every-branch error at an index after it, on a
+/// tag too, which is made with the blank (CHOICES-1.5, #4594).
+#[test]
+fn an_index_into_items_of_several_in_one_case_is_the_every_branch_error() {
+    for at in [r#"$cc.x[1]"#, r#"<math extend="$cc.x[1]"/>"#] {
+        let doc = load(&format!(
+            r#"<conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat></case><else><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></else></conditionalContent><p>{at}</p>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["doenet-e0094"], "{at}");
+    }
+}
