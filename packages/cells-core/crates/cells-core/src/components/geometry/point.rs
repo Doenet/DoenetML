@@ -221,6 +221,7 @@ pub(super) fn plan_as(
             if any_dims
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
                 && (ctx.reference_type(p)? == Some(ComponentType::MathInput)
+                    || ctx.names_a_listed_tuple(p)
                     || (ctx.reference_type(p)?.is_none()
                         && ctx.referent_dims(p, component_type).is_none())) =>
         {
@@ -228,6 +229,13 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
+    // Coordinates with a list among them whose count follows a value
+    // (`($s, 7)`, #4315): as many as the math they make has in the tick.
+    let live = match (&attrs.coords, &attrs.children) {
+        (None, Some(nodes)) if any_dims && !has_xs => ctx.live_coords(nodes, &mut wiring)?,
+        _ => None,
+    };
+    let (mut live, live_expr) = live.map_or((None, None), |(c, e)| (Some(c), Some(e)));
     let base: Option<Vec<Wire>> = if let Some(coords) = attrs.coords {
         match coords {
             PointAttr::OtherDims(coords, _) if any_dims => Some(given_coords(coords, |j| {
@@ -260,6 +268,10 @@ pub(super) fn plan_as(
         // blank, with `doenet-i0053` (#3327).
         warn_not_coordinates(ctx, component_type, None, &text, kind, suggestion);
         Some(vec![Wire::missing()])
+    } else if let Some([x, y, _]) = &live {
+        Some(vec![x.clone().into(), y.clone().into()])
+    } else if let Some(p) = follows.filter(|&p| ctx.names_a_listed_tuple(p)) {
+        Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
     } else if let Some(nodes) = &attrs.children {
         // One reference to a point (or a `<point>` written there) of three
         // coordinates, fixed at the load: its three (#2989).
@@ -372,6 +384,20 @@ pub(super) fn plan_as(
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
     let overrides_given = overrides.each_ref().map(Option::is_some);
+    // Coordinates that are one reference to a point: its dimension, and its
+    // third coordinate (#2989).
+    if let Some(p) = lone.filter(|_| any_dims && follows.is_none() && n == last_given.max(2))
+        && ctx.ref_kind(p) == Some(ValueKind::Point)
+    {
+        let z_given = overrides_given[2];
+        ctx.follow_dims(
+            p,
+            Follow::Point {
+                last_given,
+                z_given,
+            },
+        );
+    }
     let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     let (z, num_dimensions) = match follows {
@@ -405,7 +431,15 @@ pub(super) fn plan_as(
             };
             (z, num_dimensions)
         }
-        None => (z, Wire::constant(n as f64)),
+        None => match (live.take(), live_expr) {
+            (Some([_, _, last]), Some(expr)) => {
+                let dims = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
+                let num_dimensions = Source::computed_k(OpSpec::Max, dims, last_given as f64);
+                let z = if overrides_given[2] { z } else { last.into() };
+                (z, num_dimensions.into())
+            }
+            _ => (z, Wire::constant(n as f64)),
+        },
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.

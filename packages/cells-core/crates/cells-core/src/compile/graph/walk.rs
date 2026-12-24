@@ -394,7 +394,7 @@ impl<'c> Stamp<'c> {
         let branches = self.c.plans.choices[cid.index()].branches.clone();
         let mut members: Vec<Option<Comp>> = branches
             .iter()
-            .map(|&b| match self.root_children(b)[..] {
+            .map(|&b| match self.wrapped(b)[..] {
                 [one] => Some(one),
                 _ => None,
             })
@@ -438,7 +438,7 @@ impl<'c> Stamp<'c> {
     pub(super) fn single_component(&mut self, at: At) -> Option<Comp> {
         match at {
             At::Comp(c) => Some(c),
-            At::Iter(s) => match self.root_children(s)[..] {
+            At::Iter(s) => match self.wrapped(s)[..] {
                 [one] => Some(one),
                 ref comps => {
                     let n = comps.len();
@@ -509,7 +509,7 @@ impl<'c> Stamp<'c> {
                 .first()
                 .and_then(|e| e.index.constant_value())
                 .and_then(|k| usize::try_from(k).ok());
-            let node = self.single_component(at).and_then(|c| {
+            let node = self.single_component(at.clone()).and_then(|c| {
                 let (shape, n) = (self.shape(c), self.n_public(c));
                 let pi = k.and_then(|k| match which {
                     EntryHide::Hidden => shape.row_hide_slot(n, k),
@@ -519,12 +519,48 @@ impl<'c> Stamp<'c> {
                 })?;
                 Some(self.slot(c, pi))
             });
+            // Hidden with what is around the list too (LISTS-2.7).
+            if matches!(which, EntryHide::Hidden)
+                && let (Some(own), At::Comp(c)) = (node, &at)
+                && let Some(hidden) = RefProp::named(self.component_type(*c), "hidden")
+                && let ([Some(list)], _) = {
+                    let (nodes, l) =
+                        self.value_targets(p, at.clone(), Some(hidden), Label::new(), t, None);
+                    (nodes.try_into().unwrap_or([None]), l)
+                }
+            {
+                let s = self.op(t, OpSpec::Max, vec![own, list]);
+                self.label(s, own, &label);
+                return (vec![Some(s)], Label::new());
+            }
             return (vec![node], label);
         }
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.
-        let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
+        // The coordinates of a point whose count follows a value: the tuple
+        // of those it has (#2989).
+        let coords = prop.and_then(|prop| self.live_coords(p, &at, prop, label.clone(), t));
+        let (nodes, label) = match coords {
+            Some((parts, live, label)) => {
+                let spec = OpSpec::Sym(SymKind::LiveList {
+                    n: crate::limits::byte(parts.len()),
+                    width: 1,
+                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
+                    kinds: 0,
+                });
+                let inputs: Vec<GraphNode> = std::iter::once(live)
+                    .chain(parts)
+                    .map(|n| self.or_missing(n))
+                    .collect();
+                let s = self.op(t, spec, inputs.clone());
+                for n in inputs {
+                    self.label(s, n, &label);
+                }
+                (vec![Some(s)], Label::new())
+            }
+            None => self.value_targets(p, at, prop, label, t, None),
+        };
         let missing = self.missing();
         // A boolean's text: `true` or `false` (#4378).
         if then.boolean {

@@ -14,6 +14,13 @@ impl<'c> Stamp<'c> {
     pub(super) fn expand_rows(&mut self) {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
+            // An extend of an entry of a list hides by it.
+            if let Some(p) = self.c.plans.templates[t.index()].plan(e).settings_from
+                && !self.c.plans.refs[p.index()].entries.is_empty()
+                && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
+            {
+                self.view_reads_hides(list);
+            }
             if self.component_type(Comp::Elem(t, e)).entry_row().is_none()
                 || (self.component_type(Comp::Elem(t, e)).holds_list_points()
                     && self.c.plans.templates[t.index()]
@@ -39,6 +46,20 @@ impl<'c> Stamp<'c> {
                     EntryOf::Elem(_) | EntryOf::HiddenWith(_) => None,
                 })
                 .collect();
+            let hiders: Vec<RefId> = entries
+                .iter()
+                .filter_map(|&(_, x)| match x {
+                    EntryOf::HiddenWith(p) => Some(p),
+                    EntryOf::Elem(_) | EntryOf::StyleOf(_) => None,
+                })
+                .collect();
+            for (i, &p) in hiders.iter().enumerate() {
+                if (i == 0 || hiders[i - 1] != p)
+                    && let (At::Comp(of), None, _) = self.resolve(p, t)
+                {
+                    self.view_reads_hides(of);
+                }
+            }
             let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
             // A row a reference gives takes the style of what it names
             // (`EntryOf::StyleOf`), as the build gives it.
@@ -59,6 +80,17 @@ impl<'c> Stamp<'c> {
                 }
             }
             self.elem_children.insert((t, e), kids);
+        }
+    }
+
+    /// The view reads the hides of list `c`'s entries where they show
+    /// elsewhere (`hidden_with`, `entry_of`): a capped list's hide
+    /// sequence and own-hide sequence, as the build keeps them live.
+    pub(super) fn view_reads_hides(&mut self, c: Comp) {
+        let (shape, n) = (self.shape(c), self.n_public(c));
+        for pi in shape.hide_slots(n).chain(shape.own_hide_slots(n)) {
+            let s = self.slot(c, pi);
+            self.g.view_reads.push(s);
         }
     }
 

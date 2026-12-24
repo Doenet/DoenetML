@@ -109,13 +109,6 @@ expect:
     diagnostics:
         - level: error
           marks: <sortIndices><number>3</number><text>a</text></sortIndices>
-expectedFailures:
-    cells:
-        ref: "#4177"
-        reason: "no error: the number and the text are both ordered"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sortIndices><number>3</number><text>a</text></sortIndices>"'
 ```
 
 ```yaml case

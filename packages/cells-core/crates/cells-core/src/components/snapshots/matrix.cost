@@ -18,3 +18,4 @@ an entry through .matrix, and in an m: cells 47 · essential 0 · constant 47 ·
 functions in a column: cells 52 · essential 0 · constant 52 · instrs 0 · components 22
 references as function symbols in a line: cells 45 · essential 0 · constant 45 · instrs 0 · components 19
 a matrix's text, latex and isNumber read back as a math's: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
+its reading settings read its rows' and columns' text: cells 36 · essential 0 · constant 36 · instrs 0 · components 18

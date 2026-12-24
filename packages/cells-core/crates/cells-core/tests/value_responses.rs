@@ -66,3 +66,37 @@ fn an_answer_records_each_value_with_or_without_an_input() {
     assert_eq!(v(&doc, "a", "creditAchieved"), 1.0);
     assert_eq!(doc.cells[recorded[1].0.index()], 3.0);
 }
+
+/// A response of one value has no entry, the first or another, whether its
+/// input is in the answer, one of several, recorded from outside or
+/// copied: `doenet-e0101` at load. One of a list input has its entries.
+#[test]
+fn a_response_of_one_value_has_no_entry() {
+    let setup = r#"<mathInput name="out" prefill="5"/><mathInput name="lo" list="true" prefill="7,8"/>
+        <answer name="a"><mathInput name="mi" prefill="5"/><award>5</award></answer>
+        <answer name="b"><mathInput name="mj" prefill="5"/><mathInput name="mk" prefill="6"/><award><when>$mj=5 and $mk=6</when></award></answer>
+        <answer name="d"><award><when>$out=5</when></award><considerAsResponses>$out $lo</considerAsResponses></answer>
+        <answer name="e" copy="$a"/>"#;
+    let shown = |read: &str| {
+        let doc =
+            cells_core::testing::test_utils::load(&format!(r#"{setup}<p name="p">{read}</p>"#))
+                .unwrap();
+        let codes: Vec<String> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code.to_string())
+            .collect();
+        (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)
+    };
+    for read in [
+        "$a.currentResponses.mi[1]",
+        "$a.submittedResponses.mi[2]",
+        "$b.currentResponses.mj[1]",
+        "$d.currentResponses.out[1]",
+        "$e.currentResponses.mi[1]",
+    ] {
+        assert_eq!(shown(read).1, ["doenet-e0101"], "{read}");
+    }
+    assert_eq!(shown("$d.currentResponses.lo[2]"), ("8".into(), vec![]));
+}

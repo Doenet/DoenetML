@@ -291,7 +291,7 @@ impl Defined {
     /// that is an output or that the core reads itself) through what each
     /// cell needs, a seed's source included.
     fn live_nodes(&self, g: &TemplateGraph) -> Vec<bool> {
-        let mut stack = Vec::new();
+        let mut stack: Vec<GraphNode> = g.view_reads.iter().map(|&n| self.cell_of(n)).collect();
         for comp in &g.comps {
             let (ty, np) = (comp.component_type, comp.n_public as usize);
             // Snapping reads a sticky group's settings and every point of

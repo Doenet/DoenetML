@@ -499,3 +499,146 @@ fn an_extend_of_an_entry_of_any_dimension_is_that_entry() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "true");
 }
+
+#[test]
+fn what_reads_a_point_whose_dimension_a_value_gives_reads_every_coordinate() {
+    // #2989: its `xs`, its LaTeX, and a point or a vector made of it, in
+    // any order, by any index, have as many coordinates as it has.
+    let setup = r#"<list name="pl" type="point">(1,2) (3,4,5)</list><number name="n">2</number>
+        <mathInput name="mi" prefill="(1,2,3)"/><point name="B">$mi</point><point name="F">(6,7,8)</point>"#;
+    for (read, shown) in [
+        (
+            "$pl[2].xs|$pl[1].xs|$pl[$n].xs|$B.xs",
+            "3, 4, 5|1, 2|3, 4, 5|1, 2, 3",
+        ),
+        (
+            "$pl[2].coords.latex|$pl[1].coords.latex",
+            r"\left( 3, 4, 5 \right)|\left( 1, 2 \right)",
+        ),
+        (
+            "<point>$pl[2]</point>|<point>$pl[1]</point>|<point>$pl[$n]</point>|<point z='9'>$pl[1]</point>",
+            "(3, 4, 5)|(1, 2)|(3, 4, 5)|(1, 2, 9)",
+        ),
+        // Read before it is written, and through an extend.
+        (
+            "<point>$Y</point>|<point name='Y' extend='$Z'/>|<point name='Z'>$B</point>",
+            "(1, 2, 3)|(1, 2, 3)|(1, 2, 3)",
+        ),
+        (
+            "<vector name='A'>$pl[2]</vector>|$A.head|$A.tail|<vector extend='$A'/>|<vector>$pl[1]</vector>",
+            "(3, 4, 5)|(3, 4, 5)|(0, 0, 0)|(3, 4, 5)|(1, 2)",
+        ),
+        (
+            "<vector>$F</vector>|<vector tail='(1,2,3)' head='$F'/>",
+            "(6, 7, 8)|(5, 5, 5)",
+        ),
+        // Pieces of other dimensions: no value.
+        (
+            "<vector tail='(1,1)' head='$pl[1]'/>|<vector tail='(1,1)' head='$pl[2]'/>|<vector tail='$pl[1]' head='$pl[2]'/>|<vector tail='$pl[1]' head='$pl[1]'/>",
+            "(0, 1)|\u{ff3f}|\u{ff3f}|(0, 0)",
+        ),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{read}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{read}");
+    }
+
+    // A write through one reaches the value.
+    for (target, value) in [("P", "(7,7,7)"), ("P.z", "9"), ("V.head", "(8,8,8)")] {
+        let mut doc = load(&format!(
+            r#"{setup}<point name="P">$pl[2]</point><vector name="V">$pl[2]</vector><p name="p">$pl</p>
+            <updateValue name="u" target="${target}" newValue="{value}"/>"#
+        ))
+        .unwrap();
+        let c = doc.resolve_path("u").unwrap();
+        doc.act(c, "updateValue", &[]);
+        let shown = match target {
+            "P" => "(1, 2), (7, 7, 7)",
+            "P.z" => "(1, 2), (3, 4, 9)",
+            _ => "(1, 2), (8, 8, 8)",
+        };
+        assert_eq!(text(&doc, "p"), shown, "{target}");
+    }
+}
+
+#[test]
+fn a_list_of_points_keeps_every_coordinate_of_a_point_named_in_it() {
+    // #2989: a reference to a point of three coordinates, fixed or by a
+    // value, is an entry of three, as a piece of text is.
+    let setup = r#"<list name="pl" type="point">(1,2) (3,4,5)</list><mathInput name="mi" prefill="(1,2,3)"/>
+        <point name="B">$mi</point><point name="F">(6,7,8)</point><vector name="G">(6,7,8)</vector><point name="Q">(1,2)</point>"#;
+    for (read, shown) in [
+        ("<list type='point'>$F (1,2)</list>", "(6, 7, 8), (1, 2)"),
+        ("<list>$F $B</list>", "(6, 7, 8), (1, 2, 3)"),
+        ("<list type='vector'>$G (1,2)</list>", "(6, 7, 8), (1, 2)"),
+        ("<list type='point'>$B</list>", "(1, 2, 3)"),
+        (
+            "<list type='point' name='l'>$pl[2] (1,2) $F</list>|$l[1].z|$l[3].xs|$l.numItems",
+            "(3, 4, 5), (1, 2), (6, 7, 8)|5|6, 7, 8|3",
+        ),
+        // Read before what it names is, through an extend, and by a list
+        // of the same kind.
+        (
+            "<list type='point'>$b[1] (1,2)</list>|<list name='b' type='point'>$C (3,4)</list>|<point name='C' extend='$F'/>",
+            "(6, 7, 8), (1, 2)|(6, 7, 8), (3, 4)|(6, 7, 8)",
+        ),
+        ("<list type='point'>$Q (3,4)</list>", "(1, 2), (3, 4)"),
+        (
+            "<list type='point' maxNumber='1'>$F (1,2)</list>",
+            "(6, 7, 8)",
+        ),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{read}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{read}");
+        // The input's missing label aside.
+        let others = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code != "doenet-a0003");
+        assert_eq!(others.count(), 0, "{read}: {:?}", doc.diagnostics());
+    }
+
+    // A write of an entry, or of the whole, reaches what each is.
+    for (list, target, value, shown) in [
+        ("$F (1,2)", "l[1]", "(7,7,7)", "(7, 7, 7), (1, 2)|(7, 7, 7)"),
+        ("$F (1,2)", "l[2].x", "9", "(6, 7, 8), (9, 2)|(6, 7, 8)"),
+        (
+            "$F (1,2)",
+            "l",
+            "(9,9,9),(8,8)",
+            "(9, 9, 9), (8, 8)|(9, 9, 9)",
+        ),
+        // Of another count: refused, its entries from elsewhere.
+        ("$F (1,2)", "l", "(9,9,9)", "(6, 7, 8), (1, 2)|(6, 7, 8)"),
+        ("$B (1,2)", "l[1].x", "9", "(9, 2, 3), (1, 2)|(9, 2, 3)"),
+        ("$pl[2] (1,2)", "l[1].z", "9", "(3, 4, 9), (1, 2)|(3, 4, 9)"),
+    ] {
+        let source = list.split(' ').next().unwrap();
+        let mut doc = load(&format!(
+            r#"{setup}<p name="p"><list name="l" type="point">{list}</list>|{source}</p>
+            <updateValue name="u" target="${target}" newValue="{value}"/>"#
+        ))
+        .unwrap();
+        let c = doc.resolve_path("u").unwrap();
+        doc.act(c, "updateValue", &[]);
+        assert_eq!(text(&doc, "p"), shown, "{list}: {target}");
+    }
+}
+
+#[test]
+fn a_blank_point_is_nothing_to_a_vector_that_does_not_use_it() {
+    // VALUES-2.6: a head beside a tail and a displacement isn't used, so a
+    // blank one, of no count yet, leaves the vector its value.
+    let setup = r#"<mathInput name="mi"/><list name="l">$mi 2</list><point name="M">$l[1]</point>"#;
+    for (vector, shown) in [
+        (
+            r#"<vector head="$M" tail="(0,0)" displacement="(1,1)"/>"#,
+            "(1, 1)",
+        ),
+        (r#"<vector x="3" y="4">$M</vector>"#, "(3, 4)"),
+        (r#"<vector head="$M"/>"#, "\u{ff3f}"),
+        (r#"<vector tail="$M" head="(5,5)"/>"#, "\u{ff3f}"),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{vector}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{vector}");
+    }
+}

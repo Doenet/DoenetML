@@ -58,6 +58,15 @@ pub struct ComponentTable {
     /// while the component is, or while the component's own row at that
     /// place is (#4278).
     pub hidden_with: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each component a reference to one entry of a list of values shows
+    /// or extends by (`$l[2]`), with the list and the entry's place
+    /// (0-based): it is hidden while the entry is by its own hide
+    /// (LISTS-1.5, #4378).
+    pub entry_of: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each `$ref` child that names its referent's own value by a prop
+    /// (`$P.coords`), shown as the referent is: a value, drawn though the
+    /// referent is hidden (#3944).
+    pub shown_as_value: crate::fx::HashSet<CompIdx>,
     /// Each copy of an answer's response (`$a.submittedResponse`,
     /// `<math extend="$a.currentResponses.mi"/>`), with the answer, or the
     /// `response` it records, whose `displayDigitsForResponses` it shows
@@ -239,6 +248,8 @@ impl ComponentTable {
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
             + self.hidden_with.capacity() * 12
+            + self.entry_of.capacity() * 12
+            + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
     }
