@@ -3782,19 +3782,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> or a <select> named in the branches is refused (cells-unsupported, in a branch interface): $cc.x.numItems is an error box, and with selects the conditional is"
-        fails:
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x"'
-            - 'after step 2 (load): no error at "$cc.x[1]"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): no error at "$cc.x"'
-            - 'after step 3 (setBoolean): no error at "$cc.x[1]"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
 ```
 
 ```yaml case
@@ -3841,22 +3828,6 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc.x.value"'
             - 'after step 3 (load): unexpected warning doenet-w0200 at "$cc.x.value"'
             - 'after step 3 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
-    cells:
-        ref: "#3840, #3894"
-        reason: "the index after $cc.x is refused (cells-banned), $cc.x.numItems is refused (a <repeat> in a branch interface), a repeat and a select of one name are e0094, and $cc.x.value is cells-unknown-prop; none of their messages quotes the reference"
-        fails:
-            - 'after the load: no error at "$cc.x[1].value"'
-            - 'after the load: unexpected error cells-banned at "$cc.x[1].value"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected error cells-banned at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x[1].value"'
-            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$cc.x[1].value"'
-            - 'after step 3 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
 ```
 
 ```yaml case
