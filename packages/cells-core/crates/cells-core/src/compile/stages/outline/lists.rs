@@ -895,6 +895,23 @@ impl Outlining<'_> {
                 items.push(entry(math).unwrap_or(math));
             }
         }
+        // Text written among components is a math, of no type they share
+        // (LISTS-2.5, #4579): counted, as the list of them holds no text.
+        let text = el.node != NodeId::NONE
+            && self.dast.children(el.node).iter().any(|&n| {
+                self.dast.kind(n) == NodeKind::Text
+                    && self
+                        .dast
+                        .str(n)
+                        .contains(|c: char| c != ',' && !c.is_whitespace())
+            });
+        if text
+            && written.is_none()
+            && settle(None, &items).is_ok_and(|s| s.ty.plays(Role::ItemList))
+        {
+            let math = settle(None, &[]).map(|s| s.ty)?;
+            items.push(entry(math).unwrap_or(math));
+        }
         settle(written.as_deref(), &items)
     }
 

@@ -1129,21 +1129,42 @@ impl Outlining<'_> {
         let is_list = (tag == "list" && !of_points)
             || ComponentType::from_tag(tag)
                 .is_some_and(|ty| ty.list_entry().is_some() && ty.over_iterations().is_none());
-        if !is_list
-            || !d.attr_name(a).eq_ignore_ascii_case("extend")
-                && !d.attr_name(a).eq_ignore_ascii_case("copy")
+        if !d.attr_name(a).eq_ignore_ascii_case("extend")
+            && !d.attr_name(a).eq_ignore_ascii_case("copy")
         {
             return false;
         }
-        // A tag that is a list, not a math, which only holds one.
-        let whole = tag == "list"
-            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         let blank = d.children(node).iter().all(|&k| match d.kind(k) {
             NodeKind::Text => d.str(k).trim().is_empty(),
             NodeKind::Other => true,
             _ => false,
         });
         let plan = &self.ar.refs[p.index()];
+        // One thing that is no list (`<list extend="$a"/>` of an atom, a
+        // math, a repeat's `$r[1]`): the list of it alone (LISTS-1.8,
+        // #4579).
+        if blank
+            && tag == "list"
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && rt.entry_row().is_none()
+            && rt.structure_kind().is_none()
+            && !rt.plays(Role::Group)
+            && !rt.plays(Role::Refused)
+            && matches!(
+                crate::components::types::extend_as(rt, el.component_type, ""),
+                ExtendAs::NotBuilt | ExtendAs::NotA(_)
+            )
+        {
+            return true;
+        }
+        if !is_list {
+            return false;
+        }
+        // A tag that is a list, not a math, which only holds one.
+        let whole = tag == "list"
+            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         // The pick of a select of one that extends another: the pick is made
         // again after this list's type settles, so it is read as content.
         if blank
@@ -1264,6 +1285,16 @@ impl Outlining<'_> {
         // as `<list>$r</list>` reads it (names.md, #3015).
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
+            // A list of components shows its items: the reference is its
+            // one child, as written in it.
+            if self.outlined(t).elems[e.index()]
+                .component_type
+                .plays(Role::ItemList)
+            {
+                let kids =
+                    self.add_children(t, Some(e), name_scope, self.dast.attr_children(a), false);
+                self.outlined_mut(t).elems[e.index()].children.extend(kids);
+            }
             return Ok(None);
         }
         // A tag made from a name a `<conditionalContent>` with no `<else>`
