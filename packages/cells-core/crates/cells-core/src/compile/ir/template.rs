@@ -212,6 +212,11 @@ pub(crate) enum EntryOf {
     /// are is known as the document runs; each shows by the display
     /// settings of its own (LISTS-1.5, #4658).
     Piece(RefId),
+    /// Not a row but an operand, by its place among them, of a list that
+    /// puts its operands in an order of its own (a `<sort>`): the
+    /// reference naming it. The row that shows it, which the order says as
+    /// the document runs, shows by its display settings (#3857).
+    Operand(RefId),
 }
 
 /// What planning makes of one element, indexed by [`ElemId`] in its
@@ -237,6 +242,10 @@ pub(crate) struct ElemPlan {
     /// owner's display settings fill in what it does not write (ADR
     /// 0107).
     pub(crate) settings_from: Option<RefId>,
+    /// The entry of a list the element shows alone (`<math>$l[$i]</math>`,
+    /// the item of a repeat over a list), whose display settings fill in
+    /// what it does not write (LISTS-1.4, #3810).
+    pub(crate) settings_entry: Option<RefId>,
     /// What its `Component` and `After` attributes name (ADR 0040, 0042),
     /// each with the attribute's position among its type's declarations,
     /// in the order written: a build resolves each to a component.
@@ -277,6 +286,7 @@ impl ElemPlan {
         from: None,
         extend: None,
         settings_from: None,
+        settings_entry: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,

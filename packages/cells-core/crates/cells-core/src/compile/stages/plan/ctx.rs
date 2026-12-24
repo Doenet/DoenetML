@@ -2920,6 +2920,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n, wide);
     }
 
+    /// Record the operands of a list that orders them itself, whose
+    /// display settings the rows that show them take (#3857).
+    pub(crate) fn operand_rows(&mut self, operands: impl Iterator<Item = Option<RefId>>) {
+        let rows = (0..).zip(operands);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, p)| p.map(|p| (k, EntryOf::Operand(p))))
+            .collect();
+    }
+
     /// A list of components' rows: its children as they stand, the
     /// components written in it and the copies its references make (LISTS-2.5).
     pub(crate) fn component_rows(&mut self) {

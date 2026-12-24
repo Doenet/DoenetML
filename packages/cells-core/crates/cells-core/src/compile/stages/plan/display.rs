@@ -203,9 +203,11 @@ impl Planning<'_> {
             && self.tables[t.index()].plans[e.index()]
                 .settings_from
                 .is_none()
-            && let Some(owner) = self.sole_entry_owner(t, scope, node)?
+            && let Some((owner, entry)) = self.sole_entry_owner(t, scope, node)?
         {
-            self.tables[t.index()].plans[e.index()].settings_from = Some(owner);
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.settings_from = Some(owner);
+            plan.settings_entry = entry;
         }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             // An object's label is planned on its own (`plan_label`); an
@@ -384,7 +386,7 @@ impl Planning<'_> {
         t: TemplateId,
         scope: ElemId,
         node: NodeId,
-    ) -> Result<Option<RefId>> {
+    ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
         for &n in d.children(node) {
@@ -419,6 +421,11 @@ impl Planning<'_> {
             // `<selectFromSequence>`'s, a `<sequence>`'s): its values, by
             // its settings (#3892).
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            // The item of a repeat over a list (`$x`): by the entry it is
+            // (#3810).
+            if self.names_an_item(t, p) {
+                return Ok(Some((p, None)));
+            }
             let owns = self.ar.refs[p.index()].prop.is_none()
                 && ty.is_some_and(|ty| {
                     ty.list().is_some() && ty.prop_index("displayDigits").is_none()
@@ -429,10 +436,30 @@ impl Planning<'_> {
         } else if self.ar.refs[p.index()].entries.is_empty() {
             return Ok(None);
         }
+        let entry = (!self.ar.refs[p.index()].entries.is_empty()).then_some(p);
         let mut owner = self.ar.refs[p.index()].clone();
         owner.entries.clear();
         owner.prop = None;
-        Ok(Some(self.ar.push_ref(owner)))
+        Ok(Some((self.ar.push_ref(owner), entry)))
+    }
+
+    /// Whether reference `p` of template `t` names whole the item of a
+    /// repeat over a list, by the name the repeat gives it.
+    fn names_an_item(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let [Step::Elem(x)] = plan.steps[..] else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        plan.entries.is_empty()
+            && x.index() == 0
+            && self.rd.referent_row(rt, x).node == NodeId::NONE
+            && self
+                .rd
+                .outlined_parent(rt)
+                .is_some_and(|(up, e)| {
+                    matches!(self.rd.referent_row(up, e).body, Body::Repeat { template } if template == rt)
+                })
     }
 
     fn sole_child_setting(

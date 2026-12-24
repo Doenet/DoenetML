@@ -164,6 +164,10 @@ pub(in crate::build) struct Builder<'c> {
     /// Slots defining a cell that is not a number, with its type. A cell's
     /// type is its defining slot's, so an alias never changes it.
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
+    /// Each component showing one entry of a list, by an index a cell
+    /// gives: the list, what is added to the index, and the cell's slot
+    /// (`ComponentTable::entry_by_cell`).
+    pub(in crate::build) entry_slots: Vec<(CompIdx, CompIdx, i64, SlotId)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -331,6 +335,10 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) sym_templates: Vec<Tree<SlotId>>,
     /// Slots defining a cell that is not a number, with its type.
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
+    /// Each component showing one entry of a list, by an index a cell
+    /// gives: the list, what is added to the index, and the cell's slot
+    /// (`ComponentTable::entry_by_cell`).
+    pub(in crate::build) entry_slots: Vec<(CompIdx, CompIdx, i64, SlotId)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -466,6 +474,7 @@ impl<'c> Builder<'c> {
             engine,
             sym_templates,
             typed_slots,
+            entry_slots,
             exact_texts,
             decimal_slots,
             components,
@@ -503,6 +512,7 @@ impl<'c> Builder<'c> {
             engine,
             sym_templates,
             typed_slots,
+            entry_slots,
             exact_texts,
             decimal_slots,
             components,
@@ -753,6 +763,7 @@ impl<'c> Builder<'c> {
             math_constants: constants,
             sym_templates: Vec::new(),
             typed_slots: Vec::new(),
+            entry_slots: Vec::new(),
             exact_texts: Vec::new(),
             decimal_slots: Vec::new(),
             components: ComponentTable {
@@ -772,8 +783,10 @@ impl<'c> Builder<'c> {
                 settings_from: Default::default(),
                 hidden_with: Default::default(),
                 pieces: Default::default(),
+                operands: Default::default(),
                 entry_of: Default::default(),
                 row_of_entry: Default::default(),
+                entry_by_cell: Default::default(),
                 shown_as_value: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
@@ -1786,6 +1799,46 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Note that component `c` shows by the display settings of the entry
+    /// that the first index of reference `p` names, on the list it ends on
+    /// (`$l[$i]`, `$l[1][2]`; LISTS-1.4, #3810).
+    fn note_shown_entry(&mut self, c: CompIdx, p: RefId, scope: ScopeId) {
+        let Ok((Resolved::Comp(list), Some(rp))) = self.resolve(p, scope) else {
+            return;
+        };
+        if rp.sel != PropSel::At(PropAt::List) {
+            return;
+        }
+        let Some(index) = self.compiled.plans.refs[p.index()]
+            .entries
+            .first()
+            .map(|entry| entry.index.clone())
+        else {
+            return;
+        };
+        if !index.is_dynamic() {
+            if let Ok(k) = u32::try_from(self.index_value(&index, scope) - 1) {
+                self.components.row_of_entry.insert(c, (list, k));
+            }
+            return;
+        }
+        // One cell, and what is added to it.
+        let mut base = 0;
+        let mut cell = None;
+        for term in &index.terms {
+            match term {
+                IndexTerm::Const(k) => base += k,
+                IndexTerm::Cell(q, false) if cell.is_none() => cell = Some(*q),
+                _ => return,
+            }
+        }
+        if let Some(q) = cell
+            && let Ok(slot) = self.resolve_one(q, scope)
+        {
+            self.entry_slots.push((c, list, base, slot));
+        }
+    }
+
     /// The place (0-based) of the entry reference `plan`, ending on a
     /// list's port `sel`, names by a literal index alone.
     pub(in crate::build) fn entry_named(&self, sel: PropSel, plan: RefId) -> Option<u32> {
@@ -1836,6 +1889,9 @@ impl<'c> Builder<'c> {
             }
             self.note_response_copy(idx, *owner, rp.sel);
             self.note_entry(idx, *owner, rp.sel, plan);
+            if entries {
+                self.note_shown_entry(idx, plan, scope);
+            }
         }
         match (target, prop) {
             (Resolved::Missing, _) => {
@@ -1984,11 +2040,17 @@ impl<'c> Builder<'c> {
                         .map(|digits| (*c, digits)),
                     _ => None,
                 };
+                // Or an entry of a list that decides its entries are
+                // booleans (a sort's).
                 let boolean = match &target {
                     Resolved::Comp(c) => {
                         prop.of.prop_by_element(prop.sel)
                             && self.plan_of(*c).and_then(|p| p.reads_as)
                                 == Some(Role::BooleanValue.ty())
+                            || entries
+                                && prop.sel == PropSel::At(PropAt::List)
+                                && self.components.shape(*c).own
+                                    == Some(crate::components::EntryKind::Boolean)
                     }
                     _ => false,
                 };
@@ -2778,7 +2840,14 @@ impl<'c> Builder<'c> {
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);
                 self.note_entry(comp, owner, rp.sel, p);
+                self.note_shown_entry(comp, p, inst.scope);
             }
+        }
+        let settings_entry = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .settings_entry;
+        if let Some(p) = settings_entry {
+            self.note_shown_entry(comp, p, inst.scope);
         }
         // A copy of a type with a list was made whole by `place_list_copy`:
         // only the settings of its own are left.

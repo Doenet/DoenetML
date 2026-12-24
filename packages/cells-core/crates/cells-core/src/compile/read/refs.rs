@@ -121,6 +121,14 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The template and element that hold template `t`, if any does.
+    pub(in crate::compile) fn outlined_parent(
+        &self,
+        t: TemplateId,
+    ) -> Option<(TemplateId, ElemId)> {
+        self.outlined(t).parent
+    }
+
     /// The template `hops` levels up from `t`: the one a plan's names are
     /// looked up in.
     pub(in crate::compile) fn template_up(&self, mut t: TemplateId, hops: u32) -> TemplateId {
@@ -6166,9 +6174,26 @@ impl<'a> SourceReader<'a> {
                     let Ok(p) = self.plan_ref(ar, t, e, n) else {
                         return false;
                     };
-                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) {
+                    // A vector is ordered as its displacement, a point.
+                    let vector = || {
+                        self.ref_target_type(ar, t, p)
+                            .ok()
+                            .flatten()
+                            .is_some_and(|ty| ty.resolve_prop("displacement").is_some())
+                            && ar.refs[p.index()].prop.is_none()
+                    };
+                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) && !vector() {
                         return false;
                     }
+                    any = true;
+                }
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                        ty.resolve_prop("displacement").is_some()
+                            || crate::components::PropType::Is(ty).value_kind()
+                                == Some(ValueKind::Point)
+                    }) =>
+                {
                     any = true;
                 }
                 _ => return false,
