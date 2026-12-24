@@ -3,6 +3,7 @@
 //! planner (ADR 0058).
 
 use super::Planning;
+use super::copies::AttrSite;
 use crate::compile::*;
 use crate::fmath;
 
@@ -42,9 +43,44 @@ impl Planning<'_> {
             } else {
                 d.attr(node, def.name)
             };
-            let source = match written {
-                Some(a) => self.plan_setting(t, e, a, def.name, choices)?,
-                None => self.choice_text(choice_value(choices[0])),
+            // A copy's is its source's written again, reading what was
+            // copied with it (COPIES-1.4, COPIES-1.9).
+            let site = match self.tables[t.index()].plans[e.index()]
+                .extend
+                .or(self.rd.own_row(t, e).extend)
+            {
+                Some(p) if written.is_none() && self.rd.own_row(t, e).copy.unlinked() => {
+                    self.copy_sites(t, e, p).and_then(|sites| {
+                        super::copies::site_attr(d, &sites, def.name)
+                            .map(|(i, a)| (sites[i].clone(), a))
+                    })
+                }
+                _ => None,
+            };
+            if let Some((site, a)) = site {
+                let warnings = self.ar.warnings.len();
+                let source = self.plan_setting(t, e, a, def.name, choices, Some(&site))?;
+                // Reported where it is written.
+                self.ar.warnings.truncate(warnings);
+                self.tables[t.index()].plans[e.index()].props[pi] = source;
+                continue;
+            }
+            let source = match (written, self.setting_referent(t, e, pi)) {
+                (Some(a), _) => self.plan_setting(t, e, a, def.name, choices, None)?,
+                // What it doesn't write is its referent's (REFERENCES-1.5),
+                // with the spacings a grid may be.
+                (None, Some(p)) => {
+                    if let Some((xs, ys)) = spacing_props(choices) {
+                        for name in [xs, ys] {
+                            if let Some(k) = component_type.prop_index(name) {
+                                self.tables[t.index()].plans[e.index()].props[k] =
+                                    Source::port_of(p, k);
+                            }
+                        }
+                    }
+                    Source::port_of(p, pi)
+                }
+                (None, None) => self.choice_text(choice_value(choices[0])),
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
@@ -783,6 +819,43 @@ impl Planning<'_> {
         Source::Leaf(Leaf::GivenText(Some(id)))
     }
 
+    /// Reference `m` of a setting, read where it is written: at element
+    /// `scope`'s place in template `t`, or at `site` for a copy's.
+    fn setting_ref(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        site: Option<&AttrSite>,
+    ) -> Result<RefId> {
+        let Some(site) = site else {
+            return self.rd.plan_ref(&mut self.ar, t, scope, m);
+        };
+        let p = self.rd.plan_ref(&mut self.ar, site.t, site.scope, m)?;
+        match self.read_at_site(site, Source::reference(p)) {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _))) => Ok(p),
+            _ => Err(Error::Internal("a reference read as one".into())),
+        }
+    }
+
+    /// The reference element `e` extends or copies, where what it names is
+    /// an element of a type with the same setting at port `pi`.
+    fn setting_referent(&self, t: TemplateId, e: ElemId, pi: usize) -> Option<RefId> {
+        let row = self.rd.own_row(t, e);
+        let p = self.tables[t.index()].plans[e.index()]
+            .extend
+            .or(row.extend)?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let theirs = self.rd.referent_row(rt, re);
+        let name = row.component_type.prop_defs()[pi].name;
+        (!self.tables[rt.index()].is_box(re) && theirs.component_type.prop_index(name) == Some(pi))
+            .then_some(p)
+    }
+
     /// A presentation setting written as a text among `choices` (ADR
     /// 0089), as the current core reads an attribute with valid values:
     /// trimmed and lower-cased, a value it does not take its default (the
@@ -797,6 +870,7 @@ impl Planning<'_> {
         a: AttrId,
         name: &str,
         choices: &'static [&'static str],
+        site: Option<&AttrSite>,
     ) -> Result<Source> {
         let Elem {
             node,
@@ -807,9 +881,7 @@ impl Planning<'_> {
         let default = choice_value(choices[0]);
         // A setting that may be two positive numbers instead (a graph's
         // `grid="1 2"`, ADR 0100), when it is not one of its texts.
-        if let Some(spacings) = spacing_props(choices)
-            && let Some(source) = self.plan_spacings(t, e, a, name, choices, spacings)?
-        {
+        if let Some(source) = self.plan_spacings(t, e, a, name, choices, site)? {
             return Ok(source);
         }
         if let Some(text) = self.rd.attr_text(a) {
@@ -843,7 +915,7 @@ impl Planning<'_> {
                 text: String::new(),
             });
         };
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let p = self.setting_ref(t, scope, m, site)?;
         // A setting read from what a reader types is its default while
         // that is none of its texts: an info at the attribute, decided at
         // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949).
@@ -1027,8 +1099,11 @@ impl Planning<'_> {
         a: AttrId,
         name: &str,
         choices: &'static [&'static str],
-        (xs, ys): (&'static str, &'static str),
+        site: Option<&AttrSite>,
     ) -> Result<Option<Source>> {
+        let Some((xs, ys)) = spacing_props(choices) else {
+            return Ok(None);
+        };
         let d = self.rd.dast;
         let Elem {
             node,
@@ -1141,7 +1216,7 @@ impl Planning<'_> {
                         }
                     }
                     Piece::Ref(m) => {
-                        let p = self.rd.plan_ref(&mut self.ar, t, scope, *m)?;
+                        let p = self.setting_ref(t, scope, *m, site)?;
                         match self.rd.ref_value_kind(&self.ar, t, p) {
                             Some(ValueKind::Number | ValueKind::Math) => {}
                             _ => {
