@@ -158,6 +158,13 @@ describe(
             cy.window().then((win) => {
                 win.postMessage({ uiLocale: "es" }, "*");
             });
+            // The switch has reached the editor once its chrome reads
+            // Spanish; a hover before it lands is closed by the redraw.
+            cy.get('[data-test="footer-tab-errors"]').should(
+                "have.attr",
+                "title",
+                "Errores",
+            );
 
             hoverFirstSquiggle().should(
                 "contain.text",
