@@ -2611,8 +2611,6 @@ expectedFailures:
             - 'unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'unexpected error cells-path-too-deep at "$c[2].anchor"'
             - 'unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'unexpected error cells-unknown-prop at "$ev.number"'
-            - 'unexpected error cells-path-too-deep at "$s[2].math"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"

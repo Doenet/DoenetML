@@ -53,6 +53,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
     list.extend(misplaced_award_content(dast, &shown));
+    list.extend(misplaced_tables_and_descriptions(dast, &shown));
     list.extend(comma_text_entries(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
@@ -630,6 +631,192 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
             _ => {}
         }
     }
+    found
+}
+
+/// A part of a table, a table or a short description where no parent uses
+/// it, a warning (`doenet-w0107`, DIAGNOSTICS-2.1) at the parent, or at
+/// the tag where the document is its parent and is not written:
+///
+/// - what a `<tabular>`, a `<row>` or a `<spreadsheet>` doesn't use, text
+///   or a tag (#4024, #4137), and the `<cell>`s of a tabular's `<column>`,
+///   at the column (`doenet-w0266`);
+/// - a `<cell>` or a `<row>` outside a table, and a `<table>`, a
+///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036);
+/// - a `<shortDescription>` in a paragraph, a `<div>`, a division or the
+///   document (#4093);
+/// - a `<label>` in a paragraph or a `<div>`, which labels nothing there
+///   (`cells-label-labels-nothing`), at the label, drawn as written
+///   (#4128). One with `for` or `forObject` says what it labels.
+///
+/// A group, a repeat, a case or a shuffle is looked through, a tag that is
+/// none of the core's has its own error, and what is in a `<setup>` is there to be
+/// referenced.
+fn misplaced_tables_and_descriptions(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+) -> Vec<Diagnostic> {
+    const WATCHED: &[&str] = &[
+        "cell",
+        "row",
+        "table",
+        "tabular",
+        "spreadsheet",
+        "shortDescription",
+        "label",
+    ];
+    let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| WATCHED.contains(&t))) {
+        return Vec::new();
+    }
+    // What holds blocks or a line of text: a table's part or a description
+    // does nothing directly in one.
+    let holds_content = |t: &str| {
+        matches!(t, "p" | "div" | "document")
+            || ComponentType::from_tag(t).is_some_and(|ty| {
+                ty.def().list_item == Some(crate::components::ListItemRole::Section)
+            })
+    };
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let structure = |n: NodeId| {
+        el(n).is_some_and(|t| {
+            matches!(t, "option" | "shuffle" | "sort") || LOOKED_THROUGH.contains(&t)
+        })
+    };
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while structure(p) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let in_setup = |n: NodeId| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if el(at) == Some("setup") {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    let mut found: Vec<Diagnostic> = Vec::new();
+    let mut invalid = |at: NodeId, holder: NodeId, children: &[String]| {
+        if found.iter().any(|f| f.node == Some(at)) {
+            return;
+        }
+        let tag = match el(holder) {
+            Some(tag) if !tag.is_empty() => tag.to_string(),
+            _ => "document".to_string(),
+        };
+        let children = children.join(", ");
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts([
+                ("componentType", tag.clone()),
+                ("children", children.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+            ..Diagnostic::warning(
+                "doenet-w0107",
+                Some(at),
+                format!("Invalid children for `<{tag}>`: Found invalid children: {children}"),
+            )
+        });
+    };
+    let mut others = Vec::new();
+    for n in NodeId::below(d.len()) {
+        let Some(t) = el(n) else { continue };
+        let watched = WATCHED.contains(&t) || t == "column";
+        if !watched || in_setup(n) {
+            continue;
+        }
+        let o = owner(n);
+        let o_tag = o.and_then(el);
+        // What it holds and doesn't use.
+        let uses: &[&str] = match t {
+            "tabular" => &["row", "column"],
+            "row" => &["cell"],
+            "spreadsheet" => &["cell", "row", "column", "cellBlock"],
+            _ => &[],
+        };
+        if !uses.is_empty() {
+            let mut unused: Vec<String> = Vec::new();
+            let mut todo: Vec<NodeId> = d.children(n).iter().rev().copied().collect();
+            while let Some(c) = todo.pop() {
+                let name = if structure(c) {
+                    todo.extend(d.children(c).iter().rev().copied());
+                    continue;
+                } else if d.kind(c) == NodeKind::Text && !d.str(c).trim().is_empty() {
+                    "string".to_string()
+                } else if let Some(k) = el(c)
+                    && !uses.contains(&k)
+                    // A collect stands for what it gathers.
+                    && !matches!(k, "setup" | "collect")
+                    && ComponentType::from_tag(k).is_some()
+                {
+                    format!("`<{k}>`")
+                } else {
+                    continue;
+                };
+                if !unused.contains(&name) {
+                    unused.push(name);
+                }
+            }
+            // A matrix's row holds its entries.
+            if !unused.is_empty() && !(t == "row" && o_tag == Some("matrix")) {
+                invalid(n, n, &unused);
+            }
+        }
+        // Where it is.
+        let at_top = o.is_none() || o_tag == Some("document");
+        match t {
+            "table" | "tabular" | "spreadsheet" if o_tag == Some("p") => {
+                let o = o.unwrap_or(n);
+                invalid(o, o, &[format!("`<{t}>`")]);
+            }
+            // At the tag itself at the top level (#4036). One made from
+            // another there is named to be read (`$e.text`), as in a setup.
+            "cell" | "row" if at_top && d.copy_kind(n).is_none() => {
+                invalid(n, o.unwrap_or(Dast::ROOT), &[format!("`<{t}>`")]);
+            }
+            "cell" | "row" if at_top => {}
+            "cell" | "row" | "shortDescription" if at_top || o_tag.is_some_and(holds_content) => {
+                let o = o.unwrap_or(n);
+                invalid(o, o, &[format!("`<{t}>`")]);
+            }
+            _ => {}
+        }
+        match t {
+            "column"
+                if o_tag == Some("tabular")
+                    && d.children(n).iter().any(|&c| el(c) == Some("cell")) =>
+            {
+                others.push(Diagnostic::warning(
+                    "doenet-w0266",
+                    Some(n),
+                    "The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders."
+                        .to_string(),
+                ));
+            }
+            "label"
+                if matches!(o_tag, Some("p" | "div"))
+                    && d.attr_peek(n, "for").is_none()
+                    && d.attr_peek(n, "forObject").is_none()
+                    // One made from another shows that one's words.
+                    && d.copy_kind(n).is_none() =>
+            {
+                others.push(Diagnostic::warning(
+                    "cells-label-labels-nothing",
+                    Some(n),
+                    "this `<label>` labels nothing, so it is drawn as text: write it in what it labels, or say what that is with `for`"
+                        .to_string(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    found.extend(others);
     found
 }
 

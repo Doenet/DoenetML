@@ -674,12 +674,6 @@ expect:
         - { ref: $t.numColumns, value: 1 }
     diagnostics:
         - { level: warning, marks: '<column hAlign="end"><cell>X</cell></column>', code: doenet-w0266 }
-expectedFailures:
-    cells:
-        ref: "#4024"
-        reason: "no warning at the column"
-        fails:
-            - 'after the load: no warning at "<column hAlign=\"end\"><cell>X</cell></column>"'
 ```
 
 ```yaml case
