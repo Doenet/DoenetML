@@ -39,12 +39,6 @@ principle: number.display
 name: shown as a number is, with the default rounding
 doenetML: <p><wrapNumberPeriodic>55.3</wrapNumberPeriodic> <wrapNumberPeriodic lowerValue="10" upperValue="40">55.3</wrapNumberPeriodic></p>
 expect: { shows: "0.3 25.3" }
-expectedFailures:
-    cells:
-        ref: "#4233"
-        reason: "the result shows every digit"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -90,10 +84,9 @@ expect:
         - { ref: $x2.isNumber, value: false }
 expectedFailures:
     cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and a wrapNumberPeriodic has no isNumber"
+        ref: "#2987"
+        reason: "isNumber has no value"
         fails:
-            - "after the load: shows"
             - "after the load: $x1.isNumber is"
             - "after the load: $x2.isNumber is"
 ```

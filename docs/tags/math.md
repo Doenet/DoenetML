@@ -604,15 +604,15 @@ expect:
 expectedFailures:
     cells:
         ref: "#4740, #4760"
-        reason: "min and max of numbers written inside side by side are a blank, with a warning that they don't take 1 argument, and a computed min or max of numbers inside or references isn't a number"
+        reason: "min or max of numbers written side by side is a blank, and a min or max's isNumber is wrong"
         fails:
             - "after the load: shows"
-            - "after the load: $min2s.isNumber is"
+            - "after the load: $min2.isNumber is"
             - "after the load: $min3s.isNumber is"
-            - "after the load: $min4s.isNumber is"
-            - "after the load: $max2s.isNumber is"
+            - "after the load: $min4.isNumber is"
+            - "after the load: $max2.isNumber is"
             - "after the load: $max3s.isNumber is"
-            - "after the load: $max4s.isNumber is"
+            - "after the load: $max4.isNumber is"
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3\">min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3s\" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3\">max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
@@ -754,17 +754,13 @@ expectedFailures:
             - 'after the load: no warning at "$h"'
     cells:
         ref: "#4534, #2957"
-        reason: "a function given a group is refused (cells-no-default-prop), and the asList warning is at the whole tag"
+        reason: "a group of several is read as its product or refused, cells-bad-math, with no warning at the reference"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
-            - 'after the load: unexpected warning doenet-w0108 at "<group name=\"h\" asList><number>3</number><number>17</number></group>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>sum($g)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math simplify>max($g)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>mean($a, $g)</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>min($h)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math simplify>max($g)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math>min($h)</math>"'
 ```
 
 ```yaml case

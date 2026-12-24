@@ -71,13 +71,6 @@ expect: { showsOf: [{ name: p, shows: "1 + ＿" }] }
 steps:
     - { do: typeMath, name: mi, value: "4", expect: { showsOf: [{ name: p, shows: "1 + ＿" }] } }
     - { do: submit, name: ans1, expect: { showsOf: [{ name: p, shows: "1 + 4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4475"
-        reason: "a symbolic function at a blank is a blank"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -94,21 +87,6 @@ steps:
     - { do: drag, name: B, to: [5, -9], expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}|\\frac{4}{27}" }] } }
     - { do: typeMath, name: a, value: "-3", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{1}{3}|\\frac{1}{3}|\\frac{4}{27}|\\frac{4}{27}" }] } }
     - { do: typeMath, name: b, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{9}{125}|\\frac{4}{27}|\\frac{4}{27}" }] } }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a list refuses a repeat written inside it, so the list from the points is a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
-            - "after step 2 (drag): p shows"
-            - 'after step 2 (drag): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
-            - "after step 3 (typeMath): p shows"
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
-            - "after step 4 (typeMath): p shows"
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<list type=\"math\" name=\"l\"><repeat for=\"$col\" valueName=\"c\">$c.x</repeat></list>"'
 ```
 
 ```yaml case
