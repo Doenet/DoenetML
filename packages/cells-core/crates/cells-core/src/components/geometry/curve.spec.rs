@@ -143,13 +143,14 @@ spec! {
                     <curve name="d" through="(1, 2) (3, 4)"/>
                   </graph>"#;
         expect {
-            // The directions are words (`tests/curve_analysis.rs`); the
-            // last, none, is from the spline through its one neighbor.
+            "c.vectorControlDirections" = [4, 1, 0],
+            // The last, none, from the spline through its one neighbor.
             // Each side a list of points, x then y (ADR 0091).
             "c.previousControls" = [3.0, 1.0, 1.0, 0.0, 32.0 / 15.0, -8.0 / 15.0],
             "c.nextControls" = [-3.0, -1.0, 0.0, 1.0, -32.0 / 15.0, 8.0 / 15.0],
             "c.previousControlPoints" = [4.0, 3.0, 4.0, 4.0, -43.0 / 15.0, 82.0 / 15.0],
             "c.nextControlPoints" = [-2.0, 1.0, 3.0, 5.0, -107.0 / 15.0, 98.0 / 15.0],
+            "d.vectorControlDirections" = [0, 0],
         }
     }
 

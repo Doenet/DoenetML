@@ -130,17 +130,14 @@ fn a_curve_is_not_extrapolated_and_hides_no_controls() {
 }
 
 #[test]
-fn a_curves_kind_and_control_directions_are_the_current_cores_words() {
+fn a_curves_kind_is_the_current_cores_word() {
     let d = load(
-        r#"<graph><curve name="c" through="(1,2) (3,4) (5,1)"><bezierControls><controlVectors>(1,1)</controlVectors><controlVectors direction="next">(1,0)</controlVectors></bezierControls></curve>
+        r#"<graph><curve name="c" through="(1,2) (3,4) (5,1)"/>
            <curve name="f"><function>x^2</function></curve><curve name="g">(t, t^2)</curve></graph>
-           <p name="p">[$c.vectorControlDirections] [$c.vectorControlDirections[2]] $c.curveType $f.curveType $g.curveType</p>
-           <text name="t">$c.vectorControlDirections[1]</text>"#,
+           <p name="p">$c.curveType $f.curveType $g.curveType</p>
+           <text name="t">$c.curveType</text>"#,
     )
     .unwrap();
-    assert_eq!(
-        common::text(&d, "p"),
-        "[symmetric, next, none] [next] bezier function parameterization"
-    );
-    assert_eq!(common::text(&d, "t"), "symmetric");
+    assert_eq!(common::text(&d, "p"), "bezier function parameterization");
+    assert_eq!(common::text(&d, "t"), "bezier");
 }

@@ -14,10 +14,11 @@ use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
 
 component! {
     /// `<curve>(5t^3, 3t^5)</curve>`, `<curve><function>x^2</function></curve>`
-    /// or `<curve through="(1,2) (3,4) (-5,6)"/>`. `curveType` is `function` for a
-    /// function's graph, `parameterization` for a parametric curve and
-    /// `bezier` for a Bézier spline, the current core's words. Its curve is `SAMPLES` points: a function's values from
-    /// `samples` on over `xmin` to `xmax`, the graph's range cut to the
+    /// or `<curve through="(1,2) (3,4) (-5,6)"/>`. `curveType` is
+    /// `function` for a function's graph, `parameterization` for a
+    /// parametric curve and `bezier` for a Bézier spline, the current
+    /// core's words. Its curve is `SAMPLES` points: a function's values
+    /// from `samples` on over `xmin` to `xmax`, the graph's range cut to the
     /// function's domain; otherwise their x-coordinates from `samplesX` on
     /// and their y-coordinates from `samples` on, at parameters spaced
     /// evenly from `parMin` to `parMax` (`parametric` is 1).
@@ -527,11 +528,6 @@ pub(crate) struct CurveWires {
     spline: Option<(Vec<Port>, bool)>,
 }
 
-/// A control direction's word by its code
-/// ([`bezier_controls`](crate::program::bezier_controls)), as the current
-/// core's `vectorControlDirections` names it.
-pub(crate) const CONTROL_DIRECTIONS: [&str; 5] = ["none", "both", "previous", "next", "symmetric"];
-
 /// A curve's kind as the current core's `curveType` names it.
 fn kind_text(ctx: &mut PlanCtx<'_, '_>, kind: &str) -> Wire {
     Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(kind)))))
@@ -625,14 +621,6 @@ pub(crate) fn plan_curve(
         // Each point's control vectors by its direction (ADR 0091), and
         // its control points, the point plus each.
         let mut directions = Vec::with_capacity(n);
-        // The directions' words, which each point's picks from.
-        let words: Vec<Port> = CONTROL_DIRECTIONS
-            .iter()
-            .map(|word| {
-                let id = ctx.intern(word);
-                wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
-            })
-            .collect();
         let mut sequences: [Vec<Wire>; 4] = std::array::from_fn(|_| Vec::with_capacity(2 * n));
         for (k, c) in controls.into_iter().enumerate() {
             let [x, y] = wiring.item(k);
@@ -653,16 +641,7 @@ pub(crate) fn plan_curve(
             );
             inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
             let at = [x, y, x, y];
-            // As the current core names it: the direction's word.
-            let place = wiring.hidden(Source::computed_k(OpSpec::Add, c.dir, 1.0));
-            let mut args = vec![place];
-            args.extend(words.iter().copied());
-            directions.push(Wire::computed(
-                OpSpec::Vec(VecOp::Choose {
-                    n: CONTROL_DIRECTIONS.len() as u8,
-                }),
-                args,
-            ));
+            directions.push(Wire::own(c.dir));
             // Each side's vector, x then y, and its point.
             for j in 0..4 {
                 sequences[j / 2].push(Wire::own(cv[j]));
