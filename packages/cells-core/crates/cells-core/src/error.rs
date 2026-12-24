@@ -307,6 +307,15 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// A slider whose literal `from` is above its literal `to`: it takes
+    /// no value, so it is not made (#4261, DIAGNOSTICS-1.2).
+    #[error("<slider> from=\"{from}\" is above to=\"{to}\", so it takes no value")]
+    SliderEmptyRange {
+        /// Its `from`, as a number.
+        from: String,
+        /// Its `to`, as a number.
+        to: String,
+    },
     /// An attribute that takes a literal number holds text that is no
     /// number: the element is made as if it were not written
     /// (DIAGNOSTICS-2.8).

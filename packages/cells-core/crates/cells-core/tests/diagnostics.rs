@@ -958,3 +958,44 @@ fn an_error_at_a_reference_quotes_it_as_written() {
         );
     }
 }
+
+/// A style's contrast diagnostic marks the attribute that sets the color
+/// judged: of a text color and a background color, the one written later,
+/// in one element as across elements (#4611).
+#[test]
+fn a_contrast_diagnostic_marks_the_attribute_that_sets_the_color() {
+    let marked = |src: &str| -> Vec<String> {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("doenet-a000"))
+            .map(|d| d.attribute.clone().unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(
+        marked(r##"<styleDefinition styleNumber="1" textColor="#ff9900"/>"##),
+        ["textColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="15" textColor="#777777" backgroundColor="#c8c8c8"/>"##
+        ),
+        ["backgroundColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="15" backgroundColor="#c8c8c8" textColor="#777777"/>"##
+        ),
+        ["textColor"]
+    );
+    assert_eq!(
+        marked(
+            r##"<styleDefinition styleNumber="21" textColor="#777777"/><styleDefinition styleNumber="21" backgroundColor="#c8c8c8"/>"##
+        ),
+        ["backgroundColor"]
+    );
+    assert_eq!(
+        marked(r##"<styleDefinition styleNumber="13" lineOpacity="0.1"/>"##),
+        ["lineOpacity", "lineOpacity"]
+    );
+}

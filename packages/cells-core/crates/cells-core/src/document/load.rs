@@ -455,6 +455,7 @@ impl Document {
         // returned.
         self.built = built;
         self.session = session;
+        self.math.engine.mark_permanent();
         Ok(passes)
     }
 }

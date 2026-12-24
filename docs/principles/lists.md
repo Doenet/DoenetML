@@ -4864,13 +4864,6 @@ doenetML: |
     <setup><function name="f" variables="x, y">x - y</function></setup>
     <p>$f.numInputs $$f(2, 3)</p>
 expect: { shows: "[1], [2], [3]|[1], [2], [3]|[x + 1], [y] 2 -1" }
-expectedFailures:
-    cells:
-        ref: "#4687"
-        reason: "variables separated by a comma: `x,` is read as a variable, with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-bad-variable at "variables=\"x, y\""'
 ```
 
 ```yaml case
@@ -8304,7 +8297,6 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - "after step 6 (reload): shows"
             - "after step 7 (typeMath): shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case

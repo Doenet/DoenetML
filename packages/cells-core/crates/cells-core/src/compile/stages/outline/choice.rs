@@ -763,11 +763,96 @@ impl Outlining<'_> {
             {
                 self.settled.choices[own.index()].follows = Some(p);
             }
+            // Shown again, not made anew: each branch's components are
+            // their counterparts in the source's branch of the same
+            // position (ADR 0140 decision 3, #3868).
+            if r.is_ok()
+                && self.outlined(t).elems[e.index()].copy != CopyKind::Copy
+                && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
+            {
+                self.link_rebuilt_branches(p, own, cid);
+            }
             r
         })();
         if let Err(error) = r {
             self.boxes
                 .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+        }
+    }
+}
+
+impl Outlining<'_> {
+    /// The branches of choice `own`, rebuilt from choice `src`, which
+    /// reference `p` names, shown again (an extend, a bare reference): each
+    /// plain component of branch `k`, written in the same DoenetML,
+    /// extends its counterpart in `src`'s branch `k` (ADR 0140 decision 3,
+    /// as ADR 0128 decision 1 links a repeat's iterations), so the two are
+    /// one: one state, and a write to either is the source's. A select
+    /// links where it picks one; the pick of a select of several, and a
+    /// component with a body of its own (a select, a repeat), stay their
+    /// own, refused if they hold state (`refuse_stateful_extends`).
+    fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
+        let def = &self.settled.choices[src.index()];
+        if !def.reactive && def.num_to_select != Some(1) {
+            return;
+        }
+        let reactive = def.reactive;
+        let theirs = def.branches.clone();
+        let mine = self.settled.choices[own.index()].branches.clone();
+        if mine.len() != theirs.len() {
+            return;
+        }
+        let base = self.ar.refs[p.index()].clone();
+        if base.steps.iter().any(|s| match s {
+            Step::Iter(ix) | Step::Item(_, ix) => {
+                ix.terms.iter().any(|t| matches!(t, IndexTerm::Cell(..)))
+            }
+            _ => false,
+        }) {
+            return;
+        }
+        for (k, (&ys, &xs)) in mine.iter().zip(&theirs).enumerate() {
+            let by_node: HashMap<NodeId, ElemId> = self
+                .outlined(xs)
+                .elems
+                .iter()
+                .enumerate()
+                .filter(|(_, x)| x.node != NodeId::NONE)
+                .map(|(i, x)| (x.node, ElemId::from_index(i)))
+                .collect();
+            // A conditional's case `k`; a select's one pick, when it is
+            // this option.
+            let pick = if reactive { k as i64 + 1 } else { 1 };
+            for y in ElemId::below(self.outlined(ys).elems.len()) {
+                let row = &self.outlined(ys).elems[y.index()];
+                if row.cloned || !matches!(row.body, Body::Plain) {
+                    continue;
+                }
+                let Some(&x) = by_node.get(&row.node) else {
+                    continue;
+                };
+                if !matches!(self.outlined(xs).elems[x.index()].body, Body::Plain) {
+                    continue;
+                }
+                let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
+                steps.push(Step::Item(
+                    crate::components::Collection::Picks,
+                    IndexPlan::constant(pick),
+                ));
+                steps.push(Step::InOption(xs));
+                steps.push(Step::Elem(x));
+                let link = self.ar.push_ref(RefPlan::made(
+                    base.hops + 1,
+                    steps,
+                    None,
+                    RefDisplay::Spelled("(the choice's branch)".into()),
+                ));
+                let row = &mut self.outlined_mut(ys).elems[y.index()];
+                row.extend = Some(link);
+                row.cloned = true;
+                row.copy = CopyKind::Extend;
+                crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+            }
         }
     }
 }

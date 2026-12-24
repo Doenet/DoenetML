@@ -667,3 +667,42 @@ fn an_edit_typed_into_an_extend_with_its_own_settings_comes_back() {
     fresh.restore_state(&doc.save_state()).unwrap();
     assert_eq!(common::text(&fresh, "p"), "x+1\nx+1\nx+1\n");
 }
+
+/// A number with `valueOnNaN` holds a value of its own under it, which
+/// an input bound to it writes (as the bridge does, a request on the
+/// input's value): saved and back after a reload, not the fallback again
+/// (docs/tags/number.md, #2987, #3821).
+#[test]
+fn an_entry_written_to_a_number_with_a_value_on_nan_comes_back() {
+    let enter = |doc: &mut Document, input: &str, value: f64| {
+        let cell = doc.cell(input, "value").unwrap();
+        let changed = doc.cell(input, "valueChanged").unwrap();
+        doc.request(&[
+            Request { cell, value },
+            Request {
+                cell: changed,
+                value: 1.0,
+            },
+        ]);
+    };
+    let src =
+        r#"<p name="p"><number name="n" valueOnNaN="5"/></p><mathInput name="mi">$n</mathInput>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "5");
+    enter(&mut doc, "mi", 0.75);
+    assert_eq!(common::text(&doc, "p"), "0.75");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(common::text(&fresh, "p"), "0.75");
+
+    let src = r#"<p name="p"><number name="n"><number/></number>|<number name="o" valueOnNaN="5"><number/></number>|<number name="i"><number valueOnNaN="5"/></number></p><mathInput name="mn">$n</mathInput><mathInput name="mo">$o</mathInput><mathInput name="mi">$i</mathInput>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(common::text(&doc, "p"), "NaN|5|5");
+    for input in ["mn", "mo", "mi"] {
+        enter(&mut doc, input, 0.75);
+    }
+    assert_eq!(common::text(&doc, "p"), "0.75|0.75|0.75");
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(common::text(&fresh, "p"), "0.75|0.75|0.75");
+}

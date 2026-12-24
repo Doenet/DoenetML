@@ -1,5 +1,5 @@
 //! `<legend>` of a graph: one `<label>` per curve, in the order the
-//! graph's curves appear. It has no props, so a case checks that it loads
+//! graph's curves appear. Its one prop is its label (`tests/legend.rs`); a case checks that it loads
 //! with no diagnostic and that what its labels hold computes as anywhere
 //! else; the renderer draws it from the labels.
 

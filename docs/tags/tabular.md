@@ -1363,12 +1363,6 @@ expect:
     references:
         - { ref: $c.text, value: "3.1" }
         - { ref: $c.number, value: 3.14159 }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "a cell's text writes the math at full precision: 3.14159"
-        fails:
-            - "after the load: $c.text is"
 ```
 
 ```yaml case

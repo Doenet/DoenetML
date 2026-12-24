@@ -93,7 +93,7 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
-    super::point::plan_as(ctx, ComponentType::EquilibriumPoint, [stable])
+    super::point::plan_as(ctx, ComponentType::EquilibriumPoint, vec![stable])
 }
 
 #[cfg(all(test, feature = "testing"))]

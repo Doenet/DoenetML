@@ -91,6 +91,15 @@ impl Range {
         }
     }
 
+    /// A slope as a line has it (`scalar::upright`): `-Infinity` is
+    /// `Infinity`, so a span reaching it may hold `Infinity` too.
+    pub fn upright(self) -> Range {
+        match self {
+            Range::Span(lo, _) if lo == f64::NEG_INFINITY => Range::Top,
+            r => r,
+        }
+    }
+
     /// Whether it may hold 0.
     pub fn may_be_zero(self) -> bool {
         self.holds(0.0)

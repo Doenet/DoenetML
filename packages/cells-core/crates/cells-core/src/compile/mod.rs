@@ -867,6 +867,37 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
         read.push(name);
     }
+    // A `<text>` of a reference to a math with a display setting written
+    // shows the math's `text` (INHERITANCE-1.8): read where a `<text>`
+    // holds a reference and some element writes a display setting.
+    let element = |n: crate::dast::NodeId| dast.kind(n) == crate::dast::NodeKind::Element;
+    let text_of_ref = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "text"
+                && dast
+                    .children(n)
+                    .iter()
+                    .any(|&c| dast.kind(c) == crate::dast::NodeKind::Macro)
+        });
+    let display_written = text_of_ref
+        && (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                element(n)
+                    && [
+                        "displayDigits",
+                        "displayDecimals",
+                        "displaySmallAsZero",
+                        "padZeros",
+                    ]
+                    .iter()
+                    .any(|a| dast.attr_peek(n, a).is_some())
+            });
+    if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;

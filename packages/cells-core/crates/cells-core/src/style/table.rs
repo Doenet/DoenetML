@@ -308,7 +308,7 @@ impl Style {
         }
     }
 
-    fn at(&self, k: Key) -> Option<NodeId> {
+    pub(crate) fn at(&self, k: Key) -> Option<NodeId> {
         self.0.get(&k).and_then(|e| e.at)
     }
 
@@ -461,6 +461,9 @@ pub(crate) struct Finding {
     pub(crate) code: &'static str,
     pub(crate) message: String,
     pub(crate) at: NodeId,
+    /// The keys whose attributes set what it judges: the one written
+    /// last in the document is the one it marks (#4611).
+    pub(crate) keys: Vec<Key>,
     pub(crate) args: Vec<(&'static str, String)>,
 }
 
@@ -512,6 +515,7 @@ fn push_if_low(
     ratio: Option<f64>,
     threshold: f64,
     at: Option<NodeId>,
+    keys: &[Key],
 ) {
     let (Some(ratio), Some(at)) = (ratio, at) else {
         return;
@@ -535,6 +539,7 @@ fn push_if_low(
             threshold_text(threshold)
         ),
         at,
+        keys: keys.to_vec(),
         args: vec![
             ("styleNumber", n.to_string()),
             ("context", context.to_string()),
@@ -558,7 +563,16 @@ fn mode_findings(n: u32, s: &Style, dark: bool, out: &mut Vec<Finding>) {
         } else {
             "text-on-canvas"
         };
-        push_if_low(out, n, context, dark, ratio, TEXT_THRESHOLD, at);
+        push_if_low(
+            out,
+            n,
+            context,
+            dark,
+            ratio,
+            TEXT_THRESHOLD,
+            at,
+            &[text_key, back_key],
+        );
     }
     let hc_key = mode_key(Item::HighContrast, dark);
     if let Some(hc) = s.text(hc_key).filter(|t| !t.is_empty()) {
@@ -571,6 +585,7 @@ fn mode_findings(n: u32, s: &Style, dark: bool, out: &mut Vec<Finding>) {
             ratio,
             TEXT_THRESHOLD,
             s.at(hc_key),
+            &[hc_key],
         );
     }
     for (item, opacity_key, context) in [
@@ -582,7 +597,16 @@ fn mode_findings(n: u32, s: &Style, dark: bool, out: &mut Vec<Finding>) {
             let at = latest(s.at(key), s.at(opacity_key));
             let opacity = s.number(opacity_key).unwrap_or(0.7);
             let ratio = color::composited_contrast(c, canvas, None, opacity);
-            push_if_low(out, n, context, dark, ratio, GRAPHIC_THRESHOLD, at);
+            push_if_low(
+                out,
+                n,
+                context,
+                dark,
+                ratio,
+                GRAPHIC_THRESHOLD,
+                at,
+                &[key, opacity_key],
+            );
         }
     }
 }
@@ -674,6 +698,7 @@ fn derived_pair_findings(n: u32, s: &Style, out: &mut Vec<Finding>) {
         code: "doenet-a0008",
         message,
         at,
+        keys: vec![Key::TextColor, Key::BackgroundColor],
         args,
     });
 }
@@ -737,6 +762,7 @@ fn derived_text_findings(n: u32, s: &Style, out: &mut Vec<Finding>) {
         code: "doenet-a0009",
         message,
         at,
+        keys: vec![Key::TextColor],
         args,
     });
 }
