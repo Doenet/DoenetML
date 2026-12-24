@@ -3554,15 +3554,6 @@ expect:
     shows: "1 2 ( 5, 6 ) 1 2 ( 5, 6 ) ⟦e0095⟧ | 5 | | 5 |"
     diagnostics:
         - { level: error, marks: "$cc[1]", quotes: ["$cc[1]", "<else>"], code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3836, #4584"
-        reason: "copy on an <else> is not read, and an index after a <conditionalContent> is cells-not-indexable, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc2[1]"'
 ```
 
 ```yaml case
