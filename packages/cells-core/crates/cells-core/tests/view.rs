@@ -5365,6 +5365,43 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
     assert_eq!(codes, vec!["cells-unsupported".to_string()]);
 }
 
+/// A list written as nothing but an `extend` (or `copy`) of a repeat is
+/// the list of the repeat's values, indexed by entry, as `<list>$r</list>`
+/// is, and so is a copy of it (#3015, copies.md).
+#[test]
+fn a_list_extending_a_repeat_is_indexed_by_its_values() {
+    let doc = load(
+        r#"<setup><repeat name="r" for="1 2" valueName="v"><math>2$v</math></repeat></setup><p><list name="e" extend="$r"/></p><p><list name="c" copyWithState="$e"/></p><p><mathList name="m" copy="$r"/></p><p name="p">$e[1]|$e[2]|$c[1]|$m[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2|4|2|4");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-bad-index")
+    );
+}
+
+/// A typed list holding a repeat whose iterations are each a bare
+/// reference is refused, not one entry of the whole repeat (a NaN in a
+/// number list); with each written in a tag it is the iterations' values
+/// (CORE-REQUESTS row 175).
+#[test]
+fn a_typed_list_of_a_repeat_of_bare_references_is_refused() {
+    let doc = load(
+        r#"<numberList name="ns">3 1 2</numberList><setup><numberList name="vals"><repeatForSequence from="1" to="3" valueName="j">$ns[$j]</repeatForSequence></numberList><numberList name="ok"><repeatForSequence from="1" to="3" valueName="j"><number>$ns[$j]</number></repeatForSequence></numberList></setup><p name="p">$vals[2]|$ok[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "\u{ff3f}|1");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("bare reference"))
+    );
+}
+
 #[test]
 fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
     // CORE-REQUESTS row 188: an annotation's texts and settings are

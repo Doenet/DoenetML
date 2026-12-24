@@ -215,7 +215,19 @@ impl Outlining<'_> {
         // One collection, written last: its items the list's last live
         // entries. One elsewhere, or several, stay as they were read
         // (one value each), not refused.
-        capped || live_nodes.len() == 1 && written.last() == live_nodes.first()
+        // A list of a repeat written as its `extend` alone: the reference
+        // is all it holds (#3015).
+        let as_content = written.is_empty()
+            && ["extend", "copy"].into_iter().any(|name| {
+                d.attr(node, name).is_some_and(|a| {
+                    self.rd().single_macro(a).is_some_and(|m| {
+                        refs.iter().any(|&p| {
+                            self.ar.refs[p.index()].node == m && self.list_of_a_repeat(t, e, a, p)
+                        })
+                    })
+                })
+            });
+        capped || live_nodes.len() == 1 && (as_content || written.last() == live_nodes.first())
     }
 
     /// Whether reference `p` of template `t` names, by a path of names

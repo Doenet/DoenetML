@@ -756,7 +756,13 @@ impl Document {
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
                             out.push_str(BLANK);
                         } else {
-                            out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                            // A coordinate that is no number shows its math
+                            // (ADR 0139), as the point itself does.
+                            let shown = |x: f64| match crate::program::symbolic_handle(x) {
+                                Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
+                                None => format_number(x),
+                            };
+                            out.push_str(&format!("({}, {})", shown(v), shown(y)));
                         }
                     }
                 }
