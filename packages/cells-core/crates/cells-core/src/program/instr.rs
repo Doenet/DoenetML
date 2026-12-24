@@ -2223,7 +2223,7 @@ mod arity {
                 n_exclude: 2,
                 count: false,
             }),
-            OpSpec::Vec(VecOp::Constrain { n_in: 7 }),
+            OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),

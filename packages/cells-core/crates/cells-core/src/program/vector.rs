@@ -611,6 +611,12 @@ pub enum VecOp {
     Constrain {
         /// How many inputs: 2 and the program's.
         n_in: u8,
+        /// Which coordinates a request writes back: 0 both; 1 the first
+        /// alone, 2 the second alone, for a program whose constraints hold
+        /// each coordinate apart (a grid, a graph's bounds), planned once
+        /// per coordinate with the other missing, so neither coordinate
+        /// reads the other (CORE-REQUESTS row 175).
+        axis: u8,
     },
 }
 
@@ -2433,7 +2439,7 @@ impl VecOp {
             VecOp::SequenceEntry { n_exclude } => 4 + n_exclude as usize,
             VecOp::SequenceWritten => 6,
             VecOp::BinCounts { edges, values, .. } => edges as usize + values as usize,
-            VecOp::Constrain { n_in } => n_in as usize,
+            VecOp::Constrain { n_in, .. } => n_in as usize,
         }
     }
 
@@ -2449,7 +2455,11 @@ impl VecOp {
             VecOp::PolarDirection { .. } => 0b11100,
             VecOp::LinePointsFromCoeffs => 0b111,
             VecOp::ProjectCircle | VecOp::ProjectLine | VecOp::Attract => 0b11,
-            VecOp::Constrain { .. } => 0b11,
+            VecOp::Constrain { axis, .. } => match axis {
+                1 => 0b01,
+                2 => 0b10,
+                _ => 0b11,
+            },
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror | VecOp::SegmentMeasures => first(4),
             VecOp::First { .. }
             | VecOp::WeightedMean { .. }
@@ -3099,7 +3109,7 @@ impl VecOp {
                 let (cuts, vals) = inp.split_at(edges as usize);
                 bin_counts(cuts, &vals[..values as usize], right, out);
             }
-            VecOp::Constrain { n_in } => {
+            VecOp::Constrain { n_in, .. } => {
                 let (x, y, used) = super::constrain::apply(inp[0], inp[1], &inp[2..n_in as usize]);
                 out[0] = x;
                 out[1] = y;
@@ -3331,10 +3341,14 @@ impl VecOp {
             | VecOp::BinCounts { .. } => false,
             // The point asked for, constrained: a drag comes to rest
             // where the constraints put it (ADR 0080).
-            VecOp::Constrain { n_in } => {
+            VecOp::Constrain { n_in, axis } => {
                 let (x, y, _) = super::constrain::apply(want(0), want(1), &inp[2..n_in as usize]);
-                out.write(inputs[0], x);
-                out.write(inputs[1], y);
+                if axis != 2 {
+                    out.write(inputs[0], x);
+                }
+                if axis != 1 {
+                    out.write(inputs[1], y);
+                }
                 true
             }
             VecOp::Parabola { through, vertex } => {
@@ -4785,7 +4799,7 @@ mod writes {
                 values: 2,
                 right: false,
             },
-            VecOp::Constrain { n_in: 7 },
+            VecOp::Constrain { n_in: 7, axis: 0 },
         ]
     }
 
