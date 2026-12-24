@@ -1029,13 +1029,23 @@ export class CellsDocument implements DoenetDocument {
                 pruned.push(name);
                 continue;
             }
-            const value = readProperty(
+            const read = readProperty(
                 bridge.core,
                 bridge.table,
                 c,
                 name,
                 property,
             );
+            // A math that is one number is that number to the core API, as
+            // the JS core sends it (a math input bound to `<math>1</math>`),
+            // its `value` and its `immediateValue` alike, so an edit equal to
+            // the value reads equal; what the bridge shows stays its text.
+            const value =
+                (name === "value" || name === "immediateValue") &&
+                property.type === "math" &&
+                typeof read === "string"
+                    ? mathAsNumber(read)
+                    : read;
             if (value !== undefined) values[name] = value;
         }
         if (pruned.length > 0) {
@@ -2493,4 +2503,14 @@ function pathOfRootName(rootName: string): string | undefined {
         return undefined;
     }
     return rootName.replace(/:(\d+)/g, "[$1]");
+}
+
+/** `text`, a math's text as the bridge reads it, as the number it is when
+ * it is just a number written plainly (`3`, `-1.5`), as the JS core sends a
+ * math that is one number; any other text as it is. */
+function mathAsNumber(text: string): unknown {
+    const n = Number(text);
+    return text.trim() !== "" && Number.isFinite(n) && String(n) === text
+        ? n
+        : text;
 }

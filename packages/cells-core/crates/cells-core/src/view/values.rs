@@ -378,6 +378,11 @@ impl Reader<'_> {
             let display = self.display(c);
             return doc.display_latex(cell, &display);
         }
+        // A point goes in as its coordinates, a tuple, as it is drawn on
+        // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205).
+        if tag == "point" {
+            return super::graph::point_latex(self, c);
+        }
         // A text goes into the LaTeX raw, as if its characters were
         // written there, nothing escaped (VALUES-2.7, #4048).
         if matches!(tag, "pluralize" | "intComma" | "text" | "textInput") {
