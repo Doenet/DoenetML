@@ -60,3 +60,17 @@ The cells side reads `packages/cells-core/pkg/cells_wasm_bg.wasm`, and
   (`families`), and the causes by frequency: `causes` for the XML and the
   load, `warningCauses` apart. The warnings are the oracle's data only: a
   document's diagnostics come from the core.
+
+## Known JS differences
+
+Where the JS core's PreFigure output is wrong and the cells one right, the
+case is classified, not counted as a difference (`xmlMatched` in the
+summary). The JS PreFigure path is being replaced, so these are not reported
+upstream.
+
+- **JS extra shapes** (cause "JS extra shapes (known JS difference)"): the
+  JS core draws the targets inside a constraint (`<attractTo>$line1</attractTo>`,
+  `<constrainTo>`) again, as shapes of their own, so its drawing holds a shape
+  twice. Its graph renderer draws them once, as the cells core does. Found by
+  `withoutRepeatedShapes`: a case matches once each repeated self-closing
+  shape (but for its handle) is dropped from the JS side.
