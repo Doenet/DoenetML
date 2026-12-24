@@ -1813,3 +1813,93 @@ fn a_boolean_made_from_a_text_response_is_still_a_type_mismatch() {
         doc.diagnostics()
     );
 }
+
+/// A point's coordinates as a list (`$P.xs`, #2989) are a list where an
+/// answer reads them as its content (ANSWERS-1.8, #3668), and in a
+/// comparison: entry by entry, not as the point's tuple. A write to them,
+/// or to a list of them, still goes to the point (ACTIONS-1.1).
+#[test]
+fn a_point_s_xs_is_a_list_an_answer_compares_entry_by_entry() {
+    for body in ["$P.xs"] {
+        let src = format!(
+            r#"<setup><point name="P">(1,2)</point></setup><answer name="q">{body}</answer>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let a = doc.resolve_path("q").unwrap();
+        let input = doc.answer_inputs(a)[0];
+        for (typed, credit) in [("1,2", 1.0), ("2,1", 0.0)] {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(a);
+            assert_eq!(
+                doc.value("q", "creditAchieved"),
+                Some(credit),
+                "{body} {typed}"
+            );
+        }
+    }
+    let doc = load(
+        r#"<setup><point name="P">(1,2)</point><list name="l">1 2</list></setup>
+        <p name="p"><boolean>$P.xs = $l</boolean> <boolean>$P.xs = 1, 2</boolean> <boolean>$P.xs = (1, 2)</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "true true false"
+    );
+    for target in ["$P.xs", "$l"] {
+        let src = format!(
+            r#"<point name="P">(1,2)</point><list name="l">$P.xs</list><updateValue name="u" target="{target}" newValue="(5,6)"/>"#
+        );
+        let doc = load(&src).unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code != "doenet-w0223"),
+            "{target}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A `<math>` made by `copy` or `extend` in an award, holding nothing of
+/// its own, is the award's content: its value, compared with the input
+/// (#3668). A copy of a math in error is missing, which earns nothing.
+#[test]
+fn a_copy_of_a_math_in_an_award_is_its_content() {
+    for (src, credits) in [
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math extend="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">1, 4</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [0.0, 0.0],
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-unsupported"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for (typed, credit) in ["x+1", "x"].into_iter().zip(credits) {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(credit),
+                "{src} {typed}"
+            );
+        }
+    }
+}

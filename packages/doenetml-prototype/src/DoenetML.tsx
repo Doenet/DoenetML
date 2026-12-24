@@ -12,7 +12,8 @@ import React from "react";
 // editor, or on a page with MathJax of its own, shares the page's MathJax
 // rather than loading a second. It provides `better-react-mathjax`'s
 // context, which the renderers' `MathJax` reads.
-import { MathJaxContext } from "@doenet/utils/mathjax";
+import { LazyMathJaxContext } from "./lazy-mathjax";
+import { mayTypesetMath } from "./renderers/renderers";
 import { mathjaxConfig } from "@doenet/utils";
 import type {
     DiagnosticRecord,
@@ -435,6 +436,7 @@ export function DoenetMLWithStore({
                     externalVirtualKeyboardProvided={
                         externalVirtualKeyboardProvided
                     }
+                    sourceHasMathInput={sourceHasMathInput(doenetML)}
                 >
                     <DocumentI18nProvider
                         uiLocale={uiLocale}
@@ -446,11 +448,11 @@ export function DoenetMLWithStore({
                             keyboard's tray typesets its keys with the same
                             one, and MathJax is the page's, so the two must
                             agree. */}
-                        <MathJaxContext
+                        <LazyMathJaxContext
                             config={mathjaxConfig}
-                            version={4}
                             src={mathjaxUrl}
                             useExistingMathJax={useExistingMathjax}
+                            eager={mayTypesetMath(doenetML)}
                         >
                             <HostUrlsProvider value={hostUrls}>
                                 <IdPrefixContext.Provider value={prefixForIds}>
@@ -521,7 +523,7 @@ export function DoenetMLWithStore({
                                     </AnswerResponsesContext.Provider>
                                 </IdPrefixContext.Provider>
                             </HostUrlsProvider>
-                        </MathJaxContext>
+                        </LazyMathJaxContext>
                     </DocumentI18nProvider>
                 </Keyboard>
             </I18nProvider>
@@ -593,11 +595,22 @@ function ThemedVariantSelect(
     return <VariantSelect {...props} darkMode={darkMode ? "dark" : "light"} />;
 }
 
+/**
+ * Whether the source writes a math input: then the keyboard's keys are drawn
+ * as the tray mounts, before the document, rather than when the core's first
+ * render brings the input, where their typesetting would queue behind the
+ * document's own math.
+ */
+function sourceHasMathInput(source: string | undefined): boolean {
+    return /<mathinput[\s/>]/i.test(source ?? "");
+}
+
 /** The virtual keyboard, in the viewer's theme and UI language. */
 function Keyboard(
     props: React.PropsWithChildren<{
         addVirtualKeyboard: boolean;
         externalVirtualKeyboardProvided: boolean;
+        sourceHasMathInput: boolean;
     }>,
 ) {
     const darkMode = useAppSelector(darkModeSelector);

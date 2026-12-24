@@ -599,6 +599,17 @@ impl AggregateTree for Builder<'_> {
         self.follows_counts.contains(&c)
     }
 
+    fn is_iteration_item(&self, c: CompIdx) -> bool {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return false;
+        }
+        let inst = self.instances[i.index()];
+        self.compiled
+            .plans
+            .is_iteration_item(inst.template, inst.elem)
+    }
+
     /// A build sees each pick it made.
     fn picks_at_load(&self, _: CompIdx) -> bool {
         false

@@ -1,4 +1,4 @@
-its formula: cells 40 · essential 0 · constant 40 · instrs 0 · components 10
+its formula: cells 41 · essential 0 · constant 41 · instrs 0 · components 10
 a symbolic math at a number follows both: cells 33 · essential 6 · constant 22 · instrs 5 · components 9
 an evaluation of a math input, read in a math: cells 31 · essential 8 · constant 14 · instrs 9 · components 7
 a function of several variables takes its inputs in order: cells 28 · essential 0 · constant 28 · instrs 0 · components 8

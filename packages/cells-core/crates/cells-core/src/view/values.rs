@@ -216,8 +216,11 @@ impl Reader<'_> {
         let display = self.display(c);
         let missing = self.missing(c, "value");
         let value = self.num(c, "value");
-        // The exact number a reader typed, beside its number (ADR 0141).
-        if let Some(cell) = prop_cell(self.doc, c, "value")
+        // The exact number a reader typed, beside its number (ADR 0141),
+        // where the math shows no formula of its own (`2 * 25`, #3471).
+        let formula = prop_cell(self.doc, c, "written").is_some_and(|w| !self.cell(w).is_nan());
+        if !formula
+            && let Some(cell) = prop_cell(self.doc, c, "value")
             && let Some(&h) = self.doc.exact.get(&cell)
         {
             return self

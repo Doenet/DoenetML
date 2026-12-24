@@ -430,7 +430,8 @@ fn plan_and_check<T>(
             // reference names nothing from now on, its error at it, and the
             // tag is built.
             if let Error::NameMissingInBranch { mark, .. }
-            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+            | Error::NameTypeChangesWithBranch { mark, .. }
+            | Error::IndexIntoBranches { mark, .. } = &f.error
                 && f.node.is_some_and(|n| {
                     n != *mark
                         && dast.attrs(n).any(|a| {
@@ -463,7 +464,8 @@ fn plan_and_check<T>(
             // at the reference as written and boxes what holds it
             // (CHOICES-1.5).
             if let Error::NameMissingInBranch { mark, .. }
-            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+            | Error::NameTypeChangesWithBranch { mark, .. }
+            | Error::IndexIntoBranches { mark, .. } = &f.error
                 && node.is_some()
             {
                 errors.push(Diagnostic::error(Some(*mark), &f.error));
@@ -590,8 +592,9 @@ impl Compiler {
         boxes.enter(Stage::Plan);
         // A derived prop nothing in the document names is not planned
         // (ADR 0127).
-        let names = read_names(dast);
+        let (names, by_path) = read_names(dast);
         READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
+        PATH_NAMES.with(|r| *r.borrow_mut() = Some(by_path));
         let prior = boxes.prior;
         let (mut tables, mut ar, boxes, mut planned) = stages::plan::plan(
             Reader::new(dast, &settled),
@@ -609,6 +612,7 @@ impl Compiler {
         boxes.restart_if_needed().map_err(one)?;
         drop_unread_derived(dast, &settled, &mut tables);
         READ_NAMES.with(|r| *r.borrow_mut() = None);
+        PATH_NAMES.with(|r| *r.borrow_mut() = None);
         boxes.enter(Stage::Link);
         let root_warnings = stages::link::link(
             Reader::new(dast, &settled),
@@ -765,6 +769,18 @@ thread_local! {
     /// planned.
     static READ_NAMES: std::cell::RefCell<Option<Vec<&'static str>>> =
         const { std::cell::RefCell::new(None) };
+    /// Of those, the ones a reference's path names (`$p.text`), or one
+    /// it names reads (`$fig.caption`), while the document is planned:
+    /// not those read for what the document's tags imply alone.
+    static PATH_NAMES: std::cell::RefCell<Option<Vec<&'static str>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Whether a reference's path in the document being compiled names a
+/// derived prop of `name`, or one that reads it ([`PATH_NAMES`]); outside
+/// a compile, every name is.
+pub(crate) fn name_in_path(name: &str) -> bool {
+    PATH_NAMES.with(|r| r.borrow().as_ref().is_none_or(|read| read.contains(&name)))
 }
 
 /// How many entries the literal tuple `text` writes (`(4, 5, 6)`: 3),
@@ -842,9 +858,10 @@ fn derived_names() -> &'static [&'static str] {
 
 /// The derived props' names a reference in `dast` has in its path, a
 /// reference site's among them.
-fn read_names(dast: &Dast) -> Vec<&'static str> {
+fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     let all = derived_names();
     let mut read = Vec::new();
+    let mut by_path = Vec::new();
     // A collection's list of its items' values (`values`, #3822) is read
     // where a bare reference names it whole, or where it is written inside
     // an element that reads values, as a `<sum>` does.
@@ -970,16 +987,21 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
         read.push(name);
     }
-    // A label of one `<math>` is its math's LaTeX (#4375).
+    // A label of one `<math>` or `<m>`, alone in it, is its LaTeX
+    // (#4375).
     let label_of_math = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
                 && dast.str(n) == "label"
-                && dast
-                    .children(n)
-                    .iter()
-                    .any(|&c| element(c) && dast.str(c) == "math")
+                && matches!(
+                    dast.children(n)
+                        .iter()
+                        .filter(|&&c| !(dast.kind(c) == crate::dast::NodeKind::Text
+                            && dast.str(c).trim().is_empty()))
+                        .collect::<Vec<_>>()[..],
+                    [&c] if element(c) && matches!(dast.str(c), "math" | "m")
+                )
         });
     if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
         read.push(name);
@@ -1007,6 +1029,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
+                // A center, as a point or by coordinate, is its `cx` and
+                // `cy` (a cobweb's, derived).
+                "center" | "centerX1" | "centerX2" => &["cx", "cy"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
                 // joined by row and by place (#2970).
                 p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
@@ -1023,15 +1048,15 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 _ => &[],
             };
             for &part in std::iter::once(&part).chain(implied) {
-                if let Some(&name) = all.iter().find(|&&a| a == part)
-                    && !read.contains(&name)
-                {
-                    read.push(name);
+                if let Some(&name) = all.iter().find(|&&a| a == part) {
+                    if !read.contains(&name) {
+                        read.push(name);
+                    }
+                    if !by_path.contains(&name) {
+                        by_path.push(name);
+                    }
                 }
             }
-        }
-        if read.len() == all.len() {
-            break;
         }
     }
     // A position against an anchor, or whether a drag moves what is
@@ -1100,11 +1125,15 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
             if let Some(&name) = all
                 .iter()
                 .find(|&&d| d.eq_ignore_ascii_case(spelled.trim()))
-                && !read.contains(&name)
             {
-                read.push(name);
+                if !read.contains(&name) {
+                    read.push(name);
+                }
+                if !by_path.contains(&name) {
+                    by_path.push(name);
+                }
             }
         }
     }
-    read
+    (read, by_path)
 }

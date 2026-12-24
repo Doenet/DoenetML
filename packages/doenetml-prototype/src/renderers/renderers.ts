@@ -2,6 +2,7 @@ import React from "react";
 import { Label } from "./doenet/label";
 import type { GraphRenderers } from "./graph-renderers";
 import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
+import { lazyRenderer } from "./lazy-renderers";
 import {
     loadPrefigureRenderers,
     prefigureRenderers,
@@ -27,7 +28,6 @@ import {
     Ol,
     Li,
     Ul,
-    ChoiceInput,
     C,
     Feedback,
     Figure,
@@ -51,7 +51,6 @@ import {
     Cell,
     Row,
     Hint,
-    MathInput,
     NumberInput,
     Ref,
     SideBySide,
@@ -99,6 +98,11 @@ function fromGraphRenderers(name: keyof GraphRenderers): BasicComponent<any> {
     FromGraphRenderers.displayName = name;
     return FromGraphRenderers;
 }
+
+// In chunks of their own, loaded for a document that may draw them
+// (`lazy-renderers.ts`).
+const MathInput = lazyRenderer("MathInput");
+const ChoiceInput = lazyRenderer("ChoiceInput");
 
 const GraphRenderer = fromGraphRenderers("Graph");
 /** A graph, behind the boundary its renderers load at. */
@@ -506,6 +510,43 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     book: { component: _Fragment, passthroughChildren: true },
     xref: { component: Xref, passthroughChildren: true },
 };
+
+/** The renderers that typeset with MathJax. */
+const TYPESETTING = new Set<unknown>([
+    M,
+    MathRow,
+    PointInText,
+    Angle,
+    Embed,
+    MathInput,
+    ChoiceInput,
+]);
+
+/**
+ * The tags of a source that may typeset: those drawn by a renderer that
+ * typesets, a graph (its labels and values), and an answer (the inputs the
+ * core makes for it). A source with none of them loads no MathJax up front
+ * (`LazyMathJaxContext`); one that typesets all the same loads it when it
+ * first does.
+ */
+export const MAY_TYPESET_TAGS: readonly string[] = [
+    ...Object.entries(TEXT_MODE_COMPONENTS)
+        .filter(([, renderer]) => TYPESETTING.has(renderer.component))
+        .map(([tag]) => tag),
+    "graph",
+    "answer",
+];
+
+let mayTypesetPattern: RegExp | undefined;
+
+/** Whether `source` names a tag of `MAY_TYPESET_TAGS`, in any case. */
+export function mayTypesetMath(source: string): boolean {
+    mayTypesetPattern ??= new RegExp(
+        `<(?:${MAY_TYPESET_TAGS.join("|")})\\b`,
+        "i",
+    );
+    return mayTypesetPattern.test(source);
+}
 
 /**
  * The elements a core sends for a value, which a graph would draw as a label

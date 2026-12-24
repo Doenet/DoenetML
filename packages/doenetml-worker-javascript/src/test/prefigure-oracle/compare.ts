@@ -49,7 +49,8 @@ export interface OracleOutcome {
     xmlSameButHandles?: boolean;
     /**
      * The XML the same but for handle numbering and the known JS
-     * differences where cells is right (`JS_EXTRA_SHAPES`).
+     * differences where cells is right (`JS_EXTRA_SHAPES`,
+     * `SCIENTIFIC_ATTRIBUTE`).
      */
     xmlMatched?: boolean;
     warningsSame?: boolean;
@@ -100,6 +101,32 @@ export function withoutRepeatedShapes(xml: string): string {
         seen.add(key);
         return shape;
     });
+}
+
+/** The cause of a case whose only difference is `asCellsReadsScientific`'s. */
+export const SCIENTIFIC_ATTRIBUTE =
+    "scientific notation in an attribute (known JS difference, VALUES-2.8, #1849)";
+
+/**
+ * The DoenetML with each attribute value written in signed scientific
+ * notation (`dx="1e-20"`) spelled as the spec reads it, `1*e-20`: the
+ * product of the number and `e`, then the exponent added (VALUES-2.8,
+ * #1849), where the JS core reads 10 to the power. `null` when no
+ * attribute is written so. Only the JS side is run on it, to tell that
+ * reading apart from any other difference; the case itself is unchanged.
+ */
+export function asCellsReadsScientific(doenetML: string): string | null {
+    let changed = false;
+    const out = doenetML.replace(/<[A-Za-z][^<>]*>/g, (tag) =>
+        tag.replace(
+            /=(\s*)"(\s*[-+]?(?:\d+\.?\d*|\.\d+))[eE]([-+]\d+\s*)"/g,
+            (_m, ws, mantissa, exponent) => {
+                changed = true;
+                return `=${ws}"${mantissa}*e${exponent}"`;
+            },
+        ),
+    );
+    return changed ? out : null;
 }
 
 export function canonicalHandles(xml: string): string {
@@ -181,6 +208,8 @@ export function compareCase(
         loadErrorCodes?: string[];
         loadErrorMessages?: string[];
     },
+    /** The JS side of `asCellsReadsScientific`'s DoenetML, if any. */
+    jsAsCellsReads?: { xmls: string[] },
 ): OracleOutcome {
     const jsXmls = js.xmls.map(normalizeXml);
     const cellsXmls = cells.xmls.map(normalizeXml);
@@ -231,6 +260,26 @@ export function compareCase(
         }
         causes.push(JS_EXTRA_SHAPES);
     }
+    // A known JS difference where cells follows the spec (README): an
+    // attribute in scientific notation, which the JS core reads as a
+    // power of 10 and VALUES-2.8 as the product with `e` (#1849).
+    const scientific =
+        !xmlSame &&
+        !handlesOnly &&
+        !jsExtraShapes &&
+        jsAsCellsReads !== undefined &&
+        jsAsCellsReads.xmls.length === cellsXmls.length &&
+        jsAsCellsReads.xmls.every(
+            (x, i) =>
+                canonicalHandles(normalizeXml(x)) ===
+                canonicalHandles(cellsXmls[i]),
+        );
+    if (scientific) {
+        for (let i = causes.length - 1; i >= 0; i--) {
+            if (causes[i].startsWith("xml: ")) causes.splice(i, 1);
+        }
+        causes.push(SCIENTIFIC_ATTRIBUTE);
+    }
     const jsWarnings = js.warnings.map(warningKey).sort();
     const cellsWarnings = cells.warnings.map(warningKey).sort();
     const warningsSame =
@@ -255,7 +304,7 @@ export function compareCase(
         status: xmlSame && warningsSame ? "identical" : "different",
         xmlSame,
         xmlSameButHandles: xmlSame || handlesOnly,
-        xmlMatched: xmlSame || handlesOnly || jsExtraShapes,
+        xmlMatched: xmlSame || handlesOnly || jsExtraShapes || scientific,
         warningsSame,
         causes: [...new Set(causes)],
         js: { xmls: js.xmls, warnings: jsWarnings },

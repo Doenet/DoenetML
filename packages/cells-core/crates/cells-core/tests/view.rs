@@ -3181,6 +3181,41 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
     assert_eq!(p["blank"], false);
 }
 
+/// A bare `$a` of an answer not yet submitted is sent as the blank,
+/// flagged as one, and once submitted the flag is sent false; a `$t` of
+/// an empty text input stays empty, with no flag (CORE-REQUESTS row 201).
+#[test]
+fn a_bare_reference_to_an_unsubmitted_answer_is_the_blank() {
+    let mut doc = load(
+        r#"<p><answer name="a" type="text"><award>x</award></answer></p><p name="p">$a</p><textInput name="t"/><p name="q">$t</p>"#,
+    )
+    .unwrap();
+    let text_in = |doc: &Document, name: &str| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        let FlatDastElement::Element { children, .. } = element(&root, &view, doc, name) else {
+            panic!("{name} is drawn");
+        };
+        let id = children
+            .iter()
+            .find_map(|k| match k {
+                FlatDastContent::Element(e) => Some(e.id),
+                FlatDastContent::Text(_) => None,
+            })
+            .unwrap();
+        props(&root.elements[&id]).clone()
+    };
+    let p = text_in(&doc, "p");
+    assert_eq!(p["value"], "＿");
+    assert_eq!(p["blank"], true);
+    let q = text_in(&doc, "q");
+    assert_eq!(q["value"], "");
+    assert!(!q.contains_key("blank"));
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    let p = text_in(&doc, "p");
+    assert_eq!(p["blank"], false);
+}
+
 /// `inline` on an answer of choices draws the choice input it makes
 /// inline, as a dropdown, as written on a `<choiceInput>`.
 #[test]
@@ -5669,4 +5704,56 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
     );
     assert_ne!(series[0]["selectedStyle"], series[1]["selectedStyle"]);
     assert_eq!(series[0]["selectedStyle"], series[2]["selectedStyle"]);
+}
+
+#[test]
+fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() {
+    // #3847: a collect of texts or booleans named whole in a list is its
+    // items, of the type it gathers, written last (a capped list); before
+    // other items, refused. A collect read as points is refused, not one
+    // missing point. A paragraph's text nothing names warns of nothing.
+    let doc = load(
+        r#"<section name="s"><text>apple</text><text>fig</text><boolean>true</boolean><math displayDigits="5">3.14159</math></section><setup><collect componentType="text" from="$s" name="ct" /><collect componentType="boolean" from="$s" name="cb" /></setup><p name="a"><list name="ul">$ct</list>|$ul[2]|<list>kiwi $ct</list>|<list>false $cb</list>|<count>$ul</count></p><p name="b"><list>$ct kiwi</list></p><text>$ct</text>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(
+        doc.rendered_text(a),
+        "apple, fig|fig|kiwi, apple, fig|false, true|2"
+    );
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("write it last"));
+    // An error at the reference, a blank entry: the paragraph is kept,
+    // its text read where a display setting is written beside a `<text>`
+    // of a reference.
+    let b = doc.resolve_path("b").unwrap();
+    assert_eq!(doc.rendered_text(b), "\u{ff3f}, kiwi");
+    let doc = load(
+        r#"<graph name="g"><shortDescription>g</shortDescription><point>(1,2)</point><point>(3,4)</point></graph><collect name="c" from="$g" componentType="point"/><graph><shortDescription>h</shortDescription><polygon name="poly" vertices="$c"/></graph><p name="p">$poly.numVertices</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("collect read as points")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(
+        r#"<section name="s"><number displayDigits="5">3.14159</number><number>4</number></section><p name="a"><collect componentType="number" from="$s" name="cn" /></p><text>$cn</text>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }

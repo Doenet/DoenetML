@@ -1,6 +1,0 @@
-{
-    "reference/polygon.mdx#819587e7bd": {
-        "ref": "#4110",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
-    }
-}
