@@ -1386,7 +1386,14 @@ impl<'a> SourceReader<'a> {
         fn unhidden(d: &crate::dast::Dast, n: NodeId) -> bool {
             d.children(n).iter().all(|&c| match d.kind(c) {
                 NodeKind::Text => true,
-                NodeKind::Element => d.attr_peek(c, "hide").is_none() && unhidden(d, c),
+                // A collection or an extend brings components from
+                // elsewhere, with their own hides.
+                NodeKind::Element => {
+                    d.attr_peek(c, "hide").is_none()
+                        && d.attr_peek(c, "extend").is_none()
+                        && !d.str(c).eq_ignore_ascii_case("collect")
+                        && unhidden(d, c)
+                }
                 _ => false,
             })
         }
@@ -1398,39 +1405,151 @@ impl<'a> SourceReader<'a> {
             && unhidden(d, el.node)
     }
 
-    /// Whether every operand written in ordered list `e` of template `t`
-    /// is an element whose own `hide`, and whatever hides it there, the
-    /// list reads per entry (#2982): an element that is no typed or capped
-    /// list and has no repeat, collection or choice of its own, alone or
-    /// in `<group>`s. Not a
-    /// reference, whose source's hide the list doesn't read, nor an entry
-    /// of a list or a repeat written in it: an entry's `hide` after an
-    /// index stays refused there, not read as false.
-    fn hides_known(&self, t: TemplateId, e: ElemId) -> bool {
-        let Some(kids) = self.authored_entries(t, e) else {
+    /// Whether ordered list `e` of template `t` reads the own `hide` of
+    /// every entry (#2982, #4502). Each operand is one of:
+    /// - an element whose `hide`, and whatever hides it there, the list
+    ///   reads: no list, repeat, collection or choice, alone or in
+    ///   `<group>`s;
+    /// - a typed list whose entries are its element children, or its text;
+    /// - a bare reference by names to either, which takes its source's own
+    ///   `hide` (INHERITANCE-2.4); not to an input or an answer, whose
+    ///   reference is its value.
+    ///
+    /// Elsewhere (a repeat's items, a collection's, an indexed reference)
+    /// an entry's `hide` after an index stays refused, not read as false.
+    fn hides_known(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let children = el.children.clone();
+        if !children.is_empty() {
+            return children.iter().all(|c| match c {
+                Child::Text(_) => true,
+                Child::Elem(k) => self.plain_operand(t, *k, 0) || self.typed_list_known(t, *k),
+                Child::Macro(_) => false,
+            });
+        }
+        // References alone: the outline keeps none of a sort's children,
+        // its written ones are read where they are.
+        let d = self.dast;
+        let (node, scope) = (el.node, el.name_scope);
+        if node == NodeId::NONE || el.source != NodeId::NONE || el.extend.is_some() || el.cloned {
+            return false;
+        }
+        let mut any = false;
+        for &c in d.children(node) {
+            match d.kind(c) {
+                NodeKind::Text => {}
+                NodeKind::Macro if self.ref_operand_known(ar, t, scope, c) => any = true,
+                _ => return false,
+            }
+        }
+        any
+    }
+
+    /// Whether element `k` of template `t` hides by its own `hide` alone,
+    /// or in `<group>`s that do: no typed or capped list, repeat,
+    /// collection or choice ([`Self::hides_known`]).
+    fn plain_operand(&self, t: TemplateId, k: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        if !matches!(el.body, Body::Plain)
+            || crate::components::values::list::holds_sources(el.component_type)
+            || el.component_type.live_len().is_some()
+            || el.extend.is_some()
+            || el.cloned
+        {
+            return false;
+        }
+        if !el.component_type.plays(crate::components::Role::Group) {
+            return true;
+        }
+        depth < 8
+            && el.children.iter().all(|c| match c {
+                Child::Elem(x) => self.plain_operand(t, *x, depth + 1),
+                Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => false,
+            })
+    }
+
+    /// Whether element `k` of template `t` is a typed list whose entries'
+    /// own hides are known (#4502): its children all text, which hides
+    /// by nothing, or all elements with no group, list, repeat or choice
+    /// of their own, its `k`-th entry its `k`-th child.
+    fn typed_list_known(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        if !matches!(el.body, Body::Plain)
+            || !crate::components::values::list::holds_sources(el.component_type)
+            || el.component_type.live_len().is_some()
+            || el.extend.is_some()
+            || el.cloned
+        {
+            return false;
+        }
+        let elems = el
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Elem(_)))
+            .count();
+        // Its written children: the outline keeps no text beside elements.
+        let d = self.dast;
+        if el.node != NodeId::NONE
+            && !d.children(el.node).iter().all(|&c| match d.kind(c) {
+                NodeKind::Text => elems == 0 || d.str(c).trim().is_empty(),
+                NodeKind::Element => true,
+                _ => false,
+            })
+        {
+            return false;
+        }
+        el.children.iter().all(|c| match c {
+            Child::Text(s) => elems == 0 || self.dast.strings.get(*s).trim().is_empty(),
+            Child::Elem(x) => {
+                self.plain_operand(t, *x, 0)
+                    && !self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(crate::components::Role::Group)
+            }
+            Child::Macro(_) => false,
+        })
+    }
+
+    /// Whether `$ref` child `id` of ordered list `e` names, by a path of
+    /// names alone, a component whose own `hide` is its entry's (#4502),
+    /// or a typed list whose entries' are known.
+    fn ref_operand_known(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+    ) -> bool {
+        let d = self.dast;
+        if d.macro_parts(node)
+            .any(|p| d.part_indices(p).next().is_some())
+        {
+            return false;
+        }
+        let Ok(r) = self.plan_ref_naming(ar, t, scope, node) else {
             return false;
         };
-        fn plain(rd: &SourceReader<'_>, t: TemplateId, k: ElemId, depth: usize) -> bool {
-            let el = &rd.outlined(t).elems[k.index()];
-            if !matches!(el.body, Body::Plain)
-                || crate::components::values::list::holds_sources(el.component_type)
-                || el.component_type.live_len().is_some()
-                || el.extend.is_some()
-                || el.cloned
-            {
-                return false;
-            }
-            if !el.component_type.plays(crate::components::Role::Group) {
-                return true;
-            }
-            depth < 8
-                && el.children.iter().all(|c| match c {
-                    Child::Elem(x) => plain(rd, t, *x, depth + 1),
-                    Child::Text(s) => rd.dast.strings.get(*s).trim().is_empty(),
-                    Child::Macro(_) => false,
-                })
+        let plan = &ar.refs[r.index()];
+        let Some(&Step::Elem(target)) = plan.steps.last() else {
+            return false;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
         }
-        kids.into_iter().all(|k| plain(self, t, k, 0))
+        let rt = self.template_up(t, plan.hops);
+        let ty = self.outlined(rt).elems[target.index()].component_type;
+        // A bare reference to an input, an answer, an award or a choice is its value
+        // (REFERENCES-1.3), which the sort doesn't hide.
+        if ty.bare_reference_is_value() {
+            return false;
+        }
+        let group = ty.plays(crate::components::Role::Group);
+        (self.plain_operand(rt, target, 0) && !group) || self.typed_list_known(rt, target)
     }
 
     /// A path too deep that ends on `hide` or `hidden` after an entry of a
@@ -1461,7 +1580,7 @@ impl<'a> SourceReader<'a> {
         let r = self
             .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
             .ok()?;
-        let plan = &ar.refs[r.index()];
+        let plan = &ar.refs[r.index()].clone();
         // An entry of a list of values: an entry that is a component has
         // its own path, no list prop.
         if plan.entries.is_empty()
@@ -1499,7 +1618,7 @@ impl<'a> SourceReader<'a> {
             && crate::components::ListShape::new(list_ty, None).own_hides()
             && plan.entries.len() == 1
             && plan.entries[0].index.constant_value().is_some()
-            && self.hides_known(rt, e)
+            && self.hides_known(ar, rt, e)
         {
             let plan = &mut ar.refs[r.index()];
             plan.node = m;
