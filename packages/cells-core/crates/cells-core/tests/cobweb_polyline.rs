@@ -132,3 +132,42 @@ fn vertices_of_a_live_count_are_no_polylines_vertices() {
     let doc = load(&src("2")).unwrap();
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2");
 }
+
+/// `correctVertices` is a flag for each vertex graded, as many as a count
+/// a value gives leaves: shown, repeated over, indexed, and the operands
+/// of a connective, each past them no operand (LISTS-2.5).
+#[test]
+fn the_flags_of_a_live_count_are_the_operands_of_a_connective() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="3"/><graph decorative><function name="f">x/2</function>
+             <cobwebPolyline name="c" function="$f" initialPoint="(1,0)" numPoints="$n"/></graph>
+           <p name="flags">$c.correctVertices|<list>$c.correctVertices</list>|<repeat for="$c.correctVertices" valueName="v">$v</repeat>|$c.correctVertices[2]</p>
+           <p name="iterates"><list>$c.iterateValues</list></p>
+           <p name="ops"><and>$c.correctVertices</and> <or>$c.correctVertices</or> <xor>$c.correctVertices</xor> <iff>$c.correctVertices</iff> <and>true $c.correctVertices</and> <or>$c.correctVertices true</or></p>
+           <sequence name="s" length="$n"/><repeat name="r" for="$s" valueName="v"><boolean>$v &lt; 4</boolean></repeat>
+           <p name="rep"><and>$r</and> <or>$r</or> <xor>$r</xor> <iff>$r</iff></p>"#,
+    )
+    .unwrap();
+    let text =
+        |doc: &cells_core::Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    let ops = "false true true false false true";
+    assert_eq!(
+        text(&doc, "flags"),
+        "false, true|false, true|falsetrue|true"
+    );
+    assert_eq!(text(&doc, "iterates"), "1, 0.5");
+    assert_eq!(text(&doc, "ops"), ops);
+    assert_eq!(text(&doc, "rep"), "true true false true");
+    common::type_into(&mut doc, "n", "5");
+    assert_eq!(
+        text(&doc, "flags"),
+        "false, true, true, true|false, true, true, true|falsetruetruetrue|true"
+    );
+    assert_eq!(text(&doc, "ops"), "false true false false false true");
+    assert_eq!(text(&doc, "rep"), "false true false false");
+    // None graded: what each gives of no operand.
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(text(&doc, "flags"), "|||\u{ff3f}");
+    assert_eq!(text(&doc, "ops"), "true false false true true true");
+    assert_eq!(text(&doc, "rep"), "true true true true");
+}
