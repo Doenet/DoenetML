@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::byte;
-use crate::program::{Reduction, Statistic, SymKind, VecOp};
+use crate::program::{Reduction, Statistic, VecOp};
 
 component! {
     /// `<summaryStatistics statisticsToDisplay="mean median">2 4 $l</summaryStatistics>`:
@@ -111,20 +111,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
-    let texts: Vec<bool> = pieces
-        .iter()
-        .map(|p| ctx.entry_kind(p) == Some(ValueKind::Text))
-        .collect();
-    let mut args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
-    // A text is data when it reads as a number.
-    for (arg, text) in args.iter_mut().zip(texts) {
-        if text {
-            *arg = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::TextNumber),
-                vec![*arg],
-            ));
-        }
-    }
+    // A text is data when it reads as a number (LISTS-2.5).
+    let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
     let stat = |s: Statistic| -> Wire {
         if args.is_empty() {
             return match s {

@@ -165,12 +165,17 @@ impl<'a> Planning<'a> {
         }
         let k = only.index.constant_value();
         let pieces = self.parsed.record_ref(rt, x)?.list_pieces().to_vec();
-        // The component a piece is, when it writes its `hide`.
+        // The component a piece is, when it writes its `hide`: not a
+        // `<group>`, whose hide is around the entry (INHERITANCE-2.4).
         let hiding = |pl: &Self, q: RefId| -> Option<ElemId> {
             let Some(&Step::Elem(c)) = pl.ar.refs[q.index()].steps.last() else {
                 return None;
             };
-            let node = pl.rd.referent_row(rt, c).node;
+            let row = pl.rd.referent_row(rt, c);
+            if row.component_type.plays(Role::Group) {
+                return None;
+            }
+            let node = row.node;
             (node != NodeId::NONE && pl.rd.dast.attr_peek(node, "hide").is_some()).then_some(c)
         };
         if !pieces
@@ -1292,6 +1297,18 @@ impl<'a> Planning<'a> {
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));
+                                // And its hide (INHERITANCE-2.4), but for a
+                                // component whose bare reference is its
+                                // value (REFERENCES-1.3).
+                                let shown_as_itself = self
+                                    .rd
+                                    .ref_target_type(&self.ar, t, *q)
+                                    .ok()
+                                    .flatten()
+                                    .is_some_and(|ty| !ty.bare_reference_is_value());
+                                if !capped && shown_as_itself {
+                                    rows.push((k as u32, EntryOf::HiddenWith(*q)));
+                                }
                             }
                             1
                         }

@@ -22,3 +22,5 @@ a typed tuple writing one value twice: the first write wins: cells 23 · essenti
 a typed tuple writes the entries that run backward: cells 25 · essential 7 · constant 13 · instrs 5 · components 5
 immediateValue of an input bound to a number is that number: cells 43 · essential 14 · constant 18 · instrs 11 · components 6
 content mixing text and a reference is a formula written back through: cells 41 · essential 14 · constant 14 · instrs 13 · components 7
+content comes before bindValueTo: cells 46 · essential 21 · constant 14 · instrs 11 · components 9
+list written with a reference is an error, and the input is plain: cells 27 · essential 10 · constant 13 · instrs 4 · components 5

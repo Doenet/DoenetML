@@ -502,7 +502,13 @@ impl<'c> Builder<'c> {
         for item in items {
             columns.push(self.targets_of(item, prop, plan, expected, scope)?);
         }
-        let n = columns.iter().map(Vec::len).max().unwrap_or(1);
+        // Among no items (a repeat of none yet) as many as are read, as a
+        // missing item names.
+        let n = columns
+            .iter()
+            .map(Vec::len)
+            .max()
+            .unwrap_or(expected.unwrap_or(1));
         let missing = self.missing_slot();
         for col in &mut columns {
             if col.len() != n {
@@ -613,14 +619,46 @@ impl<'c> Builder<'c> {
                     .checked_sub(1)
                     .and_then(|i| shape.own_hide_slots(n).nth(i)),
             });
-            return Ok(vec![match pi {
-                Some(pi) => self.slot(c, pi),
-                None => self.missing_slot(),
-            }]);
+            let Some(pi) = pi else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let own = self.slot(c, pi);
+            // Hidden with what is around the list too (LISTS-2.7).
+            if matches!(which, EntryHide::Hidden)
+                && let Some(hidden) =
+                    RefProp::named(self.components.component_type[c.index()], "hidden")
+                && let [list] =
+                    self.value_targets(Resolved::Comp(c), Some(hidden), plan, None, scope)?[..]
+            {
+                return Ok(vec![self.op_slot(OpSpec::Max, &[own, list], scope)]);
+            }
+            return Ok(vec![own]);
         }
         // A math's text or LaTeX after its prop (#4417), as the template
         // graph makes it.
-        let slots = self.value_targets(target, prop, plan, None, scope)?;
+        // The coordinates of a point whose count follows a value: the tuple
+        // of those it has (#2989), as the template graph makes it.
+        let coords = match prop {
+            Some(prop) => self.live_coords(&target, prop, plan, scope)?,
+            None => None,
+        };
+        let slots = match coords {
+            Some((parts, live)) => {
+                let spec = OpSpec::Sym(SymKind::LiveList {
+                    n: crate::limits::byte(parts.len()),
+                    width: 1,
+                    tuple: true,
+                    kinds: 0,
+                });
+                let mut inputs = vec![live];
+                inputs.extend(parts);
+                let s = self.op_slot(spec, &inputs, scope);
+                self.derived.insert(s, crate::program::ValueType::Math);
+                self.typed_slots.push((s, crate::program::ValueType::Math));
+                vec![s]
+            }
+            None => self.value_targets(target, prop, plan, None, scope)?,
+        };
         let missing = self.missing_slot();
         // A boolean's text: `true` or `false` (#4378).
         if then.boolean {

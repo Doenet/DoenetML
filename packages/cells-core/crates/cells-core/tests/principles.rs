@@ -631,8 +631,8 @@ fn d47_d68_hide_given_a_number_or_a_text_is_a_type_mix() {
 
 /// LISTS-2.5: a `<sort>`'s or `<shuffle>`'s items have one type, decided at
 /// load, a number and a math one (LISTS-2.5): a mix is `doenet-e0076`. Bare
-/// text beside components is read as their type; with `type` written, the
-/// pieces have that type and count.
+/// text beside components is read as their type; a value type written
+/// converts the other values, but no object (LISTS-2.8).
 #[test]
 fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     for (src, kinds) in [
@@ -653,8 +653,8 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
             "<point>, <number>",
         ),
         (
-            r#"<sort type="number">3 <text>b</text></sort>"#,
-            "<number>, <text>",
+            r#"<sort type="number">3 $P</sort><point name="P">(1,2)</point>"#,
+            "<number>, <point>",
         ),
     ] {
         let (code, message) = load_error(src);
@@ -666,9 +666,11 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
            <p name="nm"><sort><number>4</number> $m 1</sort></p>
            <p name="texts"><sort><text>b</text> a 1</sort></p>
            <p name="maths"><sort>$n x 1</sort></p>
-           <p name="bools"><sort>$b false</sort></p>"#,
+           <p name="bools"><sort>$b false</sort></p>
+           <p name="typed"><sort type="text">$n <text>b</text> $b 10</sort></p>"#,
     )
     .unwrap();
+    assert_eq!(text(&doc, "typed"), "10, 2, b, true");
     assert_eq!(text(&doc, "nm"), "1, π, 4");
     assert_eq!(text(&doc, "texts"), "1, a, b");
     assert_eq!(text(&doc, "maths"), "1, 2, x");
