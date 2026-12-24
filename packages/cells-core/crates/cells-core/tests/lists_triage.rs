@@ -176,7 +176,7 @@ fn a_plain_math_input_bound_to_a_select_of_one_is_bound_to_it() {
         r#"<p><selectFromSequence name="b" from="6" to="6"/></p><mathInput name="mb"><label>b</label>$b</mathInput><p name="p">$mb</p>"#,
     )
     .unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| &*d.code).collect();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(
         codes,
         ["cells-request-lands-nowhere"],
