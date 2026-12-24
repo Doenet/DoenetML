@@ -8,6 +8,8 @@ spec! {
     case "a polygon holds the vertices given, and nothing past them" {
         doenet r#"<graph><polygon name="p" vertices="(1,2) (3,5) (-5,2)"/></graph>
                   <number name="past">$p.x4</number>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name"]
         expect {
             "p.numVertices" = 3, "p.vertex2" = (3, 5), "p.x3" = -5, "p.y1" = 2,
             "p.vertices" = [1, 2, 3, 5, -5, 2], "past.value" = crate::program::MISSING,
@@ -34,6 +36,8 @@ spec! {
         doenet r#"<graph>
                     <polygon name="pg" vertices="(1,2) (3,4) (-5,6) ($pg.vertex3[1]+$pg.vertex2[1]-$pg.vertex1[1], $pg.vertex3.y+$pg.vertex2.y-$pg.vertex1.y)"/>
                   </graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name", "cells-entry-name", "cells-entry-name", "cells-entry-name", "cells-entry-name"]
         expect { "pg.vertex4" = (-3, 8) }
         request { "pg.x1" = 0, "pg.y1" = 0 }
         expect { "pg.vertex4" = (-2, 10) }

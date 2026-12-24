@@ -882,6 +882,26 @@ fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
     );
 }
 
+/// A button draws in a style's colors, as a graphical object does
+/// (INHERITANCE-1.5): its style is 1 with none written, and a 0 the
+/// DoenetML decides through a reference is a warning at the attribute,
+/// read as not written (#2983).
+#[test]
+fn a_button_draws_in_style_1_and_a_style_0_on_it_is_read_as_not_written() {
+    let doc = load(
+        r#"<number name="n">0</number><number name="m">1</number><updateValue name="uv" target="$m" newValue="2" styleNumber="$n"/><updateValue name="uw" target="$m" newValue="3"/><p name="p">$uv.styleNumber $uw.styleNumber</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1 1");
+    let warnings: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0048")
+        .map(|d| d.attribute.clone())
+        .collect();
+    assert_eq!(warnings, vec![Some("styleNumber".to_string())]);
+}
+
 /// A size that can't be read is an error at the attribute, read as not
 /// written: the input is drawn at its default, with no error box (#2995).
 #[test]
@@ -1059,4 +1079,46 @@ fn a_component_with_no_value_in_a_value_tag_is_a_blank_with_a_warning() {
     let text = |name| doc.rendered_text(doc.resolve_path(name).unwrap());
     assert_eq!(text("n"), "＿|＿|＿");
     assert_eq!(text("m"), "＿");
+}
+
+#[test]
+fn an_entry_read_by_its_deprecated_name_is_read_with_a_warning() {
+    // PROPERTIES-1.5, #3448: each name made for an entry by rule warns,
+    // once, at its reference; the index forms, a point's `x`, and a name
+    // a tag defines on purpose (a line's `coeffVar1`) do not.
+    let doc = load(
+        r#"<point name="P">(2,3)</point>
+        <graph>
+          <triangle name="t" vertices="(1,2) (3,4) (5,0)"/>
+          <lineSegment name="l" endpoints="(-5,9) (1,2)"/>
+          <line name="ln" through="(0,0) (1,1)"/>
+        </graph>
+        <vector name="v" tail="(1,5)" head="(7,3)"/>
+        <setup><math name="m">(a,b,c,d)</math></setup>
+        <p name="old">$P.x1 $t.vertexX1_2 $l.endpoint2 $v.headX1 $m.x4</p>
+        <p name="new">$P.x $P[2] $P.xs[1] $t.vertices[1] $v.head $m[4] $ln.coeffVar1</p>"#,
+    )
+    .unwrap();
+    let warned: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-entry-name")
+        .map(|d| {
+            assert_eq!(d.kind, DiagnosticKind::Warning);
+            d.message.split('`').nth(1).unwrap()
+        })
+        .collect();
+    assert_eq!(
+        warned,
+        [
+            "$P.x1",
+            "$t.vertexX1_2",
+            "$l.endpoint2",
+            "$v.headX1",
+            "$m.x4"
+        ]
+    );
+    let text = |n| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("old"), "2 2 (1, 2) 7 d");
+    assert_eq!(text("new"), "2 3 2 (1, 2) (7, 3) d -1");
 }

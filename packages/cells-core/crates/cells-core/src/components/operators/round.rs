@@ -65,6 +65,10 @@ component! {
         numDigits: Scalar,
         // What a full simplify of its value assumes (ADR 0102).
         assumptions: Math,
+        // Its value's tuples made vectors, its pairs intervals, after
+        // the operator, as the current core's (#2866).
+        createVectors: On,
+        createIntervals: On,
     }
     children: Value,
     planner: Plan(plan),

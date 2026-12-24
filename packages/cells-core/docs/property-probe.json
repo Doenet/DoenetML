@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 19,
-            "computed": 71,
+            "computed": 69,
             "meta": 3,
             "style": 9
         },
-        "missing_properties": 102,
+        "missing_properties": 100,
         "probed_tags": 269,
         "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 405,
+        "refused_attributes": 352,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -34,7 +34,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 50,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "activity": {
             "attributes": 34,
@@ -323,7 +323,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 50,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "cell": {
             "attributes": 13,
@@ -537,18 +537,7 @@
                 "attribute echo": ["assumptions"]
             },
             "properties": 49,
-            "refused": [
-                "disabled",
-                "format",
-                "simplify",
-                "expand",
-                "createVectors",
-                "createIntervals",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
-                "assumptions"
-            ]
+            "refused": ["disabled", "assumptions"]
         },
         "coords": {
             "attributes": 27,
@@ -560,7 +549,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "cumulativeMax": {
             "attributes": 14,
@@ -620,7 +609,7 @@
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
-            "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
+            "refused": ["disabled", "nearestPointAsCurve"]
         },
         "description": {
             "attributes": 6,
@@ -769,18 +758,7 @@
                 "attribute echo": ["assumptions"]
             },
             "properties": 52,
-            "refused": [
-                "disabled",
-                "format",
-                "simplify",
-                "expand",
-                "createVectors",
-                "createIntervals",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
-                "assumptions"
-            ]
+            "refused": ["disabled", "parseScientificNotation", "assumptions"]
         },
         "extractMathOperator": {
             "attributes": 11,
@@ -810,7 +788,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 50,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "footnote": {
             "attributes": 6,
@@ -828,7 +806,7 @@
             "attributes": 33,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
+            "refused": ["disabled", "nearestPointAsCurve"]
         },
         "functionIterates": {
             "attributes": 14,
@@ -842,7 +820,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "givenAnswer": {
             "attributes": 6,
@@ -1001,7 +979,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "legend": {
             "attributes": 13,
@@ -1114,9 +1092,7 @@
         },
         "matrixInput": {
             "attributes": 26,
-            "missing": {
-                "computed": ["columns", "rows"]
-            },
+            "missing": {},
             "properties": 34,
             "refused": []
         },
@@ -1124,7 +1100,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "md": {
             "attributes": 10,
@@ -1154,13 +1130,13 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "median": {
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "men": {
             "attributes": 10,
@@ -1172,13 +1148,13 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "mod": {
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "module": {
             "attribute_errors": [
@@ -1454,7 +1430,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "proof": {
             "attribute_errors": ["asList: cells-unsupported"],
@@ -1557,7 +1533,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "row": {
             "attributes": 12,
@@ -1686,7 +1662,7 @@
             "attributes": 29,
             "missing": {},
             "properties": 51,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "setup": {
             "attributes": 6,
@@ -1718,7 +1694,7 @@
             "attributes": 28,
             "missing": {},
             "properties": 50,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "slider": {
             "attributes": 24,
@@ -1805,7 +1781,7 @@
             "attributes": 31,
             "missing": {},
             "properties": 53,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "statement": {
             "attributes": 15,
@@ -1894,7 +1870,7 @@
             "attributes": 30,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "summaryStatistics": {
             "attributes": 12,
@@ -2008,7 +1984,7 @@
             "attributes": 31,
             "missing": {},
             "properties": 53,
-            "refused": ["disabled", "createVectors", "createIntervals"]
+            "refused": ["disabled"]
         },
         "variantControl": {
             "attributes": 12,

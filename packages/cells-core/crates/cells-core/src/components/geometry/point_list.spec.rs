@@ -73,7 +73,7 @@ spec! {
 
     case "a copy has the referent's points, and a drag of its entry moves them" {
         doenet r#"<graph><list type="point" name="pl">(1,2) (3,4)</list></graph>
-                  <graph><list type="point" name="c" extend="$pl"/></graph>"#;
+                  <graph><list name="c" extend="$pl"/></graph>"#;
         expect { "c.points" = [1, 2, 3, 4], "c.numPoints" = 2 }
         request { "c[1].x" = 5, "c[1].y" = 6 }
         expect { "pl.point1" = (5, 6), "c.point1" = (5, 6) }

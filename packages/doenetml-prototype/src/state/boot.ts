@@ -137,11 +137,13 @@ export async function withHandshakeBudget<T>(
 /**
  * End a worker taken for wedged at once. A wedged worker serializes every
  * call behind the one that hung, so its own `terminate` would not answer:
- * its thread is ended without one, as `DocViewer` does on a timeout.
+ * its thread is ended without one, as `DocViewer` does on a timeout. It is
+ * ended as wedged (`suspectWedge`), so a worker shared with other documents
+ * takes no more cores, and a retry starts on another.
  */
 export function killWedgedWorker(instance: DoenetInstance) {
     const { terminate } = instance;
     instance.worker = undefined;
     instance.terminate = undefined;
-    terminate?.();
+    terminate?.(true);
 }
