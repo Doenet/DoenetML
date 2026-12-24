@@ -768,7 +768,8 @@ fn check_capped(
         };
         if n > MAX_LIVE_ITEMS as f64 {
             return Err(Error::Unsupported(format!(
-                "a <{tag}> of a collection of {n} items: it reads at most {MAX_LIVE_ITEMS}"
+                "a <{tag}> of a collection of {n} items: it reads at most {MAX_LIVE_ITEMS} when their count is computed, and {} when it is written",
+                crate::limits::MAX_WIDE_VEC_IN - 1
             )));
         }
     }
