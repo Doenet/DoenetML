@@ -59,13 +59,7 @@ impl Outlining<'_> {
         let key = (t, e);
         // A group made again as the choice it extends (a select, ADR 0140)
         // copies nothing: its choice holds what it shows.
-        let el = &self.outlined(t).elems[e.index()];
-        if matches!(el.body, Body::Choice(_))
-            && el.source != NodeId::NONE
-            && el.node != NodeId::NONE
-            && self.dast.kind(el.node) == NodeKind::Element
-            && self.dast.str(el.node) == "group"
-        {
+        if self.group_made_a_choice(t, e) {
             return Ok(());
         }
         if self.expanded.contains(&key) || self.tables[t.index()].is_box(e) {
@@ -158,6 +152,11 @@ impl Outlining<'_> {
         let p = self
             .with_clones(|cp| cp.plan_extend(t, e))?
             .expect("a container copy extends");
+        // Planning made it again as the select it extends (#3893): it
+        // copies nothing.
+        if self.group_made_a_choice(t, e) {
+            return Ok(());
+        }
         // `<graph extend="$x.prop"/>` is no container copy: planning refuses
         // it as an extend of a prop.
         if self.ar.refs[p.index()].prop.is_some() {
@@ -228,6 +227,35 @@ impl Outlining<'_> {
                 }
             }
         };
+        // A copy of a group made again as the select it extends (`$gs` of
+        // `<group name="gs" extend="$s"/>`, #3893): that select made again
+        // here too, as the group is.
+        if r != ROOT_SCOPE
+            && self.outlined(t).elems[e.index()]
+                .component_type
+                .plays(Role::Group)
+            && self.is_container_copy(rt, r)
+        {
+            self.expand_container_copy(rt, r)?;
+        }
+        if r != ROOT_SCOPE
+            && self.outlined(t).elems[e.index()]
+                .component_type
+                .plays(Role::Group)
+            && self.group_made_a_choice(rt, r)
+        {
+            let ty = self.outlined(rt).elems[r.index()].component_type;
+            {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = ty;
+                el.planned_as = ty;
+            }
+            let mut done = HashSet::default();
+            self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            // The lists its options hold settle now, as the group's did.
+            self.settle_lists();
+            return Ok(());
+        }
         Reader::new(self.dast, &self.settled).referent_type(
             &self.ar,
             self.boxes.visible(&self.tables),
@@ -260,6 +288,18 @@ impl Outlining<'_> {
             }
         }
         Ok(())
+    }
+
+    /// Whether element `e` of template `t` is a `<group>` written to
+    /// extend a select, made again as that select (#3893): a choice now,
+    /// holding what it shows, so no container copy.
+    fn group_made_a_choice(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        matches!(el.body, Body::Choice(c) if !self.settled.choices[c.index()].reactive)
+            && el.source != NodeId::NONE
+            && el.node != NodeId::NONE
+            && self.dast.kind(el.node) == NodeKind::Element
+            && self.dast.str(el.node) == "group"
     }
 
     /// The one option's template of the select whose pick reference `p`
@@ -999,11 +1039,9 @@ impl Outlining<'_> {
         Ok(out)
     }
 
-    /// Whether element `g` of template `t` is a `<group>` that holds
-    /// nothing: no element, no reference and no text but white space.
     /// The text element `re` of template `rt` holds, written in the source
     /// as text alone: no element, reference, copy or extend, and not as
-    /// LaTeX (`isLatex`).
+    /// LaTeX (`isLatex`, unless written "false").
     fn written_text_of(&self, rt: TemplateId, re: ElemId) -> Option<String> {
         let el = &self.outlined(rt).elems[re.index()];
         let d = self.rd().dast;
@@ -1011,7 +1049,10 @@ impl Outlining<'_> {
         if el.extend.is_some()
             || el.cloned
             || el.node == NodeId::NONE
-            || d.attr_peek(el.node, "isLatex").is_some()
+            || d.attr_peek(el.node, "isLatex").is_some_and(|a| {
+                let v: String = d.attr_children(a).iter().map(|&n| d.str(n)).collect();
+                !v.trim().eq_ignore_ascii_case("false")
+            })
         {
             return None;
         }
@@ -1021,6 +1062,8 @@ impl Outlining<'_> {
             .then(|| kids.iter().map(|&c| d.str(c)).collect())
     }
 
+    /// Whether element `g` of template `t` is a `<group>` that holds
+    /// nothing: no element, no reference and no text but white space.
     fn empty_group(&self, t: TemplateId, g: ElemId) -> bool {
         let el = &self.outlined(t).elems[g.index()];
         let ty = el.component_type;
@@ -1302,6 +1345,15 @@ impl Outlining<'_> {
                 ))
         {
             let ty = self.outlined(st).elems[se.index()].component_type;
+            // A select of several, or of a count read at run time, is a
+            // collection, which keeps its kind: no group (REFERENCES-2.2).
+            if self.settled.choices[cid.index()].num_to_select != Some(1) {
+                return Err(Error::ExtendTypeMismatch {
+                    referent: self.ar.ref_display(self.dast, p).to_string(),
+                    referent_type: ty.tag().into(),
+                    component_type: component_type.tag().into(),
+                });
+            }
             {
                 let el = &mut self.outlined_mut(t).elems[e.index()];
                 el.component_type = ty;
@@ -1309,6 +1361,9 @@ impl Outlining<'_> {
             }
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            // Rebuilt after the lists settled: the lists its options hold
+            // (`<list type="math">`) settle now, as the source's did.
+            self.settle_lists();
             return Ok(Some(p));
         }
         // The item of a repeat whose `for` names nothing: no iteration is

@@ -1306,6 +1306,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
         | SymKind::PanelLayout { .. }
+        | SymKind::ParseLength
         | SymKind::TextOnBlank
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
@@ -1799,6 +1800,18 @@ fn run_text(
             out[0] = (0..n as usize)
                 .find(|&i| text_of(v(2 + 2 * i)) == written)
                 .map_or(v(1), |i| v(3 + 2 * i));
+        }
+        SymKind::ParseLength => {
+            let x = v(0);
+            let length = (!is_missing(x) && !x.is_nan())
+                .then(|| texts.as_deref().and_then(|t| t.get(x)))
+                .flatten()
+                .and_then(crate::components::Length::parse);
+            let (size, absolute) = length.map_or((f64::NAN, f64::NAN), |l| {
+                (l.size, if l.absolute { 1.0 } else { 0.0 })
+            });
+            out[0] = size;
+            out[1] = absolute;
         }
         SymKind::PanelLayout { n } => {
             let n = n as usize;

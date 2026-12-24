@@ -60,8 +60,8 @@ fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     let label = r.text(c, "submitLabel");
     let written = r.doc.attr_text(c, "submitLabel").is_some()
         || r.doc.attr_text(c, "submitLabelNoCorrectness").is_some();
-    if !written && label == "Check Work" {
-        "Submit Response".into()
+    if !written && label == r.word("answer-submit-label", "Check Work") {
+        r.word("answer-submit-label-no-correctness", "Submit Response")
     } else {
         label
     }

@@ -32,6 +32,7 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
+pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
@@ -549,6 +550,8 @@ component_types! {
     Lorem => structure::lorem::LOREM,
     /// `<displayDoenetML>`: DoenetML shown as text (ADR 0119).
     DisplayDoenetML => values::display_doenetml::DEFINITION,
+    /// `<componentSize>`: a size written as text (CORE-REQUESTS row 212).
+    ComponentSize => values::component_size::DEFINITION,
     // parsons group
     /// `<parsons>`: blocks a student arranges into a solution column.
     Parsons => inputs::parsons::DEFINITION,

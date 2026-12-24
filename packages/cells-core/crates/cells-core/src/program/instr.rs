@@ -481,6 +481,13 @@ pub enum SymKind {
         /// Whether a percentage is a share of something here.
         percent: bool,
     },
+    /// A length written as text (`300px`, `50%`, `3em`): input 0 a string
+    /// id, its size and whether it is absolute (1, in pixels) or not (0,
+    /// in percent), as an attribute's length is read
+    /// ([`crate::components::Length::parse`]); NaN for both where it is no
+    /// length (a `<componentSize>`, CORE-REQUESTS row 212). Reads the
+    /// string and makes none.
+    ParseLength,
     /// A side-by-side's layout for `n` panels (ATTRIBUTES-1.3, #3010):
     /// inputs 0 to 4 the texts it writes for `widths`, `width`,
     /// `margins`, `vAligns` and `vAlign`, 5 to 9 its `<sbsGroup>`'s, each
@@ -1486,6 +1493,7 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::LineCoeffs => 3,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
+            SymKind::ParseLength => 2,
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
@@ -1632,6 +1640,7 @@ impl SymKind {
                 | SymKind::TextChoice { .. }
                 | SymKind::SizeText { .. }
                 | SymKind::PanelLayout { .. }
+                | SymKind::ParseLength
                 | SymKind::TextPlace { .. }
                 | SymKind::PlaceText { .. }
                 | SymKind::TextItemsNamed { .. }
@@ -1941,6 +1950,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::PanelLayout { .. }) => 10,
+            OpSpec::Sym(SymKind::ParseLength) => 1,
             OpSpec::Sym(SymKind::MathPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::NumberPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
@@ -2313,6 +2323,7 @@ mod arity {
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::PanelLayout { n: 2 }),
+            OpSpec::Sym(SymKind::ParseLength),
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
@@ -2624,6 +2635,7 @@ mod arity {
                     SymKind::PiecewisePieces => 133,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
+                    SymKind::ParseLength => 139,
                     SymKind::PlaceMath { .. } => 136,
                 }
             }
@@ -2631,7 +2643,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 167;
+    const N_TAGS: usize = 168;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

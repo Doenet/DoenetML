@@ -1054,8 +1054,8 @@ expectedFailures:
             - 'after the load: no error at "$w.x"'
             - 'after the load: unexpected warning doenet-w0193 at "$w.x"'
     cells:
-        ref: "#3825"
-        reason: "the error is at $w.x, but the iterations of the repeatForSequence show as a list: 1( 1, 0 ), 2( 2, 0 )"
+        ref: "#4791"
+        reason: "the cells core shows \"⟦⟧, ⟦⟧\", keeping the comma between iterations in error as LISTS-2.1 has it; the case expects the JavaScript core's #3303 behavior, no comma"
         fails:
             - "after the load: shows"
 ```
@@ -1131,7 +1131,6 @@ expectedFailures:
         reason: "a group of composites is taken as an item of several components, and a name after an item of several references is not read yet"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$d.P"'
             - 'after the load: unexpected error doenet-e0094 at "$d.P"'
 ```
 
