@@ -1910,8 +1910,11 @@ fn run_text(
             partial,
             unordered,
             exact,
+            live,
         } => {
             let t = texts.as_deref();
+            // An entry past a live side's end is none.
+            let entry = |side: u8, i: usize| live & (1 << side) == 0 || !v(i).is_nan();
             let text_of = |x: f64| {
                 if is_missing(x) || x.is_nan() {
                     ""
@@ -1926,11 +1929,13 @@ fn run_text(
                     .collect()
             } else {
                 (0..given as usize)
+                    .filter(|&i| entry(0, i))
                     .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
                     .collect()
             };
             let at = given.max(1) as usize;
             let wanted: Vec<String> = (at..at + n as usize)
+                .filter(|&i| entry(1, i))
                 .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
                 .collect();
             out[0] = texts::list_match(&typed, &wanted, partial, unordered && !exact, exact);

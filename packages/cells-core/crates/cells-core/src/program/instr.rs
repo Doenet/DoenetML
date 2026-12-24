@@ -988,6 +988,10 @@ pub enum SymKind {
         unordered: bool,
         /// Entries match only where they stand (`matchByExactPositions`).
         exact: bool,
+        /// The sides whose count follows a value (bit 0 the `typed` texts,
+        /// bit 1 the `n`): a missing one there is past its end, no entry
+        /// (the values chosen in a choice input, #3691).
+        live: u8,
     },
     /// Input 0 a math read as a matrix, as a matrix input reads a value
     /// ([`Engine::matrix_size`](crate::sym::Engine::matrix_size)): a
@@ -2447,6 +2451,7 @@ mod arity {
                 partial: true,
                 unordered: false,
                 exact: false,
+                live: 0,
             }),
             OpSpec::Sym(SymKind::TextNumber),
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
