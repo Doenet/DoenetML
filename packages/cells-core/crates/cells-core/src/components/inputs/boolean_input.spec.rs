@@ -67,4 +67,10 @@ spec! {
         request { "bi.value" = 1 }
         expect { "t.value" = "true" }
     }
+
+    // Written bare, its prefill is true, as a flag is.
+    case "a bare prefill is true" {
+        doenet r#"<booleanInput name="a" prefill/><booleanInput name="b"/>"#;
+        expect { "a.value" = 1, "b.value" = 0 }
+    }
 }
