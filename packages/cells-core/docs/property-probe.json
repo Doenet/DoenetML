@@ -7,14 +7,14 @@
         "missing_by_kind": {
             "attribute echo": 16,
             "computed": 94,
-            "meta": 4,
+            "meta": 3,
             "style": 9
         },
-        "missing_properties": 123,
+        "missing_properties": 122,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 457,
+        "refused_attributes": 447,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -394,13 +394,9 @@
             "properties": 43,
             "refused": [
                 "disabled",
-                "flipFunction",
-                "numDiscretizationPoints",
                 "periodic",
-                "splineTension",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "splineForm",
                 "showCoordsWhenDragging",
                 "nearestPointAsCurve",
                 "addControls",
@@ -633,7 +629,6 @@
             ],
             "refused": [
                 "disabled",
-                "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
@@ -1371,20 +1366,13 @@
         },
         "parabola": {
             "attributes": 30,
-            "missing": {
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 37,
             "refused": [
                 "disabled",
-                "draggable",
-                "flipFunction",
-                "numDiscretizationPoints",
                 "periodic",
-                "splineTension",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "splineForm",
                 "nearestPointAsCurve"
             ]
         },

@@ -133,7 +133,11 @@ pub(crate) mod pieces {
                 .unwrap_or(SplitBy::TextWord),
             _ => SplitBy::TextWord,
         };
-        let original = text_of_children(ctx, &mut wiring, &attrs.children, None)?;
+        // The text it breaks, not its pieces joined (`text_of_children`).
+        let original = match attrs.children.value {
+            crate::compile::api::ChildValue::Reference(p) => Source::reference(p).into(),
+            _ => text_of_children(ctx, &mut wiring, &attrs.children, None)?,
+        };
         wiring.set_planned(Planned {
             original,
             by: Wire::constant(by.code()),
