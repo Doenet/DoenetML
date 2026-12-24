@@ -177,14 +177,6 @@ impl<'a> SourceReader<'a> {
             return false;
         };
         let el = &self.outlined(cur_t).elems[e.index()];
-        // A collect named whole: the list of what it gathers (LISTS-1.2,
-        // LISTS-1.7).
-        if gathers_values(el.component_type)
-            && !(self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
-                && self.dast.macro_has_index(plan.node))
-        {
-            return true;
-        }
         crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
             && el.node != NodeId::NONE
             && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
@@ -1037,6 +1029,48 @@ impl<'a> SourceReader<'a> {
         None
     }
 
+    /// Whether reference `p`, planned from `t` and written, names whole
+    /// what makes several components, none of them its one value: a
+    /// `<repeat>`, a `<select>` of several picks, or a `<group>` holding a
+    /// repeat. Read where one value is (a `<number>`), it is a type
+    /// mismatch (LISTS-1.7, #3015).
+    pub(in crate::compile) fn names_several_whole(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return false;
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
+            return false;
+        }
+        let repeat = |el: &Elem| {
+            matches!(
+                el.component_type.structure_kind(),
+                Some(crate::components::StructureKind::Repeat { .. })
+            )
+        };
+        let el = &self.outlined(rt).elems[re.index()];
+        if repeat(el) {
+            return true;
+        }
+        if let Body::Choice(cid) = el.body {
+            let def = self.choice(cid);
+            return !def.reactive && def.num_to_select.is_some_and(|k| k > 1);
+        }
+        el.component_type.plays(Role::Group)
+            && el.children.iter().any(|c| match *c {
+                Child::Elem(k) => repeat(&self.outlined(rt).elems[k.index()]),
+                _ => false,
+            })
+    }
+
     /// What element `e` of `t` is, when it is one component that is no
     /// value a function takes, or a group of several.
     fn elem_not_a_value(&self, t: TemplateId, e: ElemId, depth: usize) -> Option<String> {
@@ -1086,6 +1120,26 @@ impl<'a> SourceReader<'a> {
             [one] => self.elem_not_a_value(t, one, depth),
             _ => Some("several".into()),
         }
+    }
+}
+
+impl SourceReader<'_> {
+    /// Whether reference `p` names a collect whole, the list of what it
+    /// gathers (LISTS-1.2): beside other text in a math, a list where one
+    /// value is read (LISTS-1.7); a math's whole content, its list (ADR
+    /// 0041 decision 5).
+    pub(in crate::compile) fn names_a_collect(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && self.dast.macro_has_index(plan.node))
+        {
+            return false;
+        }
+        self.static_target(ar, t, p).is_some_and(|(ct, e)| {
+            gathers_values(self.outlined(ct).elems[e.index()].component_type)
+        })
     }
 }
 

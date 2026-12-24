@@ -934,6 +934,20 @@ impl Outlining<'_> {
 
     /// Whether element `g` of template `t` is a `<group>` that holds
     /// nothing: no element, no reference and no text but white space.
+    /// The text element `re` of template `rt` holds, written in the source
+    /// as text alone: no element, reference, copy or extend.
+    fn written_text_of(&self, rt: TemplateId, re: ElemId) -> Option<String> {
+        let el = &self.outlined(rt).elems[re.index()];
+        let d = self.rd().dast;
+        if el.extend.is_some() || el.cloned || el.node == NodeId::NONE {
+            return None;
+        }
+        let kids = d.children(el.node);
+        kids.iter()
+            .all(|&c| matches!(d.kind(c), NodeKind::Text))
+            .then(|| kids.iter().map(|&c| d.str(c)).collect())
+    }
+
     fn empty_group(&self, t: TemplateId, g: ElemId) -> bool {
         let el = &self.outlined(t).elems[g.index()];
         let ty = el.component_type;
@@ -1308,6 +1322,26 @@ impl Outlining<'_> {
                 return Ok(Some(p));
             }
             let held = at.and_then(|(rt_t, re)| self.rd().held_entries(&self.ar, rt_t, re));
+            // A number of a text written as text no number reads (`hello`,
+            // `1e3`, only spaces) is missing, with an info at it
+            // (REFERENCES-2.2, VALUES-2.8, `doenet-i0053`): what the text
+            // holds is decided as the document loads.
+            if let Some((rt_t, re)) = at
+                && crate::components::values::text::a_number_of_text(component_type, rt)
+                && let Some(text) = self.written_text_of(rt_t, re)
+                && crate::program::is_missing(crate::sym::Engine::new().number_of_text(&text))
+            {
+                let held = match text.trim() {
+                    "" => "no text".to_string(),
+                    held => format!("`{held}`, which is no number"),
+                };
+                let message = format!(
+                    "`${referent}` holds {held}: a <{}> of it is missing",
+                    component_type.tag()
+                );
+                let node = self.outlined(t).elems[e.index()].node;
+                self.ar.warn(node, "doenet-i0053", &message);
+            }
             // A `<math>` extending a `<mathInput list>`: a list is not one
             // value, so it is the blank, as on the current core (LISTS-1.7,
             // CORE-REQUESTS row 147). A copy of one is still refused.
