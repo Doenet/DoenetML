@@ -905,39 +905,6 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] [x], [y] [x], [y] [x], [y] [x], [y] [x], [y] x, y 1a: x, y 1b: x, y 1c: x, y 1d: x, y 1e: x, y" } }
     - { do: typeMath, name: "w[1]", value: "u", expect: { shows: "[2] [u], [y] [u], [y] [u], [y] [u], [y] [u], [y] u, y 1a: u, y 1b: u, y 1c: u, y 1d: u, y 1e: u, y" } }
     - { do: typeMath, name: "w2[2]", value: "v", expect: { shows: "[2] [u], [v] [u], [v] [u], [v] [u], [v] [u], [v] u, v 1a: u, v 1b: u, v 1c: u, v 1d: u, v 1e: u, v" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3868"
-        reason: "typing through a group of the collect reaches its source and the list of values follows, but a list extending that list is refused (e0065, read as a group) and so is an extend of the group holding it (cells-unsupported, #3868)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$al1b"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 4 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 6 (typeMath): shows"
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 6 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 7 (typeMath): shows"
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 7 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after step 8 (typeMath): shows"
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "<group name=\"al1b\" extend=\"$al1\"/>"'
-            - 'after step 8 (typeMath): unexpected error cells-unsupported at "$al1b"'
-            - "after a save and reload: <span>"
 ```
 
 ```yaml case
@@ -2486,7 +2453,6 @@ expectedFailures:
         ref: "#2987"
         reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath)'
             - 'after step 2 (typeMath)'
             - 'after step 3 (typeMath)'
@@ -2992,14 +2958,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$gr.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$gr.P.x"'
             - 'after the load: unexpected warning doenet-w0104 at "$gcc.numItems"'
-    cells:
-        ref: "#3853"
-        reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
-            - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
 ```
 
 ```yaml case
@@ -3182,13 +3140,6 @@ doenetML: |
     <p name="q">$g.P.x</p>
 expect:
     showsOf: [{ name: q, shows: "1" }]
-expectedFailures:
-    cells:
-        ref: "#3853"
-        reason: "a name and a property after a group are refused: only $name.prop is read"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g.P.x"'
 ```
 
 ```yaml case
@@ -5231,7 +5182,6 @@ expectedFailures:
         ref: "#3780, #3630"
         reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 

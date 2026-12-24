@@ -43,7 +43,7 @@ use crate::components::{
     PropAt, PropFrom, PropSel, ResponseKind, Role, Settle, StructureKind, prop,
 };
 use crate::dast::{AttrId, CopyKind, Dast, NodeId, NodeKind, StrId};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
@@ -216,6 +216,7 @@ pub(crate) fn compile(
     let _s = crate::trace::span("diagnostics");
     list.extend(warnings);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
+    quote_references(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -276,6 +277,24 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
     }
 }
 
+/// An error or a warning at a reference names it as written, so an author
+/// finds it (#3045): one whose message quotes only part of it (`$cc` for
+/// `$cc[1]`, `$x.value` for `$cc.x.value`) is told where it is.
+fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
+    for d in list {
+        if !matches!(d.kind, Kind::Error | Kind::Warning) {
+            continue;
+        }
+        let Some(node) = d.node.filter(|&n| dast.kind(n) == NodeKind::Macro) else {
+            continue;
+        };
+        let written = format!("${}", dast.macro_written(node));
+        if !d.message.contains(&written) {
+            d.message = format!("{} (at `{written}`)", d.message.trim_end());
+        }
+    }
+}
+
 /// A blank written in a `<math>` an input or an action writes to is an
 /// info, not a warning: the value can change (DIAGNOSTICS-2.2, #3509). So
 /// is one at a `<number>` whose content is such a math.
@@ -321,6 +340,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         list.extend(warnings);
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
+    quote_references(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list
 }

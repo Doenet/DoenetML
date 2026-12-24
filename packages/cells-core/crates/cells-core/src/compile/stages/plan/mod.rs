@@ -426,6 +426,20 @@ impl<'a> Planning<'a> {
                         // One linked to its counterpart in the repeat is
                         // that component (`link_rebuilt_iterations`).
                         let linked = row.cloned && row.copy == CopyKind::Extend;
+                        // A `<repeat for>`'s item stands for the entry `for`
+                        // names in its iteration, an input among them too
+                        // (`for="$col"` of a collect of inputs): no state of
+                        // its own (#3868).
+                        let item = x.index() == 0
+                            && row.node == NodeId::NONE
+                            && row.source == NodeId::NONE
+                            && self.rd.template_parent(b).is_some_and(|(pt, pe)| {
+                                let owner = self.rd.own_row(pt, pe);
+                                matches!(owner.body, Body::Repeat { template } if template == b)
+                                    && owner.component_type.def().machinery
+                                        == Some(crate::components::Machinery::RepeatFor)
+                            });
+                        let linked = linked || item;
                         // An action (a type that declares its triggers)
                         // holds no state of its own: it writes its target,
                         // and an extend's is its own (REFERENCES-2.3).

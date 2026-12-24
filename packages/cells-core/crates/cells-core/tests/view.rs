@@ -5274,3 +5274,35 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
         .collect();
     assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
 }
+
+/// A value in a graph that a reference made, not written, says so: its
+/// PreFigure drawing orders it after what is written (#2925).
+#[test]
+fn a_reference_in_a_graph_says_it_was_made_by_one() {
+    let doc = load(
+        r#"<setup><point name="P">(3,4)</point></setup>
+<graph name="g"><point name="Q">(1,2)</point>$P<list>$P (5,6)</list></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert!(
+        props(element(&root, &v, &doc, "Q"))
+            .get("madeByReference")
+            .is_none()
+    );
+    let FlatDastElement::Element { children, .. } = element(&root, &v, &doc, "g") else {
+        panic!("a graph");
+    };
+    let made: Vec<bool> = children
+        .iter()
+        .filter_map(|c| match c {
+            FlatDastContent::Element(e) => Some(
+                props(&root.elements[&e.id]).get("madeByReference") == Some(&Value::Bool(true)),
+            ),
+            FlatDastContent::Text(_) => None,
+        })
+        .collect();
+    // The reference in the graph says so; those in its list do not.
+    assert_eq!(made[..2], [false, true]);
+    assert!(made[2..].iter().all(|m| !m), "{made:?}");
+}
