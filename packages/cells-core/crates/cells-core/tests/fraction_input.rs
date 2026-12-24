@@ -155,3 +155,35 @@ fn its_reading_attributes_reach_its_prefills_and_boxes() {
         doc.diagnostics()
     );
 }
+
+/// A reading setting written with a reference is an error at it, and the
+/// element is made without it (TYPES-2.5, DIAGNOSTICS-2.8): a math input
+/// reads `A U B` as written, and a math reads its content; a reference in
+/// another attribute read as written still boxes its element.
+#[test]
+fn a_reading_setting_written_with_a_reference_is_an_error_at_it() {
+    let mut doc = load(
+        r#"<boolean name="t">true</boolean><mathInput name="mi" unionFromU="$t"/>
+           <math name="m" splitSymbols="$t">xy</math><p name="p">$mi|$m</p>"#,
+    )
+    .unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(errors, ["doenet-e0090", "doenet-e0090"]);
+    for name in ["mi", "m"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_ne!(doc.component_type(c), ComponentType::Error, "{name}");
+    }
+    let mi = doc.resolve_path("mi").unwrap();
+    let h = doc.parse_math_latex_for(mi, "A U B").unwrap();
+    assert_eq!(doc.handle_text_latex(h).0, "A U B");
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "＿|x y");
+    let boxed =
+        load(r#"<textInput name="a" prefill="hi"/><textInput name="b" prefill="$a"/>"#).unwrap();
+    let b = boxed.resolve_path("b").unwrap();
+    assert_eq!(boxed.component_type(b), ComponentType::Error);
+}

@@ -116,3 +116,17 @@ fn a_text_or_a_math_of_a_value_keeps_its_display_settings() {
     assert_eq!(text(&doc, "t"), "1.2|a 1.2|1.2|1000|1.23456");
     assert_eq!(text(&doc, "g"), "1000|1000|1000");
 }
+
+/// A math that is a fraction of integers is no number to `isNumber`, as
+/// the current core's tree holds a quotient, simplified or not; a decimal
+/// and an integer are (#2987).
+#[test]
+fn a_fraction_of_integers_is_no_number() {
+    let doc = load(
+        r#"<math name="a">152/3</math><math name="b" simplify>152/3</math><math name="c">0.5</math><math name="d" simplify>6/2</math>
+        <variance population name="v" simplify><math>6/2</math><number>17</number><number>5-4</number></variance>
+        <p name="p">$a.isNumber $b.isNumber $c.isNumber $d.isNumber $v.isNumber</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "false false true true false");
+}

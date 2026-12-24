@@ -13,15 +13,15 @@ export interface CellsAdapterContext {
 /**
  * Turns one element of the cells view into the converter input
  * (`Descendant`: a `componentType` and `PrefigureStateValues` named as the
- * JS core names them), or `null` when the element is not drawn by PreFigure
- * (it is then reported unsupported, `doenet-w0084`, when graphical).
- *
- * Several descendants for one element: a list's entries.
+ * JS core names them). Several descendants for one element: a list's
+ * entries. `null`: nothing to draw and nothing to report (an element the JS
+ * core does not count as graphical). `undefined`, as for an element with no
+ * adapter: reported unsupported (`doenet-w0084`).
  */
 export type CellsAdapter = (
     el: CellsFlatDastElement,
     ctx: CellsAdapterContext,
-) => Descendant | Descendant[] | null;
+) => Descendant | Descendant[] | null | undefined;
 
 /** Adapters by flat-DAST element name. */
 export type CellsAdapterTable = Record<string, CellsAdapter>;
