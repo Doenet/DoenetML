@@ -148,6 +148,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Text { latex })
     }
 
+    /// A reference to prop `name` of element child `k` where it is a
+    /// `<math>` written, shown: what a label of one math reads (#4375).
+    fn sole_math_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let row = self.p.rd.own_row(self.t, k);
+        let d = self.p.rd.dast;
+        if !crate::components::containers::label::labels_with_latex(row.component_type)
+            || row.node == NodeId::NONE
+            || d.attr_peek(row.node, "hide").is_some()
+        {
+            return None;
+        }
+        self.child_prop(k, name)
+    }
+
     /// A reference to element child `k`'s prop `name`, if its type has one.
     fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
         let ty = self.p.rd.own_row(self.t, k).component_type;
@@ -265,6 +279,23 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 return Ok(Some(Source::reference(p)));
             }
+            // A label of one `<math>` is its LaTeX between `\(` and `\)`,
+            // and a change written to the label sets the math's LaTeX, its
+            // delimiters taken off (#4375), as the current core has it.
+            if let Some(latex) = self.sole_math_prop(k, "latex") {
+                let latex = wiring.hidden(Source::reference(latex));
+                return Ok(Some(Source::computed(
+                    OpSpec::Sym(SymKind::DelimitedLatex),
+                    vec![latex],
+                )));
+            }
+        }
+        // Its text or LaTeX is the math's, which a change sets (#4375).
+        if let Joined::Text { latex } = mode
+            && let [Child::Elem(k)] = children[..]
+            && let Some(p) = self.sole_math_prop(k, if latex { "latex" } else { "text" })
+        {
+            return Ok(Some(Source::reference(p)));
         }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
@@ -3333,12 +3364,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
     /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
-    /// code's blank `subject`.
+    /// code's blank `subject`, and `more` its others.
     pub(crate) fn warn_at_child(
         &mut self,
         child: &Inner,
         code: &'static str,
         message: impl Fn(&str) -> String,
+        more: &[(&'static str, String)],
     ) -> Warned {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
@@ -3354,7 +3386,10 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
         };
-        let args = [("subject", subject.clone())].into_iter().collect();
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
         self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 

@@ -1,8 +1,9 @@
 //! `<series>`: one group of data, as the current core's `Series.js` holds
 //! it for the `<chart>` around it: its values, its style, and the
 //! five-number summary a box plot draws, the statistics
-//! `<summaryStatistics>` computes of the same column. The cells core has
-//! no `<chart>`, so nothing draws one.
+//! `<summaryStatistics>` computes of the same column. It renders nothing
+//! itself: the `<chart>` around it sends it as one of its series
+//! (CORE-REQUESTS row 199).
 
 use super::{PieceKind, operands};
 use crate::compile::api::*;
@@ -19,9 +20,9 @@ component! {
     /// position to take), and
     /// the `minimum`, `quartile1`, `median`, `quartile3` and `maximum` of
     /// its finite values, as `<summaryStatistics>` computes them (none
-    /// with no finite value). Nothing renders: no `<chart>` draws it here,
-    /// so neither its `x` nor a `<label>` child, which only a chart reads,
-    /// is taken.
+    /// with no finite value). It renders nothing itself: a `<chart>`
+    /// around it sends its values, its `<label>` and its style as one of
+    /// its series (`view`); its `x` is not taken.
     tags: ["series"],
     flags: [copyable],
     renders: Never,

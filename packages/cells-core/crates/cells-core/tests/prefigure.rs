@@ -189,3 +189,40 @@ fn an_annotation_prefigure_cannot_follow_is_a_warning_at_it() {
         "{got:?}"
     );
 }
+
+/// A field PreFigure can't draw from its function, a slope field's mark
+/// length it ignores and a field's dashed line it draws solid: a warning
+/// at each field.
+#[test]
+fn a_field_prefigure_cannot_follow_is_a_warning_at_it() {
+    let got = coded(
+        r#"<graph renderer="prefigure" decorative>
+  <slopeField name="s"><function through="(0,0) (1,1)"/></slopeField>
+  <slopeField name="m" markLength="5">x y</slopeField>
+  <slopeField markLength="20">x y</slopeField>
+  <vectorField name="v" lineStyle="dashed">(y, -x)</vectorField>
+</graph>"#,
+    );
+    let codes: Vec<_> = got
+        .iter()
+        .map(|(c, _, m)| (c.as_str(), m.as_str()))
+        .collect();
+    assert_eq!(
+        codes,
+        [
+            (
+                "doenet-w0171",
+                "<slopeField> (s): PreFigure can draw a field only from a function given by a formula, not one of type 'interpolated'; descendant skipped."
+            ),
+            (
+                "doenet-w0173",
+                "<slopeField> (m): PreFigure sizes each slope mark from the lattice spacing, so `markLength` is ignored."
+            ),
+            (
+                "doenet-w0175",
+                "<vectorField> (v): PreFigure draws a field's marks as solid lines; `lineStyle` 'dashed' is ignored."
+            ),
+        ],
+        "{got:?}"
+    );
+}

@@ -1292,6 +1292,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsMath
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
+        | SymKind::DelimitedLatex
         | SymKind::Letters
         | SymKind::LetterNumber
         | SymKind::LettersLowercase
@@ -1860,6 +1861,18 @@ fn run_text(
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 let shown = engine.notation_text(latex, rows);
+                match texts {
+                    Some(t) => t.intern(&shown),
+                    None => f64::NAN,
+                }
+            };
+        }
+        SymKind::DelimitedLatex => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let shown = format!("\\({}\\)", latex.trim());
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,
