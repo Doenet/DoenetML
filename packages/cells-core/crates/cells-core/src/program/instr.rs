@@ -767,6 +767,25 @@ pub enum SymKind {
         /// target's new value and a sequence's join do not.
         writes: bool,
     },
+    /// What `brackets` make of the items of its `n` inputs
+    /// (LISTS-2.9): a list among them its items there, none for a missing
+    /// or blank one, each other input one item, a missing one blank. One
+    /// item is itself and none the blank, but in braces, a set of any
+    /// count. A `<math>` written `($l, x)` of a list and a value of its
+    /// own, or of a list whose length changes. Run backward, a value in
+    /// the same brackets, of as many items as it holds, writes each item
+    /// that changes where it stands (INTERACTION-1.3); one of another
+    /// count, or that changes an item no write reaches, writes nothing.
+    Bracketed {
+        /// How many inputs.
+        n: u8,
+        /// Which inputs are list values (bit `i` for input `i`).
+        lists: u64,
+        /// What each input holds, filled in when it is bound.
+        kinds: u128,
+        /// The brackets.
+        brackets: crate::sym::Brackets,
+    },
     // A line's equation read in the tick (ADR 0083).
     /// The coefficients `(a, b, c)` of `a v1 + b v2 + c = 0` that the
     /// equation input 0 holds, linear in the symbols inputs 1 and 2 hold
@@ -1561,7 +1580,7 @@ impl SymKind {
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A list joining lists writes each entry and each list its
             // items, at the count it holds (#4106).
-            SymKind::ListJoin { writes: true, .. } => u64::MAX,
+            SymKind::ListJoin { writes: true, .. } | SymKind::Bracketed { .. } => u64::MAX,
             // A capped list read whole writes its live entries, never its
             // live length (#3892).
             SymKind::LiveList { width: 1, .. } => !1,
@@ -1618,6 +1637,7 @@ impl SymKind {
                 SymKind::Tuple { .. }
                     | SymKind::ListOf { .. }
                     | SymKind::ListJoin { .. }
+                    | SymKind::Bracketed { .. }
                     | SymKind::LiveList { .. }
                     | SymKind::OdeSolution { .. }
                     | SymKind::PeriodicSet { .. }
@@ -1701,6 +1721,7 @@ impl SymKind {
         | SymKind::Tuple { kinds, .. }
         | SymKind::ListOf { kinds, .. }
         | SymKind::ListJoin { kinds, .. }
+        | SymKind::Bracketed { kinds, .. }
         | SymKind::LiveList { kinds, .. }
         | SymKind::PeriodicSet { kinds }
         | SymKind::JoinWith { kinds, .. }
@@ -1741,6 +1762,7 @@ impl SymKind {
                 | SymKind::ListAsTuple
                 | SymKind::EmptyIfMissing { text: false }
                 | SymKind::ListJoin { .. }
+                | SymKind::Bracketed { .. }
                 | SymKind::LiveList { .. }
                 | SymKind::SequenceTerm
                 | SymKind::SequenceTermsLeft { count: false, .. }
@@ -1993,7 +2015,10 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
-                SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
+                SymKind::Tuple { n, .. }
+                | SymKind::ListOf { n, .. }
+                | SymKind::ListJoin { n, .. }
+                | SymKind::Bracketed { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
@@ -2310,6 +2335,12 @@ mod arity {
                 lists: 0b01,
                 kinds: 0,
                 writes: false,
+            }),
+            OpSpec::Sym(SymKind::Bracketed {
+                n: 2,
+                lists: 0b01,
+                kinds: 0,
+                brackets: crate::sym::Brackets::Round,
             }),
             OpSpec::Sym(SymKind::MatrixSize {
                 cols: true,
@@ -2652,13 +2683,14 @@ mod arity {
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
                     SymKind::PlaceMath { .. } => 136,
+                    SymKind::Bracketed { .. } => 140,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 168;
+    const N_TAGS: usize = 169;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

@@ -154,12 +154,17 @@ impl<'a> Planning<'a> {
         }
         let k = only.index.constant_value();
         let pieces = self.parsed.record_ref(rt, x)?.list_pieces().to_vec();
-        // The component a piece is, when it writes its `hide`.
+        // The component a piece is, when it writes its `hide`: not a
+        // `<group>`, whose hide is around the entry (INHERITANCE-2.4).
         let hiding = |pl: &Self, q: RefId| -> Option<ElemId> {
             let Some(&Step::Elem(c)) = pl.ar.refs[q.index()].steps.last() else {
                 return None;
             };
-            let node = pl.rd.referent_row(rt, c).node;
+            let row = pl.rd.referent_row(rt, c);
+            if row.component_type.plays(Role::Group) {
+                return None;
+            }
+            let node = row.node;
             (node != NodeId::NONE && pl.rd.dast.attr_peek(node, "hide").is_some()).then_some(c)
         };
         if !pieces
@@ -1187,6 +1192,18 @@ impl<'a> Planning<'a> {
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));
+                                // And its hide (INHERITANCE-2.4), but for a
+                                // component whose bare reference is its
+                                // value (REFERENCES-1.3).
+                                let shown_as_itself = self
+                                    .rd
+                                    .ref_target_type(&self.ar, t, *q)
+                                    .ok()
+                                    .flatten()
+                                    .is_some_and(|ty| !ty.bare_reference_is_value());
+                                if !capped && shown_as_itself {
+                                    rows.push((k as u32, EntryOf::HiddenWith(*q)));
+                                }
                             }
                             1
                         }
@@ -1689,6 +1706,24 @@ impl<'a> Planning<'a> {
         Ok(id)
     }
 
+    /// How element `e`, a list, reads the text of its items: as its own
+    /// attributes say, and a matrix's row or column as its matrix's do.
+    pub(super) fn read_opts_of(&self, t: TemplateId, e: ElemId) -> Option<crate::sym::ParseOpts> {
+        let row = self.rd.own_row(t, e);
+        let around = if matches!(
+            row.component_type,
+            ComponentType::MatrixRow | ComponentType::MatrixColumn
+        ) {
+            self.rd
+                .enclosing_row(t, e)
+                .filter(|(_, _, m)| m.component_type == ComponentType::Matrix)
+                .map_or(NodeId::NONE, |(_, _, m)| m.node)
+        } else {
+            NodeId::NONE
+        };
+        self.rd.list_read_opts(row.node, around)
+    }
+
     /// How a math list's entry mixing text and references, `frags`, is
     /// read (#2986): as its list's `splitSymbols` and `functionSymbols`
     /// say, as its text entries are, with the references its
@@ -1706,7 +1741,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let d = self.rd.dast;
-        let mut opts = self.rd.list_read_opts(row.node).unwrap_or_default();
+        let mut opts = self.read_opts_of(t, e).unwrap_or_default();
         if row.node != NodeId::NONE
             && let Some(a) = d.attr(row.node, "referencesAreFunctionSymbols")
         {

@@ -61,6 +61,10 @@ component! {
         // As many categories as counts: read whole, a list as long.
         sequence_live: [categories: numComponents],
     }
+    // How many it holds, by a list's name (LISTS-2.5).
+    alternate_names {
+        numItems: numComponents,
+    }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
     attributes {

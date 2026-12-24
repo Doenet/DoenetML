@@ -1860,6 +1860,84 @@ impl Engine {
         self.push(Expr::Seq(me::expr::SeqKind::List, items))
     }
 
+    /// What brackets of `shape` make of the items of `hs`, those `lists`
+    /// marks lists whose items join ([`Engine::joined_list`]): one item
+    /// itself and none the blank, but in braces a set of any count
+    /// (LISTS-2.9).
+    pub(crate) fn bracketed(&mut self, hs: &[Handle], lists: u64, shape: Shape) -> Handle {
+        let mut items = Vec::with_capacity(hs.len());
+        for (k, &h) in hs.iter().enumerate() {
+            items.extend(self.bracket_items(h, k < 64 && lists >> k & 1 == 1));
+        }
+        let e = match items.len() {
+            0 if shape != Shape::Set => Expr::Blank,
+            1 if shape != Shape::Set => items.pop().expect("one item"),
+            _ => shape_expr(shape, items),
+        };
+        self.push(e)
+    }
+
+    /// The items `h` gives between brackets: a list's, none for the blank,
+    /// an empty list's, when it is one of `list`s; else itself.
+    fn bracket_items(&self, h: Handle, list: bool) -> Vec<Expr> {
+        let e = &self.exprs[h.index()];
+        match Self::list_items(e) {
+            Some(xs) if list => xs.to_vec(),
+            None if list && self.is_wholly_blank(h) => Vec::new(),
+            _ => vec![e.clone()],
+        }
+    }
+
+    /// The value asked of each of `hs` when [`Engine::bracketed`] of them
+    /// is asked to be `desired`: its items where they stand, `None` for an
+    /// input whose items stay. None for a value in other brackets, or of
+    /// another count of items.
+    pub(crate) fn unbracketed(
+        &mut self,
+        hs: &[Handle],
+        lists: u64,
+        shape: Shape,
+        desired: Handle,
+    ) -> Option<Vec<Option<Handle>>> {
+        let held: Vec<Vec<Expr>> = hs
+            .iter()
+            .enumerate()
+            .map(|(k, &h)| self.bracket_items(h, k < 64 && lists >> k & 1 == 1))
+            .collect();
+        let total: usize = held.iter().map(Vec::len).sum();
+        let want = self.exprs[desired.index()].clone();
+        let mut items = if total == 1 && shape != Shape::Set {
+            vec![want]
+        } else {
+            // The same brackets, read off what they make of nothing.
+            match (shape_expr(shape, Vec::new()), want) {
+                (Expr::Seq(kind, _), Expr::Seq(k, xs)) if k == kind && xs.len() == total => xs,
+                _ => return None,
+            }
+        }
+        .into_iter();
+        let mut out = Vec::with_capacity(hs.len());
+        for (&h, held) in hs.iter().zip(&held) {
+            let mine: Vec<Expr> = items.by_ref().take(held.len()).collect();
+            let same = mine.len() == held.len() && {
+                let pairs: Vec<_> = mine.iter().cloned().zip(held.iter().cloned()).collect();
+                pairs.into_iter().all(|(a, b)| {
+                    let (a, b) = (self.push(a), self.push(b));
+                    self.equals_syntax(a, b)
+                })
+            };
+            out.push(if same {
+                None
+            } else if Self::list_items(&self.exprs[h.index()]).is_some() {
+                Some(self.push(Expr::Seq(me::expr::SeqKind::List, mine)))
+            } else {
+                let one = mine.into_iter().next()?;
+                Some(self.push(one))
+            });
+        }
+        Some(out)
+    }
+
     /// The tuple of the expressions `hs`, in order: a `<math>` written as
     /// a tuple, of its entries (ADR 0064 §1).
     pub fn list(&mut self, hs: &[Handle]) -> Handle {
