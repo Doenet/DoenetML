@@ -2224,7 +2224,6 @@ expectedFailures:
         reason: "a repeat over the tally reads three items, and its categories are 1"
         fails:
             - 'after the load: r shows'
-            - 'after the load: c shows'
 ```
 
 ```yaml case

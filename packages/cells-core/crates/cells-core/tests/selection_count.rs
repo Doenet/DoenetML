@@ -49,3 +49,31 @@ fn the_older_count_names_name_nothing() {
         assert!(unknown(&doc), "{src}: {:?}", doc.diagnostics());
     }
 }
+
+/// A sampler whose count is read from an input draws every value afresh
+/// when the count changes, the same again for the same count, and a
+/// reload gives the same draws (ADR 0129, amended; #3011).
+#[test]
+fn a_sampler_draws_afresh_when_its_count_changes() {
+    let src = r#"<mathInput name="n" prefill="5"/><p name="p"><samplePrimeNumbers name="s" to="10000" numSamples="$n"/></p>"#;
+    let enter = |doc: &mut cells_core::Document, s: &str| {
+        let c = doc.resolve_path("n").unwrap();
+        let h = doc.parse_math_latex_for(c, s).unwrap();
+        let id = doc.typed_text(s);
+        doc.act(c, "updateImmediateValue", &[h, id]);
+        doc.act(c, "updateValue", &[]);
+    };
+    let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let mut doc = cells_core::testing::test_utils::load(src).unwrap();
+    let five = shown(&doc);
+    enter(&mut doc, "6");
+    let six = shown(&doc);
+    let firsts = |s: &str| s.split(", ").take(5).collect::<Vec<_>>().join(", ");
+    assert_ne!(firsts(&six), five, "drawn afresh");
+    enter(&mut doc, "5");
+    assert_eq!(shown(&doc), five, "the same again for the same count");
+    let saved = doc.save_state();
+    let mut fresh = cells_core::testing::test_utils::load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    assert_eq!(shown(&fresh), five);
+}

@@ -939,9 +939,14 @@ pub(crate) mod evaluate {
             }
             None => Wire::absent(),
         };
-        let formula = match ctx.reads_prop("formula") {
-            true => Wire::own(at_inputs(&mut wiring, Some(1.0))),
-            false => Wire::absent(),
+        // A type evaluated numerically (a piecewise function) has no
+        // formula: the blank, as the current core's.
+        let formula = if !ctx.reads_prop("formula") {
+            Wire::absent()
+        } else if ty.is_some_and(|ty| ty.def().flags.evaluated_numerically) {
+            Wire::missing()
+        } else {
+            Wire::own(at_inputs(&mut wiring, Some(1.0)))
         };
         let numeric = numeric(&mut wiring);
         wiring.set_planned(Planned {
