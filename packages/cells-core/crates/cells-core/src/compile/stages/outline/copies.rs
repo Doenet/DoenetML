@@ -964,7 +964,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice_again(t, ne, source, (ft, c))?;
+                        self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
                             && (path.is_some() || copy != CopyKind::Copy)
                         {
@@ -996,7 +996,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice_again(t, ne, source, (ft, c))?;
+                        self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
                         if !copy.unlinked()
@@ -1325,7 +1325,12 @@ impl Outlining<'_> {
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
-            && self.one_component_each_case(cid)
+            // A copy holds the case it is made from (COPIES-1.1), which this
+            // core does not do for a value: one of a conditional with no
+            // else stays refused.
+            && (self.rd().one_component_cases(cid)
+                || !self.outlined(t).elems[e.index()].copy.unlinked()
+                    && self.one_component_each_case(cid))
         {
             self.ar
                 .ref_mut(p)
@@ -1343,6 +1348,15 @@ impl Outlining<'_> {
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
             && self.settled.choices[cid.index()].reactive
         {
+            // A copy written in a conditional's case is made when that case
+            // is shown, from the case its source shows then; this core
+            // makes it at load: refused, as in `copy_iface_cases` (#3840).
+            if self.outlined(t).elems[e.index()].copy.unlinked() && self.in_conditional_case(t) {
+                return Err(Error::Unsupported(
+                    "a group copied from a <conditionalContent>, written in a case of another: made when that case is shown"
+                        .into(),
+                ));
+            }
             if self.group_of_choice(t, e, p, rt) {
                 return Ok(None);
             }
@@ -1688,18 +1702,22 @@ impl Outlining<'_> {
     /// `ty`, that holds content of its own: it stays a group, holding that
     /// choice shown again and then its content (COPIES-1.10), as
     /// `<group>$s more</group>` does. False for one with none, which is
-    /// made that choice itself.
+    /// made that choice itself, unless it is a copy of a conditional.
     fn group_of_choice(&mut self, t: TemplateId, e: ElemId, p: RefId, ty: ComponentType) -> bool {
         let (node, copy) = {
             let el = &self.outlined(t).elems[e.index()];
             (el.node, el.copy)
         };
         let d = self.dast;
+        // A copy of a conditional holds the case shown when it is made
+        // (COPIES-1.1), so it is no conditional of its own.
+        let held = copy.unlinked() && ty.choice_prop().is_some();
         if node == NodeId::NONE
-            || !d
-                .children(node)
-                .iter()
-                .any(|&c| d.kind(c) != NodeKind::Other && !self.rd().is_blank(c))
+            || !held
+                && !d
+                    .children(node)
+                    .iter()
+                    .any(|&c| d.kind(c) != NodeKind::Other && !self.rd().is_blank(c))
         {
             return false;
         }
@@ -1721,6 +1739,11 @@ impl Outlining<'_> {
         self.work.to_plan.push((t, x));
         let mut done = HashSet::default();
         self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
+        if held && let Body::Choice(cid) = self.outlined(t).elems[x.index()].body {
+            let def = &mut self.settled.choices[cid.index()];
+            def.follows = Some(p);
+            def.follow_held = true;
+        }
         true
     }
 

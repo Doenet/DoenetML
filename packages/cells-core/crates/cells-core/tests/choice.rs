@@ -1395,14 +1395,14 @@ fn an_index_into_items_of_several_in_one_case_is_the_every_branch_error() {
 fn a_group_made_from_a_choice_shows_it_and_its_own_content() {
     let mut doc = load(
         r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><math name="x">6</math></case><else><math name="x">7</math></else></conditionalContent>
-<p name="p"><group extend="$cc"/>|<group copy="$cc"/></p>
+<p name="p"><group extend="$cc"/></p>
 <p name="q"><group name="g" extend="$cc"><text name="y">more</text></group>|$g.x|$g.y|<group extend="$g"/>|<group copy="$g"/></p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "7|7");
+    assert_eq!(text(&doc, "p"), "7");
     assert_eq!(text(&doc, "q"), "7more|7|more|7more|7more");
     set(&mut doc, "b", "value", 1.0);
-    assert_eq!(text(&doc, "p"), "6|6");
+    assert_eq!(text(&doc, "p"), "6");
     assert_eq!(text(&doc, "q"), "6more|6|more|6more|6more");
     assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
     let doc = load(
@@ -1425,4 +1425,25 @@ fn a_math_made_from_a_conditional_with_no_else() {
     assert_eq!(text(&doc, "p"), "|\u{ff3f}|");
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "|x + 3|");
+}
+
+/// A group copied from a conditional holds the case shown when it was
+/// made, and so does a group made from that one or a copy of a container
+/// holding it (COPIES-1.1); its own `hide` hides it.
+#[test]
+fn a_group_copied_from_a_conditional_holds_its_case() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b">yes</case><else>no</else></conditionalContent>
+<p name="p"><group copy="$cc" name="g"/>|<group copyWithState="$cc"/>|<group extend="$g"/>|<group copy="$g"/>|<group copy="$cc"><text>more</text></group>|<group copy="$cc" hide/></p>
+<p name="q"><group extend="$cc" name="h"/>|<group extend="$h"/>|<conditionalContent copy="$cc"/></p>
+<section name="n"><group copy="$cc"/></section><section name="m" extend="$n"/>"#,
+    )
+    .unwrap();
+    for (on, live) in [(0.0, "no"), (1.0, "yes"), (0.0, "no")] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), "no|no|no|no|nomore|");
+        assert_eq!(text(&doc, "q"), format!("{live}|{live}|{live}"));
+        assert_eq!((&*text(&doc, "n"), &*text(&doc, "m")), ("no", "no"));
+    }
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
 }
