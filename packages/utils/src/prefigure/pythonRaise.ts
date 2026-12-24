@@ -60,7 +60,14 @@ type Evaluate = (x: number, y: number) => PythonValue;
 /** The largest `n` whose `math.gamma(n)` does not overflow a float. */
 const GAMMA_OVERFLOW = 171.62437695630272;
 
-const meErf = me.fromAst(["apply", "erf", "t"]).f();
+// Made on first use, not on import: a page that imports the converter on
+// the main thread (the PreTeXt export's, the prototype's) initializes the
+// math WASM only after its modules load.
+let meErfFn: ((bindings: { t: number }) => unknown) | null = null;
+function meErf(bindings: { t: number }): unknown {
+    meErfFn ??= me.fromAst(["apply", "erf", "t"]).f();
+    return meErfFn!(bindings);
+}
 /**
  * `gamma(a)`, from math-expressions' factorial, which overflows from about
  * `a` = 171 where `math.gamma` does not until {@link GAMMA_OVERFLOW}. There
@@ -69,7 +76,11 @@ const meErf = me.fromAst(["apply", "erf", "t"]).f();
 function finiteGamma(a: number, value: number): number {
     return value === Infinity && a <= GAMMA_OVERFLOW ? Number.MAX_VALUE : value;
 }
-const meFactorial = me.fromAst(["apply", "factorial", "t"]).f();
+let meFactorialFn: ((bindings: { t: number }) => unknown) | null = null;
+function meFactorial(bindings: { t: number }): unknown {
+    meFactorialFn ??= me.fromAst(["apply", "factorial", "t"]).f();
+    return meFactorialFn!(bindings);
+}
 
 function realOrNaN(value: unknown): number {
     return typeof value === "number" ? value : NaN;

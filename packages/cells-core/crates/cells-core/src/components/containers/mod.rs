@@ -572,7 +572,9 @@ containers! {
     /// `<annotations>`: a graph's annotations for screen readers, each an
     /// `<annotation>`; nothing is drawn (ADR 0119).
     annotations: ["annotations"] {
-        renders: Never,
+        // Placed in a graph, not drawn: its annotations are read by the
+        // graph's `annotations` (CORE-REQUESTS row 188).
+        renders: InGraph,
     };
 
     /// `<cellBlock>` of a spreadsheet: its cells, rows and blocks, placed
