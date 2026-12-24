@@ -9,7 +9,7 @@ use crate::compile::*;
 /// Rewrites a record read through an extend's `path`: each reference in
 /// it composed with the path (`rebase_ref`), each math text's references
 /// too (`rebase_expr`).
-pub(in crate::compile) struct Rebaser<'r, 'a> {
+struct Rebaser<'r, 'a> {
     rd: SourceReader<'a>,
     ar: &'r mut Arenas,
     path: RefId,
@@ -17,18 +17,31 @@ pub(in crate::compile) struct Rebaser<'r, 'a> {
     down: u32,
 }
 
-impl Rebaser<'_, '_> {
-    pub(in crate::compile) fn reference(&mut self, p: &mut RefId) {
+/// What rewrites the references of a record read from where another
+/// element sits.
+pub(in crate::compile) trait Rewriter {
+    fn reference(&mut self, p: &mut RefId);
+    fn expr(&mut self, id: &mut ExprId);
+    /// Whether `nodes` are text alone, no reference or element among
+    /// them: content that reads the same from any template.
+    fn text_only(&self, nodes: &[NodeId]) -> bool;
+    /// Whether the record is read from the same template, so the nodes its
+    /// children name mean what they did.
+    fn same_template(&self) -> bool {
+        false
+    }
+}
+
+impl Rewriter for Rebaser<'_, '_> {
+    fn reference(&mut self, p: &mut RefId) {
         *p = self.rd.rebase_ref(self.ar, self.path, self.down, *p);
     }
 
-    pub(in crate::compile) fn expr(&mut self, id: &mut ExprId) {
+    fn expr(&mut self, id: &mut ExprId) {
         *id = self.rd.rebase_expr(self.ar, self.path, self.down, *id);
     }
 
-    /// Whether `nodes` are text alone, no reference or element among
-    /// them: content that reads the same from any template.
-    pub(in crate::compile) fn text_only(&self, nodes: &[NodeId]) -> bool {
+    fn text_only(&self, nodes: &[NodeId]) -> bool {
         let d = self.rd.dast;
         nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
     }

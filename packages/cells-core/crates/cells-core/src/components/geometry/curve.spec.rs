@@ -188,7 +188,7 @@ spec! {
                       </bezierControls>
                     </curve>
                   </graph>"#;
-        diagnostics["cells-bad-attribute-value"]
+        diagnostics["cells-bad-keyword"]
     }
 
     case "its control directions, vectors and points, by its points (ADR 0091)" {

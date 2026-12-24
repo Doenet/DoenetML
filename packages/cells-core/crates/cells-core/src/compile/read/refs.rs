@@ -2238,7 +2238,7 @@ impl<'a> SourceReader<'a> {
             }
             _ => return None,
         };
-        let text = ar.intern_literal(d, text);
+        ar.entry_words[k] = Some(ar.intern_literal(d, text));
         let plan = &mut ar.refs[r.index()];
         plan.node = m;
         plan.then = Some(ValueText {
@@ -2247,7 +2247,7 @@ impl<'a> SourceReader<'a> {
             number: false,
             hide: false,
             entry_hide: None,
-            words: Some((k, text)),
+            words: Some(k as u8),
         });
         Some(r)
     }
@@ -2507,6 +2507,19 @@ impl<'a> SourceReader<'a> {
         self.walk_ref_from(ar, t, ROOT_SCOPE, m, Some(i + 1), Some((x, i - 1)))
     }
 
+    /// Reference `m` from the element its name at place `i` stands for in
+    /// template `t`, `x`, the index after that name included.
+    pub(in crate::compile) fn plan_from(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        x: ElemId,
+        m: NodeId,
+        i: usize,
+    ) -> Result<RefId> {
+        self.walk_ref_from(ar, t, ROOT_SCOPE, m, None, Some((x, i)))
+    }
+
     /// Walk the path of reference `m` up to name `upto`. `from`, when
     /// given, is the element the name at that place stands for, with no
     /// index after it: the walk starts there.
@@ -2700,6 +2713,21 @@ impl<'a> SourceReader<'a> {
         // name table registers at the choice (CHOICES-1.5): `$cc.x`.
         // An index in its first part reads into what it stands for.
         let mut bare_index = false;
+        // `$x[1]` of a collection every case names.
+        if from.is_none()
+            && let Body::Choice(cid) = self.outlined(cur_t).elems[e0.index()].body
+            && self.choice(cid).reactive
+            && d.part_indices(parts[0]).next().is_some()
+            && let el = self.outlined(cur_t).elems[e0.index()].name
+            && (el == StrId::NONE || self.names().id_of(d, el) != self.names().id_of(d, names[0]))
+            && let Ok((step, ..)) = self.iface_step(cid, d.strings.get(names[0]), display)
+        {
+            steps.push(step);
+            if let Some(p) = self.index_each_case(ar, t, scope, hops, &steps, m, first, display)? {
+                return Ok(p);
+            }
+            steps.pop();
+        }
         if from.is_none()
             && let Some((tpl, x)) =
                 self.bare_iface(cur_t, e0, names[0], parts[0], &display, &mut steps)?
@@ -2714,7 +2742,7 @@ impl<'a> SourceReader<'a> {
         'parts: for (i, &part) in parts.iter().enumerate() {
             // The element the walk starts at is what the first name and any
             // index after it stand for.
-            if i == 0 && from.is_some() {
+            if i == 0 && from.is_some() && ar.index_given.is_none() {
                 continue;
             }
             // An index after an interface name: read by the index loop.
@@ -3298,7 +3326,9 @@ impl<'a> SourceReader<'a> {
                     // here, decided at load, and a blank while that branch
                     // shows (LISTS-2.4, #4514). After an index into the
                     // picks it is an error (CHOICES-1.5).
-                    if self.branch_prop(cid, name).is_some_and(|p| p.lacked)
+                    if let Some(lacking) = self
+                        .branch_prop(cid, name)
+                        .and_then(|p| p.lacked.as_deref())
                         && matches!(&step, Step::Iface(_, path)
                             if self.names().text(path[0]).starts_with('.'))
                     {
@@ -3320,7 +3350,12 @@ impl<'a> SourceReader<'a> {
                                 mark: m,
                             });
                         }
-                        ar.warn(
+                        let container = {
+                            let (t, e) = self.choice(cid).at;
+                            &self.outlined(t).elems[e.index()]
+                        };
+                        let named = container.name != StrId::NONE;
+                        ar.warn_with(
                             m,
                             "doenet-w0192",
                             &format!(
@@ -3328,6 +3363,21 @@ impl<'a> SourceReader<'a> {
                                 d.macro_written(m),
                                 name.trim(),
                             ),
+                            std::collections::BTreeMap::from([
+                                ("reference", format!("${}", d.macro_written(m))),
+                                ("lackingType", lacking.to_string()),
+                                ("hasName", named.to_string()),
+                                (
+                                    "container",
+                                    if named {
+                                        d.strings.get(container.name).trim().to_string()
+                                    } else {
+                                        container.component_type.tag().to_string()
+                                    },
+                                ),
+                                ("property", name.trim().to_string()),
+                                ("branch", branch.to_string()),
+                            ]),
                         );
                     }
                     // A select of one option: each pick is that option, so
@@ -3368,28 +3418,10 @@ impl<'a> SourceReader<'a> {
                         // An index into collections of one item type: the
                         // index each case's is read at, copied case by case
                         // (ADR 0143, decision 3).
-                        if let Some(Step::Iface(cid, path)) = steps.last()
-                            && i + 1 == parts.len()
-                            && self.iface_indexable(*cid, path)
-                            && let (Some(expr), None) = {
-                                let mut ix = d.part_indices(part);
-                                (ix.next(), ix.next())
-                            }
+                        if let Some(p) =
+                            self.index_each_case(ar, t, scope, hops, &steps, m, first + i, display)?
                         {
-                            let index = self.plan_index(ar, t, scope, expr, display)?;
-                            if let Some(error) = self.past_every_case(ar, *cid, path, &index, m) {
-                                self.at_reference(ar, m, Err(error))?;
-                                return Ok(self.nothing(ar, m));
-                            }
-                            return Ok(ar.push_ref(RefPlan {
-                                then: None,
-                                hops,
-                                steps,
-                                prop: None,
-                                entries: vec![EntryIndex { index, width: 1 }],
-                                display: RefDisplay::Written,
-                                node: m,
-                            }));
+                            return Ok(p);
                         }
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
@@ -3468,28 +3500,10 @@ impl<'a> SourceReader<'a> {
                         // An index into collections of one item type: the
                         // index each case's is read at, copied case by case
                         // (ADR 0143, decision 3).
-                        if let Some(Step::Iface(cid, path)) = steps.last()
-                            && i + 1 == parts.len()
-                            && self.iface_indexable(*cid, path)
-                            && let (Some(expr), None) = {
-                                let mut ix = d.part_indices(part);
-                                (ix.next(), ix.next())
-                            }
+                        if let Some(p) =
+                            self.index_each_case(ar, t, scope, hops, &steps, m, first + i, display)?
                         {
-                            let index = self.plan_index(ar, t, scope, expr, display)?;
-                            if let Some(error) = self.past_every_case(ar, *cid, path, &index, m) {
-                                self.at_reference(ar, m, Err(error))?;
-                                return Ok(self.nothing(ar, m));
-                            }
-                            return Ok(ar.push_ref(RefPlan {
-                                then: None,
-                                hops,
-                                steps,
-                                prop: None,
-                                entries: vec![EntryIndex { index, width: 1 }],
-                                display: RefDisplay::Written,
-                                node: m,
-                            }));
+                            return Ok(p);
                         }
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
@@ -3781,7 +3795,7 @@ impl<'a> SourceReader<'a> {
                             // A name read as another (a vector list entry's
                             // `value`, its `displacement`).
                             let sel = if name != d.strings.get(names[i]).trim() {
-                                component_type.resolve_prop(component_type.canonical_prop(name))
+                                component_type.named_prop(name)
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
@@ -4620,25 +4634,14 @@ impl<'a> SourceReader<'a> {
                     && !after_iface
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
                     && self.choice(cid).reactive
-                    && i + 1 == parts.len()
-                    && d.part_indices(part).count() == 1
-                    && self.iface_indexable(cid, &[])
                 {
                     steps.push(Step::Iface(cid, Box::new([])));
-                    let index = self.plan_index(ar, t, scope, expr, display)?;
-                    if let Some(error) = self.past_every_case(ar, cid, &[], &index, m) {
-                        self.at_reference(ar, m, Err(error))?;
-                        return Ok(self.nothing(ar, m));
+                    if let Some(p) =
+                        self.index_each_case(ar, t, scope, hops, &steps, m, first + i, display)?
+                    {
+                        return Ok(p);
                     }
-                    return Ok(ar.push_ref(RefPlan {
-                        then: None,
-                        hops,
-                        steps,
-                        prop: None,
-                        entries: vec![EntryIndex { index, width: 1 }],
-                        display: RefDisplay::Written,
-                        node: m,
-                    }));
+                    steps.pop();
                 }
                 // `$cc[2]` of a conditional whose cases don't each hold one
                 // component of one type: an error at the reference, decided
@@ -5614,6 +5617,11 @@ impl<'a> SourceReader<'a> {
         expr: &[NodeId],
         display: impl std::fmt::Display + Copy,
     ) -> Result<IndexPlan> {
+        if let Some((at, plan)) = &ar.index_given
+            && expr.first() == Some(at)
+        {
+            return Ok(plan.clone());
+        }
         if let Some(plan) = self.index_expr(ar, t, expr) {
             return Ok(plan);
         }
@@ -5715,7 +5723,7 @@ impl<'a> SourceReader<'a> {
 
 /// Whether `name`, in any spelling the type takes, is a prop of `ty`.
 pub(super) fn names_prop(ty: ComponentType, name: &str) -> bool {
-    ty.resolve_prop(ty.canonical_prop(name)).is_some()
+    ty.named_prop(name).is_some()
 }
 
 /// Where a reference path stands while `plan_ref` walks it.
@@ -7393,15 +7401,19 @@ impl<'a> SourceReader<'a> {
             }
         }
         let put = |p: &str| format!("${}", name_put_in(d, m, i, None, p));
-        let advice = match (own, by_ref) {
-            (Some(own), _) => format!("To read the property of a child, write `{}`.", put(&own)),
-            (None, Some(tag)) => format!(
-                "To read the property of a child, write it as a tag with a name, such as `{tag}`, and write `{}`.",
-                put("P")
+        let suggestion = put(own.as_deref().unwrap_or("P"));
+        let (child, made) = match (own, by_ref) {
+            (Some(_), _) => ("named", None),
+            (None, Some(tag)) => ("reference", Some(tag)),
+            (None, None) => ("unnamed", None),
+        };
+        let advice = match (child, &made) {
+            ("named", _) => format!("To read the property of a child, write `{suggestion}`."),
+            (_, Some(tag)) => format!(
+                "To read the property of a child, write it as a tag with a name, such as `{tag}`, and write `{suggestion}`."
             ),
-            (None, None) => format!(
-                "To read the property of a child, give it a name, such as `name=\"P\"`, and write `{}`.",
-                put("P")
+            (_, None) => format!(
+                "To read the property of a child, give it a name, such as `name=\"P\"`, and write `{suggestion}`."
             ),
         };
         let n = held.len();
@@ -7416,6 +7428,18 @@ impl<'a> SourceReader<'a> {
                     "what is written inside the `<{tag}>` holds {n} components, so each item holds {n}, and a property applies to an item only when it is one component. {advice}"
                 )
             },
+            args: vec![
+                ("reference", format!("${}", d.macro_written(m))),
+                ("suggestion", suggestion),
+                ("child", child.to_string()),
+                ("tag", made.unwrap_or_default()),
+                (
+                    "container",
+                    if group { "group" } else { "iteration" }.to_string(),
+                ),
+                ("component", tag.to_string()),
+                ("count", n.to_string()),
+            ],
         })
     }
 
@@ -7506,6 +7530,144 @@ impl<'a> SourceReader<'a> {
                     },
                     _ => false,
                 })
+    }
+
+    /// The plan of reference `m`, `steps` its path as far as the interface
+    /// name at place `at` with one index after it, into a collection every
+    /// case declares ([`Self::iface_indexable`], ADR 0143, decision 3):
+    /// what the elements made in the cases for it read, else, where it
+    /// ends there, the index each case's is read at, copied case by case.
+    /// None for any other path.
+    #[allow(clippy::too_many_arguments)]
+    fn index_each_case(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        hops: u32,
+        steps: &[Step],
+        m: NodeId,
+        at: usize,
+        display: Written,
+    ) -> Result<Option<RefId>> {
+        let d = self.dast;
+        let part = d.macro_parts(m).nth(at).expect("a part at each name");
+        let mut indices = d.part_indices(part);
+        let (Some(expr), None) = (indices.next(), indices.next()) else {
+            return Ok(None);
+        };
+        let Some((Step::Iface(cid, path), before)) = steps.split_last() else {
+            return Ok(None);
+        };
+        if !self.iface_indexable(*cid, path) {
+            return Ok(None);
+        }
+        let index = self.plan_index(ar, t, scope, expr, display)?;
+        if let Some(error) = self.past_every_case(ar, *cid, path, &index, m) {
+            self.at_reference(ar, m, Err(error))?;
+            return Ok(Some(self.nothing(ar, m)));
+        }
+        let ends = at + 1 == d.macro_path(m).len();
+        let mut steps = steps.to_vec();
+        let entries = if let Some(rest) = self.names_after(m, at)
+            && let Some(id) = self.branch_item(ar, *cid, path, &index, &rest, hops, before)
+        {
+            *steps.last_mut().expect("an interface name") = Step::Iface(*cid, Box::new([id]));
+            Vec::new()
+        } else if index.is_dynamic() {
+            // Copied case by case, the copy would be of a component a cell
+            // names.
+            return Err(Error::Unsupported(format!(
+                "`${display}`: an index that changes as the document runs, into a collection each case declares, reads only a value, and only where every case's collection is a repeat"
+            )));
+        } else if ends {
+            vec![EntryIndex { index, width: 1 }]
+        } else {
+            return Ok(None);
+        };
+        Ok(Some(ar.push_ref(RefPlan {
+            then: None,
+            hops,
+            steps,
+            prop: None,
+            entries,
+            display: RefDisplay::Written,
+            node: m,
+        })))
+    }
+
+    /// The conditional reference `p` reads through an index after a name
+    /// its cases declare, and the elements made in them for it, where what
+    /// it names in each is a group.
+    pub(in crate::compile) fn group_items(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        let [id] = path[..] else {
+            return None;
+        };
+        let item = self.settled.branch_items.get(cid)?;
+        item.iter().find(|item| item.id == id && item.of_groups)?;
+        let xs: Option<Vec<ElemId>> = self
+            .choice(*cid)
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => Some(x),
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
+    }
+
+    /// The names of reference `m` after the one at place `at`, a `.` before
+    /// each; None when one of them has an index.
+    pub(in crate::compile) fn names_after(&self, m: NodeId, at: usize) -> Option<String> {
+        let d = self.dast;
+        let mut out = String::new();
+        for (part, &name) in d.macro_parts(m).zip(d.macro_path(m)).skip(at + 1) {
+            if d.part_indices(part).next().is_some() {
+                return None;
+            }
+            out.push('.');
+            out.push_str(d.strings.get(name).trim());
+        }
+        Some(out)
+    }
+
+    /// The name of the elements made in the cases of `cid` for `index`,
+    /// read `hops` templates above the reference and through steps
+    /// `before`, after interface path `path`, with names `rest` after it.
+    #[allow(clippy::too_many_arguments)]
+    fn branch_item(
+        &self,
+        ar: &Arenas,
+        cid: ChoiceId,
+        path: &[NameId],
+        index: &IndexPlan,
+        rest: &str,
+        hops: u32,
+        before: &[Step],
+    ) -> Option<NameId> {
+        // A cell is the same one where the path only names elements beside
+        // the conditional.
+        let beside = before.iter().all(|s| matches!(s, Step::Elem(_)));
+        self.settled
+            .branch_items
+            .get(&cid)?
+            .iter()
+            .find(|item| {
+                *item.path == *path
+                    && *item.rest == *rest
+                    && (item.index == *index && index.constant_value().is_some()
+                        || beside && same_index(ar, index, hops, &item.index, 1))
+            })
+            .map(|item| item.id)
     }
 
     /// The error of literal `index`, written in reference `m`, into
@@ -9294,4 +9456,38 @@ pub(in crate::compile) fn list_row_type(
 ) -> crate::components::ComponentType {
     list.points_row_type()
         .unwrap_or_else(|| Role::ListPoint.ty())
+}
+
+/// Whether index `a`, read `up` templates below a place, and `b`, read
+/// `down` below it, are one: the same terms, of cells the same path from
+/// there reads.
+pub(in crate::compile) fn same_index(
+    ar: &Arenas,
+    a: &IndexPlan,
+    up: u32,
+    b: &IndexPlan,
+    down: u32,
+) -> bool {
+    let level = |k: u32, below: u32| k.checked_sub(below);
+    let cell = |p: RefId, q: RefId| {
+        let (p, q) = (&ar.refs[p.index()], &ar.refs[q.index()]);
+        level(p.hops, up).is_some()
+            && level(p.hops, up) == level(q.hops, down)
+            && p.steps == q.steps
+            && p.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && p.prop == q.prop
+            && p.entries.is_empty()
+            && q.entries.is_empty()
+            && p.then.is_none()
+            && q.then.is_none()
+    };
+    a.terms.len() == b.terms.len()
+        && a.terms.iter().zip(&b.terms).all(|(x, y)| match (x, y) {
+            (IndexTerm::Const(x), IndexTerm::Const(y)) => x == y,
+            (IndexTerm::Iter(x), IndexTerm::Iter(y)) => {
+                level(*x, up).is_some() && level(*x, up) == level(*y, down)
+            }
+            (IndexTerm::Cell(p, n), IndexTerm::Cell(q, o)) => n == o && cell(*p, *q),
+            _ => false,
+        })
 }

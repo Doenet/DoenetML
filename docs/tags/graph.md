@@ -1401,12 +1401,6 @@ expect:
     renders:
         g2: { grid: dense }
         g3: { grid: dense }
-expectedFailures:
-    cells:
-        ref: "#4067"
-        reason: "the copy has no grid"
-        fails:
-            - "after the load: renders g2: grid"
 ```
 
 ```yaml case

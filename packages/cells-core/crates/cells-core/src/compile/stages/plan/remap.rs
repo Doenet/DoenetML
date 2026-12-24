@@ -4,7 +4,7 @@
 //! referent is outside keeps it.
 
 use super::Planning;
-use crate::compile::read::enters_template;
+use crate::compile::read::{Rewriter, enters_template};
 use crate::compile::*;
 
 /// The rewrite of what an original's planning made into its clone's: each
@@ -334,6 +334,17 @@ impl<'a> Remap<'a> {
         }
     }
 
+    /// A record of the original's, as read by the clone.
+    pub(super) fn record(&mut self, ar: &mut Arenas, mut r: record::Record) -> record::Record {
+        let same_template = self.steps.iter().all(|m| m.path.is_none());
+        r.rebase(&mut Rewrite {
+            remap: self,
+            ar,
+            same_template,
+        });
+        r
+    }
+
     /// An element's plan, rewritten.
     pub(super) fn plan(&mut self, ar: &mut Arenas, plan: &mut ElemPlan) {
         for s in &mut plan.props {
@@ -363,6 +374,32 @@ impl<'a> Remap<'a> {
                 *p = self.reference(ar, *p);
             }
         }
+    }
+}
+
+/// A [`Remap`] as what rewrites a record.
+struct Rewrite<'r, 'a> {
+    remap: &'r mut Remap<'a>,
+    ar: &'r mut Arenas,
+    same_template: bool,
+}
+
+impl Rewriter for Rewrite<'_, '_> {
+    fn reference(&mut self, p: &mut RefId) {
+        *p = self.remap.reference(self.ar, *p);
+    }
+
+    fn expr(&mut self, id: &mut ExprId) {
+        *id = self.remap.expr(self.ar, *id);
+    }
+
+    fn text_only(&self, nodes: &[NodeId]) -> bool {
+        let d = self.remap.rd.dast;
+        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+    }
+
+    fn same_template(&self) -> bool {
+        self.same_template
     }
 }
 

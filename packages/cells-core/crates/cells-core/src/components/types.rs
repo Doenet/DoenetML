@@ -358,6 +358,28 @@ impl ComponentType {
             && matches!(self.type_decl(), TypeDecl::ListOf(ComponentType::Math))
     }
 
+    /// Whether a component of this type is a math an entry of a list, or a
+    /// reference, shows, where a `<collect>` gathers `wanted`, a `<math>`
+    /// (`collect.list-entries`, #3849).
+    pub fn gathered_as_math(self, wanted: ComponentType) -> bool {
+        wanted == ComponentType::Math && self.plays(crate::components::Role::MathValue)
+    }
+
+    /// Whether the made rows of a list of this type are maths a `<collect>`
+    /// of `wanted` gathers ([`Self::gathered_as_math`]).
+    pub fn rows_gathered_as_math(self, wanted: ComponentType) -> bool {
+        self.entry_row().is_some_and(|row| {
+            row.gathered_as_math(wanted) || (wanted == ComponentType::Math && self.row_as_math(row))
+        })
+    }
+
+    /// The positions of a math type's `expr` and of the `value` that
+    /// stands for it.
+    pub fn math_ports(self) -> Option<(usize, usize)> {
+        let value = self.prop_index(self.default_prop()?)?;
+        Some((usize::from(self.expr_of(value)?.at), value))
+    }
+
     /// What the type is to an author (ADR 0076 §7), declared for every
     /// type.
     pub const fn type_decl(self) -> TypeDecl {
@@ -483,7 +505,7 @@ impl ComponentType {
             // A chart's group of data: its values.
             Series => ListOf(Number),
             // Its pieces, each a text, as a repeat's items are typed.
-            Split | TextPieces => ByElement,
+            Split | TextPieces | Iterates => ByElement,
             // inputs-ode group
             // An ODE system holds its solutions (ADR 0118); a right-hand
             // side is a math.

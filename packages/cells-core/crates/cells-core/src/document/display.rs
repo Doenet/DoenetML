@@ -172,7 +172,20 @@ impl Document {
                     chain.extend(self.settings_chain(of, reads));
                 }
             }
-            None => from_each(Some(c), &mut chain),
+            None => {
+                from_each(Some(c), &mut chain);
+                // An iterate shows as its `<functionIterates>` says.
+                let of = chain.iter().find_map(|&at| {
+                    self.parent(at).filter(|&p| {
+                        let ty = self.component_type(p);
+                        ty.plays(crate::components::Role::Iterates)
+                            || ty.def().machinery == Some(Machinery::FunctionIterates)
+                    })
+                });
+                if let Some(of) = of {
+                    chain.extend(self.settings_chain(of, reads));
+                }
+            }
         }
         // One entry of a list (`$l[2]`, `$l[$i]`): what the entry shows by.
         let entry = chain.iter().find_map(|at| {

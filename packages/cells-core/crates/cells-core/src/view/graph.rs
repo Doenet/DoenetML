@@ -367,22 +367,17 @@ fn under(doc: &Document, c: CompIdx, tag: &str, out: &mut Vec<CompIdx>) {
 }
 
 /// A graph's annotations for screen readers, which the renderer walks
-/// (ADR 0119, CORE-REQUESTS row 188): the annotations of each of its
+/// (ADR 0119, CORE-REQUESTS rows 188 and 238): the annotations of its last
 /// `<annotations>`, in order, each with its texts, its two settings,
-/// whether it writes a `ref`, the element its `ref` names (none when it
-/// names nothing, or nothing shown), and its own annotations. None for a
+/// whether it writes a reference as its `ref`, the elements its `ref`
+/// names (none when it, or the first of several, names nothing or nothing
+/// shown), and its own annotations. None for a
 /// graph with no `<annotations>`; an empty list for one with an empty one.
 fn annotations(r: &mut Reader<'_>, graph: CompIdx) -> Option<Value> {
     let mut holders = Vec::new();
     under(r.doc, graph, "annotations", &mut holders);
-    if holders.is_empty() {
-        return None;
-    }
-    let mut out = Vec::new();
-    for h in holders {
-        out.extend(annotation_nodes(r, h));
-    }
-    Some(Value::Array(out))
+    let last = *holders.last()?;
+    Some(Value::Array(annotation_nodes(r, last)))
 }
 
 /// The annotations under `c`, each as [`annotations`] sends it.
@@ -392,22 +387,24 @@ fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     found
         .into_iter()
         .map(|k| {
-            let target = r
+            let targets: Vec<CompIdx> = r
                 .doc
                 .components
                 .linked(k, crate::components::containers::annotation::REF)
-                .next();
-            let resolutions: Vec<Value> = target
-                .and_then(|t| r.id_of(t))
+                .collect();
+            // The renderer attaches it to the first, so one after a first
+            // not shown is not sent in its place.
+            let resolutions: Vec<Value> = targets
+                .iter()
+                .map_while(|&t| r.id_of(t))
                 .map(|id| json!({ "componentIdx": id, "unresolvedPath": null }))
-                .into_iter()
                 .collect();
             json!({
                 "text": r.text(k, "text"),
                 "speech": r.text(k, "speech"),
                 "sonify": r.bool(k, "sonify"),
                 "circular": r.bool(k, "circular"),
-                "hasRefAttribute": target.is_some() || r.doc.writes_ref(k),
+                "hasRefAttribute": !targets.is_empty() || r.doc.writes_ref(k),
                 "refResolutions": resolutions,
                 "children": annotation_nodes(r, k),
             })
@@ -721,10 +718,6 @@ fn pole_breaks(ys: &[f64], height: f64) -> Vec<usize> {
         .collect()
 }
 
-/// A Bézier control's direction, by the code the core holds it as (ADR
-/// 0091).
-const CONTROL_DIRECTIONS: &[&str] = &["none", "both", "previous", "next", "symmetric"];
-
 /// Pairs of a list of cells (`x1, y1, x2, y2, ...`) as points.
 fn pairs(r: &mut Reader<'_>, cells: &[CellIdx]) -> Vec<Value> {
     cells
@@ -764,13 +757,8 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let directions: Vec<Value> = seq("vectorControlDirections")
         .into_iter()
         .map(|cell| {
-            let v = r.cell(cell);
-            let i = if v.fract() == 0.0 && v >= 0.0 {
-                v as usize
-            } else {
-                usize::MAX
-            };
-            CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
+            // By the code the core holds it as (ADR 0091).
+            crate::program::bezier_controls::word(r.cell(cell)).into()
         })
         .collect();
     let mut out = props([
