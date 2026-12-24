@@ -2657,7 +2657,7 @@ mod tests {
         // (#3678).
         // `list_part_refs`: a point's coordinates read whole in a text
         // (`$v.xs`) are each coordinate's text, joined (#2989).
-        const PLAN_CTX_METHODS: usize = 169;
+        const PLAN_CTX_METHODS: usize = 171;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -3203,6 +3203,47 @@ impl<'a> PlanCtx<'_, 'a> {
             .warn_at_attribute_args(node, attr, code, message, args)
     }
 
+    /// The text attribute `name` of the element's child `child` holds as
+    /// written, when it holds text alone ([`Self::written_attr_text`] of
+    /// the child).
+    pub(crate) fn child_written_attr_text(&self, child: &Inner, name: &str) -> Option<String> {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let rd = &self.p.rd;
+        rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// A warning at the element's child `child`, which it is about, its
+    /// message from the child's tag and written `name` (`<parabola>
+    /// (p)`, `<legend>`): `message` given that subject (an element
+    /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
+    /// code's blank `subject`.
+    pub(crate) fn warn_at_child(
+        &mut self,
+        child: &Inner,
+        code: &'static str,
+        message: impl Fn(&str) -> String,
+    ) -> Warned {
+        let row = self.p.rd.owned_row(self.t, self.e, child.0);
+        let (node, ty) = (row.node, row.component_type);
+        let rd = &self.p.rd;
+        let name = (node != NodeId::NONE)
+            .then(|| {
+                rd.dast
+                    .attr_peek(node, "name")
+                    .and_then(|a| rd.attr_text(a))
+            })
+            .flatten();
+        let subject = match name {
+            Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
+            None => format!("<{}>", ty.tag()),
+        };
+        let args = [("subject", subject.clone())].into_iter().collect();
+        self.p.ar.warn_with(node, code, &message(&subject), args)
+    }
+
     /// [`Self::warn_at_attribute`], about attribute `attr` of the
     /// element's child `child` (a `<choice>`'s `preSelect`).
     pub(crate) fn warn_at_child_attribute(
