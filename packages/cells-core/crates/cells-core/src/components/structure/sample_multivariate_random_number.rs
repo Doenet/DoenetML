@@ -82,7 +82,7 @@ const DRAW_ON: DrawOn = DrawOn {
 /// [`Dist::MultivariateHypergeometric`] over `numDraws` and the sizes
 /// ([`plan_draws`]); without `numDraws`, no value.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
     match attrs.r#type.as_deref().map(str::trim) {
         Some(t) if t.eq_ignore_ascii_case("hypergeometric") => {}
         Some(t) => {
@@ -96,6 +96,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
+    // A list of categories by reference is its entries (#2987).
+    attrs.numInCategories = super::select_random_numbers::spliced_numbers(
+        ctx,
+        std::mem::take(&mut attrs.numInCategories),
+    )?;
     let k = attrs.numInCategories.len();
     // No categories describe no population: no numbers, with a warning
     // (`doenet-w0135`), as in the current core (#3913).
