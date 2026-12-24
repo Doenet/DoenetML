@@ -3,14 +3,6 @@
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'f' has no prop 'extremumLocations'"
     },
-    "reference/function.mdx#143186dda8": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'f' has no prop 'styleDescription'"
-    },
-    "reference/function.mdx#15c44c621b": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'f1' has no prop 'styleDescription'"
-    },
     "reference/function.mdx#6cc919fb5e": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'f' has no prop 'maximumLocations'"
@@ -34,9 +26,5 @@
     "reference/function.mdx#b4188fc3b8": {
         "ref": "#3163",
         "reason": "cells-unknown-prop: component 'f' has no prop 'variables'"
-    },
-    "reference/function.mdx#f833a08768": {
-        "ref": "#2983",
-        "reason": "cells-unknown-prop: component 'g1' has no prop 'styleDescription'"
     }
 }

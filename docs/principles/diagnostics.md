@@ -217,12 +217,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "allowedErrorInNumber=\"0.00051\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<answer allowedErrorInNumber=\"0.00051'
 ```
 
 ```yaml case
@@ -417,12 +411,6 @@ doenetML: <textInput name="ti1"><label>$ti1</label></textInput>
 expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "a label holding a reference counts, whatever its value"
-        fails:
-            - 'after the load: no accessibility level 1 at "<textInput"'
 ```
 
 ```yaml case
@@ -447,13 +435,6 @@ steps:
           shows: "[x]"
           accessibility:
               - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "a label holding a reference counts, whatever its value"
-        fails:
-            - 'after the load: no accessibility level 1 at "<textInput"'
-            - 'after step 1 (typeText): no accessibility level 1 at "<textInput"'
 ```
 
 ```yaml case
@@ -498,12 +479,6 @@ expect:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
         - { level: 1, marks: "<answer", code: doenet-a0004 }
         - { level: 1, marks: "<answer", code: doenet-a0004 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "an answer's own input with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
 ```yaml case
@@ -524,12 +499,6 @@ expect:
     shows: "Answer: [answer]"
     accessibility:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "an answer's own input with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
 ```yaml case
@@ -540,12 +509,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<chart", code: doenet-a0001 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "a chart with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<chart"'
 ```
 
 ```yaml case
@@ -556,12 +519,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<image", code: doenet-a0001 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "decorative written false counts as decorative"
-        fails:
-            - 'after the load: no accessibility level 1 at "<image"'
 ```
 
 ```yaml case
@@ -573,11 +530,10 @@ expect:
     accessibility: []
 expectedFailures:
     cells:
-        ref: "#3000"
-        reason: "decorative is refused on a graph and a chart: an error at each"
+        ref: "#4220"
+        reason: "decorative is refused on a chart: an error at it"
         fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "<graph decorative/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<chart type=\"bar\" decorative><number>1</number></chart>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```
 
 ```yaml case
@@ -611,12 +567,6 @@ doenetML: |
 expect:
     accessibility:
         - { level: 1, marks: "<answer", code: doenet-a0004 }
-expectedFailures:
-    cells:
-        ref: "#4246"
-        reason: "an answer's own input with no name isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<answer"'
 ```
 
 ```yaml case
@@ -911,14 +861,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<matching", code: doenet-a0003 }
         - { level: 1, marks: "<cardSort", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#3349"
-        reason: "the cells core has no matching or card sort: an error at each, and none reported"
-        fails:
-            - "after the load: unexpected error doenet-e0002"
-            - 'after the load: no accessibility level 1 at "<matching"'
-            - 'after the load: no accessibility level 1 at "<cardSort"'
 ```
 
 ---
@@ -1052,13 +994,6 @@ expect:
     shows: (1, 1)
     diagnostics:
         - { level: warning, marks: 'head="(3,4)"', code: doenet-w0007 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the warning is marked at the whole tag"
-        fails:
-            - 'after the load: no warning at "head=\"(3,4)\""'
-            - 'after the load: unexpected warning doenet-w0007 at "<vector tail=\"(1,2)\" head=\"(3,4)\"'
 ```
 
 ```yaml case
@@ -1159,13 +1094,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "<polygon name=\"pg\"><point>(1,2)</point><point>(3,4)</point></polygon>", code: doenet-w0107 }
         - { level: warning, marks: "<polyline name=\"c\">(1,2) (3,4) (5,0)</polyline>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for a shape's children that do nothing"
-        fails:
-            - 'after the load: no warning at "<polygon name=\"pg\"><point>'
-            - 'after the load: no warning at "<polyline name=\"c\">'
 ```
 
 ```yaml case
@@ -1182,14 +1110,6 @@ expect:
         - { level: warning, marks: '<p>x <polygon vertices="(1,2) (3,4) (5,0)"/> y</p>', code: doenet-w0107 }
         - { level: warning, marks: '<p>u <polyline vertices="(1,2) (3,4)"/> v</p>', code: doenet-w0107 }
         - { level: warning, marks: "<p>w <rectangle/> z</p>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for a shape in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>x <polygon'
-            - 'after the load: no warning at "<p>u <polyline'
-            - 'after the load: no warning at "<p>w <rectangle'
 ```
 
 ```yaml case
@@ -1279,14 +1199,6 @@ expect:
         - { level: warning, marks: "<p>x <circle radius=\"1\"/> y</p>", code: doenet-w0107 }
         - { level: warning, marks: "<p>u <triangle/> v</p>", code: doenet-w0107 }
         - { level: warning, marks: "<p>w <regionHalfPlane/> z</p>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for a shape in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>x <circle'
-            - 'after the load: no warning at "<p>u <triangle'
-            - 'after the load: no warning at "<p>w <regionHalfPlane'
 ```
 
 ```yaml case
@@ -1553,33 +1465,6 @@ steps:
           diagnostics:
               - { level: info, marks: '<updateValue name="first" target="$scores[1]" newValue="$scores[1] + 1"/>', code: doenet-w0043 }
               - { level: info, marks: '<updateValue name="third" target="$two[3]" newValue="7"/>', code: doenet-w0043 }
-expectedFailures:
-    cells:
-        ref: "#4101"
-        reason: "a warning (w0223), not the info, at each click past the end"
-        fails:
-            - 'after step 1 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 5 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 5 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 5 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
-            - 'after step 6 (click): no info at "<updateValue name=\"first\"'
-            - 'after step 6 (click): no info at "<updateValue name=\"third\"'
-            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"first\"'
-            - 'after step 6 (click): unexpected warning doenet-w0223 at "<updateValue name=\"third\"'
 ```
 
 ```yaml case
@@ -1819,54 +1704,75 @@ expectedFailures:
         reason: "warnings, never an info or an error; two lists of references warn at load, and a list of points as a target is an arity error"
         fails:
             - "after the load: btn shows"
-            - 'after the load: no error at "<updateValue name=\"uw\"'
-            - 'after the load: no error at "<updateValue name=\"uw2\"'
             - 'after the load: no error at "<updateValue name=\"uw4\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): no info at "<updateValue name=\"u1\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 1 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 2 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 2 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 3 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 3 (click): no info at "<updateValue name=\"u3\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 3 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 3 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
             - 'after step 3 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u1\"'
             - 'after step 4 (click): no info at "<updateValue name=\"u2\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u3\"'
-            - 'after step 4 (click): no info at "<updateValue name=\"u4\"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uw\"'
-            - 'after step 4 (click): no error at "<updateValue name=\"uw2\"'
             - 'after step 4 (click): no error at "<updateValue name=\"uw4\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u1\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u3\"'
-            - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u4\"'
             - 'after step 4 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"u5\"'
             - 'after step 4 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uw4\"'
-            - "after step 5 (click): Error: no click for a <_error>"
+            - "after step 5 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 5 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 5 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 5 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 6 (setBoolean): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 6 (setBoolean): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 6 (setBoolean): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 7 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 7 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 7 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - 'after step 8 (click): v shows "5, 6 | 1 2 | 1, 2 | 1, 2 | 1, 2 | 1, 2 | 1 2", expected "5, 6 | 5 6 |'
+            - "after step 8 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 8 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 8 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 8 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - 'after step 9 (click): v shows "5, 6 | 1 2 | 5, 6 | 1, 2 | 1, 2 | 1, 2 | 1 2", expected "5, 6 | 5 6 |'
+            - "after step 9 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 9 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 9 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 9 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - 'after step 10 (click): v shows "5, 6 | 1 2 | 5, 6 | 5, 6 | 1, 2 | 1, 2 | 1 2", expected "5, 6 | 5 6 '
+            - "after step 10 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 10 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 10 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 10 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - 'after step 11 (click): pts shows "( 3, 4 ), ( 1, 2 ) | ( 3, 4 ), ( 1, 2 )", expected "(5, 6), (7, 8)'
+            - "after step 11 (click): no info at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): no info at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 11 (click): no error at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u2\\\" target=\\\"$l2\\\" newValue=\\\"5 6\\\"/>\""
+            - "after step 11 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u5\\\" target=\\\"$l5\\\" newValue=\\\"(5, 6) (7, 8)\\\"/>\""
+            - "after step 11 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"uw4\\\" target=\\\"$w4\\\" newValue=\\\"5 6\\\"/>\""
 ```
 
 ```yaml case
@@ -1948,8 +1854,8 @@ expectedFailures:
 
 **Rule.** A diagnostic marks the text that causes it: a reference, also one inside an `extend` or
 `copy` attribute; an attribute; or the tag. A cycle is marked at each reference on it. An error is
-reported once, at its cause. A reference to a component in error, or a copy of content holding
-one, shows the blank or the error box again but reports nothing more.
+reported once, at its cause. A reference to a component in error shows a blank (DIAGNOSTICS-2.5),
+and a copy of content holding one shows the error box again; neither reports anything more.
 
 **Examples.**
 | Written | Result |
@@ -1965,7 +1871,9 @@ one, shows the blank or the error box again but reports nothing more.
 **Status.** Known violations: #3886 (the JavaScript core marks an error in a reference written in
 `extend="$cc.x"` at the tag, not at the reference), #3903 (a select with no options is no error at
 the select; both cores report at the references into it instead, bare and through groups holding
-it). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
+it), #4671 (the cells core reports a name a branch declares as a `<collect>` with no `componentType`
+again at the reference, and shows that error's box there, not a blank), #3872 (the JavaScript core:
+that collect is a warning, and a reference to it shows nothing). Open: #2857 (whether a tag made with a blank for a reference in error also reports what the
 blank does to it).
 
 **Cases.**
@@ -1992,12 +1900,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "foo=\"1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math foo=\"1\">x</math>"'
 ```
 
 ```yaml case
@@ -2031,25 +1933,50 @@ doenetML: <select name="s"/><group name="g">$s</group><group name="h">$g</group>
 expect:
     diagnostics:
         - { level: error, marks: <select name="s"/> }
+steps:
+    - do: load
+      doenetML: <select name="s"/><p name="p">$s[1]</p>
+      expect:
+          showsOf: [{ name: p, shows: "＿" }]
+          diagnostics:
+              - { level: error, marks: <select name="s"/> }
+    - do: load
+      doenetML: <select name="s"/><math name="m" extend="$s[1]"/>
+      expect:
+          shows: "⟦⟧ ＿"
+          diagnostics:
+              - { level: error, marks: <select name="s"/> }
 expectedFailures:
     js:
         ref: "#3903"
-        reason: "no error at the select; an index after it is an error (e0103), one through a group a warning (w0181), and the math made from one an info (i0054)"
+        reason: "no error at the select; an index after it is an error (e0103), shown as its box, one through a group a warning (w0181), and the math made from one an info (i0054)"
         fails:
             - 'after the load: no error at "<select name=\"s\"/>"'
             - 'after the load: unexpected error doenet-e0103 at "$s[1]"'
             - 'after the load: unexpected warning doenet-w0181 at "$g[1]"'
             - 'after the load: unexpected warning doenet-w0181 at "$h[1]"'
             - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$g[1]\"/>"'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 1 (load): unexpected error doenet-e0103 at "$s[1]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 2 (load): unexpected error doenet-e0103 at "<math name=\"m\" extend=\"$s[1]\"/>"'
     cells:
         ref: "#3903"
-        reason: "no error at the select; $s and $s[1] are cells-unsupported, and an index after a group holding it cells-not-indexable"
+        reason: "no error at the select; $s and $s[1] are cells-unsupported, shown as their boxes, and an index after a group holding it cells-not-indexable"
         fails:
             - 'after the load: no error at "<select name=\"s\"/>"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unsupported at "$s[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
             - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "$s[1]"'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "<select name=\"s\"/>"'
+            - 'after step 2 (load): unexpected error cells-unsupported at "<math name=\"m\" extend=\"$s[1]\"/>"'
 ```
 
 ```yaml case
@@ -2089,6 +2016,216 @@ steps:
               - { level: error, marks: '<math name="m">1, 2</math>', code: doenet-e0098 }
               - { level: error, marks: '<number name="n">1, 2</number>', code: doenet-e0098 }
               - { level: error, marks: '<math>3, 4</math>', code: doenet-e0098 }
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: 'a collect with no componentType in a branch, or read by one, is the one error: the every-branch check says nothing more'
+doenetML: |
+    <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+expect:
+    showsOf:
+        - { name: p, shows: "＿" }
+    diagnostics:
+        - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+steps:
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><collect name="x" from="$g"/></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "＿" }
+          diagnostics:
+              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><conditionalContent><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent></case><else><list name="x" type="text">c</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "＿" }
+          diagnostics:
+              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x.numItems</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v" type="math">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><group name="x">$q</group></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', quotes: [componentType], code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><group name="gq">$q</group><conditionalContent name="cc"><case condition="true"><group name="x">$gq</group></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', quotes: [componentType], code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a b</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><sort name="x">$q</sort></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><select name="x" numToSelect="2"><option>$q</option><option>$q</option></select></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><list name="x" type="text">a</list></else></conditionalContent></case><else><list name="x" type="text">b</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v">$q[1]</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "＿, ＿" }
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+expectedFailures:
+    js:
+        ref: "#3872, #4683"
+        reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank; a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after step 1 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after step 2 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 3 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after step 3 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 4 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 4 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 5 (load): no error at "<collect name=\"q\" from=\"$g\"/>" quoting ["componentType"]'
+            - 'after step 5 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 6 (load): no error at "<collect name=\"q\" from=\"$g\"/>" quoting ["componentType"]'
+            - 'after step 6 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 7 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 7 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - "after step 7 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Write `type` on the `<repeat>` to say which, such as `type=\"math\"`."
+            - 'after step 8 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 8 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - "after step 8 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<sort>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+            - 'after step 9 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 9 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - "after step 9 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<select>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+            - 'after step 10 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 10 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - "after step 10 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Write `type` on the `<repeat>` to say which, such as `type=\"math\"`."
+            - 'after step 11 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 11 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+            - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
+    cells:
+        ref: "#4671, #3847"
+        reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
+        fails:
+            - 'after the load: p shows'
+            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 1 (load): p shows'
+            - "after step 1 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <collect> in a branch interface ('x')"
+            - 'after step 2 (load): p shows'
+            - "after step 2 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 3 (load): unexpected error doenet-e0094 at \"$cc.x.numItems\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 4 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
+            - "after step 4 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 5 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 6 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 7 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
+            - "after step 7 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 8 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 9 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 10 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
+            - "after step 10 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 11 (load): p shows'
+            - "after step 11 (load): unexpected error cells-not-indexable at \"$q[1]\": '$q' is"
+            - "after step 11 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+name: a reference to a collect with no componentType, outside a branch, is a blank, and the collect is the one error
+doenetML: |
+    <group name="g"><math>1</math><math>2</math></group><collect name="x" from="$g"/><p name="p">[$x]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+    diagnostics:
+        - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+expectedFailures:
+    js:
+        ref: "#3872"
+        reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+```
+
+```yaml case
+principle: CHOICES-1.5
+name: a repeat in a branch whose for is an error has only that error
+doenetML: |
+    <list name="tl" type="text">a b</list><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$tl" valueName="v" type="math">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+expect:
+    diagnostics:
+        - { level: error, marks: 'for="$tl"', code: doenet-e0081 }
+expectedFailures:
+    cells:
+        ref: "#3826, #3840"
+        reason: "type on a repeat is refused, so for is not checked; the repeat and the list are compared by tag (e0094)"
+        fails:
+            - 'after the load: no error at "for=\"$tl\""'
+            - "after the load: unexpected error cells-unsupported-attribute at \"<repeat name=\\\"x\\\" for=\\\"$tl\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": attribute 'type' is not supported on <repeat> in this core: nothing reads it, so the tag is made without it"
+            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.8, CHOICES-1.5]
+name: an attribute that can't be honored is reported beside a reference in error in another attribute of the same tag
+doenetML: <select name="cc"><option><text name="x">a</text></option><option><math name="x">3</math></option></select><point name="P"/><graph grid="$P" xMin="$cc.x"/>
+expect:
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: grid="$P", code: doenet-w0106 }
+expectedFailures:
+    js:
+        ref: "#3072"
+        reason: "a grid from a reference to a point is a warning (w0106), not an error"
+        fails:
+            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
+    cells:
+        ref: "#3072"
+        reason: "a grid from a reference to a point refuses the whole graph (cells-unsupported at the tag), and neither attribute is reported"
+        fails:
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: no error at "grid=\"$P\""'
+            - 'after the load: unexpected error cells-unsupported at "<graph grid=\"$P\" xMin=\"$cc.x\"/>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
@@ -2721,13 +2858,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$s.cellC1"'
             - 'after the load: no error at "$s.cellA3"'
-    cells:
-        ref: "#3367"
-        reason: "a spreadsheet has no cell properties: every address is an error, past the edge or not"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$s.cellA1.text"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s.cellB2.text"'
 ```
 
 ```yaml case
@@ -2755,14 +2885,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$s.cellC1"'
     cells:
-        ref: "#3367"
-        reason: "a spreadsheet has no cell properties: cells-unknown-prop"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, from the start and for good, as an index past a repeat's length read from an input is: it stays once the address is on the grid"
         fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "$s.cellC1"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cellC1"'
-            - "after step 1 (typeMath): p shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$s.cellC1"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$s.cellC1"'
 ```
 
 ```yaml case
@@ -2836,7 +2962,15 @@ expectedFailures:
         ref: "#3854"
         reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
         fails:
-            - "unexpected warning doenet-w0223"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
 ```
 
 ```yaml case
@@ -2857,14 +2991,6 @@ expectedFailures:
     js:
         ref: "#4113"
         reason: "no error at load: the click changes nothing, with an info (w0043)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$P.xs[3]"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "$P.xs[3]"'
-    cells:
-        ref: "#2989"
-        reason: "an index past a point's dimension reads its blank third coordinate: no error at $P.xs[3]"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$P.xs[3]"'
@@ -2956,8 +3082,6 @@ expectedFailures:
             - 'after the load: no error at "$l[5]"'
             - 'after step 1 (typeMath): no error at "$l[5]"'
             - 'after step 2 (typeMath): no error at "$l[5]"'
-            - "after a save and reload: it saves"
-            - 'after a save and reload: <span> (<p> (<document> (the document''s child 1)''s child 1)''s child 1)''s child 3 is {"element":"number","props":{"clickTarget":false,"text":"2"},"children":[]}, was {"element":"number","props":{"clickTarget":false,"text":"7"},"children":[]}'
 ```
 
 ```yaml case
@@ -2986,6 +3110,128 @@ expectedFailures:
             - 'after the load: q shows'
             - 'after the load: no error at "$x[3]" quoting ["$x[3]"]'
             - 'after the load: unexpected error cells-no-entry at "<list name=\"l\">$x[3] 2</list>"'
+```
+
+```yaml case
+principle: [NAMES-1.3, DIAGNOSTICS-2.3]
+name: 'an index past the iterations or picks the DoenetML fixes is an error, in a repeat and through groups'
+doenetML: |
+    <select name="s" numToSelect="2"><option><point>(1,2)</point></option><option><point>(3,4)</point></option></select>
+    <repeatForSequence from="1" to="3" indexName="i"><math>$s[$i].x</math></repeatForSequence>
+expect:
+    diagnostics:
+        - { level: error, marks: '$s[$i].x', code: doenet-w0181 }
+steps:
+    - do: load
+      doenetML: |
+          <group name="g2"><repeat name="r" for="1 2" valueName="v"><text>$v</text><text>x</text></repeat></group><group name="g">$g2</group>
+          <p name="p">[$g[3]] [$r[3]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$g[3]', quotes: ['$g[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
+              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: no error at "$s[$i].x"'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[$i].x": `$s[$i].x`: the `<select>` made only 2 picks.'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
+            - 'after step 1 (load): unexpected warning doenet-w0181 at "$g[3]": `$g[3]`: the `<repeat>` made only 2 iterations.'
+            - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeat>` made only 2 iterations.'
+    cells:
+        ref: "#3853, #4586"
+        reason: "an index after a group holding a reference to a group holding the repeat is cells-not-indexable, and one past a repeat whose iterations hold several is cells-ambiguous-iteration"
+        fails:
+            - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
+            - "after step 1 (load): unexpected error cells-not-indexable at \"$g[3]\": '$g' is"
+            - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
+```
+
+```yaml case
+principle: [NAMES-1.3, DIAGNOSTICS-2.3]
+name: 'an index past the picks, iterations or items the DoenetML fixes is an error that says how many there are'
+doenetML: |
+    <select name="s" numToSelect="2"><option><math>a</math></option><option><math>b</math></option></select><p name="p">[$s[3]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧]" }
+    diagnostics:
+        - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<select>', '2 picks'], code: doenet-w0181 }
+steps:
+    - do: load
+      doenetML: |
+          <repeatForSequence name="r" length="2" valueName="v"><math>$v</math><math>x</math></repeatForSequence><p name="p">[$r[3]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$r[3]', quotes: ['$r[3]', '<repeatForSequence>', '2 iterations'], code: doenet-w0181 }
+    - do: load
+      doenetML: |
+          <repeatForSequence name="r" length="2" valueName="i"><repeatForSequence length="3" valueName="j"><math>$i+$j</math><math>x</math></repeatForSequence></repeatForSequence><p name="p">[$r[1][4]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$r[1][4]', quotes: ['$r[1][4]', '<repeatForSequence>', '3 iterations'], code: doenet-w0181 }
+    - do: load
+      doenetML: |
+          <repeatForSequence name="r" length="0"><math>x</math><math>y</math></repeatForSequence><p name="p">[$r[1]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$r[1]', quotes: ['$r[1]', '<repeatForSequence>', 'no iterations'], code: doenet-w0181 }
+    - do: load
+      doenetML: |
+          <section name="sec"><p>a</p><p>b</p></section><collect name="c" from="$sec" componentType="p" /><p name="p">[$c[3]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$c[3]', quotes: ['$c[3]', '<collect>', '2 items'], code: doenet-w0181 }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
+            - 'after the load: unexpected warning doenet-w0181 at "$s[3]": `$s[3]`: the `<select>` made only 2 picks.'
+            - 'after step 1 (load): p shows'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
+            - 'after step 1 (load): unexpected warning doenet-w0181 at "$r[3]": `$r[3]`: the `<repeatForSequence>` made only 2 iterations.'
+            - 'after step 2 (load): p shows'
+            - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
+            - 'after step 2 (load): unexpected warning doenet-w0181 at "$r[1][4]": `$r[1][4]`: the `<repeatForSequence>` made only 3 iterations.'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
+            - 'after step 3 (load): unexpected warning doenet-w0181 at "$r[1]": `$r[1]`: the `<repeatForSequence>` made no iterations.'
+            - 'after step 4 (load): p shows'
+            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
+            - 'after step 4 (load): unexpected warning doenet-w0181 at "$c[3]": `$c[3]`: the `<collect>` has only 2 items.'
+    cells:
+        ref: "#3075, #4586, #3794, #3846"
+        reason: "an index past a select of several is a silent blank, one past a repeat whose iterations hold several is cells-ambiguous-iteration, one into nested repeats cells-not-indexable, and a collect of paragraphs is refused, so an index after it is cells-not-indexable, with no count"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
+            - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
+            - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
+            - "after step 2 (load): unexpected error cells-not-indexable at \"$r[1][4]\": '$r' is"
+            - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
+            - "after step 3 (load): unexpected error cells-ambiguous-iteration at \"$r[1]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
+            - "after step 4 (load): unexpected error cells-bad-collect-type at \"<collect name=\\\"c\\\" from=\\\"$sec\\\" componentType=\\\"p\\\" />\": <collect> componentType 'p' is not a known tag"
+            - "after step 4 (load): unexpected error cells-not-indexable at \"$c[3]\": '$c' is"
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
@@ -3061,12 +3307,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "foo=\"1\""'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<math copy=\"$m\" foo=\"1\"/>"'
 ```
 
 ```yaml case
@@ -3082,12 +3322,6 @@ expectedFailures:
         reason: "no box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "ADR 0021, #3075"
-        reason: "the attribute's error is marked at the whole tag"
-        fails:
-            - 'after the load: no error at "b=\"2\""'
-            - 'after the load: unexpected error doenet-e0004 at "<module extend=\"$m\" b=\"2\"/>"'
 ```
 
 ```yaml case
@@ -3249,18 +3483,6 @@ expectedFailures:
             - 'after the load: no error at "lineWidth=\"-1\""'
             - 'after the load: no error at "fillOpacity=\"1.5\""'
             - 'after the load: no error at "fillOpacity=\"-0.5\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: the values are drawn as written"
-        fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders l: style.lineWidth"
-            - "after the load: renders c: style.fillOpacity"
-            - "after the load: renders g: style.fillOpacity"
-            - 'after the load: no error at "markerSize=\"-3\""'
-            - 'after the load: no error at "lineWidth=\"-1\""'
-            - 'after the load: no error at "fillOpacity=\"1.5\""'
-            - 'after the load: no error at "fillOpacity=\"-0.5\""'
 ```
 
 ```yaml case
@@ -3303,19 +3525,6 @@ expectedFailures:
             - "after the load: renders l: style.lineWidth"
             - "after the load: renders c: style.fillOpacity"
             - "after the load: renders Q: style.filled"
-            - 'after the load: no error at "markerStyle=\"blob\""'
-            - 'after the load: no error at "markerSize=\"big\""'
-            - 'after the load: no error at "lineStyle=\"wavy\""'
-            - 'after the load: no error at "lineWidth=\"thick\""'
-            - 'after the load: no error at "fillOpacity=\"half\""'
-            - 'after the load: no error at "markerFilled=\"maybe\""'
-    cells:
-        ref: "#3072"
-        reason: "silent: sizes of null are drawn"
-        fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders l: style.lineWidth"
-            - "after the load: renders c: style.fillOpacity"
             - 'after the load: no error at "markerStyle=\"blob\""'
             - 'after the load: no error at "markerSize=\"big\""'
             - 'after the load: no error at "lineStyle=\"wavy\""'
@@ -3367,9 +3576,6 @@ expectedFailures:
         ref: "#4229"
         reason: "silent: sizes of null are drawn"
         fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders l: style.lineWidth"
-            - "after the load: renders c: style.fillOpacity"
             - 'after the load: no warning at "markerStyle=\"\""'
             - 'after the load: no warning at "markerSize=\"\""'
             - 'after the load: no warning at "lineStyle=\"\""'
@@ -3469,11 +3675,8 @@ expectedFailures:
             - 'after the load: no warning at "styleNumber=\"\""'
     cells:
         ref: "#4229"
-        reason: "no warning; and no styleNumber property (#2983)"
+        reason: "no warning"
         fails:
-            - "after the load: $P.styleNumber is"
-            - "after the load: $Q.styleNumber is"
-            - "after the load: $t.styleNumber is"
             - 'after the load: no warning at "styleNumber=\"\""'
 ```
 
@@ -3560,11 +3763,8 @@ expectedFailures:
             - 'after the load: no error at "styleNumber=\"two\""'
     cells:
         ref: "#3072"
-        reason: "no error; and no styleNumber property (#2983)"
+        reason: "no error"
         fails:
-            - "after the load: $P.styleNumber is"
-            - "after the load: $Q.styleNumber is"
-            - "after the load: $t.styleNumber is"
             - 'after the load: no error at "styleNumber=\"two\""'
 ```
 

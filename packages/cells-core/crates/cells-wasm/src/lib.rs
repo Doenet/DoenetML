@@ -129,7 +129,10 @@ impl Core {
     /// `@doenet/i18n` message id to the rendered message
     /// (`cells_core::words`); without it the document shows English.
     /// `show_correctness` and `show_feedback` are the host's flags, true
-    /// without them.
+    /// without them. `load_seed`, a seed of the load's own apart from the
+    /// variant's, is what a sampler without `variantDeterminesSeed` draws
+    /// from: the host gives a fresh one per new load (#3011); a reload's
+    /// state brings back the draws.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
@@ -144,6 +147,7 @@ impl Core {
         sites: Option<String>,
         show_correctness: Option<bool>,
         show_feedback: Option<bool>,
+        load_seed: Option<f64>,
     ) -> Result<Core, JsError> {
         // The reference sites (a core API `showReference`, ADR 0120): a JSON
         // array of `[reference, at]`, each a DAST macro node, `at` null for
@@ -177,6 +181,7 @@ impl Core {
                 sites,
                 show_correctness: show_correctness.unwrap_or(true),
                 show_feedback: show_feedback.unwrap_or(true),
+                load_seed: load_seed.map(|s| s as u64),
                 ..Default::default()
             },
         )
@@ -639,6 +644,37 @@ impl Core {
         self.doc
             .animation_due(now)
             .map_or(u32::MAX, |c| c.index() as u32)
+    }
+
+    /// A renderer's `recordVisibilityChange` (CORE-REQUESTS row 136):
+    /// `comp` came into the reader's view (`visible`) or left it, at `now`
+    /// (ms). False for a type the current core does not measure.
+    pub fn record_visibility(&mut self, comp: u32, visible: bool, now: f64) -> bool {
+        self.doc.record_visibility(CompIdx::new(comp), visible, now)
+    }
+
+    /// The `isVisible` event's body (`verb`, `object`, `result`) for the
+    /// seconds each component was in view since the last call, at `now`
+    /// (ms), as JSON; none when there is nothing to send. The host calls it
+    /// every minute, as the current core's timer does.
+    pub fn take_visibility_event_json(&mut self, now: f64) -> Option<String> {
+        self.doc
+            .take_visibility_event(now)
+            .map(|event| event.to_string())
+    }
+
+    /// Suspend the measuring (the reader idle three minutes, or the page
+    /// hidden), with the last event's body as
+    /// [`Self::take_visibility_event_json`] gives it.
+    pub fn suspend_visibility_json(&mut self, now: f64) -> Option<String> {
+        self.doc
+            .suspend_visibility(now)
+            .map(|event| event.to_string())
+    }
+
+    /// Resume a suspended measuring from `now` (ms): the reader acted.
+    pub fn resume_visibility(&mut self, now: f64) {
+        self.doc.resume_visibility(now);
     }
 
     /// The inputs an answer's responses read.
@@ -1439,8 +1475,20 @@ impl Core {
         if (c as usize) >= self.doc.n_components() {
             return;
         }
+        // Why LaTeX that gave no expression did not parse, for the preview
+        // (CORE-REQUESTS row 37): the bridge sends the blank for LaTeX that
+        // doesn't parse, as the current core's immediate value is then the
+        // blank, so the blank is read again for its error.
+        let gave_blank = handle.is_nan() || self.doc.handle_text_latex(handle).0 == "\u{ff3f}";
+        let error = latex
+            .as_deref()
+            .filter(|l| gave_blank && !l.trim().is_empty())
+            .and_then(|l| self.doc.math_latex_error_for(CompIdx::new(c), l));
         if let Some(view) = self.view.as_mut() {
             view.type_latex(CompIdx::new(c), latex.map(|l| (l, handle, base)));
+            if error.is_some() {
+                view.type_latex_error(CompIdx::new(c), error);
+            }
         }
     }
 
@@ -1465,6 +1513,24 @@ impl Core {
         self.last_view_diff
             .take()
             .and_then(|d| serde_json::to_string(&d).ok())
+    }
+
+    /// Give the reader's style overrides (`styleOverrides`,
+    /// INHERITANCE-1.13), the host's JSON `{ palette?, styles? }`; none or
+    /// `null` clears them. What it changes in the view is in the next
+    /// `view_take_diff_json`. No tick runs: no cell changes.
+    pub fn set_style_overrides(&mut self, json: Option<String>) -> Result<(), JsError> {
+        self.doc
+            .set_style_overrides(json.as_deref())
+            .map_err(|e| JsError::new(&e))?;
+        if let Some(view) = self.view.as_mut() {
+            let diff = view.restyle(&self.doc);
+            self.last_view_diff = Some(match self.last_view_diff.take() {
+                Some(earlier) => view.merge_diffs(earlier, diff),
+                None => diff,
+            });
+        }
+        Ok(())
     }
 
     /// What a reference site shows (`showReference`): the flat DAST of

@@ -36,6 +36,9 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
+        if self.component_type(c).def().flags.shows_rounded_digits {
+            d.digits = 14.0;
+        }
         let chain = self.settings_chain(c);
         for &at in &chain {
             let digits = self.own_setting(at, SETTINGS[0], 1.0, &mut reads);
@@ -189,7 +192,12 @@ impl Document {
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            return (!v.is_nan()).then_some(v);
+            if !v.is_nan() {
+                return Some(v);
+            }
+            // Not given, but written on it as a literal: one whose props
+            // alias its referent's (an answer's extend, the same answer
+            // again) is still shown as it says (REFERENCES-1.9, #4590).
         }
         let text = self.attr_text(k, name)?;
         let t = text.trim().to_ascii_lowercase();

@@ -43,13 +43,19 @@ component! {
         // student's write (ADR 0094).
         valueChanged: by_planner { interactive, boolean },
         // Attributes read back as the current core shows them (ADR 0124).
-        labelPosition: echo_choice(&["start", "end"]),
+        labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         labelIsName: echo("false"),
         showSizeControls: echo("true"),
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         unionFromU: echo("false"),
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     combined_props {
         matrixSize: [numRows, numColumns],
@@ -57,6 +63,8 @@ component! {
     alternate_names {
         immediateValueChanged: valueChanged,
         immediateValue: value,
+        // The value as a matrix, as the current core's `matrix`.
+        matrix: value,
     }
     presentation { showSizeControls, minComponentWidth }
     attributes {
@@ -104,7 +112,7 @@ pub(crate) mod bound {
             // student's write (ADR 0094).
             valueChanged: by_planner { interactive, boolean },
             // Attributes read back as the current core shows them (ADR 0124).
-            labelPosition: echo_choice(&["start", "end"]),
+            labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
             labelIsName: echo("false"),
             showSizeControls: echo("true"),
             format: echo_choice(&["text", "latex"]),
@@ -118,6 +126,8 @@ pub(crate) mod bound {
         alternate_names {
             immediateValueChanged: valueChanged,
             immediateValue: value,
+            // The value as a matrix, as the current core's `matrix`.
+            matrix: value,
         }
         presentation { showSizeControls, minComponentWidth }
         attributes {

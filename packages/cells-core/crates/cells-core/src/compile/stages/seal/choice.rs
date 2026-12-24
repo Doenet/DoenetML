@@ -20,14 +20,23 @@ impl Seal<'_> {
             {
                 continue;
             }
-            for step in &r.steps {
+            for (k, step) in r.steps.iter().enumerate() {
                 if let Step::Iface(cid, id) = step {
+                    let text = self.names.path_text(id);
                     let def = &mut self.choice_seals[cid.index()];
                     if let std::collections::hash_map::Entry::Vacant(v) =
                         def.used_at.entry(id.clone())
                     {
                         v.insert(IfaceIdx::from_index(def.used.len()));
-                        def.used.push(self.names.path_text(id));
+                        def.used.push(text.clone());
+                    }
+                    // A prop of it (`$cc.ans.justSubmitted`) reads the
+                    // stand-in's port, not the whole (#3840).
+                    let a_prop = k + 1 == r.steps.len() && r.prop.is_some();
+                    if !a_prop
+                        && !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _)))
+                    {
+                        def.read_whole.insert(text);
                     }
                 }
             }
@@ -49,7 +58,7 @@ impl Seal<'_> {
             // it is active (CHOICES-1.5), but the choice itself holds no
             // one component an extend of it could be.
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
-            let mut iface = HashMap::new();
+            let mut iface = HashMap::default();
             if !def.branches.is_empty() {
                 let b0 = def.branches[0];
                 let first = self.view(b0);
@@ -72,7 +81,7 @@ impl Seal<'_> {
                         .iter()
                         .map(|&b| match self.names.at(b, ROOT_SCOPE, name) {
                             NameHit::One(x) => Some(self.stands_for(b, x).1),
-                            _ => None,
+                            _ => self.through_unnamed_choice(b, name),
                         })
                         .collect();
                     // A group that stands for no one component (a group of
@@ -106,7 +115,10 @@ impl Seal<'_> {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).
                     if path.is_empty() {
-                        if empty_branch {
+                        // With no else, no one component an extend of it
+                        // could be; a value read of it is the shown case's,
+                        // the missing value while none is (#3668).
+                        if empty_branch && self.choice_seals[cid].read_whole.contains("") {
                             continue;
                         }
                         let per_branch: Option<Vec<ElemId>> = def
@@ -137,6 +149,42 @@ impl Seal<'_> {
                         }
                         continue;
                     }
+                    // One name none of whose branches' roots see it in
+                    // the first: through an unnamed choice in a branch
+                    // (#3840), joined as above.
+                    if let [id] = path[..] {
+                        let name = self.names.path_text(&[id]);
+                        if iface.contains_key(&name) {
+                            continue;
+                        }
+                        let per_branch: Option<Vec<ElemId>> = def
+                            .branches
+                            .iter()
+                            .map(|&b| match self.names.at(b, ROOT_SCOPE, &name) {
+                                NameHit::One(x) => Some(self.stands_for(b, x).1),
+                                _ => self.through_unnamed_choice(b, &name),
+                            })
+                            .collect();
+                        let joined = per_branch.as_ref().and_then(|elems| {
+                            let types: Vec<ComponentType> = def
+                                .branches
+                                .iter()
+                                .zip(elems)
+                                .map(|(&b, &x)| self.stand_type(b, x))
+                                .collect();
+                            if types.iter().all(|&ty| ty == types[0]) {
+                                return Some(types[0]);
+                            }
+                            if types.iter().any(|ty| ty.plays(Role::Group)) {
+                                return None;
+                            }
+                            crate::components::types::join(&types)
+                        });
+                        if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
+                            iface.insert(name, (ty, per_branch));
+                        }
+                        continue;
+                    }
                     if path.len() < 2 {
                         continue;
                     }
@@ -161,7 +209,8 @@ impl Seal<'_> {
             for name in &self.choice_seals[cid].used {
                 match iface.get(name) {
                     Some((component_type, _))
-                        if !component_type.copyable() || component_type.symbolic() =>
+                        if (!component_type.copyable() || component_type.symbolic())
+                            && self.choice_seals[cid].read_whole.contains(name) =>
                     {
                         failure = Some(Error::Unsupported(format!(
                             "a <{}> in a branch interface ('{name}')",
@@ -174,7 +223,9 @@ impl Seal<'_> {
                         let error = self.not_in_interface(
                             ChoiceId::from_index(cid),
                             name,
-                            empty_branch && name.is_empty(),
+                            empty_branch
+                                && name.is_empty()
+                                && self.choice_seals[cid].read_whole.contains(name),
                         );
                         // At a reference that uses the name, when one is
                         // written: the error is the reference's, and the
@@ -271,6 +322,18 @@ impl Seal<'_> {
         {
             return ty;
         }
+        // What planning decided a bare reference to it reads as (a
+        // letters `<selectFromSequence>` that picks one: a text), as
+        // the type it joins others at (CORE-REQUESTS row 71). What a
+        // reader works (an answer, whose bare reference reads as its
+        // response, #4016) stands as itself, so its props are read
+        // through the interface (#3840).
+        if let Some(ty) = self.view(t).plan(x).reads_as
+            && row.component_type.copyable()
+            && !row.component_type.reader_works()
+        {
+            return ty;
+        }
         row.component_type
     }
 
@@ -316,6 +379,28 @@ impl Seal<'_> {
                 .collect();
         }
         vec![(t, x)]
+    }
+
+    /// The unnamed choice branch `b` holds as its one component, when the
+    /// one component of each of its branches is named `name` (#3840): an
+    /// interface member standing for its cases' components.
+    pub(super) fn through_unnamed_choice(&self, b: TemplateId, name: &str) -> Option<ElemId> {
+        let y = self.one_child(b)?;
+        let row = self.view(b).row(y);
+        let Body::Choice(icid) = row.body else {
+            return None;
+        };
+        if row.name != StrId::NONE {
+            return None;
+        }
+        let def = &self.choices[icid.index()];
+        let every = !def.branches.is_empty()
+            && def.branches.iter().all(|&ib| {
+                self.one_child(ib).is_some_and(
+                    |z| matches!(self.names.at(ib, ROOT_SCOPE, name), NameHit::One(w) if w == z),
+                )
+            });
+        every.then_some(y)
     }
 
     /// The one component branch template `b` holds at its top, beside
@@ -367,7 +452,7 @@ impl Seal<'_> {
     }
 
     /// The nodes of the elements boxed already.
-    fn boxed_holders(&self) -> std::collections::HashSet<NodeId> {
+    fn boxed_holders(&self) -> crate::fx::HashSet<NodeId> {
         (0..self.templates.len())
             .flat_map(|t| {
                 let view = self.view(TemplateId::from_index(t));

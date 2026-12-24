@@ -1123,21 +1123,21 @@ graphical-style-number-not-text-color = Outside a graph, this <{ $componentType 
 
 variant-num-to-select-not-non-negative-integer = cannot determine unique variants of { $component } as numToSelect isn't a non-negative integer.
 
-variant-num-to-select-not-constant-number = cannot determine unique variants of { $component } as numToSelect isn't constant number.
+variant-num-to-select-not-constant-number = Some variants of this document may repeat: Doenet can't count how many different selections this <{ $component }> can make, because of its `numToSelect`. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
-variant-with-replacement-not-constant-boolean = cannot determine unique variants of { $component } as withReplacement isn't constant boolean.
+variant-with-replacement-not-constant-boolean = Some variants of this document may repeat: Doenet can't count how many different selections this <{ $component }> can make, because of its `withReplacement`. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
-variant-select-weight-disables-unique = Unique variants for select disabled if have an option with selectWeight or selectForVariants specified
+variant-select-weight-disables-unique = Some variants of this document may repeat: Doenet can't count how many different selections this <select> can make, because of `selectWeight` or `selectForVariants` on its options. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
 # `option` is a DoenetML name and stays in English. `$o` is a reference as an
 # author writes it, and stays as written.
 variant-select-options-not-written = cannot determine unique variants of select as a reference in it, such as $o, can stand for any number of options.
 
-variant-coprime-undetermined = cannot determine unique variants of { $component } as cannot determine coprime is always false.
+variant-coprime-undetermined = Some variants of this document may repeat: Doenet can't count how many different selections this <{ $component }> can make, because of its `coprime`. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
 # $attribute is an attribute name (`from`, `to`, `step`, `sort`, `length`) and
 # stays as written.
-variant-attribute-not-constant = cannot determine unique variants of { $component } as { $attribute } isn't a constant.
+variant-attribute-not-constant = Some variants of this document may repeat: Doenet can't count how many different selections this <{ $component }> can make, because of its `{ $attribute }`. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
 variant-attribute-not-number = cannot determine unique variants of { $component } as { $attribute } isn't a number.
 
@@ -1156,11 +1156,11 @@ variant-length-not-integer = cannot determine unique variants of { $component } 
 
 variant-sort-not-implemented = have not implemented unique variants of a { $component } with sort
 
-variant-exclude-combinations-not-implemented = have not implemented unique variants of a { $component } with excludeCombinations
+variant-exclude-combinations-not-implemented = Some variants of this document may repeat: Doenet can't count how many different selections this <{ $component }> can make, because of its `excludeCombinations`. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
 variant-math-exclude-not-implemented = have not implemented unique variants of a { $component } of type math with exclude
 
-variant-non-constant-exclude-not-implemented = have not implemented unique variants of a { $component } with non-constant exclude
+variant-non-constant-exclude-not-implemented = Some variants of this document may repeat: Doenet can't count how many different selections this <{ $component }> can make, because of its `exclude`. To learn more, see https://docs.doenet.org/concepts/variants#unique-variants
 
 ## PreFigure conversion
 
@@ -1681,12 +1681,19 @@ list-math-child-with-commas = { $where ->
 # is a type too. $suggestion is `number` for `integer` (integers, numbers and
 # maths are one type), `content` for the tag of content (`p`, `section`: all
 # content is one type), and `none` otherwise. The types and tags are
-# DoenetML, which stays in English.
-list-type-unknown = `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
-        [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
-        [content] {" "}Write `type="content"`: all content is one type.
-       *[none] {""}
-    } It is ignored, and the list's type is decided from what it holds.
+# DoenetML, which stays in English. $component is `select` for a `<select>`
+# whose `type` names no type of what it selects from its text (one of
+# $allowed, which are then not quoted), whose values are read as maths;
+# else `list`.
+list-type-unknown =
+    { $component ->
+        [select] `type="{ $type }"` names no type: a `<select>`'s `type` is one of { $allowed }. It is ignored, and the values are read as maths.
+       *[list] `type="{ $type }"` names no type of list: a `<list>`'s `type` is one of { $allowed }, or the tag of an object, such as `point` or `atom`.{ $suggestion ->
+            [number] {" "}Write `type="number"`: integers, numbers and maths are one type.
+            [content] {" "}Write `type="content"`: all content is one type.
+           *[none] {""}
+        } It is ignored, and the list's type is decided from what it holds.
+    }
 
 # A hint, not an error (LISTS-1.8): a `<list>` with no `type`, written
 # as text alone, is a list of maths, and its pieces here are all tuples
@@ -2313,6 +2320,15 @@ component-size-em-is-percentage = The `{ $attribute }` attribute is `{ $value }`
 # so it is read as 100%. $attribute is an attribute name and $value what the
 # author wrote; both stay in English.
 component-size-past-all-the-space = The `{ $attribute }` attribute is `{ $value }`, more than all the space available, so it is read as `100%`.
+
+# A percentage size that does nothing (`50%`): a height, which a page that
+# grows to fit its content gives nothing to be a share of, or the width of a
+# one-line input, whose line closes around it. It is ignored. $attribute is
+# `width` or `height`, and $value what the author wrote; both stay in English.
+component-size-percentage-does-nothing = { $attribute ->
+    [height] The `height` attribute is `{ $value }`, a percentage, which does nothing: the page grows to fit what it holds, so there is nothing for the height to be a share of. It is ignored.
+   *[other] The `{ $attribute }` attribute is `{ $value }`, a percentage, which does nothing on a one-line input: its line closes around the input, so there is nothing for the width to be a share of. It is ignored.
+}
 
 ## Falling back to a default
 

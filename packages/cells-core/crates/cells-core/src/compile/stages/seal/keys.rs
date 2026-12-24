@@ -8,7 +8,7 @@
 //! branch's key (`sel[option#2].x`). A name two elements under one named
 //! ancestor share keys neither.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use serde_json::{Value, json};
 
@@ -89,7 +89,7 @@ impl Seal<'_> {
     pub(super) fn assign_keys(&mut self) -> Vec<Vec<ElemKey>> {
         let mut keys = Keys::default();
         // The branch each choice template is: (choice, branch).
-        let mut branch_of: HashMap<TemplateId, (ChoiceId, usize)> = HashMap::new();
+        let mut branch_of: HashMap<TemplateId, (ChoiceId, usize)> = HashMap::default();
         for (ci, ch) in self.choices.iter().enumerate() {
             for (b, &tpl) in ch.branches.iter().enumerate() {
                 branch_of.insert(tpl, (ChoiceId::from_index(ci), b));
@@ -101,8 +101,8 @@ impl Seal<'_> {
         // together, so their keys differ.
         // A base is (template, the element whose key it is, or ROOT_SCOPE
         // for the template's prefix).
-        let mut unnamed: HashMap<(TemplateId, ElemId, &str), u32> = HashMap::new();
-        let mut made: HashMap<(TemplateId, ElemId), u32> = HashMap::new();
+        let mut unnamed: HashMap<(TemplateId, ElemId, &str), u32> = HashMap::default();
+        let mut made: HashMap<(TemplateId, ElemId), u32> = HashMap::default();
         let mut elem_keys: Vec<Vec<ElemKey>> = Vec::with_capacity(self.templates.len());
         // Templates are made after the template of the element that owns
         // them, so the owner's key is known first.
@@ -184,28 +184,54 @@ impl Seal<'_> {
                 };
                 let n_public = n_public(el, tpl.plan(ElemId::from_index(e)));
                 let id = keys.push(&text, el.component_type, n_public);
-                if el.node != NodeId::NONE {
+                // A repeat or choice no DoenetML node is written for (a
+                // clone in a copied container, one rebuilt there) owns its
+                // scopes by a node of its own key (`owner_node`), so its
+                // iterations and their state are its own.
+                let owner = crate::compile::ir::owner_node(el.node, id);
+                {
                     match el.body {
                         Body::Repeat { .. } => {
-                            keys.owners.insert(el.node, (id, None));
+                            keys.owners.insert(owner, (id, None));
                         }
                         Body::Choice(ci) => {
                             let branches = Branches {
                                 reactive: self.choices[ci.index()].reactive,
                                 keys: self.choices[ci.index()].branch_keys.clone(),
                             };
-                            keys.owners.insert(el.node, (id, Some(branches)));
+                            keys.owners.insert(owner, (id, Some(branches)));
                         }
                         _ => {}
                     }
                 }
                 ids.push(id);
             }
+            // A repeat an element owns and outlining made (a spreadsheet's
+            // grid, ADR 0134) has no node: its iterations are scoped by the
+            // owner's (`repeat_node`), which keys them.
+            for (e, el) in tpl.rows().enumerate() {
+                if el.node != NodeId::NONE || !matches!(el.body, Body::Repeat { .. }) {
+                    continue;
+                }
+                let mut a = ElemId::from_index(e);
+                while a != ROOT_SCOPE && tpl.elems[a.index()].node == NodeId::NONE {
+                    let up = tpl.elems[a.index()].name_scope;
+                    if up == a {
+                        break;
+                    }
+                    a = up;
+                }
+                if a != ROOT_SCOPE && tpl.elems[a.index()].node != NodeId::NONE {
+                    keys.owners
+                        .entry(tpl.elems[a.index()].node)
+                        .or_insert((ids[a.index()], None));
+                }
+            }
             elem_keys.push(ids);
         }
         debug_assert!(
             {
-                let mut seen = HashSet::new();
+                let mut seen = HashSet::default();
                 ElemKey::below(keys.ends.len()).all(|k| seen.insert(keys.text_of(k)))
             },
             "two elements share a key"
@@ -260,7 +286,6 @@ impl Keys {
     }
 
     /// The type of the element `key` names.
-    #[cfg(feature = "testing")]
     pub(crate) fn key_type(&self, key: ElemKey) -> ComponentType {
         self.types[key.index()]
     }
@@ -302,6 +327,12 @@ impl Keys {
             Some(PropAt::Position(i)) => Some(i as u32),
             Some(PropAt::Coord(k, j)) => {
                 Some((n_table + component_type.list_width() * (k - 1) + j) as u32)
+            }
+            // An entry of a list of one cell each, named by its item (a
+            // number list's `number1`, as `prop_key` names it), is its
+            // first coordinate (CORE-REQUESTS row 111).
+            Some(PropAt::Item(k)) if component_type.list_width() == 1 => {
+                Some((n_table + k - 1) as u32)
             }
             _ => None,
         };

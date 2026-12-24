@@ -45,6 +45,9 @@ component! {
         verticesDraggable: by_planner { rendered, boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -57,6 +60,8 @@ component! {
         addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
     }
     combined_props {
         center: [cx, cy],
@@ -67,9 +72,11 @@ component! {
         numSides: numVertices,
         radius: circumradius,
         apothem: inradius,
+        circumRadius: circumradius,
+        inRadius: inradius,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     attributes {
         vertices: Points,
         center: Point,
@@ -136,7 +143,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);
     let n = at.numVertices;
     let [draggable, vertices_draggable] = super::drag::flags(
-        attrs.draggable.clone(),
+        ctx.draggable(attrs.draggable.clone())?,
         attr::draggable,
         attrs.verticesDraggable.clone(),
         attr::verticesDraggable,

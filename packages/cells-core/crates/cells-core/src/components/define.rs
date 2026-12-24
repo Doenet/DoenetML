@@ -44,6 +44,7 @@ enum DeclaredSource {
     ListLen,
     Display,
     Hold,
+    Style,
 }
 
 /// A prop with nothing set: what every prop starts from.
@@ -65,6 +66,7 @@ const BLANK: PropDef = PropDef {
     span_when: None,
     infinite: false,
     private: false,
+    unnamed: false,
     derived: false,
     expr: None,
     choices: None,
@@ -210,6 +212,11 @@ const fn hold_flag(name: &'static str) -> Prop {
     p
 }
 
+/// The style number every type has ([`PropFrom::Style`], ADR 0126),
+/// before the flags that hold it: an integer, NaN where nothing planned
+/// one (a component the build makes).
+pub(super) const STYLE_NUMBER: Prop = prop_from("styleNumber", f64::NAN, DeclaredSource::Style);
+
 /// The props every table ends with, in order: the flags that hold the
 /// element ([`super::HOLD_PROPS`]).
 pub(super) const HOLD_FLAGS: [Prop; 3] = [
@@ -218,12 +225,66 @@ pub(super) const HOLD_FLAGS: [Prop; 3] = [
     hold_flag(super::HOLD_PROPS[2]),
 ];
 
-/// The table of a type that declares no props: the flags alone.
-pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props(HOLD_FLAGS);
+/// `hide`, which every type has (INHERITANCE-1.12, ADR 0133): planned
+/// as a display setting is ([`PropFrom::Display`], ADR 0071), last before
+/// the hold flags in a table that declares no `hide` of its own.
+pub(super) const HIDE: Prop = display("hide");
+
+/// What a table's macro appends to the declared props: [`HIDE`], the
+/// [`STYLE_NUMBER`] and the [`HOLD_FLAGS`].
+pub(crate) const TRAILER_LEN: usize = 2 + HOLD_FLAGS.len();
+
+/// The length of `raw`, declared props then the trailer, without the
+/// trailer's `hide` where a declared prop is named `hide`.
+pub(super) const fn trailed_len(raw: &[Prop]) -> usize {
+    raw.len() - declares_hide(raw) as usize
+}
+
+/// Whether a declared prop of `raw` (before the trailer) is `hide`.
+const fn declares_hide(raw: &[Prop]) -> bool {
+    let mut i = 0;
+    while i + TRAILER_LEN < raw.len() {
+        if str_eq(raw[i].def.name, "hide") {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// `raw` as a table of `N` ([`trailed_len`]): the trailer's `hide` left
+/// out where the type declares its own.
+pub(super) const fn trailed<const N: usize>(raw: &[Prop]) -> [Prop; N] {
+    let skip = if N < raw.len() {
+        raw.len() - TRAILER_LEN
+    } else {
+        raw.len()
+    };
+    let mut out = [raw[0]; N];
+    let (mut i, mut j) = (0, 0);
+    while i < raw.len() {
+        if i != skip {
+            out[j] = raw[i];
+            j += 1;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// The table of a type that declares no props: `hide`, the style number
+/// and the flags.
+pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props([
+    HIDE,
+    STYLE_NUMBER,
+    HOLD_FLAGS[0],
+    HOLD_FLAGS[1],
+    HOLD_FLAGS[2],
+]);
 
 /// The table of a type that declares no props and has no `disabled`:
-/// `fixed` and `fixLocation` alone (ADR 0122).
-pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(2).0;
+/// `hide`, the style number, `fixed` and `fixLocation` (ADR 0122).
+pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(4).0;
 
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
@@ -252,10 +313,21 @@ pub(super) const fn aggregate(name: &'static str, op: AggOp, over: Collection) -
                     | Collection::Gathered
                     | Collection::Equations
                     | Collection::Figures
+                    | Collection::Footnotes
             ) | (AggOp::ProgressCredit, Collection::ScoredItems)
                 | (AggOp::Completed, Collection::Steps)
                 | (AggOp::JustSubmitted, Collection::ScoredItems)
                 | (AggOp::CarriedWeight, Collection::ScoredItems)
+                | (
+                    AggOp::PlacedRows | AggOp::PlacedColumns | AggOp::PlaceText,
+                    Collection::PlacedCells
+                )
+                | (AggOp::Texts | AggOp::TextsWith(_), Collection::Iterations)
+                | (
+                    AggOp::Values { .. },
+                    Collection::Iterations | Collection::Gathered
+                )
+                | (AggOp::Products, Collection::Iterations)
         ),
         "an aggregate's operator does not fit its collection"
     );
@@ -310,6 +382,12 @@ impl Prop {
     /// ([`PropDef::private`]).
     pub(super) const fn private(mut self) -> Self {
         self.def.private = true;
+        self
+    }
+    /// An attribute the core reads by name, which no reference names
+    /// ([`PropDef::unnamed`]).
+    pub(super) const fn unnamed(mut self) -> Self {
+        self.def.unnamed = true;
         self
     }
     /// A value derived from the other props, planned only in a document
@@ -382,6 +460,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             DeclaredSource::Anchor(coord) => PropFrom::Anchor { coord },
             DeclaredSource::Display => PropFrom::Display,
             DeclaredSource::Hold => PropFrom::Hold,
+            DeclaredSource::Style => PropFrom::Style,
             DeclaredSource::AttributeOr(or) => PropFrom::AttributeOr {
                 alias: at(&out, or) as u8,
             },
@@ -443,6 +522,8 @@ pub(super) const fn definition(
             symbolic: false,
             internal: false,
             owned: false,
+            owner_reads_hide: false,
+            passes_disabled: false,
             not_extendable: false,
             located: false,
             style_scope: false,
@@ -451,14 +532,21 @@ pub(super) const fn definition(
             style_palette: false,
             collapsible: false,
             no_num_values: false,
+            takes_no_whole_write: false,
+            drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
             rebuilt_on_copy: false,
+            gathered_whole: false,
+            value_in_text: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
             warns_at_dangling_operator: false,
             warns_at_blank_content: false,
+            shows_rounded_digits: false,
+            compares_nothing: false,
+            evaluated_numerically: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -530,7 +618,7 @@ impl ComponentDef {
     /// Whether its table ends with `disabled` (ADR 0122): what a reader
     /// works, and a container, which passes it on.
     pub(super) const fn has_disabled(&self) -> bool {
-        self.flags.worked || self.flags.container
+        self.flags.worked || self.flags.container || self.flags.passes_disabled
     }
     pub(super) const fn symbolic(mut self) -> Self {
         self.flags.symbolic = true;
@@ -763,6 +851,14 @@ impl ComponentDef {
         self.flags.style_scope = true;
         self
     }
+    pub(super) const fn passes_disabled(mut self) -> Self {
+        self.flags.passes_disabled = true;
+        self
+    }
+    pub(super) const fn owner_reads_hide(mut self) -> Self {
+        self.flags.owner_reads_hide = true;
+        self
+    }
     pub(super) const fn style_holder(mut self) -> Self {
         self.flags.style_holder = true;
         self
@@ -797,9 +893,37 @@ impl ComponentDef {
         self.flags.warns_at_blank_content = true;
         self
     }
+    /// It shows 14 digits by default ([`super::Flags::shows_rounded_digits`]).
+    pub(super) const fn shows_rounded_digits(mut self) -> Self {
+        self.flags.shows_rounded_digits = true;
+        self
+    }
+    /// It takes the compare attributes and compares nothing by them
+    /// ([`super::Flags::compares_nothing`]).
+    pub(super) const fn compares_nothing(mut self) -> Self {
+        self.flags.compares_nothing = true;
+        self
+    }
+
+    /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
+    pub(super) const fn evaluated_numerically(mut self) -> Self {
+        self.flags.evaluated_numerically = true;
+        self
+    }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
+    pub(super) const fn takes_no_whole_write(mut self) -> Self {
+        self.flags.takes_no_whole_write = true;
+        self
+    }
+    /// An extend of it that writes only how it is drawn is bare
+    /// ([`super::Flags::drawn_extend_is_bare`]).
+    pub(super) const fn drawn_extend_is_bare(mut self) -> Self {
+        self.flags.drawn_extend_is_bare = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).
@@ -840,9 +964,25 @@ impl ComponentDef {
         self.flags.source_content = true;
         self
     }
+    /// It and its descendants would tell the order they were written in
+    /// ([`super::Flags::hides_authored_order`]).
+    pub(super) const fn hides_authored_order(mut self) -> Self {
+        self.flags.hides_authored_order = true;
+        self
+    }
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// Drawn in text as its value ([`super::Flags::value_in_text`]).
+    pub(super) const fn value_in_text(mut self) -> Self {
+        self.flags.value_in_text = true;
+        self
+    }
+    /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
+    pub(super) const fn gathered_whole(mut self) -> Self {
+        self.flags.gathered_whole = true;
         self
     }
     /// A copy of it is it rebuilt ([`super::Flags::rebuilt_on_copy`]).
@@ -1658,7 +1798,7 @@ macro_rules! component {
 
         /// The table with every flag; a type with no `disabled` (ADR 0122)
         /// leaves the last out.
-        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] = &$crate::components::define::props([
+        const RAW_PROPS: &[$crate::components::define::Prop] = &[
             $(
                 $crate::components::define::component!(@prop $kind $pname $(($($karg)*))?)
                     $($(.$opt($(stringify!($oval))?))*)?,
@@ -1667,11 +1807,20 @@ macro_rules! component {
                 $crate::components::define::component!(@anchor $anch anchorX 0),
                 $crate::components::define::component!(@anchor $anch anchorY 1),
             )?
+            // `hide`, which every type has (ADR 0133), unless it
+            // declares its own.
+            $crate::components::define::HIDE,
+            // Its style number, which every type has (ADR 0126).
+            $crate::components::define::STYLE_NUMBER,
             // The flags that hold it, which every type has (ADR 0087).
             $crate::components::define::HOLD_FLAGS[0],
             $crate::components::define::HOLD_FLAGS[1],
             $crate::components::define::HOLD_FLAGS[2],
-        ]);
+        ];
+        /// The table's length, its own `hide` or the shared one.
+        const N_PROPS: usize = $crate::components::define::trailed_len(RAW_PROPS);
+        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] =
+            &$crate::components::define::props($crate::components::define::trailed::<N_PROPS>(RAW_PROPS));
         const PROPS: &[$crate::components::PropDef] =
             if $crate::components::define::definition(&[], &[])
                 $($(.$flag())*)?
@@ -1710,8 +1859,9 @@ macro_rules! component {
 
         #[allow(dead_code)]
         impl<T: $crate::compile::api::Absent> Props<T> {
-            /// The props in table order, then the flags that hold the
-            /// element absent, for the compile to plan (ADR 0087).
+            /// The props in table order, then the style number and the
+            /// flags that hold the element absent, for the compile to plan
+            /// (ADR 0126, ADR 0087).
             pub(crate) fn into_vec(self) -> Vec<T> {
                 let mut v = vec![
                     $(self.$pname,)*
@@ -1719,21 +1869,20 @@ macro_rules! component {
                         $crate::components::define::component!(@with $anch self.anchorX),
                         $crate::components::define::component!(@with $anch self.anchorY),
                     )?
-                    T::absent(),
-                    T::absent(),
                 ];
-                if PROPS.len() > v.len() {
+                while v.len() < PROPS.len() {
                     v.push(T::absent());
                 }
                 v
             }
         }
 
-        /// The table's declared props, without the hold flags every table
-        /// ends with (ADR 0087), which no planner writes.
+        /// The table's declared props, without the style number and the
+        /// hold flags every table ends with (ADR 0126, ADR 0087), which no
+        /// planner writes.
         #[allow(dead_code)]
         const PROPS_LEN: usize =
-            PROPS_WITH_DISABLED.len() - $crate::components::define::HOLD_FLAGS.len();
+            RAW_PROPS.len() - $crate::components::define::TRAILER_LEN;
 
         /// The props in table order, with no allocation.
         impl<T> IntoIterator for Props<T> {
@@ -2167,10 +2316,11 @@ macro_rules! component {
     (@kind Scalar) => { $crate::components::AttrKind::Scalar };
     (@kind Value) => { $crate::components::AttrKind::Value };
     (@kind Point) => { $crate::components::AttrKind::Point };
-    (@kind Points) => { $crate::components::AttrKind::Points { max: None } };
+    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false } };
+    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
-    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max) } };
+    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
@@ -2183,6 +2333,8 @@ macro_rules! component {
     (@kind Text) => { $crate::components::AttrKind::Text };
     (@kind Choice($c:expr)) => { $crate::components::AttrKind::Choice($c) };
     (@kind Length) => { $crate::components::AttrKind::Length };
+    (@kind ChoiceOrRef($c:expr)) => { $crate::components::AttrKind::ChoiceOrRef($c) };
+    (@kind LengthOrRef) => { $crate::components::AttrKind::LengthOrRef };
     (@kind Math) => { $crate::components::AttrKind::Math };
     (@kind Ref) => { $crate::components::AttrKind::Ref };
     (@kind Component) => { $crate::components::AttrKind::Component };
@@ -2191,13 +2343,14 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
     (@field Value) => { Option<$crate::compile::api::Source> };
     (@field Point) => { Option<$crate::compile::api::PointAttr> };
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
+    (@field PlanarPoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
     (@field Entries) => { Vec<$crate::compile::api::ListPiece> };
     (@field Flag($d:expr)) => { $crate::compile::api::Source };
@@ -2212,6 +2365,8 @@ macro_rules! component {
     (@field Text) => { Option<String> };
     (@field Choice($c:expr)) => { Option<&'static str> };
     (@field Length) => { Option<$crate::components::Length> };
+    (@field ChoiceOrRef($c:expr)) => { Option<$crate::components::OrRef<&'static str>> };
+    (@field LengthOrRef) => { Option<$crate::components::OrRef<$crate::components::Length>> };
     (@field Math) => { Option<Box<[$crate::dast::NodeId]>> };
     (@field Ref) => { Option<$crate::compile::ir::RefId> };
     (@field Component) => { Option<$crate::compile::ir::RefId> };
@@ -2221,6 +2376,7 @@ macro_rules! component {
     (@get Value, $r:ident, $a:expr) => { $r.scalar($a) };
     (@get Point, $r:ident, $a:expr) => { $r.point($a) };
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
+    (@get PlanarPoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };
     (@get Entries, $r:ident, $a:expr) => { $r.entries($a) };
     (@get Flag($d:expr), $r:ident, $a:expr) => { $r.flag($a, $d) };
@@ -2235,6 +2391,8 @@ macro_rules! component {
     (@get Text, $r:ident, $a:expr) => { $r.text($a) };
     (@get Choice($c:expr), $r:ident, $a:expr) => { $r.choice($a) };
     (@get Length, $r:ident, $a:expr) => { $r.length($a) };
+    (@get ChoiceOrRef($c:expr), $r:ident, $a:expr) => { $r.choice_or_ref($a) };
+    (@get LengthOrRef, $r:ident, $a:expr) => { $r.length_or_ref($a) };
     (@get Math, $r:ident, $a:expr) => { $r.math($a) };
     (@get Ref, $r:ident, $a:expr) => { $r.reference($a) };
     (@get Component, $r:ident, $a:expr) => { $r.reference($a) };
@@ -2347,6 +2505,20 @@ macro_rules! component {
     };
     (@prop attr_or $name:ident ($or:ident)) => {
         $crate::components::define::attr_or(stringify!($name), stringify!($or))
+    };
+    (@prop aggregate $name:ident ($op:ident { $($f:tt)* }, $over:ident)) => {
+        $crate::components::define::aggregate(
+            stringify!($name),
+            $crate::components::AggOp::$op { $($f)* },
+            $crate::components::Collection::$over,
+        )
+    };
+    (@prop aggregate $name:ident ($op:ident ( $($f:tt)* ), $over:ident)) => {
+        $crate::components::define::aggregate(
+            stringify!($name),
+            $crate::components::AggOp::$op ( $($f)* ),
+            $crate::components::Collection::$over,
+        )
     };
     (@prop aggregate $name:ident ($op:ident, $over:ident)) => {
         $crate::components::define::aggregate(

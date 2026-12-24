@@ -20,13 +20,26 @@ component! {
     flags: [copyable],
     default_prop: numbers,
     props {
-        numComponents: list_len { rendered },
+        // How many positions it lists: the live length (ADR 0129,
+        // amended).
+        numComponents: by_planner { rendered },
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     list {
         names: [numbers, values],
         item: number,
         values: number of Number, entries: children,
         rendered: true,
+        live: numComponents,
+    }
+    alternate_names {
+        // Its count, as a collection's is named (LISTS-2.3).
+        numItems: numComponents,
     }
     // Whether a renderer shows the entries separated by commas.
     presentation { asList }
@@ -50,8 +63,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         sortByProp: attrs.sortByProp,
         children: attrs.children,
     };
-    let mut wiring = wire_order(ctx, how, Out::Indices)?;
-    wiring.set_planned(Planned {});
+    let (mut wiring, live) = wire_order(ctx, how, Out::Indices)?;
+    wiring.set_planned(Planned {
+        numComponents: live,
+    });
     Ok(wiring)
 }
 

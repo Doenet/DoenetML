@@ -16,20 +16,12 @@
             "after the load: no info at \"<tally categories=\\\"1 2\\\">$scores</tally>\""
         ]
     },
-    "reference/tally.mdx#881d087229": {
-        "ref": "#3005, #3011",
-        "reason": "a searchSorted of 60 targets is an arity error (#3005), so the counts are 0; resample is refused (#3011)",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-arity-mismatch at \"<searchSorted name=\\\"which\\\""
-        ]
-    },
     "reference/tally.mdx#ca714701f7": {
         "ref": "#3913, #2960",
         "reason": "$t.categories shows only its first category (#3913); size is unsupported on <chart> (#2960)",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<chart type=\\\"bar\\\""
+            "unexpected error cells-unsupported-attribute at \"size=\\\"small\\\"\""
         ]
     }
 }

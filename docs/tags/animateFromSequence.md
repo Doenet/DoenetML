@@ -161,21 +161,6 @@ steps:
     - { do: click, name: one, expect: { showsOf: [{ name: o, shows: "1" }] } }
     - { do: click, name: start, expect: { showsOf: [{ name: o, shows: "1" }, { name: st, shows: "1 increase" }] } }
     - { do: click, name: start2, expect: { showsOf: [{ name: o2, shows: "5" }, { name: st2, shows: "5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4103"
-        reason: "currentAnimationDirection is no property: an error box"
-        fails:
-            - "after the load: st shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$b.currentAnimationDirection'
-            - "after step 1 (click): st shows"
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$b.currentAnimationDirection'
-            - "after step 2 (click): st shows"
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$b.currentAnimationDirection'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$b.currentAnimationDirection'
-            - "after step 4 (click): st shows"
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$b.currentAnimationDirection'
-            - 'after step 5 (click): unexpected error cells-unknown-prop at "$b.currentAnimationDirection'
 ```
 
 ```yaml case
@@ -197,13 +182,6 @@ steps:
           showsOf:
               - { name: o, shows: "3" }
               - { name: st, shows: "true 3" }
-expectedFailures:
-    cells:
-        ref: "#4122"
-        reason: "animationOn becomes true, but the animation doesn't start: the target keeps 2.6, and value stays 1"
-        fails:
-            - "after step 1 (setBoolean): o shows"
-            - "after step 1 (setBoolean): st shows"
 ```
 
 ```yaml case
@@ -414,12 +392,6 @@ steps:
     - { do: wait, ms: 2000, expect: { showsOf: [{ name: o, shows: "3" }] } }
     - { do: setBoolean, name: on, value: true, expect: {} }
     - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4161"
-        reason: "it takes a step for each interval it was off, all at once"
-        fails:
-            - "after step 6 (wait): o shows"
 ```
 
 ```yaml case
@@ -435,20 +407,6 @@ steps:
     - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "b" }, { name: d, shows: "increase" }] } }
     - { do: wait, ms: 100, expect: { showsOf: [{ name: o, shows: "c" }, { name: d, shows: "decrease" }] } }
     - { do: wait, ms: 200, expect: { showsOf: [{ name: o, shows: "a" }, { name: d, shows: "increase" }] } }
-expectedFailures:
-    cells:
-        ref: "#4103"
-        reason: "currentAnimationDirection is no property: an error box"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
-            - 'after step 1 (click): d shows'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
-            - 'after step 2 (wait): d shows'
-            - 'after step 2 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
-            - 'after step 3 (wait): d shows'
-            - 'after step 3 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
-            - 'after step 4 (wait): d shows'
-            - 'after step 4 (wait): unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
 ```
 
 ### animateFromSequence.interval: an `animationInterval` of 0 or less is read as not written, and a change of it applies from the next step
@@ -487,23 +445,23 @@ expectedFailures:
         ref: "#4173"
         reason: "no error; the interval stays as written, and it steps every screen frame"
         fails:
-            - 'after the load: dpa shows'
-            - 'after the load: dpb shows'
-            - 'after the load: i shows'
+            - "after the load: dpa shows"
+            - "after the load: dpb shows"
+            - "after the load: i shows"
             - 'after the load: no error at "animationInterval=\"0\""'
             - 'after the load: no error at "animationInterval=\"-100\""'
-            - 'after step 3 (wait): o shows'
-            - 'after step 4 (wait): o shows'
+            - "after step 3 (wait): o shows"
+            - "after step 4 (wait): o shows"
     cells:
         ref: "#4173"
         reason: "no error; the interval stays as written, and it never steps"
         fails:
-            - 'after the load: dpa shows'
-            - 'after the load: dpb shows'
-            - 'after the load: i shows'
+            - "after the load: dpa shows"
+            - "after the load: dpb shows"
+            - "after the load: i shows"
             - 'after the load: no error at "animationInterval=\"0\""'
             - 'after the load: no error at "animationInterval=\"-100\""'
-            - 'after step 4 (wait): o shows'
+            - "after step 4 (wait): o shows"
 ```
 
 ```yaml case
@@ -536,17 +494,17 @@ expectedFailures:
         ref: "#4173"
         reason: "no info; the interval is 0, and it steps every screen frame"
         fails:
-            - 'after the load: i shows'
+            - "after the load: i shows"
             - 'after the load: no info at "animationInterval=\"$mi\""'
-            - 'after step 2 (wait): o shows'
-            - 'after step 3 (wait): o shows'
+            - "after step 2 (wait): o shows"
+            - "after step 3 (wait): o shows"
     cells:
         ref: "#4173"
         reason: "no info; the interval is 0, and it never steps"
         fails:
-            - 'after the load: i shows'
+            - "after the load: i shows"
             - 'after the load: no info at "animationInterval=\"$mi\""'
-            - 'after step 3 (wait): o shows'
+            - "after step 3 (wait): o shows"
 ```
 
 ```yaml case
@@ -573,12 +531,12 @@ expectedFailures:
         ref: "#4174"
         reason: "the change applies to the step under way: shortened, it takes several steps at once; lengthened, the step is late"
         fails:
-            - 'after step 4 (wait): o shows'
-            - 'after step 5 (wait): o shows'
-            - 'after step 6 (wait): o shows'
-            - 'after step 8 (wait): o shows'
-            - 'after step 9 (wait): o shows'
-            - 'after step 10 (wait): o shows'
+            - "after step 4 (wait): o shows"
+            - "after step 5 (wait): o shows"
+            - "after step 6 (wait): o shows"
+            - "after step 8 (wait): o shows"
+            - "after step 9 (wait): o shows"
+            - "after step 10 (wait): o shows"
 ```
 
 ## Its settings
@@ -602,11 +560,4 @@ expect:
     showsOf:
         - { name: pa, shows: "false increase 1000 increase" }
         - { name: pb, shows: "false oscillate 600" }
-expectedFailures:
-    cells:
-        ref: "#4103"
-        reason: "animationMode and currentAnimationDirection are no properties: error boxes"
-        fails:
-            - "after the load: pa shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.currentAnimationDirection"'
 ```

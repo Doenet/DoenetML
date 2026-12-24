@@ -36,6 +36,9 @@ component! {
         allowReflection: by_planner { boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
@@ -47,6 +50,12 @@ component! {
         addControls: echo_choice(&["center", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // How a drag may move it, as `rigid` decides them over what is
+        // written (`plan_vertices`).
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: by_planner { boolean },
     }
     combined_props {
         center: [cx, cy],
@@ -65,9 +74,11 @@ component! {
     alternate_names {
         centerX1: cx,
         centerX2: cy,
+        // A side for each vertex, as the current core counts them.
+        numSides: numVertices,
     }
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     sticky: Shape::Closed,
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: true }
@@ -277,7 +288,7 @@ pub(super) fn plan_vertices(
         [cx, cy, perimeter, area]
     };
     let [draggable, vertices_draggable] = super::drag::flags(
-        attrs.draggable,
+        ctx.draggable(attrs.draggable)?,
         attr::draggable,
         attrs.verticesDraggable,
         attr::verticesDraggable,
@@ -286,6 +297,25 @@ pub(super) fn plan_vertices(
     // A triangle's and a polyline's tables are laid out as this one
     // (`triangle.rs`, `polyline.rs`) up to the measures, which only a
     // closed shape has.
+    // `rigid` keeps the shape, so it is similar and not dilated, whatever
+    // is written of those (the current core's `preserveSimilarity` and
+    // `allowDilation`).
+    let [similar_at, dilate_at] = match component_type {
+        ComponentType::Triangle => {
+            let p = super::triangle::Props::PORTS;
+            [p.preserveSimilarity, p.allowDilation]
+        }
+        ComponentType::Polyline => {
+            let p = super::polyline::Props::PORTS;
+            [p.preserveSimilarity, p.allowDilation]
+        }
+        ComponentType::Polygon => [Props::PORTS.preserveSimilarity, Props::PORTS.allowDilation],
+        _ => unreachable!("`plan_vertices` plans a polygon, a triangle or a polyline"),
+    };
+    wiring.set_planned([
+        (similar_at, flag(rigid || similar)),
+        (dilate_at, flag(!rigid && attrs.allowDilation)),
+    ]);
     let ports = Props::PORTS;
     wiring.set_planned([
         (ports.cx, cx),

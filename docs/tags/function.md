@@ -150,12 +150,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'after the load: no error at "variables=\"2\""'
             - 'after the load: unexpected warning doenet-w0017 at "variables=\"2\""'
-    cells:
-        ref: "#4298, #3075"
-        reason: "a warning at the whole tag, not an error at variables"
-        fails:
-            - 'after the load: no error at "variables=\"2\""'
-            - 'after the load: unexpected warning cells-bad-variable at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -422,7 +416,7 @@ expectedFailures:
         reason: "a domain written as a reference to an interval is refused, with a warning at the whole tag: defined everywhere"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
+            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
 ```
 
 ```yaml case
@@ -494,12 +488,6 @@ expectedFailures:
             - 'after the load: no error at "domain=\"hello\""'
             - 'after the load: unexpected warning doenet-w0106 at "domain=\"hello\""'
             - 'after the load: unexpected warning doenet-w0038 at "domain=\"hello\""'
-    cells:
-        ref: "#4298, #3075"
-        reason: "a warning at the whole tag, not an error at domain"
-        fails:
-            - 'after the load: no error at "domain=\"hello\""'
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -520,12 +508,6 @@ expectedFailures:
             - 'after the load: no error at "domain=\"5\""'
             - 'after the load: unexpected warning doenet-w0106 at "domain=\"5\""'
             - 'after the load: unexpected warning doenet-w0038 at "domain=\"5\""'
-    cells:
-        ref: "#4298, #3075"
-        reason: "a warning at the whole tag, not an error at domain"
-        fails:
-            - 'after the load: no error at "domain=\"5\""'
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -538,13 +520,6 @@ expect:
         - { name: p, shows: "25" }
     diagnostics:
         - { level: warning, marks: 'domain=""' }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the warning is at the whole tag"
-        fails:
-            - 'after the load: no warning at "domain=\"\""'
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
 ```
 
 ```yaml case
@@ -580,11 +555,11 @@ expectedFailures:
         reason: "a domain written as a reference to an interval is refused, with a warning at the whole tag: defined everywhere"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\"'
             - 'after step 1 (typeMath): no info at "domain=\"$i\""'
-            - 'after step 1 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\"'
             - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\"'
+            - 'after the load: unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
+            - 'after step 1 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
+            - 'after step 2 (typeMath): unexpected warning cells-bad-domain at "<function name=\"f\" domain=\"$i\">x^2</function>"'
 ```
 
 ## Drawing
@@ -647,13 +622,6 @@ expect:
     showsOf:
         - { name: p1, shows: "x^{2} + 1" }
         - { name: p2, shows: "x^{2} + 1" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a function in text has no view: a blank"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
 ```
 
 ```yaml case
@@ -672,12 +640,6 @@ expect:
         - { name: p, shows: "f(x) = x^{2} + 1" }
     diagnostics:
         - { level: info, marks: 'styleNumber="2"' }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "no info at a styleNumber written on a function drawn as text"
-        fails:
-            - 'after the load: no info at "styleNumber=\"2\""'
 ```
 
 ## Properties
@@ -747,17 +709,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "thick blue | thick blue function | red | thin blue | blue" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$a.styleDescriptionWithNoun"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.styleDescription"'
 ```
 
 ```yaml case
@@ -771,14 +722,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "thin dashed green | thin dashed green function" }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "the style descriptions are unknown properties: an error box for each"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$f.styleDescription"'
-            - 'after the load: unexpected error cells-unknown-prop at "$f.styleDescriptionWithNoun"'
 ```
 
 ## In other tags
@@ -827,13 +770,6 @@ expect:
     shows: "[graph: curve] 2 9"
     showsOf:
         - { name: p, shows: "2 9" }
-expectedFailures:
-    cells:
-        ref: "#4296"
-        reason: "an evaluation is an unevaluated cases expression"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
 ```
 
 ## Open items

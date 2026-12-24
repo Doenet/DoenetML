@@ -125,7 +125,50 @@ spec! {
         doenet r#"<matrix name="A"><row>3 -1</row><row>1 2</row></matrix>
                   <point name="P">(1,2)</point><point name="Q">$A$P</point>
                   <point name="R">$A(1,0) + (1,1)</point>"#;
-        diagnostics["cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice", "cells-request-reaches-its-source-twice"]
+        // Each coordinate of Q is a sum of two changeable terms, which
+        // doesn't run backward (INTERACTION-1.1): no diagnostic, as for a
+        // point written from any formula with no way back.
         expect { "Q.x" = 1, "Q.y" = 5, "R.x" = 4, "R.y" = 2 }
+    }
+
+    // An entry read in <m> and through `.matrix` (CORE-REQUESTS row 157):
+    // the entry, as `$A[2][3]` gives it.
+    case "an entry through .matrix, and in an m" {
+        doenet r#"<matrix name="A"><row>1 2 3</row><row>4 5 6</row><row>7 8 9</row></matrix>
+                  <math name="e">$A.matrix[2][3]</math><m name="m1">a = $A.matrix[2][3]</m><m name="m2">$A[2][3]</m>
+                  <text name="t">$e</text><p>$m1.latex $m2.latex</p>"#;
+        expect { "e.expr" = "6", "t.value" = "6", "m1.latex" = "a = 6", "m2.latex" = "6" }
+    }
+
+    // A column's functionSymbols, and a simplified math in it: f(x) is f
+    // applied to x (CORE-REQUESTS row 158).
+    case "functions in a column" {
+        doenet r#"<matrix name="A"><column><math simplify>(f(x) + f(x))</math><math>g(x)</math></column>
+                  <column functionSymbols="h">g(x) h(x)</column></matrix>
+                  <matrix name="B"><column functionSymbols="v x">x(t) v(t) a(t)</column><column>x(t) v(t) a(t)</column></matrix>
+                  <math name="a">$A.columns[2][2]</math><math name="b">$A.columns[1]</math><math name="c">$B.columns[1]</math><math name="d">$B.columns[2]</math>
+                  <text name="t">$a.latex|$b.latex|$c.latex|$d.latex</text>"#;
+        expect { "t.value" = r"h\left(x\right)|\begin{bmatrix} 2 f\left(x\right) \\ g\left(x\right) \end{bmatrix}|\begin{bmatrix} x\left(t\right) \\ v\left(t\right) \\ a t \end{bmatrix}|\begin{bmatrix} x t \\ v t \\ a t \end{bmatrix}" }
+    }
+
+    // References named function symbols in a column or a row, and a
+    // list's functionSymbols in an entry mixing text and references
+    // (CORE-REQUESTS row 158).
+    case "references as function symbols in a line" {
+        doenet r#"<math name="f">h</math><math name="g">k</math><math name="a">y</math>
+                  <matrix name="A"><column referencesAreFunctionSymbols="$f">$f(x) $g(x)</column><column functionSymbols="q">q($a) $f(x)</column></matrix>
+                  <matrix name="B"><row referencesAreFunctionSymbols="$f $g">$f(x) $g(x)</row></matrix>
+                  <math name="c">$A.columns[1]</math><math name="d">$A.columns[2]</math><math name="b">$B.rows[1]</math>
+                  <text name="t">$c.latex|$d.latex|$b.latex</text>"#;
+        expect { "t.value" = r"\begin{bmatrix} h\left(x\right) \\ k x \end{bmatrix}|\begin{bmatrix} q\left(y\right) \\ h x \end{bmatrix}|\begin{bmatrix} h\left(x\right) & k\left(x\right) \end{bmatrix}" }
+        diagnostics []
+    }
+
+    // Its text and LaTeX, as it shows, and whether it is a number (#2866).
+    case "a matrix's text, latex and isNumber read back as a math's" {
+        doenet r#"<matrix name="m"><row>1 2</row><row>3 4</row></matrix>
+                  <text name="b">$m.text|$m.isNumber|$m.numListItems</text>"#;
+        expect { "b.value" = "[[1, 2], [3, 4]]|false|1" }
+        diagnostics []
     }
 }

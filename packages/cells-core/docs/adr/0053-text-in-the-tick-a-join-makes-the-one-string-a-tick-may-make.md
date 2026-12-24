@@ -2,6 +2,10 @@
 
 Status: proposed 2026-11-23.
 
+Decision 8 amended 2026-12-23 (#3859, the maintainer's decision): a
+write through a sorted entry lands on its operand, and the sort sorts
+again, as on the current core.
+
 Amended by ADR 0121: what a student types into a text input is not
 interned; it is held by its input under an id of its own, and a text
 condition compares texts by content, not `Eq` on ids.
@@ -97,16 +101,29 @@ concatenation in view.
    text, a number written as JavaScript writes it; equal ones keep their
    order), and a shuffle's is a `Shuffle` of the positions by a draw, a
    load-time constant (ADR 0037). Each entry is a `Choose` over the
-   operands by its position's order. A write through a shuffled entry lands
-   on its operand; one through a sorted entry is dropped, since the operand
-   it shows decides the order and the write would move the entry (each
-   branch is `Shown`, a copy that drops a request), which no round trip
-   could make stable.
+   operands by its position's order. A write through an entry lands on
+   the operand it shows: a shuffle's entry keeps it, and a sort sorts
+   again, so the value written may move to another entry (decision 8,
+   amended).
 
-8. **The user's decisions (2026-11-23).** Dropping a write through a
-   sorted entry, and making a value's text in a tick (`<text>$n</text>`,
-   numbers and maths as text in a text sort) the same as a join, are
-   confirmed. The order is public as a **second named sequence** over the
+8. **The user's decisions (2026-11-23).** Making a value's text in a
+   tick (`<text>$n</text>`, numbers and maths as text in a text sort) the
+   same as a join is confirmed. *Amended 2026-12-23 (#3859):* a write
+   through a sorted entry, or a drag of a sorted point, lands on the
+   operand the entry shows, and the sort sorts again, as on the current
+   core (LISTS-1.2, INTERACTION-1.2): `<mathInput bindValueTo="$s[1]">`
+   with `$b` among the operands sets `$b`, and then shows whatever is
+   smallest. Such a request does not round-trip (ADR 0026): asking again
+   at the same entry may move the value again. The round trip classes it
+   **reordered** (`testing::round_trip::Class::Reordered`: the value asked
+   shows at an entry of a list with a `componentOrder` that is not drawn),
+   not unstable. Dropping it (the decision of 2026-11-23) is withdrawn.
+   A `<number>` among maths (a list of maths beside it) is its number as
+   math, `SymKind::NumberAsMath`, whose inverse writes the number the
+   expression written evaluates to, and drops one that evaluates to none.
+   A multi-select `<choiceInput>`'s order is not a `<sort>`'s: its
+   `selectedIndices` are a `VecOp::Sort` of the choices' ranks, which
+   has no inverse, so a request on them still writes nothing. The order is public as a **second named sequence** over the
    element's own ports (ADR 0041 decision 1 allows several): a list may
    declare a `companion`, one cell per entry after the entries
    (`ListProp::companion`, `PropAt::Companion`); `<sort>` and `<shuffle>`
@@ -135,11 +152,11 @@ makes: a text piece as written, a reference's or a child's value.
   change and `Eq` would compare slots. Rejected.
 - **Make the strings at build time only.** Enough for constant lists,
   which fold; not for an entry a student writes.
-- **Writes through a sorted entry land on the operand** (the current
-  core's behaviour). Unstable under the round trip (ADR 0026's check):
-  asking again moves the entry. Rejected by the user: a write through a
-  sorted entry is dropped; one through a shuffled entry lands on its
-  operand.
+- **Writes through a sorted entry are dropped** (decision 8 as first
+  taken): stable under the round trip, but an input bound to a sorted
+  entry then takes nothing, unlike the current core. Withdrawn by the
+  maintainer (#3859): the write lands on the operand, and the round trip
+  classes it reordered.
 
 ## Consequences
 
@@ -182,9 +199,8 @@ makes: a text piece as written, a reference's or a child's value.
   `<sort>` and `<shuffle>` of points have entries of two cells, `x` then
   `y` (a vector is its displacement, a reference to its `displacement`
   prop, as the current core compares it), so their rows are points: a
-  drag of a shuffled one lands on the point it shows, one of a sorted one
-  is dropped (`Shown`; the load notes it, an info per coordinate, as for
-  any drop). A point compares by its coordinate `sortByComponent` (a
+  drag of a shuffled one or of a sorted one lands on the point it shows
+  (a sorted one then sorts again, decision 8 as amended). A point compares by its coordinate `sortByComponent` (a
   literal; one it does not have compares as the missing value, so the
   points keep their order), the tail's with `sortVectorsBy="tail"`; any
   operand by its prop `sortByProp`, spelled in any case, when it names an

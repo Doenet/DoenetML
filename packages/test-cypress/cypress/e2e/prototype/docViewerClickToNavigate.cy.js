@@ -2,7 +2,6 @@
  * `DocViewer/clickToNavigate.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  */
-import { knownFailure } from "./prototype";
 describe(
     "Prototype Click-to-navigate Tests",
     { tags: ["@group3"] },
@@ -281,45 +280,40 @@ describe(
             });
         });
 
-        knownFailure(
-            "#2934",
-            "cmd+clicking a point of a copied graph doesn't report the copy's `$g` range",
-            "cmd+clicking a copied point navigates to the copy source, not the original",
-            () => {
-                // The copied point still carries the original <point>'s source
-                // range, but that range lies outside the copied graph's range
-                // (the `$g` token) — which is how the viewer knows the point was
-                // brought in by the copy and navigates to `$g`, the thing the
-                // author actually wrote here.
-                const doenetML = [
-                    `<graph name="g"><point name="P">(3,4)</point></graph>`,
-                    `$g`,
-                    `<p name="p1">A paragraph.</p>`,
-                ].join("\n");
+        it("cmd+clicking a copied point navigates to the copy source, not the original", () => {
+            // The copied point still carries the original <point>'s source
+            // range, but that range lies outside the copied graph's range
+            // (the `$g` token) — which is how the viewer knows the point was
+            // brought in by the copy and navigates to `$g`, the thing the
+            // author actually wrote here.
+            const doenetML = [
+                `<graph name="g"><point name="P">(3,4)</point></graph>`,
+                `$g`,
+                `<p name="p1">A paragraph.</p>`,
+            ].join("\n");
 
-                cy.window().then((win) => {
-                    win.postMessage({ usePrototype: true, doenetML }, "*");
+            cy.window().then((win) => {
+                win.postMessage({ usePrototype: true, doenetML }, "*");
+            });
+
+            cy.get("#p1").should("have.text", "A paragraph.");
+            cy.get(".jxgbox").should("have.length", 2);
+
+            const copyStart = doenetML.indexOf("$g");
+
+            clickBoardAtGraphCoords(".jxgbox:eq(1)", 3, 4);
+
+            cy.wrap(null)
+                .should(() => {
+                    expect(clickMessages.length).to.be.gte(1);
+                })
+                .then(() => {
+                    const { start, end } =
+                        clickMessages[clickMessages.length - 1];
+                    expect(start.offset).to.equal(copyStart);
+                    expect(end.offset).to.equal(copyStart + "$g".length);
                 });
-
-                cy.get("#p1").should("have.text", "A paragraph.");
-                cy.get(".jxgbox").should("have.length", 2);
-
-                const copyStart = doenetML.indexOf("$g");
-
-                clickBoardAtGraphCoords(".jxgbox:eq(1)", 3, 4);
-
-                cy.wrap(null)
-                    .should(() => {
-                        expect(clickMessages.length).to.be.gte(1);
-                    })
-                    .then(() => {
-                        const { start, end } =
-                            clickMessages[clickMessages.length - 1];
-                        expect(start.offset).to.equal(copyStart);
-                        expect(end.offset).to.equal(copyStart + "$g".length);
-                    });
-            },
-        );
+        });
 
         it("cmd+clicking the margin beside a graph reports the graph's source range", () => {
             // The margin is inside the `${id}-container` wrapper but outside

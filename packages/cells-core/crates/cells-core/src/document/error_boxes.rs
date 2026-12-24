@@ -4,7 +4,7 @@
 //! written; this places the box of every other error, decided from the
 //! source and the components the load made.
 
-use std::collections::HashMap;
+use crate::fx::HashMap;
 
 use serde::Serialize;
 
@@ -28,6 +28,19 @@ pub enum BoxPlace {
     /// After the component: the tag with an attribute in error (DIAGNOSTICS-2.8),
     /// or one that can't show a box inside it (a `<math>`, a graph).
     After,
+}
+
+/// What an error is about, which decides where its box goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cause {
+    /// A reference: its box in its place when it names nothing.
+    Reference,
+    /// An `<award>` or a `<choice>` made with `extend` or `copyWithState`
+    /// (ANSWERS-2.2): its box before the answer or choice input holding
+    /// it, which draws none among its own.
+    MadeChild,
+    /// Anything else.
+    Other,
 }
 
 /// One error's box: the diagnostic it shows, by its index in
@@ -68,7 +81,7 @@ impl Document {
         let n = self.n_components();
         // Every component made from a node: one per iteration of a repeat
         // around it, each of which shows the error (DIAGNOSTICS-1.2).
-        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::new();
+        let mut by_node: HashMap<NodeId, Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(n) {
             let node = self.components.dast_node[c.index()];
             if node != NodeId::NONE {
@@ -84,14 +97,15 @@ impl Document {
             })
         };
         let mut out = Vec::new();
-        for (i, chain, reference) in chains.iter() {
+        for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
                 continue;
             }
             // An error inside an element shown as a box (a reference on a
             // cycle the element's box stands for, NAMES-1.7) is shown by
-            // that box.
-            if chain.iter().any(|&a| shown_box(a)) {
+            // that box; an award or a choice made by reference is boxed
+            // before its owner instead.
+            if *cause != Cause::MadeChild && chain.iter().any(|&a| shown_box(a)) {
                 continue;
             }
             // The component made for the cause, else for the nearest
@@ -103,12 +117,17 @@ impl Document {
             else {
                 continue;
             };
-            let place = if k == 0 && *reference {
-                BoxPlace::Instead
-            } else {
-                BoxPlace::After
+            let place = match cause {
+                Cause::Reference if k == 0 => BoxPlace::Instead,
+                Cause::MadeChild => BoxPlace::Before,
+                _ => BoxPlace::After,
             };
             for &c in cs {
+                // Before the answer or the choice input holding it.
+                let c = match cause {
+                    Cause::MadeChild if k == 0 => self.parent(c).unwrap_or(c),
+                    _ => c,
+                };
                 let (at, place) = self.move_out(c, place, &rendered);
                 let error_box = ErrorBox {
                     diagnostic: *i,
@@ -235,12 +254,12 @@ impl Document {
 }
 
 /// For each error diagnostic about a node, by its index in `diagnostics`,
-/// the nodes from that node up to the root, and whether it is a
-/// reference: what [`Document::error_boxes`] places boxes by.
+/// the nodes from that node up to the root, and what it is about
+/// ([`Cause`]): what [`Document::error_boxes`] places boxes by.
 pub(crate) fn error_chains(
     dast: &Dast,
     diagnostics: &[crate::Diagnostic],
-) -> Vec<(usize, Vec<NodeId>, bool)> {
+) -> Vec<(usize, Vec<NodeId>, Cause)> {
     if !diagnostics.iter().any(|d| d.kind == Kind::Error) {
         return Vec::new();
     }
@@ -265,6 +284,10 @@ pub(crate) fn error_chains(
                 && d.node
                     .is_some_and(|n| dast.kind(n) == NodeKind::Element && dast.str(n) == "answer"))
         })
+        // A styleNumber of 0 on a graphical object is read as not written,
+        // and the object is drawn in style 1; a style definition of style 0
+        // or below changes no style (INHERITANCE-1.5): no box.
+        .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];
@@ -276,7 +299,22 @@ pub(crate) fn error_chains(
                 chain.push(p);
                 at = p;
             }
-            Some((i, chain, dast.kind(node) == NodeKind::Macro))
+            let cause = if dast.kind(node) == NodeKind::Macro {
+                Cause::Reference
+            } else if dast.kind(node) == NodeKind::Element
+                && crate::components::ComponentType::from_tag(dast.str(node))
+                    .is_some_and(|ty| ty.plays(Role::Award) || ty.plays(Role::Choice))
+                && dast.attrs(node).any(|a| {
+                    let name = dast.attr_name(a);
+                    name.eq_ignore_ascii_case("extend")
+                        || name.eq_ignore_ascii_case("copyWithState")
+                })
+            {
+                Cause::MadeChild
+            } else {
+                Cause::Other
+            };
+            Some((i, chain, cause))
         })
         .collect()
 }

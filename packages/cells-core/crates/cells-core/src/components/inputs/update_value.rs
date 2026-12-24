@@ -18,7 +18,7 @@ component! {
     /// text; hidden when something else presses it (`triggerWhen`,
     /// `triggerWith`, a click or focus on what it names, ADR 0042).
     tags: ["updateValue"],
-    flags: [warns_when_dropped, worked],
+    flags: [copyable, warns_when_dropped, worked],
     triggers { when: triggerWhen }
     props {
         // Pressing it, or its `<triggerSet>`, requests it (`trigger`).
@@ -35,7 +35,7 @@ component! {
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
-        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
     }
     attributes {
         target: Value,
@@ -56,7 +56,24 @@ component! {
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let attrs = Attrs::of(ctx.record());
+    let mut attrs = Attrs::of(ctx.record());
+    // A target the DoenetML never shows (a `<conditionalContent>` whose
+    // conditions are all `false` written, with no `<else>`) can never act
+    // (#4120, ACTIONS-1.6).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx.ref_never_shown(*p)
+    {
+        return Err(crate::error::Error::ActionCannotAct(
+            "this <updateValue> can never act: its target is never shown, as its conditions are false as written.".into(),
+        ));
+    }
+    // A wrapper of one (a group, a pick, a case) as a target is its
+    // component (ACTIONS-1.6, LISTS-2.4).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &mut attrs.target
+        && let Some(q) = ctx.through_one(*p)
+    {
+        *p = q;
+    }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
     let pressed_otherwise = super::in_trigger_set(ctx)
         || attrs.triggerWhen.is_some()
@@ -64,9 +81,26 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         || attrs.triggerWhenObjectsClicked
         || attrs.triggerWhenObjectsFocused;
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
+    // No target: it can never act (#4120, ACTIONS-1.6).
+    if attrs.target.is_none() {
+        return Err(crate::error::Error::ActionCannotAct(
+            "this <updateValue> can never act: it has no target. Write the value it changes as its target.".into(),
+        ));
+    }
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
     // over a value (its own pieces, a list input's), through that value,
     // any count.
+    // A list a `<sort>` or a `<shuffle>` computes takes no write whole
+    // (ACTIONS-1.4): it can never act (#4120).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Ok(Some(ty)) = ctx.reference_type(*p)
+        && ty.def().flags.takes_no_whole_write
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: a <{}>'s values take no change as a whole; change what it orders instead.",
+            ty.tag()
+        )));
+    }
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
@@ -123,48 +157,143 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // True or false for a number target is no number it can take
     // (ACTIONS-1.1, TYPES): a warning at load (`doenet-w0203`), and the
     // click changes nothing.
-    let boolean_for_number = kind == Some(ValueKind::Number)
-        && attrs.r#type.is_none()
-        && attrs.newValue.as_ref().is_some_and(|v| match &v.value {
-            ChildValue::Text { text, .. } => {
-                let t = text.trim();
-                t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("false")
-            }
-            ChildValue::Reference(_) | ChildValue::Blank => false,
-            _ => reads_as_condition(ctx, &v.nodes),
-        });
-    if boolean_for_number {
-        let source = match attrs.newValue.as_ref().map(|v| &v.value) {
-            Some(ChildValue::Text { text, .. }) => text.trim().to_string(),
-            _ => "its newValue".to_string(),
+    // A newValue its target can never hold, as the DoenetML shows it, is
+    // an error at load, boxing the action (#4120, ACTIONS-1.3): true or
+    // false, or one reference to a boolean, for a number or a math; a
+    // number written, or one reference to a number, a math or a text, for
+    // a boolean.
+    if attrs.r#type.is_none()
+        && let Some(v) = attrs.newValue.as_ref()
+    {
+        let new_kind = match &v.value {
+            ChildValue::Reference(p) => ctx.entry_kind(&ListEntry::Ref(*p)),
+            _ => None,
         };
-        ctx.warn_with(
-            "doenet-w0203",
-            &format!("`{source}` is true or false, not a number, so the <updateValue> can't set its number target to it: a click changes nothing. Write a number, such as `1` or `0`."),
-            &[
-                ("reason", "booleanAsNumber".into()),
-                ("form", "literal".into()),
-                ("source", source.clone()),
-            ],
-        );
-    }
-    // Refused, its click writes the target the value it has: nothing
-    // changes, and nothing is dropped.
-    let refused = match &attrs.target {
-        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if boolean_for_number => {
-            Some(Wire::from(Source::reference(*p)))
+        let literal = match &v.value {
+            ChildValue::Text { text, .. } => Some(text.trim()),
+            _ => None,
+        };
+        let is_truth = |t: &str| t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("false");
+        let reason = match kind {
+            Some(ValueKind::Number | ValueKind::Math)
+                if literal.is_some_and(is_truth)
+                    || new_kind == Some(ValueKind::Boolean)
+                    || (literal.is_none()
+                        && !matches!(v.value, ChildValue::Reference(_) | ChildValue::Blank)
+                        && kind == Some(ValueKind::Number)
+                        && reads_as_condition(ctx, &v.nodes)) =>
+            {
+                Some("its newValue is true or false, which its number or math target can't hold")
+            }
+            Some(ValueKind::Boolean)
+                if literal.is_some_and(|t| t.parse::<f64>().is_ok())
+                    || matches!(
+                        new_kind,
+                        Some(ValueKind::Number | ValueKind::Math | ValueKind::Text)
+                    ) =>
+            {
+                Some(
+                    "its newValue is a number, a math or a text, which its boolean target can't hold",
+                )
+            }
+            _ => None,
+        };
+        if let Some(reason) = reason {
+            return Err(crate::error::Error::ActionCannotAct(format!(
+                "this <updateValue> can never act: {reason}. Write a newValue of the target's type."
+            )));
         }
+    }
+    // A newValue that would change a point's or a vector's dimension, both
+    // written, can never act (#4120, INTERACTION-1.6): `(4,5,6)` for
+    // `<point>(1,2)</point>`.
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && let Some(text) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+        && let Some(new_dims) = crate::compile::tuple_dims(&text)
+        && let Some(dims) = ctx.ref_written_dims(*p)
+        && new_dims != dims
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
+        )));
+    }
+    // A written `type` that disagrees with the target's is an error at
+    // it, and ignored: the target's is used. A number and a math agree
+    // (`doenet-e0096`, ACTIONS-1.3).
+    let target_type = match kind {
+        Some(ValueKind::Number) => Some("number"),
+        Some(ValueKind::Math) => Some("math"),
+        Some(ValueKind::Text) => Some("text"),
+        Some(ValueKind::Boolean) => Some("boolean"),
         _ => None,
     };
-    let choice_target = match &attrs.target {
-        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => ctx
+    let written_type = attrs
+        .r#type
+        .as_deref()
+        .map(|t| t.trim().to_ascii_lowercase());
+    let numeric = |t: &str| matches!(t, "number" | "math");
+    // A known type other than the target's: ignored, the target's used;
+    // an error unless both are numbers or maths.
+    let overridden = match (written_type.as_deref(), target_type) {
+        (Some(w), Some(t)) => matches!(w, "number" | "math" | "text" | "boolean") && w != t,
+        _ => false,
+    };
+    let disagrees = overridden
+        && !written_type
+            .as_deref()
+            .zip(target_type)
+            .is_some_and(|(w, t)| numeric(w) && numeric(t));
+    if disagrees && let (Some(w), Some(t)) = (attrs.r#type.as_deref(), target_type) {
+        let target_tag = match &attrs.target {
+            Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => {
+                ctx.ref_written_tag(*p).map(str::to_string)
+            }
+            _ => None,
+        }
+        .unwrap_or_else(|| t.to_string());
+        ctx.error_not_boxing(
+            &crate::error::Error::UpdateValueTypeDisagrees {
+                written: w.trim().to_string(),
+                target_tag,
+                ty: t.to_string(),
+            }
+            .at_attr("type"),
+        );
+    }
+    // A literal newValue naming none of a choice input target's written
+    // choices, letter case and the spaces around ignored as its click
+    // compares them (#3770), can never act: an error at load (#4120,
+    // ACTIONS-1.6).
+    if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+        && ctx
             .reference_type(*p)
             .ok()
             .flatten()
-            .is_some_and(|ty| ty == ComponentType::ChoiceInput),
-        _ => false,
-    };
+            .is_some_and(|ty| ty == ComponentType::ChoiceInput)
+        && let Some(literal) = attrs
+            .newValue
+            .as_ref()
+            .and_then(|v| ctx.literal_text(&v.nodes))
+        && let Some(choices) = ctx.ref_written_choice_texts(*p)
+        && !choices
+            .iter()
+            .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
+    {
+        return Err(crate::error::Error::ActionCannotAct(format!(
+            "this <updateValue> can never act: its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+            literal.trim()
+        )));
+    }
     let target = match attrs.target {
+        // A point's coordinates are its expression's, `targetExpr`, which
+        // a tuple writes; one of one coordinate (`$Q.xs`, #2989) holds no
+        // math, and its value is its first coordinate.
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if kind == Some(ValueKind::Point) => {
+            Wire::from(Source::coord(p, 0))
+        }
         Some(_) if kind == Some(ValueKind::Point) => Wire::absent(),
         target => Wire::attr(attr::target, target).unwrap_or(Wire::absent()),
     };
@@ -173,22 +302,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         Post::None
     };
-    let new_value = match refused {
-        Some(own) => own,
-        // With no `type` written, `newValue` is read as the target's type
-        // (ACTIONS-1.3): a text target's as a text. A choice input's text
-        // is chosen, not written (#3770).
-        None => new_value(
-            ctx,
-            attrs.newValue,
-            attrs
-                .r#type
-                .as_deref()
-                .or((kind == Some(ValueKind::Text) && !choice_target).then_some("text")),
-            target_expr.is_some().then_some(post),
-            &mut wiring,
-        )?,
-    };
+    // With no `type` written, `newValue` is read as the target's type
+    // (ACTIONS-1.3): a text target's as a text, a choice input's the text
+    // of the choice it chooses (#3770).
+    let new_value = new_value(
+        ctx,
+        attrs.newValue,
+        attrs
+            .r#type
+            .as_deref()
+            .filter(|_| !overridden)
+            .or((kind == Some(ValueKind::Text)).then_some("text")),
+        target_expr.is_some().then_some(post),
+        &mut wiring,
+    )?;
     let target_expr = target_expr.map_or_else(Wire::absent, Wire::from);
     wiring.set_planned(Planned {
         target,
@@ -354,16 +481,65 @@ fn reads_as_condition(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) 
 }
 
 /// `trigger` (and the current core's `updateValue`): requests
-/// `newValue`'s current value on its target: an expression on the
-/// target's expression, anything else on its value. An expression for a
+/// `newValue`'s current value on its target: an expression, or a number
+/// for a target that holds one, on the target's expression, anything
+/// else on its value. An expression for a
 /// target that holds none (a numeric `<math>`) is no value it can take.
+/// A choice input's sequence of its choices' texts, in the order shown.
+const CHOICE_TEXTS: usize = 3;
+
 fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
         (true, true) => at.targetExpr,
-        (true, false) => return Vec::new(),
-        (false, _) => at.target,
+        // A point of one coordinate (`$Q.xs`, #2989) holds a number, no
+        // math: a number given is that coordinate.
+        (true, false) => match view.math(at.newValue) {
+            Some(math_expressions::Expr::Num(n))
+                if view
+                    .target()
+                    .is_some_and(|c| view.type_of(c) == ComponentType::Point) =>
+            {
+                return vec![view.request(at.target, n.to_f64())];
+            }
+            _ => return Vec::new(),
+        },
+        // A number for a target that holds an expression (a math list's
+        // entry, `$l[2]`, whose value is its expression): that number as
+        // the expression (#3163).
+        (false, true) => {
+            view.request_math(
+                at.targetExpr,
+                crate::sym::engine::number(view.value(at.newValue)),
+            );
+            return Vec::new();
+        }
+        (false, false) => at.target,
     };
+    // A choice input's value: the choice shown whose text is the new one,
+    // letter case and the spaces around ignored as its bind's are
+    // (#3695), chosen as a reader chooses it (#3770). One naming no choice
+    // is the write its value can't take, which changes nothing and says so
+    // (ACTIONS-1.4).
+    let choice_input = super::choice_input::Props::AT;
+    if prop == at.target
+        && let Some(ci) = view.owner_of(
+            at.target,
+            ComponentType::ChoiceInput,
+            choice_input.selectedValue,
+        )
+    {
+        let new = view.text_of_value(view.value(at.newValue));
+        let place = view.sequence_of(ci, CHOICE_TEXTS).iter().position(|&t| {
+            view.text_of_value(t)
+                .trim()
+                .eq_ignore_ascii_case(new.trim())
+        });
+        return match place {
+            Some(i) => view.act_with(ci, "updateSelectedIndices", &[(i + 1) as f64]),
+            None => vec![view.refused()],
+        };
+    }
     vec![view.request(prop, view.value(at.newValue))]
 }
 

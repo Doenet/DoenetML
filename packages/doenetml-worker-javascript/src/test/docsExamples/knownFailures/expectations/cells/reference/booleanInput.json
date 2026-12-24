@@ -1,48 +1,13 @@
 {
-    "reference/booleanInput.mdx#43e3abfd6d": {
-        "ref": "#2995",
-        "reason": "asToggleButton is an unsupported attribute: an error box beside the input",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"bool2\\\" asToggleButton",
-            "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"bool2\\\" asToggleButton",
-            "after step 2 (setBoolean): shows",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"bool2\\\" asToggleButton"
-        ]
-    },
     "reference/booleanInput.mdx#6144ac4b30": {
         "ref": "#2985",
         "reason": "anchor on a boolean input is an unsupported attribute: an error box",
         "fails": [
             "after the load: shows",
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"showGrid\\\" anchor=",
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"hideCircle\\\" anchor=",
             "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"showGrid\\\" anchor=",
-            "after step 1 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"hideCircle\\\" anchor=",
             "after step 2 (setBoolean): shows",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"showGrid\\\" anchor=",
-            "after step 2 (setBoolean): unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"hideCircle\\\" anchor="
-        ]
-    },
-    "reference/booleanInput.mdx#945052cfb5": {
-        "ref": "#2995, #2984, #3611",
-        "reason": "asToggleButton is unsupported, and a boolean input has no prefill, asToggleButton, labelIsName or label property",
-        "fails": [
-            "after the load: $CheckMe.prefill is",
-            "after the load: unexpected error cells-unsupported-attribute at \"<booleanInput name=\\\"CheckMe\\\"",
-            "after the load: unexpected error cells-unknown-prop at \"$CheckMe.prefill\""
-        ]
-    },
-    "reference/booleanInput.mdx#ca83a4bd1b": {
-        "ref": "#3611",
-        "reason": "a boolean input has no text property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$bi.text\"",
-            "after step 1 (setBoolean): shows",
-            "after step 1 (setBoolean): unexpected error cells-unknown-prop at \"$bi.text\""
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-7,7)\\\"\"",
+            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(-7,5)\\\"\""
         ]
     }
 }

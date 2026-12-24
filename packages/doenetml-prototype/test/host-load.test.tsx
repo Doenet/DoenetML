@@ -21,6 +21,7 @@ import { createDoenetStore } from "../src/state/store";
 import { defaultFlags } from "../src/DoenetML";
 import { dastActions } from "../src/state/redux-slices/dast";
 import { PageViewer } from "../src/viewer/page-viewer";
+import { ContentCatalogsContext, contentCatalogsOf } from "../src/i18n";
 // The cells worker is read from its source, as the worker's own tests do.
 import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
 import { CellsCoreWorker } from "../../doenetml-worker/src/cells/worker";
@@ -125,6 +126,83 @@ describe("the prototype's reloads", () => {
             );
             expect(worker.initialize).toHaveBeenLastCalledWith(
                 expect.objectContaining({ localeData }),
+            );
+        } finally {
+            await act(async () => root.unmount());
+        }
+    });
+});
+
+describe("the catalogs the core is handed", () => {
+    it("are the content's, not English's or the chrome's", () => {
+        const catalogs = { en: "E", es: "S", ar: "A" };
+        expect(contentCatalogsOf("es", catalogs)).toEqual({ es: "S" });
+        expect(contentCatalogsOf("es-MX", catalogs)).toEqual({ es: "S" });
+        expect(contentCatalogsOf("en", catalogs)).toBeUndefined();
+        expect(contentCatalogsOf("fr", catalogs)).toBeUndefined();
+        expect(contentCatalogsOf("es", undefined)).toBeUndefined();
+    });
+
+    it("go to the core beside the host's, and reload it when they arrive, as DocViewer's", async () => {
+        const worker = fakeWorker();
+        (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+        const root = createRoot(document.createElement("div"));
+        const show = (
+            catalogs: Record<string, string> | undefined,
+            localeData?: { locale: string; resources: Record<string, string> },
+        ) =>
+            act(async () => {
+                root.render(
+                    <Provider store={store}>
+                        <ContentCatalogsContext.Provider value={catalogs}>
+                            <PageViewer
+                                source="<p>a</p>"
+                                flags={defaultFlags}
+                                darkMode="auto"
+                                attempt={{ localeData }}
+                                host={HOST}
+                            />
+                        </ContentCatalogsContext.Provider>
+                    </Provider>,
+                );
+            });
+        const settle = () =>
+            act(() => new Promise((done) => setTimeout(done, 100)));
+        try {
+            // A host that names Spanish and passes no catalogs.
+            const named = { locale: "es", resources: {} };
+            await show(undefined, named);
+            await vi.waitFor(() =>
+                expect(worker.returnDast).toHaveBeenCalledTimes(1),
+            );
+            expect(worker.initialize).toHaveBeenLastCalledWith(
+                expect.objectContaining({ localeData: named }),
+            );
+            // Its catalog arrives: the document reloads with it.
+            await show({ es: "S" }, named);
+            await vi.waitFor(() =>
+                expect(worker.returnDast).toHaveBeenCalledTimes(2),
+            );
+            expect(worker.initialize).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    localeData: { locale: "es", resources: { es: "S" } },
+                }),
+            );
+            // The same catalogs again, in a new object: no reload.
+            await show({ es: "S" }, { locale: "es", resources: {} });
+            await settle();
+            expect(worker.returnDast).toHaveBeenCalledTimes(2);
+            // An authored `<document lang>` with no host locale: English
+            // for the core to resolve against, with the catalog; a host's
+            // own catalogs win over a loaded one.
+            await show({ es: "S" }, { locale: "en", resources: { es: "H" } });
+            await vi.waitFor(() =>
+                expect(worker.returnDast).toHaveBeenCalledTimes(3),
+            );
+            expect(worker.initialize).toHaveBeenLastCalledWith(
+                expect.objectContaining({
+                    localeData: { locale: "en", resources: { es: "H" } },
+                }),
             );
         } finally {
             await act(async () => root.unmount());

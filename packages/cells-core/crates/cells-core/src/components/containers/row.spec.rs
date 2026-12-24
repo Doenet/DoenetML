@@ -16,10 +16,19 @@ spec! {
     }
 
     case "a reference in a layout attribute is refused" {
-        doenet r#"<boolean name="h">true</boolean><tabular><row header="$h"><cell>B</cell></row></tabular>
+        doenet r#"<text name="a">end</text><tabular><row hAlign="$a"><cell>B</cell></row></tabular>
                   <number name="n">1</number>"#;
         expect { "n.value" = 1 }
         diagnostics["cells-banned"]
+    }
+
+    // But its `header` follows a reference, which its cells' inHeader
+    // reads (CORE-REQUESTS row 135).
+    case "a row's header follows a reference" {
+        doenet r#"<booleanInput name="h"/><tabular><row header="$h"><cell name="c">B</cell></row></tabular>"#;
+        expect { "c.inHeader" = 0 }
+        request { "h.value" = 1 }
+        expect { "c.inHeader" = 1 }
     }
 
     case "an attribute nothing reads is an error, and the tag is made without it" {

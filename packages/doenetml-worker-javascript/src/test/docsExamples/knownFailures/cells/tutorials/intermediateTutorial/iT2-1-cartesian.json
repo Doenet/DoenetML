@@ -1,6 +1,0 @@
-{
-    "tutorials/intermediateTutorial/iT2-1-cartesian.mdx#d4d0427443": {
-        "ref": "#2995",
-        "reason": "cells-unsupported-attribute: attribute 'preselectChoice' is not supported on <choiceInput> in this core: nothing reads it, so the tag is made without it"
-    }
-}

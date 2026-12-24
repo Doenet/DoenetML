@@ -44,7 +44,7 @@ const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("text", Some(ComponentType::TextList)),
     ("boolean", Some(ComponentType::BooleanList)),
     ("point", Some(ComponentType::PointList)),
-    ("vector", None),
+    ("vector", Some(ComponentType::VectorList)),
     ("interval", Some(ComponentType::IntervalList)),
 ];
 
@@ -228,8 +228,17 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
             }
-            // Any other tag of an object or of content (LISTS-2.8): a list of
-            // those components; its items must be of it.
+            // `content` (LISTS-2.8): a list of components of any kind,
+            // each its own item, shown one after another.
+            None if w.eq_ignore_ascii_case("content") => {
+                if w != "content" {
+                    out.case_warning = Some("content".into());
+                }
+                out.ty = ComponentType::ItemList;
+                return Ok(out);
+            }
+            // Any other tag of an object (LISTS-2.8): a list of those
+            // components; its items must be of it.
             None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
                 Some(ty) => {
                     if let Some(&other) = items
@@ -312,6 +321,25 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     use crate::components::types::{StandsIn, TypeKind};
     let w = written.trim();
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
+    // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
+    // reads it (#3163).
+    if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
+        return None;
+    }
+    // An object or notation with no value (a `<line>`, an `<m>`) among
+    // booleans is false, with a warning, as in a `<boolean>` (#3163).
+    if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
+        return None;
+    }
+    // A component whose value is a text (a `<label>`) among texts is that
+    // text, as a `<text>` reads it (#3163).
+    if *t == "text"
+        && item.def().default_prop.is_some_and(|p| {
+            item.prop_type(p) == Some(crate::components::PropType::Is(ComponentType::Text))
+        })
+    {
+        return None;
+    }
     let refused = !is_read_as_entry(item)
         && item.typing().is_some_and(|ty| {
             !matches!(ty.stands_in, Some(StandsIn::IsItsValue { .. }))
@@ -337,13 +365,12 @@ pub(crate) fn type_converting_entries(written: &str) -> Option<&'static str> {
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components
-/// (LISTS-2.8): an object or content, not an input, a composite or a value.
+/// (LISTS-2.8): an object, not an input, a composite or a value. A content
+/// tag's name is no type of list (`content` names them all): an error at
+/// `type` (#3163).
 fn holds_components_of(ty: ComponentType) -> bool {
     use crate::components::types::TypeKind;
-    ty.response().is_none()
-        && ty
-            .typing()
-            .is_some_and(|t| matches!(t.kind, TypeKind::Object | TypeKind::Content))
+    ty.response().is_none() && ty.typing().is_some_and(|t| t.kind == TypeKind::Object)
 }
 
 /// The typed list whose entries are of type `entry`, or of a type it is
@@ -439,8 +466,8 @@ pub(crate) fn brackets_balance(chars: impl Iterator<Item = char>) -> bool {
     let mut depth = 0i32;
     for c in chars {
         match c {
-            '(' | '[' | '{' => depth += 1,
-            ')' | ']' | '}' => {
+            '(' | '[' | '{' | '⟨' => depth += 1,
+            ')' | ']' | '}' | '⟩' => {
                 depth -= 1;
                 if depth < 0 {
                     return false;

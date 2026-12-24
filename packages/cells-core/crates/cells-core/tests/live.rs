@@ -290,8 +290,23 @@ fn census() {
     // more, dead. A point's and a number's echoes are read where a
     // reference names them, no ports (ADR 0127): 2 fewer. A math lowered
     // to numbers shows its text as written (`written`, #3471): 1 more
-    // instruction, live, and the live cap to 242.
-    assert!(golden[0] <= 242 && golden[1] == 476, "{golden:?}");
+    // instruction, live, and the live cap to 242. A two-point line's
+    // intercepts are shown with no inverse (CORE-REQUESTS row 35): 2 more
+    // instructions a line, `lines.doenet`'s two, all dead. A circle's
+    // radius is the reader's to write (the graph controls' radius field,
+    // CORE-REQUESTS row 30), so a written radius is state, not a constant
+    // folded away: `circles.doenet`'s radii and what they compute, 36
+    // more, 8 of them live, and the live cap to 250. The style number
+    // every type has (ADR 0126), where a reference gives it: 3 more, dead.
+    // A collect's `values`, the list of its items' values a bare reference
+    // reads (CORE-REQUESTS 126): 1 more, dead; a repeat's, the list of its
+    // iterations' values (#3822): 4 more, dead. A graph bound read from an
+    // input keeps its default while the input isn't a number (#3072):
+    // `sir.doenet`'s four bounds, 5 more, dead, which the changes merged
+    // with it the same day took off again elsewhere: 524 together. A
+    // repeat's `disabled`, which what it makes reads as a container's
+    // (INHERITANCE-1.4): `sir.doenet`'s four repeats, 4 more, dead.
+    assert!(golden[0] <= 250 && golden[1] == 528, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

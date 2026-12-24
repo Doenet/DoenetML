@@ -252,14 +252,11 @@ expectedFailures:
         reason: "the point from the input is an arity error (cells-arity-mismatch), so the sort is a mix, an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point coords'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
             - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error doenet-e0076 at "<sort sortByProp'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<point coords'
+            - "after the load: unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after step 1 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
+            - "after step 2 (typeMath): unexpected error cells-unsupported at \"<point>(s,t,u,v)</point>\""
 ```
 
 ```yaml case
@@ -322,17 +319,6 @@ steps:
       name: n
       value: "0"
       expect: { shows: "[0] 3" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a <sequence> whose length is read from a value is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>3 <sequence length=\"$n\" from=\"10\" step=\"-4\"/></sort>"'
 ```
 
 ```yaml case
@@ -438,21 +424,6 @@ steps:
       name: n
       value: "1"
       expect: { shows: "[1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a sequence whose end is read from a value, among a sort's items, is an error at the sort (cells-no-default-prop)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
-            - 'after step 4 (typeMath): shows'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<sort>$seq</sort>"'
 ```
 
 ```yaml case
@@ -486,7 +457,7 @@ expectedFailures:
         ref: "#3075"
         reason: "no info"
         fails:
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+            - "after step 1 (typeMath): unexpected info doenet-i0054 at \"$l[$i]\""
 ```
 
 ```yaml case
@@ -518,17 +489,6 @@ steps:
       name: B
       to: [20, 0]
       expect: { shows: "[graph: point, point, point] [graph: point, point, point] (9, 0), (20, 0), (100, 0) 9, 20, 100" }
-expectedFailures:
-    cells:
-        ref: "#4313"
-        reason: "an index into a sort of points isn't the point, so a property after it is refused (cells-path-too-deep), with #4175's infos"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$s['
-            - "after step 1 (drag): shows"
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$s['
-            - "after step 2 (drag): shows"
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$s['
 ```
 
 ```yaml case

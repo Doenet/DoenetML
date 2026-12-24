@@ -1677,7 +1677,7 @@ describe("Select tag tests @group2", async () => {
     );
 
     it(
-        "select invalid type with sugared string, becomes math with warning",
+        "select invalid type with sugared string, becomes math with an error at type",
         { tags: ["internal"] },
         async () => {
             const doenetML = `
@@ -1702,23 +1702,17 @@ describe("Select tag tests @group2", async () => {
                 must_be_distinct: true,
             });
 
-            // TODO: uncomment the rest of the test when have have warnings in new sugar and implemented for select sugar.
-            // See issue #476.
-
-            // let { core } = await createTestCore({ doenetML });
-
-            // let diagnosticsByType = getDiagnosticsByType(core);
-
-            // expect(diagnosticsByType.errors.length).eq(0);
-            // expect(diagnosticsByType.warnings.length).eq(1);
-
-            // expect(diagnosticsByType.warnings[0].message).contain(
-            //     "Invalid type for select: nothing",
-            // );
-            // expect(diagnosticsByType.warnings[0].position.start.line).eq(2);
-            // expect(diagnosticsByType.warnings[0].position.start.column).eq(5);
-            // expect(diagnosticsByType.warnings[0].position.end.line).eq(4);
-            // expect(diagnosticsByType.warnings[0].position.end.column).eq(13);
+            // A `type` that names no type is an error at the attribute
+            // (`doenet-e0099`, TYPES-2.5, DIAGNOSTICS-2.8), and the select is
+            // made as if it weren't written: its values are maths.
+            const { core } = await createTestCore({ doenetML });
+            const diagnosticsByType = getDiagnosticsByType(core);
+            expect(diagnosticsByType.errors.map((e) => e.code)).eqls([
+                "doenet-e0099",
+            ]);
+            expect(diagnosticsByType.warnings.length).eq(0);
+            expect(diagnosticsByType.errors[0].position?.start.line).eq(2);
+            expect(diagnosticsByType.errors[0].position?.start.column).eq(13);
         },
     );
 

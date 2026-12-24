@@ -70,7 +70,11 @@ impl<'a> Planning<'a> {
                 }
                 None => Source::constant(1.0),
             };
-            let mut props = prop::select::Props { hide }.into_vec();
+            let mut props = prop::select::Props {
+                hide,
+                numItems: num.clone(),
+            }
+            .into_vec();
             debug_assert_eq!(props.len(), num_to_select_port(own_type));
             props.push(num);
             self.tables[t.index()].plans[e.index()].props = props;
@@ -83,10 +87,31 @@ impl<'a> Planning<'a> {
             }
             _ => hide,
         };
+        // A feedback extending an award's feedback (`<feedback
+        // extend="$aw.feedback"/>`, #3767) shows while the award gives
+        // feedback: its one case holds while the award's `numFeedbacks`
+        // does. (Of a copy of one, the same prop: see below.)
+        let given = self
+            .rd
+            .own_row(t, e)
+            .extend
+            .filter(|&p| self.ar.refs[p.index()].prop.is_some())
+            .and_then(|p| {
+                let prop = self.rd.prop_named(&self.ar, t, p, "numFeedbacks").ok()??;
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(prop);
+                Some(self.ar.push_ref(plan))
+            });
         let mut conds = Vec::new();
         for c in self.rd.choice(cid).conditions.clone() {
             conds.push(match c {
                 Some(a) => self.plan_condition(t, e, &mut wiring, d.attr_children(a))?,
+                // A copy holds what it was when copied (COPIES-1.1): at
+                // load, no feedback, which no submission changes.
+                None if given.is_some() && self.rd.own_row(t, e).copy.unlinked() => {
+                    wiring.hidden(Source::constant(0.0))
+                }
+                None if let Some(q) = given => wiring.hidden(Source::reference(q)),
                 None => wiring.hidden(Source::constant(1.0)),
             });
         }

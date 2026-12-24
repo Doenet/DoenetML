@@ -29,6 +29,11 @@ component! {
         equation: by_planner { expr_of: equation },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Its label as text (INHERITANCE-1.9): planned after its planner
+        // (`plan_label`), a reference reading a `<label>` child first.
+        // Before `hide`, away from a line's `label`, which the line's
+        // planner fills where the index is the same.
+        label: display { text },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Attributes read back as the current core shows them (ADR 0124).
@@ -37,6 +42,12 @@ component! {
         maskLabel: echo("false"),
         labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         switchable: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it. Last, set by name
+        // after the table's start is planned by position.
+        draggable: by_planner { rendered, boolean },
     }
     list {
         names: [points, endpoints],
@@ -47,7 +58,12 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
-    presentation { switchable, lineWidth }
+    alternate_names {
+        // As the current core spells them.
+        coeffVar1: coeffvar1,
+        coeffVar2: coeffvar2,
+    }
+    presentation { switchable, lineWidth, applyStyleToLabel, maskLabel }
     // A point constrained to it is projected onto it.
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
@@ -58,6 +74,7 @@ component! {
         equation: Math,
         variables: Text,
         stable: Flag(true),
+        draggable: Flag(true),
     }
     params {
         DIST,
@@ -93,7 +110,11 @@ const _: () = {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
-    super::line::plan_as(ctx, ComponentType::EquilibriumLine, [stable])
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
+    let mut wiring = super::line::plan_as(ctx, ComponentType::EquilibriumLine, [stable])?;
+    wiring.set_prop(Props::PORTS.draggable, draggable);
+    Ok(wiring)
 }
 
 #[cfg(all(test, feature = "testing"))]

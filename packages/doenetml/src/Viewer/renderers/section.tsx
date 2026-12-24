@@ -18,7 +18,7 @@ import {
     calculateValidationState,
     createCheckWorkComponent,
 } from "./utils/checkWork";
-import { cesc } from "@doenet/utils";
+import { cesc, textRendererStyle } from "@doenet/utils";
 import { directionOf } from "@doenet/i18n";
 import { useSubmitActionWithDelay } from "./utils/useSubmitActionWithDelay";
 import { DocContext } from "../DocViewer";
@@ -90,6 +90,11 @@ export default React.memo(function Section(props: UseDoenetRendererProps) {
     );
 
     const { darkMode } = useContext(DocContext) || {};
+    // Its words, a heading's included, in the style the core sends, where
+    // it sends one (#4227).
+    const textStyle = SVs.selectedStyle
+        ? textRendererStyle(darkMode ?? "light", SVs.selectedStyle)
+        : undefined;
 
     // Pick the heading box background appropriate for the current theme.
     // titleColorDarkMode is a hex default; titleColor may be a CSS variable.
@@ -217,7 +222,7 @@ export default React.memo(function Section(props: UseDoenetRendererProps) {
         // out loud what was already true.
         const props = {
             id,
-            style,
+            style: { ...style, ...textStyle },
             ref,
             lang: SVs.renderedLang ?? undefined,
             dir: nestedDirection ?? undefined,

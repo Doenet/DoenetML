@@ -8,7 +8,6 @@ baseComponent/arrayFreshness.test.ts
 baseComponent/baseComponentProperties.test.ts
 baseComponent/blockerLedger.test.ts
 baseComponent/doenetMLtext.test.ts
-baseComponent/essentialMathReload.test.ts
 baseComponent/lazyStateVariables.test.ts
 chemistry/atom.test.ts
 chemistry/chemistryWordsLocale.test.ts
@@ -32,7 +31,6 @@ copying/extend_parity.test.ts
 copying/extend_references.test.ts
 copying/external_references.test.ts
 copying/group_copy_variants.test.ts
-copying/indexSelectsInstances.test.ts
 copying/list_extend_attributes.test.ts
 copying/never_shows_null.test.ts
 copying/sampler_copies.test.ts
@@ -43,7 +41,6 @@ copying/unlinked_copy_reload.test.ts
 copying/wrappers_lists_and_counts.test.ts
 diagnostics/attributesThatDoNothing.test.ts
 diagnostics/blanksPerItem.test.ts
-diagnostics/branchCollectionItems.test.ts
 diagnostics/choiceFeasibility.test.ts
 diagnostics/choicesNeverBreak.test.ts
 diagnostics/choicesNeverFailByChance.test.ts
@@ -62,7 +59,6 @@ diagnostics/errorsDecidedAtLoad.test.ts
 diagnostics/errorsLeaveTheRest.test.ts
 diagnostics/failedFunctionReferenceArguments.test.ts
 diagnostics/functionReferenceNamesNothing.test.ts
-diagnostics/indexAndPropertyAfterBranches.test.ts
 diagnostics/indexNamesNothing.test.ts
 diagnostics/inputsWrittenWhereNotShown.test.ts
 diagnostics/loadCycleBackstop.test.ts
@@ -161,18 +157,15 @@ tagSpecific/solveequations.test.ts
 tagSpecific/split.test.ts
 tagSpecific/subsetofreals.test.ts
 tagSpecific/substitute.test.ts
-tagSpecific/when.test.ts
 utils/cardSort.test.ts
 utils/collectionsAtLoad.test.ts
 utils/componentKinds.test.ts
 utils/deferredRendererUpdates.test.ts
 utils/math.test.ts
 utils/numberDisplay.test.ts
-utils/oneShownAtLoad.test.ts
 utils/repeatTemplate.test.ts
 utils/rootNames.test.ts
 utils/sourceLocation.test.ts
-utils/statePersistence.test.ts
 utils/statePersistenceRace.test.ts
 utils/statePersistenceTimers.test.ts
 utils/validCombinations.test.ts

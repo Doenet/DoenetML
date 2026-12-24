@@ -87,13 +87,6 @@ doenetML: |
       <feedback condition="false"><p>hidden</p></feedback>
     </shuffle></div>
 expect: { shows: "shown" }
-expectedFailures:
-    cells:
-        ref: "#3764"
-        reason: "a feedback as an item of a shuffle is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<shuffle>\n  <feedback condition=\"true\"><p>shown</p></'
 ```
 
 ```yaml case
@@ -142,13 +135,6 @@ always true (unless the host hides feedback, `feedback.host-flag`).
 name: a feedback with no condition shows its content
 doenetML: <feedback><p>Good job!</p></feedback><p>end</p>
 expect: { shows: "Good job! end" }
-expectedFailures:
-    cells:
-        ref: "#3765"
-        reason: "a feedback with no condition is refused: its children must be cases"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<feedback><p>Good job!</p></feedback>"'
 ```
 
 ### feedback.update-with: with `updateWith`, a feedback shows or hides only when a target is submitted or entered
@@ -179,12 +165,17 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$mi = y\" updateWith=\"$ans\"><p>You '
             - "after step 1 (typeMath): shows"
             - "after step 2 (submit): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (reload): shows"
             - "after step 5 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 4 (reload): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -202,8 +193,9 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"true\" updateWith=\"$ans\"><p>Checked<'
             - "after step 1 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -237,8 +229,6 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$got1 and not $got2\" updateWith=\"$'
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$got2 and not $got1\" updateWith=\"$'
             - "after step 1 (submit): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (submit): shows"
@@ -246,6 +236,14 @@ expectedFailures:
             - "after step 5 (submit): shows"
             - "after step 6 (typeMath): shows"
             - "after step 7 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 3 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 4 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 5 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 6 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 7 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -268,13 +266,17 @@ expectedFailures:
         reason: "updateWith is refused, and a feedback with no condition too"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$mi = x\" updateWith=\"$mi\"><p>x!</p>'
-            - 'unexpected error cells-unsupported at "<feedback updateWith=\"$mi\"><p>You typed something!</p></'
             - "after step 1 (editMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (reload): shows"
             - "after step 4 (editMath): shows"
             - "after step 5 (typeMath): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 1 (editMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 3 (reload): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 4 (editMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
+            - 'after step 5 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$mi\""'
 ```
 
 ### feedback.host-flag: the host's `showFeedback` flag set false hides every feedback
@@ -303,13 +305,6 @@ name: with showFeedback false, a feedback with no condition is hidden
 flags: { showFeedback: false }
 doenetML: <feedback><p>Good job!</p></feedback><p>end</p>
 expect: { shows: "end" }
-expectedFailures:
-    cells:
-        ref: "#3765"
-        reason: "a feedback with no condition is refused: its children must be cases"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<feedback><p>Good job!</p></feedback>"'
 ```
 
 ```yaml case
@@ -332,9 +327,13 @@ expectedFailures:
         reason: "updateWith is refused, so the feedback follows its condition live"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported-attribute at "<feedback condition=\"$mi = y\" updateWith=\"$ans\"><p>You '
             - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
+            - 'after the load: unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 2 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 3 (typeMath): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
+            - 'after step 4 (submit): unexpected error cells-unsupported-attribute at "updateWith=\"$ans\""'
 ```
 
 ```yaml case
@@ -352,14 +351,6 @@ expect: { shows: "[answer] 0" }
 steps:
     - { do: typeMath, name: mi, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3767"
-        reason: "an extend of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\"/>"'
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -451,12 +442,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] ＿", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
     - { do: typeMath, name: mi, value: y, expect: { diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
     - { do: submit, name: ans, expect: { shows: "a [graph] x: [answer] You answered at least twice y", diagnostics: [{ level: warning, marks: '<p><graph /><ul><li>x: <answer name="ans"><mathInput name="mi" />x</answer> <feedback condition="$ans.numSubmissions > 1">You answered at least twice</feedback></li><li><p>$ans.submittedResponse</p></li></ul></p>' }] } }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning for the graph in the paragraph (graph.in-paragraph)"
-        fails:
-            - 'no warning at "<p><graph /><ul><li>x: <answer name=\"ans\"><mathInput '
 ```
 
 ### feedback.award-condition: a condition reading an award changes with what the award was awarded
@@ -662,14 +647,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0.2 Moo" } }
     - { do: choose, name: ci, text: banana, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] Credit achieved: 0 Huh?" } }
-expectedFailures:
-    cells:
-        ref: "#3694, #3755"
-        reason: "a shuffle among the choices is refused, and a choice has no submitted"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\">\n  <choiceInput name=\"ci\">\n    <'
-            - "after step 1 (choose): Error:"
 ```
 
 ```yaml case
@@ -728,17 +705,6 @@ steps:
     - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] Moo2 0 0" } }
     - { do: choose, name: ci2, text: dog, expect: {} }
     - { do: submit, name: ans2, expect: { shows: "[answer] Moo1 [answer] 0 0.1" } }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> among the choices is an error, and there is no choice input"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"ans1\"><choiceInput name=\"ci1\"><choice '
-            - 'unexpected error cells-unsupported at "<answer name=\"ans2\"><choiceInput name=\"ci2\"><choice '
-            - 'after step 1 (choose) (variant 1): Error: "ci1" does not resolve: notFound'
-            - "after the load (variant 2): shows"
-            - 'after step 1 (choose) (variant 2): Error: "ci1" does not resolve: notFound'
 ```
 
 ## References and copies
@@ -764,15 +730,6 @@ expect: { shows: "[false] end" }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] fb fb fb end" } }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[false] end" } }
-expectedFailures:
-    cells:
-        ref: "#3767"
-        reason: "an extend or a copy of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$fb\" name=\"fb2\" />"'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -796,19 +753,6 @@ steps:
     - { do: reload, expect: { shows: "[answer] good good good good good 1" } }
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3767"
-        reason: "an extend or a copy of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$award1.feedback\" name=\"f1\" />"'
-            - 'unexpected error cells-banned at "<feedback extend=\"$f1\" name=\"f2\" />"'
-            - 'unexpected error cells-banned at "<feedback extend=\"$f2\" name=\"f3\" />"'
-            - 'unexpected error cells-boxed-referent at "<shuffle><feedback extend=\"$f1\" /></shuffle>"'
-            - "after step 2 (submit): shows"
-            - "after step 3 (reload): shows"
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -829,14 +773,6 @@ expectedFailures:
         reason: "$f.hidden reads ＿ while the award gives none"
         fails:
             - "after the load: shows"
-            - "after step 4 (submit): shows"
-    cells:
-        ref: "#3767"
-        reason: "an extend or a copy of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
-            - "after step 2 (submit): shows"
             - "after step 4 (submit): shows"
 ```
 
@@ -872,12 +808,17 @@ steps:
 expectedFailures:
     cells:
         ref: "#3767"
-        reason: "an extend or a copy of a feedback is refused"
+        reason: "a <group> of one feedback among a <shuffle>'s components is read as a value: the shuffle falls back to values, refused"
         fails:
-            - 'unexpected error cells-boxed-referent at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
-            - 'unexpected error cells-boxed-referent at "<shuffle name=\"sh2\" extend=\"$sh\" />"'
+            - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
             - "after step 2 (submit): shows"
+            - 'after step 2 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after step 4 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
+            - 'after step 5 (typeMath): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
             - "after step 6 (submit): shows"
+            - 'after step 6 (submit): unexpected error cells-no-default-prop at "<shuffle name=\"sh\">\n  <p>A</p>\n  <feedback extend=\"$'
 ```
 
 Each of `«a»` to `«e»` is one item shown, `A`, `B`, `C` or `good` (one of them a `<group>` holding
@@ -905,17 +846,6 @@ doenetML: |
 expect: { shows: "[false] fb not Shown Shown" }
 steps:
     - { do: setBoolean, name: bi, value: true, expect: { shows: "[true] fb fb Shown Shown" } }
-expectedFailures:
-    cells:
-        ref: "#3767, #3765"
-        reason: "a copy of a feedback is refused, and a feedback with no condition too"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback copy=\"$fb\" />"'
-            - 'unexpected error cells-banned at "<feedback copy=\"$fb\" condition=\"not $bi\"><p>not</p></'
-            - 'unexpected error cells-unsupported at "<feedback name=\"shown\"><p>Shown</p></feedback>"'
-            - 'unexpected error cells-banned at "<feedback copy=\"$shown\" />"'
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -939,16 +869,6 @@ expectedFailures:
         ref: "#3768"
         reason: "after a reload, an extend of an award's feedback that is copied is hidden"
         fails:
-            - "after step 3 (reload): shows"
-    cells:
-        ref: "#3767"
-        reason: "an extend or a copy of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$award1.feedback\" name=\"f1\" />"'
-            - 'unexpected error cells-banned at "<feedback copy=\"$f1\" name=\"f2\" />"'
-            - 'unexpected error cells-banned at "<feedback copy=\"$f2\" name=\"f3\" />"'
-            - "after step 2 (submit): shows"
             - "after step 3 (reload): shows"
 ```
 
@@ -1027,22 +947,6 @@ steps:
     - do: submit
       name: ans
       expect: { shows: "[answer] Award 1 feedback: Award 2 feedback: Award 3 feedback: You lost pi 0.3" }
-expectedFailures:
-    cells:
-        ref: "#3767"
-        reason: "an extend or a copy of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$award1.feedback\" />"'
-            - 'unexpected error cells-banned at "<feedback extend=\"$award2.feedback\" />"'
-            - 'unexpected error cells-banned at "<feedback extend=\"$award3.feedback\" />"'
-            - "after step 1 (submit): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (submit): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (submit): shows"
-            - "after step 7 (submit): shows"
-            - "after step 9 (submit): shows"
 ```
 
 ```yaml case
@@ -1271,13 +1175,6 @@ expectedFailures:
         reason: "a code naming no text gets no warning"
         fails:
             - 'no warning at "feedbackCodes=\"noSuchCode\""'
-    cells:
-        ref: "#3767"
-        reason: "an extend of a feedback is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-banned at "<feedback extend=\"$aw.feedback\" name=\"f\"/>"'
-            - "after step 2 (submit): shows"
 ```
 
 

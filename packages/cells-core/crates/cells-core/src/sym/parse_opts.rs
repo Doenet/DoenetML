@@ -33,6 +33,22 @@ pub struct ParseOpts {
     /// their leaves only once the references are planned
     /// ([`ParseOpts::with_function_leaves`]).
     pub ref_functions: Vec<u32>,
+    /// LaTeX read as a math input reads what is typed into it
+    /// (`Document::parse_math_latex_for`): these strings taken out, then
+    /// normalized as the current core's `normalizeLatexString`
+    /// (`y_{_{3}}` is `y_{3}`), `U` a union with `union_from_u`. A
+    /// `prefillLatex` read at load is read so (CORE-REQUESTS row 137).
+    pub input_latex: Option<InputLatex>,
+}
+
+/// How a math input reads LaTeX before parsing it: its `removeStrings`
+/// and `unionFromU` ([`ParseOpts::input_latex`]).
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
+pub struct InputLatex {
+    /// The strings taken out of the LaTeX first.
+    pub remove_strings: Vec<String>,
+    /// A `U` standing apart is a union.
+    pub union_from_u: bool,
 }
 
 impl ParseOpts {
@@ -73,8 +89,23 @@ impl ParseOpts {
             if let Some(f) = &self.function_symbols {
                 opts.function_symbols = f.clone();
             }
+            // Its words kept whole as the current core's
+            // `latexToMathFactory` keeps them (`x2y` one symbol; every word
+            // without splitting).
+            let text = &as_read(text);
+            let entered;
+            let text = match &self.input_latex {
+                Some(input) => {
+                    let removed = super::latex_input::remove_strings(text, &input.remove_strings);
+                    entered = super::latex_input::normalize(&removed, input.union_from_u);
+                    entered.as_str()
+                }
+                None => text.as_ref(),
+            };
+            let wrapped = super::latex_input::wrap_words(text, !self.no_split, self.scientific);
             return me::LatexToAst::new(opts)
-                .convert(text)
+                .convert(&wrapped)
+                .map(|e| with_empty_sets_written(e, text))
                 .map_err(|e| e.to_string());
         }
         let mut opts = super::engine::text_options();
@@ -85,8 +116,10 @@ impl ParseOpts {
         if let Some(f) = &self.function_symbols {
             opts.function_symbols = f.clone();
         }
+        let text = &as_read(text);
         me::TextToAst::new(opts)
             .convert(&super::workarounds::regroup_powers(text))
+            .map(|e| with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
 }
@@ -154,5 +187,156 @@ impl ParseOpts {
             return Ok(Expr::Blank);
         }
         self.convert(text)
+    }
+}
+
+/// `text` as math reads it: a `$` the parser wrote with a zero-width space
+/// after it (`&#36;x`, so that it is no reference) read as the `$` alone,
+/// as the current core's `decodeXMLEntities` reads it (`$ x`).
+pub(crate) fn as_read(text: &str) -> std::borrow::Cow<'_, str> {
+    if text.contains("$\u{200B}") {
+        std::borrow::Cow::Owned(text.replace("$\u{200B}", "$"))
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
+
+/// `e`, read from `text`, with each set written with nothing in it
+/// (`{}`, `\{\}`), which the parser reads as a set holding a blank, the
+/// empty set, as the current core's `withEmptySetsWritten` (LISTS-2.9):
+/// `{x, {}}` is a set holding `x` and the empty set. With no `{` in the
+/// text it writes no set, and `e` is not walked.
+pub(crate) fn with_empty_sets_written(e: Expr, text: &str) -> Expr {
+    if !text.contains('{') {
+        return e;
+    }
+    empty_sets_written(&e)
+}
+
+fn empty_sets_written(e: &Expr) -> Expr {
+    use me::expr::SeqKind;
+    let f = empty_sets_written;
+    match e {
+        Expr::Seq(SeqKind::Set, xs) if matches!(xs.as_slice(), [Expr::Blank]) => {
+            Expr::Seq(SeqKind::Set, Vec::new())
+        }
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => e.clone(),
+        Expr::Add(xs) => Expr::Add(xs.iter().map(f).collect()),
+        Expr::Mul(xs) => Expr::Mul(xs.iter().map(f).collect()),
+        Expr::And(xs) => Expr::And(xs.iter().map(f).collect()),
+        Expr::Or(xs) => Expr::Or(xs.iter().map(f).collect()),
+        Expr::Union(xs) => Expr::Union(xs.iter().map(f).collect()),
+        Expr::Intersect(xs) => Expr::Intersect(xs.iter().map(f).collect()),
+        Expr::Div(a, b) => Expr::Div(Box::new(f(a)), Box::new(f(b))),
+        Expr::Pow(a, b) => Expr::Pow(Box::new(f(a)), Box::new(f(b))),
+        Expr::Index(a, b) => Expr::Index(Box::new(f(a)), Box::new(f(b))),
+        Expr::Neg(x) => Expr::Neg(Box::new(f(x))),
+        Expr::Not(x) => Expr::Not(Box::new(f(x))),
+        Expr::Prime(x) => Expr::Prime(Box::new(f(x))),
+        Expr::Apply(h, xs) => Expr::Apply(Box::new(f(h)), xs.iter().map(f).collect()),
+        Expr::Seq(k, xs) => Expr::Seq(*k, xs.iter().map(f).collect()),
+        Expr::Interval { endpoints, closed } => Expr::Interval {
+            endpoints: Box::new((f(&endpoints.0), f(&endpoints.1))),
+            closed: *closed,
+        },
+        Expr::Relation { operands, ops } => Expr::Relation {
+            operands: operands.iter().map(f).collect(),
+            ops: ops.clone(),
+        },
+        Expr::Matrix(m) => Expr::Matrix(m.map(f)),
+        Expr::OtherOp(name, xs) => Expr::OtherOp(*name, xs.iter().map(f).collect()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A `<math format="latex">`'s LaTeX read as the current core's
+    /// `latexToMathFactory` reads it: a word holding a digit one symbol,
+    /// and without splitting every word (`xy`), its text as that core
+    /// writes it.
+    #[test]
+    fn latex_keeps_words_whole_as_the_current_core_does() {
+        let text = |latex: &str, no_split: bool| {
+            let opts = ParseOpts {
+                latex: true,
+                no_split,
+                ..ParseOpts::default()
+            };
+            let e = me::expr::flatten(opts.convert(latex).unwrap());
+            super::super::Display::default().text(&e)
+        };
+        assert_eq!(text("xy x2y 2x", false), "x y x2y * 2 x");
+        assert_eq!(text("xy x2y 2x", true), "xy x2y * 2 x");
+        assert_eq!(text("xy+uv", true), "xy + uv");
+        assert_eq!(text("xy+uv", false), "x y + u v");
+    }
+
+    /// A set written with nothing in it is the empty set, in text and in
+    /// LaTeX, as the current core reads it; a blank written is a blank.
+    #[test]
+    fn a_set_written_empty_is_the_empty_set() {
+        let shown = |text: &str, latex: bool| {
+            let opts = ParseOpts {
+                latex,
+                ..ParseOpts::default()
+            };
+            super::super::Display::default().text(&opts.convert(text).unwrap())
+        };
+        assert_eq!(shown("{}", false), "{}");
+        assert_eq!(shown("{ }", false), "{}");
+        assert_eq!(shown("{x, {}}", false), "{x, {}}");
+        assert_eq!(shown("[{}, 2)", false), "[{}, 2)");
+        assert_eq!(shown(r"\{\}", true), "{}");
+        assert_eq!(shown(r"\left\{ \right\}", true), "{}");
+        assert_eq!(shown("(x, )", false), "(x, ＿)");
+    }
+
+    /// A `$` the parser wrote with a zero-width space after it (`&#36;x`)
+    /// reads as the `$` alone, in text and in LaTeX, as the current core
+    /// reads it.
+    #[test]
+    fn a_dollar_written_as_text_is_read_as_one() {
+        assert_eq!(as_read("$\u{200B}x"), "$x");
+        assert_eq!(as_read("a$b"), "a$b");
+        let text = |t: &str| {
+            let e = ParseOpts::default().convert(t).unwrap();
+            super::super::Display::default().text(&e)
+        };
+        assert_eq!(text("$\u{200B}x"), "$ x");
+    }
+
+    /// LaTeX read as a math input reads an entry: its strings taken out
+    /// and normalized first, a script of a script written once.
+    #[test]
+    fn latex_read_as_an_entry_is_normalized_first() {
+        let text = |latex: &str, input_latex: Option<InputLatex>| {
+            let opts = ParseOpts {
+                latex: true,
+                input_latex,
+                ..ParseOpts::default()
+            };
+            let e = me::expr::flatten(opts.convert(latex).unwrap());
+            super::super::display::super_subscripts_to_unicode(
+                &super::super::Display::default().text(&e),
+            )
+        };
+        let entry = |remove: &[&str], union_from_u| {
+            Some(InputLatex {
+                remove_strings: remove.iter().map(|s| s.to_string()).collect(),
+                union_from_u,
+            })
+        };
+        assert_eq!(text("y_{_{3}}", entry(&[], false)), "y₃");
+        assert_eq!(text("y_{_{3}}", None), "y_＿₃");
+        assert_eq!(text("A U B", entry(&[], true)), "A ∪ B");
+        assert_eq!(text("3 cm", entry(&["cm"], false)), "3");
     }
 }

@@ -42,8 +42,8 @@ impl<'a> Remap<'a> {
             rd,
             steps,
             graph: None,
-            refs: HashMap::new(),
-            exprs: HashMap::new(),
+            refs: HashMap::default(),
+            exprs: HashMap::default(),
         }
     }
 
@@ -163,7 +163,7 @@ impl<'a> Remap<'a> {
     fn index(&mut self, ar: &mut Arenas, k: usize, ip: &mut IndexPlan) -> bool {
         let mut changed = false;
         for term in &mut ip.terms {
-            if let IndexTerm::Cell(q) = term {
+            if let IndexTerm::Cell(q, _) = term {
                 let r = self.step(ar, k, *q);
                 changed |= r != *q;
                 *q = r;
@@ -219,6 +219,9 @@ impl<'a> Remap<'a> {
                 (q != p).then_some(SymText::Leaf(q))
             }
             SymText::Spelled(text) => self.spelled(ar, &text).map(SymText::Spelled),
+            SymText::SpelledAs(text, opts) => self
+                .spelled(ar, &text)
+                .map(|text| SymText::SpelledAs(text, opts)),
         });
         let q = match (out, text) {
             (None, None) => id,
@@ -342,7 +345,10 @@ impl<'a> Remap<'a> {
         }
         plan.entry_elems = std::mem::take(&mut plan.entry_elems)
             .into_iter()
-            .filter_map(|(k, x)| self.elem(ar, x).map(|y| (k, y)))
+            .filter_map(|(k, x)| match x {
+                EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
+                EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
+            })
             .collect();
         for by in &mut plan.hold.0 {
             if let HoldFlag::Ref(p) = &mut by.flag {
@@ -464,7 +470,20 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
-        let r = self.plan_elem_body(wt, w);
+        let mut r = self.plan_elem_body(wt, w);
+        // An owned element its owner leaves to plan itself (a bare
+        // `<when>` in an answer, read as a boolean, #4591) is planned
+        // here too, so its clone has a plan.
+        for &x in &under[1..] {
+            let row = self.rd.own_row(wt, x);
+            if r.is_ok()
+                && row.node != NodeId::NONE
+                && row.planned_as.def().flags.owned
+                && self.tables[wt.index()].plans[x.index()].props.is_empty()
+            {
+                r = self.plan_elem_body(wt, x);
+            }
+        }
         let produced: Vec<ElemPlan> = under
             .iter()
             .zip(saved)
@@ -498,7 +517,7 @@ impl Planning<'_> {
             return;
         }
         // Each row `w`'s planning wrote, and the clone it goes to.
-        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from([(w, ne)]);
+        let mut clone_of: HashMap<ElemId, ElemId> = HashMap::from_iter([(w, ne)]);
         for &x in &under[1..] {
             if let Some(y) = remap.elem(&mut self.ar, x) {
                 clone_of.insert(x, y);
@@ -524,6 +543,17 @@ impl Planning<'_> {
             self.tables[t.index()].plans[to.index()] = plan;
             if let Some(given) = given {
                 self.planned.given.insert((t, to), given);
+            }
+            // Its style number is where it sits, not where its original
+            // does (INHERITANCE-1.7, ADR 0126): planned again.
+            let ty = self.rd.own_row(t, to).component_type;
+            if let Some(pi) = ty.style_prop().filter(|_| ty.style_is_trailing())
+                && let Some(slot) = self.tables[t.index()].plans[to.index()].props.get_mut(pi)
+            {
+                *slot = Source::absent();
+                if let Err(error) = self.plan_style_number(t, to) {
+                    self.box_in_place(t, to, error);
+                }
             }
         }
         for mut share in shares {

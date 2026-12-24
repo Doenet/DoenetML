@@ -752,11 +752,12 @@ export function CypressTest() {
         const viewer = usePrototype ? (
             // The prototype renderers are driven by the FlatDast format,
             // backed by the cells core in its own `cells-worker.js`. It
-            // takes every prop above; `render` it does not take (#2918).
+            // takes every prop above, and `render` (#2918).
             <React.Suspense fallback={null}>
                 <PrototypeViewer
                     key={"prototype" + updateNumber}
                     {...viewerProps}
+                    render={render}
                 />
             </React.Suspense>
         ) : (

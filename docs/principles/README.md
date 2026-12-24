@@ -333,8 +333,13 @@ without `doenetML` and `name`, run by the docs-example runner with the same code
 
 A case passes when every check holds. A case that a core is known to fail is listed under that
 core in `expectedFailures`, with the issue or ADR that explains it and what fails. The runner
-fails on a case that fails unlisted, **on a listed case that passes**, and on a listed case that
-fails other than as listed, so the lists stay true. A core that
+fails on a case that fails unlisted. On the JavaScript core it also fails **on a listed case that
+passes**, and on a listed case that fails other than as listed, so the lists stay true. On the
+cells core, whose markers move each time main is merged, those two are reported instead of
+failed (`src/test/principles/markerDrift.ts`): the run ends with a summary, "unexpected passes: N" and
+"drifts: M" with each case, that CI also writes to the job summary, and the cells integrator's
+hourly pass clears them. A `fails` of the wrong form fails on both cores. The docs examples'
+cells known-failure lists are treated the same. A core that
 throws while the case loads it, reads it or takes a step fails the case, as a check that doesn't
 hold does. Set `PRINCIPLE_CASES_REPORT` to a file path to have the runner append each case's
 result, per core, to it.

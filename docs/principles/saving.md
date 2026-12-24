@@ -267,30 +267,6 @@ steps:
           references:
               - { ref: $cc.ans.creditAchieved, value: 0.5 }
               - { ref: $cc.ans.numSubmissions, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "an <answer> in a branch interface is refused, an error at the reference: o is an error box, and $cc.ans reads nothing"
-        fails:
-            - "after the load: o shows"
-            - 'after the load: unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 1 (submit): o shows"
-            - "after step 1 (submit): $cc.ans.creditAchieved is"
-            - "after step 1 (submit): $cc.ans.numSubmissions is"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 2 (setBoolean): o shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 3 (setBoolean): o shows"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 4 (submit): o shows"
-            - "after step 4 (submit): $cc.ans.numSubmissions is"
-            - 'after step 4 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 5 (typeMath): o shows"
-            - 'after step 5 (typeMath): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
-            - "after step 6 (submit): o shows"
-            - "after step 6 (submit): $cc.ans.creditAchieved is"
-            - "after step 6 (submit): $cc.ans.numSubmissions is"
-            - 'after step 6 (submit): unexpected error cells-unsupported at "$cc.ans.justSubmitted"'
 ```
 
 ### SAVING-2.1: a reload restores exactly what the reader saw
@@ -637,21 +613,6 @@ steps:
       expect: { shows: "1, 3, 5 1, 3, 5 [1]" }
     - { do: typeMath, name: mi, value: "7", expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
     - { do: reload, expect: { shows: "3, 5, 7 3, 5, 7 [3]" } }
-expectedFailures:
-    cells:
-        ref: "#3859"
-        reason: "the change is dropped, with a warning at the input (cells-request-lands-nowhere)"
-        fails:
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - 'after step 3 (load): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
-            - "after step 5 (reload): shows"
-            - 'after step 5 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
 ```yaml case
@@ -667,6 +628,114 @@ steps:
       value: worked
       expect: { showsOf: [{ name: s, shows: "«a»" }, { name: t, shows: "«b»" }] }
     - { do: reload, expect: { shows: "[worked] «a» «b»" } }
+```
+
+```yaml case
+name: 'a math, a number or a text with no anchor written, dragged by its anchor, keeps it through a reload, and what reads the anchor reads it as a point'
+doenetML: |
+    <graph>
+        <math name="c">1</math>
+        <point name="P" extend="$c.anchor" />
+    </graph>
+    <p name="p">$c.anchor</p>
+    <math name="m">$c.anchor</math>
+expect:
+    shows: "[graph: math, point] (0, 0) (0, 0)"
+    renders:
+        c: { anchor: [0, 0] }
+        P: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <number name="c">1</number>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: number, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <text name="c">1</text>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: text, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+expectedFailures:
+    cells:
+        ref: "#3508, #3579"
+        reason: "a number's and a text's anchor have no value (cells-unknown-prop)"
+        fails:
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): renders P: coords is'
+            - "after step 3 (load): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 4 (drag): shows'
+            - 'after step 4 (drag): renders P: coords is'
+            - "after step 4 (drag): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): renders P: coords is'
+            - "after step 5 (reload): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 6 (load): shows'
+            - 'after step 6 (load): renders P: coords is'
+            - "after step 6 (load): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 7 (drag): shows'
+            - 'after step 7 (drag): renders P: coords is'
+            - "after step 7 (drag): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 8 (reload): shows'
+            - 'after step 8 (reload): renders P: coords is'
+            - "after step 8 (reload): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
 ```
 
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
@@ -731,12 +800,6 @@ steps:
       name: mi
       value: x+y
       expect: { shows: "[x + y] [x + y] x + y" }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the boxes show the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -820,16 +883,6 @@ steps:
               - { ref: $c1.submitted, value: false }
               - { ref: $c2.submitted, value: true }
               - { ref: $c3.submitted, value: false }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a <shuffle> among a choice input's choices is an error: the input has no choices"
-        fails:
-            - "after the load: $c1.submitted is"
-            - "after the load: $c2.submitted is"
-            - "after the load: $c3.submitted is"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"ans\"'
-            - 'after step 1 (choose): Error: "ci" does not resolve'
 ```
 
 ### SAVING-2.3: saved state is keyed by what is written, not by build order
@@ -1020,10 +1073,9 @@ steps:
     - { do: reload, expect: { shows: "[4] [graph] [4] 4 4" } }
 expectedFailures:
     cells:
-        ref: "#4433, #3627"
-        reason: "the copy starts from the source's prefill; the source's box shows its value while the edit is typed"
+        ref: "#4433"
+        reason: "the copy starts from the source's prefill"
         fails:
-            - "after step 1 (editMath): shows"
             - "after step 2 (drag): shows"
 ```
 
@@ -1059,8 +1111,8 @@ steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [2] [], [], [], [] 1" } }
 expectedFailures:
     cells:
-        ref: "#4436, #3627"
-        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it; the box shows the value while the edit is typed"
+        ref: "#4436"
+        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it"
         fails:
             - "after the load: shows"
             - "after step 1 (editMath): shows"
@@ -1098,15 +1150,6 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] [«e»] no «e»" } }
     - { do: reload, expect: { shows: "[false] [«f»] no «f»" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [6] [6] 6" } }
-expectedFailures:
-    cells:
-        ref: "#3460"
-        reason: "a bound math input's box shows its value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
-            - "after step 4 (editMath): shows"
-            - "after step 9 (editMath): shows"
-            - "after step 12 (editMath): shows"
 ```
 
 ```yaml case
@@ -1132,13 +1175,6 @@ steps:
     - { do: editMath, name: cc.e, value: "4", expect: { shows: "[4] [graph] [4] 1" } }
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] no 4" } }
     - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [graph] [4] 4" } }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the boxes show the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
-            - "after step 5 (editMath): shows"
 ```
 
 ```yaml case
@@ -1184,11 +1220,9 @@ steps:
     - { do: reload, expect: { shows: "[4] [b] [5] 4 b 5 b" } }
 expectedFailures:
     cells:
-        ref: "#3627, #4435"
-        reason: "the math boxes show their values while an edit is typed, and the code editor's edit is entered at once"
+        ref: "#4435"
+        reason: "the code editor's edit is entered at once"
         fails:
-            - "after step 1 (editMath): shows"
-            - "after step 2 (editText): shows"
             - "after step 3 (editText): shows"
             - "after step 4 (editMath): shows"
 ```
@@ -1200,12 +1234,6 @@ expect: { shows: "[1] 1" }
 steps:
     - { do: editMath, name: mi, value: "2", expect: { shows: "[2] 1" } }
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] 4", references: [{ ref: $mi.disabled, value: true }] } }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -1227,10 +1255,9 @@ steps:
           references: [{ ref: $mi.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#3627, #4433"
-        reason: "the box shows the value while an edit is typed; the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
+        ref: "#4433"
+        reason: "the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
         fails:
-            - "after step 1 (editMath): shows"
             - "after step 2 (drag): shows"
             - "after step 2 (drag): $mi.disabled is"
             - "after a save and reload: <document> (the document's child 1)'s child 1 is"
@@ -1249,12 +1276,6 @@ steps:
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[graph] [false]" } }
     - { do: setBoolean, name: d, value: true, expect: { shows: "[graph] [true]" } }
     - { do: drag, name: P, to: [0, 0], expect: { shows: "[graph] [true] [4] 4" } }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ```yaml case
@@ -1277,12 +1298,6 @@ steps:
           references: [{ ref: $mi, value: 4 }]
     - { do: drag, name: P, to: [0, 0], expect: { shows: "[4] [graph] 1" } }
     - { do: reload, expect: { shows: "[4] [graph] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3627"
-        reason: "the box shows the value while an edit is typed"
-        fails:
-            - "after step 1 (editMath): shows"
 ```
 
 ### SAVING-2.5: what names a component to a host is the same on every load

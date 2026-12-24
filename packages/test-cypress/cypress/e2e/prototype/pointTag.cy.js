@@ -10,12 +10,7 @@
  * Not ported here: "skip actions when drag slow point", `it.skip` in the
  * original.
  */
-import {
-    dragInGraph,
-    knownFailure,
-    loadPrototype,
-    setRunnerFlag,
-} from "./prototype";
+import { dragInGraph, loadPrototype, setRunnerFlag } from "./prototype";
 
 describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     beforeEach(() => {
@@ -183,16 +178,12 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
             });
         });
 
-        knownFailure(
-            "#3983",
-            "a number list made from a functionIterates' iterates is one NaN, so the repeat draws one point",
-            "redraws points when their coordinates and the graph's limits change together",
-            () => {
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            usePrototype: true,
-                            doenetML: `
+        it("redraws points when their coordinates and the graph's limits change together", () => {
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        usePrototype: true,
+                        doenetML: `
 <mathInput name="raise" prefill="0.1" />
 <setup>
     <function name="fRaise">(1+$raise)x</function>
@@ -206,76 +197,70 @@ describe("Prototype Point Tag Tests", { tags: ["@group4"] }, function () {
     </repeat>
 </graph>
 `,
-                        },
-                        "*",
-                    );
-                });
+                    },
+                    "*",
+                );
+            });
 
-                cy.get("#g").find("svg").should("exist");
+            cy.get("#g").find("svg").should("exist");
 
-                function checkPoints(raise) {
-                    cy.get("#g").then(($g) => {
-                        cy.window().should((win) => {
-                            const points = visiblePoints(win, $g);
-                            expect(points.length).eq(20);
-                            for (const point of points) {
-                                expect(point.visProp.face).eq("circle");
-                            }
-                            const ys = points.map((p) => p.Y());
-                            expect(Math.max(...ys)).closeTo(
-                                (1 + raise) ** 20,
-                                1e-8,
-                            );
-                        });
+            function checkPoints(raise) {
+                cy.get("#g").then(($g) => {
+                    cy.window().should((win) => {
+                        const points = visiblePoints(win, $g);
+                        expect(points.length).eq(20);
+                        for (const point of points) {
+                            expect(point.visProp.face).eq("circle");
+                        }
+                        const ys = points.map((p) => p.Y());
+                        expect(Math.max(...ys)).closeTo(
+                            (1 + raise) ** 20,
+                            1e-8,
+                        );
                     });
-                }
+                });
+            }
 
-                checkPoints(0.1);
+            checkPoints(0.1);
 
-                cy.get("#raise textarea").type(
-                    "{end}{backspace}{backspace}{backspace}0.15{enter}",
-                    { force: true },
-                );
-                checkPoints(0.15);
+            cy.get("#raise textarea").type(
+                "{end}{backspace}{backspace}{backspace}0.15{enter}",
+                { force: true },
+            );
+            checkPoints(0.15);
 
-                cy.get("#raise textarea").type(
-                    "{end}{backspace}{backspace}{backspace}{backspace}0.2{enter}",
-                    { force: true },
-                );
-                checkPoints(0.2);
-            },
-        );
+            cy.get("#raise textarea").type(
+                "{end}{backspace}{backspace}{backspace}{backspace}0.2{enter}",
+                { force: true },
+            );
+            checkPoints(0.2);
+        });
     });
 
-    knownFailure(
-        "#2934",
-        "a point whose y is a function's value moves its y on a drag (CORE-REQUESTS row 50)",
-        "restore state with point coords depending on function",
-        () => {
-            // The essential state and string children are restored where the
-            // coords attribute depends on a function.
-            const doenetML = `
+    it("restore state with point coords depending on function", () => {
+        // The essential state and string children are restored where the
+        // coords attribute depends on a function.
+        const doenetML = `
     <function name="five">5</function>
     <graph name="g">
         <point name="P" coords="(0,$$five(0))" />
     </graph>
     <p name="p">$P</p>
     `;
-            setRunnerFlag("allowLocalState");
-            loadPrototype(doenetML);
+        setRunnerFlag("allowLocalState");
+        loadPrototype(doenetML);
 
-            cy.get("#p").should("contain.text", "(0,5)");
+        cy.get("#p").should("contain.text", "(0,5)");
 
-            // The original moved it with `callAction1`; here it is dragged.
-            dragInGraph("#g", [0, 5], [3, 9]);
-            cy.get("#p").should("contain.text", "(3,5)");
+        // The original moved it with `callAction1`; here it is dragged.
+        dragInGraph("#g", [0, 5], [3, 9]);
+        cy.get("#p").should("contain.text", "(3,5)");
 
-            cy.wait(1500); // the local state is saved after a debounce
+        cy.wait(1500); // the local state is saved after a debounce
 
-            cy.reload();
-            loadPrototype(doenetML);
+        cy.reload();
+        loadPrototype(doenetML);
 
-            cy.get("#p").should("contain.text", "(3,5)");
-        },
-    );
+        cy.get("#p").should("contain.text", "(3,5)");
+    });
 });

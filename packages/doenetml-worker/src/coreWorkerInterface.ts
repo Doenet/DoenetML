@@ -89,6 +89,11 @@ export interface DoenetCoreWorker {
      * does not run. */
     setCoreType(coreType: CoreType): void;
     setSource(args: { source: string; dast: DastRoot }): Promise<void>;
+    /** The cells core's wasm, compiled once by the host for all its
+     * workers (`compileCellsWasm`), to instantiate in place of fetching its
+     * own; before `initialize`. Only the cells worker takes it; false when
+     * it came too late. */
+    setWasmModule?(module: WebAssembly.Module): Promise<boolean>;
     initialize(options: CoreInitializeOptions): Promise<void>;
     /** Load the document and return it as flat DAST. `variantIndex`
      * overrides the variant `initialize` requested. */
@@ -113,6 +118,13 @@ export interface DoenetCoreWorker {
     /** Send every report of score and state to `reporter` (a
      * `Comlink.proxy`); `null` stops them. Set before `returnDast`. */
     setStateReporter(
+        reporter: ((report: ScoreAndStateReport) => unknown) | null,
+    ): void;
+    /** Send `reporter` a mirror of each report a core's throttle holds back
+     * from the host (the JavaScript core's `pending` report), for the viewer
+     * to hand the host if the page goes away first (#1726); the next report
+     * supersedes it. The cells core's worker has it. */
+    setPendingStateReporter?(
         reporter: ((report: ScoreAndStateReport) => unknown) | null,
     ): void;
     /** Send every event the document records (an xAPI-like statement, as

@@ -33,6 +33,11 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
+        // Its points' coordinates: two, as its points' are here (#2989).
+        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it.
+        draggable: by_planner { rendered, boolean },
     }
     combined_props {
         endpoint: [endpointX, endpointY],
@@ -49,7 +54,7 @@ component! {
     }
     // A point constrained to it is moved onto it (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { lineStyle, lineWidth, applyStyleToLabel }
+    presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [endpointX, endpointY, throughX, throughY], shape: Ray }
     // One point dragged alone holds the other where it is, as the current
     // core's `moveRay` does, so a ray given by a direction turns about the
@@ -59,6 +64,7 @@ component! {
         endpoint: Point,
         through: Point,
         direction: Point,
+        draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -115,6 +121,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (
             "doenet-w0005",
             "Ray is prescribed by through, endpoint, and direction.  Ignoring specified through.",
+            "through",
         ),
     );
     wiring.set_planned(Planned {
@@ -124,6 +131,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         throughY: ty,
         directionX: dx,
         directionY: dy,
+        draggable: Wire::scalar(
+            ctx.draggable(attrs.draggable)?,
+            GivenId::Attr(attr::draggable, 0),
+        ),
     });
     Ok(wiring)
 }

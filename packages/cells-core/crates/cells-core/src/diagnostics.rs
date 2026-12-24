@@ -32,6 +32,71 @@ pub enum Kind {
     Accessibility,
 }
 
+/// The value that fills one of a coded message's blanks: a text, or a
+/// list the caller joins in its own language and counts, filling
+/// `<name>Count` (`@doenet/i18n`'s `lowerArgs`, CORE-REQUESTS row 94).
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(untagged)]
+pub enum Arg {
+    /// A text, filled in as it is.
+    Text(String),
+    /// A list, joined per locale (`slope` and `length`, `slope y length`).
+    List(Vec<String>),
+}
+
+impl From<String> for Arg {
+    fn from(s: String) -> Arg {
+        Arg::Text(s)
+    }
+}
+
+impl From<&str> for Arg {
+    fn from(s: &str) -> Arg {
+        Arg::Text(s.to_string())
+    }
+}
+
+impl From<Vec<String>> for Arg {
+    fn from(list: Vec<String>) -> Arg {
+        Arg::List(list)
+    }
+}
+
+impl PartialEq<str> for Arg {
+    fn eq(&self, other: &str) -> bool {
+        matches!(self, Arg::Text(s) if s == other)
+    }
+}
+
+impl PartialEq<&str> for Arg {
+    fn eq(&self, other: &&str) -> bool {
+        self == *other
+    }
+}
+
+impl std::fmt::Display for Arg {
+    /// A text as it is; a list joined in English, as its English message
+    /// joins it.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Arg::Text(s) => f.write_str(s),
+            Arg::List(list) => match &list[..] {
+                [] => Ok(()),
+                [one] => f.write_str(one),
+                [rest @ .., last] => write!(f, "{} and {last}", rest.join(", ")),
+            },
+        }
+    }
+}
+
+/// The values that fill a coded message's blanks, by name.
+pub(crate) type Args = BTreeMap<&'static str, Arg>;
+
+/// `args`, each a text.
+pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
+    args.into_iter().map(|(k, v)| (k, Arg::Text(v))).collect()
+}
+
 /// A finding about the source, of a [`Kind`] (an error, a warning, a note or
 /// an accessibility issue), at the node it is about.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -53,7 +118,7 @@ pub struct Diagnostic {
     /// The values that fill the coded message's blanks, for a caller that
     /// renders the code in another language.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
-    pub args: BTreeMap<&'static str, String>,
+    pub args: Args,
     /// The attribute of `node`, an element, the diagnostic is about, as
     /// written: a viewer marks the attribute, not the element
     /// (`variantsToInclude=""`). None for one about the node itself.
@@ -70,7 +135,7 @@ impl Diagnostic {
             code: error.code(),
             message: error.to_string(),
             node,
-            args: error.args(),
+            args: texts(error.args()),
             attribute: error.attribute().map(str::to_string),
         }
     }
@@ -116,7 +181,7 @@ impl Diagnostic {
             code,
             message,
             node: Some(node),
-            args,
+            args: texts(args),
             attribute: None,
         }
     }
@@ -151,7 +216,7 @@ impl Diagnostic {
             code: code.unwrap_or("cells-parse-error"),
             message: e.message.clone(),
             node: Some(e.node),
-            args,
+            args: texts(args),
             attribute: None,
         }
     }
@@ -162,7 +227,7 @@ impl Diagnostic {
 /// process. Only what has the registry's form is taken, so the set stays
 /// small whatever a document carries.
 mod interned {
-    use std::collections::HashSet;
+    use crate::fx::HashSet;
     use std::sync::{Mutex, OnceLock};
 
     /// At most this many distinct strings are kept.
@@ -225,11 +290,19 @@ impl Error {
             Error::AttributeWrittenAsReference { attr }
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
+            | Error::BadNumber { attr, .. }
+            | Error::BadStyleValue { attr, .. }
+            | Error::BadVariable { attr, .. }
+            | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
             Error::AttributeIgnored { attr, .. } => Some(attr),
+            Error::ChoiceNotConstant(c) => Some(&c.attr),
+            Error::ChoiceNotAnalysable { attr, .. } => Some(attr),
+            Error::UnsupportedAttribute { attr, .. }
+            | Error::UndeclaredModuleAttribute { attr } => Some(attr),
             _ => None,
         }
     }
@@ -245,9 +318,46 @@ impl Error {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::UpdateValueTypeDisagrees {
+                written,
+                target_tag,
+                ty,
+            } => BTreeMap::from([
+                ("typeWritten", written.clone()),
+                ("targetTag", target_tag.clone()),
+                ("type", ty.clone()),
+            ]),
+            Error::ChoiceNotAnalysable { tag, attr, part } => BTreeMap::from([
+                ("through", "other".to_string()),
+                ("attribute", attr.clone()),
+                ("componentType", tag.clone()),
+                ("part", part.clone()),
+            ]),
+            Error::SelectTooFewValues { need, length } => BTreeMap::from([
+                ("numToSelect", need.to_string()),
+                ("length", length.to_string()),
+            ]),
+            Error::BadNumber { attr, text } => {
+                BTreeMap::from([("attribute", attr.clone()), ("value", text.clone())])
+            }
+            // The loop is named by a label, not a tag: the message without
+            // one (`composite-circular-dependency`, CORE-REQUESTS row 80).
+            Error::Cycle(_) | Error::CycleAt { .. } => {
+                BTreeMap::from([("componentType", "none".to_string())])
+            }
             Error::NoSuchAction {
                 action, reference, ..
             } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
+            Error::ChoiceNotConstant(c) => match &c.changeable {
+                Some(changeable) => BTreeMap::from([
+                    ("attribute", c.attr.clone()),
+                    ("componentType", c.tag.clone()),
+                    ("reference", c.reference.clone()),
+                    ("changeableType", changeable.clone()),
+                    ("kind", if c.sampler { "sampler" } else { "other" }.into()),
+                ]),
+                None => BTreeMap::new(),
+            },
             _ => BTreeMap::new(),
         }
     }
@@ -292,7 +402,7 @@ impl Error {
             AmbiguousName(_) => "doenet-w0105",
             // reference-no-referent
             UnknownName(_) => "doenet-w0104",
-            UnknownProp { .. } => "cells-unknown-prop",
+            UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
@@ -316,17 +426,23 @@ impl Error {
             BadValue { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
+            BadNumber { .. } => "cells-bad-number",
+            BadStyleValue { .. } => "cells-bad-style-value",
+            BadVariable { .. } => "cells-bad-variable",
+            BadDomain { .. } => "cells-bad-domain",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
             NotIndexable(_) => "cells-not-indexable",
+            // reference-index-use-property
+            IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) => "cells-unsupported",
+            Unsupported(_) | NoGridYet(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
@@ -334,6 +450,9 @@ impl Error {
             ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
+            IteratesCannot(_) => "cells-iterates-cannot",
+            // answer-responses-of-several-types
+            ResponseTypesInCases { .. } => "doenet-e0082",
             TypeCycle(_) => "cells-type-cycle",
             NoResponse(_) => "doenet-e0101",
             SeveralResponses(_) => "doenet-e0102",
@@ -342,6 +461,8 @@ impl Error {
             ListOfLists | RepeatOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
+            UpdateValueTypeDisagrees { .. } => "doenet-e0096",
+            ActionNeverActs(_) | ActionCannotAct(_) => "cells-action-never-acts",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
@@ -358,8 +479,11 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
-            ChoiceNotConstant { .. } => "cells-choice-not-constant",
+            ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
+            ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",
+            ChoiceNotAnalysable { .. } => "doenet-e0074",
+            SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
             AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",

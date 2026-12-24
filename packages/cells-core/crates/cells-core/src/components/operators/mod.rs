@@ -352,7 +352,27 @@ pub(crate) mod abs {
             operand: by_planner,
             expr: by_planner { rendered, expr_of: expr },
             value: by_planner { rendered, expr_of: expr },
+            // How its value shows (ADR 0058), as a `<math>`'s.
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
+            displayBlanks: display,
             ..anchor
+        }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
+            // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+            format: Text,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
+            // Done to its value after the operator, as a `<math>`'s: a
+            // simplify one of its levels (ADR 0095).
+            simplify: Text,
+            expand: On,
         }
         children: Value,
         planner: Plan(plan),
@@ -364,13 +384,14 @@ pub(crate) mod abs {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>, &OneInput(op, post): &OneInput) -> Result<ElemWiring> {
         let at = Props::PORTS;
-        let children = Attrs::of(ctx.record()).children;
+        let attrs = Attrs::of(ctx.record());
+        let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
         over_math::plan_one_input(
             ctx,
-            &children,
+            &attrs.children,
             [at.operand, at.expr],
             |x| Wire::computed(op, vec![x]),
-            Some(post),
+            Some(post.then(simplify, attrs.expand)),
             |w, [operand, expr, value]| {
                 w.set_planned(Planned {
                     operand,
@@ -401,18 +422,35 @@ pub(crate) mod set_small_to_zero {
             value: by_planner { rendered, expr_of: expr },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             createVectors: echo("false"),
             createIntervals: echo("false"),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
+            // How its value shows (ADR 0058), as a `<math>`'s.
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
         attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
+            // How its text is read, as a `<math>`'s (ADR 0083, 0104).
+            format: Text,
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
+            // Done to its value after the operator, as a `<math>`'s: a
+            // simplify one of its levels (ADR 0095).
+            simplify: Text,
+            expand: On,
             threshold: Scalar,
         }
         children: Value,
@@ -434,12 +472,13 @@ pub(crate) mod set_small_to_zero {
                 Some(Post::SmallToZero(DEFAULT.to_bits())),
             ),
         };
+        let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
         over_math::plan_one_input(
             ctx,
             &attrs.children,
             [at.operand, at.expr],
             |x| Wire::computed(OpSpec::SmallToZero, vec![x, at.threshold]),
-            post,
+            post.map(|p| p.then(simplify, attrs.expand)),
             |w, [operand, expr, value]| {
                 w.set_planned(Planned {
                     operand,
@@ -469,16 +508,26 @@ pub(crate) mod wrap_number_periodic {
             value: computed(OpSpec::Vec(VecOp::Wrap), [operand, lowerValue, upperValue]) { rendered },
             // Attributes read back as the current core shows them (ADR 0124).
             format: echo_choice(&["text", "latex"]),
-            simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+            simplify: echo_choice(crate::components::values::math::SIMPLIFY),
             expand: echo("false"),
             renderMode: echo_choice(&["inline", "display"]),
             createVectors: echo("false"),
             createIntervals: echo("false"),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
+            // How its value shows (ADR 0058), as a `<math>`'s.
+            displayDigits: display,
+            displayDecimals: display,
+            displaySmallAsZero: display,
+            padZeros: display,
+            avoidScientificNotation: display,
             displayBlanks: echo("true"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
+        }
+        attributes {
+            // How its value is typeset, as a `<math>`'s.
+            renderMode: Choice(&["inline", "display"]),
         }
         children: Value,
         planner: Props,
@@ -492,7 +541,7 @@ pub(crate) mod is_integer {
         /// `<isInteger>x</isInteger>`: true when its children are an
         /// integer, within roundoff.
         tags: ["isInteger"],
-        flags: [copyable],
+        flags: [copyable, compares_nothing],
         value: Boolean,
         props {
             operand: children,
@@ -500,7 +549,7 @@ pub(crate) mod is_integer {
             // Attributes read back as the current core shows them (ADR 0124).
             symbolicEquality: echo("false"),
             expandOnCompare: echo("false"),
-            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+            simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
             unorderedCompare: echo("false"),
             matchByExactPositions: echo("false"),
             allowedErrorInNumbers: echo("0"),
@@ -523,7 +572,7 @@ pub(crate) mod is_number {
         /// `<isNumber>x</isNumber>`: true when its children are a finite
         /// number.
         tags: ["isNumber"],
-        flags: [copyable],
+        flags: [copyable, compares_nothing],
         value: Boolean,
         props {
             operand: children,
@@ -531,7 +580,7 @@ pub(crate) mod is_number {
             // Attributes read back as the current core shows them (ADR 0124).
             symbolicEquality: echo("false"),
             expandOnCompare: echo("false"),
-            simplifyOnCompare: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true=full", "false=none", "=full"]),
+            simplifyOnCompare: echo_choice(crate::components::values::math::SIMPLIFY),
             unorderedCompare: echo("false"),
             matchByExactPositions: echo("false"),
             allowedErrorInNumbers: echo("0"),

@@ -46,6 +46,18 @@ component! {
         // Always 1: the bridge draws it as a `<function>`'s curve.
         curve: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
+        // A function's, as the current core's (`Function`): its function
+        // child's, else one input, symbolic, and as many outputs as its
+        // math has entries (a tuple's or a vector's).
+        symbolic: by_planner,
+        numInputs: by_planner,
+        numOutputs: by_planner,
+        // How its numbers show (ADR 0058), as the current core's (#2866).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
     }
     // A point constrained to it rides its graph, as one constrained to a
     // `<function>` does.
@@ -69,17 +81,27 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let mt = ctx.math_text(&nodes)?;
     // Of a function, in its variable and on its domain (ADR 0049).
-    let (of, parts) = match referenced_function(ctx, &nodes)? {
-        Some((f, parts)) => (wiring.hidden(f), parts),
+    let (of, parts, described) = match referenced_function(ctx, &nodes)? {
+        Some((f, parts)) => {
+            let described = function_description(ctx, &nodes)?;
+            (wiring.hidden(f), parts, described)
+        }
         None => {
             let id = ctx.sym_math(&nodes, &mt)?;
             let parts = FunctionParts {
                 variable: ctx.symbol("x").into(),
                 ..FunctionParts::plain()
             };
-            (wiring.hidden(Source::sym_expr(id, Post::None)), parts)
+            (wiring.hidden(Source::sym_expr(id, Post::None)), parts, None)
         }
     };
+    let [symbolic, num_inputs, num_outputs] = described.unwrap_or_else(|| {
+        [
+            Wire::constant(1.0),
+            Wire::constant(1.0),
+            Wire::computed(OpSpec::Sym(SymKind::Count), vec![of]),
+        ]
+    });
     let bound = |source: Option<Source>, attr: Attr, default: f64| {
         Wire::attr(attr, source).unwrap_or(Wire::constant(default))
     };
@@ -112,8 +134,35 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
         xmax,
         curve: Wire::constant(1.0),
         samples,
+        symbolic,
+        numInputs: num_inputs,
+        numOutputs: num_outputs,
     });
     Ok(wiring)
+}
+
+/// The referenced function's `symbolic`, `numInputs` and `numOutputs`,
+/// where its type has all three: what the current core reads from a
+/// function child.
+fn function_description(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Option<[Wire; 3]>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let [Token::Cell(p)] = toks[..] else {
+        return Ok(None);
+    };
+    let Some(ty) = ctx.reference_type(p)? else {
+        return Ok(None);
+    };
+    let names = ["symbolic", "numInputs", "numOutputs"];
+    if names.iter().any(|n| ty.prop_index(n).is_none()) {
+        return Ok(None);
+    }
+    let mut wire = |name: &'static str| -> Result<Wire> {
+        Ok(Source::reference(ctx.with_prop(p, name)?).into())
+    };
+    Ok(Some([wire(names[0])?, wire(names[1])?, wire(names[2])?]))
 }
 
 #[cfg(test)]

@@ -11,13 +11,20 @@ component! {
     /// shown.
     tags: ["collect"],
     structure: Transparent,
+    // What its copies hold is scored where it is written, once.
+    scored: Skip,
     settle: CollectsByAttr(componentType, from),
     props {
         count: aggregate(Count, Gathered),
+        // The list of its copies' values, each its default prop: what a
+        // bare reference to it reads where a value is read (ADR 0041
+        // decision 5, CORE-REQUESTS 126).
+        values: aggregate(Values { first: None }, Gathered) { unnamed, derived },
         // NaN when not written: each copy hidden as its original is.
         hide: by_planner { rendered },
-        // NaN when not written: no maximum.
-        maxNumber: by_planner,
+        // NaN when not written: no maximum. An attribute, not a property
+        // (LISTS-2.3).
+        maxNumber: by_planner { unnamed },
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3, #3003).

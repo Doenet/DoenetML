@@ -16,7 +16,7 @@
 //! progress and does not change how the document is scored (ANSWERS-1.5,
 //! amended by #2808).
 //!
-//! A `<cascadeMessage>` is a block shown for a gap between the steps shown
+//! A `<cascadeMessage>` is a `<p>` shown for a gap between the steps shown
 //! and those held back: one per gap, as the current core chooses it
 //! (`Document::revealed`).
 
@@ -43,6 +43,12 @@ component! {
         // Literals, or the nearest cascade around it's.
         revealAll: by_planner { rendered },
         hideFutureSections: by_planner { rendered },
+        // Its parent's `asList`, which it passes through, else false, as
+        // the current core's.
+        asList: by_planner { boolean, derived },
+        // Whether its heading bar shows its credit rather than its
+        // progress: its own, else the nearest section's around it.
+        completedColorRequiresCredit: by_planner { boolean, derived },
     }
     // The colors a step's heading bar shows its progress in, and whether
     // every step is boxed: the renderer's.
@@ -96,19 +102,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         revealAll: reveal_all,
         hideFutureSections: Wire::constant(future),
+        asList: super::blocks::page::parent_as_list(ctx),
+        completedColorRequiresCredit: super::section::completed_color_requires_credit(ctx),
     });
     Ok(wiring)
 }
-
-containers! {
-    /// `<cascadeMessage>`: a block a cascade shows for the gap between the
-    /// steps it shows and those it holds back, one per gap; inside a step,
-    /// the message for that step while it is the next held back.
-    cascade_message: ["cascadeMessage"];
-}
-
-/// `<cascadeMessage>`'s definition, specified beside the cascade's.
-pub(crate) const MESSAGE: crate::components::ComponentDef = cascade_message::DEFINITION;
 
 #[cfg(all(test, feature = "testing"))]
 #[path = "cascade.spec.rs"]

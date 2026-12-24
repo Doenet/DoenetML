@@ -27,18 +27,25 @@ component! {
         argumentNumber: by_planner,
         // Attributes read back as the current core shows them (ADR 0124).
         format: echo_choice(&["text", "latex"]),
-        simplify: echo_choice(&["none", "full", "numbers", "numberspreserveorder=numbersPreserveOrder", "normalizeorder=normalizeOrder", "true", "false"]),
+        simplify: echo_choice(crate::components::values::math::SIMPLIFY),
         expand: echo("false"),
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
         createIntervals: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
+        // How its value shows (ADR 0058), as a `<math>`'s.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
         displayBlanks: echo("true"),
-        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
-        ..anchor
+        positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),        ..anchor
     }
     attributes {
+        // How its value is typeset, as a `<math>`'s.
+        renderMode: Choice(&["inline", "display"]),
         r#type: Text,
         operandNumber: Scalar,
         argumentNumber: Scalar,
