@@ -62,11 +62,13 @@ type VirtualKeyboardState = {
         ownerRef: React.RefObject<HTMLElement | null>;
         /** Whether this viewer asked for the keys to wait for the tray's
          * first opening (`deferKeysUntilOpened`). */
-        deferKeys: boolean;
+        deferKeys: boolean | undefined;
     }[];
     lastRenderedTranslate?: Translator;
-    /** Whether the tray last rendered with its keys deferred. */
+    /** Whether the tray last rendered with its keys deferred, and held
+     * until typeset. */
     lastRenderedDeferKeys?: boolean;
+    lastRenderedHoldKeys?: boolean;
     /**
      * Whether the tray's `MathJaxContext` wraps only its keys, so MathJax
      * is loaded only once they are drawn: decided by the tray's first
@@ -285,7 +287,15 @@ function rerenderTray() {
     // page asked them to: one that did not keeps the keys as they were.
     const deferKeys =
         virtualKeyboardState.registrations.length > 0 &&
-        virtualKeyboardState.registrations.every((r) => r.deferKeys);
+        virtualKeyboardState.registrations.every((r) => r.deferKeys === true);
+    // A viewer that says whether to defer (either way) has the tray hold
+    // its opening for the keys' typesetting; one that says nothing (the
+    // DoenetViewer) keeps the tray as it was.
+    const holdKeys =
+        virtualKeyboardState.registrations.length > 0 &&
+        virtualKeyboardState.registrations.every(
+            (r) => r.deferKeys !== undefined,
+        );
     // The focusin listener fires on every focus change anywhere in the
     // document. Skip the React re-render when what the tray already shows is
     // correct — reconciling the MathJaxContext + tray subtree on every focus
@@ -315,13 +325,15 @@ function rerenderTray() {
             currentTheme === theme &&
             currentDirection === direction &&
             virtualKeyboardState.lastRenderedTranslate === translate &&
-            virtualKeyboardState.lastRenderedDeferKeys === deferKeys
+            virtualKeyboardState.lastRenderedDeferKeys === deferKeys &&
+            virtualKeyboardState.lastRenderedHoldKeys === holdKeys
         ) {
             return;
         }
     }
     virtualKeyboardState.lastRenderedTranslate = translate;
     virtualKeyboardState.lastRenderedDeferKeys = deferKeys;
+    virtualKeyboardState.lastRenderedHoldKeys = holdKeys;
     if (
         virtualKeyboardState.keyboardReactRoot &&
         virtualKeyboardState.keysContextInside === null
@@ -334,6 +346,7 @@ function rerenderTray() {
             translate,
             direction,
             deferKeys,
+            holdKeys,
             virtualKeyboardState.keysContextInside ?? false,
         ),
     );
@@ -349,12 +362,14 @@ function TrayWithSharedOpenState({
     translate,
     direction,
     deferKeys,
+    holdKeys,
     wrapKeys,
 }: {
     theme: "dark" | "light" | undefined;
     translate: Translator | undefined;
     direction: Direction | undefined;
     deferKeys: boolean;
+    holdKeys: boolean;
     wrapKeys?: (keys: React.ReactNode) => React.ReactNode;
 }) {
     const open = React.useSyncExternalStore(
@@ -369,6 +384,7 @@ function TrayWithSharedOpenState({
             translate={translate}
             direction={direction}
             deferKeys={deferKeys}
+            holdUntilTypeset={holdKeys}
             wrapKeys={wrapKeys}
             open={open}
             onOpenChange={(nextOpen) => setTrayOpen(nextOpen, { byUser: true })}
@@ -385,6 +401,7 @@ function renderTray(
     translate: Translator | undefined,
     direction: Direction | undefined,
     deferKeys: boolean,
+    holdKeys: boolean,
     keysContextInside: boolean,
 ) {
     const withMathJax = (children: React.ReactNode) => (
@@ -404,6 +421,7 @@ function renderTray(
                 translate={translate}
                 direction={direction}
                 deferKeys={deferKeys}
+                holdKeys={holdKeys}
                 wrapKeys={withMathJax}
             />
         );
@@ -414,6 +432,7 @@ function renderTray(
             translate={translate}
             direction={direction}
             deferKeys={deferKeys}
+            holdKeys={holdKeys}
         />,
     );
 }
@@ -428,7 +447,7 @@ export function UniqueKeyboardTray({
     direction,
     translate,
     ownerRef,
-    deferKeysUntilOpened = false,
+    deferKeysUntilOpened,
 }: {
     onClick: OnClick;
     theme?: "dark" | "light";

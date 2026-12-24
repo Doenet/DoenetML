@@ -68,6 +68,7 @@ export function KeyboardTray({
     translate,
     direction,
     deferKeys = false,
+    holdUntilTypeset = false,
     wrapKeys,
 }: {
     onClick: OnClick;
@@ -102,6 +103,13 @@ export function KeyboardTray({
      * before its keys are typeset slides in once they are. Off by default.
      */
     deferKeys?: boolean;
+    /**
+     * Show the tray open only once its keys are typeset: opened before
+     * MathJax has typeset them (drawn as it opens, or a moment after the
+     * page loads), the tray would slide in with its keys as raw TeX. Off by
+     * default.
+     */
+    holdUntilTypeset?: boolean;
     /** Wraps the keys once drawn: the tray's `MathJaxContext`, when MathJax
      * is to load only with them. */
     wrapKeys?: (keys: React.ReactNode) => React.ReactNode;
@@ -113,13 +121,11 @@ export function KeyboardTray({
         setKeysWanted(true);
     }
     const wantKeys = deferKeys ? () => setKeysWanted(true) : undefined;
-    // A tray whose keys were not drawn at first is not shown open until
-    // they are typeset: drawn as the reader opens it, they would otherwise
-    // slide in as raw TeX for the half second MathJax takes on a page that
-    // has typeset nothing else. A tray drawn with its keys never waits.
-    const [waitsForKeys] = React.useState(!keysWanted);
+    // Held, the tray is not shown open until its keys are typeset: drawn as
+    // the reader opens it, they would otherwise slide in as raw TeX for the
+    // half second MathJax takes on a page that has typeset nothing else.
     const [keysTypeset, setKeysTypeset] = React.useState(false);
-    const shown = open && (keysTypeset || !waitsForKeys);
+    const shown = open && (keysTypeset || !holdUntilTypeset);
     const openLabel = t("keyboard-open", undefined, "Open Keyboard");
     const closeLabel = t("keyboard-close", undefined, "Close Keyboard");
 
@@ -128,7 +134,7 @@ export function KeyboardTray({
 
     React.useEffect(() => {
         const container = containerRef.current;
-        if (!waitsForKeys || keysTypeset || !keysWanted || !container) {
+        if (!holdUntilTypeset || keysTypeset || !keysWanted || !container) {
             return;
         }
         const check = () => {
@@ -149,7 +155,7 @@ export function KeyboardTray({
             observer.disconnect();
             clearTimeout(fallback);
         };
-    }, [waitsForKeys, keysTypeset, keysWanted]);
+    }, [holdUntilTypeset, keysTypeset, keysWanted]);
 
     /*
      * Open onto the top of the keyboard. The container below is a scroll port

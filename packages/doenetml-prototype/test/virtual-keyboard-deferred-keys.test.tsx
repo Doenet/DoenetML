@@ -136,6 +136,19 @@ describe("the prototype's keyboard tray", () => {
         expect(tray().container!.hasAttribute("inert")).toBe(false);
     });
 
+    it("draws them at once when the source writes a math input", async () => {
+        await mount(
+            <WithVirtualKeyboard
+                addVirtualKeyboard={true}
+                externalVirtualKeyboardProvided={false}
+                sourceHasMathInput
+            >
+                <p>The core has not drawn the input yet.</p>
+            </WithVirtualKeyboard>,
+        );
+        expect(tray().keys).toBeGreaterThan(20);
+    });
+
     it("is the keyboard's own default only when asked", async () => {
         const ownerRef = { current: null };
         await mount(<VirtualKeyboard ownerRef={ownerRef} />);

@@ -131,10 +131,14 @@ export function WithVirtualKeyboard({
     theme,
     translate,
     direction,
+    sourceHasMathInput = false,
     children,
 }: React.PropsWithChildren<{
     addVirtualKeyboard: boolean;
     externalVirtualKeyboardProvided: boolean;
+    /** Whether the document's source writes a math input, known before the
+     * core renders one. */
+    sourceHasMathInput?: boolean;
     theme?: "dark" | "light";
     translate?: Translator;
     direction?: Direction;
@@ -194,7 +198,9 @@ export function WithVirtualKeyboard({
                         // is ~10 MB the document otherwise needn't hold. A
                         // math input's focus opens the tray, so a document
                         // with one draws them as before.
-                        deferKeysUntilOpened={!hasMathInput}
+                        deferKeysUntilOpened={
+                            !(hasMathInput || sourceHasMathInput)
+                        }
                     />
                 </>
             ) : null}

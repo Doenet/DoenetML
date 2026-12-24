@@ -193,7 +193,7 @@ export function ExternalAwareVirtualKeyboard({
             theme={theme}
             translate={translate}
             direction={direction}
-            deferKeysUntilOpened={deferKeysUntilOpened ?? false}
+            deferKeysUntilOpened={deferKeysUntilOpened}
         />
     );
 }

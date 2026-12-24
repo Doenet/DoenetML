@@ -161,7 +161,7 @@ export function ExternalVirtualKeyboard({
         <UniqueKeyboardTray
             ownerRef={ownerRef}
             theme={theme}
-            deferKeysUntilOpened={deferKeys}
+            deferKeysUntilOpened={holdKeysForIframe ? deferKeys : undefined}
             onClick={(events) => {
                 if (!ownerRef.current) {
                     return;
