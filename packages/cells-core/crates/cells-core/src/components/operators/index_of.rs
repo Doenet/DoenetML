@@ -59,6 +59,13 @@ component! {
         // How an `<argMin>`'s or an `<argMax>`'s value is typeset, as a
         // `<math>`'s (the renderer reads it): only theirs.
         renderMode: Choice(&["inline", "display"]),
+        // A `<math>`'s, which change no position: an `<argMin>`'s or an
+        // `<argMax>`'s, accepted and read back, as the current core's
+        // (#2866).
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
     }
     children: List,
     planner: Plan(plan),
@@ -108,11 +115,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // An `<indexOf>`'s or a `<searchSorted>`'s is no attribute of its
     // (the current core's are no maths): made without it, as one
     // nothing reads.
-    if takes_target && attrs.renderMode.is_some() {
-        ctx.error_not_boxing(&Error::UnsupportedAttribute {
-            tag: ty.tag().into(),
-            attr: "renderMode".into(),
-        });
+    if takes_target {
+        for (attr, written) in [
+            ("renderMode", attrs.renderMode.is_some()),
+            ("simplify", attrs.simplify.is_some()),
+            ("expand", attrs.expand),
+            ("createVectors", attrs.createVectors),
+            ("createIntervals", attrs.createIntervals),
+        ] {
+            if written {
+                ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                    tag: ty.tag().into(),
+                    attr: attr.into(),
+                });
+            }
+        }
     }
     if !takes_target && attrs.target.is_some() {
         return refuse("target");

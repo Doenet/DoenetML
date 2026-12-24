@@ -13,7 +13,7 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   352 | 4863 |    7% |
+| attributes refused                                  |   342 | 4863 |    7% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    57 |      |       |
 
@@ -37,8 +37,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `annotations`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `answer`                         |          1/59 |    0 |     0 |    1 |        0 |          6/46 |
 | `anyOrder`                       |           0/3 |    0 |     0 |    0 |        0 |           2/8 |
-| `argMax`                         |          4/49 |    0 |     0 |    1 |        3 |         11/29 |
-| `argMin`                         |          4/49 |    0 |     0 |    1 |        3 |         11/29 |
+| `argMax`                         |          4/49 |    0 |     0 |    1 |        3 |          7/29 |
+| `argMin`                         |          4/49 |    0 |     0 |    1 |        3 |          7/29 |
 | `aside`                          |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `atom`                           |          0/36 |    0 |     0 |    0 |        0 |          1/13 |
 | `attr`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
@@ -108,7 +108,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `equilibriumCurve`               |          2/49 |    0 |     0 |    0 |        2 |          6/35 |
 | `equilibriumLine`                |          0/38 |    0 |     0 |    0 |        0 |          1/26 |
 | `equilibriumPoint`               |          0/40 |    0 |     0 |    0 |        0 |          2/30 |
-| `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
+| `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          7/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `exercises`                      |          0/33 |    0 |     0 |    0 |        0 |          0/34 |

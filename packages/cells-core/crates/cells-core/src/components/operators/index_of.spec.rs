@@ -160,4 +160,16 @@ spec! {
         }
         diagnostics[]
     }
+
+    // A math's attributes that change no position, an `<argMax>`'s and an
+    // `<argMin>`'s as the current core's (#2866): accepted and read back;
+    // refused on an `<indexOf>`, no math there.
+    case "a math's attributes that change no position" {
+        doenet r#"<argMax name="a" simplify expand createVectors createIntervals>3 7 2</argMax>
+                  <argMin name="b" simplify="full">3 7 2</argMin>
+                  <indexOf name="i" target="7" createVectors>3 7 2</indexOf>
+                  <text name="t">$a.simplify $a.createVectors $b.expand</text>"#;
+        diagnostics ["cells-unsupported-attribute"]
+        expect { "a.value" = 2, "b.value" = 3, "i.value" = 2, "t.value" = "full true false" }
+    }
 }
