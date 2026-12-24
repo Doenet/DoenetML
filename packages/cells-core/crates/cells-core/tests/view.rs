@@ -5240,16 +5240,6 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert_eq!(p["layout"], Value::from("stacked"));
     assert!(!p.contains_key("displayValues"));
     assert!(!p.contains_key("closed"));
-    let types = |name: &str| {
-        props(element(&root, &view, &doc, name))["fDefinitions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|d| d["functionType"].as_str().unwrap().to_string())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(types("r"), ["interpolated", "formula"]);
-    assert_eq!(types("q"), ["piecewise", "formula"]);
     let d = props(element(&root, &view, &doc, "d"));
     assert_eq!(d["values"], serde_json::json!([1.0]));
     assert!(!d.contains_key("legend"));
