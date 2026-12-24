@@ -868,6 +868,7 @@ impl Outlining<'_> {
             branch_keys: (1..=n).map(|k| format!("item#{k}").into()).collect(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
