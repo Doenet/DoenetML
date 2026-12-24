@@ -101,7 +101,8 @@ fn a_math_read_where_a_number_is_is_its_number_not_its_handle() {
 }
 
 /// A text of a math, or of a number's math, shows it with the display
-/// settings written on it, and a math of a number's math keeps them
+/// settings written on it, else its default digits (`1.23`, #3582), and a
+/// math of a number's math keeps them
 /// (INHERITANCE-1.8, PROPERTIES-1.1); a text of a number's math is a text,
 /// not the math it holds.
 #[test]
@@ -113,7 +114,7 @@ fn a_text_or_a_math_of_a_value_keeps_its_display_settings() {
         <p name="g"><math>$n.math</math>|<math simplify>$n.math</math>|<math extend="$n.math"/></p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "t"), "1.2|a 1.2|1.2|1000|1.23456");
+    assert_eq!(text(&doc, "t"), "1.2|a 1.2|1.2|1000|1.23");
     assert_eq!(text(&doc, "g"), "1000|1000|1000");
 }
 

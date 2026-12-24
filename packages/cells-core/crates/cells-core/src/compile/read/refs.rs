@@ -1398,6 +1398,41 @@ impl<'a> SourceReader<'a> {
             && unhidden(d, el.node)
     }
 
+    /// Whether every operand written in ordered list `e` of template `t`
+    /// is an element whose own `hide`, and whatever hides it there, the
+    /// list reads per entry (#2982): an element that is no typed or capped
+    /// list and has no repeat, collection or choice of its own, alone or
+    /// in `<group>`s. Not a
+    /// reference, whose source's hide the list doesn't read, nor an entry
+    /// of a list or a repeat written in it: an entry's `hide` after an
+    /// index stays refused there, not read as false.
+    fn hides_known(&self, t: TemplateId, e: ElemId) -> bool {
+        let Some(kids) = self.authored_entries(t, e) else {
+            return false;
+        };
+        fn plain(rd: &SourceReader<'_>, t: TemplateId, k: ElemId, depth: usize) -> bool {
+            let el = &rd.outlined(t).elems[k.index()];
+            if !matches!(el.body, Body::Plain)
+                || crate::components::values::list::holds_sources(el.component_type)
+                || el.component_type.live_len().is_some()
+                || el.extend.is_some()
+                || el.cloned
+            {
+                return false;
+            }
+            if !el.component_type.plays(crate::components::Role::Group) {
+                return true;
+            }
+            depth < 8
+                && el.children.iter().all(|c| match c {
+                    Child::Elem(x) => plain(rd, t, *x, depth + 1),
+                    Child::Text(s) => rd.dast.strings.get(*s).trim().is_empty(),
+                    Child::Macro(_) => false,
+                })
+        }
+        kids.into_iter().all(|k| plain(self, t, k, 0))
+    }
+
     /// A path too deep that ends on `hide` or `hidden` after an entry of a
     /// list of values (`$s[1].hide`, `$ml[1].hidden`, #4378) the list
     /// made from its own text: such an entry has no `hide` attribute, so
@@ -1457,6 +1492,30 @@ impl<'a> SourceReader<'a> {
             && !crate::components::values::list::holds_sources(list_ty)
             && row.extend.is_none()
             && !row.cloned;
+        // An entry of a list that orders components as the run decides (a
+        // `<sort>`'s, a `<shuffle>`'s): its own hide and its hidden are
+        // the list's cells for that entry (#2982).
+        if !self.sorts_unhidden(row)
+            && crate::components::ListShape::new(list_ty, None).own_hides()
+            && plan.entries.len() == 1
+            && plan.entries[0].index.constant_value().is_some()
+            && self.hides_known(rt, e)
+        {
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            plan.then = Some(ValueText {
+                latex: false,
+                boolean: false,
+                number: false,
+                hide: false,
+                entry_hide: Some(if name == "hidden" {
+                    EntryHide::Hidden
+                } else {
+                    EntryHide::Own
+                }),
+            });
+            return Some(r);
+        }
         if !self.written_text_only(row) && !self.sorts_unhidden(row) && !computed {
             // A typed list of references each to one component: entry
             // `k` is the `k`-th one's, its own hide and hidden.
@@ -1486,6 +1545,7 @@ impl<'a> SourceReader<'a> {
                 boolean: false,
                 number: false,
                 hide: true,
+                entry_hide: None,
             });
         }
         Some(r)
@@ -1562,6 +1622,7 @@ impl<'a> SourceReader<'a> {
                 boolean,
                 number: false,
                 hide: false,
+                entry_hide: None,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -1578,6 +1639,7 @@ impl<'a> SourceReader<'a> {
                             boolean: false,
                             number: true,
                             hide: false,
+                            entry_hide: None,
                         })
                     }
                     // A boolean has no LaTeX (#4378).
@@ -3119,9 +3181,13 @@ impl<'a> SourceReader<'a> {
                     // (#4584); points, whose coordinates the index reads,
                     // of a select: a pick of a number or a math is still
                     // `$s[1]`, the pick.
-                    && self
-                        .branches_type(&def.branches)
-                        .is_some_and(|ty| def.reactive || ty.plays(Role::ListPoint))
+                    // A select's points, or one list in each option
+                    // (#4584).
+                    && self.branches_alike(&def.branches).is_some_and(|ty| {
+                        def.reactive
+                            || ty.plays(Role::ListPoint)
+                            || crate::components::values::list::is_list(ty)
+                    })
                 {
                     let b = def.branches[0];
                     let x = self.one_elem(b).expect("each branch holds one");
@@ -3141,14 +3207,16 @@ impl<'a> SourceReader<'a> {
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
                     && let def = self.choice(cid)
                     && !def.branches.is_empty()
-                    && (def.reactive
+                    && ((def.reactive
+                        && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                            && self.branches_one_type(&def.branches).is_some()))
                         // A select that picks one stands for its pick too
                         // (CHOICES-1.8): its options must hold one each, of
                         // types that join.
                         || (def.num_to_select == Some(1)
                             && def.follows.is_none()
                             && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
-                                && self.branches_type(&def.branches).is_some())))
+                                && self.branches_one_type(&def.branches).is_some())))
                 {
                     return Err(self.index_into_branches(ar, cur_t, e, cid, display, m));
                 }
@@ -5231,6 +5299,36 @@ impl<'a> SourceReader<'a> {
             ),
             mark: m,
         })
+    }
+
+    /// The type branches `branches` each holding one component show as
+    /// one: the type theirs join in, or the one type every branch's
+    /// component has (a repeat in each, a list in each). None when they
+    /// differ, or a branch holds other than one.
+    pub(in crate::compile) fn branches_alike(
+        &self,
+        branches: &[TemplateId],
+    ) -> Option<ComponentType> {
+        // A repeat or a collect is read through a branch interface by its
+        // iterations, which isn't done yet.
+        self.branches_one_type(branches)
+            .filter(|ty| !ty.lists_items() || self.branches_type(branches).is_some())
+    }
+
+    /// [`Self::branches_alike`], a repeat or a collect in each branch
+    /// included: whether an index after the choice is no every-branch
+    /// error (`doenet-e0095`).
+    fn branches_one_type(&self, branches: &[TemplateId]) -> Option<ComponentType> {
+        if let Some(ty) = self.branches_type(branches) {
+            return Some(ty);
+        }
+        let mut types = branches.iter().map(|&b| {
+            self.one_elem(b)
+                .map(|x| self.outlined(b).elems[x.index()].component_type)
+        });
+        // A group stands for what it holds, which is not one type.
+        let first = types.next()??;
+        (!first.plays(Role::Group) && types.all(|ty| ty == Some(first))).then_some(first)
     }
 
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
