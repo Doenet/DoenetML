@@ -2661,7 +2661,7 @@ mod tests {
         // (`$m`, #4267) plans it.
         // `warn_at_child`, `child_written_attr_text`: PreFigure's warnings
         // about a graph's descendants (CORE-REQUESTS row 187).
-        const PLAN_CTX_METHODS: usize = 172;
+        const PLAN_CTX_METHODS: usize = 173;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

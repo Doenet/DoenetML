@@ -89,6 +89,12 @@ impl<'a> Rows<'a> {
         self.whole.module_attr(ar, t, e)
     }
 
+    /// Whether element `e` is a module's attribute, or a clone of one
+    /// (ADR 0117): content a copy of the module may give anew.
+    pub(super) fn declares_module_attr(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        self.whole.declares_module_attr(ar, t, e)
+    }
+
     /// What a `copyWithState` of a module passes that clone `e` reads
     /// ([`Reader::held_module_attrs`]).
     pub(super) fn held_module_attrs(
