@@ -899,6 +899,28 @@ impl Outlining<'_> {
             self.settled.extend_as_content.insert((t, e));
             return Ok(None);
         }
+        // A tag made from a name a `<conditionalContent>` with no `<else>`
+        // declares is missing while no case is shown: an info at it, decided
+        // at load (VALUES-1.2, CHOICES-1.5, `doenet-i0055`).
+        if let Some(choice) = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
+            _ => None,
+        }) && self.settled.choices[choice.index()].reactive
+            && !self.settled.choices[choice.index()]
+                .conditions
+                .iter()
+                .any(|c| c.is_none())
+        {
+            let written = self.dast.macro_written(m);
+            let tag = self.dast.str(node).to_string();
+            self.ar.warn(
+                node,
+                "doenet-i0055",
+                &format!(
+                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
+                ),
+            );
+        }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what
         // the referent is there is the typing stage's fit, decided here
