@@ -45,7 +45,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *@markers                          #2866
 *@nearestPointAsCurve              #2866
 *@numPeriodicSetMatchesRequired    #2866
-*@numSignErrorsMatched             #2866
 *@periodic                         #2866
 *@referencesAreResponses           #2866
 *@rotationHandleVertices           #2866
@@ -498,3 +497,4 @@ cardSort@disableAfterCorrect       #2866
 cardSort@displayDigitsForResponses #2866
 matching@disableAfterCorrect       #2866
 matching@displayDigitsForResponses #2866
+hasSameFactoring@numSignErrorsMatched #2866  refused: the current core compares by it, not modelled in its factoring here (has_same_factoring.rs)

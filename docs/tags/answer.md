@@ -3195,24 +3195,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 | 0 0.5 | 0 1" } }
     - { do: typeMath, name: ans, value: x^2+2x-3, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#2990, #3761"
-        reason: "numSignErrorsMatched is refused on an award (#2990), and an award has no creditAchieved (#3761)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after the load: unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 3 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 5 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
