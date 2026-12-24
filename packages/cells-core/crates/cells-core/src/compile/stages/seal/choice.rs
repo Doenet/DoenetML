@@ -55,8 +55,7 @@ impl Seal<'_> {
             }
             // A conditional content without an else has an implicit empty
             // branch: a name every case declares is the missing value while
-            // it is active (CHOICES-1.5), but the choice itself holds no
-            // one component an extend of it could be.
+            // it is active (CHOICES-1.5).
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
             let mut iface = HashMap::default();
             // Names whose branches' collections hold items of types that
@@ -128,12 +127,8 @@ impl Seal<'_> {
                     // The empty path: each case's one element, of the type
                     // theirs join at (an extend of the choice, ADR 0076 §5).
                     if path.is_empty() {
-                        // With no else, no one component an extend of it
-                        // could be; a value read of it is the shown case's,
-                        // the missing value while none is (#3668).
-                        if empty_branch && self.choice_seals[cid].read_whole.contains("") {
-                            continue;
-                        }
+                        // With no else, it is the missing value while no
+                        // case is shown (#3668, #4457).
                         let per_branch: Option<Vec<ElemId>> = def
                             .branches
                             .iter()

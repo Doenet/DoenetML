@@ -2039,6 +2039,14 @@ impl<'c> Stamp<'c> {
         all
     }
 
+    /// Component `c`'s children but the setups, which are no components of
+    /// a wrapper (LISTS-2.4).
+    pub(super) fn shown_children(&self, c: Comp) -> Vec<Comp> {
+        let mut all = self.children(c);
+        all.retain(|&k| !self.component_type(k).is_aside());
+        all
+    }
+
     /// The components among `children` of template `t`.
     fn child_comps(&self, t: TemplateId, children: &[Child]) -> Vec<Comp> {
         children
@@ -2111,7 +2119,9 @@ impl<'c> Stamp<'c> {
             // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
                 Def::Op(op) => match **op {
-                    GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
+                    GraphOp::Spec(OpSpec::Sym(SymKind::Entry | SymKind::EntryInside)) => {
+                        PortType::Math
+                    }
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
                     GraphOp::Spec(OpSpec::Vec(

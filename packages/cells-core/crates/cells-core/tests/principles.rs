@@ -1740,3 +1740,90 @@ fn a_literal_index_past_a_collect_is_an_error() {
         assert_eq!(errors_and_shown(&src), (codes, "＿".to_string()), "{from}");
     }
 }
+
+/// DIAGNOSTICS-2.1: a table's part, a table or a short description where
+/// no parent uses it is a warning; one in a `<setup>`, one made by a
+/// repeat or a select where it is used, and a matrix's row are not.
+#[test]
+fn a_misplaced_table_part_or_description_is_a_warning() {
+    let warnings = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| matches!(d.code, "doenet-w0107" | "doenet-w0266"))
+            .map(|d| d.code.to_string())
+            .collect()
+    };
+    for src in [
+        "<p>x <cell>A</cell></p>",
+        "<row><cell>D</cell></row>",
+        "<p>a <tabular><row><cell>1</cell></row></tabular></p>",
+        "<tabular><row>loose <cell>A</cell></row></tabular>",
+        "<tabular><column><cell>X</cell></column></tabular>",
+        "<section><shortDescription>s</shortDescription></section>",
+    ] {
+        assert_eq!(warnings(src).len(), 1, "{src}");
+    }
+    for src in [
+        "<setup><row><cell>D</cell></row></setup>",
+        "<matrix><row>1 2</row></matrix>",
+        r#"<tabular><repeat for="1 2" valueName="v"><row><cell>$v</cell></row></repeat></tabular>"#,
+        r#"<tabular><select><option><row><cell>1</cell></row></option></select></tabular>"#,
+        "<tabular><shuffle><row><cell>1</cell></row><row><cell>2</cell></row></shuffle></tabular>",
+        "<mathInput><shortDescription>s</shortDescription></mathInput>",
+    ] {
+        assert_eq!(warnings(src), Vec::<String>::new(), "{src}");
+    }
+}
+
+/// DIAGNOSTICS-2.8: what a graph writes that can't all be as written, and
+/// an attribute of one value written empty, are each a diagnostic.
+#[test]
+fn a_graph_setting_ignored_and_an_empty_style_setting_are_told() {
+    for (src, codes) in [
+        (
+            r#"<graph xMin="5" xMax="-5"/>"#,
+            vec!["cells-graph-bounds-cross"],
+        ),
+        (r#"<graph xMin="20"/>"#, vec!["cells-graph-bounds-cross"]),
+        (r#"<graph xMin="-20" yMax="3"/>"#, vec![]),
+        (
+            r#"<graph size="small" width="500px"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph fixed fixAxes="false"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph identicalAxisScales aspectRatio="2" xMin="0" xMax="10" yMin="0" yMax="10"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph identicalAxisScales aspectRatio="2" xMin="0" xMax="20" yMin="0" yMax="10"/>"#,
+            vec![],
+        ),
+        (
+            r#"<graph><text anchor="(3,4)" positionFromAnchor="bogus">a</text></graph>"#,
+            vec!["cells-bad-keyword"],
+        ),
+        (
+            r#"<graph><text anchor="(3,4)" positionFromAnchor="upperRight">a</text></graph>"#,
+            vec![],
+        ),
+        (
+            r#"<graph><point styleNumber="" markerSize="">(1,2)</point></graph>"#,
+            vec!["doenet-e0072", "doenet-e0072"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}

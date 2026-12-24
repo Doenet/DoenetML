@@ -1087,13 +1087,6 @@ expect:
         - level: warning
           marks: <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#4137"
-        reason: "no warning, and the text and tags are drawn as cells"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<spreadsheet minNumRows=\"2\" minNumColumns=\"2\">hello'
 ```
 
 ```yaml case
@@ -1178,15 +1171,6 @@ expect:
               marks: "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>",
               code: doenet-w0107,
           }
-expectedFailures:
-    cells:
-        ref: "#4024"
-        reason: "no warning for a child a tabular or a row doesn't use"
-        fails:
-            - 'after the load: no warning at "<row>loose'
-            - 'after the load: no warning at "<row><sequence'
-            - 'after the load: no warning at "<tabular>text'
-            - 'after the load: no warning at "<tabular><row><cell>B</cell></row><cell>C'
 ```
 
 ```yaml case
@@ -1210,14 +1194,6 @@ expectedFailures:
             - 'after the load: no warning at "<p>x <cell>A</cell> y</p>"'
             - 'after the load: no warning at "<cell>B</cell>"'
             - 'after the load: no warning at "<row><cell>D</cell></row>"'
-    cells:
-        ref: "#4036"
-        reason: "no warning for a cell or a row where no parent uses it"
-        fails:
-            - 'after the load: no warning at "<p>x <cell>A</cell> y</p>"'
-            - 'after the load: no warning at "<cell>B</cell>"'
-            - 'after the load: no warning at "<p>u <row><cell>C</cell></row> v</p>"'
-            - 'after the load: no warning at "<row><cell>D</cell></row>"'
 ```
 
 ```yaml case
@@ -1231,13 +1207,6 @@ expect:
         - level: warning
           marks: <p>c <tabular><row><cell>2</cell></row></tabular> d</p>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#4036"
-        reason: "no warning for a table or a tabular in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>a <table>'
-            - 'after the load: no warning at "<p>c <tabular>'
 ```
 
 ```yaml case
@@ -1278,12 +1247,6 @@ expect:
           code: doenet-w0107
     renders:
         s: { kind: spreadsheet, numRows: 1, numColumns: 1, rows: [[x]] }
-expectedFailures:
-    cells:
-        ref: "#4036"
-        reason: "no warning for a spreadsheet in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>a <spreadsheet'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
@@ -4034,15 +3997,6 @@ expectedFailures:
             - 'after the load: no warning at "lineStyle=\"\""'
             - 'after the load: no warning at "lineWidth=\"\""'
             - 'after the load: no warning at "fillOpacity=\"\""'
-    cells:
-        ref: "#4229"
-        reason: "silent: sizes of null are drawn"
-        fails:
-            - 'after the load: no warning at "markerStyle=\"\""'
-            - 'after the load: no warning at "markerSize=\"\""'
-            - 'after the load: no warning at "lineStyle=\"\""'
-            - 'after the load: no warning at "lineWidth=\"\""'
-            - 'after the load: no warning at "fillOpacity=\"\""'
 ```
 
 ```yaml case
@@ -4130,11 +4084,6 @@ expectedFailures:
             - "after the load: $P.styleNumber is"
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
-            - 'after the load: no warning at "styleNumber=\"\""'
-    cells:
-        ref: "#4229"
-        reason: "no warning"
-        fails:
             - 'after the load: no warning at "styleNumber=\"\""'
 ```
 

@@ -53,7 +53,10 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
     list.extend(misplaced_award_content(dast, &shown));
+    list.extend(misplaced_tables_and_descriptions(dast, &shown));
     list.extend(comma_text_entries(dast, &shown));
+    list.extend(graph_settings(dast, &shown));
+    list.extend(positions_from_anchor(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -375,6 +378,152 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
     out
 }
 
+/// What a `<graph>` writes that can't all be as written, each a warning,
+/// where literals alone say so:
+///
+/// - bounds that cross, a minimum that isn't less than its maximum, one not
+///   written being its default, at the graph, which keeps them (#4079);
+/// - an attribute ignored in deference to another (DIAGNOSTICS-2.8, #4080),
+///   at it: `width` beside `size`; `fixAxes="false"` beside `fixed`; and,
+///   with all four bounds, `identicalAxisScales` and an `aspectRatio`, the
+///   maximum of the range too short for the ratio, which is lengthened.
+///
+/// None of an attribute read from a value, nor of a graph made from
+/// another, whose attributes are its source's too.
+fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let literal = |n: NodeId, name: &str| -> Option<String> {
+        let a = d.attr_peek(n, name)?;
+        d.attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| attr_text(d, a).trim().to_ascii_lowercase())
+    };
+    let number = |n: NodeId, name: &str| -> Option<f64> {
+        let text = literal(n, name)?;
+        let v = match text.split_once('/') {
+            Some((a, b)) => a.trim().parse::<f64>().ok()? / b.trim().parse::<f64>().ok()?,
+            None => text.parse::<f64>().ok()?,
+        };
+        v.is_finite().then_some(v)
+    };
+    let on = |n: NodeId, name: &str| matches!(literal(n, name).as_deref(), Some("" | "true"));
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || d.str(n) != "graph"
+            || shown.contains(&n)
+            || d.copy_kind(n).is_some()
+        {
+            continue;
+        }
+        let mut ignored = |name: &str, message: String| {
+            let mut w = Diagnostic::warning("cells-attribute-ignored", Some(n), message);
+            w.attribute = Some(name.to_string());
+            out.push(w);
+        };
+        if d.attr_peek(n, "size").is_some() && d.attr_peek(n, "width").is_some() {
+            ignored(
+                "width",
+                "the `width` attribute is ignored, because `size` gives the graph's width: write one of them"
+                    .to_string(),
+            );
+        }
+        if on(n, "fixed") && literal(n, "fixAxes").as_deref() == Some("false") {
+            ignored(
+                "fixAxes",
+                "`fixAxes=\"false\"` is ignored, because the graph is `fixed`, which fixes its axes too"
+                    .to_string(),
+            );
+        }
+        // A bound written as a number, or its default where not written;
+        // None where a value gives it.
+        let bound = |name: &str, default: f64| match d.attr_peek(n, name) {
+            None => Some(default),
+            Some(_) => number(n, name),
+        };
+        let (x, y) = (
+            bound("xMin", -10.0).zip(bound("xMax", 10.0)),
+            bound("yMin", -10.0).zip(bound("yMax", 10.0)),
+        );
+        if let (Some((x0, x1)), Some((y0, y1))) = (x, y)
+            && x0 < x1
+            && y0 < y1
+            && on(n, "identicalAxisScales")
+            && ["xMin", "xMax", "yMin", "yMax"]
+                .iter()
+                .all(|b| d.attr_peek(n, b).is_some())
+            && let Some(ratio) = number(n, "aspectRatio").filter(|&r| r > 0.0)
+        {
+            let (wide, tall) = (x1 - x0, y1 - y0);
+            let far = (wide - ratio * tall).abs() > 1e-10 * wide.max(ratio * tall);
+            if far {
+                let name = if wide < ratio * tall { "xMax" } else { "yMax" };
+                ignored(
+                    name,
+                    format!(
+                        "the `{name}` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`"
+                    ),
+                );
+            }
+        }
+        let crossed: Vec<&str> = [("xMin` and `xMax", x), ("yMin` and `yMax", y)]
+            .into_iter()
+            .filter(|(_, range)| range.is_some_and(|(lo, hi)| lo >= hi))
+            .map(|(names, _)| names)
+            .collect();
+        if !crossed.is_empty() {
+            out.push(Diagnostic::warning(
+                "cells-graph-bounds-cross",
+                Some(n),
+                format!(
+                    "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
+                    crossed.join("`, `")
+                ),
+            ));
+        }
+    }
+    out
+}
+
+/// An error at each `positionFromAnchor` written as text that is no
+/// position (DIAGNOSTICS-2.8, #4238): it is read as not written, and what
+/// it places is centered.
+fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::components::LINE_LABEL_POSITIONS as POSITIONS;
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || shown.contains(&n)
+            || ComponentType::from_tag(d.str(n)).is_none()
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "positionFromAnchor") else {
+            continue;
+        };
+        if !d
+            .attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+        {
+            continue;
+        }
+        let text = attr_text(d, a).trim().to_string();
+        if text.is_empty() || POSITIONS.iter().any(|p| text.eq_ignore_ascii_case(p)) {
+            continue;
+        }
+        out.push(Diagnostic::error(
+            Some(n),
+            &crate::error::Error::BadKeyword {
+                attr: "positionFromAnchor".to_string(),
+                text,
+                allowed: POSITIONS.join(", "),
+            },
+        ));
+    }
+    out
+}
+
 /// Content an award holds that it can't (#3667), a warning
 /// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
 /// `<award>`, looked through groups, at the award; and a `<when>` in a
@@ -630,6 +779,192 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
             _ => {}
         }
     }
+    found
+}
+
+/// A part of a table, a table or a short description where no parent uses
+/// it, a warning (`doenet-w0107`, DIAGNOSTICS-2.1) at the parent, or at
+/// the tag where the document is its parent and is not written:
+///
+/// - what a `<tabular>`, a `<row>` or a `<spreadsheet>` doesn't use, text
+///   or a tag (#4024, #4137), and the `<cell>`s of a tabular's `<column>`,
+///   at the column (`doenet-w0266`);
+/// - a `<cell>` or a `<row>` outside a table, and a `<table>`, a
+///   `<tabular>` or a `<spreadsheet>` in a paragraph (#4036);
+/// - a `<shortDescription>` in a paragraph, a `<div>`, a division or the
+///   document (#4093);
+/// - a `<label>` in a paragraph or a `<div>`, which labels nothing there
+///   (`cells-label-labels-nothing`), at the label, drawn as written
+///   (#4128). One with `for` or `forObject` says what it labels.
+///
+/// A group, a repeat, a case or a shuffle is looked through, a tag that is
+/// none of the core's has its own error, and what is in a `<setup>` is there to be
+/// referenced.
+fn misplaced_tables_and_descriptions(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+) -> Vec<Diagnostic> {
+    const WATCHED: &[&str] = &[
+        "cell",
+        "row",
+        "table",
+        "tabular",
+        "spreadsheet",
+        "shortDescription",
+        "label",
+    ];
+    let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| WATCHED.contains(&t))) {
+        return Vec::new();
+    }
+    // What holds blocks or a line of text: a table's part or a description
+    // does nothing directly in one.
+    let holds_content = |t: &str| {
+        matches!(t, "p" | "div" | "document")
+            || ComponentType::from_tag(t).is_some_and(|ty| {
+                ty.def().list_item == Some(crate::components::ListItemRole::Section)
+            })
+    };
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let structure = |n: NodeId| {
+        el(n).is_some_and(|t| {
+            matches!(t, "option" | "shuffle" | "sort") || LOOKED_THROUGH.contains(&t)
+        })
+    };
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while structure(p) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let in_setup = |n: NodeId| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if el(at) == Some("setup") {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    let mut found: Vec<Diagnostic> = Vec::new();
+    let mut invalid = |at: NodeId, holder: NodeId, children: &[String]| {
+        if found.iter().any(|f| f.node == Some(at)) {
+            return;
+        }
+        let tag = match el(holder) {
+            Some(tag) if !tag.is_empty() => tag.to_string(),
+            _ => "document".to_string(),
+        };
+        let children = children.join(", ");
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts([
+                ("componentType", tag.clone()),
+                ("children", children.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+            ..Diagnostic::warning(
+                "doenet-w0107",
+                Some(at),
+                format!("Invalid children for `<{tag}>`: Found invalid children: {children}"),
+            )
+        });
+    };
+    let mut others = Vec::new();
+    for n in NodeId::below(d.len()) {
+        let Some(t) = el(n) else { continue };
+        let watched = WATCHED.contains(&t) || t == "column";
+        if !watched || in_setup(n) {
+            continue;
+        }
+        let o = owner(n);
+        let o_tag = o.and_then(el);
+        // What it holds and doesn't use.
+        let uses: &[&str] = match t {
+            "tabular" => &["row", "column"],
+            "row" => &["cell"],
+            "spreadsheet" => &["cell", "row", "column", "cellBlock"],
+            _ => &[],
+        };
+        if !uses.is_empty() {
+            let mut unused: Vec<String> = Vec::new();
+            let mut todo: Vec<NodeId> = d.children(n).iter().rev().copied().collect();
+            while let Some(c) = todo.pop() {
+                let name = if structure(c) {
+                    todo.extend(d.children(c).iter().rev().copied());
+                    continue;
+                } else if d.kind(c) == NodeKind::Text && !d.str(c).trim().is_empty() {
+                    "string".to_string()
+                } else if let Some(k) = el(c)
+                    && !uses.contains(&k)
+                    // A collect stands for what it gathers.
+                    && !matches!(k, "setup" | "collect")
+                    && ComponentType::from_tag(k).is_some()
+                {
+                    format!("`<{k}>`")
+                } else {
+                    continue;
+                };
+                if !unused.contains(&name) {
+                    unused.push(name);
+                }
+            }
+            // A matrix's row holds its entries.
+            if !unused.is_empty() && !(t == "row" && o_tag == Some("matrix")) {
+                invalid(n, n, &unused);
+            }
+        }
+        // Where it is.
+        let at_top = o.is_none() || o_tag == Some("document");
+        match t {
+            "table" | "tabular" | "spreadsheet" if o_tag == Some("p") => {
+                let o = o.unwrap_or(n);
+                invalid(o, o, &[format!("`<{t}>`")]);
+            }
+            // At the tag itself at the top level (#4036). One made from
+            // another there is named to be read (`$e.text`), as in a setup.
+            "cell" | "row" if at_top && d.copy_kind(n).is_none() => {
+                invalid(n, o.unwrap_or(Dast::ROOT), &[format!("`<{t}>`")]);
+            }
+            "cell" | "row" if at_top => {}
+            "cell" | "row" | "shortDescription" if at_top || o_tag.is_some_and(holds_content) => {
+                let o = o.unwrap_or(n);
+                invalid(o, o, &[format!("`<{t}>`")]);
+            }
+            _ => {}
+        }
+        match t {
+            "column"
+                if o_tag == Some("tabular")
+                    && d.children(n).iter().any(|&c| el(c) == Some("cell")) =>
+            {
+                others.push(Diagnostic::warning(
+                    "doenet-w0266",
+                    Some(n),
+                    "The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders."
+                        .to_string(),
+                ));
+            }
+            "label"
+                if matches!(o_tag, Some("p" | "div"))
+                    && d.attr_peek(n, "for").is_none()
+                    && d.attr_peek(n, "forObject").is_none()
+                    // One made from another shows that one's words.
+                    && d.copy_kind(n).is_none() =>
+            {
+                others.push(Diagnostic::warning(
+                    "cells-label-labels-nothing",
+                    Some(n),
+                    "this `<label>` labels nothing, so it is drawn as text: write it in what it labels, or say what that is with `for`"
+                        .to_string(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    found.extend(others);
     found
 }
 
