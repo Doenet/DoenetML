@@ -344,8 +344,19 @@ impl<'c> Builder<'c> {
             Resolved::Comp(c) => Ok(c),
             Resolved::Iter(repeat, s) => {
                 let comps = self.iteration_components(repeat, s);
-                if comps.len() == 1 {
-                    Ok(comps[0])
+                if let [one] = comps[..] {
+                    // A pick that is a group of one, beside options of its
+                    // component's type, stands for that component (#3668),
+                    // as the template graph has it.
+                    let mut one = one;
+                    if self.comp_choice.contains_key(&repeat) {
+                        while self.components.component_type[one.index()].stands_for_its_one()
+                            && let [held] = self.child_comps(one)[..]
+                        {
+                            one = held;
+                        }
+                    }
+                    Ok(one)
                 } else {
                     Err(Error::AmbiguousIteration(
                         self.compiled.ref_display(plan),

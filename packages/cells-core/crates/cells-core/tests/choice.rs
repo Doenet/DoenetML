@@ -686,3 +686,94 @@ fn a_copy_of_a_select_picks_as_many_as_it_writes_or_its_referent() {
     // Two picks, joined with no separator in this text.
     assert_eq!(text(&doc, "p"), "11");
 }
+
+/// An option that is a group of one, beside options of its component's
+/// type, stands for that component in a whole pick, whichever is drawn
+/// (CHOICES-1.5, #3668). One that writes a `hide` is refused, as the hide
+/// would be lost.
+#[test]
+fn a_group_of_one_is_picked_as_its_component() {
+    let src = r#"<math name="m">3</math><group name="g"><math>4</math></group>
+<select name="s"><option>$m</option><option>$g</option><option><group>$m</group></option></select>
+<p name="p">$s</p><math name="t" simplify>$s+1</math>"#;
+    let mut seen = std::collections::HashSet::new();
+    for seed in 0..20 {
+        let doc = load_seeded(src, seed);
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let shown = text(&doc, "p");
+        let more: f64 = text(&doc, "t").parse().unwrap();
+        assert_eq!(shown.parse::<f64>().unwrap() + 1.0, more, "seed {seed}");
+        seen.insert(shown);
+    }
+    assert_eq!(seen.len(), 2);
+    let (_, e) = load_error(
+        r#"<select name="s"><option><group hide><math>3</math></group></option><option><math>3</math></option></select><math>$s</math>"#,
+    );
+    assert!(e.contains("names a whole pick"), "{e}");
+}
+
+/// A bare reference to a select of one shows its pick whole, whatever it
+/// holds: several components, text beside one, a paragraph, components of
+/// different types, a hidden group (#3015).
+#[test]
+fn a_bare_reference_shows_the_whole_pick() {
+    for options in [
+        "<option><math>1</math> z</option><option>w <math>2</math></option>",
+        "<option><group><math>1</math> z</group></option><option><math>2</math></option>",
+        "<option><math>1</math> and <text>t</text></option><option><text>u</text></option>",
+        "<option><p>a</p></option><option><p>b</p></option>",
+        "<option><math>1</math></option><option><text>u</text></option>",
+        "<option><group hide><math>1</math></group></option><option><math>2</math></option>",
+        "<option>$g</option><option><math>2</math></option>",
+    ] {
+        let mut seen = std::collections::HashSet::new();
+        for seed in 0..12 {
+            let doc = load_seeded(
+                &format!(
+                    r#"<setup><group name="g"><math>8</math> y</group></setup><section name="a"><select name="s">{options}</select></section><section name="b">$s</section><section name="c"><group>$s</group></section>"#
+                ),
+                seed,
+            );
+            assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+            let shown = text(&doc, "a");
+            assert_eq!(text(&doc, "b"), shown, "{options}, seed {seed}");
+            assert_eq!(text(&doc, "c"), shown, "{options}, seed {seed}");
+            seen.insert(shown);
+        }
+        assert_eq!(seen.len(), 2, "{options}");
+    }
+}
+
+/// A choice shown again shows what its source drew, in a select or a
+/// sampler inside a branch too (CHOICES-1.1, #3015); one it can't follow,
+/// in a repeat, is refused rather than drawn anew.
+#[test]
+fn a_choice_shown_again_draws_nothing_anew() {
+    let select = r#"<select type="number">1 2 3 4 5 6 7 8 9 10 11 12</select>"#;
+    let sampler = r#"<selectFromSequence from="1" to="1000"/>"#;
+    for held in [
+        select.to_string(),
+        sampler.to_string(),
+        format!("<select><option>{select} y</option></select>"),
+    ] {
+        for choice in [
+            format!(r#"<select name="s"><option>{held} z</option></select>"#),
+            format!(
+                r#"<conditionalContent name="s"><case condition="true">{held} z</case></conditionalContent>"#
+            ),
+        ] {
+            for seed in 0..6 {
+                let doc = load_seeded(
+                    &format!(r#"<p name="a">{choice}</p><p name="b">$s</p>"#),
+                    seed,
+                );
+                assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+                assert_eq!(text(&doc, "b"), text(&doc, "a"), "{choice}, seed {seed}");
+            }
+        }
+    }
+    let (_, e) = load_error(&format!(
+        r#"<p><select name="s"><option><repeat for="1 2">{sampler}</repeat> z</option></select></p><p>$s</p>"#
+    ));
+    assert!(e.contains("would make them anew"), "{e}");
+}

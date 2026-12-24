@@ -598,6 +598,14 @@ impl Dast {
             .any(|p| self.path_i_count[p.index()] > 0)
     }
 
+    /// Whether macro `n`'s last path part carries an index (`$s[1]`, not
+    /// `$o[2].s`): it names one entry of what the path reaches.
+    pub fn macro_ends_in_index(&self, n: NodeId) -> bool {
+        self.macro_parts(n)
+            .next_back()
+            .is_some_and(|p| self.path_i_count[p.index()] > 0)
+    }
+
     /// Whether a part of any macro's path is `name`, ignoring case
     /// (`$P.fixed` has the part `fixed`): what the source may reference,
     /// told coarsely. A site's reference is not the source's, so it plans

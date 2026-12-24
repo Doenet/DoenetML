@@ -563,6 +563,17 @@ impl Outlining<'_> {
     }
 }
 
+/// What an option holds, for a bare reference to its pick.
+enum Copied {
+    /// One component, of this type.
+    Type(ComponentType),
+    /// What outlining can't tell: a `$ref` through an index, a property or
+    /// a branch, or to nothing.
+    Unknown,
+    /// Nothing, several components, or text.
+    Several,
+}
+
 /// Outlining, extends and copies of a reactive choice (#3767).
 impl Outlining<'_> {
     /// Rebuild each extend or copy of a reactive choice from its referent's
@@ -608,11 +619,11 @@ impl Outlining<'_> {
     }
 
     /// The extend a bare `$ref` child `id` makes when it names a reactive
-    /// choice or a select of several (no prop, no index): an element of
+    /// choice, or a select whose pick no one component stands for (no prop,
+    /// no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    /// `late`, once the container copies are made, a select of several
-    /// alone.
+    /// `late`, once the container copies are made, a select alone.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
@@ -649,14 +660,15 @@ impl Outlining<'_> {
             };
             // A `<group>` is looked through, never rebuilt. A select of
             // several is shown again with its picks (ADR 0140); one of one
-            // stands in as its pick.
-            let def = &self.settled.choices[cid.index()];
-            let kind = if late {
-                !def.reactive && def.num_to_select != Some(1)
+            // stands in as its pick, where one component can.
+            let component_type = el.component_type;
+            let reactive = self.settled.choices[cid.index()].reactive;
+            let kind = if reactive {
+                !late
             } else {
-                def.reactive || def.num_to_select != Some(1)
+                !self.pick_stands_in(cid)
             };
-            (kind && !el.component_type.plays(Role::Group)).then_some((p, el.component_type))
+            (kind && !component_type.plays(Role::Group)).then_some((p, component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
@@ -668,6 +680,80 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         self.work.to_plan.push((t, e));
         Some((e, p))
+    }
+
+    /// Whether one component stands for the pick of select `cid`, named
+    /// bare: it picks one, and each option holds one component that can be
+    /// copied, all of one type as far as outlining tells, and no text
+    /// beside it, or text alone. Of any other, a part would be lost or
+    /// nothing shown, so it is shown again whole (#3015).
+    fn pick_stands_in(&mut self, cid: ChoiceId) -> bool {
+        let def = &self.settled.choices[cid.index()];
+        if def.num_to_select != Some(1) {
+            return false;
+        }
+        let branches = def.branches.clone();
+        let words = |c: &Child| matches!(c, Child::Text(_));
+        if branches
+            .iter()
+            .all(|&b| self.outlined(b).children.iter().all(words))
+        {
+            return true;
+        }
+        let mut first = None;
+        branches.into_iter().all(|b| {
+            let children = self.outlined(b).children.clone();
+            match self.one_copied(b, &children, 0) {
+                Copied::Type(ty) => ty.copyable() && *first.get_or_insert(ty) == ty,
+                Copied::Unknown => true,
+                Copied::Several => false,
+            }
+        })
+    }
+
+    /// What `children`, of template `t`, hold, looking through a group, a
+    /// pick or a case of one, and through a `$ref`.
+    fn one_copied(&mut self, t: TemplateId, children: &[Child], depth: u32) -> Copied {
+        let d = self.dast;
+        let mut kept = children
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()));
+        let (Some(one), None) = (kept.next(), kept.next()) else {
+            return Copied::Several;
+        };
+        let (et, e) = match *one {
+            Child::Text(_) => return Copied::Several,
+            Child::Elem(e) => (t, e),
+            Child::Macro(id) => {
+                let RefChild { node, owner, .. } = self.outlined(t).ref_children[id.index()];
+                let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+                let n = self.ar.refs.len();
+                let target = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, node)
+                    .ok()
+                    .filter(|p| self.ar.refs[p.index()].prop.is_none())
+                    .and_then(|p| self.rd().static_target(&self.ar, t, p));
+                self.ar.truncate_refs(n);
+                match target {
+                    Some(at) => at,
+                    None => return Copied::Unknown,
+                }
+            }
+        };
+        let row = &self.outlined(et).elems[e.index()];
+        let ty = row.component_type;
+        if !ty.plays(Role::Group) || depth > 16 {
+            return Copied::Type(ty);
+        }
+        if row.extend.is_some() {
+            return Copied::Unknown;
+        }
+        // A group's own `hide` is kept by showing it whole.
+        if row.node != NodeId::NONE && d.attr_peek(row.node, "hide").is_some() {
+            return Copied::Several;
+        }
+        let held = row.children.clone();
+        self.one_copied(et, &held, depth + 1)
     }
 
     /// Choice `e` of template `t` extending prop `p` (`<feedback
@@ -875,9 +961,9 @@ impl Outlining<'_> {
     /// extends its counterpart in `src`'s branch `k` (ADR 0140 decision 3,
     /// as ADR 0128 decision 1 links a repeat's iterations), so the two are
     /// one: one state, and a write to either is the source's. A select
-    /// links where it picks one; the pick of a select of several, and a
-    /// component with a body of its own (a select, a repeat), stay their
-    /// own, refused if they hold state (`refuse_stateful_extends`).
+    /// links where it picks one, and one in a branch takes the picks of its
+    /// counterpart; the pick of a select of several, and a repeat, stay
+    /// their own, refused if they hold state (`refuse_stateful_extends`).
     pub(super) fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
         let def = &self.settled.choices[src.index()];
         if !def.reactive && def.num_to_select != Some(1) {
@@ -912,15 +998,21 @@ impl Outlining<'_> {
             let pick = if reactive { k as i64 + 1 } else { 1 };
             for y in ElemId::below(self.outlined(ys).elems.len()) {
                 let row = &self.outlined(ys).elems[y.index()];
-                if row.cloned || !matches!(row.body, Body::Plain) {
+                if row.cloned {
                     continue;
                 }
                 let Some(&x) = by_node.get(&row.node) else {
                     continue;
                 };
-                if !matches!(self.outlined(xs).elems[x.index()].body, Body::Plain) {
-                    continue;
-                }
+                // A choice in the branch, written there: its own branches
+                // are linked likewise, a select's picks its counterpart's.
+                let nested = match (&row.body, &self.outlined(xs).elems[x.index()].body) {
+                    (Body::Plain, Body::Plain) => None,
+                    (&Body::Choice(own), &Body::Choice(src)) if row.extend.is_none() => {
+                        Some((own, src))
+                    }
+                    _ => continue,
+                };
                 let mut steps: Vec<Step> = base.steps.iter().map(|s| s.shifted(1)).collect();
                 steps.push(Step::Item(
                     crate::components::Collection::Picks,
@@ -934,6 +1026,13 @@ impl Outlining<'_> {
                     None,
                     RefDisplay::Spelled("(the choice's branch)".into()),
                 ));
+                if let Some((own, src)) = nested {
+                    if !self.settled.choices[src.index()].reactive {
+                        self.settled.choices[own.index()].follows = Some(link);
+                    }
+                    self.link_rebuilt_branches(link, own, src);
+                    continue;
+                }
                 let row = &mut self.outlined_mut(ys).elems[y.index()];
                 row.extend = Some(link);
                 row.cloned = true;

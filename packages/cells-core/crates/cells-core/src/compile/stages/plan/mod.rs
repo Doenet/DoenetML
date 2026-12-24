@@ -394,9 +394,10 @@ impl<'a> Planning<'a> {
             .filter_map(|&(t, e)| {
                 let row = self.rd.own_row(t, e);
                 // A conditional rebuilt in a linked copy of what holds it
-                // (#3839): its cases made anew.
+                // (#3839), or a choice shown again by an extend or a bare
+                // reference (#3015): its branches made anew.
                 if let Body::Choice(cid) = row.body
-                    && row.node == NodeId::NONE
+                    && (row.node == NodeId::NONE || row.extend.is_some())
                     && row.source != NodeId::NONE
                     && row.copy != CopyKind::Copy
                     && !self.tables[t.index()].is_box(e)
@@ -462,7 +463,11 @@ impl<'a> Planning<'a> {
                         // A bare `$r` shows what is drawn as text, which
                         // no drag reaches.
                         || (ty.def().flags.located && !bare)
-                        || matches!(row.body, Body::Choice(cid) if !self.rd.choice(cid).reactive)
+                        || matches!(row.body, Body::Choice(cid) if {
+                            // One that takes another's picks draws none.
+                            let def = self.rd.choice(cid);
+                            !def.reactive && def.follows.is_none()
+                        })
                         || self.tables[b.index()].plans[x.index()]
                             .props
                             .iter()
@@ -752,6 +757,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
         self.plan_links(t, e)?;

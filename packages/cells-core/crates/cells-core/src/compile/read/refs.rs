@@ -4783,6 +4783,11 @@ pub(super) fn parse_index(mut chars: impl Iterator<Item = char>) -> Option<i64> 
 /// What both outlining and planning read of a reference: its referent's type,
 /// and a choice's interface a path steps into.
 impl<'a> SourceReader<'a> {
+    /// The pick container copy `e` of template `t` was cloned from.
+    pub(in crate::compile) fn pick_copied(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.pick_copies.get(&(t, e)).copied()
+    }
+
     /// A repeat's `for` that is a bare `$s` of a `<select>` (no index, no
     /// prop), as the whole select: its plan, ending at the select, and
     /// the select's choice; None for anything else. A bare `$s` elsewhere
