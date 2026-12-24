@@ -161,7 +161,11 @@ impl Outlining<'_> {
             return None;
         }
         let d = self.dast;
-        if el.component_type.lists_points() && extend.is_none() {
+        // A list, which its content gives: a shape lists its points too,
+        // but by an attribute.
+        if el.component_type.def().children.kind == crate::components::ChildrenKind::List
+            && extend.is_none()
+        {
             // `maxNumber` cuts a list of its own pieces alone.
             if d.attr_peek(node, "maxNumber").is_some() {
                 return None;
