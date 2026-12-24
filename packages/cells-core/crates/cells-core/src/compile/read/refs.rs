@@ -671,7 +671,7 @@ impl<'a> SourceReader<'a> {
         let Some(id) = names.id_of(self.dast, name) else {
             return Ok(self.automatic_document_name(t, name));
         };
-        let doc = crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, from);
+        let doc = crate::compile::ir::names::elem_doc(self.dast, self.outlined(t), from);
         self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
     }
@@ -738,8 +738,7 @@ impl<'a> SourceReader<'a> {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
-                if a != ROOT_SCOPE
-                    && crate::compile::ir::names::elem_doc(self.dast, &tpl.elems, a) != doc
+                if a != ROOT_SCOPE && crate::compile::ir::names::elem_doc(self.dast, tpl, a) != doc
                 {
                     return match names.sealed_at(t, a, id) {
                         NameHit::One(e) => Ok(Some((hops, e))),

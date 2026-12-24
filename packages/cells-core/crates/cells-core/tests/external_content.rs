@@ -271,3 +271,45 @@ fn an_external_module_attribute_is_read_in_the_document_that_writes_it() {
     assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
     assert_eq!(prop_value(&doc, "c.q.value"), 3.0);
 }
+
+#[test]
+fn a_conditional_in_external_content_holds_its_own_names() {
+    // `<group name="ca"><boolean name="ic">true</boolean></group>
+    // <conditionalContent name="cc" condition="true"><p><answer name="ic">
+    // <award><when>$ca.ic</when></award></answer></p>
+    // </conditionalContent>`, and a case of two numbers, inside the content `s` loaded: the case's names
+    // are the content's, seen in the case, through the conditional and from
+    // outside through the edge. `$ca.ic` is the boolean, though the case
+    // holds an answer of the name.
+    let answer = el("answer")
+        .name("ic")
+        .child(el("award").child(el("when").child(mac("ca.ic"))));
+    let choice = el("conditionalContent")
+        .name("cc")
+        .attr("condition", "true")
+        .child(el("p").child(answer));
+    let numbers = el("conditionalContent")
+        .name("two")
+        .attr("condition", "true")
+        .child(number("a", "4"))
+        .child(reads("b", "a"));
+    let dast = document([
+        el("section")
+            .name("s")
+            .child(
+                el("group")
+                    .name("ca")
+                    .child(el("boolean").name("ic").text("true"))
+                    .source_doc(1),
+            )
+            .child(choice.source_doc(1))
+            .child(numbers.source_doc(1))
+            .child(reads("q", "two.b").source_doc(1)),
+        reads("through", "s.two.b"),
+        reads("bare", "s.q"),
+    ]);
+    let doc = load(dast).unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+    assert_eq!(prop_value(&doc, "through.value"), 4.0);
+    assert_eq!(prop_value(&doc, "bare.value"), 4.0);
+}

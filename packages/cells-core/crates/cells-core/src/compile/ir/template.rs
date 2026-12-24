@@ -410,6 +410,9 @@ pub(crate) struct SealedTemplate {
 pub(crate) struct Outlined {
     /// (template, element) of the repeat or choice this template belongs to.
     pub(crate) parent: Option<(TemplateId, ElemId)>,
+    /// The source document the element holding the template came from
+    /// (NAMES-1.6), whose names its root holds: 0 for the document itself.
+    pub(in crate::compile) doc: u32,
     /// The `<case>` or `<else>` a choice's branch is written in, whose
     /// inherited attributes (`fixed`, ...) its content takes, as from an
     /// element around it: a case is no element of its own.
