@@ -1572,3 +1572,105 @@ fn an_input_of_a_conditional_shown_again_in_a_case_is_read() {
         assert_eq!(text(&doc, "p"), "5 5", "{made}");
     }
 }
+
+/// A setup beside the one component of an option, a case or a group is no
+/// component of it (LISTS-2.4): among a list's items, the wrapper is that
+/// component.
+#[test]
+fn a_setup_in_a_wrapper_among_a_lists_items_is_no_item() {
+    let one = r#"<math name="e">1</math><setup><number name="k">3</number></setup>"#;
+    for wrapper in [
+        format!("<select><option>{one}</option></select>"),
+        format!("<conditionalContent><else>{one}</else></conditionalContent>"),
+        format!("<group>{one}</group>"),
+    ] {
+        let doc = load(&format!(
+            r#"<list name="l">{wrapper} <math>2</math></list><p name="p">$l;$l[1];$l.numItems;$e</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "1, 2;1;2;1", "{wrapper}");
+        assert_eq!(
+            doc.diagnostics().len(),
+            0,
+            "{wrapper}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A literal index past what every case holds, or below 1, is an error at
+/// the reference (DIAGNOSTICS-2.7), in a copy of the conditional as in the
+/// conditional itself.
+#[test]
+fn an_index_past_every_case_is_an_error_through_copies_too() {
+    let repeat = |of: &str| format!(r#"<repeat for="{of}" valueName="v"><math>$v</math></repeat>"#);
+    for (first, second, k) in [
+        (
+            "<list>1 2</list>".to_string(),
+            "<list>3 4 5</list>".into(),
+            4,
+        ),
+        (
+            "<math>(1,2)</math>".into(),
+            "<math>(3,4,5)</math>".into(),
+            4,
+        ),
+        ("<math>1</math>".into(), "<math>2</math>".into(), 1),
+        (repeat("1 2"), repeat("3 4 5"), 4),
+        (repeat("1 2"), repeat("3 4 5"), 0),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{first}</case><else>{second}</else></conditionalContent><conditionalContent name="d" extend="$cc"/><conditionalContent name="e" extend="$d"/><group name="g" extend="$e"/><p name="p">$cc[{k}]|$d[{k}]|$e[{k}]|$g[{k}]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            text(&doc, "p"),
+            "\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f}",
+            "{second} {k}"
+        );
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert_eq!(errors.len(), 4, "{second} {k}: {errors:?}");
+    }
+}
+
+/// An index some case has is that case's entry while it shows, whichever
+/// case is written first, and however each writes its entries.
+#[test]
+fn an_index_one_case_has_is_its_entry_whichever_is_first() {
+    let doc_of = |first: &str, second: &str| {
+        load(&format!(
+            r#"<booleanInput name="b"/><setup><math name="m">(7,8,9)</math></setup><conditionalContent name="cc"><case condition="$b"><math name="x">{first}</math></case><else><math name="x">{second}</math></else></conditionalContent><p name="p">$cc[3];$cc.x[3];$cc.x.value[3];$cc[1]</p>"#
+        ))
+        .unwrap()
+    };
+    for (first, second, before, after) in [
+        ("(1,2)", "(3,4,5)", "5;5;5;3", "_;_;_;1"),
+        ("(3,4,5)", "(1,2)", "_;_;_;1", "5;5;5;3"),
+        ("(1,2)", "$m", "9;9;9;7", "_;_;_;1"),
+    ] {
+        let mut doc = doc_of(first, second);
+        assert_eq!(
+            doc.diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .count(),
+            0,
+            "{first} {second}"
+        );
+        assert_eq!(
+            text(&doc, "p"),
+            before.replace('_', "\u{ff3f}"),
+            "{first} {second}"
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(
+            text(&doc, "p"),
+            after.replace('_', "\u{ff3f}"),
+            "{first} {second}"
+        );
+    }
+}
