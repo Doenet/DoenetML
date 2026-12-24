@@ -85,7 +85,10 @@ impl Outlining<'_> {
             .choice_prop()
             .is_some();
         let tag = d.str(el).to_string();
-        let extends = d.extend_attr_count(el) > 0 && self.choice_own.is_none();
+        // Taken, so a choice in a branch outlined here is read as written.
+        let choice_own = self.choice_own.take();
+        let extends = d.extend_attr_count(el) > 0 && choice_own.is_none();
+        let choice_own = choice_own.filter(|&o| o != NodeId::NONE);
         if d.attr(el, "copySource").is_some() {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its interface names instead"
@@ -134,7 +137,7 @@ impl Outlining<'_> {
             // condition, always shown (#3765). A copy or an extend rebuilt
             // from it takes the condition it writes itself, and the
             // children it writes after its referent's (#3767).
-            let own = self.choice_own.filter(|&o| d.kind(o) == NodeKind::Element);
+            let own = choice_own.filter(|&o| d.kind(o) == NodeKind::Element);
             let condition = own
                 .and_then(|o| d.attr(o, "condition"))
                 .or_else(|| d.attr(el, "condition"));
@@ -164,8 +167,7 @@ impl Outlining<'_> {
                     NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
                         // A copy's own `condition` is that of the one case
                         // its referent's `condition` is written as (#3767).
-                        let own_condition = self
-                            .choice_own
+                        let own_condition = choice_own
                             .filter(|&o| d.kind(o) == NodeKind::Element)
                             .and_then(|o| d.attr(o, "condition"))
                             .filter(|_| {
@@ -273,12 +275,8 @@ impl Outlining<'_> {
             // copy="$s" numToSelect="2"/>`) picks as many; else the
             // source's (#3893).
             let own_count = |name: &str| {
-                self.choice_own
-                    .filter(|&o| {
-                        o != NodeId::NONE
-                            && d.kind(o) == NodeKind::Element
-                            && d.attr_peek(o, name).is_some()
-                    })
+                choice_own
+                    .filter(|&o| d.kind(o) == NodeKind::Element && d.attr_peek(o, name).is_some())
                     .unwrap_or(el)
             };
             let count_node = own_count("numToSelect");
@@ -639,6 +637,8 @@ impl Outlining<'_> {
     /// bare `$ref` child naming a reactive choice, written or rebuilt, is
     /// an extend of it there, rebuilt the same way.
     pub(super) fn rebuild_choice_extends(&mut self) {
+        self.groups_of_conditionals(0);
+        let templates = self.settled.templates.len();
         let pending = std::mem::take(&mut self.choice_extends);
         let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &(t, e) in &pending {
@@ -658,11 +658,95 @@ impl Outlining<'_> {
                         self.replace_ref_child(t, id, e);
                         self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
                     }
+                    // One naming a repeat, in a branch outlined here: made
+                    // as those written were.
+                    None if t.index() >= templates
+                        && let Some(e) = self.repeat_ref(t, id) =>
+                    {
+                        self.replace_ref_child(t, id, e);
+                        if !self.outlined(t).elems[e.index()].cloned {
+                            self.rebuild_repeat_or_box(t, e);
+                        }
+                    }
                     None => kept.push((t, id)),
                 }
             }
         }
         self.work.macros = kept;
+    }
+
+    /// Each `<group>` copy, from the `from`th on, that adds nothing to the
+    /// conditional it names: an extend of that conditional, as
+    /// `<conditionalContent extend="$cc"/>` is, not a container copy
+    /// (REFERENCES-2.2, #3811). One whose path outlining can't follow yet
+    /// is met when its copy is made.
+    fn groups_of_conditionals(&mut self, from: usize) {
+        let mut copies = self.container_copies.split_off(from);
+        loop {
+            let left = copies.len();
+            for (t, e) in std::mem::take(&mut copies) {
+                match self.conditional_grouped(t, e) {
+                    Some(ty) => {
+                        let el = &mut self.outlined_mut(t).elems[e.index()];
+                        el.component_type = ty;
+                        el.planned_as = ty;
+                        el.clones_pending = false;
+                        self.choice_extends.push((t, e));
+                    }
+                    None => copies.push((t, e)),
+                }
+            }
+            // A group of a group so made is one too.
+            if copies.len() == left {
+                break;
+            }
+        }
+        self.container_copies.extend(copies);
+    }
+
+    /// The type of the conditional that `<group>` copy `e` of template `t`
+    /// names and adds nothing to.
+    fn conditional_grouped(&mut self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.plays(Role::Group)
+            || el.extend.is_some()
+            || el.node == NodeId::NONE
+            || d.extend_attr_count(el.node) != 1
+            || !self.only_links(el.node)
+        {
+            return None;
+        }
+        let scope = el.name_scope;
+        let m = d
+            .attr_peek(el.node, "extend")
+            .and_then(|a| self.rd().single_macro(a))?;
+        let n = self.ar.refs.len();
+        let ty = Reader::new(d, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|p| self.ar.refs[p.index()].prop.is_none())
+            .and_then(|p| self.rd().static_target(&self.ar, t, p))
+            .map(|(rt, re)| self.outlined(rt).elems[re.index()].component_type)
+            .filter(|ty| ty.choice_prop().is_some());
+        self.ar.truncate_refs(n);
+        ty
+    }
+
+    /// Whether copy `node` is an `extend` with no content of its own: one
+    /// that is its referent again. A `copy` of a conditional is not: it
+    /// holds the case shown when it was made (#3841).
+    pub(super) fn only_links(&self, node: NodeId) -> bool {
+        self.dast.copy_kind(node).is_some_and(|k| !k.unlinked())
+            && self
+                .dast
+                .children(node)
+                .iter()
+                .all(|&c| match self.dast.kind(c) {
+                    NodeKind::Text => self.dast.str(c).trim().is_empty(),
+                    NodeKind::Other => true,
+                    _ => false,
+                })
     }
 
     /// Each bare `$ref` child that waited for the container copies it
@@ -950,6 +1034,10 @@ impl Outlining<'_> {
             let Body::Choice(cid) = referent.body else {
                 return Err(refused());
             };
+            // One made again inside what it names holds itself (NAMES-1.7).
+            if self.within_choice(t, rt, re) {
+                return Err(Error::Cycle(self.rd().elem_label(rt, re)));
+            }
             let reactive = self.settled.choices[cid.index()].reactive;
             // A copy with state keeps the draw: options of its own would
             // draw again (COPIES-1.3).
@@ -984,7 +1072,18 @@ impl Outlining<'_> {
             let was = std::mem::replace(&mut self.no_branch_names, true);
             let own = self.outlined(t).elems[e.index()].node;
             let was_own = self.choice_own.replace(own);
+            // A choice extending another in a branch of the referent is made
+            // before what links to it.
+            if depth < 16 {
+                for &(pt, pe) in pending {
+                    if self.settled.choices[cid.index()].branches.contains(&pt) {
+                        self.rebuild_choice_extend(pt, pe, None, pending, done, depth + 1);
+                    }
+                }
+            }
             let copies = self.repeat_copies.len();
+            let extends = self.choice_extends.len();
+            let groups = self.container_copies.len();
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
@@ -992,6 +1091,23 @@ impl Outlining<'_> {
             // the pass over those written has run.
             for (bt, be) in self.repeat_copies.split_off(copies) {
                 self.rebuild_repeat_or_box(bt, be);
+            }
+            self.groups_of_conditionals(groups);
+            // So is one that extends a choice (`<conditionalContent
+            // extend="$cc"/>`), and those in it.
+            for (bt, be) in self.choice_extends.split_off(extends) {
+                if depth < 16 {
+                    self.rebuild_choice_extend(bt, be, None, pending, done, depth + 1);
+                } else {
+                    let at = self.rd().elem_label(bt, be);
+                    self.boxes.box_in_place(
+                        &self.settled.templates,
+                        &mut self.tables,
+                        bt,
+                        be,
+                        Error::Cycle(at),
+                    );
+                }
             }
             // Writing no count of its own, it picks as many as its referent
             // (a copy of a copy, `<select copy="$s2"/>` of `<select
