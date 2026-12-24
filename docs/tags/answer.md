@@ -9217,17 +9217,6 @@ doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer
 expect:
     showsOf: [{ name: p, shows: "true" }]
     diagnostics: [{ level: warning, marks: aggregateScores="false" }]
-expectedFailures:
-    js:
-        ref: "#4373"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
-    cells:
-        ref: "#4373, #4347"
-        reason: "no warning, and aggregateScores is 1"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
