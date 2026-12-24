@@ -117,6 +117,10 @@ pub(in crate::compile) struct Arenas {
     /// a bare reference as content, which outlining expands (#3840).
     /// Elsewhere (a collect's `from`) it is refused at the reference.
     pub(in crate::compile) case_copy: bool,
+    /// The index planned already, by the first node of its expression, of
+    /// a path walked from another place than where it is written (an index
+    /// each case of a conditional reads its own collection at, #4584).
+    pub(in crate::compile) index_given: Option<(NodeId, IndexPlan)>,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -372,6 +376,40 @@ impl Arenas {
     pub(in crate::compile) fn push_ref(&mut self, plan: RefPlan) -> RefId {
         self.refs.push(plan);
         RefId::from_index(self.refs.len() - 1)
+    }
+
+    /// `plan` as read from `by` templates further down, the cells its
+    /// indices read (`$k` of `$r[$k]`) included, each a plan of its own.
+    pub(in crate::compile) fn plan_down(&mut self, plan: &RefPlan, by: u32) -> RefPlan {
+        let mut out = plan.clone();
+        out.hops += by;
+        for step in &mut out.steps {
+            if let Step::Iter(ix) | Step::Item(_, ix) = step {
+                *ix = self.index_down(ix, by);
+            }
+        }
+        for entry in &mut out.entries {
+            entry.index = self.index_down(&entry.index, by);
+        }
+        out
+    }
+
+    /// Index `ix` as read from `by` templates further down.
+    pub(in crate::compile) fn index_down(&mut self, ix: &IndexPlan, by: u32) -> IndexPlan {
+        let terms = ix
+            .terms
+            .iter()
+            .map(|term| match *term {
+                IndexTerm::Const(k) => IndexTerm::Const(k),
+                IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                IndexTerm::Cell(q, neg) => {
+                    let cell = self.refs[q.index()].clone();
+                    let cell = self.plan_down(&cell, by);
+                    IndexTerm::Cell(self.push_ref(cell), neg)
+                }
+            })
+            .collect();
+        IndexPlan { terms }
     }
 
     /// Record `p` as the result of a walk [`walks`](Self::walks) holds.

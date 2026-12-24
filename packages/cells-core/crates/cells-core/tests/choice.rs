@@ -1674,3 +1674,76 @@ fn an_index_one_case_has_is_its_entry_whichever_is_first() {
         );
     }
 }
+
+#[test]
+fn an_index_into_a_collection_every_case_has_reads_the_shown_cases_item_anywhere() {
+    let errors = |doc: &Document| {
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .count()
+    };
+    let cases = |a: &str, b: &str| {
+        format!(
+            r#"<mathInput name="k" prefill="1"/><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v">{a}</repeat></case><else><repeat name="x" for="3 4 5" valueName="v">{b}</repeat></else></conditionalContent>"#
+        )
+    };
+    let maths = cases("<math>$v</math>", "<math>$v</math>");
+    // A tag made from it, math written around it, a property and a name
+    // after it, and past what one case has (#4584, ADR 0143).
+    let mut doc = load(&format!(
+        r#"{maths}<p name="p"><math extend="$cc.x[1]"/>;<math>$cc.x[2]+1</math>;$cc.x[2].value;$cc.x[1].v;<math extend="$cc[2]"/>;<math extend="$cc.x[3]"/></p>"#
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc), 0);
+    assert_eq!(text(&doc, "p"), "3;4 + 1;4;3;4;5");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1;2 + 1;2;1;2;\u{ff3f}");
+    // By a cell, from an iteration too.
+    let mut doc = load(&format!(
+        r#"{maths}<p name="p">$cc.x[$k];<math extend="$cc.x[$k]"/>;<repeat for="7 8" valueName="w"><math>$cc.x[$k+1]+$w</math></repeat></p>"#
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc), 0);
+    assert_eq!(text(&doc, "p"), "3;3;4 + 7, 4 + 8");
+    type_into(&mut doc, "k", "2");
+    assert_eq!(text(&doc, "p"), "4;4;5 + 7, 5 + 8");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2;2;\u{ff3f} + 7, \u{ff3f} + 8");
+    // Points, a coordinate after the index.
+    let points = cases("<point>($v,1)</point>", "<point>($v,2)</point>");
+    let mut doc = load(&format!(
+        r#"{points}<graph><point name="P" extend="$cc.x[2]"/></graph><p name="p">$P;$cc.x[2].x</p>"#
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc), 0);
+    assert_eq!(text(&doc, "p"), "(4, 2);4");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(2, 1);2");
+}
+
+#[test]
+fn a_component_a_cell_picks_in_each_case_is_refused_where_it_is_read() {
+    // Refused at the reference: it was a panic, or a blank with no message.
+    let paragraphs = r#"<repeat name="x" for="1 2" valueName="v"><p>$v</p></repeat>"#;
+    let select = r#"<select name="x" numToSelect="2"><option><math>5</math></option><option><math>5</math></option></select>"#;
+    for (held, read) in [
+        (paragraphs, r#"$cc.x[$k]"#),
+        (paragraphs, r#"<p extend="$cc.x[$k]"/>"#),
+        (select, r#"<p>$cc.x[$k]</p>"#),
+    ] {
+        let doc = load(&format!(
+            r#"<mathInput name="k" prefill="1"/><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{held}</case><else>{held}</else></conditionalContent><section>{read}</section><p name="after">seen</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.diagnostics()
+                .iter()
+                .filter(|d| d.code == "cells-unsupported")
+                .count(),
+            1,
+            "{read}"
+        );
+        assert_eq!(text(&doc, "after"), "seen");
+    }
+}

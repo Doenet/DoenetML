@@ -4,8 +4,8 @@
 //! can write, which a reference reads as an interface name.
 
 use super::*;
-use crate::compile::BranchProp;
-use crate::compile::read::Typed;
+use crate::compile::read::{Typed, Written};
+use crate::compile::{BranchItem, BranchProp};
 use crate::components::PropType;
 
 /// What a branch gives for a property of its one component.
@@ -128,19 +128,38 @@ impl Outlining<'_> {
             return;
         }
         let joined = crate::components::types::join(&types);
-        let text: Box<str> = format!(".{name}").into();
-        let names = &mut self.settled.names;
-        let id = match names.ids.get(&text) {
-            Some(&id) => id,
-            None => {
-                let id = NameId::from_index(names.texts.len());
-                names.ids.insert(text.clone(), id);
-                names.texts.push(text);
-                id
-            }
-        };
+        let id = self.made_name(format!(".{name}"));
         let lacked = given.iter().any(|g| matches!(g, Given::Lacks));
-        for (&b, g) in branches.iter().zip(&given) {
+        self.make_in_branches(&branches, &given, joined.unwrap_or(types[0]), id, m);
+        self.settled
+            .branch_props
+            .insert(key, BranchProp { id, lacked });
+    }
+
+    /// The name-table id of `text`, a name no author can write.
+    fn made_name(&mut self, text: String) -> NameId {
+        let text: Box<str> = text.into();
+        let names = &mut self.settled.names;
+        if let Some(&id) = names.ids.get(&text) {
+            return id;
+        }
+        let id = NameId::from_index(names.texts.len());
+        names.ids.insert(text.clone(), id);
+        names.texts.push(text);
+        id
+    }
+
+    /// Make an element named `id` in each of `branches`, extending what
+    /// `given` has for it, or nothing, of type `blank`, for reference `m`.
+    fn make_in_branches(
+        &mut self,
+        branches: &[TemplateId],
+        given: &[Given],
+        blank: ComponentType,
+        id: NameId,
+        m: NodeId,
+    ) {
+        for (&b, g) in branches.iter().zip(given) {
             let (p, ty) = match *g {
                 Given::Is(p, ty) => (p, ty),
                 _ => (
@@ -153,7 +172,7 @@ impl Outlining<'_> {
                         display: RefDisplay::Written,
                         node: m,
                     }),
-                    joined.unwrap_or(types[0]),
+                    blank,
                 ),
             };
             let x = self.add_synthetic(b, ty, StrId::NONE);
@@ -162,9 +181,184 @@ impl Outlining<'_> {
             self.settled.branch_prop_elems.insert((b, x));
             self.settled.names.by_scope.insert((b, ROOT_SCOPE, id), x);
         }
+    }
+
+    /// Make what each index after a name every case of a conditional
+    /// declares reads (`$cc.x[2]`, `$x[$k].y`, `$cc[1]`), for the choices
+    /// from `from` on: in each case an element extending what the index
+    /// reads in that case's collection (ADR 0143, decision 3, #4584). One
+    /// of a type a reference can't read through a case keeps its refusal.
+    pub(super) fn make_branch_items(&mut self, from: usize) {
+        if self.settled.choices.len() <= from {
+            return;
+        }
+        let d = self.dast;
+        for k in 0..d.len() {
+            let m = NodeId::from_index(k);
+            if d.kind(m) != NodeKind::Macro || !d.macro_has_index(m) {
+                continue;
+            }
+            for (i, (part, &name)) in d.macro_parts(m).zip(d.macro_path(m)).enumerate() {
+                let mut indices = d.part_indices(part);
+                let (Some(expr), None) = (indices.next(), indices.next()) else {
+                    continue;
+                };
+                let (Some(id), Some(rest)) = (
+                    self.settled.names.id_of(d, name),
+                    self.rd().names_after(m, i),
+                ) else {
+                    continue;
+                };
+                for c in from..self.settled.choices.len() {
+                    let cid = ChoiceId::from_index(c);
+                    let at = self.settled.choices[c].at;
+                    let el = &self.outlined(at.0).elems[at.1.index()];
+                    if !self.settled.choices[c].reactive || self.tables[at.0.index()].is_box(at.1) {
+                        continue;
+                    }
+                    let own =
+                        el.name != StrId::NONE && self.settled.names.id_of(d, el.name) == Some(id);
+                    let scope = el.name_scope;
+                    let path: Box<[NameId]> = if own { Box::new([]) } else { Box::new([id]) };
+                    if self.rd().iface_indexable(cid, &path) {
+                        self.make_branch_item(cid, path, scope, m, i, expr, &rest);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Make what index `expr`, at place `i` of reference `m` with names
+    /// `rest` after it, reads after interface path `path` of `cid`, whose
+    /// conditional sees the names of scope `scope`.
+    #[allow(clippy::too_many_arguments)]
+    fn make_branch_item(
+        &mut self,
+        cid: ChoiceId,
+        path: Box<[NameId]>,
+        scope: ElemId,
+        m: NodeId,
+        i: usize,
+        expr: &[NodeId],
+        rest: &str,
+    ) {
+        let (at, branches) = {
+            let def = &self.settled.choices[cid.index()];
+            (def.at.0, def.branches.clone())
+        };
+        let warned = self.ar.warnings.len();
+        // The index as the conditional sees it: a reference elsewhere whose
+        // index names another component doesn't read these.
+        let index = Reader::new(self.dast, &self.settled).plan_index(
+            &mut self.ar,
+            at,
+            scope,
+            expr,
+            Written(self.dast, m),
+        );
+        self.ar.warnings.truncate(warned);
+        let Ok(index) = index else {
+            return;
+        };
+        let index = self.ar.index_down(&index, 1);
+        let same = |item: &BranchItem| {
+            item.path == path
+                && *item.rest == *rest
+                && crate::compile::read::same_index(&self.ar, &index, 1, &item.index, 1)
+        };
+        if self
+            .settled
+            .branch_items
+            .get(&cid)
+            .is_some_and(|items| items.iter().any(same))
+        {
+            return;
+        }
+        let given: Vec<Given> = branches
+            .iter()
+            .map(|&b| {
+                let NameHit::One(x) = self.rd().iface_hit(b, &path) else {
+                    return Given::Unread;
+                };
+                self.item_given_by(b, x, m, i, expr, &index)
+            })
+            .collect();
+        self.ar.warnings.truncate(warned);
+        let types: Vec<ComponentType> = given
+            .iter()
+            .filter_map(|g| match g {
+                Given::Is(_, ty) => Some(*ty),
+                _ => None,
+            })
+            .collect();
+        let joined = crate::components::types::join(&types)
+            .filter(|_| !given.iter().any(|g| matches!(g, Given::Unread)));
+        let Some(joined) = joined else {
+            for g in &given {
+                if let Given::Is(p, _) = *g {
+                    self.unplan(p);
+                }
+            }
+            return;
+        };
+        let items = self.settled.branch_items.entry(cid).or_default();
+        let id = format!(".[{}]", items.len());
+        let id = self.made_name(id);
+        self.make_in_branches(&branches, &given, joined, id, m);
         self.settled
-            .branch_props
-            .insert(key, BranchProp { id, lacked });
+            .branch_items
+            .entry(cid)
+            .or_default()
+            .push(BranchItem {
+                path,
+                index,
+                rest: rest.into(),
+                id,
+            });
+    }
+
+    /// What `index`, written as `expr` at place `i` of reference `m`, and
+    /// the names after it read in collection `x` of branch `b`.
+    fn item_given_by(
+        &mut self,
+        b: TemplateId,
+        x: ElemId,
+        m: NodeId,
+        i: usize,
+        expr: &[NodeId],
+        index: &IndexPlan,
+    ) -> Given {
+        self.ar.index_given = Some((expr[0], index.clone()));
+        let planned = self
+            .with_clones(|cp| Reader::new(cp.dast, &cp.settled).plan_from(&mut cp.ar, b, x, m, i));
+        self.ar.index_given = None;
+        let Ok(p) = planned else {
+            return Given::Unread;
+        };
+        // Past what this case has: nothing, while it shows.
+        if self.ar.refs[p.index()].names_nothing() {
+            return Given::Nothing;
+        }
+        let ty = match self.rd().ref_type(&self.ar, b, p) {
+            Typed::Is(PropType::Is(ty)) if ty.copyable() && !ty.symbolic() => ty,
+            _ => {
+                self.unplan(p);
+                return Given::Unread;
+            }
+        };
+        // Through a cell only a value is read, not the component; and a
+        // value a repeat names (`$cc.x[1].v`) is no component of its type.
+        if self.ar.refs[p.index()].prop.is_none()
+            && (index.is_dynamic()
+                || !matches!(self.rd().ref_target_type(&self.ar, b, p), Ok(Some(at)) if at == ty))
+        {
+            let Some(sel) = ty.resolve_prop("value") else {
+                self.unplan(p);
+                return Given::Unread;
+            };
+            self.ar.ref_mut(p).prop = Some(RefProp::of(ty, sel));
+        }
+        Given::Is(p, ty)
     }
 
     /// Make reference `p`, planned to see what it reads and read by nothing,

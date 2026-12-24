@@ -521,9 +521,7 @@ impl Outlining<'_> {
             let r = self.add_synthetic(bt, ty, StrId::NONE);
             self.outlined_mut(bt).children = vec![Child::Elem(r)];
             // The path, from one level down: the pick, as this option's.
-            let mut through = plan.clone();
-            through.hops += 1;
-            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut through = self.ar.plan_down(&plan, 1);
             through.steps.push(Step::InOption(b));
             through.steps.push(Step::Elem(x));
             let rp = self.ar.push_ref(through);
@@ -627,9 +625,7 @@ impl Outlining<'_> {
             let bt = self.push_template(Some((t, ne)));
             // The path, from one level down: case k of the conditional,
             // its element x.
-            let mut through = plan.clone();
-            through.hops += 1;
-            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut through = self.ar.plan_down(&plan, 1);
             through.steps.push(Step::Item(
                 Collection::Picks,
                 IndexPlan::constant(k as i64 + 1),
@@ -649,7 +645,7 @@ impl Outlining<'_> {
                             )
                         })?;
                         let ty = self.outlined(template).elems[y.index()].component_type;
-                        through.steps.push(Step::Iter(ix).shifted(1));
+                        through.steps.push(Step::Iter(self.ar.index_down(&ix, 1)));
                         through.steps.push(Step::Elem(y));
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, ty, StrId::NONE);
@@ -670,7 +666,7 @@ impl Outlining<'_> {
                             })?;
                         through
                             .steps
-                            .push(Step::Item(Collection::Picks, ix).shifted(1));
+                            .push(Step::Item(Collection::Picks, self.ar.index_down(&ix, 1)));
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
                         self.outlined_mut(bt).elems[r.index()].copy = copy;

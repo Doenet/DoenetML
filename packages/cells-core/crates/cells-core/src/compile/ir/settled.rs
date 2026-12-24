@@ -114,6 +114,23 @@ pub(in crate::compile) struct BranchProp {
     pub(in crate::compile) lacked: bool,
 }
 
+/// What an index after a name every case of a conditional declares reads
+/// (`$cc.x[2]`, `$cc.x[$k].y`, `$cc[1]`), where each case's is a repeat or
+/// a select of several (ADR 0143, decision 3, #4584): each case has an
+/// element made for it, which extends what the index reads there, or
+/// nothing where that case has no such entry. They carry one name, as
+/// those of a [`BranchProp`] do.
+pub(in crate::compile) struct BranchItem {
+    /// The interface path the index follows, empty for the conditional's.
+    pub(in crate::compile) path: Box<[NameId]>,
+    /// The index, as read from a case.
+    pub(in crate::compile) index: IndexPlan,
+    /// The names after the index, a `.` before each.
+    pub(in crate::compile) rest: Box<str>,
+    /// The name the elements carry.
+    pub(in crate::compile) id: NameId,
+}
+
 /// What outlining settles that the stages after it read and never change,
 /// beside what it settles of each element in the templates.
 /// A reference in a `<when>` where it is read: its template, the scope
@@ -135,6 +152,9 @@ pub(in crate::compile) struct Settled {
     /// By (choice, property), a property references read after the choice
     /// whose branches' components are of different types (`$cc.x`, #4514).
     pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
+    /// By conditional, what an index into a collection every case declares
+    /// reads (`$cc.x[2]`, #4584).
+    pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
     /// The elements made for them, each planned as one written with
     /// `extend` is.
     pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
