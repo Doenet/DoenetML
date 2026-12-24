@@ -11894,7 +11894,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502, #2982(b)"
-        reason: "hide on a group is unsupported, a property after an index is unknown, and hidden content in a list or sort is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
+        reason: "a property after an index is unknown, and hidden content in a list or sort is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
@@ -11951,7 +11951,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4502, #2982(b)"
-        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
+        reason: "a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
@@ -11996,7 +11996,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4502, #2982(b)"
-        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
+        reason: "a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
