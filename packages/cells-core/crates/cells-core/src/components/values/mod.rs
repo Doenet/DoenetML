@@ -792,6 +792,11 @@ pub(crate) mod evaluate {
             expand: On,
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
+            // A math's, which the current core's `<evaluate>` does not
+            // apply (its value is the function's, a vector or not as it
+            // is): accepted and read back (#2866).
+            createVectors: On,
+            createIntervals: On,
         }
         planner: Plan(plan),
     }
