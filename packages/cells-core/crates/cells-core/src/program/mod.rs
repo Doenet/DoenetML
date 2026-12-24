@@ -997,6 +997,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
+        SymKind::EntryInside => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.has_entries(h))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
         SymKind::SequenceTermsLeft { n_exclude, count } => {
             let at = usize::from(!count);
             let excludes: Vec<f64> = (0..n_exclude as usize).map(|j| v(at + 3 + j)).collect();

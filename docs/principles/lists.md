@@ -145,8 +145,8 @@ expectedFailures:
             - "after the load: $pw.text is"
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#3075, #3837"
-        reason: "the deprecation warning is marked at the whole collect, not at the attribute, and a paragraph has no text property"
+        ref: "#3837"
+        reason: "the text of a paragraph that holds a collect isn't known: a blank, with a warning"
         fails:
             - "after the load: $pd.text is"
             - "after the load: $pw.text is"
@@ -1432,12 +1432,6 @@ expect:
         - { name: p18, shows: "(1, 2), [3, 4]|[3, 4]" }
         - { name: p19, shows: "y" }
         - { name: p20, shows: "y" }
-expectedFailures:
-    cells:
-        ref: "#3984, #3005, #3436"
-        reason: "a list of targets gives an indexOf or a searchSorted one place, so neither can be indexed, and an iterate picked by an index shows as a tuple"
-        fails:
-            - "after the load: p12 shows"
 ```
 
 ```yaml case
@@ -2617,8 +2611,6 @@ expectedFailures:
             - 'unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'unexpected error cells-path-too-deep at "$c[2].anchor"'
             - 'unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'unexpected error cells-unknown-prop at "$ev.number"'
-            - 'unexpected error cells-path-too-deep at "$s[2].math"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
