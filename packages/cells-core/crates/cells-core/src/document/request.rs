@@ -230,12 +230,21 @@ impl Document {
         );
         tick.dropped.extend(inv.dropped);
         let exact = inv.exact;
-        let maths = if exact.is_empty() {
+        let maths = if exact.is_empty() && inv.symbolic_leaves.is_empty() {
             Default::default()
         } else {
             self.math_value_cells()
         };
         let mut writes = inv.writes;
+        // A symbolic number a number leaf wrote lands only on a math's
+        // value; a `<number>` takes no math (ADR 0139, amended).
+        if !inv.symbolic_leaves.is_empty() {
+            writes.retain(|(cell, v)| {
+                !(crate::program::symbolic_handle(*v).is_some()
+                    && inv.symbolic_leaves.contains(cell)
+                    && !maths.contains(cell))
+            });
+        }
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
         self.clear_just_submitted(&mut writes);
@@ -289,7 +298,8 @@ impl Document {
         }
         for (cell, value) in writes {
             let old = cell_value(&self.built.cells, cell);
-            if value != old && !(value.is_nan() && old.is_nan()) {
+            // Two symbolic numbers differ by their maths (ADR 0139, 6).
+            if crate::program::differs(value, old) {
                 write_cell(&mut self.built.cells, cell, value);
                 before.push((cell, old));
                 tick.changed.push(cell);

@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 113,
+            "computed": 101,
             "meta": 4,
             "style": 9
         },
-        "missing_properties": 142,
+        "missing_properties": 130,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 460,
+        "refused_attributes": 458,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -745,19 +745,7 @@
             ],
             "attributes": 35,
             "missing": {
-                "computed": [
-                    "hiddenControls",
-                    "extrapolateBackwardMode",
-                    "extrapolateForwardMode",
-                    "fs",
-                    "numXCriticalPoints",
-                    "xCriticalPoints",
-                    "numYCriticalPoints",
-                    "yCriticalPoints",
-                    "numCurvatureChangePoints",
-                    "curvatureChangePoints",
-                    "f"
-                ]
+                "computed": ["fs", "f"]
             },
             "properties": 49,
             "property_errors": [
@@ -1017,11 +1005,9 @@
         },
         "interval": {
             "attributes": 27,
-            "missing": {
-                "computed": ["unordered"]
-            },
+            "missing": {},
             "properties": 50,
-            "refused": ["disabled", "unordered"]
+            "refused": ["disabled"]
         },
         "introduction": {
             "attributes": 15,
@@ -1177,7 +1163,7 @@
         "matrix": {
             "attributes": 31,
             "missing": {
-                "computed": ["unordered", "x", "y", "z"]
+                "computed": ["x", "y", "z"]
             },
             "properties": 50,
             "refused": [
@@ -1958,15 +1944,13 @@
         "subsetOfReals": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["unordered"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 55,
             "refused": [
                 "disabled",
                 "simplify",
                 "expand",
-                "unordered",
                 "createVectors",
                 "createIntervals",
                 "assumptions"

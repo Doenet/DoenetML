@@ -175,8 +175,11 @@ const BOOLEAN_VALUED: &[ComponentType] = &[
 ];
 
 /// The operators whose value is a text.
-const TEXT_VALUED: &[ComponentType] =
-    &[ComponentType::ExtractMathOperator, ComponentType::Pluralize];
+const TEXT_VALUED: &[ComponentType] = &[
+    ComponentType::ExtractMathOperator,
+    ComponentType::Pluralize,
+    ComponentType::IntComma,
+];
 
 /// What holds a text a reference reads in pieces (`characters`, `words`,
 /// `list`): a `<text>`, a text input, the text operators and a `<latex>`,
@@ -187,6 +190,7 @@ pub(crate) const TEXT_PIECED: &[ComponentType] = &[
     ComponentType::ExtractMathOperator,
     ComponentType::Pluralize,
     ComponentType::Latex,
+    ComponentType::IntComma,
 ];
 
 /// The row of a text's piece prop `name` (#2988): its text, one cell.
