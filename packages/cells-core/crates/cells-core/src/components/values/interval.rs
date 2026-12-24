@@ -40,6 +40,9 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else not given (#2866).
+        unordered: display,
         // What a full simplify assumes, as written, else the blank, as a
         // `<math>`'s (ADR 0102); made only where read.
         assumptions: by_planner { derived, expr_of: assumptions },
@@ -54,6 +57,7 @@ component! {
         createVectors: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
+        unordered: Flag(false),
     }
     children: Math,
     planner: Plan(plan),

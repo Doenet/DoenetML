@@ -1297,7 +1297,7 @@ N	round( 2 )
 N	round( 2.5 )
 N	round( cellN0 )
 S	round( cellN0 ) + x
-! round does not take 2 arguments	round( cellN1 , 1 )
+N	round( cellN1 , 1 )
 N	round( cellN11 )
 N	round( cellN4 ) + 1
 N	round( cellN6 )

@@ -866,7 +866,13 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t` is a list written with no
     /// content, its `extend` or `copy` attribute `a` naming a repeat by
     /// `p` alone: read as a list holding that reference.
-    fn list_of_a_repeat(&self, t: TemplateId, e: ElemId, a: crate::dast::AttrId, p: RefId) -> bool {
+    pub(super) fn list_of_a_repeat(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        a: crate::dast::AttrId,
+        p: RefId,
+    ) -> bool {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let node = el.node;

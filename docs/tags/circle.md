@@ -198,13 +198,6 @@ doenetML: |
 expect:
     renders:
         c: { center: [0, 0], radius: 2 }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points as through gives only its first point"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders c: radius"
 ```
 
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`
