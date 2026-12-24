@@ -2232,6 +2232,28 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // An index into collections of one item type: the
+                        // index each case's is read at, copied case by case
+                        // (ADR 0143, decision 3).
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && i + 1 == parts.len()
+                            && self.iface_indexable(*cid, path)
+                            && let (Some(expr), None) = {
+                                let mut ix = d.part_indices(part);
+                                (ix.next(), ix.next())
+                            }
+                        {
+                            let index = self.plan_index(ar, t, scope, expr, display)?;
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: vec![EntryIndex { index, width: 1 }],
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
                         if let Some(Step::Iface(cid, path)) = steps.last()
@@ -2282,6 +2304,28 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // An index into collections of one item type: the
+                        // index each case's is read at, copied case by case
+                        // (ADR 0143, decision 3).
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && i + 1 == parts.len()
+                            && self.iface_indexable(*cid, path)
+                            && let (Some(expr), None) = {
+                                let mut ix = d.part_indices(part);
+                                (ix.next(), ix.next())
+                            }
+                        {
+                            let index = self.plan_index(ar, t, scope, expr, display)?;
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: vec![EntryIndex { index, width: 1 }],
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
                         if let Some(Step::Iface(cid, path)) = steps.last()
@@ -4749,12 +4793,14 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> Option<(ChoiceId, Vec<ElemId>)> {
         let plan = &ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() {
-            return None;
-        }
         let Some(Step::Iface(cid, path)) = plan.steps.last() else {
             return None;
         };
+        // An index into collections: read in each case (ADR 0143).
+        let indexed = plan.entries.len() == 1 && self.iface_indexable(*cid, path);
+        if plan.prop.is_some() || !(plan.entries.is_empty() || indexed) {
+            return None;
+        }
         if path.is_empty() || !self.choice(*cid).reactive {
             return None;
         }
@@ -4763,10 +4809,11 @@ impl<'a> SourceReader<'a> {
         // interface's stand-in, and cases that differ are refused there.
         // Collections of one item type, whatever their tags, are copied
         // case by case too (ADR 0143, decision 3).
-        if self.iface_collection(*cid, path).is_none()
-            && self.iface_stand_type(*cid, path)?.copyable()
-        {
-            return None;
+        match self.iface_stand_type(*cid, path) {
+            Some(ty) if ty.copyable() => return None,
+            Some(_) => {}
+            None if self.iface_collection(*cid, path).is_none() => return None,
+            None => {}
         }
         let xs: Option<Vec<ElemId>> = self
             .choice(*cid)
@@ -5112,6 +5159,26 @@ impl<'a> SourceReader<'a> {
             ),
             mark,
         }
+    }
+
+    /// Whether an index into interface name `id` of choice `cid` is read
+    /// case by case: every branch's element a repeat or a select of
+    /// several, of item types that join (ADR 0143, decision 3).
+    pub(in crate::compile) fn iface_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid).reactive
+            && self.iface_collection(cid, id).is_some()
+            && self
+                .choice(cid)
+                .branches
+                .iter()
+                .all(|&b| match self.iface_hit(b, id) {
+                    NameHit::One(x) => match self.outlined(b).elems[x.index()].body {
+                        Body::Repeat { .. } => true,
+                        Body::Choice(c) => !self.choice(c).reactive,
+                        _ => false,
+                    },
+                    _ => false,
+                })
     }
 
     /// Whether every branch's element named `id` of choice `cid` is a
