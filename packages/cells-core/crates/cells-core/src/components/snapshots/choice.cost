@@ -4,3 +4,4 @@ its selected read inside it is no cycle: cells 30 · essential 5 · constant 17 
 a boolean in its text shows as true or false: cells 31 · essential 5 · constant 16 · instrs 10 · components 7
 a choice's math: cells 70 · essential 9 · constant 51 · instrs 10 · components 21
 the math of an answer's choice: cells 56 · essential 10 · constant 30 · instrs 15 · components 11
+a conditional in its text is the case it shows: cells 40 · essential 5 · constant 22 · instrs 13 · components 7

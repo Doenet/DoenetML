@@ -397,8 +397,12 @@ impl<'a> PlanCtx<'_, 'a> {
                     // its quotes (a choice of `dark <em>blue</em>` is
                     // `dark blue`, as it shows).
                     if ty.def().default_prop.is_none() {
-                        // Any other (an `<m>`) has no text to join.
-                        if !ty.is_inline_markup()
+                        // Any other (an `<m>`) has no text to join; a
+                        // `<conditionalContent>` the text of the case it
+                        // shows (a choice's, #3745).
+                        let reactive = matches!(self.p.rd.own_row(t, k).body, Body::Choice(_));
+                        if !reactive
+                            && !ty.is_inline_markup()
                             && !matches!(
                                 ty.text_kind(),
                                 Some(crate::components::TextKind::Delimited(..))
