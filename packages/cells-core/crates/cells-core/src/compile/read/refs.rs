@@ -3139,6 +3139,23 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // Past the entries it is written with, each index
+                    // before it a literal (`$tt[1][3]`, DIAGNOSTICS-2.7).
+                    let path: Option<Vec<usize>> = entries
+                        .iter()
+                        .map(|x| {
+                            x.index
+                                .constant_value()
+                                .filter(|&k| k >= 1)
+                                .map(|k| k as usize)
+                        })
+                        .collect();
+                    if let Some(path) = path
+                        && !path.is_empty()
+                        && let Some(n) = self.written_entries_at(cur_t, e, &path)
+                    {
+                        self.entry_written_at(&index, n, cur_t, e, display, &path)?;
+                    }
                     entries.push(EntryIndex {
                         index,
                         width: EntryIndex::IN_HANDLE,
@@ -3185,6 +3202,22 @@ impl<'a> SourceReader<'a> {
                     {
                         self.entry_written(&index, n, cur_t, e, display)?;
                     }
+                    // An entry inside one (`$tt[1][3]`), each index before
+                    // it a literal (#3075).
+                    let path: Option<Vec<usize>> = entries
+                        .iter()
+                        .map(|x| match x.index.constant_value() {
+                            Some(k) if k >= 1 && x.in_handle() => Some(k as usize),
+                            _ => None,
+                        })
+                        .collect();
+                    if prop == Some(RefProp::of(ek, hsel))
+                        && let Some(path) = path
+                        && !path.is_empty()
+                        && let Some(n) = self.written_entries_at(cur_t, e, &path)
+                    {
+                        self.entry_written_at(&index, n, cur_t, e, display, &path)?;
+                    }
                     entries.push(EntryIndex {
                         index,
                         width: EntryIndex::IN_HANDLE,
@@ -3208,6 +3241,14 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // Past the entries of the tuple its entry is written
+                    // as (`$tl[2][3]` of `(1,2) (3,4)`, DIAGNOSTICS-2.7).
+                    if let [only] = &entries[..]
+                        && let Some(k) = only.index.constant_value().filter(|&k| k >= 1)
+                        && let Some(n) = self.written_list_piece_dims(cur_t, e, k as usize)
+                    {
+                        self.entry_written_at(&index, n, cur_t, e, display, &[k as usize])?;
+                    }
                     entries.push(EntryIndex {
                         index,
                         width: EntryIndex::IN_HANDLE,
@@ -5700,9 +5741,19 @@ impl SourceReader<'_> {
         else {
             return;
         };
-        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if !plan.entries.is_empty() {
             return;
         }
+        // A point of a list of points written as text (`$pl[2].xs[3]`):
+        // the coordinates of the piece it picks.
+        let item = match &plan.steps[..] {
+            [Step::Elem(x), Step::Item(_, index)] => match index.constant_value() {
+                Some(k) if k >= 1 => Some((*x, k as usize)),
+                _ => return,
+            },
+            steps if steps.iter().all(|s| matches!(s, Step::Elem(_))) => None,
+            _ => return,
+        };
         let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
         else {
             return;
@@ -5712,6 +5763,19 @@ impl SourceReader<'_> {
             return;
         };
         if j == 0 {
+            return;
+        }
+        if let Some((x, k)) = item {
+            let rt = self.template_up(t, plan.hops);
+            // Written as an index after the property (`.xs[3]`), not by
+            // name (`$pl[2].z`).
+            let written = self.dast.macro_written(m);
+            if let Some(n) = self.written_list_piece_dims(rt, x, k)
+                && j >= n
+                && written.matches('[').count() > 1
+            {
+                ar.error_at(m, &Error::BadIndex(written));
+            }
             return;
         }
         let Some((rt, re)) = self.static_target(ar, t, p) else {
@@ -5729,6 +5793,41 @@ impl SourceReader<'_> {
                 ar.error_at(m, &Error::BadIndex(written));
             }
         }
+    }
+
+    /// How many entries entry `k` (from 1) of list `e` of template `t` is
+    /// written with: a list of points or of math whose content is its own
+    /// text alone, its piece `k` a parenthesized tuple of no brackets
+    /// inside (`(1,2)`). `None` for any other.
+    fn written_list_piece_dims(&self, t: TemplateId, e: ElemId, k: usize) -> Option<usize> {
+        use crate::components::EntryKind;
+        let row = self.elem(t, e);
+        let (d, node) = (self.dast, row.node);
+        if node == NodeId::NONE
+            || row.extend.is_some()
+            || !matches!(
+                row.component_type.list_entry(),
+                Some(EntryKind::Point | EntryKind::Math)
+            )
+            || d.attr_peek(node, "copy").is_some()
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let text: String = children.iter().map(|&c| d.str(c)).collect();
+        let pieces = crate::components::values::list::split_pieces(&text);
+        let inner = pieces
+            .get(k - 1)?
+            .trim()
+            .strip_prefix('(')?
+            .strip_suffix(')')?;
+        if inner.contains(['(', ')', '[', ']', '{', '}', '$']) {
+            return None;
+        }
+        Some(inner.split(',').count())
     }
 
     /// A literal index past the points a shape's DoenetML fixes
