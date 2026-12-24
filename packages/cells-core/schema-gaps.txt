@@ -327,7 +327,6 @@ product@createIntervals            #2866
 product@createVectors              #2866
 ref.text                           #2866
 regionHalfPlane@applyStyleToLabel  #2866
-regularPolygon.vertices            #2866
 repeat@indexName                   #2866
 repeat@type                        #2866
 repeat@valueName                   #2866
