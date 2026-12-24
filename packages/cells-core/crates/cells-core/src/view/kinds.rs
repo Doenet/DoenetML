@@ -144,6 +144,8 @@ const WRAPPED_TAGS: &[&str] = &[
     "binCounts",
     "split",
     "_textPieces",
+    "_iterates",
+    "functionIterates",
 ];
 
 const TRANSPARENT_TAGS: &[&str] = &[
@@ -198,6 +200,8 @@ const TRANSPARENT_TAGS: &[&str] = &[
     // A text's pieces, each a text.
     "split",
     "_textPieces",
+    "_iterates",
+    "functionIterates",
     // A module is a group, looked through as one (ADR 0117).
     "module",
 ];
@@ -237,6 +241,8 @@ const LIST_LIKE_TAGS: &[&str] = &[
     "binCounts",
     "split",
     "_textPieces",
+    "_iterates",
+    "functionIterates",
 ];
 
 const BLOCK_TAGS: &[&str] = &[
@@ -288,7 +294,6 @@ const OMITTED_TAGS: &[&str] = &[
     "award",
     "when",
     "response",
-    "functionIterates",
     "setup",
     "label",
     "shortDescription",

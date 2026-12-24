@@ -624,6 +624,21 @@ pub enum SymKind {
     /// expression for LaTeX that is no math, the missing value for a
     /// missing text. Reads the strings and makes none.
     LatexAsMath,
+    /// Math 0 (a handle) read again as a math input reads an entry, where
+    /// its LaTeX, text 1, holds one of the strings the input takes out,
+    /// text 2, separated by spaces: a prefill followed with
+    /// `removeStrings` (mathInput.remove-strings, #3602). Text 3 is the
+    /// input's `functionSymbols`, the missing value where it writes none.
+    /// Math 0 as it is where it holds none, or where the rest is no math,
+    /// and where it is missing.
+    EntryAsMath {
+        /// `splitSymbols`.
+        split: bool,
+        /// `parseScientificNotation`.
+        scientific: bool,
+        /// `unionFromU`.
+        union_from_u: bool,
+    },
     /// The text of math notation's LaTeX, input 0 (a string id): an
     /// `<m>`'s, or with `rows` an `<md>`'s, its rows' texts with their
     /// numbers ([`Engine::notation_text`](crate::sym::Engine::notation_text),
@@ -1734,6 +1749,7 @@ impl SymKind {
                 | SymKind::TextAsNumber { .. }
                 | SymKind::TextAsMath
                 | SymKind::ShownTextAsMath
+                | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
                 | SymKind::TextLength
                 | SymKind::HasLatex
@@ -1825,6 +1841,7 @@ impl SymKind {
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
                 | SymKind::ShownTextAsMath
+                | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
                 | SymKind::PiecewisePieces
@@ -2047,6 +2064,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::BooleanWord) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
+            OpSpec::Sym(SymKind::EntryAsMath { .. }) => 4,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedLatex) => 1,
@@ -2432,6 +2450,11 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::BooleanWord),
             OpSpec::Sym(SymKind::ShownTextAsMath),
+            OpSpec::Sym(SymKind::EntryAsMath {
+                split: true,
+                scientific: false,
+                union_from_u: false,
+            }),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::DelimitedLatex),
@@ -2746,6 +2769,7 @@ mod arity {
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
                     SymKind::BooleanWord => 142,
+                    SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
                 }
             }
@@ -2753,7 +2777,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 173;
+    const N_TAGS: usize = 174;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

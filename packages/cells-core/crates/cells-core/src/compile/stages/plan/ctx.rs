@@ -1904,6 +1904,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
     }
 
+    /// Whether reference `p` reads what a conditional with no `<else>`
+    /// shows, missing while no case is.
+    pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].steps.iter().any(|s| {
+            matches!(s, Step::Iface(cid, _) if {
+                let def = self.p.rd.choice(*cid);
+                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+            })
+        })
+    }
+
     /// The case the `<conditionalContent>` written at `node` in this
     /// element shows: a reference to its `choice` (1-based, 0 for none),
     /// and its cases' templates. An error when no such choice was built
@@ -2756,15 +2767,20 @@ impl<'a> PlanCtx<'_, 'a> {
             c.ar.arena.push(Expr::Sub(lhs, rhs))
         };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
-        Ok(
-            super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy).map(|[a, b, k]| {
-                [
-                    c.rd.plan_from_expr(&c.ar, a),
-                    c.rd.plan_from_expr(&c.ar, b),
-                    c.rd.plan_from_expr(&c.ar, k),
-                ]
-            }),
-        )
+        let Some([a, b, k]) = super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy) else {
+            return Ok(None);
+        };
+        // One written with neither variable left (`1 = 2`, `x = x`) holds
+        // nowhere or everywhere: no line (DIAGNOSTICS-2.2, #4164).
+        let zero = |id| super::display::constant_expr(&c.ar.arena, id) == Some(0.0);
+        if zero(a) && zero(b) {
+            return Ok(None);
+        }
+        Ok(Some([
+            c.rd.plan_from_expr(&c.ar, a),
+            c.rd.plan_from_expr(&c.ar, b),
+            c.rd.plan_from_expr(&c.ar, k),
+        ]))
     }
 
     /// An equation whose math text is one reference and nothing else
@@ -3095,7 +3111,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// alone (no prop, no entry), as the records tell, or by a path
     /// through a repeat's iteration to an element of it (`$r[2].eq`), as
     /// outlining made it: None for any other reference.
-    fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
+    pub(crate) fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
@@ -5810,7 +5826,7 @@ pub(crate) struct Correctness {
 
 /// The LaTeX of the math in port `math`, written as a math with no
 /// display settings writes it.
-fn math_latex(math: Port) -> Source {
+pub(crate) fn math_latex(math: Port) -> Source {
     let mut args = vec![Arg::Own(math), Arg::Own(math)];
     args.extend(std::iter::repeat_n(Arg::Const(f64::NAN), 6));
     Source::op(

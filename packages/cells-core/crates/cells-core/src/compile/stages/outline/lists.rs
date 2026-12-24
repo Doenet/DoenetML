@@ -1058,8 +1058,13 @@ impl Outlining<'_> {
     /// A repeat written in list `e` of template `t` whose iterations each
     /// hold a repeat or a collect would make the list's items lists: an
     /// error at the repeat, boxed (LISTS-2.11), as a reference to one is.
+    /// So is one whose iterations each hold a component and text beside it,
+    /// in a list of values: several items, of which the text would be left
+    /// out.
     fn repeats_of_collections(&mut self, t: TemplateId, e: ElemId) {
         let kids: Vec<ElemId> = self.rd().elem_children(t, e);
+        let own = self.outlined(t).elems[e.index()].component_type;
+        let values = !own.plays(Role::ItemList) && own.list_entry().is_some();
         for k in kids {
             let row = &self.outlined(t).elems[k.index()];
             let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
@@ -1070,14 +1075,26 @@ impl Outlining<'_> {
                 .elems
                 .iter()
                 .any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }));
-            if nested && node != NodeId::NONE {
+            let held = &self.outlined(template).children;
+            let mixed = values
+                && held.iter().any(|c| matches!(c, Child::Elem(_)))
+                && held.iter().any(
+                    |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
+                );
+            if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
                 self.boxes.box_in_place(
                     &self.settled.templates,
                     &mut self.tables,
                     t,
                     k,
-                    Error::RepeatOfLists(shown),
+                    if nested {
+                        Error::RepeatOfLists(shown)
+                    } else {
+                        Error::Unsupported(format!(
+                            "{shown} in a list of values, each of its iterations a component and text beside it: write one of them, or each in a tag"
+                        ))
+                    },
                 );
             }
         }
@@ -1105,7 +1122,7 @@ impl Outlining<'_> {
 
     /// The `<group>` children of list `e` of template `t` that are lists
     /// (LISTS-2.11): one holding text that splits into several pieces, or
-    /// one reference to a repeat or a collect.
+    /// one reference to a repeat, a collect or a list of values.
     fn groups_that_are_lists(&mut self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         let d = self.dast;
         let kids: Vec<ElemId> = self.rd().elem_children(t, e);
@@ -1149,10 +1166,11 @@ impl Outlining<'_> {
                         })
                         .and_then(|p| self.rd().static_target(&self.ar, t, p))
                         .is_some_and(|(rt, x)| {
-                            matches!(
-                                self.outlined(rt).elems[x.index()].body,
-                                Body::Repeat { .. } | Body::Collect { .. }
-                            )
+                            let el = &self.outlined(rt).elems[x.index()];
+                            matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
+                                || el.component_type.list_entry().is_some()
+                                || el.component_type.tag() == "list"
+                                || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
                         })
                 }
                 // A copy of a repeat or a collect, rebuilt where it is

@@ -33,6 +33,7 @@ pub(crate) use ctx::Inner;
 pub(crate) use ctx::Numbers;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use ctx::Reached;
+pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
@@ -926,8 +927,10 @@ impl<'a> Planning<'a> {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
+        let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
         let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.capped = capped;
         plan.props = props;
         plan.list = list;
     }
