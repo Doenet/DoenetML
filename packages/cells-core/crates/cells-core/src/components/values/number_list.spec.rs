@@ -61,11 +61,14 @@ spec! {
         expect { "a.value" = 8, "l.numbers" = [8, 3] }
     }
 
-    case "a list of one reads as its entry" {
+    // In brackets a list is its items (LISTS-2.9); outside them it is a
+    // type mismatch, whatever its count (LISTS-1.7, #4458).
+    case "a list of one is its entry in brackets, and no value where one value is read" {
         doenet r#"<list type="number" name="one">7</list>
                   <number name="n">$one</number>
                   <math name="m">2 ($one)</math>"#;
-        expect { "n.value" = 7, "m.value" = 14 }
+        diagnostics["doenet-w0203"]
+        expect { "n.value" = crate::program::MISSING, "m.value" = 14 }
     }
 
     case "a bare copy has the referent's entries" {
@@ -145,6 +148,7 @@ spec! {
         doenet r#"<list type="number" name="l"/>
                   <number name="n">$l</number>
                   <sum name="s">$l 2</sum>"#;
+        diagnostics["doenet-w0203"]
         expect { "n.value" = crate::program::MISSING, "s.value" = 2 }
     }
 

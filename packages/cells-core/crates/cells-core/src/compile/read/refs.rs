@@ -5158,6 +5158,23 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Reference `m` in an index: one value, so a list there names nothing,
+    /// with a warning at it (LISTS-1.7, #4458).
+    fn plan_index_cell(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Result<RefId> {
+        let p = self.plan_ref(ar, t, scope, m)?;
+        if !self.names_a_list_value(ar, t, p) {
+            return Ok(p);
+        }
+        let message = super::maths::list_as_one_value(&self.dast.macro_display(m));
+        Ok(ar.mix_ref(p, &message))
+    }
+
     /// The nodes of an index, each `$$k` (an evaluation with no input) the
     /// `$k` it evaluates, as the current core reads it there
     /// (`$hex[$$hex2number]`).
@@ -5206,7 +5223,7 @@ impl<'a> SourceReader<'a> {
             for &n in expr {
                 match d.kind(n) {
                     NodeKind::Macro => {
-                        terms.push(IndexTerm::Cell(self.plan_ref(ar, t, scope, n)?, neg));
+                        terms.push(IndexTerm::Cell(self.plan_index_cell(ar, t, scope, n)?, neg));
                         neg = false;
                     }
                     NodeKind::Text => {
@@ -5357,7 +5374,7 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::DynamicIndex(display.to_string()));
                     }
                     if !index_name {
-                        let p = self.plan_ref(ar, t, scope, n)?;
+                        let p = self.plan_index_cell(ar, t, scope, n)?;
                         terms.push(IndexTerm::Cell(p, neg));
                     }
                     neg = false;

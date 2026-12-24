@@ -6429,14 +6429,10 @@ expectedFailures:
             - 'after the load: no warning at "$oneD"'
             - 'after the load: no warning at "$oneI"'
     cells:
-        ref: "#4458"
-        reason: "a number, a boolean, an attribute and an index read it as its entry, with no warning"
+        ref: "#4798"
+        reason: "the math whose displayDigits names a list is rounded by default, 1.23, as math.rounding says, not shown with every digit"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$oneN"'
-            - 'after the load: no warning at "$oneB"'
-            - 'after the load: no warning at "$oneD"'
-            - 'after the load: no warning at "$oneI"'
 ```
 
 ```yaml case
@@ -6498,11 +6494,10 @@ expectedFailures:
             - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
     cells:
-        ref: "#4563, #4458"
-        reason: "a text holding the empty results shows ＿, not nothing, and a number reading them has no warning (the math, the sum and the list are right)"
+        ref: "#4563"
+        reason: "a text holding the empty results shows ＿, not nothing (the math, the number, the sum and the list are right)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$emptyN"'
 ```
 
 ```yaml case
@@ -6632,19 +6627,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><list type=\"number\"/></boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><list/></boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$e</boolean>"'
-    cells:
-        ref: "#3536, #4458"
-        reason: "an empty list in a boolean, written or referenced, is an arity error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$nl"'
-            - 'after the load: no warning at "<list type=\"number\"/>"'
-            - 'after the load: no warning at "<list/>"'
-            - 'after the load: no warning at "$e"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$nl</boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean><list type=\"number\"/></boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean><list/></boolean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<boolean>$e</boolean>"'
 ```
 
 ```yaml case
@@ -6717,15 +6699,6 @@ expect:
         - { level: warning, marks: "$bl", quotes: ["$bl"], code: doenet-w0203 }
         - { level: warning, marks: "$bi", quotes: ["$bi"], code: doenet-w0203 }
         - { level: warning, marks: "$bb", quotes: ["$bb"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a list of booleans given to a function is read as numbers, 1 and 0, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$bl" quoting ["$bl"]'
-            - 'after the load: no warning at "$bi" quoting ["$bi"]'
-            - 'after the load: no warning at "$bb" quoting ["$bb"]'
 ```
 
 ```yaml case
@@ -6743,7 +6716,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#4581"
-        reason: "a point given to a function of two variables is two arguments, 3, with no warning, and a list of vectors or of m's is refused"
+        reason: "a point given to a function of two variables is the blank with no warning, and a list of m's is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$$f($P)"'

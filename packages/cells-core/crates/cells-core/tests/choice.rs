@@ -1156,3 +1156,44 @@ fn an_index_into_a_copy_of_a_one_pick_select_reads_what_it_picks() {
         }
     }
 }
+
+/// A copy of a repeat in a case or an option is made in a copy of the
+/// conditional or select too, and one that fails there is one error.
+#[test]
+fn a_copy_of_a_repeat_in_a_branch_is_in_a_copy_of_its_choice() {
+    let rest = r#"<repeat name="r" for="7 8" valueName="w"><math>$w</math></repeat><repeatForSequence name="q" length="2" valueName="w"><math>$w</math></repeatForSequence><math name="m">1</math>"#;
+    for (copy, want) in [
+        (r#"<repeat extend="$r"/>"#, "7, 8"),
+        (r#"<repeat copy="$r"/>"#, "7, 8"),
+        (r#"<repeatForSequence extend="$q"/>"#, "1, 2"),
+    ] {
+        for (tag, choice) in [
+            (
+                "conditionalContent",
+                format!(
+                    r#"<conditionalContent name="c"><case condition="false"><math>a</math></case><else>{copy}</else></conditionalContent>"#
+                ),
+            ),
+            (
+                "group",
+                format!(r#"<select name="c"><option>{copy}</option></select>"#),
+            ),
+        ] {
+            let doc = load(&format!(
+                r#"{rest}{choice}<p name="p">$c;<{tag} extend="$c"/></p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "p"), format!("{want};{want}"), "{choice}");
+        }
+    }
+    let doc = load(&format!(
+        r#"{rest}<conditionalContent name="c"><else><repeat extend="$m"/></else></conditionalContent><p>$c</p>"#
+    ))
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .count();
+    assert_eq!(errors, 1, "{:?}", doc.diagnostics());
+}

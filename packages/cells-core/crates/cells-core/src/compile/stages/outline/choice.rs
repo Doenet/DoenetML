@@ -984,9 +984,15 @@ impl Outlining<'_> {
             let was = std::mem::replace(&mut self.no_branch_names, true);
             let own = self.outlined(t).elems[e.index()].node;
             let was_own = self.choice_own.replace(own);
+            let copies = self.repeat_copies.len();
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
+            // A copy of a repeat in a branch outlined here is built with it:
+            // the pass over those written has run.
+            for (bt, be) in self.repeat_copies.split_off(copies) {
+                self.rebuild_repeat_or_box(bt, be);
+            }
             // Writing no count of its own, it picks as many as its referent
             // (a copy of a copy, `<select copy="$s2"/>` of `<select
             // copy="$s" numToSelect="2"/>`, #3893).
