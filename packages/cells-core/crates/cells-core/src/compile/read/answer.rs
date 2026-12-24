@@ -655,6 +655,15 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // A `<collect>` with no `componentType` is content: its
+                // own error is reported at it (#3668).
+                _ if when.is_none()
+                    && boolean.is_none()
+                    && self.outlined(t).elems[k.index()].written() != NodeId::NONE
+                    && self.dast.str(self.outlined(t).elems[k.index()].written()) == "collect" =>
+                {
+                    values.push(self.outlined(t).elems[k.index()].written())
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",

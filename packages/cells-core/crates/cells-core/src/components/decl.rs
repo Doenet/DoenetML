@@ -1520,6 +1520,10 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// Its planner reads a `hide` written as a condition (`hide="not
+    /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
+    /// passes it on, where any other flag's expression is refused.
+    pub hide_condition: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands

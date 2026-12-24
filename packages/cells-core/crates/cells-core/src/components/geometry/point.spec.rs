@@ -115,6 +115,15 @@ spec! {
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 8 }
     }
 
+    // ATTRIBUTES-1.3, #3010: a hide written as a condition follows it.
+    case "a hide written as a condition follows it" {
+        doenet r#"<booleanInput name="bi"/><graph><point name="P" hide="not $bi">(1,2)</point>
+                  <endpoint name="E" hide="$bi and true">(1,2)</endpoint></graph>"#;
+        expect { "P.hide" = 1, "E.hide" = 0 }
+        request { "bi.value" = 1 }
+        expect { "P.hide" = 0, "E.hide" = 1 }
+    }
+
     // A constraint in a case applies while its case is shown (ADR 0135).
     case "a constraint in a case applies while its case is shown" {
         doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
