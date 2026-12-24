@@ -2389,12 +2389,6 @@ expectedFailures:
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "$col.x"'
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$col.x"'
-    cells:
-        ref: "#3854"
-        reason: "a click of the updateValue whose target is in error adds a warning (w0223)"
-        fails:
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$col.x\\\" newValue=\\\"2$(p.x)\\\" />\""
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$col.x\\\" newValue=\\\"2$(p.x)\\\" />\""
 ```
 
 ```yaml case
