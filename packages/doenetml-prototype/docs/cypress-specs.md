@@ -827,23 +827,23 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| punctuates the join from the catalog in Spanish | port | No equivalent. |
-| renders the same text as before when the document declares no language | port | No equivalent. |
-| puts the separator inside the bold name | port | No equivalent. |
-| leaves the name bare when nothing follows it | port | No equivalent. |
+| punctuates the join from the catalog in Spanish | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; a core row (L). |
+| renders the same text as before when the document declares no language | covered | `P/document-locale.widgets.test.tsx` (ported). |
+| puts the separator inside the bold name | covered | `P/document-locale.widgets.test.tsx` (ported). |
+| leaves the name bare when nothing follows it | covered | `P/document-locale.widgets.test.tsx` (ported). |
 
 ## DoenetViewer.checkWorkLocale.cy.tsx (8)
 
 | case | verdict | evidence |
 |---|---|---|
-| stays Spanish through a submit, for an English reader | port | Halves exist: `E/docViewerI18n.cy.js:153` (doc lang es, *no* uiLocale, no submit) and `P/ui-locale.test.tsx:104` (`documentLocale` es → "Correcto"). Nothing tests doc es + `uiLocale="en"` + submit. |
-| names the button the same way the author's prose does | port | No `$ans.submitLabel` test. |
-| keeps an authored label and the prose naming it in step | port | `P/answer-check-work.test.tsx:291` checks that the label comes from the answer's attributes, but not with prose or a locale. |
+| stays Spanish through a submit, for an English reader | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| names the button the same way the author's prose does | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| keeps an authored label and the prose naming it in step | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders the same English as before when nothing declares a language | covered | `E/docViewerI18n.cy.js:57` "renders chrome in English by default" ("Check Work" → submit → "Incorrect"). |
 | keeps the button English when only the reader declares a language | covered | `P/ui-locale.test.tsx:104` (uiLocale es → "Correct", "2 attempts remaining"). The disclosure label following the reader is `E/docViewerI18n.cy.js:77`. |
 | follows the host's documentLocale when the document declares none | covered | `E/docViewerI18n.cy.js:132` "translates the check-work widget for the document's language" (`documentLocale` es, submit → "Incorrecto"). |
-| leaves the error box in the reader's language | port | No equivalent (see errorLocale). |
-| announces the verdict once, in one language | port | The English input description is tested (`P/choice-input-inline.test.tsx:240`, `E/fractionInputTag.cy.js:145`). The doc-es / reader-en split on `aria-label` is untested. |
+| leaves the error box in the reader's language | covered | `P/document-locale.widgets.test.tsx` (ported), and `P/error-locale.test.tsx`. |
+| announces the verdict once, in one language | covered | `P/document-locale.widgets.test.tsx` (ported). The prototype's inputs gave the verdict in the reader's language; they now give it in the document's, as `DoenetViewer`'s (`tContent`). |
 
 ## DoenetViewer.coreStartFailed.cy.tsx (5)
 
@@ -902,9 +902,9 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| requests the catalog for a language the document declares | port | Partial: `E/docViewerI18n.cy.js:112` covers built-in loading for an authored `lang="es"`, but not the host-served URL seam. |
-| requests it for a language named by a prop | port | Partial: `E/docViewerI18n.cy.js:112` (`documentLocale` es). |
-| asks for nothing when the document renders in English | port | No equivalent. |
+| requests the catalog for a language the document declares | covered | `P/document-locale.widgets.test.tsx` (ported): the host's loaders (`fetchLocaleLoaders`) are asked for `qq/content.ftl`, and the core's words follow it. |
+| requests it for a language named by a prop | covered | `P/document-locale.widgets.test.tsx` (ported). |
+| asks for nothing when the document renders in English | covered | `P/document-locale.widgets.test.tsx` (ported). |
 
 ## DoenetViewer.firstBootCensus.cy.tsx (1)
 
@@ -968,7 +968,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | case | verdict | evidence |
 |---|---|---|
 | reaches the core once its catalog has loaded | covered | `P/host-load.test.tsx:146` "go to the core beside the host's, and reload it when they arrive". End to end: `E/docViewerI18n.cy.js:112`. |
-| renders in English when nothing can load it | port | `S/i18n.tsx:132` swallows the failure. Only the chrome analog is tested (`E/docViewerI18n.cy.js:182`, uiLocale `qaa`). Core-computed words with a failed load are untested. |
+| renders in English when nothing can load it | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | loads the catalog a nested document declares | port (blocked) | The cells core refuses a nested `<document>`: known failure `E/docViewerI18n.cy.js:388` (#2930). |
 | keeps the reader's work when their language loads | covered | `E/docViewerI18n.cy.js:192` "retranslates in place when uiLocale changes" (typed answer survives), plus `P/host-load.test.tsx:137` (only content catalogs reach the core's reload key). |
 
@@ -1001,9 +1001,9 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| renders the status and both buttons in Spanish | port | Translated in the renderer (`S/renderers/doenet/paginator.tsx:88-111`), untested in Spanish. |
+| renders the status and both buttons in Spanish | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders it in English when the document declares no language | covered | `P/cells-prerender.test.tsx:217` "paginator controls are the current viewer's buttons…" ("Previous", "Page 1 of 2", "Next"). |
-| keeps an authored label inside the translated sentence | port | No equivalent. |
+| keeps an authored label inside the translated sentence | covered | `P/document-locale.widgets.test.tsx` (ported). |
 
 ## DoenetViewer.sharedCoreWorker.cy.tsx (4)
 

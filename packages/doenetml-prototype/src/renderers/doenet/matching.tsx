@@ -30,7 +30,7 @@ import {
     submitMessage,
 } from "./_matching-open-sort";
 import { withValidationState } from "./_input-credit";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import "./matching.css";
 import { useCoreAction } from "./_core-action";
 import { asArray } from "./_view-values";
@@ -171,6 +171,8 @@ export const Matching: BasicComponent<MatchingData> = ({
 }) => {
     const SVs = withDefaults(node.data.props);
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     const onServer = useAppSelector(renderingOnServerSelector);
     const id = useElementId(htmlId);
     const inner = extendAncestorChain(ancestors, node.data.id, annotation);
@@ -1646,7 +1648,7 @@ export const Matching: BasicComponent<MatchingData> = ({
     const describedName = withValidationState(
         hasLabel ? SVs.shortDescription || undefined : baseName,
         checkState,
-        t,
+        tContent,
     );
 
     const descriptionChild =
