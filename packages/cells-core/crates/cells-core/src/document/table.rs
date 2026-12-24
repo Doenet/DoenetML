@@ -779,7 +779,8 @@ impl Document {
                         ));
                     }
                     EntryKind::Point => {
-                        let y = entry.get(1).map_or(f64::NAN, |c| self.cells[c.index()]);
+                        let y = entry.get(1).map_or(f64::NAN, |&c| self.shown_value(c));
+                        let v = self.shown_value(cell);
                         // An entry that is no coordinates (a list of
                         // vectors' `[5,6]`, row 70) is the blank.
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
@@ -807,6 +808,7 @@ impl Document {
             self.push_items_text(c, ty, out);
             return;
         }
+        let shown = |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value(cell));
         match ty.text_kind() {
             Some(TextKind::Text(pi)) => out.push_str(&self.text_value(cells[pi])),
             // A type with display settings shows its number rounded by
@@ -815,7 +817,7 @@ impl Document {
                 let v = value(pi).unwrap_or(f64::NAN);
                 if crate::program::is_missing(v) {
                     out.push_str(BLANK);
-                } else if let Some(h) = self.number_shown_math(c, v) {
+                } else if let Some(h) = self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number, `$P.x` of `(a, 2)`,
                     // which the current core holds as math (#3441).
                     let display = self.display_settings(c).0;
@@ -826,7 +828,7 @@ impl Document {
             }
             Some(TextKind::Number(pi)) => {
                 let v = value(pi).unwrap_or(f64::NAN);
-                match self.number_shown_math(c, v) {
+                match self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number (#3441).
                     Some(h) => out.push_str(&self.math.engine.text(h)),
                     None => out.push_str(&format_number(v)),
@@ -836,7 +838,7 @@ impl Document {
             // Where the math shows no formula of its own (`2 * 25`, #3471).
             Some(TextKind::Math(expr, pi))
                 if self.shown_expr(c, expr).is_none()
-                    && let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+                    && let Some(&h) = cells.get(pi).and_then(|cell| self.sym.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
                 out.push_str(
@@ -987,7 +989,7 @@ impl Document {
     /// The text of what `cell` holds, as [`Self::held_text`], a number or
     /// an expression rounded and written by `display`.
     fn held_display_text(&self, cell: CellIdx, display: &crate::sym::Display) -> String {
-        let v = self.cells[cell.index()];
+        let v = self.shown_value(cell);
         match self.value_types[cell.index()] {
             crate::program::ValueType::Math if v.is_nan() => BLANK.into(),
             crate::program::ValueType::Math => self.display_text(cell, display),
@@ -1015,7 +1017,7 @@ impl Document {
             crate::program::ValueType::Math => self.math_text(cell),
             crate::program::ValueType::Text => self.text_value(cell),
             crate::program::ValueType::Number => {
-                match crate::program::symbolic_handle(self.cells[cell.index()]) {
+                match crate::program::symbolic_handle(self.shown_value(cell)) {
                     // A math that is no number, a point's `a` (#3441).
                     Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
                     None => format_number(self.cells[cell.index()]),

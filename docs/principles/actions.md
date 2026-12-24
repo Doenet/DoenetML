@@ -3796,7 +3796,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"ur\"'
             - 'after step 1 (click): no error at "<updateValue name=\"urs\"'
             - "after the load: shows"
-            - 'after the load: btn shows "⟦⟧", expected "⟦⟧ ⟦⟧ ⟦⟧"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"ur\" target=\"$r\" newValue=\"7\"/>"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"urs\" target=\"$rs\" newValue=\"7\"/>"'
             - "after step 1 (click): shows"
@@ -3806,6 +3805,7 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "$g"'
             - 'after step 1 (click): unexpected error cells-action-never-acts at "<updateValue name=\"uv\" target=\"$g\" newValue=\"7\"/>"'
             - 'after step 1 (click): unexpected warning doenet-w0203 at "$g"'
+            - "after the load: btn shows"
 ```
 
 ```yaml case

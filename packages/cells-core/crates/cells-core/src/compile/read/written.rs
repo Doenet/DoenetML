@@ -197,8 +197,73 @@ impl SourceReader<'_> {
         Err(Error::NoEntry {
             display: format!("{display}{inside}"),
             entry,
-            referent: format!("${}{inside}", self.elem_label(t, e)),
+            referent: match self.elem_label(t, e).to_string() {
+                // One with no name, reached through what holds it.
+                tag if tag.starts_with('<') => format!("the `{tag}`"),
+                name => format!("${name}{inside}"),
+            },
             has,
         })
+    }
+
+    /// The count of sequence `row` (a `<sequence>`, a
+    /// `<repeatForSequence>`) when its parameters are written literally,
+    /// as numbers, and it excludes none; None otherwise.
+    pub(in crate::compile) fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
+        let d = self.dast;
+        let number = |name: &str| -> Option<Option<f64>> {
+            match d.attr_peek(row.attr_node(d, name), name) {
+                None => Some(None),
+                Some(a) => self.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+            }
+        };
+        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
+            .is_some()
+        {
+            return None;
+        }
+        let (_, _, n) = crate::program::sequence_parameters(
+            number("from")?,
+            number("to")?,
+            number("step")?,
+            number("length")?,
+        )?;
+        Some(n)
+    }
+
+    /// How many iterations repeat `e` of template `t` makes, when its
+    /// DoenetML fixes it: a `<repeatForSequence>` with literal parameters,
+    /// a `<repeat>` over literal pieces (`for="1 2"`). `None` otherwise.
+    pub(in crate::compile) fn written_iterations(&self, t: TemplateId, e: ElemId) -> Option<i64> {
+        let d = self.dast;
+        let row = &self.outlined(t).elems[e.index()];
+        let node = row.attr_node(d, "for");
+        if node == NodeId::NONE || d.kind(node) != NodeKind::Element {
+            return None;
+        }
+        if d.str(node).eq_ignore_ascii_case("repeatForSequence") {
+            return self
+                .literal_sequence_count(row)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map(|n| n as i64);
+        }
+        if !d.str(node).eq_ignore_ascii_case("repeat") {
+            return None;
+        }
+        let mut n = 0;
+        for &c in d.attr_children(d.attr_peek(node, "for")?) {
+            match d.kind(c) {
+                NodeKind::Text if d.str(c).trim().is_empty() => {}
+                // A piece the normalizer made an element, one value each.
+                NodeKind::Element
+                    if matches!(d.str(c), "math" | "number" | "text" | "boolean")
+                        && d.children(c).iter().all(|&k| d.kind(k) == NodeKind::Text) =>
+                {
+                    n += 1;
+                }
+                _ => return None,
+            }
+        }
+        (n > 0).then_some(n)
     }
 }

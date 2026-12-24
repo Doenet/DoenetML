@@ -2,7 +2,7 @@
 //! `<polyline>` or `<polygon>` outlining settled over a structural
 //! sequence of points. Its count aliases the source's count, and its item,
 //! one point per iteration, aliases the point of that iteration of the
-//! source, so a request on a vertex writes the point it is.
+//! source (or the point of that place a collect gathers, #3847), so a request on a vertex writes the point it is.
 
 use super::Planning;
 use crate::compile::*;
@@ -29,13 +29,30 @@ impl Planning<'_> {
             .static_target(&self.ar, t, source)
             .ok_or_else(internal)?;
         let source_ty = self.rd.referent_row(st, se).component_type;
-        let Some(StructureKind::Repeat { count }) = source_ty.structure_kind() else {
-            return Err(internal());
+        // Its point of iteration `i`: a repeat's iteration's, or the `i`-th
+        // a collect gathers (#3847).
+        let this = IndexPlan {
+            terms: vec![IndexTerm::Iter(0)],
         };
-        let point = self
-            .rd
-            .point_per_iteration(st, se, item_ty)
-            .ok_or_else(internal)?;
+        let (count, to_point) = if matches!(self.rd.referent_row(st, se).body, Body::Collect { .. })
+        {
+            let gathered = crate::components::Collection::Gathered;
+            (
+                source_ty
+                    .aggregate_prop(crate::components::AggOp::Count, gathered)
+                    .ok_or_else(internal)?,
+                vec![Step::Item(gathered, this)],
+            )
+        } else {
+            let Some(StructureKind::Repeat { count }) = source_ty.structure_kind() else {
+                return Err(internal());
+            };
+            let point = self
+                .rd
+                .point_per_iteration(st, se, item_ty)
+                .ok_or_else(internal)?;
+            (count, vec![Step::Iter(this), Step::Elem(point)])
+        };
         // Its own table: the count, and the drag flags the source has
         // (another shape's), else draggable.
         let mut props = vec![Source::absent(); own_ty.prop_defs().len()];
@@ -71,10 +88,7 @@ impl Planning<'_> {
         };
         let base = self.ar.refs[source.index()].clone();
         let mut steps = base.steps.clone();
-        steps.push(Step::Iter(IndexPlan {
-            terms: vec![IndexTerm::Iter(0)],
-        }));
-        steps.push(Step::Elem(point));
+        steps.extend(to_point);
         let shown = display_of(self.rd.dast, &base);
         let mut coord = |name: &'static str| {
             Source::reference(self.ar.push_ref(RefPlan::made(

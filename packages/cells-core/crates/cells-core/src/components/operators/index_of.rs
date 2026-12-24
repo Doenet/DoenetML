@@ -440,13 +440,13 @@ fn target_port(
     }
     let id = GivenId::Attr(attr::target, 0);
     // A boolean literal, which the attribute reads as a number.
-    if let (Mode::Boolean, Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = (mode, &target) {
+    if let (Mode::Boolean, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = (mode, &target) {
         let v = if *v != 0.0 && !v.is_nan() { 1.0 } else { 0.0 };
         return Ok(wiring.hidden_wire(Wire::given(id, v)));
     }
     let Some(text) = ctx.source_text(&target) else {
         // A number, among maths.
-        if let (Mode::Math, Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = (mode, &target) {
+        if let (Mode::Math, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = (mode, &target) {
             let number = wiring.hidden_wire(Wire::given(id, *v));
             return Ok(wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::NumberAsMath {

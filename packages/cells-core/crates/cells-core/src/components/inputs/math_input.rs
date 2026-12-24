@@ -1007,6 +1007,23 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
     let raw = raw_renderer_value(wiring, &texts, current, blank);
+    // What it shows while nothing is typed, where the document reads
+    // `immediateValue`: its expression, or bound to a number, which has
+    // none, that number as math.
+    let shown = if crate::compile::name_read("immediateValue") {
+        let number = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: false,
+            }),
+            vec![at.value],
+        ));
+        // One of the two by type, never both: a request on it has one way
+        // back.
+        wiring.hidden(Source::held_by(at.expr, at.expr, number))
+    } else {
+        at.expr
+    };
     wiring.set_planned(Planned {
         x,
         y,
@@ -1017,11 +1034,8 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         focused: Wire::param(param::FOCUSED, 0.0),
         value,
         expr,
-        immediateValue: Source::vector(
-            VecOp::Choose { n: 2 },
-            vec![pick, at.expr, at.immediateEdit],
-        )
-        .into(),
+        immediateValue: Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, at.immediateEdit])
+            .into(),
         immediateEdit: Wire::given_math(GivenId::Param(param::IMMEDIATE_EDIT), None),
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
@@ -1029,7 +1043,8 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
         typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
         rawRendererValue: raw,
-        prefill: Wire::absent(),
+        // Not written: blank.
+        prefill: Wire::missing(),
     });
 }
 

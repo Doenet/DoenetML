@@ -26,6 +26,10 @@ pub(crate) struct Derived {
     pub(crate) up: Option<Up>,
 }
 
+/// The name of the row that reads `hide` as 1 or 0, which the planner
+/// alone uses: no reference can name it.
+pub(crate) const OWN_HIDE: &str = "own hide";
+
 /// The `of` of a prop of every type (ADR 0133).
 pub(crate) const EVERY_TYPE: &[ComponentType] = &[];
 
@@ -1751,6 +1755,17 @@ pub(crate) const DERIVED: &[Derived] = &[
         args: &["hide"],
         echo: None,
         up: Some(Up::Hidden),
+    },
+    // Its own `hide` where a number counts it (`<number
+    // convertBoolean>$n.hide</number>`): 0 where it isn't given, as
+    // `$n.hide` shows `false`. Its name can't be written in a reference.
+    Derived {
+        of: EVERY_TYPE,
+        name: OWN_HIDE,
+        spec: OpSpec::Truthy,
+        args: &["hide"],
+        echo: None,
+        up: None,
     },
     // `disabled` of a type with no flag of its own: its nearest
     // ancestor's (ADR 0133).

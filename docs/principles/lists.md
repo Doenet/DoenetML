@@ -918,14 +918,6 @@ expect:
     shows: "[graph: point, point, point] (1, 2), (3, 4), (5, 0) [graph: polygon] 3"
     references:
         - { ref: "$poly.vertices[3]", value: "(5,0)" }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a collect read as points is refused at load: its count is known only when built, and a polygon's vertices are counted at load"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $poly.vertices[3] is'
-            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"poly\" vertices=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -4022,25 +4014,9 @@ expectedFailures:
             - 'after step 10 (load): no error at "$g[3]"'
             - 'after step 10 (load): unexpected warning doenet-w0188 at "$g[3]"'
     cells:
-        ref: "#4714, #4713, #4584, #3811"
-        reason: "the errors don't quote the reference or say what to write, an index after an iteration selects a child, one after a conditional is refused, and a group made from an iteration is refused"
+        ref: "#3811"
+        reason: "a group made from an iteration holding a repeat is refused (cells-banned)"
         fails:
-            - 'after the load: no error at "$g[2]" quoting ["$g[2]","$g.x","<group>","2 components"]'
-            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 1 (load): no error at "$g[2]" quoting ["$g[2]","$g.m","<group>","2 components"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): no error at "$r[2][2]" quoting ["$r[2][2]","$r[2].x","<repeatForSequence>","2 components"]'
-            - 'after step 3 (load): p shows'
-            - 'after step 3 (load): no error at "$r[1][2]" quoting ["$r[1][2]","$r[1].w","<repeat>","2 components"]'
-            - 'after step 7 (load): no error at "$g[1]" quoting ["$g[1]","$g.x","<group>","2 components"]'
-            - 'after step 7 (load): no error at "$g[2]" quoting ["$g[2]","$g.m","<group>","2 components"]'
-            - 'after step 7 (load): no error at "$g[3]" quoting ["$g[3]","<group>","2 components"]'
-            - 'after step 7 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 7 (load): unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 7 (load): unexpected error cells-not-indexable at "$g[3]"'
-            - 'after step 8 (load): no error at "$g[1]" quoting ["$g[1]","$g.a","<group>","2 components"]'
-            - 'after step 8 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 10 (load): unexpected error cells-banned at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
 ```
 
@@ -4372,20 +4348,16 @@ expectedFailures:
             - 'after step 9 (load): no error at "$h[5]"'
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
     cells:
-        ref: "#4584, #3853, #4716, #4546, #4714"
-        reason: "an index through a group holding a bare $cc or $s is refused (cells-not-indexable), a collect of groups is refused, an index into a sort's math is a silent blank, an index past a point's end is a blank with no box, and the error after a group of several doesn't say how many it holds"
+        ref: "#3853, #4716, #4546, #4584"
+        reason: "a collect of groups is refused, a sort of lists or groups shows blanks where its items are read by index, and an index into a sort's math is a silent blank"
         fails:
-            - 'after step 1 (load): q shows'
-            - 'after step 4 (load): p shows'
+            - "after step 4 (load): p shows"
             - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
-            - 'after step 5 (load): p shows'
-            - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[2]"'
-            - 'after step 8 (load): q shows'
+            - "after step 5 (load): p shows"
+            - "after step 8 (load): q shows"
             - 'after step 8 (load): no error at "$sh[1][2]"'
-            - 'after step 9 (load): q shows'
-            - 'after step 9 (load): no error at "$h[5]"'
 ```
 
 ```yaml case
@@ -4495,29 +4467,13 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$r[1][2].n"'
             - 'after step 9 (load): unexpected warning doenet-w0100 at "$r2[1][2].n"'
     cells:
-        ref: "#4584, #3853, #3894, #4546, #4713, #4728"
-        reason: "an index after an iteration or a group holding a list, a conditional, or a one-pick select is refused or a silent blank, one after a pick of several is refused, and a setup in an iteration or an option is read as a child"
+        ref: "#3894, #4713"
+        reason: "an index into a pick of several, of options of different types, is refused (cells-banned), and an extend of an iteration holding a setup is cells-ambiguous-iteration"
         fails:
-            - 'after step 1 (load): p shows'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$s[1][1]"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$s[1][2]"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$t[1][1]"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$t[1][2]"'
-            - 'after step 2 (load): p shows'
+            - "after step 2 (load): p shows"
             - 'after step 2 (load): unexpected error cells-banned at "<number>$s[1][1]+$s[2][1]</number>"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$r[2][2]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$cc2[1]"'
-            - 'after step 3 (load): p shows'
-            - 'after step 4 (load): p shows'
-            - 'after step 4 (load): unexpected error cells-banned at "$s[2][2]"'
-            - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): unexpected error cells-banned at "$s[2][2]"'
-            - 'after step 8 (load): m shows'
+            - "after step 8 (load): m shows"
             - 'after step 8 (load): unexpected error cells-ambiguous-iteration at "<math name=\"m\" extend=\"$r[1]\"/>"'
-            - 'after step 9 (load): q shows'
-            - 'after step 9 (load): p shows'
-            - 'after step 9 (load): no error at "$r[1][2].n"'
-            - 'after step 9 (load): unexpected error cells-unsupported at "$s[2]"'
 ```
 
 ```yaml case
@@ -5773,13 +5729,12 @@ expectedFailures:
             - 'after the load: no warning at "$k3"'
     cells:
         ref: "#3826, #3539"
-        reason: "a math's entries read as texts by a repeat's type are refused, and a list or a math compared with true gives no warning"
+        reason: "a repeat of type text over a math with an item in error shows a box where the blank converts, and a list or a math compared with true gives no warning"
         fails:
-            - 'after the load: d2 shows'
+            - "after the load: d2 shows"
             - 'after the load: no warning at "$k1"'
             - 'after the load: no warning at "$k2"'
             - 'after the load: no warning at "$k3"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$k2\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
 ```
 
 

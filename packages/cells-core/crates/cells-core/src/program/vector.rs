@@ -2715,6 +2715,9 @@ impl VecOp {
             | VecOp::BinCounts { .. }
             | VecOp::Constrain { .. }
             | VecOp::Intersect { .. } => false,
+            // A fit leaves out each point that is no numbers, a missing one
+            // among them (past the end of a collect, #3847).
+            VecOp::BestFitLine { .. } => false,
             // A point left where it is when what attracts it is missing,
             // a coordinate missing of its own kept (a point held in a
             // region, `region_between_curves.rs`).

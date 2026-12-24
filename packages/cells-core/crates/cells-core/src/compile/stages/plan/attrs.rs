@@ -402,7 +402,7 @@ impl<'a> Planning<'a> {
                 // (#2987).
                 if matches!(
                     source,
-                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                    Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_) | Leaf::GivenMath(_))
                 ) {
                     self.planned
                         .given
@@ -651,6 +651,12 @@ impl<'a> Planning<'a> {
             ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {
                 Source::math(self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)?)
             }
+            // A boolean counted as 1 or 0: a `hide` not given is 0.
+            ChildValue::Reference(p)
+                if shows_number && let Some(p) = self.ar.own_hide_as_number(*p) =>
+            {
+                Source::reference(p)
+            }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
@@ -897,7 +903,7 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
     matches!(
         source,
         Source::Leaf(
-            Leaf::Given(_)
+            Leaf::Given(_, _)
                 | Leaf::GivenText(_)
                 | Leaf::GivenMath(_)
                 | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
