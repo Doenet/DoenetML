@@ -370,3 +370,30 @@ fn a_label_of_one_m_takes_a_change_in_the_m() {
     type_text(&mut doc, "v", "\\(z\\)");
     assert!(plain(&doc, "p").starts_with("z|\\(z\\)|"));
 }
+
+/// A point in an `<m>` is its coordinates, a tuple, in a paragraph and in
+/// a point's own label, as the current core typesets it (CORE-REQUESTS
+/// row 205, #3320).
+#[test]
+fn a_point_in_an_m_is_its_coordinates() {
+    for (src, latex) in [
+        (
+            r#"<p><m>$P.coords</m></p><graph><point name="P" x="-2" y="4"/></graph>"#,
+            r#""latex":"\\left( -2, 4 \\right)""#,
+        ),
+        (
+            r#"<setup><point name="P">(1,2)</point><function name="f">x^2+1</function></setup><m>A = $P, f = $f</m>"#,
+            r#""latex":"A = \\left( 1, 2 \\right), f = x^{2} + 1""#,
+        ),
+        (
+            r#"<graph><point name="P">(-2,4)<label><m>$P</m></label></point></graph>"#,
+            r#""labelForGraph":"\\(\\left( -2, 4 \\right)\\)""#,
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        let view = cells_core::view::View::new(&doc, Default::default(), Default::default())
+            .flat_dast(&doc);
+        let json = serde_json::to_string(&view).unwrap();
+        assert!(json.contains(latex), "{src}: {json}");
+    }
+}

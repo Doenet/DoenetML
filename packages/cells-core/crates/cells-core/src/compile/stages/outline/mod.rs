@@ -78,6 +78,10 @@ struct Outlining<'a> {
     /// The choice an extend being rebuilt names, where its path names
     /// none by itself (a case copy's, ADR 0143 decision 3).
     choice_extend_target: Option<(TemplateId, ElemId)>,
+    /// The bare `$ref` children `choice_ref` could not plan before the
+    /// container copies they read through were made (`$g.s`, `g` a group
+    /// made from a pick): tried again once they are (#3894).
+    awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -244,6 +248,7 @@ impl<'a> Outlining<'a> {
             no_branch_names: false,
             choice_own: None,
             choice_extend_target: None,
+            awaiting_choice_refs: Vec::new(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
@@ -327,6 +332,8 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        // A bare `$g.s` read through a container copy, now made.
+        self.rebuild_awaiting_choice_refs();
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
@@ -1524,6 +1531,14 @@ impl<'a> Outlining<'a> {
                 self.lists.push((t, e, settle));
                 return Ok(());
             }
+            Some(Settle::MathChoices(settled)) => {
+                if let Some(ty) = settled(d, el) {
+                    let elem = &mut self.outlined_mut(t).elems[e.index()];
+                    elem.component_type = ty;
+                    elem.planned_as = ty;
+                }
+                return Ok(());
+            }
             None => return Ok(()),
         };
         self.outlined_mut(t).elems[e.index()].body = Body::Collect { component_type };
@@ -1689,9 +1704,9 @@ impl<'a> Outlining<'a> {
                     // are written (#3694).
                     if matches!(tag, "shuffle" | "sort")
                         && owner.is_some_and(|o| {
-                            self.outlined(t).elems[o.index()]
-                                .component_type
-                                .plays(Role::ImplicitChoiceInput)
+                            crate::components::is_choice_input(
+                                self.outlined(t).elems[o.index()].component_type,
+                            )
                         })
                     {
                         let names: Vec<String> =

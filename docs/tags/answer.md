@@ -6026,7 +6026,7 @@ steps:
     - { do: typeMath, name: f, value: "5", expect: { showsOf: [{ name: p, shows: "1 false" }] } }
 expectedFailures:
     cells:
-        ref: "#3737, #3949"
+        ref: "#3737, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "justSubmitted turns false when the list grows; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
         fails:
             - "after step 3 (typeMath): p shows"

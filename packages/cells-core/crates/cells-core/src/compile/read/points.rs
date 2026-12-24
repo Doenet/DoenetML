@@ -73,6 +73,12 @@ impl<'a> SourceReader<'a> {
                             "a collect read as points (a polygon's vertices, a list of points): name each point, as `$c[1] $c[2]`".into(),
                         ));
                     }
+                    // A repeat: a point per iteration (CORE-REQUESTS row
+                    // 208), none where its iterations hold nothing drawn.
+                    if let Some(points) = self.repeat_iteration_points(ar, t, p) {
+                        out.extend(points);
+                        continue;
+                    }
                     // A list prop expands to its items.
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
@@ -233,6 +239,83 @@ impl<'a> SourceReader<'a> {
             );
         }
         Ok(out)
+    }
+
+    /// The points reference `p`, planned from `t`, gives among a point
+    /// list's when it names a repeat whole: none when its iterations hold
+    /// nothing but what the repeat makes for itself (its value and index),
+    /// whatever its count; one per iteration when each holds one point
+    /// and a `<repeatForSequence>`'s literal parameters count them. None
+    /// for any other reference.
+    fn repeat_iteration_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Vec<GivenPoint>> {
+        let plan = ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.static_target(ar, t, p)?;
+        let el = &self.outlined(rt).elems[re.index()];
+        let Body::Repeat { template } = el.body else {
+            return None;
+        };
+        if !matches!(
+            el.component_type.structure_kind(),
+            Some(StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let body = self.outlined(template);
+        let held = body.children.iter().any(|ch| match *ch {
+            Child::Elem(x) => body.elems[x.index()].node != NodeId::NONE,
+            Child::Text(s) => !self.dast.strings.get(s).trim().is_empty(),
+            _ => true,
+        });
+        if !held {
+            return Some(Vec::new());
+        }
+        let point = self.point_per_iteration(rt, re, crate::components::Role::ListPoint.ty())?;
+        let d = self.dast;
+        if el.node == NodeId::NONE || d.str(el.node) != "repeatForSequence" {
+            return None;
+        }
+        let number = |name: &str| -> Option<Option<f64>> {
+            match d.attr_peek(el.node, name) {
+                None => Some(None),
+                Some(a) => self.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+            }
+        };
+        if d.attr_peek(el.node, "exclude").is_some() {
+            return None;
+        }
+        let (from, to, step, length) = (
+            number("from")?,
+            number("to")?,
+            number("step")?,
+            number("length")?,
+        );
+        // With neither, its count is missing: no iterations (a
+        // `<repeatForSequence>`'s, not a `<sequence>`'s 10).
+        if to.is_none() && length.is_none() {
+            return None;
+        }
+        let (_, _, n) = crate::program::sequence_parameters(from, to, step, length)?;
+        if !(n.is_finite() && (0.0..=crate::limits::MAX_VEC_IN as f64).contains(&n)) {
+            return None;
+        }
+        Some(
+            (1..=n as i64)
+                .map(|k| {
+                    let mut q = plan.clone();
+                    q.steps.push(Step::Iter(IndexPlan::constant(k)));
+                    q.steps.push(Step::Elem(point));
+                    GivenPoint::Ref(ar.push_ref(q))
+                })
+                .collect(),
+        )
     }
 
     /// The element of type `item` each iteration of repeat-like element

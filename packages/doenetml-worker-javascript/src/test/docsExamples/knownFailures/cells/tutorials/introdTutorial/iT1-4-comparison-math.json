@@ -1,6 +1,1 @@
-{
-    "tutorials/introdTutorial/iT1-4-comparison-math.mdx#aa02dfec66": {
-        "ref": "#3163",
-        "reason": "cells-no-default-prop: 'abSum' has no default prop, so a bare reference to it cannot supply a value"
-    }
-}
+{}

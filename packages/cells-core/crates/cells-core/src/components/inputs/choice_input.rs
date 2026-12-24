@@ -9,7 +9,127 @@ use crate::limits::byte;
 use crate::program::{SymKind, VecOp};
 use crate::tick::Request;
 
-component! {
+/// A choice input's definition, of text values (`ChoiceInput`) or of
+/// math values (`MathChoiceInput`, #3731): the same props in the same
+/// order, so one planner wires both through [`Props`].
+macro_rules! choice_input_component {
+    (
+        $(#[$doc:meta])*
+        flags: [$($flag:ident),*],
+        reads_as: $reads:ident,
+        $(roles: [$($role:ident),*],)?
+        selected_value: by_planner $({ $($sv:ident),* })?,
+        $(text: $tkind:ident($tprop:ident),)?
+        settle: MathChoices($settle:path)
+    ) => {
+        component! {
+            $(#[$doc])*
+            tags: ["choiceInput"],
+            flags: [copyable, worked, drawn_extend_is_bare $(, $flag)*],
+            reads_as: $reads,
+            $(roles: [$($role),*],)?
+            response: Index(selectedIndex),
+            $(text: $tkind($tprop),)?
+            needs: Label,
+            list_item: Choices,
+            settle: MathChoices($settle),
+            default_prop: selectedValue,
+            sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts, choiceMaths] quiet [selectedValues, choiceTexts, choiceMaths],
+            props {
+                // Shown or not, a display setting (ADR 0071).
+                hide: display,
+                preliminaryIndex: attr(0.0) { attribute: selectedIndex },
+                // `ChoiceIndex` over `preliminaryIndex`, with the number of choices;
+                // with `selectMultiple` the first place chosen.
+                selectedIndex: by_planner { interactive, rendered },
+                // The place among its choices, from 1, of the one chosen (the one
+                // `choiceOrder` names at `selectedIndex`), 0 for none (ADR 0077).
+                selectedChoice: by_planner,
+                // The place among its choices, from 1, of the one its answer
+                // last submitted, 0 for none or outside an answer (#3755, #3979).
+                submittedChoice: by_planner,
+                // The chosen choice's text, empty for none (ADR 0077).
+                selectedValue: by_planner $({ $($sv),* })?,
+                // The text of the chosen choice, and of the one its answer last
+                // submitted, blank for none: its answer's current and submitted
+                // response, read by position.
+                responseValue: by_planner { private, text },
+                submittedValue: by_planner { private, text },
+                // With `selectMultiple`, the chosen choices' texts, and those its
+                // answer last submitted, joined by commas: its answer's response
+                // (#3762), the submitted ones blank before a submission.
+                responseValues: by_planner { private, text },
+                submittedValues: by_planner { private, text },
+                // With `selectMultiple` and `bindValueTo` a text, which choices
+                // the text names, a bit a choice in document order (bit 0 the
+                // first), which its choices read as their ranks and its
+                // `updateSelectedIndices` writes; absent otherwise (choiceInput.bind).
+                boundChosen: by_planner { private, written_by_action },
+                // Whether a student changed it: the bridge writes 1 with a
+                // student's write (ADR 0094).
+                valueChanged: by_planner { interactive, boolean },
+                // Where its label sits (ADR 0089).
+                labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
+                // Its label as text (INHERITANCE-1.9): planned after its planner
+                // (`plan_label`), a reference reading a `<label>` child first.
+                label: display { text },
+                // Whether several may be chosen (ADR 0077, amended).
+                selectMultiple: by_planner { boolean, rendered },
+                // How many are chosen: the live length of `selectedIndices` and
+                // `selectedValues`.
+                numSelectedIndices: by_planner { rendered },
+                // How many choices it has (#2995).
+                numChoices: by_planner,
+                // Whether it is a dropdown (choiceInput.inline): written on it or
+                // its source, else its answer's: a bare extend sits elsewhere.
+                inline: by_planner { boolean, sited },
+                // Its choices' feedbacks, of the one submitted (#2993), joined by
+                // spaces, and how many.
+                feedbacks: by_planner { text },
+                numFeedbacks: by_planner,
+                // Attributes read back as the current core shows them (ADR 0124).
+                labelIsName: echo("false"),
+                // Whether the reader's focus is in it: written by its
+                // `focusChanged`, never saved (`Document::save_state`).
+                focused: by_planner { written_by_action, boolean },
+                matchPartial: echo("false"),
+                shuffleOrder: echo("false"),
+                preserveLastChoice: echo("false"),
+            }
+            alternate_names {
+                immediateValueChanged: valueChanged,
+                numValues: numSelectedIndices,
+                values: selectedValues,
+                // What the current core records when its answer is submitted.
+                valueToRecordOnSubmit: selectedIndices,
+            }
+            // Whether a renderer shows it as a dropdown.
+            presentation { inline, placeHolder }
+            attributes {
+                selectedIndex: Value,
+                selectMultiple: On,
+                matchPartial: On,
+                shuffleOrder: On,
+                preserveLastChoice: On,
+                // The place, as shown, it starts chosen at (#2995).
+                preselectChoice: Value,
+                // The value it is bound to: the choice whose text it is is
+                // chosen, and choosing writes that text (choiceInput.bind).
+                bindValueTo: Ref,
+            }
+            actions { updateSelectedIndices: select, focusChanged: crate::components::inputs::focus_changed [Edit] }
+            params { VALUE_CHANGED, FOCUSED }
+            // Its choices are built as components, and counted here.
+            children: Rendered {
+                choices: [Choice],
+            },
+            planner: Plan(plan),
+
+        }
+    };
+}
+
+choice_input_component! {
     /// `<choiceInput>`: `selectedIndex` is the 1-based position of the
     /// chosen `<choice>` as shown, the missing value for none (ADR 0046,
     /// ADR 0088). The input's own state is `preliminaryIndex`, and
@@ -35,104 +155,66 @@ component! {
     /// records `selectedIndices` itself, a list response (the answer's
     /// `responseIndices`). A bare `$ci` is the text of its
     /// choice, `selectedValue`, as the current core's `selectedValues`.
-    tags: ["choiceInput"],
-    flags: [copyable, worked, drawn_extend_is_bare],
+    flags: [],
     reads_as: Text,
     roles: [ImplicitChoiceInput],
-    response: Index(selectedIndex),
-    needs: Label,
-    list_item: Choices,
-    default_prop: selectedValue,
-    sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts, choiceMaths] quiet [selectedValues, choiceTexts, choiceMaths],
-    props {
-        // Shown or not, a display setting (ADR 0071).
-        hide: display,
-        preliminaryIndex: attr(0.0) { attribute: selectedIndex },
-        // `ChoiceIndex` over `preliminaryIndex`, with the number of choices;
-        // with `selectMultiple` the first place chosen.
-        selectedIndex: by_planner { interactive, rendered },
-        // The place among its choices, from 1, of the one chosen (the one
-        // `choiceOrder` names at `selectedIndex`), 0 for none (ADR 0077).
-        selectedChoice: by_planner,
-        // The place among its choices, from 1, of the one its answer
-        // last submitted, 0 for none or outside an answer (#3755, #3979).
-        submittedChoice: by_planner,
-        // The chosen choice's text, empty for none (ADR 0077).
-        selectedValue: by_planner { text },
-        // The text of the chosen choice, and of the one its answer last
-        // submitted, blank for none: its answer's current and submitted
-        // response, read by position.
-        responseValue: by_planner { private, text },
-        submittedValue: by_planner { private, text },
-        // With `selectMultiple`, the chosen choices' texts, and those its
-        // answer last submitted, joined by commas: its answer's response
-        // (#3762), the submitted ones blank before a submission.
-        responseValues: by_planner { private, text },
-        submittedValues: by_planner { private, text },
-        // With `selectMultiple` and `bindValueTo` a text, which choices
-        // the text names, a bit a choice in document order (bit 0 the
-        // first), which its choices read as their ranks and its
-        // `updateSelectedIndices` writes; absent otherwise (choiceInput.bind).
-        boundChosen: by_planner { private, written_by_action },
-        // Whether a student changed it: the bridge writes 1 with a
-        // student's write (ADR 0094).
-        valueChanged: by_planner { interactive, boolean },
-        // Where its label sits (ADR 0089).
-        labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
-        // Its label as text (INHERITANCE-1.9): planned after its planner
-        // (`plan_label`), a reference reading a `<label>` child first.
-        label: display { text },
-        // Whether several may be chosen (ADR 0077, amended).
-        selectMultiple: by_planner { boolean, rendered },
-        // How many are chosen: the live length of `selectedIndices` and
-        // `selectedValues`.
-        numSelectedIndices: by_planner { rendered },
-        // How many choices it has (#2995).
-        numChoices: by_planner,
-        // Whether it is a dropdown (choiceInput.inline): written on it or
-        // its source, else its answer's: a bare extend sits elsewhere.
-        inline: by_planner { boolean, sited },
-        // Its choices' feedbacks, of the one submitted (#2993), joined by
-        // spaces, and how many.
-        feedbacks: by_planner { text },
-        numFeedbacks: by_planner,
-        // Attributes read back as the current core shows them (ADR 0124).
-        labelIsName: echo("false"),
-        // Whether the reader's focus is in it: written by its
-        // `focusChanged`, never saved (`Document::save_state`).
-        focused: by_planner { written_by_action, boolean },
-        matchPartial: echo("false"),
-        shuffleOrder: echo("false"),
-        preserveLastChoice: echo("false"),
+    selected_value: by_planner { text },
+    settle: MathChoices(math_choices)
+}
+
+/// The type a `<choiceInput>` written at `node` is: one of math values
+/// where it holds choices, written in it, each of whose content is one
+/// component holding a math (a `<math>`, a `<number>`, math notation),
+/// as the current core decides it at load (`propertyTypesAtLoad.ts`,
+/// TYPES-1.1, #3731). Space around the one component is content, so its
+/// choice a text (`Choice.js`'s `math`). Choices made by a repeat, a
+/// group or a select, and a reference, keep its texts here.
+fn math_choices(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<ComponentType> {
+    use crate::dast::NodeKind;
+    let holds_math = |n: crate::dast::NodeId| {
+        d.kind(n) == NodeKind::Element
+            && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                ty.is_notation()
+                    || ty
+                        .def()
+                        .default_prop
+                        .and_then(|name| ty.prop_type(name))
+                        .and_then(|pt| pt.value_kind())
+                        .is_some_and(|k| matches!(k, ValueKind::Math | ValueKind::Number))
+            })
+    };
+    let mut any = false;
+    for &c in d.children(node) {
+        match d.kind(c) {
+            NodeKind::Text if d.str(c).trim().is_empty() => {}
+            NodeKind::Element if d.str(c) == "label" => {}
+            NodeKind::Element if d.str(c) == "choice" => match d.children(c) {
+                [one] if holds_math(*one) => any = true,
+                _ => return None,
+            },
+            _ => return None,
+        }
     }
-    alternate_names {
-        immediateValueChanged: valueChanged,
-        numValues: numSelectedIndices,
-        values: selectedValues,
-        // What the current core records when its answer is submitted.
-        valueToRecordOnSubmit: selectedIndices,
+    any.then_some(ComponentType::MathChoiceInput)
+}
+
+/// `<choiceInput>` whose choices each hold one math (#3731).
+pub(crate) mod math {
+    use super::*;
+
+    choice_input_component! {
+        /// A `<choiceInput>` whose every choice holds one math, settled at
+        /// outline (TYPES-1.1, `Settle::MathChoices`): as a choice input
+        /// of texts, but its selected value and values are its choices'
+        /// maths, `choiceMaths`, and a math written to it chooses the
+        /// choice it equals (#3731). Made by outlining, never by a tag.
+        flags: [internal],
+        reads_as: Math,
+        selected_value: by_planner,
+        // Its text the chosen choice's math's.
+        text: Held(selectedValue),
+        settle: MathChoices(super::math_choices)
     }
-    // Whether a renderer shows it as a dropdown.
-    presentation { inline, placeHolder }
-    attributes {
-        selectedIndex: Value,
-        selectMultiple: On,
-        matchPartial: On,
-        shuffleOrder: On,
-        preserveLastChoice: On,
-        // The place, as shown, it starts chosen at (#2995).
-        preselectChoice: Value,
-        // The value it is bound to: the choice whose text it is is
-        // chosen, and choosing writes that text (choiceInput.bind).
-        bindValueTo: Ref,
-    }
-    actions { updateSelectedIndices: select, focusChanged: crate::components::inputs::focus_changed [Edit] }
-    params { VALUE_CHANGED, FOCUSED }
-    // Its choices are built as components, and counted here.
-    children: Rendered {
-        choices: [Choice],
-    },
-    planner: Plan(plan),
 }
 
 /// `updateSelectedIndices`: a student's choice of the places `args` (as
@@ -384,7 +466,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let base = (n + 1) as f64;
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::with_list(ComponentType::ChoiceInput, n);
+    let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
     // How many of the positions are shuffled: none without
     // `shuffleOrder`, all but the last with `preserveLastChoice`.
     let shuffled = match (attrs.shuffleOrder, attrs.preserveLastChoice) {
@@ -758,11 +840,57 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             args,
         ))
     };
+    // Of math choices (#3731): its choices' maths in the order shown,
+    // and a value the math shown at its place, the missing value (a
+    // blank) for none, so a math written to it chooses the choice it
+    // equals and one equal to none is refused.
+    let of_maths = ctx.component_type() == ComponentType::MathChoiceInput;
+    let shown_maths: Option<Vec<Port>> =
+        (of_maths && own_choices && n >= 1 && n <= usize::from(u8::MAX)).then(|| {
+            let maths: Vec<Port> = choices
+                .iter()
+                .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.math)))
+                .collect();
+            if !permuted {
+                return maths;
+            }
+            order_ports
+                .iter()
+                .map(|&k| {
+                    let mut args = vec![k];
+                    args.extend(maths.iter().copied());
+                    wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                        args,
+                    ))
+                })
+                .collect()
+        });
+    let math_at = |wiring: &mut ElemWiring, place: Port, maths: &[Port]| {
+        let none = wiring.hidden(Source::constant(crate::program::MISSING));
+        let mut args = vec![place, none];
+        args.extend(maths.iter().copied());
+        Source::computed(
+            OpSpec::Sym(crate::program::SymKind::PlaceMath {
+                n: byte(maths.len()),
+            }),
+            args,
+        )
+    };
     // The first is the choice chosen first's.
     let values: Vec<Wire> = indices
         .iter()
         .enumerate()
         .map(|(i, &k)| {
+            if let Some(maths) = &shown_maths {
+                let value = math_at(&mut wiring, k, maths);
+                return Wire::own(wiring.hidden(value));
+            }
+            // Of maths but none of its own (a copy, #4426): the blank,
+            // as one of texts is the empty text.
+            if of_maths {
+                return Source::constant(crate::program::MISSING).into();
+            }
             if places_written && multiple {
                 return Wire::own(text_at(&mut wiring, k, &texts));
             }
@@ -880,7 +1008,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Its text is the text shown at its first place, so a text written to
     // it chooses the choice it names there, letter case and the spaces
     // around it ignored, and one naming none is refused (#3695).
-    let selected_value = if places_written && !shown_ports.is_empty() {
+    let selected_value = if let Some(maths) = &shown_maths {
+        math_at(&mut wiring, at.selectedIndex, maths)
+    } else if of_maths {
+        Source::constant(crate::program::MISSING)
+    } else if places_written && !shown_ports.is_empty() {
         // The empty text for none.
         let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
         let mut args = vec![at.selectedIndex, none];

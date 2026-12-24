@@ -502,7 +502,14 @@ pub(super) fn plan_draws_avoiding(
 ) -> Result<(ElemWiring, Vec<Port>)> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, n);
-    let excludes = list_excludes(ctx, &mut wiring, excludes)?;
+    // A multivariate hypergeometric's "excludes" are its categories'
+    // counts, one per value it draws, which its planner counts as
+    // written: no list among them is spliced here.
+    let excludes = if dist == Dist::MultivariateHypergeometric {
+        excludes
+    } else {
+        list_excludes(ctx, &mut wiring, excludes)?
+    };
     if 1 + params.len() + excludes.len() + combos.len() > MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<{}> excluding more than {} values and combinations' entries",
@@ -631,6 +638,32 @@ fn list_excludes(
                 }));
             }
             _ => out.push(s),
+        }
+    }
+    Ok(out)
+}
+
+/// Numbers with each reference to a list of a fixed length whole
+/// (`numInCategories="$g[1].list"`) spliced into its entries (#2987), as a
+/// list's children are; any other kept.
+pub(super) fn spliced_numbers(
+    ctx: &mut PlanCtx<'_, '_>,
+    sources: Vec<Source>,
+) -> Result<Vec<Source>> {
+    let mut out = Vec::with_capacity(sources.len());
+    for s in sources {
+        let Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) = s else {
+            out.push(s);
+            continue;
+        };
+        let entries = ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+        if entries.len() != 1 && entries.iter().all(|e| matches!(e, ListEntry::Ref(_))) {
+            out.extend(entries.iter().map(|e| match e {
+                ListEntry::Ref(q) => Source::reference(*q),
+                _ => unreachable!("a reference"),
+            }));
+        } else {
+            out.push(s);
         }
     }
     Ok(out)
