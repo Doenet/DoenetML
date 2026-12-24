@@ -1950,6 +1950,13 @@ impl<'c> Builder<'c> {
                 }
             }
             (target, None) => {
+                // What a select picks, shown by a bare reference to the
+                // select, is hidden with the select too (INHERITANCE-2.4,
+                // #3897).
+                let picked_from = match &target {
+                    Resolved::Iter(c, _) if self.comp_choice.contains_key(c) => Some(*c),
+                    _ => None,
+                };
                 let referent = self.single_component(target, plan)?;
                 let component_type = self.components.component_type[referent.index()];
                 if component_type.def().flags.not_extendable {
@@ -1996,11 +2003,35 @@ impl<'c> Builder<'c> {
                     return Ok(());
                 }
                 self.copy_into(idx, referent);
+                if let Some(choice) = picked_from {
+                    self.hidden_with_choice(idx, choice, scope);
+                }
                 // A copy of a list has rows of its own over its entries.
                 self.rows_of(idx, &[]);
             }
         }
         Ok(())
+    }
+
+    /// Copy `idx` of what choice `choice` picks hidden by the choice's
+    /// `hide` too, beside its own.
+    fn hidden_with_choice(&mut self, idx: CompIdx, choice: CompIdx, scope: ScopeId) {
+        let ty = self.components.component_type[idx.index()];
+        let of = self.components.component_type[choice.index()];
+        let (Some(pi), Some(ci)) = (ty.prop_index("hide"), of.prop_index("hide")) else {
+            return;
+        };
+        let by_choice = self.slot(choice, ci);
+        // One never hidden by its own `hide` adds nothing.
+        if matches!(self.sources[by_choice.index()], BuiltSource::Const(v) if v == 0.0) {
+            return;
+        }
+        let s = self.slot(idx, pi);
+        let own = self.slot(self.components.referent[idx.index()], pi);
+        let own = self.op_slot(OpSpec::Truthy, &[own], scope);
+        let by_choice = self.op_slot(OpSpec::Truthy, &[by_choice], scope);
+        let source = self.op_source(OpSpec::Max, &[own, by_choice]);
+        self.set_source(s, source);
     }
 
     /// How many cells an entry of list prop `sel` of `c` is (a list's,
