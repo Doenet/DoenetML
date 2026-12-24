@@ -8297,7 +8297,6 @@ expectedFailures:
             - "after step 5 (typeMath): shows"
             - "after step 6 (reload): shows"
             - "after step 7 (typeMath): shows"
-            - "after a save and reload: <p>"
 ```
 
 ```yaml case

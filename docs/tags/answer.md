@@ -7079,13 +7079,10 @@ expectedFailures:
         fails:
             - 'no warning at "credit=\"1\"'
     cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused"
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "ci"'
 ```
 
 ```yaml case

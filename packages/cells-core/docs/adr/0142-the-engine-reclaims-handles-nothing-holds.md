@@ -31,6 +31,7 @@ in a session, each with hundreds of positions, would grow without bound.
     - its cells;
     - the symbolic instructions' memo and tape stack;
     - the essential defaults;
+    - the exact forms beside lowered maths (ADR 0141, `Built::exact`);
     - what the session carries over a rebuild: written values, parked
       ones, and the pool.
 
@@ -61,7 +62,7 @@ in a session, each with hundreds of positions, would grow without bound.
 5. **A new place that keeps a value is a new root.** A value a root
    misses would read as another expression once its slot is reused: a
    silent wrong value. So every such place is added to
-   `Document::reclaim_math`; ADR 0141's exact-form map is one. The
+   `Document::reclaim_math`, as ADR 0141's exact-form map is. The
    stress build (`CELLS_RECLAIM_STRESS` set at compile time) checks it:
     - it reclaims at every quiet point;
     - it never reuses a slot, and leaves the freed one holding the symbol

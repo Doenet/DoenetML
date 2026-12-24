@@ -21,6 +21,9 @@ import type {
     Position,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
+/** A diagnostic's args: each text, or a list of texts. */
+export type CellsDiagnosticArgs = Record<string, string | string[]>;
+
 /** One entry of `diagnostics_json` (`cells-core/src/diagnostics.rs`). */
 export type CellsDiagnostic = {
     kind: "error" | "warning" | "info" | "accessibility";
@@ -28,7 +31,10 @@ export type CellsDiagnostic = {
     code: string;
     message: string;
     node?: number;
-    args?: Record<string, string>;
+    /** What fills its message in: text, or a list (`Arg::List`, a JSON
+     * array) that the viewer joins in its language with its count, as
+     * `@doenet/i18n`'s formatter does (CORE-REQUESTS row 94). */
+    args?: CellsDiagnosticArgs;
     /** The attribute of `node`, an element, the diagnostic is about. */
     attribute?: string;
 };
@@ -102,7 +108,7 @@ export function cellsDiagnosticRecord(
     d: CellsDiagnostic,
     nodes: any[],
     source: string | undefined,
-    args: Record<string, string> | undefined = d.args,
+    args: CellsDiagnosticArgs | undefined = d.args,
     message: string = d.message,
 ): DiagnosticRecord {
     const record: any = { type: d.kind, message };
