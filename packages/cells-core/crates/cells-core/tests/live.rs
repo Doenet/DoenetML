@@ -312,7 +312,10 @@ fn census() {
     // repeatForSequence's `lengthLess1`, which gives its step from `to` and
     // `length` when no step is written (#3793, d47c1ff15): 1 more, dead
     // where a step is.
-    assert!(golden[0] <= 250 && golden[1] == 534, "{golden:?}");
+    // A coordinate that names a math in an attribute (`x="$m"`) is the math
+    // where it gives no number, as in the content (#4070): 1 more
+    // instruction, live, and the live cap to 251 (parity first, #4057).
+    assert!(golden[0] <= 251 && golden[1] == 535, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record
