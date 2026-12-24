@@ -2128,11 +2128,8 @@ expectedFailures:
         fails:
             - 'after the load: no error at "<updateValue name=\"refsMore\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"refsMore\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"swap\"'
-            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"refsMore\"'
             - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"refsMore\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"swap\"'
 ```
 
 ```yaml case
@@ -2639,21 +2636,15 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"mixFewer\"'
             - 'after the load: no error at "<updateValue name=\"writtenMore\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"mixFewer\"'
             - 'after step 1 (click): no error at "<updateValue name=\"writtenMore\"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "<updateValue name=\"mixFewer\"'
             - 'after step 2 (click): no error at "<updateValue name=\"writtenMore\"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
             - "after step 3 (reload): shows"
             - 'after step 3 (reload): no error at "<updateValue name=\"mixFewer\"'
             - 'after step 3 (reload): no error at "<updateValue name=\"writtenMore\"'
-            - 'after step 3 (reload): unexpected warning doenet-w0223 at "<updateValue name=\"writtenSame\"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"mixSame\" target=\"$mix\" newValue=\"5, z\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"mixSame\" target=\"$mix\" newValue=\"5, z\"/>"'
 ```
 
 ```yaml case
@@ -3657,14 +3648,7 @@ expectedFailures:
         reason: "$t, declared as different tags in the two cases, is an unknown reference, so the callAction has no target; and no resample action"
         fails:
             - 'after the load: no info at "actionName=\"resample\""'
-            - 'after the load: unexpected error doenet-e0094 at "$t"'
-            - 'after step 1 (click): pm shows "1", expected "2"'
             - "after step 1 (click): no info at \"actionName=\\\"resample\\\"\""
-            - 'after step 1 (click): unexpected error doenet-e0094 at "$t"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$t"'
-            - 'after step 3 (click): pt shows "0.957, 0.653, 0.977, 0.699, 0.383", expected "«≠c»"'
-            - 'after step 3 (click): pm shows "1", expected "3"'
-            - 'after step 3 (click): unexpected error doenet-e0094 at "$t"'
 ```
 
 ```yaml case

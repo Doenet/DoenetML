@@ -77,6 +77,7 @@ component! {
         rendered: true,
         live: numComponents,
         sequences: [componentOrder],
+        own_hides: true,
     }
     // Whether a renderer shows the entries separated by commas, and
     // whether it hides them.
@@ -559,13 +560,13 @@ pub(crate) fn wire_order(
         // itself; LISTS-2.4, #2982), and with the list: planned only where
         // an operand can hide (ADR 0127), else every row hides with the
         // list (`ElemWiring::finish`).
-        let paths: Vec<Vec<RefId>> = ops
+        let (paths, owns): (Vec<Vec<RefId>>, Vec<Option<RefId>>) = ops
             .iter()
             .map(|o| match &o.entry {
                 ListEntry::Ref(p) => ctx.path_hides(*p).unwrap_or_default(),
-                _ => Vec::new(),
+                _ => Default::default(),
             })
-            .collect();
+            .unzip();
         if counts.is_empty() && paths.iter().any(|p| !p.is_empty()) {
             let own = wiring
                 .own_hide()
@@ -598,6 +599,27 @@ pub(crate) fn wire_order(
                 })
                 .collect();
             wiring.set_hides(hides);
+            // Each entry's component's own `hide` (`$s[k].hide`, #2982):
+            // false where it writes none.
+            let owns: Vec<Port> = owns
+                .into_iter()
+                .map(|own| match own {
+                    Some(h) => {
+                        let raw = wiring.hidden(Source::reference(h));
+                        wiring.hidden(Source::computed(OpSpec::Truthy, vec![raw]))
+                    }
+                    None => wiring.hidden(Source::constant(0.0)),
+                })
+                .collect();
+            let own_hides = order
+                .iter()
+                .map(|&o| {
+                    let mut args = vec![o];
+                    args.extend(&owns);
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect();
+            wiring.set_own_hides(own_hides);
         }
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.

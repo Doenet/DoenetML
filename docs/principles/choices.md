@@ -4933,12 +4933,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case
@@ -6955,13 +6949,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
-    cells:
-        ref: "#3075"
-        reason: "nothing is reported, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$s[3]"'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case

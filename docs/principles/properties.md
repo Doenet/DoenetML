@@ -123,12 +123,6 @@ principle: [LISTS-2.3, INHERITANCE-1.6]
 doenetML: |
     <graph><point name="P" hide>(1,2)</point><point name="Q" fixed>(3,4)</point></graph><p name="r"><list extend="$P.xs" name="l"/> | <list extend="$Q.xs" name="m"/></p><p name="s">$l.hide $l.fixed $m.hide $m.fixed</p>
 expect: { showsOf: [{ name: r, shows: "1, 2 | 3, 4" }, { name: s, shows: "false false false true" }] }
-expectedFailures:
-    cells:
-        ref: "#4593"
-        reason: "the list has a blank third entry"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -419,10 +413,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#2989, #4469"
-        reason: "a point has no xs property, and a math no functionSymbols property; the list extending xs shows nothing"
+        reason: "a value typed into an entry of a list extending a point's xs doesn't reach the point"
         fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
+            - "after step 1 (typeMath): shows"
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far

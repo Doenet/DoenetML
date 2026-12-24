@@ -247,6 +247,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     boolean: false,
                     number: false,
                     hide: false,
+                    entry_hide: None,
                 }),
             ),
             None => {
@@ -265,6 +266,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 boolean: false,
                                 number: false,
                                 hide: false,
+                                entry_hide: None,
                             }),
                         ),
                         None => return,
@@ -348,6 +350,15 @@ impl<'a> PlanCtx<'_, 'a> {
                     Some(source) => source,
                     None => return Ok(None),
                 },
+                // Math notation (`<m>`, `<me>`) is its text, its LaTeX
+                // read as math and written as text (`f(ξ) = sin(ξ)`), as
+                // a choice's text writes it (#3723).
+                Child::Elem(k)
+                    if self.p.rd.owned_row(t, e, k).component_type.is_notation()
+                        && let Some(p) = self.child_prop(k, "text") =>
+                {
+                    self.joined_ref(wiring, p)
+                }
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(t, e, k).component_type;
                     // One whose items show separated (a `<lorem>`): their
@@ -2747,8 +2758,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one a `$ref` names, which is shown wherever its source is
     /// hidden, and for any path but one of elements. An entry of a list
     /// written there (a `<shuffle>`'s inside a `<sort>`, #4178) is hidden
-    /// by that entry's hide too.
-    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
+    /// by that entry's hide too. Beside them, the operand's own `hide`:
+    /// the last element's, or that entry's (`$s[k].hide`, #2982).
+    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<(Vec<RefId>, Option<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
         let entry = match &r.entries[..] {
             [] => None,
@@ -2765,11 +2777,12 @@ impl<'a> PlanCtx<'_, 'a> {
             list.entries = Vec::new();
             list.prop = None;
             let list = self.p.ar.push_ref(list);
-            let mut out = self.path_hides(list)?;
-            if let Some(hides) = self.entry_hides(list, n) {
-                out.extend(hides.get(k - 1).copied());
-            }
-            return Some(out);
+            let (mut out, _) = self.path_hides(list)?;
+            let own = self
+                .entry_hides(list, n)
+                .and_then(|hides| hides.get(k - 1).copied());
+            out.extend(own);
+            return Some((out, own));
         }
         if r.hops != 0
             || (r.node != NodeId::NONE
@@ -2780,17 +2793,17 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let steps = r.steps.clone();
         let mut out = Vec::with_capacity(steps.len());
+        let mut own = None;
         for n in 1..=steps.len() {
             let mut plan = self.p.ar.refs[p.index()].clone();
             plan.steps = steps[..n].to_vec();
             plan.prop = None;
             plan.entries = Vec::new();
             let q = self.p.ar.push_ref(plan);
-            if let Some(h) = self.ref_prop(q, "hide") {
-                out.push(h);
-            }
+            own = self.ref_prop(q, "hide");
+            out.extend(own);
         }
-        Some(out)
+        Some((out, own))
     }
 
     /// References to the hide of each of the `n` entries of the capped
@@ -4013,13 +4026,20 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Some(Child::Elem(k)) => {
                 let ty = self.p.rd.owned_row(t, e, k).component_type;
-                if !holds_math(ty) {
-                    return Ok(None);
-                }
+                // Math notation is its math, its LaTeX read as math, a
+                // blank where that doesn't parse (an `<me>`, #3723).
+                let prop = match (holds_math(ty), ty.is_notation()) {
+                    (true, _) => None,
+                    (false, true) => match RefProp::named(ty, "math") {
+                        Some(prop) => Some(prop),
+                        None => return Ok(None),
+                    },
+                    (false, false) => return Ok(None),
+                };
                 self.p.ar.push_ref(RefPlan::made(
                     0,
                     vec![Step::Elem(k)],
-                    None,
+                    prop,
                     RefDisplay::Spelled("(a child)".into()),
                 ))
             }
