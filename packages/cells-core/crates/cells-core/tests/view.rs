@@ -4992,6 +4992,19 @@ fn a_vector_list_entrys_displacement_is_the_entry() {
     assert_eq!(doc.rendered_text(p), "(5, 6), (7, 8)|(5, 6)|7|7");
 }
 
+/// The blank past a capped list's count is one constant no component owns:
+/// a list in a `<setup>` whose `fixed` is held doesn't hold it, so a load
+/// with a reference to a `fixed` anywhere builds (CORE-REQUESTS row 182).
+#[test]
+fn a_held_capped_list_in_a_setup_loads() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><setup><sequence name="src" length="$n" from="1.5"/><sortIndices name="s">$src</sortIndices></setup><p name="p">$s[2]|$n.fixed</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "2|false");
+}
+
 #[test]
 fn a_region_between_curves_sends_what_its_prefigure_drawing_reads() {
     let doc = load(
@@ -5051,4 +5064,19 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     let d = props(element(&root, &view, &doc, "d"));
     assert_eq!(d["values"], serde_json::json!([1.0]));
     assert!(!d.contains_key("legend"));
+}
+
+/// A vector outside a graph whose coordinate is held as math (a
+/// sequence's entry) shows that math, not the handle as a number.
+#[test]
+fn a_vectors_math_coordinate_shows_its_latex() {
+    let doc = load(
+        r#"<setup><sequence name="l" length="1"/></setup><p><vector name="v">($l, 7)</vector></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "v"))["latex"],
+        r"\left( 1, 7 \right)"
+    );
 }

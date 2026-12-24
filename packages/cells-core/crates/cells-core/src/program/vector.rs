@@ -2889,7 +2889,7 @@ impl VecOp {
                 out[0] = if dx.is_nan() || dy.is_nan() {
                     crate::program::MISSING
                 } else {
-                    dy / dx
+                    crate::program::scalar::upright(dy / dx)
                 };
                 out[1] = fmath::hypot(dx, dy);
             }
@@ -4339,21 +4339,15 @@ fn segment_polar(inp: &[f64]) -> [f64; 4] {
 
 /// The slope and signed length that put `e2` from `e1` along `dir(m)`, as
 /// the current core's `getSlopeAndSignedLength`: the length carries the
-/// sign of the run; a vertical segment's slope is ±∞ and its length
-/// positive; ends that coincide keep `fallback` with length 0.
+/// sign of the run; a vertical segment's slope is ∞, whichever way it
+/// points, and its length carries the sign of the rise (#3250, #4424);
+/// ends that coincide keep `fallback` with length 0.
 fn slope_and_signed_length(e1: [f64; 2], e2: [f64; 2], fallback: f64) -> (f64, f64) {
     let (dx, dy) = (e2[0] - e1[0], e2[1] - e1[1]);
     if dx == 0.0 && dy == 0.0 {
         (fallback, 0.0)
     } else if dx == 0.0 {
-        (
-            if dy > 0.0 {
-                f64::INFINITY
-            } else {
-                f64::NEG_INFINITY
-            },
-            dy.abs(),
-        )
+        (f64::INFINITY, dy)
     } else {
         (dy / dx, fmath::hypot(dx, dy) * dx.signum())
     }
