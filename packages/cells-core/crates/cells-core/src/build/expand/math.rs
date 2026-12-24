@@ -578,7 +578,9 @@ impl<'c> Builder<'c> {
         // 0012, amended): its two branches.
         let branches = match &self.sources[slot.index()] {
             BuiltSource::Op(op, start, _) => match **op {
-                PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) => Some((*start, n)),
+                PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n } | VecOp::ChooseY { n })) => {
+                    Some((*start, n))
+                }
                 PlannedOp::Spec(OpSpec::Vec(VecOp::Follow)) => Some((*start, 2)),
                 _ => None,
             },

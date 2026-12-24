@@ -951,7 +951,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | leaves a working document — and the reader's work in it — alone | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | reports the loss as a notice rather than as an alert | covered | `P/splice-get-state.test.tsx:257`, and no `role=alert` in "the answers a getState request heeds". |
 | tells the host nothing went wrong with the document | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
-| shows both failures when the host answers before the ladder gives up | JS-only | JS-only: no reader "Try again" (#1712, the user's decision, 2026-12-24); the reload message stays, and the viewer's automatic retries (three handshakes with a watchdog and backoff, `S/boot.ts`) cover transient failures. The pane's other half, the host's words about the saved state beneath the give-up message, is still dropped (the notice lives inside the document renderer, `document.tsx:69`, and the pane is `page-viewer.tsx:149-168`); that is listed apart from the button. |
+| shows both failures when the host answers before the ladder gives up | covered (partial) | `P/splice-get-state.test.tsx` "shows both failures when the host answers before the boot gives up" (ported): the host's words (`StateLoadNotice`) beneath the failure pane's message, in its `role="alert"` (`S/viewer/page-viewer.tsx`). Fails with the notice taken out of the pane. The case's "Try again" is JS-only (#1712, the user's decision, 2026-12-24). |
 | never puts the notice on the page in the same commit as its region | covered | `P/splice-get-state.test.tsx` (ported): a host answering as the request is posted; no `role="status"` node is inserted already holding text, read at insertion (`appendChild`/`insertBefore`). Fails with the region's own commit removed (`S/viewer/state-load-notice.tsx:62-63`). |
 | survives an error whose message is not text | covered (partial) | `P/splice-get-state.test.tsx:335` exercises the same branch (non-string `message` → ignored, `splice-get-state.ts:154-155, 172-176`) with `{code:500}`. No object or number message is sent. |
 | retires the notice when the document is rebuilt | covered | `P/splice-get-state.test.tsx:363`. |
@@ -1067,7 +1067,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.flushState | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetViewer.getStateError | 12 | 12 | 0 | 0 | 0 | 0 |
 | DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
-| DoenetViewer.lateStateError | 7 | 6 | 0 | 1 | 0 | 0 |
+| DoenetViewer.lateStateError | 7 | 7 | 0 | 0 | 0 | 0 |
 | DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
 | DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
@@ -1078,7 +1078,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 1 | 0 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **129** | **1** | **17** | **0** | **6** |
+| **total** | **153** | **130** | **1** | **16** | **0** | **6** |
 
 The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
 
@@ -1108,7 +1108,8 @@ Decided since (the orchestrator, 2026-12-24):
   handshake ends the worker with `suspectWedge`), then sharedCoreWorker's
   case is ported: done, both of its cases above.
 - No reader "Try again" (#1712, the user's decision): the 8 coreStartRetry
-  cases about the offer, lateStateError's "shows both failures" and
-  viewerRenderStall's rejected-handshake retry are JS-only. The reload
-  message stays, and the automatic retries (`S/boot.ts`) cover transient
-  failures.
+  cases about the offer and viewerRenderStall's rejected-handshake retry are
+  JS-only. The reload message stays, and the automatic retries
+  (`S/boot.ts`) cover transient failures. lateStateError's "shows both
+  failures" is ported without its retry: the failure pane now shows the
+  host's words beneath its message.

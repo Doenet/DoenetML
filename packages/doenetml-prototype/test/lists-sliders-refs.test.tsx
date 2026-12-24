@@ -173,6 +173,44 @@ describe("a slider", () => {
         expect(container.querySelectorAll("button")).toHaveLength(2);
         expect(container.querySelector("label")).toBeNull();
     });
+
+    it("turns its tick labels with rotateTickLabels, fitting more of them, as DoenetViewer does", async () => {
+        const text = (l: { label: string }[]) => l.map((x) => x.label);
+        // Three characters at 13px each don't fit eleven labels on 300px,
+        // so the ticks are at a rounded spacing, tens here; turned, each
+        // takes 20px, and they all fit.
+        expect(text(sliderLabels(100, 110, 1, 300))).toEqual(["100", "110"]);
+        expect(text(sliderLabels(100, 110, 1, 300, true))).toHaveLength(11);
+
+        const drawn = async (rotateTickLabels: boolean) => {
+            const container = await draw([
+                {
+                    name: "slider",
+                    props: {
+                        from: 100,
+                        to: 110,
+                        step: 1,
+                        value: 100,
+                        label: "",
+                        labelHasLatex: false,
+                        rotateTickLabels,
+                    },
+                },
+            ]);
+            return container.querySelector<HTMLElement>("datalist")!;
+        };
+        const turned = await drawn(true);
+        expect(turned.style.writingMode).toBe("vertical-lr");
+        expect(turned.style.flexDirection).toBe("column");
+        expect(turned.querySelectorAll("option")).toHaveLength(11);
+        expect(turned.querySelector<HTMLElement>("option")!.style.width).toBe(
+            "",
+        );
+        const flat = await drawn(false);
+        expect(flat.style.writingMode).toBe("");
+        expect(flat.style.flexDirection).toBe("row");
+        expect(flat.querySelectorAll("option")).toHaveLength(2);
+    });
 });
 
 describe("a ref with createButton", () => {
