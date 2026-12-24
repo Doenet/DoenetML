@@ -333,14 +333,6 @@ expect:
     references:
         - { ref: $a, value: "3.1" }
         - { ref: $b, value: "3.1" }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "a text whose whole content is a math, written or a reference, writes it at full precision: 3.14159"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a is"
-            - "after the load: $b is"
 ```
 
 ```yaml case
@@ -675,11 +667,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3473"
-        reason: "a math read with splitSymbols can't hold a math: cells-unsupported, and the math is ⟦⟧"
+        ref: "#4049"
+        reason: "the text is split into the symbols a, b and c: a b c"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math splitSymbols=\"false\"><math>$t</math></math>"'
 ```
 
 ```yaml case
@@ -706,11 +697,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3473"
-        reason: "a math read with functionSymbols can't hold a math: cells-unsupported, and the math is ⟦⟧"
+        ref: "#4049"
+        reason: "h is read as a variable, not a function: h x"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math functionSymbols=\"h\"><math>$t</math></math>"'
 ```
 
 ```yaml case

@@ -99,16 +99,6 @@ expect:
         - { ref: $w.isNumber, value: true }
         - { ref: $en.isNumber, value: true }
         - { ref: $ev.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a mean has no isNumber"
-        fails:
-            - "after the load: $t.isNumber is"
-            - "after the load: $n.isNumber is"
-            - "after the load: $w.isNumber is"
-            - "after the load: $en.isNumber is"
-            - "after the load: $ev.isNumber is"
 ```
 
 ```yaml case

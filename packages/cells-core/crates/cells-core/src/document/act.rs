@@ -467,6 +467,57 @@ impl Document {
         checked: bool,
         fired: &[(CompIdx, Event)],
     ) -> TickOutcome {
+        // A request of a handle a reclaim freed names no expression the
+        // host was given (ADR 0142): a host requests only what it parsed,
+        // which is held until then. It is refused.
+        let freed = |doc: &Self, r: &Request| {
+            let v = r.value;
+            let h = match crate::program::symbolic_handle(v) {
+                Some(h) => Some(h),
+                None if doc.value_types.get(r.cell.index())
+                    == Some(&crate::program::ValueType::Math)
+                    && v >= 0.0
+                    && v.fract() == 0.0 =>
+                {
+                    Some(v as u32)
+                }
+                None => None,
+            };
+            h.is_some_and(|h| doc.math.engine.is_freed(crate::sym::Handle::new(h)))
+        };
+        // The common case allocates nothing.
+        let (kept, refused): (Vec<Request>, Vec<Request>) =
+            if requests.iter().any(|r| freed(self, r)) {
+                requests.iter().partition(|r| !freed(self, r))
+            } else {
+                (Vec::new(), Vec::new())
+            };
+        let requests = if refused.is_empty() {
+            requests
+        } else {
+            &kept[..]
+        };
+        self.tick_depth += 1;
+        self.math.engine.set_in_tick(true);
+        let mut out = self.tick_and_follow_within(requests, groups, checked, fired);
+        out.dropped.extend(refused);
+        self.tick_depth -= 1;
+        if self.tick_depth == 0 {
+            self.math.engine.set_in_tick(false);
+            // A quiet point: nothing but the document holds a handle.
+            self.reclaim_math();
+        }
+        out
+    }
+
+    /// [`Self::tick_and_follow`], within its count of depth.
+    fn tick_and_follow_within(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+        checked: bool,
+        fired: &[(CompIdx, Event)],
+    ) -> TickOutcome {
         // Every request, submit, press and action comes through here. A
         // read-only document refuses them all, but for a reader's
         // navigation, which changes no work (CORE-REQUESTS row 78, as the
