@@ -390,6 +390,32 @@ spec! {
         expect { "P.coords" = (-2, 4), "Q.coords" = (-2, 4) }
     }
 
+    case "attracted to a function's graph, then to a point on it (CORE-REQUESTS row 228)" {
+        doenet r#"<graph>
+                    <function name="f">-x^2+3</function><point name="max">$f.maxima[1]</point>
+                    <point name="A">(-1.5,0.9)<attractTo>$f</attractTo><attractTo>$max</attractTo></point>
+                  </graph>"#;
+        expect { "A.coords" = (-1.5, 0.75), "A.constraintUsed" = 1 }
+        // Near neither, near the graph and the maximum, near the graph alone.
+        request { "A.coords" = (-6, -6) }
+        expect { "A.coords" = (-6, -6), "A.constraintUsed" = 0 }
+        request { "A.coords" = (0.3, 2.7) }
+        expect { "A.coords" = (0, 3) }
+        request { "A.coords" = (1, 2.25) }
+        expect { "A.coords" = (1, 2) }
+    }
+
+    case "a function's graph among a constraint's targets, and after another constraint" {
+        doenet r#"<graph>
+                    <function name="f">x^2</function><line name="l">y=3</line>
+                    <point name="A">(1.2,2.6)<constrainTo>$f $l</constrainTo></point>
+                    <point name="B">(1.4,7)<constrainToGrid/><constrainTo>$f</constrainTo></point>
+                  </graph>"#;
+        expect { "A.coords" = (1.2, 3), "B.coords" = (1, 1) }
+        request { "A.coords" = (0.5, 1), "B.coords" = (2.3, 0) }
+        expect { "A.coords" = (0.5, 0.25), "B.coords" = (2, 4) }
+    }
+
     case "riding a curve, a point stays in its function's domain" {
         doenet r#"<graph><curve name="c"><function domain="[0,2]">x^2</function></curve>
                   <point name="P" x="1" y="5"><constrainTo>$c</constrainTo></point></graph>"#;

@@ -2178,7 +2178,17 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ControlVectors
         )
+    }
+
+    /// Whether an element of the type is `holder`'s to read: `holder` owns
+    /// it, or owns what owns it (a `<curve>`'s `<controlVectors>`, in its
+    /// `<bezierControls>`).
+    pub fn owned_within(self, holder: ComponentType) -> bool {
+        self.def().owner.is_some_and(|owner| {
+            owner == holder || (owner.def().flags.owned && owner.owned_within(holder))
+        })
     }
 
     /// Why an element of an owned type standing free is refused: what owns
@@ -2229,12 +2239,15 @@ impl ComponentType {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
     }
 
-    /// Whether an element of the type holds the points of the list it
-    /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
+    /// Whether an index into an element of the type is one of the points
+    /// it holds as rows: a `<pointList>`, which may hold those of the list
+    /// it extends, made when built ([`ExtendValue::List`]).
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
             // A list of vectors' entries, by their displacements (row 70).
             || self == ComponentType::VectorList
+            // An intersection's points (`$i[1]`, CORE-REQUESTS row 231).
+            || self == ComponentType::Intersection
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).
@@ -2945,7 +2958,9 @@ mod tests {
         // else is false while no case is shown (VALUES-1.3, #3015).
         // `held_by_group`: what a sort can't compare, a group of several,
         // holds, for the error that says so (#3045).
-        const PLAN_CTX_METHODS: usize = 208;
+        // `written_items`: a repeat's items where the DoenetML fixes how
+        // many, in a list or a sort of any number of them (#3847).
+        const PLAN_CTX_METHODS: usize = 209;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

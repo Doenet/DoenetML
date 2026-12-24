@@ -319,12 +319,18 @@ pub(super) fn plan_vertices(
     ]);
     // In space (ADR 0137): three coordinates, the third a tuple of its
     // own; the perimeter and area, which read pairs, are blank.
-    let zs: Vec<Option<Source>> = vertices.iter().map(GivenPoint::z).collect();
+    let mut zs: Vec<Option<Source>> = vertices.iter().map(GivenPoint::z).collect();
     let spatial = zs.iter().any(Option::is_some);
+    // A triangle's vertex not given is at its default, in the plane.
+    zs.resize_with(zs.len().max(n), || Some(Source::constant(0.0)));
     let dims = match component_type {
         ComponentType::Polygon => Some((ports.numDimensions, ports.zs)),
         ComponentType::Polyline => {
             let p = super::polyline::Props::PORTS;
+            Some((p.numDimensions, p.zs))
+        }
+        ComponentType::Triangle => {
+            let p = super::triangle::Props::PORTS;
             Some((p.numDimensions, p.zs))
         }
         _ => None,

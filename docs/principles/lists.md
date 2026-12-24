@@ -9571,13 +9571,6 @@ doenetML: |
     <list name="t" type="text">x y</list>
     <p><list name="l3">1 <list>2, 3</list> 4</list> | <list><list type="text">a b</list> c</list> | <list>$t[2] red</list> | <list name="l4"><select numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select> <collect from="$l3" componentType="math"/> 5</list> | $l4.numItems</p>
 expect: { shows: "x, y 1, 2, 3, 4 | a, b, c | y, red | 1, 1, 1, 2, 3, 4, 5 | 7" }
-expectedFailures:
-    cells:
-        ref: "#4531"
-        reason: "a select of several written in a list is an error at it (cells-no-default-prop)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\">'
 ```
 
 ```yaml case

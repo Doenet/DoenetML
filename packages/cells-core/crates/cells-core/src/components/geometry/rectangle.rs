@@ -156,7 +156,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &[("attribute", "vertices".to_string())],
         );
     }
-    let center = attrs.center.map(PointAttr::point).transpose()?;
+    let center = super::in_plane(ctx, "center", attrs.center)?;
     let mut wiring = ElemWiring::with_list(ComponentType::Rectangle, 4);
     let size = |wiring: &mut ElemWiring| -> [Port; 2] {
         let side = |source: Option<Source>, a: Attr| {

@@ -717,7 +717,7 @@ impl Outlining<'_> {
 
     /// The one reference that is all of `node`'s content, with nothing but
     /// blank text beside it; None otherwise.
-    fn one_reference_content(&self, node: NodeId) -> Option<NodeId> {
+    pub(super) fn one_reference_content(&self, node: NodeId) -> Option<NodeId> {
         let d = self.dast;
         let mut one = None;
         for &n in d.children(node) {
