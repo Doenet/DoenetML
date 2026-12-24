@@ -1611,11 +1611,13 @@ fn spread(population: f64, n: f64, sum: f64, squares: f64) -> f64 {
 }
 
 /// The greatest common divisor of integers, by Euclid's algorithm as the
-/// current core runs it: never negative, 0 when every input is 0.
+/// current core runs it: never negative, 0 when every input is 0. A NaN
+/// (an lcm's `0 / 0`) ends a step as 0 does, as the current core's `!y`
+/// does, so an lcm with a 0 is NaN, not a loop that never ends.
 fn gcd(inp: &[f64]) -> f64 {
     inp.iter().fold(0.0, |mut x: f64, &v| {
         let mut y = v;
-        while y != 0.0 {
+        while y != 0.0 && !y.is_nan() {
             (x, y) = (y, x % y);
         }
         x.abs()

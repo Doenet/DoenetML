@@ -309,6 +309,19 @@ pub enum Error {
         /// The keywords it takes.
         allowed: String,
     },
+    /// A `<clampNumber>` whose `lowerValue` is above its `upperValue`, as
+    /// the DoenetML shows them (written as numbers, or their defaults 0
+    /// and 1): no value is between them, so it is not made
+    /// (clampNumber.impossible, DIAGNOSTICS-1.2).
+    #[error(
+        "<clampNumber> lowerValue={lower} is above upperValue={upper}, so no value is between them"
+    )]
+    ClampEmptyRange {
+        /// Its lower bound, as a number.
+        lower: String,
+        /// Its upper bound, as a number.
+        upper: String,
+    },
     /// A slider whose literal `from` is above its literal `to`: it takes
     /// no value, so it is not made (#4261, DIAGNOSTICS-1.2).
     #[error("<slider> from=\"{from}\" is above to=\"{to}\", so it takes no value")]

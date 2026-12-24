@@ -49,7 +49,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "a cycle made by an update gives no e0005, and n shows NaN (the cells core; DIAGNOSTICS: a cycle is e0005 at a component on it, and the rest renders)",
+            "a cycle made by an update gives no e0005, and n shows NaN (the cells core, CORE-REQUESTS row 215; DIAGNOSTICS: a cycle is e0005 at a component on it, and the rest renders)",
             "a cycle an action makes is an error at it, and the rest still works",
             () => {
                 renderDoenetML(`

@@ -219,6 +219,9 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("collect", &["componentType"]),
     // What a repeat iterates over (outline/repeat_items.rs).
     ("repeat", &["for"]),
+    // The function a `<functionIterates>` applies and the value it starts
+    // from (plan/iterates.rs).
+    ("functionIterates", &["function", "initialValue"]),
     (
         "aside",
         &[
