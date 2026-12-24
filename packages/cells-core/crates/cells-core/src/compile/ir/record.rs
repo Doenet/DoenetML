@@ -1798,6 +1798,35 @@ impl Reader<'_> {
                     // Literal text that is no number: an error at the
                     // attribute, and the element is made as if it were not
                     // written (DIAGNOSTICS-2.8, #3075).
+                    // A `credit` (a choice's) that is no number gives
+                    // none, a warning at it, as an award's (#3734, #3760).
+                    Err(Error::BadValue { text, .. })
+                        if !text.is_empty()
+                            && !self.reads_values(d.attr_children(a))
+                            && decl.name == "credit" =>
+                    {
+                        let tag = d.str(node).to_string();
+                        let mut warning = crate::diagnostics::Diagnostic::warning(
+                            "doenet-w0271",
+                            Some(node),
+                            format!(
+                                "The `credit` `{text}` is not a number, so this `<{tag}>` gives no credit. Write a number from 0 to 1."
+                            ),
+                        );
+                        warning.attribute = Some("credit".to_string());
+                        warning.args =
+                            crate::diagnostics::texts([("value", text), ("componentType", tag)]);
+                        // The record is read again where its element is
+                        // planned: one warning.
+                        if !ar
+                            .warnings
+                            .iter()
+                            .any(|w| w.code == warning.code && w.node == warning.node)
+                        {
+                            ar.warnings.push(warning);
+                        }
+                        AttrValue::Absent
+                    }
                     Err(Error::BadValue { text, .. })
                         if !text.is_empty() && !self.reads_values(d.attr_children(a)) =>
                     {

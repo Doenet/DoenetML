@@ -1378,7 +1378,7 @@ impl<'c> Stamp<'c> {
     /// content's choose by its choice.
     fn choice_sources(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort();
+        stand_ins.sort_unstable();
         for ((cid, _), w) in stand_ins {
             let def = &self.c.plans.choices[cid.index()];
             let (t, e) = def.at;

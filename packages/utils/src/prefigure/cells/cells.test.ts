@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { graphToPrefigure } from ".";
+import { chartToPrefigure, graphToPrefigure } from ".";
 import type { CellsFlatDastElement, CellsGraphView } from "./view";
 
 const STYLE = {
@@ -215,12 +215,50 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    it("leaves out an empty text silently", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("text", {
+                    numericalAnchor: [
+                        { math_object: "1" },
+                        { math_object: "1" },
+                    ],
+                    positionFromAnchor: "center",
+                    selectedStyle: STYLE,
+                    value: "",
+                }),
+            ]),
+        );
+        expect(xml).not.toContain("<label");
+        expect(warnings).toEqual([]);
+    });
+
     it("draws nothing for a graph inside a graph", () => {
         const inner = el("graph", GRAPH_PROPS);
         const view = viewOf([inner]);
         expect(graphToPrefigure({ ...view, graphId: inner.data.id })).toEqual({
             xml: null,
             warnings: [],
+            hasAuthorAnnotations: false,
         });
+    });
+
+    it("says whether the author wrote annotations, even empty ones", () => {
+        expect(graphToPrefigure(viewOf([])).hasAuthorAnnotations).toBe(false);
+        expect(
+            graphToPrefigure(viewOf([el("annotations", {})]))
+                .hasAuthorAnnotations,
+        ).toBe(true);
+    });
+
+    it("sends a chart to the chart converter", () => {
+        const chart = el("chart", {});
+        const view = {
+            elements: { [chart.data.id]: chart },
+            graphId: chart.data.id,
+        };
+        expect(graphToPrefigure(view)).toEqual(
+            chartToPrefigure(view, chart.data.id),
+        );
     });
 });

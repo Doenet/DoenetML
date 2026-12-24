@@ -175,13 +175,6 @@ expect:
         - { ref: "$s.endpoints[2]", value: "(3,4)" }
         - { ref: $s.length, value: "sqrt((a-3)^2+4)" }
         - { ref: $s.midpoint, value: "((a+3)/2,3)" }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN, and so are the length and the midpoint's first coordinate"
-        fails:
-            - "after the load: $s.length is"
-            - "after the load: $s.midpoint is"
 ```
 
 ```yaml case
@@ -839,9 +832,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN, and so is the midpoint, so the write doesn't move the segment"
+        reason: "a midpoint written over an end that isn't a number doesn't move the segment"
         fails:
-            - "after the load: $cx is"
             - "after step 2 (typeMath): $l.midpoint is"
             - "after step 2 (typeMath): $l.endpoints[1] is"
             - "after step 2 (typeMath): $l.endpoints[2] is"
@@ -1099,13 +1091,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: label"
-            - 'after the load: no error at "label=\"seg\""'
 ```
 
 ## Dragging
