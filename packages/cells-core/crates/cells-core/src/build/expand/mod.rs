@@ -1796,11 +1796,22 @@ impl<'c> Builder<'c> {
                 // A point's or a vector's coordinates are as many as it has
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
-                let targets = self.port_targets(target, Some(prop), plan, expected, scope)?;
+                // Or as many as a value gives: every one, and that count.
+                let (targets, live) = match self.live_coords(&target, prop, plan, scope)? {
+                    Some((parts, live)) => (parts, Some(live)),
+                    None => (
+                        self.port_targets(target, Some(prop), plan, expected, scope)?,
+                        None,
+                    ),
+                };
                 let ty = Role::ListPoint.ty();
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if let (Some(live), Some(n)) = (live, ty.prop_index("numDimensions")) {
+                    let s = self.slot(idx, n);
+                    self.set_source(s, BuiltSource::Alias(live));
+                }
             }
             // A list prop of one cell an entry (`$s.values`, `$l.numbers`)
             // shows as a list of its entries, not its first.
@@ -1815,7 +1826,16 @@ impl<'c> Builder<'c> {
                     Resolved::Comp(c) => Some(*c),
                     _ => None,
                 };
-                let mut targets = self.port_targets(target, Some(prop), plan, None, scope)?;
+                // A point's coordinates whose count follows a value (#2989):
+                // each it can have, live as many as it has.
+                let coords = self.live_coords(&target, prop, plan, scope)?;
+                let (mut targets, counted) = match coords {
+                    Some((parts, live)) => (parts, Some(live)),
+                    None => (
+                        self.port_targets(target, Some(prop), plan, None, scope)?,
+                        None,
+                    ),
+                };
                 let shown_live = comp.and_then(|c| self.components.shape(c).live_of(prop.sel));
                 // A counted list of none (an answer's response before it
                 // records one) is one missing entry, live or not.
@@ -1849,7 +1869,7 @@ impl<'c> Builder<'c> {
                             (count, _) => count,
                         }
                     }
-                    None => None,
+                    None => counted,
                 };
                 self.place_value_list(idx, prop, &targets, live, scope);
             }
