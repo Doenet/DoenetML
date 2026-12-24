@@ -866,10 +866,24 @@ impl Engine {
         }
     }
 
-    /// `h` read as [`Engine::matrix_size`] reads it, made a matrix: a
-    /// matrix itself, a tuple or vector `n` by 1, a transposed one 1 by
-    /// `n`, anything else 1 by 1 (#2996).
+    /// The size of `h` as a matrix ([`Engine::as_matrix`]): as
+    /// [`Engine::matrix_size`] reads it, but a list, which a matrix input
+    /// holds as one entry, `n` by 1.
+    pub fn columned_size(&self, h: Handle) -> (u32, u32) {
+        match &self.exprs[h.index()] {
+            Expr::Seq(me::expr::SeqKind::List, xs) => (xs.len() as u32, 1),
+            _ => self.matrix_size(h),
+        }
+    }
+
+    /// `h` read as [`Engine::columned_size`] reads it, made a matrix: a
+    /// matrix itself, a tuple, a vector or a list `n` by 1, a transposed
+    /// one 1 by `n`, anything else 1 by 1 (#2996).
     pub fn as_matrix(&mut self, h: Handle) -> Handle {
+        if let Expr::Seq(me::expr::SeqKind::List, xs) = &self.exprs[h.index()] {
+            let m = me::Mat::new(xs.len() as u32, 1, xs.clone());
+            return self.push(m.map(Expr::Matrix).unwrap_or(Expr::Blank));
+        }
         let m = match grid_of(&self.exprs[h.index()]) {
             Grid::Matrix(_) => return h,
             Grid::Column(xs) => me::Mat::new(xs.len() as u32, 1, xs.to_vec()),
@@ -1836,6 +1850,35 @@ impl Engine {
             })
             .collect();
         self.push(Expr::Seq(me::expr::SeqKind::List, items))
+    }
+
+    /// The coordinates of the points in the list `h`, two each: of a tuple
+    /// or a vector of two its entries as numbers, NaN for one that is
+    /// none; of any other item two NaN. One point alone is a list of it.
+    pub(crate) fn point_list(&mut self, h: Handle) -> Vec<f64> {
+        use me::expr::SeqKind;
+        let items = match &self.exprs[h.index()] {
+            Expr::Seq(SeqKind::List, xs) => xs.clone(),
+            e => vec![e.clone()],
+        };
+        let mut out = Vec::with_capacity(2 * items.len());
+        for e in items {
+            match e {
+                Expr::Seq(kind, xs) if is_vector(kind) && xs.len() == 2 => {
+                    for x in xs {
+                        out.push(match x {
+                            Expr::Num(n) => n.to_f64(),
+                            x => {
+                                let h = self.store(x);
+                                self.evaluate(h, None)
+                            }
+                        });
+                    }
+                }
+                _ => out.extend([f64::NAN; 2]),
+            }
+        }
+        out
     }
 
     /// The list of the expressions `hs`, in order, each of those `lists`

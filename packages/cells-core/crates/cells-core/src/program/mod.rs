@@ -1266,8 +1266,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
         }
-        SymKind::MatrixSize { cols, .. } => {
-            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+        SymKind::MatrixSize { cols, remembers } => {
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| match remembers {
+                // A matrix input's own value.
+                true => engine.matrix_size(h),
+                false => engine.columned_size(h),
+            });
             out[0] = f64::from(if cols { c } else { r });
         }
         // The blank (a NaN math cell) has blank parts.
@@ -1330,7 +1334,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::MatrixSizeList => {
-            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.columned_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
         SymKind::EmptyIfMissing { text: false } => {
@@ -1518,6 +1522,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => None,
             };
             out[..3].copy_from_slice(&coeffs.unwrap_or([f64::NAN; 3]));
+        }
+        SymKind::FitPoints => {
+            let coords = handle(v(0)).map_or_else(Vec::new, |h| engine.point_list(h));
+            let [m, k] = vector::best_fit_line(&coords);
+            out[..3].copy_from_slice(&if m.is_nan() {
+                [MISSING; 3]
+            } else {
+                [m, -1.0, k]
+            });
         }
         SymKind::Pack { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();

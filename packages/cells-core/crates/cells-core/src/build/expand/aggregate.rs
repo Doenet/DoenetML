@@ -226,17 +226,38 @@ impl<'c> Builder<'c> {
                     inputs.extend([pair.0, pair.1]);
                 }
                 let s = self.slot(c, pi);
-                let source = if inputs.len() > u8::MAX as usize {
+                let (kind, unit) = if products {
+                    let per = crate::limits::byte(per);
+                    (SymKind::ListOfProducts { per }, 2 * usize::from(per).max(1))
+                } else {
+                    (SymKind::ListOfMath, 2)
+                };
+                // More items than one instruction reads: lists of them,
+                // joined.
+                let most = u8::MAX as usize;
+                let chunk = most / unit * unit;
+                let source = if inputs.len() <= most {
+                    self.op_source(OpSpec::Sym(kind), &inputs)
+                } else if chunk == 0 || inputs.len() > 64 * chunk {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    let kind = if products {
-                        SymKind::ListOfProducts {
-                            per: crate::limits::byte(per),
-                        }
-                    } else {
-                        SymKind::ListOfMath
+                    let lists: Vec<SlotId> = inputs
+                        .chunks(chunk)
+                        .map(|some| {
+                            let list = self.op_slot(OpSpec::Sym(kind), some, inst.scope);
+                            self.derived.insert(list, crate::program::ValueType::Math);
+                            self.typed_slots
+                                .push((list, crate::program::ValueType::Math));
+                            list
+                        })
+                        .collect();
+                    let join = SymKind::ListJoin {
+                        n: crate::limits::byte(lists.len()),
+                        lists: u64::MAX,
+                        kinds: 0,
+                        writes: false,
                     };
-                    self.op_source(OpSpec::Sym(kind), &inputs)
+                    self.op_source(OpSpec::Sym(join), &lists)
                 };
                 let op = if products {
                     AggOp::Products
