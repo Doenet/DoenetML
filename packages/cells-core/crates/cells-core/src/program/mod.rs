@@ -1293,7 +1293,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SizeText { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
-        | SymKind::TextAsNumber
+        | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
         | SymKind::ShownTextAsMath
         | SymKind::LatexAsMath
@@ -1881,12 +1881,23 @@ fn run_text(
                 _ => MISSING,
             };
         }
-        SymKind::TextAsNumber => {
+        SymKind::TextAsNumber { nan } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                engine.number_of_text(text)
+                let x = engine.number_of_text(text);
+                // A text math reads as a math that is no number (`hello`)
+                // is NaN; one it reads as the blank, or as one holding
+                // it, is the blank (VALUES-2.8, #4335).
+                if nan && is_missing(x) && {
+                    let h = engine.math_of_text(text);
+                    !engine.is_blank(h)
+                } {
+                    f64::NAN
+                } else {
+                    x
+                }
             };
         }
         SymKind::TextAsMath => {

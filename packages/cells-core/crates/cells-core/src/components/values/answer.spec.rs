@@ -781,7 +781,7 @@ spec! {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>
                   <boolean name="b">$a.response > 3</boolean>"#;
-        expect { "n.value" = crate::program::MISSING, "b.value" = 0 }
+        expect { "n.value" = f64::NAN, "b.value" = 0 }
         diagnostics["doenet-w0204"]
     }
 

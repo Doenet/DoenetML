@@ -418,7 +418,10 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
         let c = ctx.index_from_zero();
         (
             Wire::computed(OpSpec::Sym(SymKind::SheetEvaluated), vec![texts, r, c]),
-            Wire::computed(OpSpec::Sym(SymKind::TextAsNumber), vec![own.evaluated]),
+            Wire::computed(
+                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                vec![own.evaluated],
+            ),
         )
     } else {
         (Wire::absent(), Wire::absent())

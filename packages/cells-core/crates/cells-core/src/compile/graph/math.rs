@@ -70,7 +70,11 @@ impl<'c> Stamp<'c> {
     fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
         if self.value_type(target) == PortType::Text {
-            let number = self.op(t, OpSpec::Sym(SymKind::TextAsNumber), vec![target]);
+            let number = self.op(
+                t,
+                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                vec![target],
+            );
             self.label(number, target, &label);
             return (number, Label::new());
         }

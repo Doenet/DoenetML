@@ -159,6 +159,7 @@ impl<'a> Planning<'a> {
                     value,
                     Source::reference(p),
                     &mut hidden,
+                    false,
                 );
                 let read = self.boolean_read(t, component_type, p, read, &mut hidden);
                 let mut props: Vec<Source> = (0..component_type.prop_defs().len())
