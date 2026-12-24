@@ -19,7 +19,8 @@
 // `bundle_brotli_bytes` is the most
 // the cells page may fetch before a document renders. A budget is a
 // decision, not an observation: no run writes the file. Without one the
-// check reports and passes.
+// check reports and passes, unless one viewer failed to load a document
+// the other drew: that fails it either way.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { packageRoot } from "../src/fixtures.mjs";
@@ -72,6 +73,27 @@ const budgets = existsSync(budgetsFile)
     ? JSON.parse(readFileSync(budgetsFile, "utf8"))
     : null;
 
+// A viewer that fails to load a document the other draws: the comparison
+// leaves the document out, so without this the check would pass over a
+// viewer that broke. Fails with or without a budgets file.
+const loadFailures = [];
+for (const fixture of [...new Set(browser.map((x) => x.fixture))].sort()) {
+    const of = (core) =>
+        browser.filter((x) => x.fixture === fixture && x.core === core);
+    for (const [core, other, label, otherLabel] of [
+        [NEW, OLD, "cells", "JS"],
+        [OLD, NEW, "JS", "cells"],
+    ]) {
+        const failed = of(core).find(
+            (x) => x.status === "error" && x.stage === "load",
+        );
+        if (failed && of(other).some((x) => x.status === "ok"))
+            loadFailures.push(
+                `${fixture}: the ${label} viewer failed to load it, which the ${otherLabel} viewer drew: ${String(failed.message ?? "").split("\n")[0]}`,
+            );
+    }
+}
+
 const over = [];
 if (budgets) {
     const { rows } = compareViewers(browser);
@@ -104,8 +126,11 @@ const report = [
             ? `**Over budget** (${budgetsFile.replace(packageRoot + "/", "")}):\n\n${over.map((o) => `- ${o}`).join("\n")}\n`
             : `Within the budgets in ${budgetsFile.replace(packageRoot + "/", "")}.\n`
         : "No budgets file: this check reports and does not fail.\n",
+    loadFailures.length
+        ? `**Failed to load** a document the other viewer drew:\n\n${loadFailures.map((o) => `- ${o}`).join("\n")}\n`
+        : "",
 ].join("\n");
 console.log(report);
 if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + "\n");
-if (over.length) process.exit(1);
+if (over.length || loadFailures.length) process.exit(1);

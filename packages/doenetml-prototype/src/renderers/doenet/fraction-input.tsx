@@ -13,6 +13,7 @@ import { suffixedId } from "../utils";
 // two can't drift.
 import "../../../../doenetml/src/Viewer/renderers/fractionInput.css";
 import "../../../../doenetml/src/Viewer/renderers/mathInput.css";
+import { asText } from "./_view-values";
 
 type FractionInputData = { props: InputLabelProps };
 
@@ -43,7 +44,7 @@ export const FractionInput: BasicComponentWithPassthroughChildren<
     );
     const boxes = React.Children.toArray(children);
     const labelId = suffixedId(htmlId, "-label");
-    const hasLabel = !!label?.trim();
+    const hasLabel = !!asText(label)?.trim();
     const end = labelPosition === "end";
     const labelledBy = [hasLabel ? labelId : null, externalLabelHtmlId]
         .filter(Boolean)

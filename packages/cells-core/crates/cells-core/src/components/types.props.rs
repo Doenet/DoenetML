@@ -1367,6 +1367,7 @@ impl ComponentType {
                 ("spanSteps", Is(Number)),
                 ("spanStepsEps", Is(Number)),
                 ("lengthFromTo", Is(Integer)),
+                ("lengthLess1", Is(Number)),
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),
