@@ -2659,7 +2659,9 @@ mod tests {
         // (`$v.xs`) are each coordinate's text, joined (#2989).
         // `named_by_bare_reference`: notation read as what it shows
         // (`$m`, #4267) plans it.
-        const PLAN_CTX_METHODS: usize = 170;
+        // `warn_at_child`, `child_written_attr_text`: PreFigure's warnings
+        // about a graph's descendants (CORE-REQUESTS row 187).
+        const PLAN_CTX_METHODS: usize = 172;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
