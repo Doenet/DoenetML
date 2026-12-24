@@ -1262,8 +1262,8 @@ expectedFailures:
             - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
-        ref: "#4235, #3005"
-        reason: "a sum of no results is a blank, not 0, and an index past an end that can change, or a list of none, has no info"
+        ref: "#4235, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a sum of no results is a blank, not 0 (#4235); an index past an end that can change, or a list of none, has no info: diagnostics are of the compile stage only (#3949, decided 2026-12-21; ADR 0013)"
         fails:
             - 'after step 2 (typeMath): no info at "$which[2]"'
             - 'after step 3 (typeMath): shows'
@@ -2610,8 +2610,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no info at "$c[5].text"'
-            - 'after the load: no error at "$c.value"'
-            - 'after the load: no error at "$c.text"'
             - 'after the load: no error at "$c.displayDigits"'
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].displayDigits"'
@@ -2619,12 +2617,10 @@ expectedFailures:
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after the load: unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$c[1].fixed"'
             - 'after the load: unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
             - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): no info at "$c[5].text"'
-            - 'after step 1 (typeMath): no error at "$c.value"'
-            - 'after step 1 (typeMath): no error at "$c.text"'
             - 'after step 1 (typeMath): no error at "$c.displayDigits"'
             - 'after step 1 (typeMath): no error at "$c.styleNumber"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
@@ -2632,12 +2628,10 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
             - 'after step 2 (typeMath): shows'
             - 'after step 2 (typeMath): no info at "$c[5].text"'
-            - 'after step 2 (typeMath): no error at "$c.value"'
-            - 'after step 2 (typeMath): no error at "$c.text"'
             - 'after step 2 (typeMath): no error at "$c.displayDigits"'
             - 'after step 2 (typeMath): no error at "$c.styleNumber"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
@@ -2645,12 +2639,10 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
             - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
             - 'after step 3 (typeMath): shows'
             - 'after step 3 (typeMath): no info at "$c[5].text"'
-            - 'after step 3 (typeMath): no error at "$c.value"'
-            - 'after step 3 (typeMath): no error at "$c.text"'
             - 'after step 3 (typeMath): no error at "$c.displayDigits"'
             - 'after step 3 (typeMath): no error at "$c.styleNumber"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
@@ -2658,7 +2650,7 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
             - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
             - 'after step 4 (typeMath): shows'
             - 'after step 4 (typeMath): no info at "$c[2].value"'
@@ -2676,44 +2668,14 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[2].math"'
             - 'after step 4 (typeMath): no info at "$s[2].text"'
             - 'after step 4 (typeMath): no info at "$s[$i].text"'
-            - 'after step 4 (typeMath): no error at "$c.value"'
-            - 'after step 4 (typeMath): no error at "$c.text"'
             - 'after step 4 (typeMath): no error at "$c.displayDigits"'
             - 'after step 4 (typeMath): no error at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<p>$c|<text>$c</text>|$c.value $c.text|$c.fixed|$c[1].fixed $c[2].fixed|$c.displayDigits|$c.styleNumber</p>"'
+            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
             - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
 ```
 
@@ -9373,8 +9335,8 @@ doenetML: <p><sort name="s"><point fixed>(3,4)</point><point>(1,2)</point></sort
 expect: { shows: "(1, 2), (3, 4) (3, 4) false true true" }
 expectedFailures:
     cells:
-        ref: "#4430"
-        reason: "each sorted entry has the fixed of the point written in its place, true false"
+        ref: "#4430, #2982(b)"
+        reason: "a property after an index into a sort of points is refused: which point is there only the run decides (the per-entry choice is #2982(b))"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-path-too-deep at "$s[1].fixed"'
@@ -10428,8 +10390,8 @@ expect:
         - { ref: $ch15.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178, #4278"
-        reason: "hide on a group is unsupported, a property after an index is unknown, and hidden content in a list or sort is drawn"
+        ref: "#2982, #4178, #4278, #4502, #2982(b)"
+        reason: "hide on a group is unsupported, a property after an index is unknown, and hidden content in a list or sort is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
@@ -10442,21 +10404,35 @@ expectedFailures:
             - 'after the load: $ch15.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
+            - 'after the load: unexpected warning doenet-w0203 at "$m3[1]"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/> r</textList>'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m5[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m5[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m6[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m6[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m7[1]|$m7|$g7|$m7[1].hide $m7[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m7[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m7[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p>"'
-            - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/>'
-            - 'after the load: unexpected warning doenet-w0203 at "$m3[1]"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p>9: <sort name=\"m9\"><repeatForSequence length=\"1\" hide><number>1</number></repeatForSequence>'
+            - 'after the load: unexpected error cells-path-too-deep at "$m8[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m8[1].hidden"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<p>9: <sort name=\"m9\"><repeatForSequence length=\"1\" hide><number>1</number></repeatForSequence><number>2<'
             - 'after the load: unexpected error cells-arity-mismatch at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
             - 'after the load: unexpected error doenet-w0104 at "$m9"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch9\"><sort><repeatForSequence length=\"1\" hide><number>1</number>'
+            - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch9\"><sort><repeatForSequence length=\"1\" hide><number>1</number></repeatForSequence>'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m10[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m10[1].hidden"'
+            - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m15[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m15[1].hidden"'
 ```
 
 ```yaml case
@@ -10472,11 +10448,13 @@ expect:
         - { ref: $ch11.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178"
-        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn"
+        ref: "#2982, #4178, #4502, #2982(b)"
+        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m11[1].hide"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m11[1].hidden"'
 ```
 
 ```yaml case
@@ -10516,11 +10494,13 @@ expect:
         - { ref: $ch13.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178"
-        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn"
+        ref: "#2982, #4178, #4502, #2982(b)"
+        reason: "hide on a group is unsupported, and a hidden item of a shuffle is drawn; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m13[1].hide"'
+            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m13[1].hidden"'
 ```
 
 ```yaml case
@@ -10539,8 +10519,8 @@ expect:
         - { ref: $ch16.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#2982, #4178"
-        reason: "an entry has no hidden, and a hidden item of a shuffle is drawn"
+        ref: "#2982(b), #4178"
+        reason: "an entry's hide and hidden in a shuffle holding a hidden list are refused (the per-entry choice is #2982(b)), and a hidden item of a shuffle is drawn"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch16.text is'
@@ -10753,10 +10733,18 @@ expect:
         - { level: warning, marks: '<mathList name="l18" extend="$k18" />', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#2982, #4378, #3015, #4278"
-        reason: "a reference to a sort or a copy of a list shows the hidden entry, and hide or hidden after an index into a copy or extend of a list is refused"
+        ref: "#2982, #4378, #3015, #4278, #4502, #2982(b)"
+        reason: "a reference to a sort or a copy of a list shows the hidden entry, and hide or hidden after an index into a copy or extend of a list is refused; an entry's hide and hidden in a sort or a shuffle holding hidden content are refused, since the run picks which child is there (#4502; the per-entry choice is #2982(b))"
         fails:
             - 'after the load: shows'
+            - 'after the load: unexpected error cells-path-too-deep at "$l13[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l13[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l13[2].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l13[2].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hide"'
@@ -10804,8 +10792,8 @@ steps:
               - { level: warning, marks: '<mathList hide="$h">1</mathList>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#4502"
-        reason: "an entry's hide in a sort holding a hidden component is refused (the run picks which child shows there), and so is an entry's hidden past the end"
+        ref: "#4502, #2982(b)"
+        reason: "an entry's hide in a sort holding a hidden component is refused (the run picks which child shows there; the per-entry choice is #2982(b)), and so is an entry's hidden past the end"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-path-too-deep at "$s[1].hide"'
