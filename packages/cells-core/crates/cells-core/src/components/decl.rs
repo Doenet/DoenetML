@@ -1253,6 +1253,11 @@ pub struct ListProp {
     /// cobweb's `iterateValues` counts `numIterateValues`, not its
     /// vertices; a `<repeat for>` over it iterates that many times.
     pub sequence_lives: &'static [(&'static str, &'static str)],
+    /// A capped list whose entries are its operands in an order the run
+    /// decides (a `<sort>`'s, a `<shuffle>`'s): one more cell an entry,
+    /// after the hide sequence and unnamed as it is, holding the `hide`
+    /// of the component the entry shows, its own (`$s[2].hide`, #2982).
+    pub own_hides: bool,
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer

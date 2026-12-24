@@ -247,6 +247,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     boolean: false,
                     number: false,
                     hide: false,
+                    entry_hide: None,
                 }),
             ),
             None => {
@@ -265,6 +266,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 boolean: false,
                                 number: false,
                                 hide: false,
+                                entry_hide: None,
                             }),
                         ),
                         None => return,
@@ -2744,8 +2746,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one a `$ref` names, which is shown wherever its source is
     /// hidden, and for any path but one of elements. An entry of a list
     /// written there (a `<shuffle>`'s inside a `<sort>`, #4178) is hidden
-    /// by that entry's hide too.
-    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<Vec<RefId>> {
+    /// by that entry's hide too. Beside them, the operand's own `hide`:
+    /// the last element's, or that entry's (`$s[k].hide`, #2982).
+    pub(crate) fn path_hides(&mut self, p: RefId) -> Option<(Vec<RefId>, Option<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
         let entry = match &r.entries[..] {
             [] => None,
@@ -2762,11 +2765,12 @@ impl<'a> PlanCtx<'_, 'a> {
             list.entries = Vec::new();
             list.prop = None;
             let list = self.p.ar.push_ref(list);
-            let mut out = self.path_hides(list)?;
-            if let Some(hides) = self.entry_hides(list, n) {
-                out.extend(hides.get(k - 1).copied());
-            }
-            return Some(out);
+            let (mut out, _) = self.path_hides(list)?;
+            let own = self
+                .entry_hides(list, n)
+                .and_then(|hides| hides.get(k - 1).copied());
+            out.extend(own);
+            return Some((out, own));
         }
         if r.hops != 0
             || (r.node != NodeId::NONE
@@ -2777,17 +2781,17 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let steps = r.steps.clone();
         let mut out = Vec::with_capacity(steps.len());
+        let mut own = None;
         for n in 1..=steps.len() {
             let mut plan = self.p.ar.refs[p.index()].clone();
             plan.steps = steps[..n].to_vec();
             plan.prop = None;
             plan.entries = Vec::new();
             let q = self.p.ar.push_ref(plan);
-            if let Some(h) = self.ref_prop(q, "hide") {
-                out.push(h);
-            }
+            own = self.ref_prop(q, "hide");
+            out.extend(own);
         }
-        Some(out)
+        Some((out, own))
     }
 
     /// References to the hide of each of the `n` entries of the capped
