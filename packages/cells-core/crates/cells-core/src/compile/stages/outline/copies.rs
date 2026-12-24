@@ -40,12 +40,16 @@ impl Outlining<'_> {
     /// Give every container copy its clones. A copy of a copy is expanded
     /// after its referent, whatever the document's order.
     pub(super) fn expand_container_copies(&mut self) {
-        for (t, e) in std::mem::take(&mut self.container_copies) {
-            // Nothing is expanding between two copies here, so none is
-            // reached again; were one, it is boxed like any failure.
-            if let Err(error) = self.expand_container_copy(t, e) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+        // One made again as a choice may outline others in its branches:
+        // until none is left, a choice holding itself being an error.
+        while !self.container_copies.is_empty() {
+            for (t, e) in std::mem::take(&mut self.container_copies) {
+                // Nothing is expanding between two copies here, so none is
+                // reached again; were one, it is boxed like any failure.
+                if let Err(error) = self.expand_container_copy(t, e) {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
             }
         }
     }
@@ -247,6 +251,13 @@ impl Outlining<'_> {
                 .component_type
                 .plays(Role::Group)
             && self.group_made_a_choice(rt, r)
+            // A copy of what a conditional shows is not that conditional
+            // again (#3841).
+            && (self.outlined(rt).elems[r.index()]
+                .component_type
+                .choice_prop()
+                .is_none()
+                || self.only_links(self.outlined(t).elems[e.index()].node))
         {
             let ty = self.outlined(rt).elems[r.index()].component_type;
             {
@@ -254,8 +265,11 @@ impl Outlining<'_> {
                 el.component_type = ty;
                 el.planned_as = ty;
             }
+            // Found already: the path may lead through a branch.
+            self.choice_extend_target = Some((rt, r));
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            self.choice_extend_target = None;
             // The lists its options hold settle now, as the group's did.
             self.settle_lists();
             return Ok(());
@@ -295,12 +309,13 @@ impl Outlining<'_> {
     }
 
     /// Whether element `e` of template `t` is a `<group>` written to
-    /// extend a select, made again as that select (#3893): a choice now,
-    /// holding what it shows, so no container copy.
+    /// extend a select or a conditional, made again as that (#3893): a
+    /// choice now, holding what it shows, so no container copy.
     fn group_made_a_choice(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
-        matches!(el.body, Body::Choice(c) if !self.settled.choices[c.index()].reactive)
+        matches!(el.body, Body::Choice(_))
             && el.source != NodeId::NONE
+            && el.source != el.node
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
@@ -1382,14 +1397,18 @@ impl Outlining<'_> {
         }
         // A `<group>` extending a `<group rendered>`, which is a
         // conditional (PLACEMENT-1.2, #3868): that conditional rebuilt
-        // where the extend stands, as an extend of one is (#3767).
+        // where the extend stands, as an extend of one is (#3767). So is a
+        // `<conditionalContent>` a group adds nothing to (REFERENCES-2.2,
+        // #3811).
         if component_type.plays(Role::Group)
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(rt), Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && rt.choice_prop().is_some()
             && {
                 let source = self.source_node(rt_t, re);
-                source != NodeId::NONE && self.dast.str(source) == "group"
+                source != NodeId::NONE
+                    && (self.dast.str(source) == "group"
+                        || (self.only_links(node) && self.dast.str(source) == "conditionalContent"))
             }
         {
             {
@@ -1399,6 +1418,8 @@ impl Outlining<'_> {
             }
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            // The lists its cases hold settle now, as the source's did.
+            self.settle_lists();
             return Ok(Some(p));
         }
         // A `<group>` extending a select, of one pick or several: that

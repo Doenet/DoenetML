@@ -179,6 +179,20 @@ impl Outlining<'_> {
         plan.node = NodeId::NONE;
     }
 
+    /// Whether `p` ends at an interface name that is an input.
+    fn names_an_input(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return false;
+        };
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self.settled.choices[cid.index()].branches.iter().any(|&b| {
+                matches!(self.rd().iface_hit(b, path), NameHit::One(x)
+                    if self.outlined(b).elems[x.index()].component_type.is_input())
+            })
+    }
+
     /// What branch `b` gives for property `name`, written at place `i` of
     /// reference `m`.
     fn given_by(&mut self, b: TemplateId, name: &str, m: NodeId, i: usize) -> Given {
@@ -209,6 +223,12 @@ impl Outlining<'_> {
             Reader::new(cp.dast, &cp.settled).plan_prop_of(&mut cp.ar, b, x, m, i)
         });
         match planned {
+            // An input a nested choice names (`$dd.mi`, of `$dd.ee.mi`):
+            // the component, not its value, which is what is read here.
+            Ok(p) if self.names_an_input(p) => {
+                self.unplan(p);
+                Given::Unread
+            }
             Ok(p) => {
                 let given = match self.rd().ref_type(&self.ar, b, p) {
                     Typed::Is(PropType::Is(ty)) if ty.copyable() && !ty.symbolic() => {

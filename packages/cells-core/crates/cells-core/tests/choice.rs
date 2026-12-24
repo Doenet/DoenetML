@@ -1394,3 +1394,130 @@ fn an_index_into_items_of_several_in_one_case_is_the_every_branch_error() {
         assert_eq!(codes, ["doenet-e0094"], "{at}");
     }
 }
+
+/// A group made from a conditional shows its case, as the conditional does,
+/// by name and by index, in a copy of the group and in a case of another
+/// conditional too (REFERENCES-2.2, #3811).
+#[test]
+fn a_group_made_from_a_conditional_shows_its_case() {
+    let cc = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x">3 4 5</list></else></conditionalContent>"#;
+    for (rest, before, after) in [
+        (
+            r#"<p name="p"><group name="g" extend="$cc"/>;<group extend="$g"/>;$g;$g[2]</p>"#,
+            "3, 4, 5;3, 4, 5;3, 4, 5;4",
+            "1, 2;1, 2;1, 2;2",
+        ),
+        (
+            r#"<conditionalContent name="dd"><else><group extend="$cc"/></else></conditionalContent><p name="p">$dd</p>"#,
+            "3, 4, 5",
+            "1, 2",
+        ),
+        (
+            r#"<conditionalContent name="dd"><else><conditionalContent extend="$cc"/></else></conditionalContent><p name="p">$dd</p>"#,
+            "3, 4, 5",
+            "1, 2",
+        ),
+        (
+            r#"<p name="p"><group extend="$e"/>;<conditionalContent extend="$e"/></p><conditionalContent name="e"><else>$cc|$r|$h</else></conditionalContent><repeat name="r" for="7 8" valueName="v"><math>$v</math></repeat><group name="h"><math>6</math></group>"#,
+            "3, 4, 5|7, 8|6;3, 4, 5|7, 8|6",
+            "1, 2|7, 8|6;1, 2|7, 8|6",
+        ),
+    ] {
+        let mut doc = load(&format!("{cc}{rest}")).unwrap();
+        assert_eq!(text(&doc, "p"), before, "{rest}");
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{rest}: {:?}",
+            doc.diagnostics()
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), after, "{rest}");
+    }
+}
+
+/// A conditional or a select copied into itself, alone or through another,
+/// is an error at each copy, and the rest shows (NAMES-1.7).
+#[test]
+fn a_choice_copied_into_itself_is_a_cycle() {
+    for (tag, branch) in [("conditionalContent", "else"), ("select", "option")] {
+        for made in [tag, "group"] {
+            let one = format!(
+                r#"<{tag} name="c"><{branch}>a<{made} extend="$c"/></{branch}></{tag}><p name="p">$c</p>"#
+            );
+            let two = format!(
+                r#"<{tag} name="c"><{branch}>a<{made} extend="$d"/><{made} extend="$d"/></{branch}></{tag}><{tag} name="d"><{branch}>b<{made} extend="$c"/><{made} extend="$c"/></{branch}></{tag}><p name="p">$c</p>"#
+            );
+            for (doc, errors) in [(one, 1), (two, 4)] {
+                let d = load(&doc).unwrap();
+                assert!(text(&d, "p").starts_with('a'), "{doc}");
+                let codes: Vec<_> = d
+                    .diagnostics()
+                    .iter()
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .map(|d| d.code)
+                    .collect();
+                assert_eq!(codes, vec!["doenet-e0005"; errors], "{doc}");
+            }
+        }
+    }
+}
+
+/// Lists of different lengths named alike in the cases are refused by that
+/// name in a copy of the conditional too, not shown with blanks past the
+/// shorter one's end.
+#[test]
+fn lists_of_different_lengths_in_an_extended_conditional_are_refused_by_name() {
+    for tag in ["conditionalContent", "group"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x">3 4 5</list></else></conditionalContent><{tag} name="d" extend="$cc"/><{tag} name="k" extend="$d"/><p>$d.x</p><p>$k.x</p>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["cells-unsupported"; 2], "{tag}");
+    }
+}
+
+/// A group copied from a conditional holds the case shown when it was made
+/// (#3841), which this core can't make yet: refused, not a live link.
+#[test]
+fn a_group_copied_from_a_conditional_is_refused_not_linked() {
+    for of in ["$cc", "$g", "$h"] {
+        for copy in ["copy", "copyWithState"] {
+            let doc = load(&format!(
+                r#"<conditionalContent name="cc"><else><math>2</math></else></conditionalContent><group name="g" extend="$cc"/><group name="h" extend="$g"/><p name="p"><group {copy}="{of}"/></p>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                doc.diagnostics()
+                    .iter()
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .count(),
+                1,
+                "{copy} {of}"
+            );
+            assert_eq!(text(&doc, "p"), "", "{copy} {of}");
+        }
+    }
+}
+
+/// An input in a conditional is read by name, though another conditional's
+/// case holds that conditional again.
+#[test]
+fn an_input_of_a_conditional_shown_again_in_a_case_is_read() {
+    for made in ["conditionalContent", "group"] {
+        let mut doc = load(&format!(
+            r#"<conditionalContent name="cc"><else><mathInput name="mi" prefill="2"/></else></conditionalContent><conditionalContent name="dd"><else><{made} name="ee" extend="$cc"/></else></conditionalContent><p name="p">$cc.mi $dd.ee.mi</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "2 2", "{made}");
+        type_into(&mut doc, "cc.mi", "5");
+        assert_eq!(text(&doc, "p"), "5 5", "{made}");
+    }
+}
