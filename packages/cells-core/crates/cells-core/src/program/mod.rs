@@ -2272,9 +2272,12 @@ pub fn eval_function_at(
     else {
         return blank;
     };
-    // One input with entries is spread over the variables, as the current
-    // core spreads a vector: for a function of one variable, too many.
+    // One input that is a list is spread over the variables, as the
+    // current core gives a list's items; a tuple or a vector is one input
+    // (LISTS-1.7, #4759), so a function of two variables given one is the
+    // blank, and one of one variable is at the tuple.
     if let [x] = xs[..]
+        && engine.is_list(x.to_value())
         && let Some(entries) = engine.entries(x)
     {
         xs = entries;

@@ -879,9 +879,6 @@ expectedFailures:
             - 'after the load: no error at "$P.y[1]"'
             - 'after the load: no error at "$M[1][2][3]"'
             - 'after the load: no error at "$mm[1][2][1]"'
-            - 'after the load: no error at "$c[2][1]'
-            - 'after the load: no error at "$mt[1][1]'
-            - 'after the load: no error at "$tt[1][2][1]'
             - 'after the load: no error at "$M.matrix[1][2][3]'
 ```
 
