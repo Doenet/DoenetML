@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 39,
-            "computed": 192,
-            "meta": 6,
+            "computed": 172,
+            "meta": 5,
             "style": 9
         },
-        "missing_properties": 246,
+        "missing_properties": 225,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 489,
+        "refused_attributes": 486,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -706,12 +706,6 @@
             "missing": {
                 "computed": [
                     "expandSpecified",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues",
                     "numDerivatives",
                     "derivVariables"
                 ],
@@ -766,8 +760,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["assumptions"],
-                "computed": ["anchor", "unordered"],
-                "meta": ["draggable"]
+                "computed": ["unordered"]
             },
             "properties": 50,
             "refused": [
@@ -777,10 +770,7 @@
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "assumptions",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
+                "assumptions"
             ]
         },
         "ellipsis": {
@@ -869,8 +859,7 @@
         "evaluate": {
             "attributes": 32,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["formula"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -974,15 +963,7 @@
         "function": {
             "attributes": 33,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues"
-                ]
+                "computed": ["expandSpecified"]
             },
             "properties": 52,
             "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
@@ -1621,16 +1602,7 @@
         "piecewiseFunction": {
             "attributes": 27,
             "missing": {
-                "computed": [
-                    "expandSpecified",
-                    "text",
-                    "minimumLocations",
-                    "minimumValues",
-                    "maximumLocations",
-                    "maximumValues",
-                    "extremumLocations",
-                    "extremumValues"
-                ],
+                "computed": ["expandSpecified", "text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 51,

@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   246 | 6164 |    4% |
+| properties missing                                  |   225 | 6164 |    4% |
 | … attribute echo                                    |    39 |      |       |
-| … computed                                          |   192 |      |       |
-| … meta                                              |     6 |      |       |
+| … computed                                          |   172 |      |       |
+| … meta                                              |     5 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   489 | 4863 |   10% |
+| attributes refused                                  |   486 | 4863 |   10% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -94,21 +94,21 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          6/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `derivative`                     |         11/54 |    0 |     2 |    0 |        9 |          5/35 |
+| `derivative`                     |          5/54 |    0 |     2 |    0 |        3 |          5/35 |
 | `description`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `differences`                    |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `displayDoenetML`                |          0/11 |    0 |     0 |    0 |        0 |           1/6 |
 | `div`                            |          0/19 |    0 |     0 |    0 |        0 |          0/15 |
 | `document`                       |          0/16 |    0 |     0 |    0 |        0 |          0/11 |
 | `eigenDecomposition`             |          0/15 |    0 |     0 |    0 |        0 |          1/11 |
-| `electronConfiguration`          |          4/50 |    1 |     0 |    1 |        2 |         10/28 |
+| `electronConfiguration`          |          2/50 |    0 |     0 |    1 |        1 |          7/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
 | `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
 | `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
-| `evaluate`                       |          2/53 |    0 |     0 |    1 |        1 |          9/32 |
+| `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `exercises`                      |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -120,7 +120,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `floor`                          |          1/50 |    0 |     0 |    1 |        0 |          4/28 |
 | `footnote`                       |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `fractionInput`                  |          0/31 |    0 |     0 |    0 |        0 |          0/23 |
-| `function`                       |          7/52 |    0 |     0 |    0 |        7 |          3/33 |
+| `function`                       |          1/52 |    0 |     0 |    0 |        1 |          3/33 |
 | `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
 | `gcd`                            |          1/52 |    0 |     0 |    1 |        0 |          4/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
@@ -199,7 +199,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `part`                           |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `pegboard`                       |          0/12 |    0 |     0 |    0 |        0 |          1/11 |
 | `periodicSet`                    |          1/58 |    0 |     0 |    1 |        0 |         11/34 |
-| `piecewiseFunction`              |         10/51 |    0 |     2 |    0 |        8 |          6/27 |
+| `piecewiseFunction`              |          4/51 |    0 |     2 |    0 |        2 |          6/27 |
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          0/27 |    0 |     0 |    0 |        0 |          1/13 |
 | `point`                          |          1/38 |    0 |     0 |    0 |        1 |          3/29 |

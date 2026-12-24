@@ -834,6 +834,44 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // A function's minima's, maxima's and extrema's locations and values,
+    // each a list, as the current core's.
+    shape_row(
+        FORMULA_FUNCTIONS,
+        "minimumLocations",
+        SymKind::Column { k: 1 },
+        &["minima"],
+    ),
+    shape_row(
+        FORMULA_FUNCTIONS,
+        "minimumValues",
+        SymKind::Column { k: 2 },
+        &["minima"],
+    ),
+    shape_row(
+        FORMULA_FUNCTIONS,
+        "maximumLocations",
+        SymKind::Column { k: 1 },
+        &["maxima"],
+    ),
+    shape_row(
+        FORMULA_FUNCTIONS,
+        "maximumValues",
+        SymKind::Column { k: 2 },
+        &["maxima"],
+    ),
+    shape_row(
+        FORMULA_FUNCTIONS,
+        "extremumLocations",
+        SymKind::Column { k: 1 },
+        &["extrema"],
+    ),
+    shape_row(
+        FORMULA_FUNCTIONS,
+        "extremumValues",
+        SymKind::Column { k: 2 },
+        &["extrema"],
+    ),
     // A `<round>`'s, which shows 14 digits where no setting says.
     Derived {
         of: &[ComponentType::Round],
@@ -1696,9 +1734,9 @@ pub(crate) fn derived_type(ty: ComponentType, name: &str) -> Option<super::types
     match d.spec {
         OpSpec::Sym(SymKind::MathIs { .. }) => Some(Is(ComponentType::Boolean)),
         OpSpec::Sym(SymKind::MathNumber | SymKind::AsMatrix) => Some(Is(ComponentType::Math)),
-        OpSpec::Sym(SymKind::EntriesList | SymKind::MatrixLines { .. }) => {
-            Some(ListOf(ComponentType::Math))
-        }
+        OpSpec::Sym(
+            SymKind::EntriesList | SymKind::MatrixLines { .. } | SymKind::Column { .. },
+        ) => Some(ListOf(ComponentType::Math)),
         // A value's text: a text's `list` holds its text, not a math
         // input's entries (#2988).
         OpSpec::Sym(SymKind::Join { .. }) => Some(Is(ComponentType::Text)),

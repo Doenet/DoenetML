@@ -7,6 +7,18 @@ use crate::spec;
 spec! {
     evaluate;
 
+    // Its formula: the function's at its inputs, evaluated symbolically;
+    // a piecewise function's, and with no function, the blank, as the
+    // current core's.
+    case "its formula" {
+        doenet r#"<function name="f">x^2+a</function><function name="g" variables="s t">s t</function>
+                  <piecewiseFunction name="p"><function>x^2</function></piecewiseFunction>
+                  <evaluate name="e1" function="$f" input="3"/><evaluate name="e2" function="$g" input="2 z"/>
+                  <evaluate name="e3" function="$p" input="-2"/><evaluate name="e4" input="3"/>
+                  <text name="o">$e1.formula | $e2.formula | $e3.formula | $e4.formula</text>"#;
+        expect { "o.value" = "a + 9 | 2 z | ＿ | ＿" }
+    }
+
     case "a symbolic math at a number follows both" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <numberInput name="t" value="3"><label>t</label></numberInput>
