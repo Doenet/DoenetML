@@ -372,6 +372,20 @@ pub(super) fn plan_as(
             .unwrap_or_else(|| Wire::given_by(names[j], 0.0))
     };
     let overrides_given = overrides.each_ref().map(Option::is_some);
+    // Coordinates that are one reference to a point: its dimension, and its
+    // third coordinate (#2989).
+    if let Some(p) = lone.filter(|_| any_dims && follows.is_none() && n == last_given.max(2))
+        && ctx.ref_kind(p) == Some(ValueKind::Point)
+    {
+        let z_given = overrides_given[2];
+        ctx.follow_dims(
+            p,
+            Follow::Point {
+                last_given,
+                z_given,
+            },
+        );
+    }
     let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     let (z, num_dimensions) = match follows {
