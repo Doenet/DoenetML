@@ -177,7 +177,12 @@ fn a_plain_math_input_bound_to_a_select_of_one_is_bound_to_it() {
     )
     .unwrap();
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| &*d.code).collect();
-    assert_eq!(codes, ["cells-request-lands-nowhere"], "{:?}", doc.diagnostics());
+    assert_eq!(
+        codes,
+        ["cells-request-lands-nowhere"],
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6");
 }
 
