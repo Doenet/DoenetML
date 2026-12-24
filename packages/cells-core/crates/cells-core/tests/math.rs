@@ -247,14 +247,16 @@ fn mod_written_in_math_is_evaluated_where_math_is_numeric() {
 <p name="n"><number>mod(4,3)</number>|<number>mod(-4,3)</number>|<number>mod(4,-3)</number>|<number>mod(5.5,2)</number>|<number>mod(-5.5,2)</number>|<number>mod($k-1, $c)+1</number>|<number>mod(7,0)</number></p>
 <p name="m"><math>mod(4,3)</math>|<math>mod($k, $c)</math>|<math>mod(x, 3)</math>|<math simplify>mod($k, $c)</math></p>
 <graph decorative><text name="t" anchor="(mod(5,3), 1)">hi</text></graph><p name="ta">$t.anchor</p>
-<math name="pm">50%</math><p name="pct"><number>50%</number>|<number>$pm</number></p>"#;
+<math name="pm">50%</math><math name="dm">180 deg</math><p name="pct"><number>50%</number>|<number>$pm</number>|<number>180 deg</number>|<number>$dm</number>|<number>$5</number></p>"#;
     let doc = load(src).unwrap();
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
     assert_eq!(text("n"), "1|2|-2|1.5|0.5|2|7");
     assert_eq!(text("m"), "mod(4, 3)|mod(5, 3)|mod(x, 3)|2");
     assert_eq!(text("ta"), "(2, 1)");
-    assert_eq!(text("pct"), "0.5|0.5");
+    // Units are their values, as the current core's: a percent its share,
+    // a degree its radians and a dollar its amount.
+    assert_eq!(text("pct"), "0.5|0.5|3.14|3.14|5");
 }
 
 /// An `<m>` read where a value is is its math: in a `<math>`, with a blank

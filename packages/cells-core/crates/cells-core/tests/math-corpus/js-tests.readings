@@ -1,9 +1,9 @@
 S	!a
 ! unexpected '"'	", "+1
 ! unexpected '"'	"x^2/3
-! unexpected '$'	$(the-base) y
-! unexpected '$'	$(the-base)+y
-! unexpected '$'	$5
+S	$(the-base) y
+S	$(the-base)+y
+N	$5
 ! unexpected '''	'-_^
 S	( cellN0  +  cellN1 ,  cellN2 )
 S	( cellN0  +  cellN1 , 1)
@@ -656,7 +656,7 @@ N	6
 N	6+2
 S	6-1i
 N	6/2
-S	60 deg
+N	60 deg
 ! unexpected '\'	60^{\\circ}
 N	62.1
 N	621802.3520303639164826281
@@ -1107,7 +1107,7 @@ N	sin( cellN0  cellN1 )
 N	sin(2 cellN0 ) +  cellN1
 N	sin(2)
 S	sin(55.3252326 x)
-S	sin(90 deg)
+N	sin(90 deg)
 S	sin(pi x)
 S	sin(x)
 S	sin(x+y^2)z
