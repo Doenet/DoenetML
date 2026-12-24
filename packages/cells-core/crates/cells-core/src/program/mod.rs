@@ -934,6 +934,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     .to_value()
             };
         }
+        SymKind::SlopeIntercept => {
+            let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let (vx, vy) = (
+                name(2).unwrap_or_else(|| "x".into()),
+                name(3).unwrap_or_else(|| "y".into()),
+            );
+            out[0] = engine.slope_intercept(v(0), v(1), &vx, &vy).to_value();
+        }
         SymKind::MathNumber => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.number_math(h).to_value(),

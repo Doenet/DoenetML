@@ -1155,7 +1155,12 @@ impl ComponentType {
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
             ],
-            BestFitLine => &[("points", ListOf(Point))],
+            BestFitLine => &[
+                ("points", ListOf(Point)),
+                // `y = m x + k`, and its variables as a line's.
+                ("equation", Is(Math)),
+                ("variables", Is(Math)),
+            ],
             Line => &[
                 ("basedOnDirection", Is(Boolean)),
                 // Its equation (REFERENCES-2.2).
