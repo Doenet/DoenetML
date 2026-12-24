@@ -2657,59 +2657,29 @@ expectedFailures:
             - 'after step 4 (typeMath): unexpected warning doenet-w0200 at "$c.text"'
     cells:
         ref: "#4176, #4378, #3822"
-        reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor), the operator read whole in a paragraph is several cells, and a property of the operator itself is not an error"
+        reason: "a property after an index other than value, text, latex, number, hide or hidden is refused (displayDigits, fixed, anchor, and math on sortIndices), a repeat over the operator's results has no number on its values, and a property of the operator itself is not an error"
         fails:
-            - 'after the load: shows'
-            - 'after the load: no info at "$c[5].text"'
-            - 'after the load: no error at "$c.displayDigits"'
-            - 'after the load: no error at "$c.styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after the load: unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): no info at "$c[5].text"'
-            - 'after step 1 (typeMath): no error at "$c.displayDigits"'
-            - 'after step 1 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 2 (typeMath): no info at "$c[5].text"'
-            - 'after step 2 (typeMath): no error at "$c.displayDigits"'
-            - 'after step 2 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): no info at "$c[5].text"'
-            - 'after step 3 (typeMath): no error at "$c.displayDigits"'
-            - 'after step 3 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
-            - 'after step 4 (typeMath): shows'
+            - "after the load: shows"
+            - 'no info at "$c[5].text"'
+            - 'no error at "$c.displayDigits"'
+            - 'no error at "$c.styleNumber"'
+            - 'unexpected error cells-path-too-deep at "$c[2].displayDigits"'
+            - 'unexpected error cells-path-too-deep at "$c[2].fixed"'
+            - 'unexpected error cells-path-too-deep at "$c[2].isNumber"'
+            - 'unexpected error cells-path-too-deep at "$c[2].styleNumber"'
+            - 'unexpected error cells-path-too-deep at "$c[2].anchor"'
+            - 'unexpected error cells-path-too-deep at "$c[1].fixed"'
+            - 'unexpected error cells-unknown-prop at "$ev.number"'
+            - 'unexpected error cells-path-too-deep at "$s[2].math"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$c[2].value"'
             - 'after step 4 (typeMath): no info at "$c[2].text"'
             - 'after step 4 (typeMath): no info at "$c[2].latex"'
             - 'after step 4 (typeMath): no info at "$c[2].number"'
             - 'after step 4 (typeMath): no info at "$c[$i].value"'
-            - 'after step 4 (typeMath): no info at "$c[5].text"'
             - 'after step 4 (typeMath): no info at "$c[2].displayDigits"'
             - 'after step 4 (typeMath): no info at "$c[2].fixed"'
             - 'after step 4 (typeMath): no info at "$c[2].hidden"'
@@ -2719,15 +2689,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[2].math"'
             - 'after step 4 (typeMath): no info at "$s[2].text"'
             - 'after step 4 (typeMath): no info at "$s[$i].text"'
-            - 'after step 4 (typeMath): no error at "$c.displayDigits"'
-            - 'after step 4 (typeMath): no error at "$c.styleNumber"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].displayDigits"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].fixed"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].isNumber"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].styleNumber"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[2].anchor"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$c[1].fixed"'
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<p><sum><repeat for=\"$c\" valueName=\"ev\">$ev.number</repeat></sum>|$s[2].math $s[2].text $s|<text>'
 ```
 
 ```yaml case
@@ -6572,12 +6533,6 @@ expect:
     shows: ＿ 9
     diagnostics:
         - { level: warning, marks: "$$f(1,2)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4295"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$$f(1,2)"'
 ```
 
 ```yaml case
@@ -10979,11 +10934,6 @@ expectedFailures:
     js:
         ref: "#2674"
         reason: "a literal index past a fixed end is silent"
-        fails:
-            - 'after the load: no error at "$pl[5]"'
-    cells:
-        ref: "#3292, #4696"
-        reason: "forObject does not choose an entry's object: the entries take the list's styles in order; and a literal index past a fixed end in an attribute is silent"
         fails:
             - 'after the load: no error at "$pl[5]"'
 ```

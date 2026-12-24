@@ -410,6 +410,15 @@ impl Record {
         }
     }
 
+    /// Every `Ref` or `Component` attribute's reference, in declaration
+    /// order.
+    pub(crate) fn attr_references(&self) -> impl Iterator<Item = RefId> + '_ {
+        self.values.iter().filter_map(|v| match v {
+            AttrValue::Ref(p) => Some(*p),
+            _ => None,
+        })
+    }
+
     /// A `Ref` or a `Component`: the reference, none when absent.
     #[allow(dead_code)]
     pub(crate) fn reference(&self, attr: Attr) -> Option<RefId> {

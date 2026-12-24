@@ -26,6 +26,7 @@ import {
     preloadRenderersFor,
     preloadRenderersForDast,
 } from "../../../renderers/lazy-renderers";
+import { preloadMathJaxForDast } from "../../../lazy-mathjax";
 import {
     loadPrefigureRenderers,
     mayDrawWithPrefigure,
@@ -91,7 +92,11 @@ export const dastThunks = {
             if (isStaleLoad(instance, generation)) return;
             const newDast = normalizeDocumentDast(expanded);
             // An external document put in may draw others.
-            if (expanded !== parsed) preloadRenderersForDast(newDast);
+            if (expanded !== parsed) {
+                preloadRenderersForDast(newDast);
+                // And MathJax, for math the source itself doesn't name.
+                preloadMathJaxForDast(newDast);
+            }
             dispatch(_dastReducerActions._setDastFromSource(newDast));
 
             // Only an error stops the document: a warning or a note from
