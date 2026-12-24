@@ -1143,7 +1143,10 @@ mod tests {
                 let plan = &tpl.tables.plans[e];
                 let table = tpl.outlined.elems[e].component_type.prop_defs().len();
                 for (pi, source) in plan.props.iter().enumerate().skip(table) {
-                    if !matches!(source, crate::compile::ir::Source::Leaf(crate::compile::ir::Leaf::Const(_))) {
+                    if !matches!(
+                        source,
+                        crate::compile::ir::Source::Leaf(crate::compile::ir::Leaf::Const(_))
+                    ) {
                         continue;
                     }
                     let at = el.slot_off.index() + pi;
