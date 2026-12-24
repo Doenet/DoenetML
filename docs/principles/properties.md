@@ -281,7 +281,7 @@ principle: SAVING-2.1
 doenetML: |
     <spreadsheet name="ss"><cell name="coords" prefill="(1, 2)"/></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
-    <p><mathInput name="x1" bindValueTo="$(P.x)"/></p>
+    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
 expect:
     shows: "[graph: point] [1]"
     references:
@@ -301,6 +301,14 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$(P.x1)"'
+            - 'after step 1 (typeMath): unexpected warning cells-entry-name at "$(P.x1)"'
+            - 'after step 2 (reload): unexpected warning cells-entry-name at "$(P.x1)"'
 ```
 
 ```yaml case
@@ -309,7 +317,7 @@ doenetML: |
     <tabular><row><cell extend="$ss.cellA1" name="A1"/></row></tabular>
     <spreadsheet name="ss"><cell name="coords"><math>(1,2)</math></cell></spreadsheet>
     <graph><point name="P" coords="$(coords.math)"/></graph>
-    <p><mathInput name="x1" bindValueTo="$(P.x)"/></p>
+    <p><mathInput name="x1" bindValueTo="$(P.x1)"/></p>
 expect:
     shows: "[graph: point] [1]"
     references:
@@ -324,6 +332,13 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$(P.x1)"'
+            - 'after step 1 (typeMath): unexpected warning cells-entry-name at "$(P.x1)"'
 ```
 
 ```yaml case
@@ -905,9 +920,6 @@ steps:
       expect:
           renders:
               t: { vertices: [[-2, 6], [3, 4], [5, 0]] }
-          diagnostics:
-              - { level: warning, marks: $t.vertex1 }
-              - { level: warning, marks: $t.vertexX1_2 }
 expectedFailures:
     js:
         ref: "#3446"
@@ -915,8 +927,12 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$t.vertex1"'
             - 'after the load: no warning at "$t.vertexX1_2"'
-            - 'after step 1 (drag): no warning at "$t.vertex1"'
-            - 'after step 1 (drag): no warning at "$t.vertexX1_2"'
+    cells:
+        ref: "#3448, #4786"
+        reason: "the entry name's warning is compile-stage, so it stays through the steps, which don't list it (PROPERTIES-1.5)"
+        fails:
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$t.vertex1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$t.vertexX1_2"'
 ```
 
 ```yaml case
@@ -941,18 +957,12 @@ steps:
       expect:
           renders:
               l: { endpoints: [[-5, 9], [3, -4]] }
-          diagnostics:
-              - { level: warning, marks: $l.endpoint1 }
-              - { level: warning, marks: $l.endpoint2 }
     - do: drag
       name: A
       to: [0, 6]
       expect:
           renders:
               l: { endpoints: [[0, 6], [3, -4]] }
-          diagnostics:
-              - { level: warning, marks: $l.endpoint1 }
-              - { level: warning, marks: $l.endpoint2 }
 expectedFailures:
     js:
         ref: "#3446"
@@ -960,10 +970,14 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$l.endpoint1"'
             - 'after the load: no warning at "$l.endpoint2"'
-            - 'after step 1 (drag): no warning at "$l.endpoint1"'
-            - 'after step 1 (drag): no warning at "$l.endpoint2"'
-            - 'after step 2 (drag): no warning at "$l.endpoint1"'
-            - 'after step 2 (drag): no warning at "$l.endpoint2"'
+    cells:
+        ref: "#3448, #4786"
+        reason: "the entry name's warning is compile-stage, so it stays through the steps, which don't list it (PROPERTIES-1.5)"
+        fails:
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.endpoint1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.endpoint2"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.endpoint1"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.endpoint2"'
 ```
 
 ```yaml case

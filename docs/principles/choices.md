@@ -1799,8 +1799,8 @@ doenetML: |
     <conditionalContent name="cc">
         <case condition="$b">
             <graph><line name="l" /></graph>
-            <p>$l.points[1]</p>
-            <updateValue triggerWhen="$l.points[1].x > 5" target="$b" newValue="false" type="boolean" />
+            <p>$l.point1</p>
+            <updateValue triggerWhen="$l.point1.x > 5" target="$b" newValue="false" type="boolean" />
         </case>
         <else><graph><line name="l" /></graph> done</else>
     </conditionalContent>
@@ -1820,6 +1820,21 @@ steps:
       expect: { shows: "[true] [graph: line] (6, 2)" }
     - do: reload
       expect: { shows: "[true] [graph: line] (6, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1"'
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1.x"'
 ```
 
 ```yaml case
