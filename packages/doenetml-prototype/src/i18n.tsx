@@ -20,6 +20,7 @@ import { useAppSelector, useAppStore } from "./state/hooks";
 import { sendDiagnostics } from "./state/instance";
 import {
     CATALOG_NAMESPACES,
+    CORE_MESSAGE_ONLY_CODES,
     DEFAULT_LOCALE,
     createDiagnosticFormatter,
     EN_CHROME_TRANSLATOR,
@@ -114,9 +115,7 @@ export const DIAGNOSTIC_POLICY: DiagnosticPolicy = {
     english: (d) =>
         formatEnglishDiagnostic(d.code as DiagnosticCode, d.args ?? undefined),
     strip: stripBidiIsolates,
-    // The codes whose entry is never true of the cells core's situation
-    // (`CORE_MESSAGE_ONLY_CODES`, MX), read here once @doenet/i18n has them.
-    messageOnly: new Set(),
+    messageOnly: CORE_MESSAGE_ONLY_CODES,
 };
 
 /** A diagnostic's message in the chrome's language, by its code, as the
