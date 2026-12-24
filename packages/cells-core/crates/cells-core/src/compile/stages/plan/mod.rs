@@ -11,7 +11,7 @@ mod copies;
 mod ctx;
 mod display;
 mod entries;
-mod fix;
+pub(in crate::compile) mod fix;
 mod items;
 mod iterates;
 mod label;
@@ -1642,6 +1642,18 @@ impl<'a> Planning<'a> {
                 && let Some(shape) = self.place_text_shape(t, e, p)
             {
                 return Ok(shape);
+            }
+            // One made for a property of what a branch holds (`$cc.x`,
+            // #4514): as `<math extend="$P.x"/>` written there, or a copy
+            // of nothing.
+            if self.rd.reads_a_branch_prop(t, e)
+                && let Some(p) = self.rd.own_row(t, e).extend
+            {
+                if self.ar.refs[p.index()].prop.is_some() {
+                    return Ok(ElemShape::ExtendProp(p));
+                }
+                self.tables[t.index()].plans[e.index()].extend = Some(p);
+                return Ok(ElemShape::ByType(Some(p)));
             }
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.

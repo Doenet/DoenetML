@@ -2909,7 +2909,9 @@ mod tests {
         // warn of a search's items written out of order (#4352, #4179).
         // `names_capped`: which capped list a reference names whole, a named
         // sequence of a live length (`$ci.selectedValues`) among them (#3691).
-        const PLAN_CTX_METHODS: usize = 200;
+        // `list_as_one_value`: a `<boolean>` of a list is false, with a
+        // warning (LISTS-2.8, #4458).
+        const PLAN_CTX_METHODS: usize = 201;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
