@@ -2018,3 +2018,22 @@ fn a_collect_marked_is_response_records_a_response_per_component() {
         assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
     }
 }
+
+/// A list input in a case not shown is a list of none as a response, not
+/// the blank (ANSWERS-1.2, #3681): a `<mathInput list>`'s an empty list, a
+/// `<choiceInput selectMultiple>`'s the empty text, current and, once
+/// submitted, submitted.
+#[test]
+fn a_list_input_in_a_case_not_shown_is_an_empty_response() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="ml" list/><choiceInput name="cl" selectMultiple><choice>p</choice><choice>q</choice></choiceInput></case></conditionalContent>
+        <answer name="a"><mathInput name="m"/><considerAsResponses>$ml $cl</considerAsResponses><award><when>$m = 1</when></award></answer>
+        <p name="p">[$a.currentResponses.ml] [$a.currentResponses.cl] [$a.submittedResponses.ml] [$a.submittedResponses.cl]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "[] [] [＿] [＿]");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "[] [] [] []");
+}
