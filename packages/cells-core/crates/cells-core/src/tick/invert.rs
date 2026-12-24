@@ -484,9 +484,18 @@ impl RequestEngine<'_> {
             {
                 // A point asked where it is (the end a drag of the other
                 // holds, #3369) stays: the shift carries the points moved.
-                for p in pts.iter_mut().filter(|p| !at_rest(self.cells, p)) {
+                let mut shifted = pts.clone();
+                for p in shifted.iter_mut().filter(|p| !at_rest(self.cells, p)) {
                     p.values[0] += sx;
                     p.values[1] += sy;
+                }
+                // What a constraint holds back lands where the shift puts
+                // it. A point that reads another's value (a vector whose
+                // tail and displacement are one input) is off again by as
+                // much: the points take what their writes give, with no
+                // shift (INTERACTION-1.4).
+                if self.lands_as_asked(&shifted) {
+                    pts = shifted;
                 }
             }
         }
@@ -502,6 +511,33 @@ impl RequestEngine<'_> {
                 }
             }
         }
+    }
+
+    /// Whether every point of `pts` asked to move would land where it is
+    /// asked.
+    fn lands_as_asked(&mut self, pts: &[PointRequest]) -> bool {
+        let asked: Vec<(CellIdx, f64)> = pts
+            .iter()
+            .flat_map(|p| p.cells.into_iter().zip(p.values))
+            .collect();
+        let mut landed = Vec::with_capacity(asked.len());
+        realize(
+            self.program,
+            &mut self.sym,
+            self.cells,
+            self.essentials.clone(),
+            &asked,
+            &mut landed,
+        );
+        pts.iter()
+            .zip(landed.as_chunks::<2>().0)
+            .filter(|(p, _)| !at_rest(self.cells, p))
+            .all(|(p, r)| {
+                p.values
+                    .iter()
+                    .zip(r)
+                    .all(|(v, r)| (v - r).abs() <= REALIZED_TOL)
+            })
     }
 
     /// Several vertices of one regular polygon asked together, a whole

@@ -12,8 +12,12 @@ wt=$root/../.benchmark-perf-base; S=$here/.perf-diff; mkdir -p "$S"
 git -C "$root" worktree remove --force "$wt" 2>/dev/null || true
 git -C "$root" worktree add --detach --quiet "$wt" "$base"
 trap 'git -C "$root" worktree remove --force "$wt"' EXIT
-(cd "$wt/packages/cells-core" && CARGO_TARGET_DIR="$root/packages/cells-core/target/perf-base" npx wasm-pack build crates/cells-wasm --target web --release --out-dir "$S/base-pkg" --out-name cells_wasm >/dev/null 2>&1)
-(cd "$root" && npm run build -w packages/cells-core >/dev/null 2>&1)
+# The base's wasm as the shipped one is built (scripts/build-wasm.mjs): its
+# `wasm-release` profile, or for a base from before that profile, the
+# release profile at that profile's opt-level, so both sides are alike.
+if grep -q '^\[profile.wasm-release\]' "$wt/packages/cells-core/Cargo.toml"; then prof=(--profile wasm-release); else prof=(--release); export CARGO_PROFILE_RELEASE_OPT_LEVEL=s; fi
+(cd "$wt/packages/cells-core" && CARGO_TARGET_DIR="$root/packages/cells-core/target/perf-base" npx wasm-pack build crates/cells-wasm --target web "${prof[@]}" --out-dir "$S/base-pkg" --out-name cells_wasm >/dev/null 2>&1)
+(cd "$root" && unset CARGO_PROFILE_RELEASE_OPT_LEVEL && npm run build -w packages/cells-core >/dev/null 2>&1)
 rm -f "$S/base.json" "$S/new.json"
 for round in 1 2 3; do
   CELLS_WASM_DIR="$S/base-pkg" node "$here/src/run.mjs" --cores=cells --fixtures="$fixtures" --out="$S/base.json" >/dev/null

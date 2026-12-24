@@ -1376,6 +1376,24 @@ impl<'a> SourceReader<'a> {
         ar.warn(at, "doenet-i0054", &message);
     }
 
+    /// The input, as written, that the count of the list or the repeat
+    /// reference `p` names whole is read from, as
+    /// [`length_from_input`](Self::length_from_input) finds it.
+    pub(in crate::compile) fn count_from_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<String> {
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.elem(rt, x).component_type;
+        let count = match ty.structure_kind() {
+            Some(crate::components::StructureKind::Repeat { .. }) => REPEAT_COUNT_ATTRS,
+            _ => ty.def().structural?.when,
+        };
+        self.length_from_input(rt, x, count)
+    }
+
     /// The reference, as written, by which element `x` of template `t`
     /// reads its count from an input: one of its attributes `count`
     /// holding a reference to one (`length="$n"` of a `<mathInput

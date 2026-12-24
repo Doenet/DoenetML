@@ -88,14 +88,19 @@ export function normalizeXml(xml: string): string {
 /** The cause of a case whose only difference is `withoutRepeatedShapes`'s. */
 export const JS_EXTRA_SHAPES = "JS extra shapes (known JS difference)";
 
+/** A shape's stroke and fill, which a redrawn target takes from its point. */
+const SHAPE_STYLE =
+    /\s(?:stroke|thickness|fill|fill-opacity|stroke-opacity|dash)="[^"]*"/g;
+
 /**
  * The XML without each self-closing shape that repeats an earlier one but
- * for its handle: what the JS core draws again for a constraint's target.
+ * for its handle and its style: what the JS core draws again for a
+ * constraint's target, in the style of the point the constraint is on.
  */
 export function withoutRepeatedShapes(xml: string): string {
     const seen = new Set<string>();
     return xml.replace(/<[a-z-]+\b[^<>]*\/>/g, (shape) => {
-        const key = shape.replace(/\bat="[^"]*"/, "");
+        const key = shape.replace(/\bat="[^"]*"/, "").replace(SHAPE_STYLE, "");
         if (!/\bat="/.test(shape)) return shape;
         if (seen.has(key)) return "";
         seen.add(key);
