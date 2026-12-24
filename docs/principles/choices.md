@@ -5186,18 +5186,6 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent><p><number extend="$x.value"/></p>
       expect: { shows: "[false] 2.5 2.5" }
-expectedFailures:
-    cells:
-        ref: "#4599"
-        reason: "a property after the name is NaN while the number is shown and a blank while the integer is"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (load): shows'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 6 (load): shows'
 ```
 
 ```yaml case
