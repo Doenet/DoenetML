@@ -1096,12 +1096,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#3000"
-        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.yLabel), but the bridge refuses the input's action, so $g.xLabel and $g.yLabel stay as they are"
+        reason: "the typed edit never reaches the core: the core takes it (a typed and entered edit writes $g.xLabel), but the bridge refuses the input's action, so $g.xLabel stays as it is"
         fails:
             - "after step 1 (typeText): renders g: xLabel"
             - "after step 1 (typeText): $g.xLabel is"
-            - "after step 2 (typeText): renders g: yLabel"
-            - "after step 2 (typeText): $g.yLabel is"
             - "after step 3 (reload): renders g: xLabel"
 ```
 
