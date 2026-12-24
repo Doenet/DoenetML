@@ -88,7 +88,6 @@ const AWAITING_ARGS = [
     "cells-other-release",
     "cells-padded-coordinate",
     "cells-path-too-deep",
-    "cells-point-not-numerical",
     "cells-polygon-center-unsupported",
     "cells-preselect-ignored",
     "cells-preselect-no-choice",

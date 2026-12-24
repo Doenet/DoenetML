@@ -1587,19 +1587,27 @@ impl Outlining<'_> {
     }
 
     /// Make each bare `$d` that names the item of a repeat over a repeat
-    /// whose iterations hold several components (a record, CHOICES-1.5)
-    /// a group copying the iteration it stands for (#3825), once the
-    /// repeats' items are settled; then give the copies their clones.
+    /// whose iterations hold several components (a record, CHOICES-1.5),
+    /// and each `$r[2].d` that names it from outside, a group copying the
+    /// iteration it stands for (#3825), once the repeats' items are
+    /// settled; then give the copies their clones.
     pub(super) fn make_record_item_refs(&mut self) {
+        if self.settled.records.is_empty() {
+            return;
+        }
         let macros = std::mem::take(&mut self.work.macros);
         // Copies queued for later stay queued: only this pass's are
         // expanded here.
         let queued = std::mem::take(&mut self.container_copies);
         for (t, id) in macros {
             let m = self.outlined(t).ref_children[id.index()].node;
-            let bare = self.settled.records.contains_key(&t) && {
-                let written = self.dast.macro_written(m);
-                !written.contains(['.', '[', '('])
+            let written = self.dast.macro_written(m);
+            let bare = if written.contains(['.', '[', '(']) {
+                written.contains('.')
+                    && !written.ends_with([']', ')'])
+                    && self.names_record_from_outside(t, id)
+            } else {
+                self.settled.records.contains_key(&t)
             };
             match bare.then(|| self.container_ref(t, id)).flatten() {
                 Some(e) => self.replace_ref_child(t, id, e),
@@ -1608,6 +1616,23 @@ impl Outlining<'_> {
         }
         self.expand_container_copies();
         self.container_copies = queued;
+    }
+
+    /// Whether `$ref` child `id`, a path ending in a name, names a whole
+    /// iteration: only an item that is a record (`$r[2].d`) makes a name
+    /// end at one.
+    fn names_record_from_outside(&mut self, t: TemplateId, id: RefChildId) -> bool {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let whole = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .is_ok_and(|p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.prop.is_none() && matches!(plan.steps.last(), Some(Step::Iter(_)))
+            });
+        self.ar.truncate_refs(n);
+        whole
     }
 
     /// Whether `$ref` child `id` names a spreadsheet's whole range, row,
