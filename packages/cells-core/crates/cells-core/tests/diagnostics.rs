@@ -1122,3 +1122,21 @@ fn an_entry_read_by_its_deprecated_name_is_read_with_a_warning() {
     assert_eq!(text("old"), "2 2 (1, 2) 7 d");
     assert_eq!(text("new"), "2 3 2 (1, 2) (7, 3) d -1");
 }
+
+/// A number of a text written as text no number reads (a word, a spelling
+/// math doesn't read as a number, only spaces) is missing, with
+/// `doenet-i0053` at the number; one that reads as a number is it, with
+/// none (REFERENCES-2.2, VALUES-2.8, #3075).
+#[test]
+fn a_number_of_a_text_that_is_no_number_is_missing_with_an_info() {
+    let doc = load(
+        r#"<setup><text name="a">hello</text><text name="b">   </text><text name="c">0x10</text><text name="d">pi/2</text></setup><p name="p"><number extend="$a"/>|<number extend="$b"/>|<number extend="$c"/>|<number extend="$d"/></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-i0053"; 3], "{:?}", doc.diagnostics());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "＿|＿|＿|1.57"
+    );
+}

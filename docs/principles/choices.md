@@ -6558,12 +6558,6 @@ expectedFailures:
             - 'after the load: no error at "$s.numItems"'
             - 'after the load: unexpected warning doenet-w0100 at "$s[1]"'
             - 'after the load: unexpected warning doenet-w0104 at "$s.numItems"'
-    cells:
-        ref: "#4547"
-        reason: "$s[1] of the number is the number itself, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[1]"'
 ```
 
 ```yaml case
@@ -6702,13 +6696,6 @@ expectedFailures:
             - 'after step 1 (load): no error at "$a3[1]"'
             - 'after step 1 (load): unexpected warning doenet-w0100 at "$a2[1]"'
             - 'after step 1 (load): unexpected warning doenet-w0100 at "$a3[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index after the number is the number itself, with no diagnostic"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$a2[1]"'
-            - 'after step 1 (load): no error at "$a3[1]"'
 ```
 
 ```yaml case
@@ -6792,7 +6779,6 @@ expectedFailures:
             - 'after the load: no error at "$h.x"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2\"/>"'
 ```
 
 ```yaml case
@@ -6836,14 +6822,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
             - 'after step 1 (reload): no error at "$s2[1]"'
             - 'after step 1 (reload): unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned), an error of its own beside the two at $s2[1]"
-        fails:
-            - 'after the load: no error at "$s2[1]'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
-            - 'after step 1 (reload): no error at "$s2[1]'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -6937,29 +6915,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s4[1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s5[1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s6[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index into one number or text gives it, with no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$s1[1]"'
-            - 'after the load: no error at "$s2[1]"'
-            - 'after the load: no error at "$s3[1]"'
-            - 'after the load: no error at "$s4[1]"'
-            - 'after the load: no error at "$s5[1]"'
-            - 'after the load: no error at "$s6[1]"'
-            - 'after step 1 (typeMath): no error at "$s1[1]"'
-            - 'after step 1 (typeMath): no error at "$s2[1]"'
-            - 'after step 1 (typeMath): no error at "$s3[1]"'
-            - 'after step 1 (typeMath): no error at "$s4[1]"'
-            - 'after step 1 (typeMath): no error at "$s5[1]"'
-            - 'after step 1 (typeMath): no error at "$s6[1]"'
-            - 'after step 2 (typeMath): no error at "$s1[1]"'
-            - 'after step 2 (typeMath): no error at "$s2[1]"'
-            - 'after step 2 (typeMath): no error at "$s3[1]"'
-            - 'after step 2 (typeMath): no error at "$s4[1]"'
-            - 'after step 2 (typeMath): no error at "$s5[1]"'
-            - 'after step 2 (typeMath): no error at "$s6[1]"'
 ```
 
 ```yaml case
@@ -6984,15 +6939,6 @@ steps:
           shows: "1 1, 1 1 1 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a copy of a select is refused (cells-banned), and a math made from it cells-boxed-referent"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
-            - 'after the load: unexpected error cells-banned at "<math name=\"m\" extend=\"$t\"/>"'
-            - 'after step 1 (load): no error at "<math name=\"m\" extend=\"$t\"/>'
 ```
 
 ```yaml case

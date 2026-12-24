@@ -657,7 +657,7 @@ input kind). The rest:
 | `DocViewer/documentStopped.cy.js` | 2 | ported: `prototype/docViewerDocumentStopped.cy.js`; the first case checks the spec's outcome (e0005 at the cycle, the rest renders), a known failure on the cells core |
 | `events/submitEvents.cy.ts` | 1 | ported earlier: `prototype/submitEvents.cy.ts` |
 | `DocViewer/actionResults.cy.js` | 1 | covered: `callAction1` is the JS core's window API; the host's half, `SPLICE.submitAllAnswers.response` with `success` true and false, is checked in `test/host.test.ts` and `prototype/docViewerSubmitAllAnswers.cy.js` |
-| `prefigure/prefigureLiveAccessibility.cy.js` | 1 | stream PF1's |
+| `prefigure/prefigureLiveAccessibility.cy.js` | 1 | ported by stream PF1 (c0c253c0): `prototype/prefigureLiveAccessibility.cy.js`, under the original's `RUN_LIVE_PREFIGURE_ACCESSIBILITY` gate, a self-checking known failure on CORE-REQUESTS row 188 (the cells view gives the converter no authored annotations) |
 | `tagSpecific/vennMeasure.cy.js` | 1 | not a port: a memory-workstream measurement of the JS page (#1441) |
 | `tagSpecific/curve.bezier.cy.js` | 0 | nothing to port: every case is `it.skip` |
 | `tagSpecific/componentsize.cy.js` | 0 | nothing to port: every case is `it.skip` |
@@ -784,18 +784,18 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 
 | case | verdict | evidence |
 |---|---|---|
-| refreshes the viewer (like Update) when fired from the rendered document and prevents the browser save dialog | port | `E/editorViewer.cy.js:117` presses Ctrl+S *in the code editor* and checks the refresh. Firing from the viewer pane and `defaultPrevented` are untested. |
-| does not reset the viewer when the rendered document has been interacted with but no code changes are pending | covered (partial) | `E/editorViewer.cy.js:133-137`: Ctrl+S in the "Reset" state keeps the typed input. Not asserted: preventDefault, the diagnostics-callback count, and firing from the viewer. |
-| does not refresh or prevent default for a plain 'S' keydown without the modifier | port | No equivalent. |
-| does not refresh or prevent default for Ctrl/Cmd+Shift+S (Save As) | port | No equivalent. |
+| refreshes the viewer (like Update) when fired from the rendered document and prevents the browser save dialog | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
+| does not reset the viewer when the rendered document has been interacted with but no code changes are pending | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported), with preventDefault and the summary-callback count. |
+| does not refresh or prevent default for a plain 'S' keydown without the modifier | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
+| does not refresh or prevent default for Ctrl/Cmd+Shift+S (Save As) | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
 
 ## DoenetEditor.updateRenderedViewRef.cy.tsx (3)
 
 | case | verdict | evidence |
 |---|---|---|
-| flushes pending edits and fires diagnosticsSummaryCallback with the new source | port | Viewer-dependent: the summary comes from the prototype viewer's `setDiagnosticsCallback(diagnostics, source)` (`P/instances.test.tsx:481`). `E/editorViewerAccessibilityReport.cy.js:217` checks the callback's doenetML after Update, not `updateRenderedView()`. |
-| is a no-op when nothing has changed | port | No equivalent. |
-| warns and does not throw when showViewer is false | port | No equivalent. |
+| flushes pending edits and fires diagnosticsSummaryCallback with the new source | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported), through the test app's editor handle (`window.updateRenderedView`). |
+| is a no-op when nothing has changed | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
+| warns and does not throw when showViewer is false | keep | The legacy editor's own warning about a viewer it doesn't draw: the same code whichever viewer it would draw. Named in the port's header. |
 
 ## DoenetEditor.viewerRenderStall.cy.tsx (5)
 
@@ -805,7 +805,7 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 | recovers from a hung handshake (watchdog + retry) | covered | `P/boot.test.ts:127` "tries a hung handshake again with a fresh worker, and loads". This is viewer-level (fake workers via the `__doenetTestCoreInitHook` seam), not through the editor. |
 | recovers from a rejected handshake (retry) | decision | The prototype deliberately does **not** retry a rejected handshake: `dast/thunks.ts:192-194` calls `failLoad` at once, and `P/boot.test.ts:193` "fails at once, without retrying, a handshake that fails rather than hangs" asserts the opposite of this case. |
 | surfaces a visible error when every handshake attempt fails | covered | `P/boot.test.ts:99` (`loadError === CORE_START_FAILED_MESSAGE`, host told once) and `P/page-viewer.test.tsx:100` (loadError drawn in place of the document). |
-| does not abort a slow-but-alive evaluation | port | The generate phase is not time-boxed (`dast/thunks.ts:219-222`, after `withHandshakeBudget`), but no test delays `generate` past the budget. |
+| does not abort a slow-but-alive evaluation | covered | `P/boot.test.ts` "does not abort an evaluation that is slow but alive" (ported): a `generate` six times the handshake budget loads, nothing ended. |
 
 ## DoenetViewer.bootLadderSingleFlight.cy.tsx (1)
 
@@ -819,7 +819,7 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 |---|---|---|
 | keeps the document when a rebuild supersedes a stalled boot | covered | `P/boot.test.ts:160` "a load that overtakes a hung one ends its retries, and the hung one tells the host nothing" (no failure, no terminate, not in error state). |
 | keeps the document when a rebuild supersedes an evaluating boot | covered (partial) | `P/host.test.ts:716` "drops what a load another has overtaken reports": the first load's `returnDast` finishes after the second, and the second document stays with one `initializedCallback`. Not covered: the superseded evaluation *rejecting*. |
-| keeps the document when a rebuild supersedes a failing state load | port | The prototype has a `stateLoad` seam (`dast/thunks.ts:158-160`). A rejection there is not routed through `failLoad`, but no test rejects it after a rebuild. |
+| keeps the document when a rebuild supersedes a failing state load | covered | `P/boot.test.ts` (ported): the overtaken load's state-load rejection leaves the rebuilt document, no error state, nothing told the host. |
 
 ## DoenetViewer.captionSeparatorLocale.cy.tsx (4)
 
@@ -827,23 +827,23 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| punctuates the join from the catalog in Spanish | port | No equivalent. |
-| renders the same text as before when the document declares no language | port | No equivalent. |
-| puts the separator inside the bold name | port | No equivalent. |
-| leaves the name bare when nothing follows it | port | No equivalent. |
+| punctuates the join from the catalog in Spanish | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; a core row (L). |
+| renders the same text as before when the document declares no language | covered | `P/document-locale.widgets.test.tsx` (ported). |
+| puts the separator inside the bold name | covered | `P/document-locale.widgets.test.tsx` (ported). |
+| leaves the name bare when nothing follows it | covered | `P/document-locale.widgets.test.tsx` (ported). |
 
 ## DoenetViewer.checkWorkLocale.cy.tsx (8)
 
 | case | verdict | evidence |
 |---|---|---|
-| stays Spanish through a submit, for an English reader | port | Halves exist: `E/docViewerI18n.cy.js:153` (doc lang es, *no* uiLocale, no submit) and `P/ui-locale.test.tsx:104` (`documentLocale` es → "Correcto"). Nothing tests doc es + `uiLocale="en"` + submit. |
-| names the button the same way the author's prose does | port | No `$ans.submitLabel` test. |
-| keeps an authored label and the prose naming it in step | port | `P/answer-check-work.test.tsx:291` checks that the label comes from the answer's attributes, but not with prose or a locale. |
+| stays Spanish through a submit, for an English reader | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| names the button the same way the author's prose does | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| keeps an authored label and the prose naming it in step | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders the same English as before when nothing declares a language | covered | `E/docViewerI18n.cy.js:57` "renders chrome in English by default" ("Check Work" → submit → "Incorrect"). |
 | keeps the button English when only the reader declares a language | covered | `P/ui-locale.test.tsx:104` (uiLocale es → "Correct", "2 attempts remaining"). The disclosure label following the reader is `E/docViewerI18n.cy.js:77`. |
 | follows the host's documentLocale when the document declares none | covered | `E/docViewerI18n.cy.js:132` "translates the check-work widget for the document's language" (`documentLocale` es, submit → "Incorrecto"). |
-| leaves the error box in the reader's language | port | No equivalent (see errorLocale). |
-| announces the verdict once, in one language | port | The English input description is tested (`P/choice-input-inline.test.tsx:240`, `E/fractionInputTag.cy.js:145`). The doc-es / reader-en split on `aria-label` is untested. |
+| leaves the error box in the reader's language | covered | `P/document-locale.widgets.test.tsx` (ported), and `P/error-locale.test.tsx`. |
+| announces the verdict once, in one language | covered | `P/document-locale.widgets.test.tsx` (ported). The prototype's inputs gave the verdict in the reader's language; they now give it in the document's, as `DoenetViewer`'s (`tContent`). |
 
 ## DoenetViewer.coreStartFailed.cy.tsx (5)
 
@@ -902,9 +902,9 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| requests the catalog for a language the document declares | port | Partial: `E/docViewerI18n.cy.js:112` covers built-in loading for an authored `lang="es"`, but not the host-served URL seam. |
-| requests it for a language named by a prop | port | Partial: `E/docViewerI18n.cy.js:112` (`documentLocale` es). |
-| asks for nothing when the document renders in English | port | No equivalent. |
+| requests the catalog for a language the document declares | covered | `P/document-locale.widgets.test.tsx` (ported): the host's loaders (`fetchLocaleLoaders`) are asked for `qq/content.ftl`, and the core's words follow it. |
+| requests it for a language named by a prop | covered | `P/document-locale.widgets.test.tsx` (ported). |
+| asks for nothing when the document renders in English | covered | `P/document-locale.widgets.test.tsx` (ported). |
 
 ## DoenetViewer.firstBootCensus.cy.tsx (1)
 
@@ -968,7 +968,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | case | verdict | evidence |
 |---|---|---|
 | reaches the core once its catalog has loaded | covered | `P/host-load.test.tsx:146` "go to the core beside the host's, and reload it when they arrive". End to end: `E/docViewerI18n.cy.js:112`. |
-| renders in English when nothing can load it | port | `S/i18n.tsx:132` swallows the failure. Only the chrome analog is tested (`E/docViewerI18n.cy.js:182`, uiLocale `qaa`). Core-computed words with a failed load are untested. |
+| renders in English when nothing can load it | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | loads the catalog a nested document declares | port (blocked) | The cells core refuses a nested `<document>`: known failure `E/docViewerI18n.cy.js:388` (#2930). |
 | keeps the reader's work when their language loads | covered | `E/docViewerI18n.cy.js:192` "retranslates in place when uiLocale changes" (typed answer survives), plus `P/host-load.test.tsx:137` (only content catalogs reach the core's reload key). |
 
@@ -978,13 +978,13 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | primes one core worker, however often it re-renders | JS-only | There is no "priming": with `render={false}` the prototype runs the whole load (`page-viewer.tsx:129-148`; `E/docViewerAttributes.cy.js:26` gets the document structure while not rendering). One worker per store is reused (`S/state/redux-slices/core/thunks.ts:134-137`). |
 | renders with the worker it primed once `render` turns true | JS-only | `render` is not in the load's effect key (`page-viewer.tsx:141`), so flipping it cannot reload or replace the worker. (An optional cheap invariant test is possible.) |
-| renders a source edited while it was not rendering | port | Real behaviour: a source change while `render={false}` reloads, then shows on flip. Untested (`P/page-viewer.test.tsx:65` only checks that nothing is drawn). |
+| renders a source edited while it was not rendering | covered | `P/instances.test.tsx` "a document not rendering" (ported). |
 
 ## DoenetViewer.overlappingInitialization.cy.tsx (3)
 
 | case | verdict | evidence |
 |---|---|---|
-| boots on the worker it has when a host answers getState before the first boot is through | port | An answer remounts `PageViewer` (`DoenetML.tsx:472-476`) on the same store and worker (`core/thunks.ts:134-137`), and the older load goes stale. `P/splice-get-state.test.tsx:122` answers only after `initialize`, with a fake worker. There is no mid-boot overlap test. |
+| boots on the worker it has when a host answers getState before the first boot is through | covered | `P/splice-get-state.test.tsx` (ported): an answer during the first boot's initialize restarts on the same worker, and only the restored load is drawn. |
 | boots on the worker it has when the document is rebuilt before the first boot is through | covered | `P/host.test.ts:716` (two overlapping loads on one worker; the second's document wins). |
 | renders with the worker it primed when `render` turns true before the priming is through | JS-only | Same reason as noRenderCoreWorker: no priming stage, and `render` does not gate the load (`page-viewer.tsx:141,146`). |
 
@@ -1001,9 +1001,9 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| renders the status and both buttons in Spanish | port | Translated in the renderer (`S/renderers/doenet/paginator.tsx:88-111`), untested in Spanish. |
+| renders the status and both buttons in Spanish | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders it in English when the document declares no language | covered | `P/cells-prerender.test.tsx:217` "paginator controls are the current viewer's buttons…" ("Previous", "Page 1 of 2", "Next"). |
-| keeps an authored label inside the translated sentence | port | No equivalent. |
+| keeps an authored label inside the translated sentence | covered | `P/document-locale.widgets.test.tsx` (ported). |
 
 ## DoenetViewer.sharedCoreWorker.cy.tsx (4)
 
