@@ -701,6 +701,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                hidden_with: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
@@ -2478,6 +2479,21 @@ impl<'c> Builder<'c> {
         self.waiting.iter().any(|w| w.comp == c)
     }
 
+    /// Place `$ref` child `c` now, where its turn is still to come and
+    /// may come before what it waits on is: one with no index, waiting
+    /// for no collect (`Stamp::place_early`).
+    fn place_early(&mut self, c: CompIdx) -> Result<()> {
+        let Some(at) = self.pending.iter().position(|p| p.0 == c && !p.3) else {
+            return Ok(());
+        };
+        let (_, plan, scope, _) = self.pending[at];
+        if self.waits_for_collects(plan, scope) {
+            return Ok(());
+        }
+        self.pending.remove(at);
+        self.place(c, plan, scope)
+    }
+
     /// The component an `extend` plan names from `scope`, of the copy's
     /// own type: None for an index past the count, when the copy holds the
     /// missing value wherever it would inherit.
@@ -2492,10 +2508,14 @@ impl<'c> Builder<'c> {
             Resolved::Missing => return Ok(None),
             target => self.single_component(target, p)?,
         };
+        // An iteration holding one `$ref` (`<repeat>$m</repeat>`): that
+        // component, placed now if its turn is still to come, so it has
+        // the type it names, not the root's that stands in (#3811).
+        self.place_early(referent)?;
         let rk = self.components.component_type[referent.index()];
         if rk != component_type {
             return Err(Error::ExtendTypeMismatch {
-                referent: self.compiled.ref_display(p),
+                referent: self.compiled.ref_written(p),
                 referent_type: rk.tag().into(),
                 component_type: component_type.tag().into(),
             });

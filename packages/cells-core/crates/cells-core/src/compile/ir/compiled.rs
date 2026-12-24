@@ -136,6 +136,20 @@ impl<'a> CompiledRef<'a> {
         self.plans.ref_display(self.dast, p)
     }
 
+    /// How plan `p` is shown where its indices matter, as written
+    /// (`r[1]`): an extend that names one component of an iteration.
+    pub(crate) fn ref_written(self, p: RefId) -> String {
+        let plan = &self.plans.refs[p.index()];
+        match plan.display {
+            crate::compile::ir::refs::RefDisplay::Written
+                if self.dast.kind(plan.node) == crate::dast::NodeKind::Macro =>
+            {
+                self.dast.macro_written(plan.node)
+            }
+            _ => self.ref_display(p),
+        }
+    }
+
     /// How `plan` is shown in an error.
     pub(crate) fn display_of(self, plan: &RefPlan) -> String {
         display_of(self.dast, plan)

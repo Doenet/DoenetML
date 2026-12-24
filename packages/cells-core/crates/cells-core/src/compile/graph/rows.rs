@@ -29,14 +29,14 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
-                    EntryOf::StyleOf(_) => None,
+                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) => None,
                 })
                 .collect();
             let styles: Vec<(u32, RefId)> = entries
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_) => None,
+                    EntryOf::Elem(_) | EntryOf::HiddenWith(_) => None,
                 })
                 .collect();
             let kids = self.rows_of(Comp::Elem(t, e), t, &elems);

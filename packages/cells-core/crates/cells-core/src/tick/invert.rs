@@ -525,6 +525,37 @@ impl RequestEngine<'_> {
     /// reaches a value a request writes that nothing holds. Past a vector
     /// or symbolic operator, or one of a scalar's that has no way back,
     /// it is taken to land.
+    /// Whether a write to entry `cell` of a list written whole lands: as
+    /// [`lands`](Self::lands), through a number read as math that writes
+    /// its number (`NumberAsMath { writes }`) to the number it reads.
+    fn entry_lands(&self, mut cell: CellIdx) -> bool {
+        for _ in 0..64 {
+            let Some(p) = self.program.producer_of(cell) else {
+                return self.lands(cell);
+            };
+            let op = self.program.instrs.get(p.index()).map(|ins| ins.op);
+            let writes_number = |s: crate::program::SymIdx| {
+                matches!(
+                    self.program.syms.get(s.index()).map(|sym| sym.kind),
+                    Some(SymKind::NumberAsMath { writes: true, .. })
+                )
+            };
+            match op {
+                Some(Op::Sym(_, _, s, start)) if writes_number(s) => {
+                    if self.program.holds.holds(cell, self.cells) {
+                        return false;
+                    }
+                    match self.program.operands_at(start, 1).first() {
+                        Some(&input) => cell = input,
+                        None => return false,
+                    }
+                }
+                _ => return self.lands(cell),
+            }
+        }
+        false
+    }
+
     fn lands(&self, mut cell: CellIdx) -> bool {
         for _ in 0..64 {
             if self.program.holds.holds(cell, self.cells) {
@@ -945,10 +976,16 @@ impl RequestEngine<'_> {
                     else {
                         unreachable!("matched above")
                     };
+                    let list = matches!(self.program.syms[s.index()].kind, SymKind::ListOf { .. });
                     let inputs = self.program.operands_at(start, n as usize);
+                    // A list written whole takes the value or none of it: an
+                    // entry no write reaches (a fixed component, a sequence's
+                    // value) refuses it all, so its input snaps back
+                    // (ACTIONS-1.4, #4106).
+                    let refused = list && !inputs.iter().all(|&c| self.entry_lands(c));
                     let d = desired[0].expect("the first output is asked: checked above");
                     let engine = &mut *self.sym.engine;
-                    let want: Option<Vec<Handle>> = (!d.is_nan())
+                    let want: Option<Vec<Handle>> = (!d.is_nan() && !refused)
                         .then(|| {
                             let d = Handle::from_value(d);
                             (1..=n as usize)
@@ -998,6 +1035,8 @@ impl RequestEngine<'_> {
                         unreachable!("matched above")
                     };
                     let inputs = self.program.operands_at(start, n as usize);
+                    // As a list of entries: all of it or none (#4106).
+                    let refused = !inputs.iter().all(|&c| self.entry_lands(c));
                     let d = desired[0].expect("the first output is asked: checked above");
                     let engine = &mut *self.sym.engine;
                     // Where each input's items stand, and how many it holds.
@@ -1016,7 +1055,7 @@ impl RequestEngine<'_> {
                         })
                         .collect();
                     let total: usize = widths.iter().sum();
-                    let want: Option<Vec<Handle>> = (!d.is_nan())
+                    let want: Option<Vec<Handle>> = (!d.is_nan() && !refused)
                         .then(|| {
                             let d = Handle::from_value(d);
                             (1..=total)
