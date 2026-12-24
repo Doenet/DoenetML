@@ -143,7 +143,6 @@ clampFunction@through              #2866
 clampFunction@throughSlopes        #2866
 clampFunction@variable             #2866
 clampFunction@variables            #2866
-clampFunction@yScale               #2866
 clampFunction.latex                #2866
 clampFunction.text                 #2866
 clampNumber@assumptions            #2866
@@ -205,10 +204,7 @@ extractMath@assumptions            #2866
 extractMath.assumptions            #2866
 extractMath@parseScientificNotation #2866
 functionIterates@asList            #2866
-functionIterates@forceNumeric      #2866
 functionIterates@forceSymbolic     #2866
-functionIterates@function          #2866
-functionIterates@initialValue      #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #4191
 ionicCompound@atomicNumber         #2866
@@ -253,7 +249,6 @@ periodicSet@unordered              #2866
 piecewiseFunction@expand           #2866
 piecewiseFunction@simplify         #2866
 piecewiseFunction@throughSlopes    #2866
-piecewiseFunction@yScale           #2866
 piecewiseFunction.text             #2866
 point.latex                        #2866
 pretzel@colorCorrectness           #2866
@@ -297,7 +292,6 @@ wrapFunctionPeriodic@through       #2866
 wrapFunctionPeriodic@throughSlopes #2866
 wrapFunctionPeriodic@variable      #2866
 wrapFunctionPeriodic@variables     #2866
-wrapFunctionPeriodic@yScale        #2866
 wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.text          #2866
 wrapNumberPeriodic@assumptions     #2866

@@ -24,3 +24,4 @@ text that is a number in JavaScript is that number: cells 25 · essential 0 · c
 its functionSymbols read back as written, else f, g: cells 31 · essential 7 · constant 20 · instrs 4 · components 6
 its operands read as its splitSymbols and functionSymbols say: cells 32 · essential 0 · constant 32 · instrs 0 · components 11
 the shapes are made after, refused over a reference: cells 20 · essential 0 · constant 20 · instrs 0 · components 8
+an lcm with a zero is NaN: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
