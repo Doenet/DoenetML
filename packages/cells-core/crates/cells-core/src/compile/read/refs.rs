@@ -2356,6 +2356,14 @@ impl<'a> SourceReader<'a> {
                 if let At::Elem(e) = at
                     && !after_iface
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    // A group made from a choice reads names in its
+                    // branches alone (CHOICES-1.5, NAMES-1.3).
+                    && {
+                        let node = self.outlined(cur_t).elems[e.index()].node;
+                        node == NodeId::NONE
+                            || d.kind(node) != NodeKind::Element
+                            || d.str(node) != "group"
+                    }
                     && self.outlined(cur_t).elems[e.index()]
                         .component_type
                         .prop_index(name)
@@ -2427,7 +2435,9 @@ impl<'a> SourceReader<'a> {
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
-                            Body::Repeat { .. } => true,
+                            // In a select's one option, the same in every
+                            // pick: indexed as written (#3901).
+                            Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => false,
                         }
@@ -2499,7 +2509,9 @@ impl<'a> SourceReader<'a> {
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
-                            Body::Repeat { .. } => true,
+                            // In a select's one option, the same in every
+                            // pick: indexed as written (#3901).
+                            Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => false,
                         }
@@ -4937,11 +4949,11 @@ impl<'a> SourceReader<'a> {
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
     }
 
-    /// The children of value list `e` of template `t`, when they are every
-    /// one a component written in it, an entry each: what `$l[k].prop`
-    /// reads a property of, at a literal place `k` (LISTS-1.5). None for a
-    /// list with text or references among its children, whose entries are
-    /// no components.
+    /// The components written in value list `e` of template `t` before any
+    /// text or reference, an entry each at its place: what `$l[k].prop`
+    /// reads a property of, at a literal place `k` (LISTS-1.5). One after
+    /// a reference or text is not at its place among the components: what
+    /// comes before adds entries of its own. None where none is.
     fn authored_entries(&self, t: TemplateId, e: ElemId) -> Option<Vec<ElemId>> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
@@ -4955,6 +4967,24 @@ impl<'a> SourceReader<'a> {
                 Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
                 _ => return None,
             }
+        }
+        // Its written children: the outline keeps no reference or text
+        // written beside elements, each of which adds entries before the
+        // elements after it, so only those before the first are at their
+        // place among the elements.
+        let d = self.dast;
+        if el.node != NodeId::NONE {
+            let before = d
+                .children(el.node)
+                .iter()
+                .take_while(|&&c| match d.kind(c) {
+                    NodeKind::Element => true,
+                    NodeKind::Text => d.str(c).trim().is_empty(),
+                    _ => false,
+                })
+                .filter(|&&c| d.kind(c) == NodeKind::Element)
+                .count();
+            kids.truncate(before);
         }
         (!kids.is_empty()).then_some(kids)
     }
@@ -5070,6 +5100,33 @@ impl<'a> SourceReader<'a> {
     /// What interface path `path` names in branch `b`: the empty path is
     /// the branch's one component (an extend of a reactive choice whose
     /// cases each hold one, ADR 0076 §5).
+    /// The element reference `p` names in the one option of a select,
+    /// read through a pick (`$o[2].r`): the same element in every pick,
+    /// so what is written there (#3901). None for any other path.
+    pub(in crate::compile) fn one_option_target(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        let (Some(Step::Iface(cid, path)), Some(Step::Item(Collection::Picks, _))) =
+            (plan.steps.last(), plan.steps.iter().rev().nth(1))
+        else {
+            return None;
+        };
+        let def = self.choice(*cid);
+        let [b] = def.branches[..] else {
+            return None;
+        };
+        if def.reactive || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        match self.iface_hit(b, path) {
+            NameHit::One(x) => Some((b, x)),
+            _ => None,
+        }
+    }
+
     pub(in crate::compile) fn iface_hit(&self, b: TemplateId, path: &[NameId]) -> NameHit {
         if path.is_empty() {
             return self.one_elem(b).map_or(NameHit::None, NameHit::One);

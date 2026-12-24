@@ -130,6 +130,17 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
         },
     };
     let missing: Vec<bool> = cells.iter().map(|&cell| r.missing_cell(cell)).collect();
+    // A missing entry of a list of points, every coordinate missing (one
+    // that names nothing), is the blank, as a missing vector is
+    // (LISTS-1.2, #4592). A point of blank coordinates elsewhere (a
+    // circle's center) shows them.
+    if missing.iter().all(|&m| m)
+        && r.doc.parent(c).is_some_and(|l| {
+            crate::components::values::list::is_settled_list(r.doc.component_type(l))
+        })
+    {
+        return BLANK.into();
+    }
     if missing.iter().any(|&m| m) {
         let entries: Vec<String> = cells
             .iter()

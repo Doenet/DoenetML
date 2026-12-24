@@ -242,9 +242,13 @@ impl Seal<'_> {
                     iface.get(name)
                 };
                 match entry {
+                    // A select of one option: its element is the same in
+                    // every pick, read through the pick, never a stand-in
+                    // (#3901).
                     Some((component_type, _))
                         if (!component_type.copyable() || component_type.symbolic())
-                            && self.choice_seals[cid].read_whole.contains(name) =>
+                            && self.choice_seals[cid].read_whole.contains(name)
+                            && !(!def.reactive && def.branches.len() == 1) =>
                     {
                         failure = Some(Error::Unsupported(format!(
                             "a <{}> in a branch interface ('{name}')",
