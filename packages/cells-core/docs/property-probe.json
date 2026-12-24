@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 19,
-            "computed": 71,
+            "computed": 69,
             "meta": 3,
             "style": 9
         },
-        "missing_properties": 102,
+        "missing_properties": 100,
         "probed_tags": 269,
         "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 405,
+        "refused_attributes": 396,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -539,14 +539,10 @@
             "properties": 49,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
                 "assumptions"
             ]
         },
@@ -620,7 +616,7 @@
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
-            "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
+            "refused": ["disabled", "nearestPointAsCurve"]
         },
         "description": {
             "attributes": 6,
@@ -771,13 +767,10 @@
             "properties": 52,
             "refused": [
                 "disabled",
-                "format",
                 "simplify",
                 "expand",
                 "createVectors",
                 "createIntervals",
-                "functionSymbols",
-                "splitSymbols",
                 "parseScientificNotation",
                 "assumptions"
             ]
@@ -828,7 +821,7 @@
             "attributes": 33,
             "missing": {},
             "properties": 52,
-            "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
+            "refused": ["disabled", "nearestPointAsCurve"]
         },
         "functionIterates": {
             "attributes": 14,
@@ -1114,9 +1107,7 @@
         },
         "matrixInput": {
             "attributes": 26,
-            "missing": {
-                "computed": ["columns", "rows"]
-            },
+            "missing": {},
             "properties": 34,
             "refused": []
         },

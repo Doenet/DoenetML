@@ -23,4 +23,13 @@ spec! {
         request { "k.value" = 1 }
         expect { "ak.expr" = "y" }
     }
+
+    // Read as a `<math>`'s text, as the current core's (#2866): by its
+    // `format`, `splitSymbols` and `functionSymbols`.
+    case "its text is read as a math's" {
+        doenet r#"<extractMath name="l" type="numOperands" format="latex">\frac{1}{x}+y</extractMath>
+                  <extractMath name="f" type="function" functionSymbols="h">h(x)</extractMath>
+                  <extractMath name="s" type="numOperands" splitSymbols="false">xyz</extractMath>"#;
+        expect { "l.value" = 2, "f.expr" = "h", "s.value" = 1 }
+    }
 }
