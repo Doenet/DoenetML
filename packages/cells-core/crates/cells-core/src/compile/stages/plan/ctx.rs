@@ -112,12 +112,24 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Where nodes are planned: a referent's scope for nodes under that
-    /// referent (its children), else the element's.
+    /// referent (its children); the scope a module attribute is read in
+    /// for the attribute that is the element's content (ADR 0117), so a
+    /// reference there is read where it is written, even past the edge of
+    /// content another document gave (NAMES-1.6); else the element's.
     fn scope_for(&self, nodes: &[NodeId]) -> ElemId {
-        nodes
-            .first()
-            .and_then(|n| self.referents.iter().find(|b| b.subtree.contains(n)))
-            .map_or_else(|| self.scope(), |b| b.scope)
+        let Some(&first) = nodes.first() else {
+            return self.scope();
+        };
+        if let Some(b) = self.referents.iter().find(|b| b.subtree.contains(&first)) {
+            return b.scope;
+        }
+        let d = self.p.rd.dast;
+        match self.p.rd.module_attr(&self.p.ar, self.t, self.e) {
+            Some((_, a)) if d.attr_children(a).contains(&first) => {
+                self.p.rd.module_attr_scope(&self.p.ar, self.t, self.e)
+            }
+            _ => self.scope(),
+        }
     }
 
     /// The string id of the element's children when they are one literal

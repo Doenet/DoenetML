@@ -230,6 +230,11 @@ struct Rare {
     /// ([`Dast::hide_empty_values`]), each with its element, in node
     /// order: each stands just past its element's attributes.
     emptied: Vec<(NodeId, AttrId)>,
+    /// The attributes the parser's external expansion writes for its own
+    /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
+    /// with its element, in node order: taken out of what the element
+    /// writes, as the emptied ones are, and read by nothing.
+    bookkeeping: Vec<(NodeId, AttrId)>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -756,6 +761,12 @@ impl Dast {
         self.rare.as_ref().map_or(&[], |r| &r.emptied)
     }
 
+    /// The attributes the parser's external expansion writes for its own
+    /// bookkeeping, each with its element ([`Dast::hide_empty_values`]).
+    pub fn bookkeeping(&self) -> &[(NodeId, AttrId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.bookkeeping)
+    }
+
     /// Whether attribute `a` is written empty: nothing, or text that is
     /// only white space.
     pub fn attr_is_blank(&self, a: AttrId) -> bool {
@@ -768,7 +779,11 @@ impl Dast {
     /// value, by its element's tag and its name, out of what its element
     /// writes (DIAGNOSTICS-2.8: read as not written, with a warning at it,
     /// #3250): it moves past the element's attributes, the rest keeping
-    /// their order, and is listed in [`Dast::emptied`]. Run once, at load.
+    /// their order, and is listed in [`Dast::emptied`]. The attributes the
+    /// parser's external expansion writes for its own bookkeeping
+    /// (`source-1:name`, the name the loaded document gave the element;
+    /// `source:sequence`, NAMES-1.6) are taken out the same way, listed in
+    /// [`Dast::bookkeeping`], with no warning. Run once, at load.
     pub(crate) fn hide_empty_values(&mut self, one_value: impl Fn(&str, &str) -> bool) {
         for n in NodeId::below(self.len()) {
             if self.kind(n) != NodeKind::Element || self.a_count[n.index()] == 0 {
@@ -779,7 +794,10 @@ impl Dast {
             let mut i = 0;
             while i < count {
                 let a = AttrId::from_index(start + i);
-                if !(self.attr_is_blank(a) && one_value(self.str(n), self.attr_name(a))) {
+                let bookkeeping = is_bookkeeping(self.attr_name(a));
+                if !bookkeeping
+                    && !(self.attr_is_blank(a) && one_value(self.str(n), self.attr_name(a)))
+                {
                     i += 1;
                     continue;
                 }
@@ -788,9 +806,13 @@ impl Dast {
                 self.attr_c_start[span.clone()].rotate_left(1);
                 self.attr_c_count[span].rotate_left(1);
                 count -= 1;
-                self.rare_mut()
-                    .emptied
-                    .push((n, AttrId::from_index(start + count)));
+                let at = (n, AttrId::from_index(start + count));
+                let rare = self.rare_mut();
+                if bookkeeping {
+                    rare.bookkeeping.push(at);
+                } else {
+                    rare.emptied.push(at);
+                }
             }
             self.a_count[n.index()] = count as u32;
         }
@@ -800,6 +822,17 @@ impl Dast {
     fn rare_mut(&mut self) -> &mut Rare {
         self.rare.get_or_insert_with(Box::default)
     }
+}
+
+/// Whether an attribute named `name` is one the parser's external
+/// expansion writes for its own bookkeeping: `source:sequence`, or
+/// `source-N:name` (`expand-external-references.ts`).
+fn is_bookkeeping(name: &str) -> bool {
+    name == "source:sequence"
+        || name
+            .strip_prefix("source-")
+            .and_then(|r| r.strip_suffix(":name"))
+            .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// One flag per attribute, set when the core reads the attribute. Set through a
