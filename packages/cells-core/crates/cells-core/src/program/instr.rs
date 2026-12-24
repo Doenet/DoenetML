@@ -2623,7 +2623,7 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::PiecewisePieces => 133,
                     SymKind::PlaceText { .. } => 134,
-                    SymKind::PanelLayout { .. } => 137,
+                    SymKind::PanelLayout { .. } => 138,
                     SymKind::PlaceMath { .. } => 136,
                 }
             }
@@ -2631,7 +2631,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 166;
+    const N_TAGS: usize = 167;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
