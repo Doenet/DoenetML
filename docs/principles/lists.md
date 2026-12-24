@@ -145,8 +145,8 @@ expectedFailures:
             - "after the load: $pw.text is"
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#3075, #3837"
-        reason: "the deprecation warning is marked at the whole collect, not at the attribute, and a paragraph has no text property"
+        ref: "#3837"
+        reason: "the text of a paragraph that holds a collect isn't known: a blank, with a warning"
         fails:
             - "after the load: $pd.text is"
             - "after the load: $pw.text is"
