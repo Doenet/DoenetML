@@ -307,6 +307,7 @@ impl<'a> SourceReader<'a> {
             prop: RefProp::of(ty, sel),
             live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
             entries: choices,
+            several: self.chooses_several(ar, rt, x),
         })
     }
 
@@ -2622,8 +2623,14 @@ impl<'a> SourceReader<'a> {
         }
         drop(g);
         let path = crate::trace::tally("path");
-        let mut steps = through.map_or_else(Vec::new, |(_, steps, ..)| steps);
-        steps.push(Step::Elem(e0));
+        // Most paths are one step: no room for more is reserved.
+        let mut steps = match through {
+            Some((_, mut steps, ..)) => {
+                steps.push(Step::Elem(e0));
+                steps
+            }
+            None => vec![Step::Elem(e0)],
+        };
         let mut at = At::Elem(e0);
         // A name after an item that is a record (`$d.P`) names that
         // component of the iteration the item stands for (CHOICES-1.5).
@@ -3439,6 +3446,14 @@ impl<'a> SourceReader<'a> {
                                 node: m,
                             }));
                         }
+                        // A choice in each case or option, whose own don't
+                        // each hold one component of one type.
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && let Some(error) =
+                                self.index_into_named_choices(ar, *cid, path, display, m)
+                        {
+                            return Err(error);
+                        }
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
                         )));
@@ -3520,6 +3535,14 @@ impl<'a> SourceReader<'a> {
                                 display: RefDisplay::Written,
                                 node: m,
                             }));
+                        }
+                        // A choice in each case or option, whose own don't
+                        // each hold one component of one type.
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && let Some(error) =
+                                self.index_into_named_choices(ar, *cid, path, display, m)
+                        {
+                            return Err(error);
                         }
                         return Err(Error::Banned(format!(
                             "'${display}': an index after an interface name"
@@ -7512,6 +7535,64 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The error of an index after interface name `id` of choice `cid`,
+    /// written `display` at `mark`, where it names a conditional or a
+    /// select of one pick in every branch (`$s.cc[1]`): in one of them the
+    /// index names no one component of one type, or their types differ
+    /// (`doenet-e0095`, CHOICES-1.8). None where they are one type.
+    fn index_into_named_choices(
+        &self,
+        ar: &Arenas,
+        cid: ChoiceId,
+        id: &[NameId],
+        display: impl std::fmt::Display + Copy,
+        mark: NodeId,
+    ) -> Option<Error> {
+        let def = self.choice(cid);
+        let mut first: Option<ComponentType> = None;
+        let mut differs = None;
+        for &b in &def.branches {
+            let NameHit::One(x) = self.iface_hit(b, id) else {
+                return None;
+            };
+            let Body::Choice(ic) = self.outlined(b).elems[x.index()].body else {
+                return None;
+            };
+            let inner = self.choice(ic);
+            if !(inner.reactive || inner.num_to_select == Some(1)) || inner.branches.is_empty() {
+                return None;
+            }
+            let one_each = inner.branches.iter().all(|&ib| self.one_elem(ib).is_some());
+            let Some(ty) = self.branches_one_type(&inner.branches).filter(|_| one_each) else {
+                return Some(self.index_into_branches(ar, b, x, ic, display, mark));
+            };
+            match first {
+                Some(ty0) if crate::components::types::join(&[ty0, ty]).is_none() => {
+                    differs = differs.or(Some((ty0, ty)));
+                }
+                Some(_) => {}
+                None => first = Some(ty),
+            }
+        }
+        let (a, b) = differs?;
+        let (what, shown) = if def.reactive {
+            ("case", "what is shown")
+        } else {
+            ("option", "the pick")
+        };
+        let choice = self.elem_label(def.at.0, def.at.1);
+        Some(Error::IndexIntoBranches {
+            written: format!("${}", self.dast.macro_written(mark)),
+            reason: format!(
+                "`{}` shows a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so what the index reaches into would change with {shown}. Hold one type in each.",
+                self.names().path_text(id),
+                a.tag(),
+                b.tag(),
+            ),
+            mark,
+        })
+    }
+
     /// Whether an index into interface name `id` of choice `cid` is read
     /// case by case: every branch's element a repeat or a select of
     /// several, of item types that join (ADR 0143, decision 3).
@@ -8181,6 +8262,8 @@ pub(in crate::compile) struct LiveSequence {
     pub live: RefProp,
     /// How many entries it has, live or not, where the records tell.
     pub entries: Option<usize>,
+    /// Whether it is of a choice input that selects several.
+    pub several: bool,
 }
 
 impl SourceReader<'_> {

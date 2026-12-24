@@ -10,7 +10,7 @@ one waiting on another is pressed after it, in a tick of its own: cells 14 · es
 a student's change of an input it waits on presses it (ADR 0094): cells 15 · essential 4 · constant 10 · instrs 1 · components 6
 a condition given, it waits on nothing else: cells 13 · essential 2 · constant 9 · instrs 2 · components 8
 a click on what it names presses it; a focus does not: cells 31 · essential 10 · constant 19 · instrs 2 · components 10
-a click on a line or a shape presses what waits on it: cells 51 · essential 23 · constant 19 · instrs 5 · components 12
+a click on a line or a shape presses what waits on it: cells 52 · essential 23 · constant 20 · instrs 5 · components 12
 two waiting on each other stop after the cap on follow-ups: cells 10 · essential 1 · constant 8 · instrs 1 · components 5
 inside a trigger set, only the set presses it: cells 16 · essential 4 · constant 11 · instrs 1 · components 8
 a new value of text joins its text and references: cells 12 · essential 2 · constant 9 · instrs 1 · components 6

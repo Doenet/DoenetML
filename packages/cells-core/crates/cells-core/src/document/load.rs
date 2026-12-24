@@ -227,7 +227,7 @@ fn deserialize(bytes: &[u8]) -> crate::Result<Dast> {
 impl Built {
     /// Whether every repeat was expanded with the iteration count its
     /// `count` cell now holds, and every collect gathered from the cases
-    /// now shown.
+    /// now shown and the entries lists now have.
     pub fn structure_settled(&self) -> bool {
         self.structure
             .repeats
@@ -238,6 +238,25 @@ impl Built {
                 .gates
                 .iter()
                 .all(|g| self.case_shown(g) == g.open)
+            && self
+                .structure
+                .lengths
+                .iter()
+                .all(|l| self.live_length(l) == l.gathered)
+    }
+
+    /// How many entries list `l`, which a collect gathers from, now has.
+    pub fn live_length(&self, l: &crate::build::Length) -> u32 {
+        let live = self
+            .component_type(l.list)
+            .live_len()
+            .expect("a list of a live length");
+        let v = self.cells[self.comp_cells(l.list)[live].index()];
+        if v >= 0.0 {
+            v.min(f64::from(u32::MAX)) as u32
+        } else {
+            0
+        }
     }
 
     /// Whether the case of `g`, which a collect gathers through, is shown.

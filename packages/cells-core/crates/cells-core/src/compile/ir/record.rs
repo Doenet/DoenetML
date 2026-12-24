@@ -654,6 +654,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
         }
         Source::Flow(
             Flow::Math(id)
+            | Flow::Symbol(id)
             | Flow::MathHandle(id, _)
             | Flow::MathValue(id)
             | Flow::SymExpr(id, _)

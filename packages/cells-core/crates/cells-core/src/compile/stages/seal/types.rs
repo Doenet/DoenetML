@@ -520,7 +520,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     }
                 }
                 // Lowered to operators, or NaN: a number either way.
-                Flow::Math(id) => {
+                Flow::Math(id) | Flow::Symbol(id) => {
                     if check {
                         self.check_leaves(t, e, *id, false)?;
                     }

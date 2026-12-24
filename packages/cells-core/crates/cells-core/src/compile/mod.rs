@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
@@ -690,7 +691,6 @@ impl Compiler {
             gathered_counts,
             arena,
             sym_text,
-            coord_exprs,
             coord_maths,
             entry_words,
             extra_strings,
@@ -721,7 +721,6 @@ impl Compiler {
             gathered_counts,
             arena,
             sym_text,
-            coord_exprs,
             coord_maths,
             entry_words,
             sym_trees: HashMap::default(),

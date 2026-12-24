@@ -56,6 +56,10 @@ pub struct ComponentTable {
     /// in what the copy does not write, as the current core's prop copies
     /// shadow their owner's (ADR 0107).
     pub settings_from: crate::fx::HashMap<CompIdx, CompIdx>,
+    /// Those of `settings_from` that hold an input whole as their content
+    /// (`<math>$v</math>`, `$v` an item of a repeat over inputs): they take
+    /// the settings it writes, not its type's own defaults (#3630).
+    pub holds_input: crate::fx::HashSet<CompIdx>,
     /// Each made row of a list that a component written or named in the
     /// list gives (`$h`, a list written in it), with that component and
     /// the row's place among its entries (0-based): the row is hidden
@@ -270,6 +274,7 @@ impl ComponentTable {
                 + self.referent.capacity())
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
+            + self.holds_input.capacity() * 4
             + self.hidden_with.capacity() * 12
             + self.pieces.capacity() * 28
             + self.operands.capacity() * 28
