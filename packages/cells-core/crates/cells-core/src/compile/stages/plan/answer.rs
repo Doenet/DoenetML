@@ -389,6 +389,9 @@ impl<'a> Planning<'a> {
                     }
                     _ => false,
                 };
+                // Or a copy of a group showing a `<when>` (#3667).
+                let condition =
+                    condition || self.content_group_when(t, form.e, &form.nodes).is_some();
                 if !condition {
                     self.warn_several_inputs(form.el, inputs.len(), false);
                     never.push(form.e);
@@ -750,11 +753,17 @@ impl<'a> Planning<'a> {
         let [m] = kept[..] else {
             return None;
         };
-        if d.kind(m) != NodeKind::Macro {
-            return None;
-        }
         let scope = self.rd.own_row(t, a).name_scope;
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?;
+        let p = match d.kind(m) {
+            NodeKind::Macro => self.rd.plan_ref(&mut self.ar, t, scope, m).ok()?,
+            // A copy of a group (`<group copy="$h"/>`): the group it copies.
+            NodeKind::Element if d.str(m) == "group" && d.attr_peek(m, "copy").is_some() => {
+                let a_el = d.attr_peek(m, "copy")?;
+                let mac = self.rd.single_macro(a_el)?;
+                self.rd.plan_ref(&mut self.ar, t, scope, mac).ok()?
+            }
+            _ => return None,
+        };
         self.group_shown_when(t, p)
     }
 
@@ -1714,6 +1723,27 @@ impl<'a> Planning<'a> {
             }
         }
         contents.push((None, self.rd.answer_content(t, e, el)));
+        // What a group with no attribute, the answer's one content, holds:
+        // its content's type is that content's (#3667).
+        {
+            let kept: Vec<NodeId> = d
+                .children(el)
+                .iter()
+                .copied()
+                .filter(|&n| !self.rd.is_blank(n) && !self.rd.is_presentation_child(n))
+                .filter(|&n| {
+                    !(d.kind(n) == crate::dast::NodeKind::Element
+                        && ComponentType::from_tag(d.str(n)).is_some_and(|ty| ty.is_input()))
+                })
+                .collect();
+            if let [g] = kept[..]
+                && d.kind(g) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(d.str(g)).is_some_and(|ty| ty.plays(Role::Group))
+                && d.attrs(g).next().is_none()
+            {
+                contents.push((None, d.children(g).to_vec()));
+            }
+        }
         for (award, nodes) in contents {
             let content: Vec<NodeId> = nodes
                 .into_iter()
@@ -3075,10 +3105,32 @@ impl<'a> Planning<'a> {
             // One reference to a group showing a `<when>`: that when is
             // the condition (answer.when-condition, #3667).
             None if several && let Some(w) = self.content_group_when(t, form.e, &form.nodes) => {
-                wiring.hidden(Source::alias(Arg::Elem(
-                    w,
-                    when::Props::PORTS.fractionSatisfied,
-                )))
+                // A copy of the group, in the award, holds a clone of
+                // that when, which the award plans as its own.
+                let cloned = self.rd.elem_children(t, form.e).into_iter().find_map(|g| {
+                    if !self.rd.referent_row(t, g).component_type.plays(Role::Group) {
+                        return None;
+                    }
+                    self.rd
+                        .elem_children(t, g)
+                        .into_iter()
+                        .find(|&k| self.rd.referent_row(t, k).component_type.plays(Role::When))
+                });
+                match cloned {
+                    Some(cw) => {
+                        let w_el = self.rd.referent_row(t, w).node;
+                        let compare = self.compare_attrs(&[w_el, answer_el])?;
+                        self.plan_when(t, cw, w_el, compare)?;
+                        wiring.hidden(Source::alias(Arg::Elem(
+                            cw,
+                            when::Props::PORTS.fractionSatisfied,
+                        )))
+                    }
+                    None => wiring.hidden(Source::alias(Arg::Elem(
+                        w,
+                        when::Props::PORTS.fractionSatisfied,
+                    ))),
+                }
             }
             // Beside several inputs, content that can never earn credit
             // (warned) is compared with nothing (#3667).
