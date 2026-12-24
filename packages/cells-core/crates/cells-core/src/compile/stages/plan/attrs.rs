@@ -394,6 +394,19 @@ impl<'a> Planning<'a> {
                 let fallback = self.read_at_site(site, fallback);
                 let n = component_type.prop_defs().len();
                 let held = Port::table(n + hidden.len());
+                // A given value held behind its fallback is still the
+                // reader's to write: saved state names it by the prop
+                // (#2987).
+                if matches!(
+                    source,
+                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                ) {
+                    self.planned
+                        .given
+                        .entry((t, e))
+                        .or_default()
+                        .insert(GivenId::Attr(Attr::declared(def.name, u8::MAX), 0), held);
+                }
                 hidden.push(source);
                 let fallback_port = Port::table(n + hidden.len());
                 hidden.push(fallback);

@@ -99,13 +99,4 @@ expect:
         - { ref: $a.isNumber, value: true }
         - { ref: $b.isNumber, value: true }
         - { ref: $c.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and a median has no isNumber"
-        fails:
-            - "after the load: shows"
-            - "after the load: $a.isNumber is"
-            - "after the load: $b.isNumber is"
-            - "after the load: $c.isNumber is"
 ```

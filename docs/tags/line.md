@@ -156,13 +156,6 @@ expectedFailures:
             - "after the load: $g.slope is"
             - "after the load: $i.slope is"
             - "after step 1 (typeMath): $l.slope is"
-    cells:
-        ref: "#4424"
-        reason: "a slope of -Infinity reads -Infinity"
-        fails:
-            - "after the load: $g.slope is"
-            - "after the load: $i.slope is"
-            - "after step 1 (typeMath): $l.slope is"
 ```
 
 ### line.equation: a line written as an equation
@@ -828,13 +821,6 @@ expectedFailures:
     js:
         ref: "#4423"
         reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3"
-        fails:
-            - "after the load: $d.slope is"
-            - "after the load: $a.slope is"
-            - "after the load: $e.slope is"
-    cells:
-        ref: "#4424"
-        reason: "the slope is -Infinity through two points going down, and for x = 3 and 0 = x - 3, as the current core's"
         fails:
             - "after the load: $d.slope is"
             - "after the load: $a.slope is"

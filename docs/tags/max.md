@@ -114,16 +114,6 @@ expect:
         - { ref: $en.isNumber, value: true }
         - { ref: $s.isNumber, value: false }
         - { ref: $es.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a max has no isNumber"
-        fails:
-            - "after the load: $n.isNumber is"
-            - "after the load: $o.isNumber is"
-            - "after the load: $en.isNumber is"
-            - "after the load: $s.isNumber is"
-            - "after the load: $es.isNumber is"
 ```
 
 ```yaml case

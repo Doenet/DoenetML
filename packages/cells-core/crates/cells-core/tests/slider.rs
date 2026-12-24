@@ -40,3 +40,81 @@ fn a_slider_bound_to_an_entry_of_a_list_of_maths_shows_and_writes_it() {
     assert_eq!(shows(&doc, "p"), "7");
     assert_eq!(shows(&doc, "q"), "1, 7, 3");
 }
+
+fn error_codes(src: &str) -> Vec<&'static str> {
+    let json = cells_core::testing::test_utils::dast_json(src);
+    let dast = cells_core::dast::load(json.as_bytes()).unwrap();
+    cells_core::diagnose(&dast)
+        .into_iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect()
+}
+
+fn value(doc: &cells_core::Document, s: &str) -> f64 {
+    doc.value(s, "value").unwrap()
+}
+
+/// A literal step of 0 or less is an error at it, and the slider's step is
+/// 1 (#4261, DIAGNOSTICS-2.8).
+#[test]
+fn a_literal_step_of_zero_or_less_is_an_error_and_the_step_is_one() {
+    let src = r#"<slider name="a" step="0"/><slider name="b" step="-1"/>"#;
+    assert_eq!(error_codes(src), ["cells-bad-number", "cells-bad-number"]);
+    let mut doc = load(src).unwrap();
+    for s in ["a", "b"] {
+        assert_eq!(value(&doc, s), 0.0);
+        common::set(&mut doc, s, "value", 4.2);
+        assert_eq!(value(&doc, s), 4.0, "{s}");
+    }
+}
+
+/// A literal `from` above `to` is an error, the slider boxed (#4261,
+/// DIAGNOSTICS-1.2).
+#[test]
+fn a_literal_from_above_to_is_an_error_boxing_the_slider() {
+    let src = r#"<p>a</p><slider name="s" from="10" to="0"/>"#;
+    assert_eq!(error_codes(src), ["cells-slider-empty-range"]);
+    assert!(error_codes(r#"<slider from="0" to="0"/>"#).is_empty());
+}
+
+/// A range or a step a value read from elsewhere makes impossible holds the
+/// slider at `from`, and a move then is refused; it returns to its value
+/// once possible (#4261).
+#[test]
+fn an_impossible_range_or_step_holds_the_slider_at_from() {
+    let mut doc = load(
+        r#"<mathInput name="b" prefill="10"/><mathInput name="st" prefill="1"/>
+           <slider name="s" from="3" to="$b" step="$st" initialValue="8"/>"#,
+    )
+    .unwrap();
+    assert_eq!(value(&doc, "s"), 8.0);
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(value(&doc, "s"), 3.0);
+    common::set(&mut doc, "s", "value", 2.0);
+    assert_eq!(value(&doc, "s"), 3.0);
+    common::set(&mut doc, "b", "value", 10.0);
+    assert_eq!(value(&doc, "s"), 8.0);
+    for st in [0.0, -1.0] {
+        common::set(&mut doc, "st", "value", st);
+        assert_eq!(value(&doc, "s"), 3.0, "step {st}");
+    }
+    common::set(&mut doc, "st", "value", 1.0);
+    assert_eq!(value(&doc, "s"), 8.0);
+}
+
+/// Bound to an expression, it writes back through it; an extend with its
+/// own range keeps the shared value (INTERACTION-1.3).
+#[test]
+fn a_slider_bound_to_an_expression_writes_back_through_it() {
+    let mut doc = load(
+        r#"<number name="n">3</number><slider name="s" bindValueTo="$n+1"/>
+           <slider name="t" initialValue="2"/><slider name="t2" extend="$t" to="5"/>"#,
+    )
+    .unwrap();
+    assert_eq!(value(&doc, "s"), 4.0);
+    common::set(&mut doc, "s", "value", 7.0);
+    assert_eq!(doc.value("n", "value").unwrap(), 6.0);
+    common::set(&mut doc, "t2", "value", 4.0);
+    assert_eq!((value(&doc, "t"), value(&doc, "t2")), (4.0, 4.0));
+}

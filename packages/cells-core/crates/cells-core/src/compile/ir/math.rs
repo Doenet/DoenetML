@@ -156,7 +156,9 @@ impl SymText {
                     match dast.kind(n) {
                         NodeKind::Text => text.push_str(dast.str(n)),
                         // Spaces keep `2$a` from reading as one token.
-                        NodeKind::Macro => {
+                        // An element is the value it stands for, one
+                        // plan, as a reference is (#3473).
+                        NodeKind::Macro | NodeKind::Element => {
                             let p = *plans.next().expect("a plan per reference");
                             text.push(' ');
                             text.push_str(&leaf(p));

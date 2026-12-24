@@ -342,6 +342,37 @@ fn region_outline(
     }
 }
 
+/// A region's two functions as the current core's `fDefinitions` hand
+/// them to its PreFigure drawing (#2925): each its formula and its
+/// variable, as math trees; none while it has no functions, or while
+/// either has no formula.
+fn region_definitions(r: &mut Reader<'_>, c: CompIdx, have: bool) -> Value {
+    if !have {
+        return json!([]);
+    }
+    let mut tree = |name: &str| -> Option<Value> {
+        let cell = prop_cell(r.doc, c, name)?;
+        if r.cell(cell).is_nan() {
+            return None;
+        }
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    };
+    let mut out = Vec::new();
+    for k in ["1", "2"] {
+        let (Some(formula), Some(variable)) =
+            (tree(&format!("function{k}")), tree(&format!("variable{k}")))
+        else {
+            return json!([]);
+        };
+        out.push(json!({
+            "functionType": "formula",
+            "formula": formula,
+            "variables": [variable],
+        }));
+    }
+    Value::Array(out)
+}
+
 /// The name a cobweb's vertex `i` is labeled with, after the current
 /// core's renderer.
 fn cobweb_vertex_label(i: usize, variable: &str) -> String {
@@ -795,6 +826,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("chartType", chart_type),
                     ("categories", categories.into()),
                     ("shortDescription", short_description(r, c).into()),
+                    // Whether it describes nothing (DIAGNOSTICS-1.3), as an
+                    // image's and a graph's.
+                    ("decorative", r.bool(c, "decorative").into()),
                 ])
             }),
         ),
@@ -1070,10 +1104,19 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 }
                 let have = r.bool(c, "haveFunctions");
                 let flipped = r.bool(c, "flipFunctions");
-                props([(
-                    "numericalOutline",
-                    json!(region_outline(r, c, have, true, flipped)),
-                )])
+                let (b1, b2) = (r.num(c, "boundaryValue1"), r.num(c, "boundaryValue2"));
+                props([
+                    (
+                        "numericalOutline",
+                        json!(region_outline(r, c, have, true, flipped)),
+                    ),
+                    // What its PreFigure drawing reads, as the current
+                    // core's `RegionBetweenCurves.js` hands it over (#2925).
+                    ("haveFunctions", have.into()),
+                    ("flipFunctions", flipped.into()),
+                    ("boundaryValues", json!([num(b1), num(b2)])),
+                    ("fDefinitions", region_definitions(r, c, have)),
+                ])
             }),
         ),
         // A diagram is held as the JSON of its rows.
