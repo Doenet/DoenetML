@@ -1,5 +1,6 @@
 {
     "reference/sign.mdx#fcd5ec6f3f": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/sign.mdx:38): xml: <point> missing; cells: error at load cells-unsupported"
     }
 }

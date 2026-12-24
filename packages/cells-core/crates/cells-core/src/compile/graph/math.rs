@@ -89,6 +89,21 @@ impl<'c> Stamp<'c> {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
         let target = match nodes[..] {
             [one] => self.or_missing(one),
+            // Several values where one is read: no math that fails to
+            // parse (#4273), but a list, or a choice showing one, written
+            // as one value (an item of a list, which reads it as math).
+            [_, _, ..] => {
+                let shown = self.c.ref_display(p);
+                let shown = if shown.starts_with('<') {
+                    shown
+                } else {
+                    format!("${shown}")
+                };
+                self.fail(Error::Unsupported(format!(
+                    "`{shown}` names several values where one is read (a value in math, or an item of a list): a list, or a choice or a select showing one, is not passed through as items"
+                )));
+                self.or_missing(None)
+            }
             _ => {
                 self.fail(Error::BadMath {
                     text: self.c.ref_display(p),

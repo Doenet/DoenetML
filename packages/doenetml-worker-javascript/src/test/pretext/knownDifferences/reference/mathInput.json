@@ -1,6 +1,6 @@
 {
     "reference/mathInput.mdx#22c4fb2fcd": {
-        "first": "<m>"
+        "first": "<p>"
     },
     "reference/mathInput.mdx#4efac63c51": {
         "first": "<p>"
@@ -15,6 +15,6 @@
         "first": "<text>"
     },
     "reference/mathInput.mdx#d84fe8031c": {
-        "first": "the current core's export throws"
+        "first": "<_mathListInput>"
     }
 }

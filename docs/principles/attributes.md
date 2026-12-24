@@ -479,17 +479,6 @@ steps:
       name: bi
       value: true
       expect: { shows: "[true] [graph: point]", references: [{ ref: $P.hide, value: false }] }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "hide on a point written as an expression is refused, cells-banned, with an error box"
-        fails:
-            - "after the load: shows"
-            - "after the load: $P.hide is"
-            - 'after the load: unexpected error cells-banned at "<point name=\"P\" hide=\"not $bi\">(1,2)</point>"'
-            - "after step 1 (setBoolean): shows"
-            - "after step 1 (setBoolean): $P.hide is"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<point name=\"P\" hide=\"not $bi\">(1,2)</point>"'
 ```
 
 ```yaml case
