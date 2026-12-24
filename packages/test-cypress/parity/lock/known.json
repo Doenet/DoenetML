@@ -189,16 +189,17 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:p",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:text",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3706,
+                    "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
                 }
             ]
         },
@@ -254,10 +255,6 @@
                 {
                     "diff": "dom:_error",
                     "issue": 3998
-                },
-                {
-                    "diff": "dom:codeEditor",
-                    "issue": 2923
                 },
                 {
                     "diff": "dom:p",
@@ -397,10 +394,6 @@
                 {
                     "diff": "dom:chart",
                     "issue": 2922
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
                 },
                 {
                     "diff": "pixels",
