@@ -34,6 +34,7 @@ fn an_index_into_a_scalar_is_an_error() {
         "$sl[1]",
         "$s2[1]",
         "$s6[1]",
+        "$t.words[1][1]",
     ] {
         assert_eq!(errors(written), 1, "{written}");
     }
