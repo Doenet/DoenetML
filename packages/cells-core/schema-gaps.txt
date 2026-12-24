@@ -39,7 +39,6 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@hideOffGraphIndicators           #2866
-intComma@isLatex                   #2866  a number here, the current core's text (formatted.rs)
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
@@ -62,7 +61,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.buffer                           #2866
-*.characters                       #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
 *.conditionSatisfied               #2866
@@ -87,19 +85,14 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.hiddenControls                   #2866
 *.includeGridlines                 #2866
 *.items                            #2866
-*.list                             #2866
 *.margins                          #2866
 *.maxNumber                        #2866
-*.number                           #2866
-*.numCharacters                    #2866
 *.numComponents                    #2866
 *.numCurvatureChangePoints         #2866
 *.numDimensionsForConstraints      #2866
-*.numListItems                     #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
 *.numVectors                       #2866
-*.numWords                         #2866
 *.numXCriticalPoints               #2866
 *.numYCriticalPoints               #2866
 *.outliers                         #2866
@@ -113,7 +106,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.widths                           #2866
-*.words                            #2866
 *.xCriticalPoints                  #2866
 *.xLabel                           #2866
 *.xs                               #2866
@@ -311,8 +303,6 @@ gcd@createIntervals                #2866
 gcd@createVectors                  #2866
 indexOf@asList                     #2866
 indexOf.numItems                   #4191
-intComma.math                      #2866
-intComma.text                      #2866
 interval@unordered                 #2866
 interval.unordered                 #2866
 ionicCompound@atomicNumber         #2866

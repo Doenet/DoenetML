@@ -783,7 +783,11 @@ impl ComponentType {
             // The values.
             Number => &[("value", Is(Number))],
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
-            IntComma => &[("value", Is(Integer))],
+            IntComma => &[
+                ("value", Is(Text)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
             // A math written as a tuple's entries (ADR 0064 §1).
             Math | Coords => &[
                 ("value", Is(Math)),

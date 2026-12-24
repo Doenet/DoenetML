@@ -882,6 +882,12 @@ pub enum SymKind {
     /// makes; missing past the last. A `<split>`'s item, which reads its
     /// owner's ports alone.
     SplitPiece,
+    /// The text of input 0 (a string id) with the decimal number it begins
+    /// with grouped in threes by commas, the rest kept as written
+    /// (`1234567 89` is `1,234,567 89`), a string id it makes: an
+    /// `<intComma>`'s value, as the current core's `IntComma.js` (English
+    /// grouping; the document's language's is #3005).
+    GroupedText,
     /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
     /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
     /// `displayBlanks`, and a `<math>`'s text as written, #3471, which it
@@ -1475,6 +1481,7 @@ impl SymKind {
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
+                | SymKind::GroupedText
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
@@ -1535,6 +1542,7 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
+                | SymKind::GroupedText
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::OdeLatex { .. }
@@ -1859,6 +1867,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
+            OpSpec::Sym(SymKind::GroupedText) => 1,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -2240,6 +2249,7 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
+            OpSpec::Sym(SymKind::GroupedText),
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
@@ -2455,13 +2465,14 @@ mod arity {
                     SymKind::BezierPoints { .. } => 125,
                     SymKind::Column { .. } => 126,
                     SymKind::SlopeIntercept => 127,
+                    SymKind::GroupedText => 128,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 156;
+    const N_TAGS: usize = 157;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

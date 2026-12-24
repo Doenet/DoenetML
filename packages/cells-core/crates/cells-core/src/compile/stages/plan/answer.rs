@@ -3703,7 +3703,6 @@ impl<'a> Planning<'a> {
                                         matches!(
                                             k,
                                             crate::components::TextKind::Number(_)
-                                                | crate::components::TextKind::Grouped(_)
                                                 | crate::components::TextKind::Math(..)
                                                 | crate::components::TextKind::Held(_)
                                         )

@@ -412,8 +412,7 @@ impl ComponentType {
             ClampNumber | WrapNumberPeriodic => value(&[Number]),
             // An index is an integer.
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
-            IntComma => value(&[Integer]),
-            Pluralize | ExtractMathOperator => value(&[Text]),
+            Pluralize | ExtractMathOperator | IntComma => value(&[Text]),
             And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | IsBlank | When => {
                 value(&[Boolean])
             }

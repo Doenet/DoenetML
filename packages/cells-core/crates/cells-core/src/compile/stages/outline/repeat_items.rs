@@ -377,7 +377,7 @@ fn is_plain_group(el: &Elem) -> bool {
 fn kind_of(ty: ComponentType) -> Option<crate::components::EntryKind> {
     use crate::components::{EntryKind, TextKind};
     Some(match ty.text_kind()? {
-        TextKind::Number(_) | TextKind::Grouped(_) => EntryKind::Number,
+        TextKind::Number(_) => EntryKind::Number,
         TextKind::Text(_) => EntryKind::Text,
         TextKind::Boolean(_) => EntryKind::Boolean,
         TextKind::Math(..) | TextKind::Held(_) => EntryKind::Math,

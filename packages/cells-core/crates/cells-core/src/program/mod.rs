@@ -1301,6 +1301,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SubstituteText { .. }
         | SymKind::SplitCount { .. }
         | SymKind::SplitPiece
+        | SymKind::GroupedText
         | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
         }
@@ -1954,6 +1955,16 @@ fn run_text(
             out[0] = match (piece, texts) {
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
+            };
+        }
+        SymKind::GroupedText => {
+            let text = (!is_missing(v(0)) && !v(0).is_nan())
+                .then(|| texts.as_deref().and_then(|t| t.get(v(0))))
+                .flatten()
+                .map(text_ops::group_leading_number);
+            out[0] = match (text, texts) {
+                (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
             };
         }
         SymKind::HasLatex => {
