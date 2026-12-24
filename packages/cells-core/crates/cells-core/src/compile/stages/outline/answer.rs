@@ -53,6 +53,12 @@ impl Outlining<'_> {
             })
             .collect();
         for (t, ne) in clones {
+            // A clone boxed already (one in a copy of what holds the copy,
+            // a cycle: CORE-REQUESTS row 200) is planned as nothing, so
+            // nothing is made under it: it would be planned by no one.
+            if self.tables[t.index()].is_box(ne) {
+                continue;
+            }
             let Some(&((ft, a), root)) = self.work.clones.of.get(&(t, ne)) else {
                 // A row of a repeat rebuilt for an extend, linked to its
                 // counterpart through the iteration (#3015): the input
