@@ -2966,6 +2966,11 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.point_entries(self.t, self.e, pieces, max)
     }
 
+    /// Whether `p` names whole a list of points whose count is a cell.
+    pub(crate) fn names_live_points(&self, p: RefId) -> bool {
+        self.p.rd.names_live_points(&self.p.ar, self.t, p)
+    }
+
     /// Record which of the element's `n` entries, from its children
     /// `pieces`, are its element children as they stand, each its own
     /// row (ADR 0041, decision 4): a value list's, whose entries are its
@@ -4246,6 +4251,27 @@ impl<'a> PlanCtx<'_, 'a> {
     /// sequence (a select of one names one); None when it names one value.
     pub(crate) fn static_entries(&self, p: RefId) -> Option<usize> {
         self.p.static_entries(self.t, p)
+    }
+
+    /// How many points the list of points reference `p` names whole has, a
+    /// shape's (`$pg.vertices`) among them, as many as the source counts.
+    pub(crate) fn static_points(&self, p: RefId) -> Option<usize> {
+        self.p.static_points(self.t, p)
+    }
+
+    /// A reference to how many points the list of points `p` names whole
+    /// has, by the prop that says (`$pg.numVertices`).
+    pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
+        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let whole = match r.prop {
+            None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
+            Some(rp) => rp == RefProp::of(ty, PropSel::At(PropAt::List)),
+        };
+        if !whole || !r.entries.is_empty() || !ty.lists_points() {
+            return None;
+        }
+        self.ref_prop(p, ty.list_len_prop()?)
     }
 
     /// Whether reference `p` names a combined prop read as a list of its

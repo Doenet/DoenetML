@@ -311,8 +311,9 @@ impl<'c> Stamp<'c> {
                     && prop.sel == PropSel::At(PropAt::List)
                     && self.shape(c).lists_points() =>
             {
+                let live = self.component_type(c).live_len().map(|pi| self.slot(c, pi));
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
-                self.place_point_list(m, t, &targets, &label);
+                self.place_point_list(m, t, &targets, live, &label);
             }
             // A table's points whole (a segment's `endpoints`) shows as a
             // list of them (#3447).
@@ -324,7 +325,7 @@ impl<'c> Stamp<'c> {
                     .flatten()
                     .map(|&pi| Some(self.slot(c, pi as usize)))
                     .collect();
-                self.place_point_list(m, t, &targets, &label);
+                self.place_point_list(m, t, &targets, None, &label);
             }
             // One point of a list of points (`$pg.vertices[2]`) shows as
             // that point (#3447).
@@ -1150,9 +1151,13 @@ impl Stamp<'_> {
         m: u32,
         t: TemplateId,
         targets: &[Option<GraphNode>],
+        live: Option<GraphNode>,
         label: &[Coord],
     ) {
-        let ty = Role::PointValues.ty();
+        let ty = match live {
+            Some(_) => Role::CappedPointValues.ty(),
+            None => Role::PointValues.ty(),
+        };
         let shape = crate::components::ListShape::new(ty, None);
         let n = ty.prop_defs().len() + shape.list_props(targets.len() / 2);
         self.place_as(m, ty, n);
@@ -1171,9 +1176,17 @@ impl Stamp<'_> {
                 }
             }
         }
-        for pi in shape.hide_slots(n) {
-            let s = self.slot(Comp::Made(m), pi);
-            self.set(s, Def::Const(Known::of(0.0)));
+        if let Some(live) = live {
+            if let Some(pi) = ty.live_len() {
+                let s = self.slot(Comp::Made(m), pi);
+                self.set(s, Def::Alias(live));
+            }
+            for (k, pi) in shape.hide_slots(n).enumerate() {
+                let at = self.constant((k + 1) as f64);
+                let past = self.op(t, OpSpec::Lt, vec![live, at]);
+                let s = self.slot(Comp::Made(m), pi);
+                self.set(s, Def::Alias(past));
+            }
         }
         let rows = self.rows_of(Comp::Made(m), t, &[]);
         if !rows.is_empty() {

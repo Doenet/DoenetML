@@ -149,18 +149,19 @@ impl NameTable {
     }
 }
 
-/// The source document element `e` among `elems` came from (NAMES-1.6):
-/// its node's, or, for an element made with no node of its own, the
-/// nearest enclosing element's. 0 for the document itself.
-pub(in crate::compile) fn elem_doc(dast: &Dast, elems: &[Elem], mut e: ElemId) -> u32 {
+/// The source document element `e` of `tpl` came from (NAMES-1.6): its
+/// node's, or, for an element made with no node of its own, the nearest
+/// enclosing element's; the template's at its root. 0 for the document
+/// itself.
+pub(in crate::compile) fn elem_doc(dast: &Dast, tpl: &Outlined, mut e: ElemId) -> u32 {
     if !dast.has_source_docs() {
         return 0;
     }
     loop {
         if e == ROOT_SCOPE {
-            return 0;
+            return tpl.doc;
         }
-        let el = &elems[e.index()];
+        let el = &tpl.elems[e.index()];
         if el.node != NodeId::NONE {
             return dast.source_doc(el.node);
         }

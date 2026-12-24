@@ -571,12 +571,20 @@ impl Dast {
         }
     }
 
+    /// Whether `n` is a reference written in the source: a node, and a
+    /// macro. One the compiler made has no node.
+    #[inline]
+    pub fn is_macro(&self, n: NodeId) -> bool {
+        n != NodeId::NONE && self.kind(n) == NodeKind::Macro
+    }
+
     /// Path parts of a macro node, as string ids.
     #[inline]
     pub fn macro_path(&self, n: NodeId) -> &[StrId] {
         // An element written where a value is read stands where a macro
-        // would (ADR 0113): it has no path.
-        if self.kind(n) != NodeKind::Macro {
+        // would (ADR 0113): it has no path. Nor has a reference the
+        // compiler made, of no node.
+        if !self.is_macro(n) {
             return &[];
         }
         let (s, c) = (
@@ -592,7 +600,7 @@ impl Dast {
         &self,
         n: NodeId,
     ) -> impl DoubleEndedIterator<Item = PathPart> + ExactSizeIterator + Clone + use<> {
-        if self.kind(n) != NodeKind::Macro {
+        if !self.is_macro(n) {
             return PathPart::span(0, 0);
         }
         PathPart::span(self.a_start[n.index()], self.a_count[n.index()])
@@ -641,7 +649,7 @@ impl Dast {
     /// messages. An element written where a value is read (ADR 0113) is
     /// shown as its tag, `<boolean>`.
     pub fn macro_display(&self, n: NodeId) -> String {
-        if self.kind(n) == NodeKind::Element {
+        if n != NodeId::NONE && self.kind(n) == NodeKind::Element {
             return format!("<{}>", self.str(n));
         }
         self.macro_path(n)

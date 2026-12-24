@@ -290,7 +290,13 @@ impl<'a> SourceReader<'a> {
             Some(rp) if rp.of == ty => rp.sel,
             _ => return None,
         };
-        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) {
+        // The list of points of a type that shows as many as a count says
+        // is one too (a cobweb's `vertices`).
+        let points = sel == PropSel::At(PropAt::List)
+            && ty.lists_points()
+            && plan.entries.is_empty()
+            && plan.prop.is_some();
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !points {
             return None;
         }
         let shape = crate::components::ListShape::new(ty, None);
@@ -670,7 +676,7 @@ impl<'a> SourceReader<'a> {
         let Some(id) = names.id_of(self.dast, name) else {
             return Ok(self.automatic_document_name(t, name));
         };
-        let doc = crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, from);
+        let doc = crate::compile::ir::names::elem_doc(self.dast, self.outlined(t), from);
         self.lookup_id(t, from, id, doc)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
     }
@@ -737,8 +743,7 @@ impl<'a> SourceReader<'a> {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
-                if a != ROOT_SCOPE
-                    && crate::compile::ir::names::elem_doc(self.dast, &tpl.elems, a) != doc
+                if a != ROOT_SCOPE && crate::compile::ir::names::elem_doc(self.dast, tpl, a) != doc
                 {
                     return match names.sealed_at(t, a, id) {
                         NameHit::One(e) => Ok(Some((hops, e))),
@@ -4990,8 +4995,11 @@ impl<'a> SourceReader<'a> {
                 }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
+                // So is one of a list of points whose count is a cell.
+                let live_points =
+                    ek.lists_points() && ek.live_len().is_some() && !ek.holds_list_points();
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
-                    && ek.list_width() == 1
+                    && (ek.list_width() == 1 || live_points)
                 {
                     // One value picked or sampled is that value, a scalar:
                     // an index into it names nothing (#4547).
@@ -5002,7 +5010,8 @@ impl<'a> SourceReader<'a> {
                     // A sort or a shuffle of points holds points, two
                     // cells an entry: `$s[k]` is the `k`-th point, and
                     // `$s[k].x` its coordinate (LISTS-2.3, #4313).
-                    let points = prop.is_none() && self.orders_points(ar, cur_t, e);
+                    let points =
+                        prop.is_none() && (live_points || self.orders_points(ar, cur_t, e));
                     // `$s[k].x`: its coordinate, read by the name after it.
                     let coord_next = points
                         && i + 2 == parts.len()

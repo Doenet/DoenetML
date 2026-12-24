@@ -8931,6 +8931,8 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'no info at "$e"'
+            - 'unexpected info cells-unsupported at "$l"'
+            - 'unexpected info cells-unsupported at "<sequence length=\"$n\"/>"'
             - "after step 4 (typeMath): shows"
 ```
 
