@@ -15,7 +15,11 @@ import { beforeAll, describe, expect, test } from "vitest";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element, loadGraphRenderers } from "../src/renderers";
+import {
+    Element,
+    loadGraphRenderers,
+    loadPrefigureRenderers,
+} from "../src/renderers";
 import { generateHtmlId } from "../src/renderers/utils";
 import { TextInput } from "../src/renderers/doenet/text-input";
 import { BooleanInput } from "../src/renderers/doenet/boolean-input";
@@ -75,9 +79,11 @@ const NO_ELEMENT_OF_THEIR_OWN = new Set([
 ]);
 
 beforeAll(async () => {
-    // The graph renderers load when a graph is first drawn; this test
-    // draws at once, so it loads them first.
+    // The graph renderers, and the PreFigure renderers a chart is drawn
+    // by, load when one is first drawn; this test draws at once, so it
+    // loads them first.
     await loadGraphRenderers();
+    await loadPrefigureRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
     );
@@ -111,11 +117,16 @@ function textModeElements(elements: FlatElement[], rootId: number) {
         const element = elements[id];
         if (!element || element.type !== "element") return;
         found.push(element);
-        // A graph draws its objects on its board, not as elements, and a
+        // A graph draws its objects on its board, not as elements (a chart
+        // its values in its picture, as PreFigure draws it), and a
         // hint or a solution draws its content only once it is opened. A
         // matching draws its premises and responses itself, by the order
         // shown, and for now not at all (a note in their place, #3349).
-        if (["graph", "hint", "solution", "matching"].includes(element.name))
+        if (
+            ["graph", "chart", "hint", "solution", "matching"].includes(
+                element.name,
+            )
+        )
             return;
         // A closed collapsible division draws its content only once it is
         // opened too, as `DoenetViewer`'s does.

@@ -59,7 +59,7 @@ impl<'a> Planning<'a> {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
         if splice == Splice::Nothing {
-            self.report_past_end(p);
+            self.report_past_end(t, p);
         }
         splice
     }
@@ -79,14 +79,21 @@ impl<'a> Planning<'a> {
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
     pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
         if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
-            self.report_past_end(p);
+            self.report_past_end(t, p);
         }
     }
 
     /// The error at reference `p`, which [`Splice::Nothing`] found past a
     /// fixed end. One below 1 is reported where the reference is planned.
-    fn report_past_end(&mut self, p: RefId) {
+    fn report_past_end(&mut self, t: TemplateId, p: RefId) {
         let plan = &self.ar.refs[p.index()];
+        // An element in error (a box) has no end the DoenetML fixes: its
+        // error is where it is written, not past its end here.
+        if let Some(&Step::Elem(x)) = plan.steps.last()
+            && self.tables[self.rd.template_up(t, plan.hops).index()].is_box(x)
+        {
+            return;
+        }
         let past_end = plan
             .entries
             .first()
@@ -919,8 +926,11 @@ impl<'a> Planning<'a> {
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::Elem(*x)));
-                            } else if let (ListPiece::Reference(_), None, true) =
-                                (piece, plan.prop, plan.entries.is_empty())
+                            } else if let (
+                                ListPiece::Reference(_) | ListPiece::Element(_),
+                                None,
+                                true,
+                            ) = (piece, plan.prop, plan.entries.is_empty())
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));

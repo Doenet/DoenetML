@@ -141,3 +141,46 @@ fn a_curves_kind_is_the_current_cores_word() {
     assert_eq!(common::text(&d, "p"), "bezier function parameterization");
     assert_eq!(common::text(&d, "t"), "bezier");
 }
+
+/// A function's graph's parameter range, as the current core's
+/// (CORE-REQUESTS row 189): written first, else the domain cut to the
+/// graph's range widened by a tenth at each end.
+#[test]
+fn a_function_graphs_parameter_range_is_the_current_cores() {
+    let inf = f64::INFINITY;
+    for (src, want) in [
+        (
+            r#"<graph><curve name="c" parMin="-1" parMax="1"><function>x^2</function></curve></graph>"#,
+            (-1.0, 1.0),
+        ),
+        (
+            r#"<graph><curve name="c"><function domain="(0,3)">x^2</function></curve></graph>"#,
+            (0.0, 3.0),
+        ),
+        (
+            r#"<graph><curve name="c"><function>x^2</function></curve></graph>"#,
+            (-12.0, 12.0),
+        ),
+        (
+            r#"<graph xmin="-2" xmax="8"><curve name="c"><function domain="(-5,30)">x^2</function></curve></graph>"#,
+            (-3.0, 9.0),
+        ),
+        (
+            r#"<graph ymin="-4" ymax="6"><curve name="c" flipFunction><function>x^2</function></curve></graph>"#,
+            (-5.0, 7.0),
+        ),
+        (
+            r#"<curve name="c"><function domain="(0,3)">x^2</function></curve>"#,
+            (0.0, 3.0),
+        ),
+        (
+            r#"<curve name="c"><function>x^2</function></curve>"#,
+            (-inf, inf),
+        ),
+    ] {
+        // Read, so computed where nothing draws it.
+        let d = load(&format!(r#"{src}<p>$c.parMin $c.parMax</p>"#)).unwrap();
+        let got = (common::v(&d, "c", "parMin"), common::v(&d, "c", "parMax"));
+        assert_eq!(got, want, "{src}");
+    }
+}

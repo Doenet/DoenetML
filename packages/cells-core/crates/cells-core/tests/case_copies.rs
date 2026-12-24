@@ -48,3 +48,25 @@ fn a_collect_through_a_case_s_container_is_refused_at_its_reference() {
     assert_eq!(refused(&doc), 1);
     assert_eq!(shown(&doc, "o"), "");
 }
+
+/// A copy of such a name written in a case of another conditional is made,
+/// in the current core, when that case is shown, from the case the named
+/// one shows then; made at load here, it would hold the wrong case once
+/// both switch: refused at the copy. Written outside any case, it holds
+/// the case shown at load, as there.
+#[test]
+fn a_copy_of_a_name_in_a_case_written_in_a_case_of_another_is_refused() {
+    let doc = load(
+        r#"<booleanInput name="b" prefill="true" /><conditionalContent name="cc"><case condition="$b"><p name="p">m: <mathInput name="a" prefill="1" /></p></case><else><p name="p">t: <textInput name="a" prefill="hi" /></p></else></conditionalContent><conditionalContent name="cc2"><case condition="$b"><p copy="$cc.p" name="cp" /></case><else><p copy="$cc.p" name="cp" /></else></conditionalContent><p copy="$cc.p" name="out" />"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, ["cells-unsupported", "cells-unsupported"]);
+    assert_eq!(shown(&doc, "cc2"), "");
+    assert_eq!(shown(&doc, "out"), "m: 1");
+}

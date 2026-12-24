@@ -36,11 +36,11 @@ describe("the standalone bundle's stylesheet", () => {
                  a:hover, .doenet-viewer h1 { color: red }`,
             ),
         ).toBe(
-            `:where(.doenet-standalone, #virtual-keyboard-tray) *, :where(.doenet-standalone, #virtual-keyboard-tray) ::before { box-sizing: border-box }
+            `:where(.doenet-standalone) *, :where(.doenet-standalone) ::before { box-sizing: border-box }
                  .doenet-standalone, :where(#virtual-keyboard-tray) { line-height: 1.5 }
-                 .doenet-standalone p, :where(#virtual-keyboard-tray) p { margin: 0 }
+                 .doenet-standalone p { margin: 0 }
                  .doenet-standalone, :where(#virtual-keyboard-tray) { --x: 1 }
-                 :where(.doenet-standalone, #virtual-keyboard-tray) a:hover, :where(.doenet-standalone, #virtual-keyboard-tray) .doenet-viewer h1 { color: red }`,
+                 :where(.doenet-standalone) a:hover, :where(.doenet-standalone) .doenet-viewer h1 { color: red }`,
         );
     });
 
@@ -67,7 +67,7 @@ describe("the standalone bundle's stylesheet", () => {
         expect(await scoped(css)).toBe(
             `@keyframes spin { from { opacity: 0 } to { opacity: 1 } }
 @font-face { font-family: X; src: url(x.woff) }
-@media (min-width: 1px) { :where(.doenet-standalone, #virtual-keyboard-tray) p { color: blue } }`,
+@media (min-width: 1px) { :where(.doenet-standalone) p { color: blue } }`,
         );
     });
 });
