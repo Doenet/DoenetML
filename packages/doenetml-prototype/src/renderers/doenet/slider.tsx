@@ -14,6 +14,7 @@ import { sizeToCSS } from "../../utils/size-to-css";
 type Size = { size: number; isAbsolute: boolean };
 import { useT } from "../../i18n";
 import { useCoreAction } from "./_core-action";
+import { asText } from "./_view-values";
 
 type SliderData = {
     props: {
@@ -218,7 +219,7 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
 
     // The label: the author's, then ` = value` when the value is shown;
     // the value alone without a label.
-    const hasLabel = !!labelProps.label?.trim();
+    const hasLabel = !!asText(labelProps.label)?.trim();
     // In the `<label>` component's own span, as `DoenetViewer` draws it.
     const label = ownLabel(labelProps);
     const labelText =

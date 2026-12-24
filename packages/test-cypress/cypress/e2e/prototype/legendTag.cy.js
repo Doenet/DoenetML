@@ -1108,61 +1108,56 @@ describe("Prototype Legend Tag Tests", { tags: ["@group2"] }, function () {
         assertBoxAgainstRightEdge("a fairly long legend label");
     });
 
-    knownFailure(
-        "#2921",
-        "the cells core has no legend boxed or position, no label forObject, and reads styleNumber only as written",
-        "a right-aligned legend stays against the right edge when the graph is resized",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
-    <mathInput name="w" prefill="450" />
-    <graph width="$w" xMin="0" xMax="10" yMin="-10" yMax="10">
-        <function name="f">x</function>
-        <legend boxed position="upperRight"><label forObject="$f">a fairly long legend label</label></legend>
-    </graph>
-    `,
-                    },
-                    "*",
-                );
-            });
-
-            // The limits stay put while the board changes width, so nothing new
-            // reaches the legend through its state variables; it has to notice
-            // the resize itself, or it stays sized for the old width.
-            let startWidth;
-            cy.get(".jxgbox").then(($board) => {
-                startWidth = $board[0].getBoundingClientRect().width;
-            });
-            assertBoxAgainstRightEdge("a fairly long legend label");
-
-            cy.get("#w textarea").type(
-                "{end}{backspace}{backspace}{backspace}600{enter}",
-                { force: true },
+    it("a right-aligned legend stays against the right edge when the graph is resized", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
+<mathInput name="w" prefill="450" />
+<graph width="$w" xMin="0" xMax="10" yMin="-10" yMax="10">
+    <function name="f">x</function>
+    <legend boxed position="upperRight"><label forObject="$f">a fairly long legend label</label></legend>
+</graph>
+`,
+                },
+                "*",
             );
-            cy.get(".jxgbox").should(($board) => {
-                expect(
-                    $board[0].getBoundingClientRect().width,
-                    "board width after widening",
-                ).to.be.greaterThan(1.2 * startWidth);
-            });
-            assertBoxAgainstRightEdge("a fairly long legend label");
+        });
 
-            cy.get("#w textarea").type(
-                "{end}{backspace}{backspace}{backspace}300{enter}",
-                { force: true },
-            );
-            cy.get(".jxgbox").should(($board) => {
-                expect(
-                    $board[0].getBoundingClientRect().width,
-                    "board width after narrowing",
-                ).to.be.lessThan(0.8 * startWidth);
-            });
-            assertBoxAgainstRightEdge("a fairly long legend label");
-        },
-    );
+        // The limits stay put while the board changes width, so nothing new
+        // reaches the legend through its state variables; it has to notice
+        // the resize itself, or it stays sized for the old width.
+        let startWidth;
+        cy.get(".jxgbox").then(($board) => {
+            startWidth = $board[0].getBoundingClientRect().width;
+        });
+        assertBoxAgainstRightEdge("a fairly long legend label");
+
+        cy.get("#w textarea").type(
+            "{end}{backspace}{backspace}{backspace}600{enter}",
+            { force: true },
+        );
+        cy.get(".jxgbox").should(($board) => {
+            expect(
+                $board[0].getBoundingClientRect().width,
+                "board width after widening",
+            ).to.be.greaterThan(1.2 * startWidth);
+        });
+        assertBoxAgainstRightEdge("a fairly long legend label");
+
+        cy.get("#w textarea").type(
+            "{end}{backspace}{backspace}{backspace}300{enter}",
+            { force: true },
+        );
+        cy.get(".jxgbox").should(($board) => {
+            expect(
+                $board[0].getBoundingClientRect().width,
+                "board width after narrowing",
+            ).to.be.lessThan(0.8 * startWidth);
+        });
+        assertBoxAgainstRightEdge("a fairly long legend label");
+    });
     it("a left-aligned boxed legend stays sized to its label when the x range changes or the graph is resized", () => {
         cy.window().then(async (win) => {
             win.postMessage(

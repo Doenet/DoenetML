@@ -62,7 +62,9 @@ describe("a cells diagnostic's args", () => {
     it("keeps a list as a list, for the viewer to join in its language (CORE-REQUESTS row 94)", () => {
         const record = cellsDiagnosticRecord(
             {
-                kind: "info",
+                // as the core sends it (segment.rs): a warning, with the
+                // current core's code
+                kind: "warning",
                 code: "doenet-i0001",
                 message: "slope and length are ignored",
                 args: { attributes: ["slope", "length"], first: "x" },
