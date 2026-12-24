@@ -2125,7 +2125,7 @@ fn run_text(
                 MISSING
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let shown = format!("\\({}\\)", latex.trim());
+                let shown = text_ops::delimited_latex(latex);
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,

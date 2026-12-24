@@ -1872,12 +1872,6 @@ expect:
     shows: "[graph: point] (1, 2)"
     renders:
         Q: { kind: point, coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#3944"
-        reason: "$P.coords of a hidden point is hidden with it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6053,13 +6047,6 @@ expectedFailures:
 name: a label child that is empty or hidden is the label, not the name, whatever labelIsName says
 doenetML: <graph><point name="Pa" labelIsName><label><m></m></label></point><point name="Pb" labelIsName><label hide>H</label></point></graph><p name="p">[$Pa.label] [$Pb.label]</p>
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { Pa: { label: "" }, Pb: { label: "" } } }
-expectedFailures:
-    cells:
-        ref: "#4376"
-        reason: "an empty math is drawn as LaTeX's delimiters, and hide on a label is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders Pa: label"
 ```
 
 ```yaml case
@@ -6075,12 +6062,6 @@ expect: { showsOf: [{ name: p, shows: "[T]" }] }
 steps:
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "[]" }] } }
     - { do: setBoolean, name: h, value: false, expect: { showsOf: [{ name: p, shows: "[T]" }] } }
-expectedFailures:
-    cells:
-        ref: "#4376"
-        reason: "hide on a label is refused"
-        fails:
-            - "after step 1 (setBoolean): p shows"
 ```
 
 ```yaml case
