@@ -31,6 +31,7 @@ use crate::components::HOLD_PROPS;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
+pub(crate) use ctx::Reached;
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;

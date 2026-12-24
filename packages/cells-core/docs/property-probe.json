@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 115,
-            "meta": 4,
+            "computed": 94,
+            "meta": 3,
             "style": 9
         },
-        "missing_properties": 144,
+        "missing_properties": 122,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 463,
+        "refused_attributes": 447,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -222,7 +222,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "binCounts": {
@@ -321,7 +321,7 @@
                 "fixLocation: doenet-w0104",
                 "conditionSatisfied: doenet-w0104"
             ],
-            "refused": ["hide"]
+            "refused": []
         },
         "ceil": {
             "attributes": 28,
@@ -394,13 +394,9 @@
             "properties": 43,
             "refused": [
                 "disabled",
-                "flipFunction",
-                "numDiscretizationPoints",
                 "periodic",
-                "splineTension",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "splineForm",
                 "showCoordsWhenDragging",
                 "nearestPointAsCurve",
                 "addControls",
@@ -559,7 +555,7 @@
             "attributes": 16,
             "missing": {},
             "properties": 20,
-            "refused": ["hide", "disabled", "asList", "maxNumber", "unordered"],
+            "refused": ["disabled", "asList", "maxNumber", "unordered"],
             "unnamed": true
         },
         "convertSetToList": {
@@ -633,7 +629,6 @@
             ],
             "refused": [
                 "disabled",
-                "numDiscretizationPoints",
                 "periodic",
                 "extrapolateBackward",
                 "extrapolateForward",
@@ -733,7 +728,12 @@
         "endpoint": {
             "attributes": 30,
             "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
+                "computed": [
+                    "numDimensions",
+                    "xs",
+                    "numDimensionsForConstraints",
+                    "z"
+                ]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -745,19 +745,7 @@
             ],
             "attributes": 35,
             "missing": {
-                "computed": [
-                    "hiddenControls",
-                    "extrapolateBackwardMode",
-                    "extrapolateForwardMode",
-                    "fs",
-                    "numXCriticalPoints",
-                    "xCriticalPoints",
-                    "numYCriticalPoints",
-                    "yCriticalPoints",
-                    "numCurvatureChangePoints",
-                    "curvatureChangePoints",
-                    "f"
-                ]
+                "computed": ["fs", "f"]
             },
             "properties": 49,
             "property_errors": [
@@ -784,7 +772,12 @@
         "equilibriumPoint": {
             "attributes": 30,
             "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
+                "computed": [
+                    "numDimensions",
+                    "xs",
+                    "numDimensionsForConstraints",
+                    "z"
+                ]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -987,21 +980,9 @@
         },
         "intComma": {
             "attributes": 11,
-            "missing": {
-                "computed": [
-                    "text",
-                    "math",
-                    "number",
-                    "numWords",
-                    "words",
-                    "numCharacters",
-                    "characters",
-                    "numListItems",
-                    "list"
-                ]
-            },
+            "missing": {},
             "properties": 25,
-            "refused": ["disabled", "isLatex"]
+            "refused": ["disabled"]
         },
         "integer": {
             "attributes": 19,
@@ -1017,11 +998,9 @@
         },
         "interval": {
             "attributes": 27,
-            "missing": {
-                "computed": ["unordered"]
-            },
+            "missing": {},
             "properties": 50,
-            "refused": ["disabled", "unordered"]
+            "refused": ["disabled"]
         },
         "introduction": {
             "attributes": 15,
@@ -1177,7 +1156,7 @@
         "matrix": {
             "attributes": 31,
             "missing": {
-                "computed": ["unordered", "x", "y", "z"]
+                "computed": ["x", "y", "z"]
             },
             "properties": 50,
             "refused": [
@@ -1226,9 +1205,7 @@
         },
         "me": {
             "attributes": 10,
-            "missing": {
-                "computed": ["math"]
-            },
+            "missing": {},
             "properties": 17,
             "refused": []
         },
@@ -1389,20 +1366,13 @@
         },
         "parabola": {
             "attributes": 30,
-            "missing": {
-                "meta": ["draggable"]
-            },
+            "missing": {},
             "properties": 37,
             "refused": [
                 "disabled",
-                "draggable",
-                "flipFunction",
-                "numDiscretizationPoints",
                 "periodic",
-                "splineTension",
                 "extrapolateBackward",
                 "extrapolateForward",
-                "splineForm",
                 "nearestPointAsCurve"
             ]
         },
@@ -1960,15 +1930,13 @@
         "subsetOfReals": {
             "attributes": 30,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["unordered"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 55,
             "refused": [
                 "disabled",
                 "simplify",
                 "expand",
-                "unordered",
                 "createVectors",
                 "createIntervals",
                 "assumptions"

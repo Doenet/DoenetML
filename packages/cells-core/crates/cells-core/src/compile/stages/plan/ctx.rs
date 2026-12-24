@@ -148,6 +148,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Text { latex })
     }
 
+    /// A reference to prop `name` of element child `k` where it is a
+    /// `<math>` written, shown: what a label of one math reads (#4375).
+    fn sole_math_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let row = self.p.rd.own_row(self.t, k);
+        let d = self.p.rd.dast;
+        if !crate::components::containers::label::labels_with_latex(row.component_type)
+            || row.node == NodeId::NONE
+            || d.attr_peek(row.node, "hide").is_some()
+        {
+            return None;
+        }
+        self.child_prop(k, name)
+    }
+
     /// A reference to element child `k`'s prop `name`, if its type has one.
     fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
         let ty = self.p.rd.own_row(self.t, k).component_type;
@@ -265,6 +279,23 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 return Ok(Some(Source::reference(p)));
             }
+            // A label of one `<math>` is its LaTeX between `\(` and `\)`,
+            // and a change written to the label sets the math's LaTeX, its
+            // delimiters taken off (#4375), as the current core has it.
+            if let Some(latex) = self.sole_math_prop(k, "latex") {
+                let latex = wiring.hidden(Source::reference(latex));
+                return Ok(Some(Source::computed(
+                    OpSpec::Sym(SymKind::DelimitedLatex),
+                    vec![latex],
+                )));
+            }
+        }
+        // Its text or LaTeX is the math's, which a change sets (#4375).
+        if let Joined::Text { latex } = mode
+            && let [Child::Elem(k)] = children[..]
+            && let Some(p) = self.sole_math_prop(k, if latex { "latex" } else { "text" })
+        {
+            return Ok(Some(Source::reference(p)));
         }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
@@ -1325,6 +1356,14 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one that reads no prop.
     pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
+    }
+
+    /// How a reference breaks its text when it names a text's
+    /// `characters`, `words` or `list` whole, no index (#2988).
+    pub(crate) fn ref_pieces(&self, p: RefId) -> Option<crate::program::text_ops::SplitBy> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rp = plan.prop.filter(|_| plan.entries.is_empty())?;
+        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
     }
 
     /// A prop of the element a reference names, as an operator's argument.
@@ -2407,7 +2446,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// writes one number as its content, references in it or not (`2$a`):
     /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
     /// the tokenizer leaves to the engine (ADR 0141).
-    pub(crate) fn ref_content_one_number(&self, p: RefId) -> bool {
+    /// With `literal`, a reference in it is none either (`<math>2</math>`):
+    /// a math the build lowers whatever its references hold.
+    pub(crate) fn ref_content_one_number(&self, p: RefId, literal: bool) -> bool {
         use crate::compile::expr::{Token, named_constant};
         let Some(row) = self.ref_written_row(p) else {
             return false;
@@ -2441,17 +2482,24 @@ impl<'a> PlanCtx<'_, 'a> {
             let t = rd.template_up(rt, hops);
             rd.referent_row(t, e).component_type.def().flags.worked
         };
-        if mt.macros.iter().any(|&m| reads_input(m)) {
+        // Its value is what it extends or copies, whatever it writes.
+        let d = rd.dast;
+        if d.attr_peek(row.node, "extend").is_some() || d.attr_peek(row.node, "copy").is_some() {
+            return false;
+        }
+        if (literal && !mt.macros.is_empty()) || mt.macros.iter().any(|&m| reads_input(m)) {
             return false;
         }
         let toks = mt.tokens().to_vec();
-        toks.iter().enumerate().all(|(i, t)| match t {
-            Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
-            Token::Ident(name) => {
-                named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
-            }
-            _ => true,
-        })
+        // Nothing written is the blank, no number.
+        !toks.is_empty()
+            && toks.iter().enumerate().all(|(i, t)| match t {
+                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Ident(name) => {
+                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+                }
+                _ => true,
+            })
     }
 
     /// Whether the `<conditionalContent>` reference `p` names by a path of
@@ -2802,6 +2850,58 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut plan = r.clone();
         plan.steps.push(step);
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// The kind of value each iteration of the repeat reference `p` names
+    /// (by a path of names alone, read whole) holds, where an iteration is
+    /// one bare reference to what is outside it (`$ns[$j]`, row 175): what
+    /// that reference reads, planned in the repeat's template. None for
+    /// any other, one reading the iteration's own `valueName` (`$v.value`)
+    /// among them, which is read as an entry.
+    pub(crate) fn iteration_reference_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Repeat { template } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let d = self.p.rd.dast;
+        let mut kids = self
+            .p
+            .rd
+            .template_children(template)
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+                _ => true,
+            });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let rc = self.p.rd.ref_child(template, id);
+        if rc.owner.is_some() {
+            return None;
+        }
+        let node = rc.node;
+        let n = self.p.ar.refs.len();
+        let q = self
+            .p
+            .rd
+            .plan_ref_naming(&mut self.p.ar, template, ROOT_SCOPE, node)
+            .ok();
+        let kind = q
+            .filter(|q| self.p.ar.refs[q.index()].hops > 0)
+            .and_then(|q| self.p.rd.ref_value_kind(&self.p.ar, template, q));
+        self.p.ar.truncate_refs(n);
+        kind.filter(|k| !matches!(k, ValueKind::List))
     }
 
     /// Reference `p` naming the element itself, without the prop it
@@ -3244,16 +3344,33 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// How many references attribute `name` of the element's child
+    /// `child` writes (`ref="$P $Q"`: 2); 0 when it isn't written.
+    pub(crate) fn child_attr_references(&self, child: &Inner, name: &str) -> usize {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return 0;
+        }
+        let d = self.p.rd.dast;
+        d.attr_peek(node, name).map_or(0, |a| {
+            d.attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                .count()
+        })
+    }
+
     /// A warning at the element's child `child`, which it is about, its
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
     /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
-    /// code's blank `subject`.
+    /// code's blank `subject`, and `more` its others.
     pub(crate) fn warn_at_child(
         &mut self,
         child: &Inner,
         code: &'static str,
         message: impl Fn(&str) -> String,
+        more: &[(&'static str, String)],
     ) -> Warned {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
@@ -3269,7 +3386,10 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
         };
-        let args = [("subject", subject.clone())].into_iter().collect();
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
         self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 

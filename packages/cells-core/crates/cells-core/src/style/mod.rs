@@ -591,7 +591,9 @@ pub(crate) fn parse_value(key: Key, text: &str, lower: bool) -> Val {
 /// (`doenet-w0093`), a warning at the point. Its marker is its own
 /// `markerStyle`, else its style number's in its scope; a style number
 /// given by reference is the run's, so warns of nothing (ADR 0013), as
-/// does a point hidden as written. Every other marker, line and fill style
+/// does a point hidden as written; and a field drawn with a dashed or
+/// dotted line, whose marks PreFigure draws solid (`doenet-w0175`), a
+/// warning at the field. Every other marker, line and fill style
 /// a style takes is one PreFigure draws (`doenet-w0091`, `w0092`,
 /// `w0094` reach none).
 pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Diagnostic> {
@@ -665,6 +667,39 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                     );
                     w.args =
                         crate::diagnostics::texts([("subject", subject), ("markerStyle", marker)]);
+                    out.push(w);
+                }
+            }
+            // A field's marks are drawn solid (`doenet-w0175`).
+            if inner.drawn
+                && !inner.hidden
+                && matches!(tag, "slopeField" | "vectorField")
+                && let Some(n) = inner.number
+            {
+                let line = match literal(d, c, "lineStyle") {
+                    Some(Ok(t)) if !t.trim().is_empty() => Some(t.trim().to_string()),
+                    Some(Err(())) => None,
+                    _ => inner
+                        .scope
+                        .style(n.unwrap_or(1.0))
+                        .text(Key::LineStyle)
+                        .map(str::to_string),
+                };
+                if let Some(line) =
+                    line.filter(|l| matches!(l.to_ascii_lowercase().as_str(), "dashed" | "dotted"))
+                {
+                    let subject = match literal(d, c, "name") {
+                        Some(Ok(name)) => format!("<{tag}> ({})", name.trim()),
+                        _ => format!("<{tag}>"),
+                    };
+                    let mut w = Diagnostic::warning(
+                        "doenet-w0175",
+                        Some(c),
+                        format!(
+                            "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
+                        ),
+                    );
+                    w.args = crate::diagnostics::texts([("subject", subject), ("lineStyle", line)]);
                     out.push(w);
                 }
             }

@@ -71,6 +71,11 @@ pub struct Inversion {
     /// an exact one and it ran back through exact arithmetic (ADR 0141):
     /// the handle of the math, beside the number in `writes`.
     pub exact: Vec<(CellIdx, u32)>,
+    /// Essential cells a number leaf of a template wrote a symbolic number
+    /// to, an entry that is no number (ADR 0139, amended). The document
+    /// keeps such a write only where the cell is a lowered math's value;
+    /// a `<number>` takes no math.
+    pub symbolic_leaves: Vec<CellIdx>,
 }
 
 /// Whether two values written to one essential cell are the same: equal
@@ -1104,6 +1109,18 @@ impl RequestEngine<'_> {
                                         }
                                         if v.is_finite() && (v != have || exact) {
                                             produced.write(cell, v);
+                                        } else if !v.is_finite()
+                                            && self.program.producer_of(cell).is_none()
+                                            && self.essentials.contains(&cell.index())
+                                            && !engine.is_blank(w)
+                                        {
+                                            // An entry that is no number,
+                                            // to a cell of its own: a
+                                            // symbolic number, which the
+                                            // document keeps only on a
+                                            // math's value (ADR 0139).
+                                            produced.write(cell, crate::program::symbolic(w.get()));
+                                            self.inversion.symbolic_leaves.push(cell);
                                         }
                                     }
                                 }
@@ -1167,6 +1184,31 @@ impl RequestEngine<'_> {
                             produced.write(input, id);
                             true
                         }
+                        None => false,
+                    }
+                }
+                // LaTeX in delimiters (a label's of one math, #4375): the
+                // text asked, its delimiters taken off where it has them,
+                // to the LaTeX.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::DelimitedLatex) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => match texts.get(d).map(str::to_string) {
+                            Some(text) => {
+                                let t = text.trim();
+                                let inner = t
+                                    .strip_prefix("\\(")
+                                    .and_then(|t| t.strip_suffix("\\)"))
+                                    .unwrap_or(t);
+                                let id = texts.intern(inner);
+                                produced.write(input, id);
+                                true
+                            }
+                            None => false,
+                        },
                         None => false,
                     }
                 }

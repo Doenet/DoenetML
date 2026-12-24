@@ -550,6 +550,11 @@ pub enum SymKind {
         /// An `<md>`'s: its rows apart.
         rows: bool,
     },
+    /// The LaTeX of input 0 (a string id) between `\(` and `\)`, as a
+    /// label's text holds math (#4375); a string id it makes, the missing
+    /// value for a missing text. Its inverse writes the text asked, its
+    /// delimiters taken off where it has them, to input 0.
+    DelimitedLatex,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
     /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
@@ -882,6 +887,19 @@ pub enum SymKind {
     /// makes; missing past the last. A `<split>`'s item, which reads its
     /// owner's ports alone.
     SplitPiece,
+    /// The text of input 0 (a string id) with the decimal number it begins
+    /// with grouped in threes by commas, the rest kept as written
+    /// (`1234567 89` is `1,234,567 89`), a string id it makes: an
+    /// `<intComma>`'s value, as the current core's `IntComma.js` (English
+    /// grouping; the document's language's is #3005).
+    GroupedText,
+    /// Inputs (text, how): the text's pieces, broken as the code input 1
+    /// holds says ([`crate::program::text_ops::SplitBy::code`]), each
+    /// trimmed (a space character a blank) and joined by `, `, a string id
+    /// it makes: what a text reads of `$t.words`,
+    /// `$t.characters` or `$t.list` whole, as the current core's list of
+    /// texts shows.
+    SplitJoined,
     /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
     /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
     /// `displayBlanks`, and a `<math>`'s text as written, #3471, which it
@@ -1434,6 +1452,8 @@ impl SymKind {
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1).
             SymKind::TextAsMath => 1,
+            // LaTeX in delimiters writes the LaTeX (#4375).
+            SymKind::DelimitedLatex => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
@@ -1475,8 +1495,11 @@ impl SymKind {
                 // math-operators group
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitPiece
+                | SymKind::GroupedText
+                | SymKind::SplitJoined
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
+                | SymKind::DelimitedLatex
                 | SymKind::OdeLatex { .. }
                 | SymKind::StyleText { .. }
                 | SymKind::SheetEvaluated
@@ -1535,8 +1558,11 @@ impl SymKind {
                 | SymKind::SubstituteText { .. }
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
+                | SymKind::GroupedText
+                | SymKind::SplitJoined
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
+                | SymKind::DelimitedLatex
                 | SymKind::OdeLatex { .. }
         )
     }
@@ -1816,6 +1842,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
+            OpSpec::Sym(SymKind::DelimitedLatex) => 1,
             OpSpec::Sym(SymKind::TextLength) => 1,
             OpSpec::Sym(SymKind::HasLatex) => 1,
             OpSpec::Sym(SymKind::Letters) => 2,
@@ -1859,6 +1886,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SameFactoring { .. }) => 3,
             OpSpec::Sym(SymKind::SplitCount { .. }) => 1,
             OpSpec::Sym(SymKind::SplitPiece) => 3,
+            OpSpec::Sym(SymKind::GroupedText) => 1,
+            OpSpec::Sym(SymKind::SplitJoined) => 2,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -2167,6 +2196,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
+            OpSpec::Sym(SymKind::DelimitedLatex),
             OpSpec::Sym(SymKind::TextLength),
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
@@ -2240,6 +2270,8 @@ mod arity {
                 by: crate::program::text_ops::SplitBy::Letter,
             }),
             OpSpec::Sym(SymKind::SplitPiece),
+            OpSpec::Sym(SymKind::GroupedText),
+            OpSpec::Sym(SymKind::SplitJoined),
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
@@ -2455,13 +2487,16 @@ mod arity {
                     SymKind::BezierPoints { .. } => 125,
                     SymKind::Column { .. } => 126,
                     SymKind::SlopeIntercept => 127,
+                    SymKind::GroupedText => 128,
+                    SymKind::SplitJoined => 129,
+                    SymKind::DelimitedLatex => 130,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 156;
+    const N_TAGS: usize = 159;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

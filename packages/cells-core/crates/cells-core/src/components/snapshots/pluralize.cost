@@ -3,4 +3,4 @@ basedOnNumber, literal or referred to: cells 19 · essential 1 · constant 15 ·
 text whose nouns only a part-of-speech model finds is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 text that is not literal is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 its text and counts read back as a text's: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
-its pieces, math and number: cells 24 · essential 0 · constant 24 · instrs 0 · components 4
+its pieces, math and number: cells 27 · essential 0 · constant 27 · instrs 0 · components 4

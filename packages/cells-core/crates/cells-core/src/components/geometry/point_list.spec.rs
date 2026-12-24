@@ -14,6 +14,25 @@ spec! {
         }
     }
 
+    // #4058: a list of points named whole in a shape's points gives one
+    // point per entry.
+    case "a list named whole as a shape's points gives one per entry" {
+        doenet r#"<list type="point" name="pts">(1,2) (3,5) (5,0)</list>
+                  <list type="point" name="two">(1,2) (3,5)</list>
+                  <graph>
+                    <polygon name="p" vertices="$pts"/>
+                    <triangle name="t" vertices="$pts"/>
+                    <line name="l" through="$two"/>
+                    <circle name="c" through="$pts"/>
+                  </graph>"#;
+        expect {
+            "p.numVertices" = 3, "p.vertex3" = (5, 0), "t.vertex2" = (3, 5),
+            "l.point2" = (3, 5),
+        }
+        request { "p.vertex2" = (4, 6) }
+        expect { "pts.point2" = (4, 6), "t.vertex2" = (4, 6) }
+    }
+
     // #4255: a point's constraint written in a list of points constrains
     // each of its points, as it would a point (ADR 0080).
     case "a constraint in the list constrains each point" {

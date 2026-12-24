@@ -3728,11 +3728,6 @@ expectedFailures:
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
             - 'after the load: no error at "styleNumber=\"two\""'
-    cells:
-        ref: "#3072"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "styleNumber=\"two\""'
 ```
 
 ```yaml case
@@ -3797,12 +3792,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "x + x ⟦⟧" }], diagnostics: [{ level: error, marks: type="banana" }] }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "the type is ignored with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "type=\"banana\""'
-    cells:
         ref: "#3072"
         reason: "the type is ignored with no diagnostic"
         fails:

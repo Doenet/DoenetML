@@ -1371,15 +1371,6 @@ expect:
     references:
         - { ref: $pg.numVertices, value: 3 }
         - { ref: $c.numVertices, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points gives only its first point as vertices"
-        fails:
-            - "after the load: renders pg: vertices"
-            - "after the load: renders c: vertices"
-            - "after the load: $pg.numVertices is"
-            - "after the load: $c.numVertices is"
 ```
 
 ```yaml case
@@ -1421,12 +1412,6 @@ doenetML: |
 expect:
     renders:
         s: { endpoints: [[1, 2], [3, 4]] }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points gives only its first point as an endpoint"
-        fails:
-            - "after the load: renders s: endpoints"
 ```
 
 ```yaml case
@@ -2909,7 +2894,7 @@ expectedFailures:
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$s.x"'
     cells:
         ref: "#3852, #4714, #3853"
-        reason: "a property after a select of several is refused (cells-banned), at the text holding it too; after a repeat or a group holding one the error doesn't suggest an index; an index after a group holding a repeat is refused"
+        reason: "a property after a select of several is refused (cells-banned), at the text holding it too; after a group holding one the error doesn't suggest an index; an index after a group holding a repeat is refused"
         fails:
             - 'after the load: t shows'
             - 'after the load: no error at "$s.x" quoting ["$s.x","$s[1].x"]'
@@ -3859,7 +3844,7 @@ expectedFailures:
             - 'after step 5 (load): unexpected warning doenet-w0193 at "$g2.x"'
     cells:
         ref: "#4714, #4715, #4514"
-        reason: "the errors don't say what to write, a group's rendered is unknown, and a property after a group of one is unknown"
+        reason: "the errors after a group of several don't say what to write"
         fails:
             - 'after the load: no error at "$g.x" quoting ["$g.x","$g.A.x","<group>","2 components"]'
             - 'after the load: no error at "$k.x" quoting ["$k.x","$k.P.x","<group>","2 components"]'
@@ -3940,7 +3925,7 @@ expectedFailures:
             - 'after step 1 (load): unexpected warning doenet-w0193 at "$e.x"'
     cells:
         ref: "#4514, #3811"
-        reason: "a property after an index into a repeat is an unknown reference to $r.x, its hide too, and a group made from an iteration is refused"
+        reason: "a property after an index into a repeat is an unknown reference to $r.x, its hide too"
         fails:
             - 'after the load: p2 shows'
             - 'after the load: no error at "$r[1].x" quoting ["$r[1].x","$r[1].P.x","<repeat>","2 components"]'
@@ -4333,7 +4318,7 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0188 at "$g[$i]"'
     cells:
         ref: "#3811, #4716, #4714"
-        reason: "a group made from an iteration and a collect of groups are refused, and the errors don't say what to write"
+        reason: "a collect of groups is refused, and an index into an iteration of several is refused without saying what it holds"
         fails:
             - 'after step 7 (load): no error at "$r[1][3]" quoting ["$r[1][3]","2 components"]'
             - 'after step 7 (load): no error at "$r2[1][3]" quoting ["$r2[1][3]","2 components"]'
@@ -4775,7 +4760,7 @@ expectedFailures:
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
     cells:
         ref: "#4584"
-        reason: "an index after a group of one is refused (cells-not-indexable), an error box"
+        reason: "an index after a group of one holding a reference is refused (cells-not-indexable), an error box, and where the reference names nothing or a cycle, that error is reported at the index too"
         fails:
             - 'after step 3 (load): p shows'
             - 'after step 4 (load): p shows'
@@ -6122,7 +6107,7 @@ expect: { shows: "0 0" }
 expectedFailures:
     cells:
         ref: "#4577"
-        reason: "a repeat over an empty list stops the load (of maths here, of texts in the issue)"
+        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'

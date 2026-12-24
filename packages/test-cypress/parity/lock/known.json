@@ -33,10 +33,6 @@
             "origin": "cypress/accessibility/darkModeRendererAccessibility.cy.js:109",
             "known": []
         },
-        "lock-105c8196df": {
-            "origin": "principles/lists.md:4518",
-            "known": []
-        },
         "lock-10a1145285": {
             "origin": "cypress/accessibility/darkModeVisibilityRegressions.cy.js:38",
             "known": []
@@ -193,20 +189,22 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
-                    "diff": "dom:number",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:text",
                     "issue": 3960
                 },
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "dom:number",
+                    "issue": 3706,
+                    "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3706,
+                    "note": "core, a known failure of the spec case answers.md:678: the core places the [0] error as a child of the document root, beside the <p> (which gets a blank), instead of in place of the reference"
                 }
             ]
         },
@@ -262,10 +260,6 @@
                 {
                     "diff": "dom:_error",
                     "issue": 3998
-                },
-                {
-                    "diff": "dom:codeEditor",
-                    "issue": 2923
                 },
                 {
                     "diff": "dom:p",
@@ -483,6 +477,10 @@
                     "issue": 3960
                 }
             ]
+        },
+        "lock-105c8196df": {
+            "origin": "principles/lists.md:4518",
+            "known": []
         }
     }
 }
