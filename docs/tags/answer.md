@@ -105,12 +105,6 @@ steps:
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: {} }
     - { do: submit, name: g, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an <me> written as an answer's content is read as its text, not the math it writes, so it matches nothing"
-        fails:
-            - "after step 28 (submit): shows"
 ```
 
 ```yaml case

@@ -493,11 +493,15 @@ pub(crate) mod display_math {
         tags: ["md", "me"],
         flags: [container],
         encloses: Notation,
-        // Read where a value is, it is its text (#4267).
+        // Read where a value is, it is its text (#4267); written where
+        // math is read (an answer's content), its math (#3666).
         default_prop: text,
         props {
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
+            // Its LaTeX read as math, as the current core's `<me>` has
+            // it: what a math reads of it (#3666).
+            math: by_planner,
             // Planned as a display setting is (ADR 0071).
             hide: display,
             ..anchor
@@ -508,7 +512,8 @@ pub(crate) mod display_math {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, Some(false))?;
-        wiring.set_planned(Planned { latex, text });
+        let math = super::notation::math_of_latex(ctx, &mut wiring)?;
+        wiring.set_planned(Planned { latex, text, math });
         Ok(wiring)
     }
 }

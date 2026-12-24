@@ -340,7 +340,6 @@ matrix.y                           #2866
 matrixInput.rows                   #2866
 max@createIntervals                #2866
 max@createVectors                  #2866
-me.math                            #2866
 mean@createIntervals               #2866
 mean@createVectors                 #2866
 median@createIntervals             #2866

@@ -455,6 +455,8 @@ impl ComponentType {
             Col => &[("width", Is(Text))],
             // An `<m>`'s LaTeX read as math (#3163).
             InlineMath => &[("math", Is(Math))],
+            // An `<me>`'s, an `<md>`'s, likewise, where math reads it (#3666).
+            DisplayMath => &[("math", Is(Math))],
             P
             | Error
             | Setup
@@ -468,7 +470,6 @@ impl ComponentType {
             | VariantControl
             | List
             | ListItem
-            | DisplayMath
             | NumberedDisplayMath
             | Stack
             | Row

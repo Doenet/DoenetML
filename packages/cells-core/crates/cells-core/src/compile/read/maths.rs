@@ -302,6 +302,9 @@ impl SourceReader<'_> {
                 m,
                 "math: write its content there, or name it and write its value as a reference",
             )?;
+            // Notation written in math (an `<me>`) is the math its LaTeX
+            // writes, though it shows its text elsewhere (#3666).
+            let p = self.notation_as_math(ar, t, m, p).unwrap_or(p);
             // A group of one stands in as its component, read as its
             // value here as in a text (ADR 0076 §5, LISTS-2.4); not a
             // `<when>`, which an award reads as its condition.
@@ -1605,4 +1608,35 @@ fn split_input(d: &Dast, nodes: &[NodeId], spaces: bool) -> Vec<Vec<InputItem>> 
     flush(&mut text, &mut entries);
     entries.retain(|e| !e.is_empty());
     entries
+}
+
+impl SourceReader<'_> {
+    /// Plan `p` of element `n`, written where math is read, read as the
+    /// `math` of notation that shows its text elsewhere (an `<me>`,
+    /// #3666): None for anything else, or a plan that names a prop.
+    fn notation_as_math(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        n: NodeId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.elem(rt, x).component_type;
+        if ty.def().encloses.is_none() || ty.def().default_prop == Some("math") {
+            return None;
+        }
+        let math = RefProp::named(ty, "math")?;
+        let mut plan = plan.clone();
+        plan.prop = Some(math);
+        Some(ar.push_ref(plan))
+    }
 }
