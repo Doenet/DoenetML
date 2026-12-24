@@ -2813,6 +2813,22 @@ impl<'a> SourceReader<'a> {
                     });
                     continue;
                 }
+                // `$a.submittedResponses.ci[2]`: an entry of what a choice
+                // input selecting several records, the text of the choice
+                // at that place (#3706), read below from the response.
+                if prop.is_none()
+                    && responses_from.is_some()
+                    && matches!(ek.response(), Some(ResponseKind::Index(_)))
+                    && let Some(vsel) = ek.resolve_prop("selectedValue")
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    entries.push(EntryIndex { index, width: 1 });
+                    prop = Some(RefProp::of(ek, vsel));
+                    continue;
+                }
                 // `$m[2]`, `$m[1][2]`: an entry of the value a math or a
                 // math input holds, entry then entry, a projection inside
                 // its handle (ADR 0041, decisions 2 and 3).
@@ -3141,7 +3157,13 @@ impl<'a> SourceReader<'a> {
             let value_entry = !entries.is_empty()
                 && prop.as_ref().is_some_and(|p| {
                     let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
-                    x_ty.resolve_prop("value").is_some_and(|v| p.sel == v)
+                    x_ty.resolve_prop("value")
+                        .or_else(|| {
+                            matches!(x_ty.response(), Some(ResponseKind::Index(_)))
+                                .then(|| x_ty.resolve_prop("selectedValue"))
+                                .flatten()
+                        })
+                        .is_some_and(|v| p.sel == v)
                 });
             if !value_entry && (prop.is_some() || !entries.is_empty()) {
                 return Err(none());
@@ -3181,18 +3203,36 @@ impl<'a> SourceReader<'a> {
             if value_entry {
                 // A list of its entries, one cell each, where the response
                 // keeps one (#3668); else the entry inside the value.
-                let entry_seq = self
-                    .settled
-                    .entry_responses
-                    .contains_key(&(cur_t, r))
-                    .then(|| {
-                        ty.shape().sequence_position(if submitted {
-                            "submittedEntries"
-                        } else {
-                            "responseEntries"
-                        })
+                let choice = matches!(
+                    self.outlined(cur_t).elems[x.index()]
+                        .component_type
+                        .response(),
+                    Some(ResponseKind::Index(_))
+                );
+                let entry_seq = if choice && r == answer {
+                    // The answer's own record of its choice input: the
+                    // texts of the choices chosen (#4551).
+                    ty.shape().sequence_position(if submitted {
+                        "submittedTexts"
+                    } else {
+                        "responseTexts"
                     })
-                    .flatten();
+                } else {
+                    self.settled
+                        .entry_responses
+                        .contains_key(&(cur_t, r))
+                        .then(|| {
+                            ty.shape().sequence_position(if submitted {
+                                "submittedEntries"
+                            } else {
+                                "responseEntries"
+                            })
+                        })
+                        .flatten()
+                };
+                if choice && entry_seq.is_none() {
+                    return Err(Error::NotIndexable(display.to_string()));
+                }
                 let width = match entry_seq {
                     Some(seq) => {
                         sel = PropSel::At(PropAt::Sequence(seq));
