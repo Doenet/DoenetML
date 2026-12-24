@@ -1921,7 +1921,10 @@ impl Reader<'_> {
                 Err(e) => return Err(e),
             }),
             AttrKind::Points {
-                planar, spatial, ..
+                planar,
+                spatial,
+                live,
+                ..
             } => {
                 use crate::compile::read::PointDims;
                 let dims = match (planar, spatial) {
@@ -1929,7 +1932,7 @@ impl Reader<'_> {
                     (true, false) => PointDims::Planar,
                     (false, false) => PointDims::Any,
                 };
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {

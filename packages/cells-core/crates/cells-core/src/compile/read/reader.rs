@@ -57,6 +57,10 @@ pub(in crate::compile) struct Arenas {
     /// planned as naming nothing, its error reported already
     /// ([`Boxes::naming_nothing`](crate::compile::ir::boxes::Boxes)).
     pub(in crate::compile) naming_nothing: crate::fx::HashSet<NodeId>,
+    /// The collects read as as many points as their source gathers
+    /// ([`GatheredCount`](crate::compile::ir::GatheredCount)), for the
+    /// check to compare with what it stamps.
+    pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// The names a `<label for>` written apart from its input names,
