@@ -13,7 +13,7 @@ component! {
     /// a point with a 0/1 `stable` (1 by default), which the renderer's
     /// switch requests.
     tags: ["equilibriumPoint"],
-    flags: [copyable, located],
+    flags: [copyable, located, hide_condition],
     default_prop: coords,
     props {
         x: by_planner { interactive, rendered },

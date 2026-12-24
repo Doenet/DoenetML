@@ -115,6 +115,15 @@ spec! {
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 8 }
     }
 
+    // ATTRIBUTES-1.3, #3010: a hide written as a condition follows it.
+    case "a hide written as a condition follows it" {
+        doenet r#"<booleanInput name="bi"/><graph><point name="P" hide="not $bi">(1,2)</point>
+                  <endpoint name="E" hide="$bi and true">(1,2)</endpoint></graph>"#;
+        expect { "P.hide" = 1, "E.hide" = 0 }
+        request { "bi.value" = 1 }
+        expect { "P.hide" = 0, "E.hide" = 1 }
+    }
+
     // A constraint in a case applies while its case is shown (ADR 0135).
     case "a constraint in a case applies while its case is shown" {
         doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
@@ -124,6 +133,19 @@ spec! {
         expect { "P.x" = 1, "P.y" = 3 }
         request { "b.value" = 0 }
         expect { "P.x" = 1.2, "P.y" = 2.9 }
+    }
+
+    // An object written in a constraint in a case is built as the point's
+    // own, never drawn, as outside a case (ADR 0135): it was never
+    // outlined, an internal error.
+    case "an object written in a constraint in a case attracts while it is shown" {
+        doenet r#"<graph><point name="P">(2.5,2.5)<conditionalContent><case condition="$b"><attractTo threshold="2"><point>(3,3)</point></attractTo></case></conditionalContent></point></graph>
+                  <booleanInput name="b"/>"#;
+        expect { "P.x" = 2.5, "P.y" = 2.5 }
+        request { "b.value" = 1 }
+        expect { "P.x" = 3, "P.y" = 3 }
+        request { "P.x" = -3, "P.y" = -3 }
+        expect { "P.x" = -3, "P.y" = -3 }
     }
 
     // A constraint's objects in a case: those of the case shown, and

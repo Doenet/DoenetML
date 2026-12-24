@@ -382,7 +382,10 @@ impl SourceReader<'_> {
                 ar.mix_ref(p, &boolean_as_number(&display))
             } else if one_value
                 && !ar.booleans_in_math
-                && self.dast.kind(m) == NodeKind::Macro
+                // A reference, or a list written there (`2<sequence/>`,
+                // #4315).
+                && (self.dast.kind(m) == NodeKind::Macro
+                    || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
                 && (products || self.names_a_list_value(ar, t, p))
                 && !placeholder_bracketed(toks, k)
             {

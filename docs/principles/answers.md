@@ -3692,19 +3692,6 @@ doenetML: |
     <answer><mathInput/><award>$s1</award></answer>
     <answer><mathInput/><award><select numToSelect="01"><option><text>a</text></option><option><text>b</text></option></select></award></answer>
 expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer] [answer]" }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <collect>, <select> or bare reference to a composite in an award is cells-unsupported"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$r</award>'
-            - 'after the load: unexpected error cells-unsupported at "<award><sequence type=\"letters\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><group><'
-            - 'after the load: unexpected error cells-unsupported at "<award>$s1</award>'
-            - "after the load: unexpected error cells-no-default-prop at \"<award><collect from=\\\"$g\\\" componentType=\\\"text\\\"/></award>\""
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$c</award>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$gc</award>"'
 ```
 
 ```yaml case
@@ -3726,20 +3713,6 @@ expect:
         - { level: warning, marks: <list type="text">a b</list> }
         - { level: warning, marks: <list type="text">c d</list> }
         - { level: warning, marks: <list type="text">e f</list> }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a select in an award is cells-unsupported, and a group of a text collection or a text list read in an award is no text value (cells-no-default-prop, cells-unsupported), so no warning at the list"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<list type=\"text\">a b</list>"'
-            - 'after the load: no warning at "<list type=\"text\">c d</list>"'
-            - 'after the load: no warning at "<list type=\"text\">e f</list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<award><group><group><collect from=\"$g\" componentType=\"text\"/></group></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<award><group><list type=\"text\">a b</list></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<award><group><select><option><list type=\"text\">e f</list></option></select></group></award>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<award>$gr</award>"'
-            - 'after the load: unexpected error cells-unsupported at "<award><select><option><list type=\"text\">c d</list></option></select></award>"'
 ```
 
 ```yaml case
@@ -3778,12 +3751,10 @@ expectedFailures:
             - 'after the load: no error at "<collect from=\"$g\"/>"'
             - 'after the load: unexpected warning doenet-w0252 at "<collect from=\"$g\"/>"'
     cells:
-        ref: "#3668"
-        reason: "a <collect> with no componentType in an award is refused (cells-unsupported), not an error at the collect"
+        ref: "#4785"
+        reason: "the error box of a collect in an award follows the answer, as DIAGNOSTICS-2.x has it, which the case's shows leaves out"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<collect from=\"$g\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><award><collect from=\"$g\"/></award></answer>"'
 ```
 
 ```yaml case
