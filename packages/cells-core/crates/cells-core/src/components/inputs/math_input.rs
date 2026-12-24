@@ -225,6 +225,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
+    // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
+    let has_content = !matches!(attrs.children.value, ChildValue::Blank);
+    if has_content {
+        attrs.bindValueTo = None;
+    }
     let unbound = unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
@@ -268,6 +273,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // CORE-REQUESTS row 168).
     if attrs.bindValueTo.is_none()
         && !unbound
+        && !has_content
         && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
         // One reference alone is a binding the record read (a list's is
         // none), not an expression.

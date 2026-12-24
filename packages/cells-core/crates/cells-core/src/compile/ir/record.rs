@@ -1813,6 +1813,17 @@ impl Reader<'_> {
             }
             return Err(error);
         }
+        // Whether an input takes a list is its type, decided at load
+        // (TYPES-2.5): an error at a `list` written with a reference, and
+        // the input a plain one (#3625).
+        if matches!(decl.kind, AttrKind::LiteralFlag)
+            && crate::dast::same_attr("list", decl.name)
+            && self.attr_text(a).is_none()
+        {
+            let attr = d.attr_name(a).to_string();
+            ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
+            return Ok(AttrValue::Absent);
+        }
         // A flag is a literal or exactly one reference; an expression was
         // read as a bare attribute, so always true (ATTRIBUTES-1.3).
         if matches!(decl.kind, AttrKind::Flag { .. })
@@ -1916,7 +1927,14 @@ impl Reader<'_> {
                         ar.error_at(node, &Error::BadNumber { attr, text });
                         AttrValue::Absent
                     }
-                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
+                    // An action's target is refused by its planner, which
+                    // says what to write (ACTIONS-1.6).
+                    Ok(v)
+                        if !(decl.name == "target" && d.str(node) == "updateValue")
+                            && self.several_in_one(ar, t, a, &v) =>
+                    {
+                        AttrValue::Absent
+                    }
                     r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                 }
             }

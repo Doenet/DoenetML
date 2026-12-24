@@ -81,6 +81,31 @@ pub enum Tree<L> {
     Written(String),
 }
 
+/// The brackets a value of several items is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Brackets {
+    /// `(a, b)`.
+    Round,
+    /// `⟨a, b⟩`.
+    Angle,
+    /// `[a, b]`.
+    Square,
+    /// `{a, b}`.
+    Braces,
+}
+
+impl Brackets {
+    /// What the brackets make of their items.
+    pub fn shape(self) -> Shape {
+        match self {
+            Brackets::Round => Shape::Tuple,
+            Brackets::Angle => Shape::AltVector,
+            Brackets::Square => Shape::Array,
+            Brackets::Braces => Shape::Set,
+        }
+    }
+}
+
 /// The head of a [`Tree::Shape`]: what kind of value its entries make.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Shape {

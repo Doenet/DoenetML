@@ -32,8 +32,8 @@ pub(crate) mod chemistry;
 
 pub use containers::SECTION_TAGS;
 pub use decl::*;
-pub(crate) use shape::entry_item_type;
 pub use shape::{ListShape, Live};
+pub(crate) use shape::{SameCell, entry_item_type};
 pub use types::{
     AuthorType, Fit, Place, PropType, StandsIn, TypeDecl, TypeKind, Typing, Want,
     accepted_attributes, prop_names, schema,
@@ -1743,6 +1743,12 @@ impl ComponentType {
         self.def().flags.container
     }
 
+    /// A container never drawn (a `<setup>`): no component of the group,
+    /// iteration, pick or case that holds it (LISTS-2.4).
+    pub fn is_aside(self) -> bool {
+        self.container() && self.renders() == Renders::Never
+    }
+
     /// Function, derivative and answer: planned as math cells.
     pub fn symbolic(self) -> bool {
         self.def().flags.symbolic
@@ -2849,6 +2855,9 @@ mod tests {
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
+        // `names_several`: an action's target that is a wrapper of several
+        // is refused, saying what to write (ACTIONS-1.6, #4120).
+        // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
         // `live_points`: a best-fit line reads a collect of points whose
         // count changes as a capped list of them (#3847).
         // `own_one_number`: whether a `<mathInput>`'s own formula is one
@@ -2857,7 +2866,7 @@ mod tests {
         // reference to a point takes its dimension (#2989).
         // `point_math`: a list of points of any dimension reads the math a
         // point of it is, so a write reaches that math once (#2989).
-        const PLAN_CTX_METHODS: usize = 194;
+        const PLAN_CTX_METHODS: usize = 195;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

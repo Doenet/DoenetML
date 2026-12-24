@@ -623,3 +623,22 @@ fn a_list_of_points_keeps_every_coordinate_of_a_point_named_in_it() {
         assert_eq!(text(&doc, "p"), shown, "{list}: {target}");
     }
 }
+
+#[test]
+fn a_blank_point_is_nothing_to_a_vector_that_does_not_use_it() {
+    // VALUES-2.6: a head beside a tail and a displacement isn't used, so a
+    // blank one, of no count yet, leaves the vector its value.
+    let setup = r#"<mathInput name="mi"/><list name="l">$mi 2</list><point name="M">$l[1]</point>"#;
+    for (vector, shown) in [
+        (
+            r#"<vector head="$M" tail="(0,0)" displacement="(1,1)"/>"#,
+            "(1, 1)",
+        ),
+        (r#"<vector x="3" y="4">$M</vector>"#, "(3, 4)"),
+        (r#"<vector head="$M"/>"#, "\u{ff3f}"),
+        (r#"<vector tail="$M" head="(5,5)"/>"#, "\u{ff3f}"),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{vector}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{vector}");
+    }
+}

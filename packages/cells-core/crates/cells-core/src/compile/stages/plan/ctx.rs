@@ -2690,9 +2690,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// How this list reads the text of its items: its literal
-    /// `splitSymbols` and `functionSymbols` (#2986), read.
+    /// `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+    /// (#2986), or for a matrix's row or column, its matrix's.
     pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {
-        self.p.rd.list_read_opts(self.node())
+        self.p.read_opts_of(self.t, self.e)
     }
 
     /// An entry of a list read as math: a piece of text as written
@@ -3122,6 +3123,40 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn ref_written_tag(&self, p: RefId) -> Option<&str> {
         let node = self.ref_written_row(p)?.node;
         (node != NodeId::NONE).then(|| self.p.rd.dast.str(node))
+    }
+
+    /// Why bare reference `p`, an action's target, names no one component:
+    /// the wrapper of several it names (a `<group>` of several, a
+    /// `<repeat>`, a `<repeatForSequence>`), as written, and what to write
+    /// instead (ACTIONS-1.6). None when it names anything else.
+    pub(crate) fn names_several(&self, p: RefId) -> Option<String> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rd, d) = (&self.p.rd, self.p.rd.dast);
+        let shown = self.ref_shown(p);
+        let one = if matches!(
+            self.ref_written_tag(p),
+            Some("repeat" | "repeatForSequence")
+        ) {
+            format!("`{shown}[1]`")
+        } else {
+            let (gt, ge) = rd.group_of_several(&self.p.ar, self.t, p)?;
+            let name = rd.elem_children(gt, ge).iter().find_map(|&k| {
+                let node = rd.referent_row(gt, k).node;
+                (node != NodeId::NONE)
+                    .then(|| rd.attr_text(d.attr_peek(node, "name")?))
+                    .flatten()
+            });
+            match name {
+                Some(name) => format!("`{shown}.{}`", name.trim()),
+                None => "the name of one of them".to_string(),
+            }
+        };
+        Some(format!(
+            "its target `{shown}` holds several components, and an action changes one. Write the one to change, as {one}."
+        ))
     }
 
     /// The literal text the element reference `p` names by a path of names

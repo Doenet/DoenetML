@@ -175,4 +175,16 @@ spec! {
         expect { "b.value" = "[[1, 2], [3, 4]]|false|1" }
         diagnostics []
     }
+
+    // Its entries' text is read as its reading settings say, a row's and
+    // a column's too, and beside a reference.
+    case "its reading settings read its rows' and columns' text" {
+        doenet r#"<math name="r">z</math>
+                  <matrix name="a" splitSymbols="false"><row>xy 2</row></matrix>
+                  <matrix name="b" functionSymbols="h"><column>h(x) f(x) h($r)</column></matrix>
+                  <matrix name="c" parseScientificNotation><row>2E3 1</row></matrix>
+                  <matrix name="d"><row>xy</row></matrix>"#;
+        expect { "a.expr" = "[[xy, 2]]", "b.expr" = "[[h(x)], [f x], [h(z)]]",
+                 "c.expr" = "[[2000, 1]]", "d.expr" = "[[x y]]" }
+    }
 }

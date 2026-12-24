@@ -1011,7 +1011,7 @@ steps:
           shows: "y 5 kiwi false z y, z [y] [z] [5] [kiwi] [false]"
 expectedFailures:
     cells:
-        ref: "#3178"
+        ref: "#4794"
         reason: "a warning at load at the input bound to the fixed entry"
         fails:
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
@@ -4355,7 +4355,6 @@ expectedFailures:
             - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
-            - "after step 5 (load): p shows"
             - "after step 8 (load): q shows"
             - 'after step 8 (load): no error at "$sh[1][2]"'
 ```
@@ -4472,8 +4471,6 @@ expectedFailures:
         fails:
             - "after step 2 (load): p shows"
             - 'after step 2 (load): unexpected error cells-banned at "<number>$s[1][1]+$s[2][1]</number>"'
-            - "after step 8 (load): m shows"
-            - 'after step 8 (load): unexpected error cells-ambiguous-iteration at "<math name=\"m\" extend=\"$r[1]\"/>"'
 ```
 
 ```yaml case
@@ -4566,7 +4563,7 @@ expectedFailures:
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
     cells:
         ref: "#4584"
-        reason: "an index after a group of one holding a reference is refused (cells-not-indexable), an error box, and where the reference names nothing or a cycle, that error is reported at the index too"
+        reason: "where the reference a group holds names nothing or is on a cycle, that error is reported at the index too, as an error box"
         fails:
             - 'after step 3 (load): p shows'
             - 'after step 6 (load): p shows'
@@ -7214,11 +7211,10 @@ steps:
               - { level: info, marks: <mathInput list="false" name="plain"/>, code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3625, #3780"
-        reason: "a literal attribute written with a reference is no error; no info at a list entered in a plain input"
+        ref: "#4773, #3780"
+        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has the ⟦⟧ alone; no info at a list entered in a plain input"
         fails:
             - "after the load: shows"
-            - 'no error at "list=\"$b\""'
             - "after step 1 (typeMath): shows"
             - 'no info at "<mathInput list=\"false\" name=\"plain\"/>"'
 ```
@@ -10003,12 +9999,6 @@ expectedFailures:
             - 'no error at "<group><list name=\"a\" type=\"math\">1 2</list><setup><'
             - 'no error at "$g"'
             - 'no error at "<group> <!-- a comment --> <list name=\"d\" type=\"math\">1 '
-    cells:
-        ref: "#4682"
-        reason: "the group holding a list and a setup is joined into the list, with no error"
-        fails:
-            - "after the load: shows"
-            - 'no error at "<group><list name=\"a\" type=\"math\">1 2</list><setup><'
 ```
 
 ### LISTS-1.9: an operator on one value, given a list, applies to each entry
