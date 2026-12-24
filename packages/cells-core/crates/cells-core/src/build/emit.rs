@@ -739,6 +739,7 @@ impl Emit<'_> {
             essential_defaults,
             repeats: self.x.repeats,
             gates: self.x.gates,
+            lengths: self.x.lengths,
             sites: self.x.sites,
             copy_seeds,
             late_seeds,

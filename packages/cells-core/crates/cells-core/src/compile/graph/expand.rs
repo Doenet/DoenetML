@@ -646,36 +646,28 @@ impl<'c> Stamp<'c> {
         self.set(s, Def::Alias(from));
     }
 
-    /// Whether capped list `list`'s live length is no literal: it holds a
-    /// row for each place, past its end too.
-    fn length_follows_a_value(&self, list: Comp) -> bool {
-        let Some(live) = self.component_type(list).live_len() else {
-            return false;
-        };
+    /// The node of how many entries list `list` has, where a value gives
+    /// it: none for a list of a literal length.
+    fn live_length(&self, list: Comp) -> Option<GraphNode> {
+        let live = self.component_type(list).live_len()?;
         let mut at = self.slot(list, live);
         while let Def::Alias(n) = self.g.defs[at.index()] {
             at = n;
         }
-        match self.comp_of(at) {
-            Some((Comp::Elem(t, e), pi)) => !matches!(
-                self.c.plans.templates[t.index()].plan(e).props.get(pi),
-                Some(Source::Leaf(Leaf::Const(_)))
-            ),
-            _ => !matches!(self.g.defs[at.index()], Def::Const(_)),
-        }
+        let Some((Comp::Elem(t, e), pi)) = self.comp_of(at) else {
+            return None;
+        };
+        let literal = matches!(
+            self.c.plans.templates[t.index()].plan(e).props.get(pi),
+            Some(Source::Leaf(Leaf::Const(_)))
+        );
+        (!literal).then_some(at)
     }
 
     /// What a collect of maths gathers for `row`, an entry of a list of
     /// maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of the
     /// entry's value, hidden as the entry is, as the build makes it.
     fn math_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
-        if let Some(&(list, _)) = self.row_of.get(&row)
-            && self.length_follows_a_value(list)
-        {
-            self.fail(Error::Unsupported(
-                "a <collect> of maths from a list whose number of entries a value gives: how many it gathers isn't known at load".into(),
-            ));
-        }
         let (expr, value) = ty.math_ports().expect("a math's expression");
         let scalar = self.component_type(row).scalar_prop().expect("a value");
         let held = self.slot(row, scalar);
@@ -771,7 +763,15 @@ impl<'c> Stamp<'c> {
         let copies: Vec<Comp> = found
             .iter()
             .map(|&f| match self.component_type(f) == component_type {
-                true => self.copy_of(f, t),
+                true => {
+                    let copy = self.copy_of(f, t);
+                    // One of a list has rows of its own over its entries.
+                    let rows = self.rows_of(copy, t, &[]);
+                    if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
+                        self.g.made[m as usize].children = rows;
+                    }
+                    copy
+                }
                 false => self.math_of_row(f, t, component_type),
             })
             .collect();
@@ -875,7 +875,8 @@ impl<'c> Stamp<'c> {
 
     /// The descendants of `c` of `component_type`, in document order, not
     /// entering a match; and the cases one of them sits in, by the port that
-    /// says whether each is shown.
+    /// says whether each is shown, and the lists whose length a value gives,
+    /// by that length.
     fn descendants(
         &self,
         c: Comp,
@@ -883,6 +884,7 @@ impl<'c> Stamp<'c> {
         out: &mut Vec<Comp>,
         gates: &mut Vec<GraphNode>,
     ) {
+        let first = out.len();
         for k in self.children(c) {
             let ty = self.component_type(k);
             if ty == component_type || ty.gathered_as_math(component_type) {
@@ -899,6 +901,14 @@ impl<'c> Stamp<'c> {
                     }
                 }
             }
+        }
+        // A list whose length a value gives has a row for each entry it
+        // might have: a build gathers those it has.
+        if out.len() > first
+            && let Some(live) = self.live_length(c)
+            && !gates.contains(&live)
+        {
+            gates.push(live);
         }
     }
 
