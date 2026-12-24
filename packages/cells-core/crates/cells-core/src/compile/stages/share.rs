@@ -121,6 +121,9 @@ type RefKey<'c> = (u32, &'c [Step], Option<RefProp>, &'c [EntryIndex], u8);
 /// (a key's bytes are counted at load).
 fn then_code(then: Option<ValueText>) -> u8 {
     then.map_or(0, |t| {
+        if let Some((k, _)) = t.words {
+            return 1 << 7 | k;
+        }
         1 | u8::from(t.latex) << 1
             | u8::from(t.boolean) << 2
             | u8::from(t.number) << 3

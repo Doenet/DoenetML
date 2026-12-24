@@ -1994,6 +1994,10 @@ pub(crate) fn indexed_spec(op: u8, entries: usize) -> OpSpec {
 /// index takes that piece (`SplitPiece`).
 pub(crate) fn pieces_split(op: u8) -> Option<crate::program::text_ops::SplitBy> {
     let d = &DERIVED[op as usize];
+    // A list of words an element writes (`$m.functionSymbols[2]`, #2987).
+    if d.echo.is_some_and(|e| e.words) {
+        return Some(crate::program::text_ops::SplitBy::ListItem);
+    }
     if d.name == FEEDBACK_ENTRIES {
         return Some(crate::program::text_ops::SplitBy::Entry);
     }

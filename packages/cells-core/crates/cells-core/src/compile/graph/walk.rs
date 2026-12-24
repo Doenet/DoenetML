@@ -501,6 +501,10 @@ impl<'c> Stamp<'c> {
         if then.hide {
             return (vec![Some(self.constant(0.0))], Label::new());
         }
+        // A generated entry's function symbols, the default's.
+        if let Some((_, text)) = then.words {
+            return (vec![Some(self.constant(text.index() as f64))], Label::new());
+        }
         // An ordered entry's own hide or hidden: its cell of the list's
         // own-hide or hide sequence (#2982).
         if let Some(which) = then.entry_hide {
@@ -576,6 +580,48 @@ impl<'c> Stamp<'c> {
         (vec![Some(s)], Label::new())
     }
 
+    /// The piece `p`'s one index takes of the text `node` holds, as a build
+    /// takes it (`Builder::piece_of`); none where it takes none.
+    fn piece_of(
+        &mut self,
+        op: u8,
+        node: GraphNode,
+        p: RefId,
+        label: &Label,
+        t: TemplateId,
+    ) -> Option<GraphNode> {
+        let by = crate::components::derived::pieces_split(op)?;
+        let [entry] = &self.c.plans.refs[p.index()].entries[..] else {
+            return None;
+        };
+        let entry = entry.clone();
+        Some(self.piece_at(node, &entry, by, label, t))
+    }
+
+    /// The piece of the text `node` holds, broken `by`, that `entry`'s
+    /// index takes.
+    fn piece_at(
+        &mut self,
+        node: GraphNode,
+        entry: &EntryIndex,
+        by: crate::program::text_ops::SplitBy,
+        label: &Label,
+        t: TemplateId,
+    ) -> GraphNode {
+        let (index, index_label) = if entry.index.is_dynamic() {
+            let (index, index_label) = self.dynamic_index(&entry.index, t);
+            (self.or_missing(index), index_label)
+        } else {
+            let k = self.index_value(&entry.index, t);
+            (self.constant(k as f64), Label::new())
+        };
+        let how = self.constant(by.code());
+        let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
+        self.label(s, node, label);
+        self.label(s, index, &index_label);
+        s
+    }
+
     /// `port_targets` before a text or LaTeX after the prop.
     pub(super) fn value_targets(
         &mut self,
@@ -593,6 +639,9 @@ impl<'c> Stamp<'c> {
             && crate::components::derived::echo_of(op).is_some()
         {
             let node = self.echo_node(at, op, 0);
+            if let Some(piece) = self.piece_of(op, node, p, &label, t) {
+                return (vec![Some(piece)], Label::new());
+            }
             return (vec![Some(node)], label);
         }
         // A style's text prop (ADR 0126, decision 2): one op over its
@@ -690,23 +739,8 @@ impl<'c> Stamp<'c> {
             }
             let spec = crate::components::derived::indexed_spec(op, entries.len());
             let node = self.op(t, spec, inputs);
-            // A text's piece by its index (`$t.words[2]`, #2988), as a
-            // build takes it.
-            if let Some(by) = crate::components::derived::pieces_split(op)
-                && let [entry] = &entries[..]
-            {
-                let (index, index_label) = if entry.index.is_dynamic() {
-                    let (index, index_label) = self.dynamic_index(&entry.index, t);
-                    (self.or_missing(index), index_label)
-                } else {
-                    let k = self.index_value(&entry.index, t);
-                    (self.constant(k as f64), Label::new())
-                };
-                let how = self.constant(by.code());
-                let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
-                self.label(s, node, &label);
-                self.label(s, index, &index_label);
-                return (vec![Some(s)], Label::new());
+            if let Some(piece) = self.piece_of(op, node, p, &label, t) {
+                return (vec![Some(piece)], Label::new());
             }
             if crate::components::derived::indexed_in_handle(op) {
                 // A derived prop that holds a math is one, as a build
@@ -918,6 +952,12 @@ impl<'c> Stamp<'c> {
         let &[Some(node)] = nodes else {
             return (vec![None], label);
         };
+        // The words an element writes, held as one text: one of them.
+        if self.value_type(node) == PortType::Text {
+            let by = crate::program::text_ops::SplitBy::ListItem;
+            let s = self.piece_at(node, entry, by, &label, t);
+            return (vec![Some(s)], Label::new());
+        }
         let cell = if entry.index.is_dynamic() {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
             Some((self.or_missing(index), index_label))

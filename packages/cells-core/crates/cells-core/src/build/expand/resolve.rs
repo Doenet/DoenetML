@@ -595,6 +595,13 @@ impl<'c> Builder<'c> {
         if then.hide {
             return Ok(vec![self.const_slot(0.0)]);
         }
+        // A generated entry's function symbols, the default's.
+        if let Some((_, text)) = then.words {
+            let s = self.const_slot(text.index() as f64);
+            self.derived.insert(s, ValueType::Text);
+            self.typed_slots.push((s, ValueType::Text));
+            return Ok(vec![s]);
+        }
         // An ordered entry's own hide or hidden: its cell of the list's
         // own-hide or hide sequence (#2982), as the template graph reads it.
         if let Some(which) = then.entry_hide {
@@ -693,7 +700,9 @@ impl<'c> Builder<'c> {
                 let Some(c) = at else { break };
                 let node = self.components.dast_node[c.index()];
                 if let Some(&port) = self.compiled.plans.echoes.get(&(node, op)) {
-                    return Ok(vec![self.slot(c, port.index())]);
+                    let slot = self.slot(c, port.index());
+                    let piece = self.piece_of(op, slot, plan, scope)?;
+                    return Ok(vec![piece.unwrap_or(slot)]);
                 }
                 at = match self.components.referent[c.index()] {
                     CompIdx::NONE => self.written_extend_referent(c),
@@ -712,7 +721,8 @@ impl<'c> Builder<'c> {
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
             }
-            return Ok(vec![slot]);
+            let piece = self.piece_of(op, slot, plan, scope)?;
+            return Ok(vec![piece.unwrap_or(slot)]);
         }
         // A style's text prop (ADR 0126, decision 2): what reaches no
         // element has no style to read.
@@ -786,21 +796,8 @@ impl<'c> Builder<'c> {
             if held != ValueType::Number {
                 self.typed_slots.push((slot, held));
             }
-            // A text's piece by its index (`$t.words[2]`, #2988), as the
-            // template graph takes it (`Walker::derived_targets`).
-            if let Some(by) = crate::components::derived::pieces_split(op)
-                && let [entry] = &entries[..]
-            {
-                let index = if entry.index.is_dynamic() {
-                    self.dynamic_index(&entry.index, scope)?
-                } else {
-                    let k = self.index_value(&entry.index, scope);
-                    self.const_slot(k as f64)
-                };
-                let how = self.const_slot(by.code());
-                let s = self.op_slot(OpSpec::Sym(SymKind::SplitPiece), &[slot, index, how], scope);
-                self.typed_slots.push((s, ValueType::Text));
-                return Ok(vec![s]);
+            if let Some(piece) = self.piece_of(op, slot, plan, scope)? {
+                return Ok(vec![piece]);
             }
             if crate::components::derived::indexed_in_handle(op) {
                 let mut slots = vec![slot];
@@ -839,6 +836,49 @@ impl<'c> Builder<'c> {
             slots = self.entry_of(&slots, entry, scope)?;
         }
         Ok(slots)
+    }
+
+    /// The piece `plan`'s one index takes of the text `slot` holds, derived
+    /// prop `op` of a text (`$t.words[2]`, #2988) or an element's words
+    /// (`$m.functionSymbols[2]`), as the template graph takes it
+    /// (`Walker::piece_of`); none where it takes none.
+    fn piece_of(
+        &mut self,
+        op: u8,
+        slot: SlotId,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<SlotId>> {
+        let Some(by) = crate::components::derived::pieces_split(op) else {
+            return Ok(None);
+        };
+        let [entry] = &self.compiled.plans.refs[plan.index()].entries[..] else {
+            return Ok(None);
+        };
+        let entry = entry.clone();
+        self.piece_at(slot, &entry, by, scope).map(Some)
+    }
+
+    /// The piece of the text `slot` holds, broken `by`, that `entry`'s
+    /// index takes.
+    fn piece_at(
+        &mut self,
+        slot: SlotId,
+        entry: &EntryIndex,
+        by: crate::program::text_ops::SplitBy,
+        scope: ScopeId,
+    ) -> Result<SlotId> {
+        let index = if entry.index.is_dynamic() {
+            self.dynamic_index(&entry.index, scope)?
+        } else {
+            let k = self.index_value(&entry.index, scope);
+            self.const_slot(k as f64)
+        };
+        let how = self.const_slot(by.code());
+        let s = self.op_slot(OpSpec::Sym(SymKind::SplitPiece), &[slot, index, how], scope);
+        self.derived.insert(s, ValueType::Text);
+        self.typed_slots.push((s, ValueType::Text));
+        Ok(s)
     }
 
     /// Entry `entry.index` of `slots` taken `entry.width` at a time: those
@@ -886,6 +926,12 @@ impl<'c> Builder<'c> {
         let &[slot] = slots else {
             return Ok(vec![self.missing_slot()]);
         };
+        // The words an element writes, held as one text
+        // (`$m.functionSymbols[2]`, #2987): one of them.
+        if self.value_type(slot) == ValueType::Text {
+            let by = crate::program::text_ops::SplitBy::ListItem;
+            return Ok(vec![self.piece_at(slot, entry, by, scope)?]);
+        }
         let cell = if entry.index.is_dynamic() {
             Some(self.dynamic_index(&entry.index, scope)?)
         } else {
