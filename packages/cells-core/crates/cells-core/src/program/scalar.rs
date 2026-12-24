@@ -168,6 +168,17 @@ pub(crate) fn round_to_decimals(a: f64, d: f64) -> f64 {
         .to_f64()
 }
 
+/// The natural logarithm of `a`, NaN at 0, where the current core's
+/// `<number>log(0)</number>` has no value (CORE-REQUESTS row 195).
+pub(crate) fn ln(a: f64) -> f64 {
+    if a == 0.0 { f64::NAN } else { fmath::ln(a) }
+}
+
+/// The base-10 logarithm of `a`, NaN at 0, as [`ln`].
+pub(crate) fn log10(a: f64) -> f64 {
+    if a == 0.0 { f64::NAN } else { fmath::log10(a) }
+}
+
 /// `a` rounded to `digits` significant digits, as the math engine's
 /// `round_numbers_to_precision`: unchanged when `digits` is below 1 or `a`
 /// is 0. `digits` is truncated to an integer.
@@ -615,14 +626,15 @@ scalar_ops! {
         eval: fmath::exp(a),
         drops,
     }
-    /// The natural logarithm of `a` (`log`, `ln`), NaN below 0.
+    /// The natural logarithm of `a` (`log`, `ln`), NaN at 0 and below,
+    /// as the current core evaluates it (CORE-REQUESTS row 195).
     Ln(a) {
-        eval: fmath::ln(a),
+        eval: ln(a),
         drops,
     }
-    /// The base-10 logarithm of `a`, NaN below 0.
+    /// The base-10 logarithm of `a`, NaN at 0 and below, as [`Op::Ln`].
     Log10(a) {
-        eval: fmath::log10(a),
+        eval: log10(a),
         drops,
     }
     /// The sine of `a`, in radians.
@@ -683,6 +695,53 @@ scalar_ops! {
     /// The inverse hyperbolic tangent of `a`, NaN outside `[-1, 1]`.
     Atanh(a) {
         eval: fmath::atanh(a),
+        drops,
+    }
+    // The engine's functions of numbers, by its numerics (CORE-REQUESTS
+    // row 195). A request through one is dropped.
+    /// The error function of `a`.
+    Erf(a) {
+        eval: super::special::erf(a),
+        drops,
+    }
+    /// `a!`, `Γ(a + 1)`.
+    Factorial(a) {
+        eval: super::special::factorial(a),
+        drops,
+    }
+    /// The argument of `a`: 0, or π below 0.
+    Arg(a) {
+        eval: super::special::arg(a),
+        drops,
+    }
+    /// The real part of `a`: `a`.
+    Re(a) {
+        eval: super::special::re(a),
+        drops,
+    }
+    /// The imaginary part of `a`: 0.
+    Im(a) {
+        eval: super::special::im(a),
+        drops,
+    }
+    /// The angle of the point `(b, a)`.
+    Atan2(a, b) {
+        eval: super::special::atan2(a, b),
+        drops,
+    }
+    /// The permutations of `b` of `a` things.
+    NPr(a, b) {
+        eval: super::special::npr(a, b),
+        drops,
+    }
+    /// The combinations of `b` of `a` things.
+    NCr(a, b) {
+        eval: super::special::ncr(a, b),
+        drops,
+    }
+    /// The `b`-th root of `a`.
+    NthRoot(a, b) {
+        eval: super::special::nthroot(a, b),
         drops,
     }
 }

@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 104,
+            "computed": 113,
             "meta": 4,
             "style": 9
         },
-        "missing_properties": 133,
+        "missing_properties": 142,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 459,
+        "refused_attributes": 460,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -987,9 +987,21 @@
         },
         "intComma": {
             "attributes": 11,
-            "missing": {},
+            "missing": {
+                "computed": [
+                    "text",
+                    "math",
+                    "number",
+                    "numWords",
+                    "words",
+                    "numCharacters",
+                    "characters",
+                    "numListItems",
+                    "list"
+                ]
+            },
             "properties": 25,
-            "refused": ["disabled"]
+            "refused": ["disabled", "isLatex"]
         },
         "integer": {
             "attributes": 19,

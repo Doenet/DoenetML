@@ -68,12 +68,6 @@ doenetML: |
 expect:
     renders:
         l: { points: [[1, 2], [3, 5]] }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points as through gives only its first point; the second is the origin"
-        fails:
-            - "after the load: renders l: points"
 ```
 
 ### line.defaults: with fewer than two points, a slope or the origin fills in the rest

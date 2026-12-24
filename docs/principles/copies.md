@@ -208,8 +208,15 @@ expectedFailures:
         ref: "#3840, #3881"
         reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load); an extend of a <conditionalContent> is refused"
         fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
             - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
             - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
 ```yaml case
@@ -237,8 +244,12 @@ expectedFailures:
         ref: "#3840"
         reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load), so cc2 shows nothing"
         fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -2438,16 +2449,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "the extend holds the repeat's values, but simplified (2, 4), and an index into it or its copy reads the whole list or a blank, so neither input writes"
+        reason: "the extend and its copy are the list of the repeat's values, but simplified (2, 4), and an entry of either takes no write, since the iteration's 2$v is not inverted: both inputs snap back"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (reload): shows'
 ```
 
 ```yaml case

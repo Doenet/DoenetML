@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   133 | 6164 |    2% |
+| properties missing                                  |   142 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   104 |      |       |
+| … computed                                          |   113 |      |       |
 | … meta                                              |     4 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   459 | 4863 |    9% |
+| attributes refused                                  |   460 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -134,7 +134,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `implies`                        |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `indexOf`                        |          1/13 |    0 |     0 |    0 |        1 |          2/14 |
 | `insert`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `intComma`                       |          0/25 |    0 |     0 |    0 |        0 |          1/11 |
+| `intComma`                       |          9/25 |    0 |     0 |    0 |        9 |          2/11 |
 | `integer`                        |          0/24 |    0 |     0 |    0 |        0 |          1/19 |
 | `intersection`                   |           0/3 |    0 |     0 |    0 |        0 |           1/7 |
 | `interval`                       |          1/50 |    0 |     0 |    0 |        1 |          2/27 |

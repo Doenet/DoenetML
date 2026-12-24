@@ -1795,3 +1795,21 @@ fn a_boolean_response_is_a_blank_before_the_first_submission_and_a_boolean_made_
     doc.submit(b);
     assert_eq!(common::text(&doc, "p"), "false|false|false|false");
 }
+
+#[test]
+fn a_boolean_made_from_a_text_response_is_still_a_type_mismatch() {
+    // VALUES-1.2: a missing text response is a text, which no boolean is
+    // made from; only a boolean response reads as false (ANSWERS-1.2).
+    let doc = load(
+        r#"<list name="l" type="text">a b</list><answer name="a"><award><when>$l[3] = c</when></award></answer><p name="p"><boolean extend="$a.currentResponse"/></p>"#,
+    )
+    .unwrap();
+    assert_ne!(common::text(&doc, "p"), "false");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
