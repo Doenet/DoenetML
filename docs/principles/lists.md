@@ -1270,11 +1270,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176"
-        reason: "a collect of maths in the section gathers the math but not the list operator's results"
+        reason: "a collect of maths from a list operator whose number of entries a value gives is refused, an error at the collect"
         fails:
             - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
             - 'after step 3 (typeMath): shows'
+            - 'unexpected error cells-unsupported at "<collect componentType=\"math\" from=\"$sec\"/>"'
 ```
 
 ```yaml case
@@ -2172,9 +2174,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$si.sortVectorsBy"'
     cells:
         ref: "#3003, #4175, #4361"
-        reason: "a collect of a list's maths counts no items, the sort of points gives infos with no place, and forceSymbolic is refused"
+        reason: "the sort of points gives infos with no place, and forceSymbolic is refused"
         fails:
-            - "after the load: q2 shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
@@ -9237,13 +9238,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$l</group>"'
-    cells:
-        ref: "#3309"
-        reason: "an error at the list (e0076), not at the group, or joined with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>$l</group>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group>$l</group> 3</list>"'
 ```
 
 ```yaml case
@@ -9604,7 +9598,7 @@ expectedFailures:
         reason: "a select of several written in a list is an error at it (cells-no-default-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\"><select numToSelect=\"2\"><option><math>1</math></option><option><math>1</math></option></sel'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\">'
 ```
 
 ```yaml case
@@ -10795,9 +10789,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3849"
-        reason: "a collect of maths, or of the operator, from the section leaves the operator out"
+        reason: "a collect of the operator (`componentType=\"cumulativeSum\"`) from the section finds none"
         fails:
-            - "after the load: shows"
             - "after step 1 (setBoolean): shows"
 ```
 

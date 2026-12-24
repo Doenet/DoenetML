@@ -606,6 +606,7 @@ component_types! {
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
     TextPieces => operators::split::pieces::DEFINITION,
+    Iterates => structure::function_iterates::shown::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
@@ -869,6 +870,15 @@ impl ComponentType {
         }
         out.reverse();
         out
+    }
+
+    /// The prop an author's `name` reads, in any spelling the type takes;
+    /// none for a name that is the core's alone ([`ListProp::unnamed`]).
+    pub fn named_prop(self, name: &str) -> Option<PropSel> {
+        if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
+            return None;
+        }
+        self.resolve_prop(self.canonical_prop(name))
     }
 
     /// A prop name with the current core's spellings mapped to ours.
@@ -2951,7 +2961,11 @@ mod tests {
         // (#3857).
         // `names_live_points`, `static_points`, `points_count`: whether a list
         // of points has a live count, and how many it has (#4315).
-        const PLAN_CTX_METHODS: usize = 208;
+        // `ref_elem_type`: the type of what a reference names, whose props
+        // count the iterates it lists (#3645).
+        // `shows_nothing_at_times`: a `<boolean>` of a conditional with no
+        // else is false while no case is shown (VALUES-1.3, #3015).
+        const PLAN_CTX_METHODS: usize = 210;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
