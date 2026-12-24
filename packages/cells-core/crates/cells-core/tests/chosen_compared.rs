@@ -1,0 +1,108 @@
+//! The values chosen in a choice input that selects several, `$ci`, compared
+//! as the list of texts they are (choiceInput.select-multiple,
+//! boolean.lists, answer.match-partial, #3691).
+
+use cells_core::testing::test_utils::load;
+
+const CHOICES: &str = "<choice>cat</choice><choice>dog</choice><choice>monkey</choice>";
+const PICKS: [&[f64]; 5] = [&[], &[1.0], &[1.0, 2.0], &[2.0], &[1.0, 2.0, 3.0]];
+
+/// What `<p name="p">` shows of `body` after each pick, submitting the
+/// answer `a` where there is one.
+fn shows(body: &str) -> Vec<String> {
+    let mut doc = load(body).unwrap_or_else(|e| panic!("{body}: {e:?}"));
+    for d in doc.diagnostics() {
+        assert!(!d.code.starts_with("cells"), "{body}: {}", d.message);
+    }
+    let (ci, p) = (
+        doc.resolve_path("ci").unwrap(),
+        doc.resolve_path("p").unwrap(),
+    );
+    let answer = doc.resolve_path("a");
+    PICKS
+        .iter()
+        .map(|pick| {
+            doc.act(ci, "updateSelectedIndices", pick);
+            if let Some(a) = answer {
+                doc.act(a, "submitAnswer", &[]);
+            }
+            doc.rendered_text(p)
+        })
+        .collect()
+}
+
+#[test]
+fn the_values_chosen_compare_as_a_list_of_texts() {
+    let list = |s: &str| format!(r#"<list type="text">{s}</list>"#);
+    // Of none, cat, cat and dog, dog, and all three: T where it holds.
+    for (condition, holds) in [
+        ("$ci = cat".to_string(), "FTFFF"),
+        ("cat = $ci".to_string(), "FTFFF"),
+        ("$ci != cat".to_string(), "TFTTT"),
+        // A text is never split.
+        ("$ci = cat, dog".to_string(), "FFFFF"),
+        ("$ci = <text>cat</text>".to_string(), "FTFFF"),
+        (format!("$ci = {}", list("cat dog")), "FFTFF"),
+        (format!("$ci = {}", list("dog cat")), "FFFFF"),
+        (format!("$ci = {}", list("")), "TFFFF"),
+        (format!("{} = $ci", list("")), "TFFFF"),
+        ("$ci.selectedValues = cat".to_string(), "FTFFF"),
+        (format!("$ci.selectedValues = {}", list("cat dog")), "FFTFF"),
+        ("cat elementof $ci".to_string(), "FTTFT"),
+        ("cat notelementof $ci".to_string(), "TFFTF"),
+        (format!("$ci subset {}", list("cat dog")), "TTTTF"),
+        (format!("$ci superset {}", list("cat dog")), "FFTFT"),
+        ("$ci = $ci".to_string(), "TTTTT"),
+        ("not ($ci = cat)".to_string(), "TFTTT"),
+        ("$ci = cat or $ci = dog".to_string(), "FTFTF"),
+        ("$ci.selectedIndices = 1 or $ci = dog".to_string(), "FTFTF"),
+        ("$ci = cat and $t = hi".to_string(), "FTFFF"),
+    ] {
+        let found: String = shows(&format!(
+            r#"<text name="t">hi</text><choiceInput name="ci" selectMultiple>{CHOICES}</choiceInput><p name="p"><boolean>{condition}</boolean></p>"#
+        ))
+        .iter()
+        .map(|s| if s == "true" { 'T' } else { 'F' })
+        .collect();
+        assert_eq!(found, holds, "{condition}");
+    }
+}
+
+#[test]
+fn an_award_grades_the_values_chosen_with_its_settings() {
+    let list = |s: &str| format!(r#"$ci = <list type="text">{s}</list>"#);
+    for (settings, condition, credits) in [
+        ("", "$ci = cat".to_string(), ["0", "1", "0", "0", "0"]),
+        ("", list("cat dog"), ["0", "0", "1", "0", "0"]),
+        (
+            "unorderedCompare",
+            list("dog cat"),
+            ["0", "0", "1", "0", "0"],
+        ),
+        (
+            "matchPartial",
+            list("cat dog"),
+            ["0", "0.5", "1", "0.5", "0.667"],
+        ),
+        (
+            "matchPartial",
+            list("dog cat"),
+            ["0", "0.5", "0.5", "0.5", "0.333"],
+        ),
+        (
+            "matchPartial unorderedCompare",
+            list("dog cat"),
+            ["0", "0.5", "1", "0.5", "0.667"],
+        ),
+        (
+            "matchPartial",
+            "$ci = cat".to_string(),
+            ["0", "1", "0.5", "0", "0.333"],
+        ),
+    ] {
+        let found = shows(&format!(
+            r#"<answer name="a"><label>l</label><choiceInput name="ci" selectMultiple>{CHOICES}</choiceInput><award><when {settings}>{condition}</when></award></answer><p name="p">$a.creditAchieved</p>"#
+        ));
+        assert_eq!(found, credits, "{settings} {condition}");
+    }
+}

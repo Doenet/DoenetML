@@ -644,6 +644,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         missing: None,
         x: Arena::default(),
         instantiated: FxMap::default(),
+        math_leaves: Default::default(),
         lowered: Vec::new(),
         share_math: false,
         origin: None,
@@ -737,6 +738,9 @@ pub(super) struct Stamp<'c> {
     pub(super) x: Arena<GraphNode>,
     /// Each expression class instantiated, by template.
     pub(super) instantiated: FxMap<(ExprId, TemplateId), ExprId>,
+    /// The cell leaves of `x` that read a value that is math, or a text,
+    /// where a coordinate may read one (`Plans::coord_maths`).
+    pub(super) math_leaves: crate::fx::HashSet<ExprId>,
     /// Each node of `x` lowered, to its node; NONE before it is.
     pub(super) lowered: Vec<GraphNode>,
     /// Whether the element whose ports are being stamped shares its math.
@@ -1591,7 +1595,7 @@ impl<'c> Stamp<'c> {
                         Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
                         let number = self.lower(id, t);
-                        if self.is_math_coord(*written, t) {
+                        if self.is_math_coord(*written, id) {
                             // Its number, or its math, as a build wires it.
                             let math = self.coord_math(*written, t);
                             Def::op(GraphOp::Spec(OpSpec::NumberOrMath), vec![number, math])
@@ -2141,7 +2145,10 @@ impl<'c> Stamp<'c> {
             None => match &self.g.defs[n.index()] {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(
-                        SymKind::Entry | SymKind::EntryInside | SymKind::NumberAsMath { .. },
+                        SymKind::Entry
+                        | SymKind::EntryInside
+                        | SymKind::NumberAsMath { .. }
+                        | SymKind::NumberAsWritten { .. },
                     )) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,

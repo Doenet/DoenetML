@@ -51,6 +51,7 @@ fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
 }
 
 pub(crate) mod angle;
+pub(crate) mod capped_point_list;
 pub mod circle;
 mod drag;
 pub mod line;

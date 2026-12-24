@@ -463,6 +463,30 @@ pub enum Error {
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
+    /// An index after a component that makes nothing to select
+    /// (`$sec[2]` of a `<section>`, NAMES-1.3, #3045).
+    #[error(
+        "`{reference}`: an index cannot select anything in this `<{tag}>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`."
+    )]
+    IndexSelectsNothing {
+        /// The reference, as written.
+        reference: String,
+        /// The tag of what it indexes.
+        tag: String,
+    },
+    /// A sort of a group holding several components, which has nothing to
+    /// be compared by (LISTS-2.5).
+    #[error(
+        "`<{component}>` can't compare a `<group>` of {count} components. To sort its components, sort a `<collect>` of them (`<collect componentType=\"{first}\" from=\"$g\"/>` of a group `g`), or write them in the `<{component}>` without the group."
+    )]
+    SortOfGroup {
+        /// The sort's tag.
+        component: String,
+        /// How many components the group holds.
+        count: usize,
+        /// The tag of the first of them.
+        first: String,
+    },
     /// An index into a wrapper holding several components: a group
     /// (`$g[2]`), or an iteration of a repeat (`$r[1][2]`). It has no
     /// entries, so the index names nothing, an error that says to name the
