@@ -112,6 +112,40 @@ impl<'a> Planning<'a> {
                 _ if as_number => component_type.prop_index("value"),
                 _ => None,
             };
+            // A list's copy of a point's or a vector's coordinates as a
+            // list (`<list copy="$P.xs"/>`, #2989): an entry per
+            // coordinate, as an extend makes, each holding its value when
+            // the copy is made.
+            if scalar.is_none()
+                && matches!(
+                    component_type.def().extend_value,
+                    Some(ExtendValue::Children)
+                )
+                && component_type.def().children.kind == ChildrenKind::List
+                && self.ar.refs[p.index()]
+                    .prop
+                    .is_some_and(|rp| rp.sel.is_list_parts())
+                && self.ar.refs[p.index()].entries.is_empty()
+            {
+                let made = self.plan_prop_as_children(t, e, p)?;
+                // An entry reads its coordinate as it is (a number's) or
+                // as a math of it (a math list's).
+                let arena = &self.ar.arena;
+                for s in &mut self.tables[t.index()].plans[e.index()].props {
+                    let q = match s {
+                        Source::Flow(Flow::Alias(Arg::Ref(q, Sel::Whole))) => Some(*q),
+                        Source::Flow(Flow::SymExpr(id, _)) => match arena.get(*id) {
+                            Expr::Cell(q) => Some(*q),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some(q) = q.filter(|q| made.contains(q)) {
+                        *s = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))));
+                    }
+                }
+                return Ok(());
+            }
             let Some(value) = scalar else {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', a prop that is not one value, as a <{}>",
@@ -159,6 +193,7 @@ impl<'a> Planning<'a> {
                     value,
                     Source::reference(p),
                     &mut hidden,
+                    false,
                 );
                 let read = self.boolean_read(t, component_type, p, read, &mut hidden);
                 let mut props: Vec<Source> = (0..component_type.prop_defs().len())
@@ -243,17 +278,31 @@ impl<'a> Planning<'a> {
     /// (`ExtendValue::Children`): its record with the reference as its one
     /// child, where the element wrote none, planned by its planner.
     fn plan_extend_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        self.plan_prop_as_children(t, e, p).map(|_| ())
+    }
+
+    /// [`Self::plan_extend_prop_as_children`], giving the references to
+    /// the parts of a combined prop it made its entries (none for one
+    /// reference child).
+    fn plan_prop_as_children(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<RefId>> {
         let component_type = self.rd.own_row(t, e).component_type;
         let kind = component_type.def().children.kind;
         // A combined prop of a list (`$A.matrixSize`, `$v.displacement`)
         // is a fixed sequence of cells: an entry each, each a reference to
         // its part.
         let plan = &self.ar.refs[p.index()];
-        let parts = match (kind, plan.prop) {
+        let mut parts = match (kind, plan.prop) {
             (ChildrenKind::List, Some(rp)) if plan.entries.is_empty() => rp.sel.parts().to_vec(),
             _ => Vec::new(),
         };
+        // A point's `xs`, as many as it has coordinates (#2989).
+        if plan.prop.is_some_and(|rp| rp.sel.is_list_parts())
+            && let Some(n) = self.static_entries(t, p)
+        {
+            parts.truncate(n);
+        }
         let record = self.parsed.record(t, e)?;
+        let mut made = Vec::new();
         let record = if parts.is_empty() {
             record.given_child_reference(p, self.ar.refs[p.index()].node, kind)
         } else {
@@ -263,14 +312,17 @@ impl<'a> Planning<'a> {
                     let mut part = self.ar.refs[p.index()].clone();
                     let rp = part.prop.expect("a combined prop");
                     part.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(pi.into()))));
-                    record::ListPiece::Reference(self.ar.push_ref(part))
+                    let q = self.ar.push_ref(part);
+                    made.push(q);
+                    record::ListPiece::Reference(q)
                 })
                 .collect();
             Some(record.given_children(pieces))
         };
         let record =
             record.ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
-        self.plan_record(t, e, component_type, record)
+        self.plan_record(t, e, component_type, record)?;
+        Ok(made)
     }
 
     /// Plans element `e` from `record` by its type's planner, as an element

@@ -3554,15 +3554,6 @@ expect:
     shows: "1 2 ( 5, 6 ) 1 2 ( 5, 6 ) ⟦e0095⟧ | 5 | | 5 |"
     diagnostics:
         - { level: error, marks: "$cc[1]", quotes: ["$cc[1]", "<else>"], code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3836, #4584"
-        reason: "copy on an <else> is not read, and an index after a <conditionalContent> is cells-not-indexable, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc2[1]"'
 ```
 
 ```yaml case
@@ -4933,12 +4924,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case
@@ -6547,15 +6532,6 @@ expect:
     shows: "5, 6 6 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: '<repeat name="e" extend="$cc[1]"/>', quotes: ["$cc[1]", "<repeat>"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#4584, #3045"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box; the repeat made from $cc[1] is its own error, cells-banned, whose message doesn't quote the reference or the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -6955,13 +6931,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
-    cells:
-        ref: "#3075"
-        reason: "nothing is reported, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$s[3]"'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case

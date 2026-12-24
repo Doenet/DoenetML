@@ -244,7 +244,13 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
-    let entries = ctx.list_entries(pieces.clone(), max)?;
+    // A list whose whole content is a point's coordinates as a list
+    // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
+    // the list passes to the point whole.
+    let entries = match pieces[..] {
+        [ListPiece::Reference(p)] if ctx.ref_list_parts(p) => vec![ListEntry::Ref(p)],
+        _ => ctx.list_entries(pieces.clone(), max)?,
+    };
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).
@@ -528,7 +534,7 @@ fn fit_entry(
         // (REFERENCES-2.2; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
-            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber { nan: false });
             Some(Source::computed(op, vec![held]))
         }
         // A text in a math list is the expression it writes, which the

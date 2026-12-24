@@ -1150,6 +1150,15 @@ impl Reader<'_> {
             tag: self.dast.str(node).to_string(),
         };
         for decl in decls {
+            // A `hide` written as a condition, which the type's planner
+            // reads (`hide="not $b"`, ATTRIBUTES-1.3).
+            if def.flags.hide_condition
+                && decl.name == "hide"
+                && self.condition_attr(node, decl.name)
+            {
+                record.values.push(AttrValue::Absent);
+                continue;
+            }
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
@@ -1720,6 +1729,26 @@ impl Reader<'_> {
             self.invalid_value(ar, node, a, InvalidKind::Keyword(&["true", "false"]));
         }
         boolean
+    }
+
+    /// Whether attribute `name` of `node` is written as a condition: a
+    /// reference among text that reads as logic or a comparison (`not
+    /// $b`, `$n > 2`). Marks it read, for the planner reads it.
+    fn condition_attr(&self, node: NodeId, name: &str) -> bool {
+        let d = self.dast;
+        let Some(a) = d.attr_peek(node, name) else {
+            return false;
+        };
+        let nodes = d.attr_children(a);
+        let condition = nodes.iter().any(|&n| d.kind(n) == NodeKind::Macro)
+            && nodes.iter().any(|&n| {
+                d.kind(n) == NodeKind::Text
+                    && crate::compile::stages::plan::reads_as_condition(d.str(n))
+            });
+        if condition {
+            d.attr(node, name);
+        }
+        condition
     }
 
     /// Attribute `decl` of `node`, planned from `scope`.
