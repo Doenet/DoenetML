@@ -229,7 +229,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let id = self
                 .p
                 .ar
-                .intern_literal(d, &format!("\\({}\\)", latex.trim()));
+                .intern_literal(d, &crate::program::text_ops::delimited_latex(&latex));
             return Ok(Some(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
         let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| {

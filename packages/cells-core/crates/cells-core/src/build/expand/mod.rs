@@ -761,6 +761,7 @@ impl<'c> Builder<'c> {
                 settings_from: Default::default(),
                 hidden_with: Default::default(),
                 entry_of: Default::default(),
+                shown_as_value: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
@@ -1793,6 +1794,9 @@ impl<'c> Builder<'c> {
             && self.compiled.plans.refs[plan.index()].then.is_none();
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
+        if prop.is_some_and(|rp| !entries && rp.is_own_parts()) {
+            self.components.shown_as_value.insert(idx);
+        }
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
         // A prop shows by its owner's display settings where it writes
         // none (ADR 0107).
@@ -2037,6 +2041,7 @@ impl<'c> Builder<'c> {
                     && then.is_none()
                 {
                     self.components.referent[idx.index()] = label;
+                    self.components.shown_as_value.insert(idx);
                 }
                 // An answer's credit shows the digits the answer asks
                 // (`displayDigitsForCreditAchieved`, #3760).
