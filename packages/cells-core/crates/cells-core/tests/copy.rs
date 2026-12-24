@@ -1005,3 +1005,34 @@ fn a_list_of_a_repeat_over_collected_inputs_reads_their_maths_and_extends() {
     assert_eq!(common::text(&doc, "p1"), "u, y");
     assert_eq!(common::text(&doc, "al1b"), "u, y");
 }
+
+/// A bare reference to a group from inside a repeat's iteration, or into
+/// an iteration by a literal index, copies the group as one in its own
+/// template does (REFERENCES-1.3), not refused as uncopyable.
+#[test]
+fn a_bare_group_reference_across_a_repeat_shows_the_group() {
+    for (src, shown) in [
+        (
+            r#"<group name="outer"><text>o</text></group><p name="p"><repeat for="1 2" valueName="v">[$outer]</repeat></p>"#,
+            "[o], [o]",
+        ),
+        (
+            r#"<p name="p"><repeat for="1 2" valueName="v" name="r"><group name="g"><text>a$v</text></group></repeat>[$r[2].g]</p>"#,
+            "a1, a2[a2]",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells-")),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shown,
+            "{src}"
+        );
+    }
+}
