@@ -2672,7 +2672,11 @@ mod tests {
         // (CORE-REQUESTS row 187).
         // `blank_valueless_leaf`: a reference that is a math to a component
         // with no value a math reads is a warning and the blank (#4513).
-        const PLAN_CTX_METHODS: usize = 177;
+        // `is_module_attr`: a module's list attribute is a capped list
+        // (ADR 0117, amended).
+        // `through_one_list`: a list input bound to a list whose only content
+        // is one list writes that list (#4106).
+        const PLAN_CTX_METHODS: usize = 179;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

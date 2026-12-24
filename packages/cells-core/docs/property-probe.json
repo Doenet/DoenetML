@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 90,
+            "computed": 85,
             "meta": 3,
             "style": 9
         },
-        "missing_properties": 118,
+        "missing_properties": 113,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 447,
+        "refused_attributes": 444,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -451,15 +451,7 @@
         },
         "cobwebPolyline": {
             "attributes": 40,
-            "missing": {
-                "computed": [
-                    "preserveSimilarity",
-                    "allowDilation",
-                    "verticesDraggable",
-                    "length",
-                    "center"
-                ]
-            },
+            "missing": {},
             "properties": 46,
             "refused": [
                 "disabled",
@@ -627,13 +619,7 @@
                 "controlVectors: cells-unsupported",
                 "controlPoints: cells-unsupported"
             ],
-            "refused": [
-                "disabled",
-                "periodic",
-                "extrapolateBackward",
-                "extrapolateForward",
-                "nearestPointAsCurve"
-            ]
+            "refused": ["disabled", "nearestPointAsCurve"]
         },
         "definition": {
             "attributes": 33,

@@ -3097,12 +3097,6 @@ steps:
     - { do: submit, name: q32, expect: { references: [{ ref: $q32.creditAchieved, value: 0.25 }] } }
     - { do: typeMath, name: q32, value: "1,2,3,4,5", expect: {} }
     - { do: submit, name: q32, expect: { references: [{ ref: $q32.creditAchieved, value: 0.8 }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a point's xs as an answer's content (q17) isn't compared as the list it is"
-        fails:
-            - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
 ```
 
 ```yaml case
