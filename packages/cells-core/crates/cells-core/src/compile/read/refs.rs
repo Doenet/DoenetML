@@ -1982,9 +1982,9 @@ impl<'a> SourceReader<'a> {
         if e0 == ElemId::new(0)
             && let Some(record) = self.settled.records.get(&cur_t)
         {
-            // Read whole it would be the iteration's components, which a
-            // reference doesn't copy yet.
-            if parts.len() == 1 || d.part_indices(parts[0]).next().is_some() {
+            // Read whole it is the iteration's components, as `$t[k]` is;
+            // an index into it isn't read yet.
+            if d.part_indices(parts[0]).next().is_some() {
                 return Err(Error::Unsupported(format!(
                     "'${display}' reads whole an item that holds several components; name one, as $d.P"
                 )));
