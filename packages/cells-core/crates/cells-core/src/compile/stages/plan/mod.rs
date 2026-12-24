@@ -78,6 +78,9 @@ struct Planning<'a> {
     /// and element: whether it is blank decides whether anything was
     /// entered (ANSWERS-1.9).
     response_kinds: Vec<(TemplateId, ElemId, ResponseKind)>,
+    /// The responses of a `<mathInput list>`, whose list of none is
+    /// nothing entered (ANSWERS-1.9).
+    list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
     /// The `<cell>`s that extend a place of a spreadsheet's grid
@@ -169,6 +172,7 @@ impl<'a> Planning<'a> {
             },
             clones: Clones::default(),
             response_kinds: Vec::new(),
+            list_responses: Default::default(),
             host: Default::default(),
             place_texts: Default::default(),
         }

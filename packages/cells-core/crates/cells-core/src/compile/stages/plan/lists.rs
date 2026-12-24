@@ -318,6 +318,11 @@ impl<'a> Planning<'a> {
             }
         }
         let ty = self.rd.referent_row(rt, x).component_type;
+        // An answer's whole record of several responses
+        // (`$a.submittedResponses`): one entry per response (#3706).
+        if let Some((made, _)) = self.rd.record_responses(&self.ar, t, p) {
+            return Splice::Entries(made.len());
+        }
         // A choice input's `choiceTexts` (or `choiceOrder`), one per
         // choice: as many entries as the choices written in it, when
         // nothing else (a repeat, a shuffle) gives it choices (#2995).
@@ -1583,6 +1588,10 @@ impl<'a> Planning<'a> {
                 rp.of,
                 PropSel::At(PropAt::Position(part as usize)),
             ));
+            return self.ar.push_ref(one);
+        }
+        // Entry `k` of an answer's whole record is its response `k`.
+        if let Some(one) = self.rd.record_entry(&self.ar, t, p, k) {
             return self.ar.push_ref(one);
         }
         // An entry of a wrapper of one is its component's (LISTS-2.4).
