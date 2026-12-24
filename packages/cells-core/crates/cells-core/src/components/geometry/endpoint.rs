@@ -35,8 +35,6 @@ component! {
         hideOffGraphIndicator: echo("false"),
         addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
         controlOrder: echo("0"),
-        // Its coordinates: two, as it has only `x` and `y`.
-        numDimensions: computed(OpSpec::Copy, [(2.0)]),
         switchable: echo("false"),
     }
     combined_props {

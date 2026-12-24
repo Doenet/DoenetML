@@ -205,6 +205,11 @@ pub(in crate::build) struct Builder<'c> {
     /// Point lists awaiting their synthesized children.
     pub(in crate::build) pointlists: Vec<CompIdx>,
     pub(in crate::build) collected: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Whether every collect has gathered.
+    pub(in crate::build) collects_done: bool,
+    /// The copies of a type with a list that wait for the collects: of an
+    /// item a collect gathers, or of such a copy (`copies_gathered`).
+    pub(in crate::build) waiting: Vec<Instance>,
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
@@ -719,6 +724,8 @@ impl<'c> Builder<'c> {
             collects: Vec::new(),
             pointlists: Vec::new(),
             collected: HashMap::default(),
+            collects_done: false,
+            waiting: Vec::new(),
             collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
@@ -1444,8 +1451,9 @@ impl<'c> Builder<'c> {
     // ---- resolution ----------------------------------------------------------
 
     /// Copies of a type with a list first, then placeholders without an
-    /// index (a collect may gather copies), then collects in document order
-    /// and point lists, then indexed placeholders (which may name a
+    /// index (a collect may gather copies), then collects in document order,
+    /// the copies that wait for them (of an item a collect gathers) and the
+    /// placeholders naming those, and point lists, then indexed placeholders (which may name a
     /// collect's items), then choices' and every prop's sources, then
     /// credit and section numbers.
     pub(in crate::build) fn resolve_all(&mut self) -> Result<()> {
@@ -1458,7 +1466,12 @@ impl<'c> Builder<'c> {
         }
         self.expand_rows();
         let pending = std::mem::take(&mut self.pending);
+        let mut waiting_refs = Vec::new();
         for &(idx, plan, scope, _) in pending.iter().filter(|p| !p.3) {
+            if !self.waiting.is_empty() && self.waits_for_collects(plan, scope) {
+                waiting_refs.push((idx, plan, scope));
+                continue;
+            }
             if let Err(e) = self.place(idx, plan, scope) {
                 self.fail_at(self.compiled.plans.refs[plan.index()].node);
                 return Err(e);
@@ -1468,6 +1481,23 @@ impl<'c> Builder<'c> {
         for comp in collects {
             if let Err(e) = self.expand_collect(comp) {
                 self.fail_at_comp(comp);
+                return Err(e);
+            }
+        }
+        self.collects_done = true;
+        let waiting = std::mem::take(&mut self.waiting);
+        for &inst in &waiting {
+            if let Err(e) = self.place_list_copy(inst, &mut Vec::new()) {
+                self.fail_at_comp(inst.comp);
+                return Err(e);
+            }
+        }
+        for inst in waiting {
+            self.own_constants(inst.comp);
+        }
+        for (idx, plan, scope) in waiting_refs {
+            if let Err(e) = self.place(idx, plan, scope) {
+                self.fail_at(self.compiled.plans.refs[plan.index()].node);
                 return Err(e);
             }
         }
@@ -2308,15 +2338,26 @@ impl<'c> Builder<'c> {
     /// as its referent has, each an alias of the referent's; a referent that
     /// is such a copy itself is placed first. A copy whose referent is
     /// missing holds the missing value. `visiting` holds the copies being
-    /// placed, so a loop of them is a cycle.
-    fn place_list_copy(&mut self, inst: Instance, visiting: &mut Vec<CompIdx>) -> Result<()> {
+    /// placed, so a loop of them is a cycle. False, placing nothing, for a
+    /// copy that waits for the collects (`copies_gathered`), or of one,
+    /// before they gather: it is placed after them.
+    fn place_list_copy(&mut self, inst: Instance, visiting: &mut Vec<CompIdx>) -> Result<bool> {
         let tpl = &self.compiled.plans.templates[inst.template.index()];
         let (el, plan) = (tpl.row(inst.elem), tpl.plan(inst.elem));
         let (component_type, extend_plan, n_props) =
             (el.component_type, plan.extend, plan.props.len());
         // Not such a copy, or placed already.
         if plan.list != ListLen::AsReferent || self.n_public[inst.comp.index()] != NONE {
-            return Ok(());
+            return Ok(true);
+        }
+        if !self.collects_done
+            && self
+                .compiled
+                .plans
+                .copies_gathered(inst.template, inst.elem)
+        {
+            self.wait_for_collects(inst);
+            return Ok(false);
         }
         if visiting.contains(&inst.comp) {
             return Err(Error::Cycle(self.slots().comp_label(inst.comp)));
@@ -2328,14 +2369,18 @@ impl<'c> Builder<'c> {
         let Some(referent) = referent else {
             self.n_public[inst.comp.index()] = component_type.prop_defs().len() as u32;
             self.allocate_slots(inst.comp, n_props);
-            return Ok(());
+            return Ok(true);
         };
         let ri = self.comp_instance[referent.index()];
         if !ri.is_none() {
             visiting.push(inst.comp);
             let r = self.instances[ri.index()];
-            self.place_list_copy(r, visiting)?;
+            let placed = self.place_list_copy(r, visiting)?;
             visiting.pop();
+            if !placed {
+                self.wait_for_collects(inst);
+                return Ok(false);
+            }
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
@@ -2366,7 +2411,52 @@ impl<'c> Builder<'c> {
             let s = self.slot(inst.comp, v.0);
             self.set_source(s, BuiltSource::Const(v.1));
         }
-        Ok(())
+        Ok(true)
+    }
+
+    /// Give each port of `comp`, a copy that waited for the collects,
+    /// that reaches an anonymous constant (a collect's style, which a
+    /// pruned build gives no slot) through slots of no template, that
+    /// constant as its own. Its template slot would otherwise name the
+    /// pooled constant's cell, which the template graph's walk, reading
+    /// the collect's port, did not find live: dead for every reader of
+    /// that constant (CORE-REQUESTS row 193).
+    fn own_constants(&mut self, comp: CompIdx) {
+        for pi in 0..self.slots().n_public(comp) {
+            let s = self.slot(comp, pi);
+            let mut at = s;
+            let mut hops = 0;
+            while let BuiltSource::Alias(next) = self.sources[at.index()] {
+                at = next;
+                hops += 1;
+                if self.slots().template_slot(at).is_some() || hops > 64 {
+                    break;
+                }
+            }
+            if at != s
+                && self.slot_comp[at.index()] == CompIdx::NONE
+                && let BuiltSource::Const(v) = self.sources[at.index()]
+            {
+                self.set_source(s, BuiltSource::Const(v));
+            }
+        }
+    }
+
+    /// Copy `inst` waits for the collects (`place_list_copy`).
+    fn wait_for_collects(&mut self, inst: Instance) {
+        if !self.waiting.iter().any(|w| w.comp == inst.comp) {
+            self.waiting.push(inst);
+        }
+    }
+
+    /// Whether placeholder `plan` read in `scope` names a copy that waits
+    /// for the collects: it is placed after that copy is. An error is left
+    /// for its placing.
+    fn waits_for_collects(&mut self, plan: RefId, scope: ScopeId) -> bool {
+        let Ok((Resolved::Comp(c), _)) = self.resolve(plan, scope) else {
+            return false;
+        };
+        self.waiting.iter().any(|w| w.comp == c)
     }
 
     /// The component an `extend` plan names from `scope`, of the copy's
