@@ -7,10 +7,10 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   183 | 6164 |    3% |
+| properties missing                                  |   160 | 6164 |    3% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   153 |      |       |
-| … meta                                              |     5 |      |       |
+| … computed                                          |   131 |      |       |
+| … meta                                              |     4 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
 | attributes refused                                  |   463 | 4863 |   10% |
@@ -46,7 +46,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
-| `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          4/22 |
+| `bestFitLine`                    |          3/37 |    0 |     0 |    0 |        3 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -69,7 +69,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
 | `circle`                         |          2/43 |    0 |     0 |    0 |        2 |         12/38 |
-| `clampFunction`                  |         15/54 |    0 |     2 |    0 |       13 |         16/35 |
+| `clampFunction`                  |          6/54 |    0 |     2 |    0 |        4 |         16/35 |
 | `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         14/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
@@ -104,10 +104,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |          2/50 |    0 |     0 |    1 |        1 |          7/28 |
 | `ellipsis`                       |           1/8 |    0 |     0 |    0 |        1 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `endpoint`                       |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
 | `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
-| `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `equilibriumPoint`               |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
 | `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -291,7 +291,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
 | `when`                           |          1/24 |    0 |     0 |    0 |        1 |          2/19 |
-| `wrapFunctionPeriodic`           |         15/54 |    0 |     2 |    0 |       13 |         16/35 |
+| `wrapFunctionPeriodic`           |          6/54 |    0 |     2 |    0 |        4 |         16/35 |
 | `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
 | `xor`                            |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
