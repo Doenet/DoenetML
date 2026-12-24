@@ -2210,16 +2210,6 @@ expect:
         - { level: warning, marks: condition="1=1", code: doenet-w0079 }
         - { level: warning, marks: condition="1=2", code: doenet-w0079 }
         - { level: warning, marks: condition="1>2", code: doenet-w0079 }
-expectedFailures:
-    cells:
-        ref: "#4752"
-        reason: "a copy of a conditionalContent is refused, and the condition beside a case gives no warning (#3834)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "condition=\"2>3\""'
-            - 'after the load: no warning at "condition=\"1=1\""'
-            - 'after the load: no warning at "condition=\"1=2\""'
-            - 'after the load: no warning at "condition=\"1>2\""'
 ```
 
 ```yaml case
@@ -2250,14 +2240,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after step 1 (setBoolean): q shows"
-    cells:
-        ref: "#4752"
-        reason: "a copy of a conditionalContent is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"true\""'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "condition=\"true\""'
 ```
 
 ```yaml case

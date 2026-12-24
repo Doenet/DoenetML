@@ -85,10 +85,9 @@ impl Outlining<'_> {
             .choice_prop()
             .is_some();
         let tag = d.str(el).to_string();
-        // Taken, so a choice in a branch outlined here is read as written.
-        let choice_own = self.choice_own.take();
-        let extends = d.extend_attr_count(el) > 0 && choice_own.is_none();
-        let choice_own = choice_own.filter(|&o| o != NodeId::NONE);
+        // Of this choice alone: a choice it holds is outlined as written.
+        let made = self.choice_made.take();
+        let extends = d.extend_attr_count(el) > 0 && made.is_none();
         if d.attr(el, "copySource").is_some() {
             return Err(Error::Banned(format!(
                 "extend on a <{tag}>: reference its interface names instead"
@@ -101,6 +100,20 @@ impl Outlining<'_> {
         if extends {
             self.choice_extends.push((t, e));
             return Ok(());
+        }
+        let as_written = made.is_none();
+        let made = made.unwrap_or_default();
+        // A `condition` written beside cases is ignored
+        // (conditionalContent.condition-with-cases).
+        if reactive
+            && as_written
+            && tag != "group"
+            && d.children(el)
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "case" | "else"))
+            && d.attr(el, "condition").is_some()
+        {
+            self.warn_condition_ignored(el);
         }
         // (condition attribute, body nodes, weight) per branch, and its key.
         let mut branches: Vec<(Option<AttrId>, Vec<NodeId>, f64)> = Vec::new();
@@ -132,47 +145,50 @@ impl Outlining<'_> {
             branches.push((d.attr(el, "rendered"), d.children(el).to_vec(), 1.0));
             branch_keys.push("body".into());
             keeps_blank.push(self.blank_receiver);
-        } else if reactive && !d.children(el).iter().any(|&n| is_branch(n)) {
-            // Its own condition and content, the one branch; with no
-            // condition, always shown (#3765). A copy or an extend rebuilt
-            // from it takes the condition it writes itself, and the
-            // children it writes after its referent's (#3767).
-            let own = choice_own.filter(|&o| d.kind(o) == NodeKind::Element);
-            let condition = own
-                .and_then(|o| d.attr(o, "condition"))
-                .or_else(|| d.attr(el, "condition"));
-            let mut body = d.children(el).to_vec();
-            if let Some(o) = own {
-                body.extend_from_slice(d.children(o));
-            }
-            branches.push((condition, body, 1.0));
-            branch_keys.push("body".into());
-            keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
         } else {
-            // A `condition` written beside cases is read, so that it is
-            // ignored with the warning planning gives at it, not refused
-            // as unread (conditionalContent.md).
-            if reactive {
-                d.attr(el, "condition");
-            }
             let want = if reactive {
                 "<case> or <else>"
             } else {
                 "<option>"
             };
-            for &n in d.children(el) {
+            // Its own condition and content, the one branch; with no
+            // condition, always shown (#3765). A copy of it takes the
+            // condition it writes itself, the children it writes after its
+            // referent's (#3767), and then the cases it writes.
+            let one_case = reactive && self.is_one_case(el);
+            let whole_body = one_case && !d.children(el).iter().any(|&n| is_branch(n));
+            if whole_body {
+                let condition = made.condition.or_else(|| d.attr(el, "condition"));
+                let mut body = d.children(el).to_vec();
+                body.extend(made.body.iter().flat_map(|&n| self.branch_body(n)));
+                branches.push((condition, body, 1.0));
+                branch_keys.push("body".into());
+                keeps_blank.push(super::blank_text::keeps_blank_text(&self.author_tag(el)));
+                written_in.push(None);
+            }
+            let written = if whole_body { &[] } else { d.children(el) };
+            for &n in written.iter().chain(&made.branches) {
                 match d.kind(n) {
                     NodeKind::Text if d.str(n).trim().is_empty() => {}
                     NodeKind::Other => {}
+                    // The content a copy of a conditional written with cases
+                    // writes, with no case of its own: one more case, always
+                    // shown when reached, its condition ignored.
+                    NodeKind::Element
+                        if reactive
+                            && made.branches.contains(&n)
+                            && (d.str(n) == "conditionalContent" || self.made_by_sugar(n)) =>
+                    {
+                        branches.push((None, self.branch_body(n), 1.0));
+                        branch_keys.push(branch_key(n));
+                        keeps_blank.push(self.blank_receiver);
+                        written_in.push(None);
+                    }
                     NodeKind::Element if reactive && matches!(d.str(n), "case" | "else") => {
-                        // A copy's own `condition` is that of the one case
-                        // its referent's `condition` is written as (#3767).
-                        let own_condition = choice_own
-                            .filter(|&o| d.kind(o) == NodeKind::Element)
-                            .and_then(|o| d.attr(o, "condition"))
-                            .filter(|_| {
-                                d.children(el).iter().filter(|&&k| is_branch(k)).count() == 1
-                            });
+                        // The one case a `condition` is written as takes the
+                        // condition and the content a copy writes (#3767).
+                        let of_copy = one_case && self.made_by_sugar(n);
+                        let own_condition = made.condition.filter(|_| of_copy);
                         // A case or an else written with `copy` is the one it
                         // names, less what it writes itself (#3836).
                         let source = self.copied_branch(n, d.str(n))?;
@@ -181,6 +197,9 @@ impl Outlining<'_> {
                             .or_else(|| source.and_then(|s| d.attr(s, "condition")));
                         let mut body = source.map(|s| self.branch_body(s)).unwrap_or_default();
                         body.extend(self.branch_body(n));
+                        if of_copy {
+                            body.extend(made.body.iter().flat_map(|&n| self.branch_body(n)));
+                        }
                         branches.push((condition, body, 1.0));
                         branch_keys.push(branch_key(n));
                         keeps_blank.push(self.blank_receiver);
@@ -239,8 +258,8 @@ impl Outlining<'_> {
         // one option a select picks (`$s.x`); any other is planned with
         // the choice and evaluated by the check, which also checks the
         // select can draw its picks (ADR 0037).
-        let (num_to_select, with_replacement) = if reactive {
-            (Some(1), false)
+        let (num_to_select, count_at, with_replacement) = if reactive {
+            (Some(1), None, false)
         } else {
             // A select's `type` is the type the parser's normalizer wrapped
             // each piece of its bare text in, one option a piece
@@ -275,13 +294,18 @@ impl Outlining<'_> {
             // copy="$s" numToSelect="2"/>`) picks as many; else the
             // source's (#3893).
             let own_count = |name: &str| {
-                choice_own
-                    .filter(|&o| d.kind(o) == NodeKind::Element && d.attr_peek(o, name).is_some())
+                made.own
+                    .filter(|&o| {
+                        o != NodeId::NONE
+                            && d.kind(o) == NodeKind::Element
+                            && d.attr_peek(o, name).is_some()
+                    })
                     .unwrap_or(el)
             };
             let count_node = own_count("numToSelect");
             let replacement_node = own_count("withReplacement");
-            let num = match d.attr(count_node, "numToSelect") {
+            let count_at = d.attr(count_node, "numToSelect");
+            let num = match count_at {
                 Some(a) if self.rd().attr_text(a).is_some() => {
                     Some(self.rd().literal_attr(a, "numToSelect")?)
                 }
@@ -298,6 +322,7 @@ impl Outlining<'_> {
             }
             (
                 num.map(|n| n as u32),
+                count_at,
                 self.rd().attr_flag(replacement_node, "withReplacement"),
             )
         };
@@ -316,6 +341,7 @@ impl Outlining<'_> {
         let options: Vec<NodeId> = d
             .children(el)
             .iter()
+            .chain(&made.branches)
             .copied()
             .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "option")
             .collect();
@@ -404,6 +430,7 @@ impl Outlining<'_> {
             branch_keys,
             conditions: branches.iter().map(|b| b.0).collect(),
             num_to_select,
+            count_at,
             with_replacement,
             weights: branches.iter().map(|b| b.2).collect(),
             for_variants: if for_variants.iter().any(|v| !v.is_empty()) {
@@ -615,6 +642,21 @@ impl Outlining<'_> {
             _ => d.children(n).to_vec(),
         }
     }
+}
+
+/// What the copies a choice is made through write on it, over what its
+/// source's DoenetML says (COPIES-1.10, COPIES-1.12).
+#[derive(Debug, Clone, Default)]
+pub(super) struct ChoiceMade {
+    /// The last of them, whose `numToSelect` and `withReplacement` count;
+    /// writing none, it takes its referent's.
+    own: Option<NodeId>,
+    /// The condition of its one case, the last written.
+    condition: Option<AttrId>,
+    /// What holds content written to join that case, in order.
+    body: Vec<NodeId>,
+    /// The cases or options written after its source's.
+    branches: Vec<NodeId>,
 }
 
 /// What an option holds, for a bare reference to its pick.
@@ -954,6 +996,7 @@ impl Outlining<'_> {
             branch_keys: vec!["body".into()],
             conditions: vec![None],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0],
             for_variants: Vec::new(),
@@ -1066,12 +1109,12 @@ impl Outlining<'_> {
                 }
                 return self.add_prop_choice(t, e, q);
             }
+            self.refuse_choice_changed_by_extend(t, e, p)?;
+            let own = self.outlined(t).elems[e.index()].node;
             let source = self.source_node(rt, re);
             self.outlined_mut(t).elems[e.index()].source = source;
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
             let was = std::mem::replace(&mut self.no_branch_names, true);
-            let own = self.outlined(t).elems[e.index()].node;
-            let was_own = self.choice_own.replace(own);
             // A choice extending another in a branch of the referent is made
             // before what links to it.
             if depth < 16 {
@@ -1081,12 +1124,15 @@ impl Outlining<'_> {
                     }
                 }
             }
+            let made = self.made_through(own, source, reactive, (rt, re));
+            self.choices_made.insert((t, e), made.clone());
+            let was_made = self.choice_made.replace(made);
             let copies = self.repeat_copies.len();
             let extends = self.choice_extends.len();
             let groups = self.container_copies.len();
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
-            self.choice_own = was_own;
+            self.choice_made = was_made;
             // A copy of a repeat in a branch outlined here is built with it:
             // the pass over those written has run.
             for (bt, be) in self.repeat_copies.split_off(copies) {
@@ -1125,6 +1171,7 @@ impl Outlining<'_> {
                 let theirs = self.settled.choices[cid.index()].clone();
                 if !writes("numToSelect") {
                     self.settled.choices[mine.index()].num_to_select = theirs.num_to_select;
+                    self.settled.choices[mine.index()].count_at = theirs.count_at;
                 }
                 if !writes("withReplacement") {
                     self.settled.choices[mine.index()].with_replacement = theirs.with_replacement;
@@ -1160,6 +1207,183 @@ impl Outlining<'_> {
 }
 
 impl Outlining<'_> {
+    /// [`Self::add_choice`] of a container copy's clone `e` of choice `of`,
+    /// whose DoenetML is `source`: with what a copy that made `of` wrote,
+    /// its condition or count and the branches it added.
+    pub(super) fn add_choice_again(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        source: NodeId,
+        of: (TemplateId, ElemId),
+    ) -> Result<()> {
+        let body = self.outlined(of.0).elems[of.1.index()].body.clone();
+        if let Some(made) = self.choices_made.get(&of).cloned() {
+            self.choices_made.insert((t, e), made.clone());
+            self.choice_made = Some(made);
+        }
+        self.add_choice(t, e, source)?;
+        // As many picks as its original's, which a copy of a copy takes
+        // from its own source.
+        if let Body::Choice(theirs) = body
+            && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
+            && !self.settled.choices[mine.index()].reactive
+        {
+            let theirs = &self.settled.choices[theirs.index()];
+            let (count, at) = (theirs.num_to_select, theirs.count_at);
+            let again = theirs.with_replacement;
+            let mine = &mut self.settled.choices[mine.index()];
+            mine.num_to_select = count;
+            mine.count_at = at;
+            mine.with_replacement = again;
+        }
+        Ok(())
+    }
+
+    /// What makes a choice from choice `of`, whose DoenetML is `source`:
+    /// what `own`, the copy naming it, writes, with what the copies that
+    /// made `of` wrote.
+    fn made_through(
+        &mut self,
+        own: NodeId,
+        source: NodeId,
+        reactive: bool,
+        of: (TemplateId, ElemId),
+    ) -> ChoiceMade {
+        let d = self.dast;
+        let mut made = self.choices_made.get(&of).cloned().unwrap_or_default();
+        made.own = None;
+        if own == NodeId::NONE
+            || d.kind(own) != NodeKind::Element
+            || !matches!(d.str(own), "select" | "conditionalContent" | "feedback")
+        {
+            return made;
+        }
+        made.own = Some(own);
+        if !reactive {
+            // Its `type` is what its own bare text is read as.
+            d.attr(own, "type");
+            made.branches.extend(
+                d.children(own)
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "option"),
+            );
+            return made;
+        }
+        // On a copy of one case, the condition and the content written are
+        // that case's (COPIES-1.12); on one of several, or of one written
+        // as a `<case>`, a condition is ignored.
+        let one = self.is_one_case(source) && made.branches.is_empty();
+        let cases: Vec<NodeId> = d
+            .children(own)
+            .iter()
+            .copied()
+            .filter(|&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "case" | "else"))
+            .collect();
+        // Content with no case: the case the parser put it in, or the
+        // copy's own children.
+        let content = match cases.as_slice() {
+            [] => d
+                .children(own)
+                .iter()
+                .any(|&n| !self.rd().is_blank(n))
+                .then_some(own),
+            [n] if self.made_by_sugar(*n) => Some(*n),
+            _ => None,
+        };
+        for at in [Some(own), content.filter(|&n| n != own)]
+            .into_iter()
+            .flatten()
+        {
+            match d.attr(at, "condition") {
+                Some(a) if one => made.condition = Some(a),
+                Some(_) => self.warn_condition_ignored(at),
+                None => {}
+            }
+        }
+        match content {
+            Some(n) if one => made.body.push(n),
+            Some(n) => made.branches.push(n),
+            None => made.branches.extend(cases),
+        }
+        made
+    }
+
+    /// Whether conditional `el` is one case, its `condition` and its
+    /// content: written with no `<case>` or `<else>`, or in the case the
+    /// parser puts such content in.
+    fn is_one_case(&self, el: NodeId) -> bool {
+        let d = self.dast;
+        let mut cases = d
+            .children(el)
+            .iter()
+            .filter(|&&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "case" | "else"));
+        match (cases.next(), cases.next()) {
+            (None, _) => true,
+            (Some(&n), None) => self.made_by_sugar(n),
+            _ => false,
+        }
+    }
+
+    /// Whether case `n` is the one the parser puts a conditional's content
+    /// in, not one the author wrote.
+    fn made_by_sugar(&self, n: NodeId) -> bool {
+        self.dast.attr_peek(n, "_madeBySugar").is_some()
+    }
+
+    fn warn_condition_ignored(&mut self, at: NodeId) {
+        self.ar.warn_at_attr(
+            at,
+            "condition",
+            "doenet-w0079",
+            "Attribute `condition` is ignored on a `<conditionalContent>` component with case or else children.",
+        );
+    }
+
+    /// An `extend` written as the tag of the choice `p` names is that
+    /// choice again (REFERENCES-1.9): what would choose otherwise, an
+    /// attribute that decides it or content of its own, is an error at it.
+    fn refuse_choice_changed_by_extend(&self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let d = self.dast;
+        let row = &self.outlined(t).elems[e.index()];
+        let own = row.node;
+        if row.cloned
+            || row.copy != CopyKind::Extend
+            || own == NodeId::NONE
+            || d.kind(own) != NodeKind::Element
+            || d.attr_peek(own, "extend").is_none()
+        {
+            return Ok(());
+        }
+        let deciding: &[&str] = match d.str(own) {
+            "select" => &["numToSelect", "withReplacement", "type"],
+            "conditionalContent" => &["condition"],
+            _ => return Ok(()),
+        };
+        let referent = format!("${}", self.ar.ref_display(d, p));
+        let tag = d.str(own).to_string();
+        if let Some(attribute) = d
+            .attrs(own)
+            .map(|a| d.attr_name(a))
+            .find(|n| deciding.iter().any(|k| k.eq_ignore_ascii_case(n)))
+        {
+            return Err(Error::ExtendAttributeChangesContent {
+                attribute: attribute.to_string(),
+                referent,
+                tag,
+            });
+        }
+        if d.children(own).iter().any(|&k| match d.kind(k) {
+            NodeKind::Text => !d.str(k).trim().is_empty(),
+            NodeKind::Other => false,
+            _ => true,
+        }) {
+            return Err(Error::ExtendChildrenChangeContent { referent, tag });
+        }
+        Ok(())
+    }
+
     /// The branches of choice `own`, rebuilt from choice `src`, which
     /// reference `p` names, shown again (an extend, a bare reference, a
     /// clone in a container so shown; not a copy of either kind): each

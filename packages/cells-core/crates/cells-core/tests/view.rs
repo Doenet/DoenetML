@@ -5434,8 +5434,7 @@ fn a_reference_in_a_graph_says_it_was_made_by_one() {
 /// An entry's hide and hidden: a computed list's (a `<cumulativeSum>`'s)
 /// are the list's own; a typed list of references, each to one value,
 /// reads its `k`-th one's; a vector list's entry `value` is its
-/// displacement, by index too; and an index past the end of a list in
-/// error is no second error (stream 14's reds of 167269889 and 482edbac5).
+/// displacement, by index too (stream 14's reds of 167269889 and 482edbac5).
 #[test]
 fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
     let doc = load(
@@ -5447,8 +5446,8 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
         doc.rendered_text(p),
         "true true false false|false false|3 (3, 4)"
     );
-    // A reference after a sequence among other items, its list an error:
-    // the error is the list's alone.
+    // An entry after a sequence among other items, its place found from
+    // the sequence's count (#3847).
     let doc = load(
         r#"<mathInput name="k" prefill="2"/><p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>7</number></list></p><p name="p">$s[4]</p>"#,
     )
@@ -5459,7 +5458,8 @@ fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
         .filter(|d| d.code != "doenet-a0003")
         .map(|d| d.code.to_string())
         .collect();
-    assert_eq!(codes, vec!["cells-unsupported".to_string()]);
+    assert!(codes.is_empty(), "{codes:?}");
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "7");
 }
 
 /// A list written as nothing but an `extend` (or `copy`) of a repeat is
@@ -5781,8 +5781,7 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
 #[test]
 fn a_list_reads_a_collect_of_texts_as_its_entries() {
     // #3847: a collect of texts or booleans named whole in a list is its
-    // items, of the type it gathers, written last (a capped list); before
-    // other items, refused (points: `collect_points.rs`). A paragraph's text nothing names warns of nothing.
+    // items, of the type it gathers, before other items too (points: `collect_points.rs`). A paragraph's text nothing names warns of nothing.
     let doc = load(
         r#"<section name="s"><text>apple</text><text>fig</text><boolean>true</boolean><math displayDigits="5">3.14159</math></section><setup><collect componentType="text" from="$s" name="ct" /><collect componentType="boolean" from="$s" name="cb" /></setup><p name="a"><list name="ul">$ct</list>|$ul[2]|<list>kiwi $ct</list>|<list>false $cb</list>|<count>$ul</count></p><p name="b"><list>$ct kiwi</list></p><text>$ct</text>"#,
     )
@@ -5798,13 +5797,9 @@ fn a_list_reads_a_collect_of_texts_as_its_entries() {
         .filter(|d| d.code.starts_with("cells-"))
         .map(|d| d.message.clone())
         .collect();
-    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
-    assert!(unsupported[0].contains("write it last"));
-    // An error at the reference, a blank entry: the paragraph is kept,
-    // its text read where a display setting is written beside a `<text>`
-    // of a reference.
+    assert!(unsupported.is_empty(), "{unsupported:?}");
     let b = doc.resolve_path("b").unwrap();
-    assert_eq!(doc.rendered_text(b), "\u{ff3f}, kiwi");
+    assert_eq!(doc.rendered_text(b), "apple, fig, kiwi");
     let doc = load(
         r#"<section name="s"><number displayDigits="5">3.14159</number><number>4</number></section><p name="a"><collect componentType="number" from="$s" name="cn" /></p><text>$cn</text>"#,
     )

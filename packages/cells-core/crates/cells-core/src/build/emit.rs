@@ -693,6 +693,10 @@ impl Emit<'_> {
             }
             self.x.components.echo_cells = echo_cells;
         }
+        self.x.components.entry_by_cell = std::mem::take(&mut self.x.entry_slots)
+            .into_iter()
+            .map(|(c, list, base, s)| (c, (list, base, slot_to_cell[s.index()])))
+            .collect();
         // The style overrides written as a reference, which the document
         // reads by component (#3010).
         let overrides = &self.x.compiled.plans.style_overrides;

@@ -178,8 +178,9 @@ impl Seal<'_> {
                             Source::Leaf(Leaf::Const(_)) => true,
                             Source::Flow(Flow::Alias(Arg::Ref(..))) => {
                                 let r = &reads[t.index()][slot];
-                                !r.is_empty()
-                                    && r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
+                                // One that lands on no typed port (an item of
+                                // an empty list, a whole pick) reads none.
+                                r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
                             }
                             _ => false,
                         };
@@ -306,7 +307,14 @@ impl Seal<'_> {
                     let missing = match &tpl.plan(e).props[pi] {
                         Source::Leaf(Leaf::Const(_)) => true,
                         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            self.ar.refs[p.index()].names_nothing() || names_box(t, *p)
+                            // A whole item (a pick whose options are of
+                            // unlike types, an entry that is a conditional)
+                            // is refused where it is read, after sealing.
+                            let plan = &self.ar.refs[p.index()];
+                            let whole_item = !plan.entries.is_empty()
+                                || plan.prop.is_none()
+                                    && matches!(plan.steps.last(), Some(Step::Item(..)));
+                            plan.names_nothing() || names_box(t, *p) || whole_item
                         }
                         _ => false,
                     };
