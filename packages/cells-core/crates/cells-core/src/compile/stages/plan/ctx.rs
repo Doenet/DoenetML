@@ -3398,6 +3398,29 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((count, items))
     }
 
+    /// The collect of points `p` names whole by a path of names alone, as a
+    /// capped list's points (#3847): a reference to how many it gathers and
+    /// one to each of its first `cap` (`$c[k]`), the missing value past its
+    /// end. None for anything else.
+    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        let &Step::Elem(x) = r.steps.last()? else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        if component_type != crate::components::Role::ListPoint.ty() {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let items = (1..=cap)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<_>>()?;
+        Some((count, items))
+    }
+
     /// The `<collect>` of texts or booleans `p` names whole by a path of
     /// names alone, as a capped list's items (#3847): a reference to how
     /// many it gathers, one to each of its first `cap` (`$c[k]`), the
@@ -4244,7 +4267,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0074).
     pub(crate) fn source_text(&self, source: &Source) -> Option<String> {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => {
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
             Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
@@ -4265,7 +4288,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn operand_expr(&mut self, source: &Source) -> Option<ExprId> {
         let ar = &mut self.p.ar;
         Some(match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
             Source::Flow(Flow::Math(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));

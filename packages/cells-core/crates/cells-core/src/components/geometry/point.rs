@@ -572,10 +572,7 @@ pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -
     coords
         .into_iter()
         .enumerate()
-        .map(|(j, s)| match s {
-            Source::Leaf(Leaf::Given(v)) => Wire::given(id(j), v),
-            other => other.into(),
-        })
+        .map(|(j, s)| Wire::scalar(s, id(j)))
         .collect()
 }
 

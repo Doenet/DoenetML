@@ -2822,7 +2822,18 @@ impl<'a> SourceReader<'a> {
                         At::Elem(e)
                             if let Some(k) = (!after_iface)
                                 .then(|| self.item_by_name(cur_t, e, name))
-                                .flatten() =>
+                                .flatten()
+                                // The vertices of a shape over iterations
+                                // read whole are the shape, which no reader
+                                // takes as its vertices: an error, never a
+                                // blank (#3847).
+                                .filter(|k| {
+                                    let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                                    k.is_some()
+                                        || ty.def().machinery != Some(Machinery::OverIterations)
+                                        || !ty.is_graphical()
+                                        || d.part_indices(part).next().is_some()
+                                }) =>
                         {
                             if let (Some(k), &Body::Repeat { template }) =
                                 (k, &self.outlined(cur_t).elems[e.index()].body)

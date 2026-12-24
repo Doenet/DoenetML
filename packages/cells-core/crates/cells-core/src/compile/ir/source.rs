@@ -72,8 +72,10 @@ pub(crate) enum Source {
 #[derive(Debug, Clone)]
 pub(crate) enum Leaf {
     /// A given value: the attribute's, or the type's default
-    /// without one.
-    Given(f64),
+    /// without one. With it, the text of the exact number it was written
+    /// as, for a coordinate that is no integer or decimal (`1/2`; ADR 0141),
+    /// or [`StrId::NONE`].
+    Given(f64, StrId),
     /// A given text value holding this string, or none (blank).
     GivenText(Option<StrId>),
     /// A given math value (an unbound mathInput's `expr`, an answer's
@@ -232,7 +234,7 @@ impl Source {
     /// The number a planned value is as written: a literal's.
     pub(crate) fn literal(&self) -> Option<f64> {
         match self {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
             _ => None,
         }
     }
@@ -260,7 +262,7 @@ impl Source {
 
     /// A given value.
     pub(crate) fn given(v: f64) -> Self {
-        Source::Leaf(Leaf::Given(v))
+        Source::Leaf(Leaf::Given(v, StrId::NONE))
     }
     /// A constant.
     pub(crate) fn constant(v: f64) -> Self {
@@ -444,7 +446,7 @@ mod tests {
         let p = RefId::new(0);
         let expr = ExprId::new(0);
         let leaves = [
-            (Leaf::Given(1.0), true),
+            (Leaf::Given(1.0, StrId::NONE), true),
             (Leaf::GivenText(None), true),
             (Leaf::GivenMath(None), true),
             (Leaf::Const(1.0), true),

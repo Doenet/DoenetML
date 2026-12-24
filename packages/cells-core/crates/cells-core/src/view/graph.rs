@@ -14,7 +14,7 @@ use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, flag, hidden_by_hide, kept_child, prop_cell};
 use super::rest::short_description;
-use super::values::{format_number_decimals, js_number, number_latex};
+use super::values::{format_number_decimals, js_number};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -154,7 +154,7 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
                 if m {
                     BLANK.to_string()
                 } else {
-                    number_latex(r.cell(cell))
+                    r.held_latex(cell)
                 }
             })
             .collect();
@@ -163,7 +163,7 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
             _ => format!("\\left( {} \\right)", entries.join(", ")),
         };
     }
-    let values: Vec<f64> = cells.iter().map(|&cell| r.cell(cell)).collect();
+    let values: Vec<f64> = cells.iter().map(|&cell| r.shown_value(cell)).collect();
     // A coordinate that is no number shows its math (#3441).
     let engine = &r.doc.math.engine;
     r.display(c).coords_latex_with(&values, |v| {
@@ -897,7 +897,7 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         // A coordinate that is no number shows its math (#3441).
         let entries: Vec<String> = cells
             .into_iter()
-            .map(|cell| match r.cell(cell) {
+            .map(|cell| match r.shown_value(cell) {
                 v if crate::program::symbolic_handle(v).is_some() => {
                     r.number_shown_latex(v, &crate::sym::Display::default())
                 }

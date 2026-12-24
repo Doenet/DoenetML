@@ -455,12 +455,6 @@ refuses a property after a property).
 name: a property after a math property is that math's
 doenetML: <point name="Q">(x^2,2)</point><p>$Q.x.latex</p>
 expect: { shows: "(x^{2}, 2) x^{2}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -545,13 +539,6 @@ doenetML: |
     <p name="p">$Q.x.latex|$Q.xs[1].latex|$Q.x.text|$Q.xs[1].text|$Q.coords.text|$Q.x.latex.text</p>
     <p name="q">$Q.latex|$Q.coords.latex</p>
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -695,14 +682,6 @@ steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3, 8)|\\frac{1}{2}" }], renders: { l: { points: [[3, 8], [9, 10]] } } } }
     - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }, { name: ti, shows: "[5]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
-        fails:
-            - "after the load: p shows"
-            - "after the load: ti shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

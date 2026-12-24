@@ -165,6 +165,9 @@ impl Document {
         {
             return v != 0.0;
         }
+        if self.shows_a_vertex(c) {
+            return false;
+        }
         let mut k = Some(c);
         while let Some(at) = k {
             match self.own_setting(at, "hide", 1.0, &mut Vec::new()) {
@@ -182,6 +185,31 @@ impl Document {
                 }
                 None => k = self.components.referent(at),
             }
+        }
+        false
+    }
+
+    /// Whether `c`, or what it is made from before any `hide` is written,
+    /// refers to a vertex a shape draws itself (`$p.vertices[2]` of a
+    /// `<regularPolygon>`, ADR 0091): the vertex is hidden as a point of its
+    /// own only where it stands, in the shape, so a reference shows it.
+    pub(crate) fn shows_a_vertex(&self, c: CompIdx) -> bool {
+        let mut at = c;
+        for _ in 0..self.n_components() {
+            if self.attr_text(at, "hide").is_some() {
+                return false;
+            }
+            let Some(of) = self.components.referent(at) else {
+                return false;
+            };
+            if self.parent(of).is_some_and(|p| {
+                let ty = self.component_type(p);
+                ty.def().items_named.is_some()
+                    && ty.renders() == crate::components::Renders::InGraph
+            }) {
+                return true;
+            }
+            at = of;
         }
         false
     }
