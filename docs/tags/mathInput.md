@@ -408,7 +408,7 @@ principle: TYPES-2.5
 name: a reading setting written with a reference is read without it
 doenetML: <boolean name="t">true</boolean><mathInput name="mi" unionFromU="$t"/><p name="p">$mi</p>
 expect:
-    shows: "true [] ＿"
+    shows: "true [] ⟦⟧ ＿"
     diagnostics:
         - { level: error, marks: unionFromU="$t", code: doenet-e0090 }
 steps:
@@ -425,15 +425,10 @@ expectedFailures:
         ref: "#3629"
         reason: "no error: unionFromU follows the boolean, and A U B is a union"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "unionFromU=\"$t\""'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
-    cells:
-        ref: "#2996"
-        reason: "a reading setting written with a reference makes the whole input an error box, where TYPES-2.5 makes the tag without it"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ```yaml case
