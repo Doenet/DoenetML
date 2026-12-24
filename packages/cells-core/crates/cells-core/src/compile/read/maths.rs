@@ -386,7 +386,9 @@ impl SourceReader<'_> {
                 // #4315).
                 && (self.dast.kind(m) == NodeKind::Macro
                     || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
-                && (products || self.names_a_list_value(ar, t, p))
+                && (products
+                    || self.names_a_list_value(ar, t, p)
+                    || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
                 && !placeholder_an_entry(toks, k)
             {
                 let display = self.dast.macro_display(m);

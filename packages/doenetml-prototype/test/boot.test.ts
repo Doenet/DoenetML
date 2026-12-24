@@ -220,6 +220,72 @@ describe("the worker's handshake", () => {
         }
     });
 
+    it("keeps the document when a rebuild supersedes a failing state load", async () => {
+        // Ported from bootSupersession's case: a load overtaken while it
+        // reads the saved state fails later, and that is not the
+        // successor's to show.
+        let fail: ((e: Error) => void) | undefined;
+        let loads = 0;
+        config.__doenetTestCoreInitHook = (phase: string) => {
+            if (phase !== "stateLoad") return undefined;
+            loads++;
+            return loads === 1
+                ? new Promise<void>((_, reject) => (fail = reject))
+                : undefined;
+        };
+        const worker = fakeWorker();
+        const { store, failed, terminate } = storeWith(worker);
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+        try {
+            const first = store.dispatch(
+                dastActions.setSourceAndStartWorker({
+                    source: "<p>first</p>",
+                    flags: defaultFlags,
+                }) as any,
+            );
+            await vi.waitFor(() => expect(loads).toBe(1));
+            await store.dispatch(
+                dastActions.setSourceAndStartWorker({
+                    source: "<p>rebuilt</p>",
+                    flags: defaultFlags,
+                }) as any,
+            );
+            expect(worker.returnDast).toHaveBeenCalledTimes(1);
+            fail!(new Error("state load failed after being superseded"));
+            await first;
+
+            const core = coreSelector(store.getState());
+            expect(core.inErrorState).toBe(false);
+            expect(core.loadError).toBeFalsy();
+            expect(failed).not.toHaveBeenCalled();
+            expect(terminate).not.toHaveBeenCalled();
+            expect(
+                worker.setSource.mock.calls.map((c: any[]) => c[0].source),
+            ).toEqual(["<p>rebuilt</p>"]);
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    it("does not abort an evaluation that is slow but alive: only the handshake is time-boxed", async () => {
+        // Ported from viewerRenderStall's case.
+        config.coreHandshakeWatchdogMs = 50;
+        config.__doenetTestCoreInitHook = (phase: string) =>
+            phase === "generate"
+                ? new Promise((r) => setTimeout(r, 300))
+                : undefined;
+        const worker = fakeWorker();
+        const { store, failed, terminate } = storeWith(worker);
+
+        await load(store);
+
+        expect(worker.returnDast).toHaveBeenCalledTimes(1);
+        expect(worker.initialize).toHaveBeenCalledTimes(1);
+        expect(failed).not.toHaveBeenCalled();
+        expect(terminate).not.toHaveBeenCalled();
+        expect(coreSelector(store.getState()).inErrorState).toBe(false);
+    });
+
     it("fails at once, without retrying, a handshake that fails rather than hangs", async () => {
         const phases: string[] = [];
         config.__doenetTestCoreInitHook = (phase: string) => {

@@ -2153,8 +2153,8 @@ expect:
         - { level: error, marks: 'for="$tl"', code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#3826, #3840"
-        reason: "a written type on a repeat converts each item, so for over texts typed math is not e0081 (repeat.type); the repeat and the list are compared by tag (e0094)"
+        ref: "#4787, #3840"
+        reason: "a written type on a repeat converts each item (repeat.type, REPEATS-2.1), so for over texts typed math is not e0081: the spec conflict of #4787; the repeat and the list are compared by tag (e0094)"
         fails:
             - 'after the load: no error at "for=\"$tl\""'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
