@@ -1718,3 +1718,55 @@ fn an_index_one_case_has_is_its_entry_whichever_is_first() {
         );
     }
 }
+
+/// A list joins the list a choice in it shows, named or written, entry by
+/// entry (LISTS-2.4, #4531), by the case shown.
+#[test]
+fn a_list_joins_the_list_a_choice_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/>
+<select name="s"><option><list>1 2 3</list></option></select>
+<conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5 6</list></else></conditionalContent>
+<p name="p1"><list name="u">$s 9</list>|$u[4]|$u.numItems</p>
+<p name="p2"><list><select><option><list>1 2 3</list></option></select> 9</list></p>
+<p name="p3"><list name="w">$cc 9</list>|$w[2]|$w.numItems</p>
+<p name="p4"><mean>$s</mean>|<max>$cc 2</max>|<sort>$s 0</sort></p>"#,
+    )
+    .unwrap();
+    assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+    assert_eq!(common::text(&doc, "p1"), "1, 2, 3, 9|9|4");
+    assert_eq!(common::text(&doc, "p2"), "1, 2, 3, 9");
+    assert_eq!(common::text(&doc, "p3"), "4, 5, 6, 9|5|4");
+    assert_eq!(common::text(&doc, "p4"), "2|6|0, 1, 2, 3");
+    doc.request("b.value", 1.0).unwrap();
+    assert_eq!(common::text(&doc, "p3"), "1, 2, 3, 9|2|4");
+    assert_eq!(common::text(&doc, "p4"), "2|3|0, 1, 2, 3");
+}
+
+/// One whose cases hold lists of different lengths is refused where it is
+/// an item, never read as one entry.
+#[test]
+fn a_choice_of_lists_of_different_lengths_is_no_item() {
+    let doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><list name="w">$cc 9</list>"#,
+    )
+    .unwrap();
+    assert_eq!(codes(&doc), ["cells-unsupported"]);
+}
+
+/// A select of several written in a list gives its picks, as one named
+/// there does; picks that are lists are an error at it (LISTS-2.11).
+#[test]
+fn a_select_of_several_written_in_a_list_gives_its_picks() {
+    let doc = load(
+        r#"<p name="p"><list name="w"><select numToSelect="2"><option><number>1</number></option><option><number>1</number></option></select> 9</list>|$w[2]|$w.numItems</p>"#,
+    )
+    .unwrap();
+    assert!(codes(&doc).is_empty(), "{:?}", codes(&doc));
+    assert_eq!(common::text(&doc, "p"), "1, 1, 9|1|3");
+    let doc = load(
+        r#"<list><select numToSelect="2"><option><list>1 2</list></option><option><list>1 2</list></option></select> 9</list>"#,
+    )
+    .unwrap();
+    assert_eq!(codes(&doc), ["cells-list-of-lists"]);
+}

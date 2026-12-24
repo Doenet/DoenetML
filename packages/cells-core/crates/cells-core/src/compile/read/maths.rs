@@ -1641,6 +1641,37 @@ impl SourceReader<'_> {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
+        self.picks_of(ar, p, cid)
+    }
+
+    /// The picks of the select that reference `p` of template `t` names, one
+    /// written where `p` is planned ([`Self::select_picks`]).
+    pub(in crate::compile) fn picks_written(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Vec<RefId>> {
+        let plan = &ar.refs[p.index()];
+        let &[Step::Elem(x)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Body::Choice(cid) = self.elem(self.template_up(t, plan.hops), x).body else {
+            return None;
+        };
+        if self.choice(cid).reactive || self.options_hold_text(cid) {
+            return None;
+        }
+        self.picks_of(ar, p, cid)
+    }
+
+    /// A reference to each pick of select `cid`, which `p` names whole, when
+    /// it picks a literal number of options, more than one, each holding one
+    /// component.
+    fn picks_of(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<Vec<RefId>> {
         let n = self.choice(cid).num_to_select.filter(|&n| n > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
