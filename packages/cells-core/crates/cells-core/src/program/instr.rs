@@ -440,7 +440,10 @@ pub enum SymKind {
     /// value; else its value, as [`SymKind::NumberAsMath`] has it
     /// (math.content, VALUES-1.1). A request writes its value as that one
     /// that `writes` does, `symbolic` as there.
-    NumberAsWritten { symbolic: bool },
+    NumberAsWritten {
+        /// Whether the value may be a symbolic number, as there.
+        symbolic: bool,
+    },
     /// Inputs (expression, value): a math's value as a number, as math
     /// (`$m.number`, #3646): a real number, `a + b i` for a complex one,
     /// NaN where it has none; a math lowered to numbers its value.

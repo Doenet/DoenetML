@@ -172,7 +172,7 @@ and `<mathInput>$a+1</mathInput>` gave `4`. The spec has it as written
 2. **A request** that is a number runs back through the chain's scalar
    inverses, as before. Math that is no number runs back through the
    formula's template: `y` typed in `<mathInput>$a+1</mathInput>` asks `a`
-   for `y - 1`. Point 2 of the amendment above still holds: only a math
-   keeps it, and a `<number>` refuses it.
+   for `y - 1`. As in "a lowered math takes a symbolic entry", point 2,
+   only a math keeps it, and a `<number>` refuses it.
 
 `tests/written_form.rs` pins these.
