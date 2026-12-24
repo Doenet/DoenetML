@@ -1042,7 +1042,7 @@ doenetML: |
     <repeatForSequence from="1" to="2" valueName="v" name="Ps"><number>$v</number><point name="P">($v,0)</point></repeatForSequence>
     <p><repeat for="$Ps" valueName="w">$w.x</repeat></p>
 expect:
-    shows: "1 (1,0), 2 (2,0) ⟦⟧ ⟦⟧"
+    shows: "1 (1,0), 2 (2,0) ⟦⟧, ⟦⟧"
     diagnostics:
         - { level: error, marks: $w.x }
 expectedFailures:
@@ -1053,11 +1053,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$w.x"'
             - 'after the load: unexpected warning doenet-w0193 at "$w.x"'
-    cells:
-        ref: "#3825"
-        reason: "the error is at $w.x, but the iterations of the repeatForSequence show as a list: 1( 1, 0 ), 2( 2, 0 )"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
