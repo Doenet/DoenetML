@@ -14,7 +14,7 @@ import type {
 } from "../types";
 import type { DiagnosticRecord } from "../../diagnostics/types";
 import type { CellsAdapterTable } from "./adapters";
-import { GEOMETRY_ADAPTERS } from "./geometry";
+import { FUNCTION_TYPES, GEOMETRY_ADAPTERS } from "./geometry";
 import { FIELD_ADAPTERS } from "./fields";
 import { GRAPHICAL_TYPES } from "./jsTypes";
 import { chartToPrefigure, type CellsChartOptions } from "./charts";
@@ -138,6 +138,10 @@ export function cellsGraphToPrefigureInput(
     }
 
     const descendants: Descendant[] = [];
+    // A function is drawn by the JS core as the curve it adapts to, made
+    // after the document's components: sorted by index, those curves come
+    // after everything else, in document order.
+    const functionCurves: Descendant[] = [];
     const unsupported: Descendant[] = [];
     const allDescendants: Descendant[] = [];
 
@@ -175,13 +179,15 @@ export function cellsGraphToPrefigureInput(
                     unsupported.push({ componentType, componentIdx: id });
                 }
             } else if (adapted !== null) {
-                descendants.push(
-                    ...(Array.isArray(adapted) ? adapted : [adapted]),
-                );
+                (FUNCTION_TYPES.has(componentType)
+                    ? functionCurves
+                    : descendants
+                ).push(...(Array.isArray(adapted) ? adapted : [adapted]));
             }
         }
     };
     walk(graph);
+    descendants.push(...functionCurves);
 
     return {
         dependencyValues: { ...graphDependencyValues(graph), allDescendants },

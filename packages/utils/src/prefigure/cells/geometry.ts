@@ -97,11 +97,13 @@ const point: CellsAdapter = (el) => {
 };
 
 const line: CellsAdapter = (el) =>
-    // A best-fit line is named `line`, its own type beside it: the JS core
-    // does not draw it (`doenet-w0084`).
-    el.data.props.componentType !== undefined &&
+    // A best-fit line is named `line`, its own type beside it. The JS core
+    // collects it with the lines, so it takes a handle's index, and then
+    // does not draw it (`doenet-w0084`): sent as its own type, the
+    // converter does the same.
+    typeof el.data.props.componentType === "string" &&
     el.data.props.componentType !== "line"
-        ? undefined
+        ? descendant(el, el.data.props.componentType, {})
         : descendant(el, "line", {
               ...labelAndStyle(el),
               numericalPoints: viewPoints(el.data.props.numericalPoints),
@@ -135,7 +137,7 @@ const circle: CellsAdapter = (el) =>
     });
 
 /** The types drawn in a graph as a polyline through their samples. */
-const FUNCTION_TYPES = new Set([
+export const FUNCTION_TYPES = new Set([
     "function",
     "derivative",
     "clampFunction",
