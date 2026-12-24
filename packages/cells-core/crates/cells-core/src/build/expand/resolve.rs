@@ -326,7 +326,11 @@ impl<'c> Builder<'c> {
                     for _ in 0..*hops {
                         s = self.scopes[s].0;
                     }
-                    self.scopes[s].2 as i64
+                    // In a pick of a select, which pick it is.
+                    match self.pick_ordinal.get(&s) {
+                        Some(&j) => j as i64,
+                        None => self.scopes[s].2 as i64,
+                    }
                 }
                 IndexTerm::Cell(..) => unreachable!("a cell index is resolved as `Chosen`"),
             };
