@@ -2778,6 +2778,20 @@ impl<'a> SourceReader<'a> {
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
+                            // A name made for an entry by rule is still read,
+                            // with a warning that suggests the index form
+                            // (PROPERTIES-1.5, #3448).
+                            if (sel.is_some() || named_entry(name).is_some())
+                                && component_type.is_entry_name(name)
+                            {
+                                ar.warn(
+                                    m,
+                                    "cells-entry-name",
+                                    &format!(
+                                        "`${display}` reads an entry by the name made for it, `{name}`, which is deprecated: read it by an index instead (as `$P[2]` or `$P.xs[2]` for a point's second coordinate, `$g.vertices[2]` for a polygon's second vertex)"
+                                    ),
+                                );
+                            }
                             let prop_of = |sel| RefProp::of(component_type, sel);
                             // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
                             // `$c.nextControls[2].x`: a point of a named
@@ -3615,6 +3629,28 @@ impl<'a> SourceReader<'a> {
                     steps.push(Step::Elem(kids[k - 1]));
                     at = At::Elem(kids[k - 1]);
                     continue;
+                }
+                // `$l[k]` alone, of a typed list with a component that
+                // writes its `hide` where the index can't be placed among
+                // the components (after a reference or text, or an index
+                // only the run knows): it may be that component, hidden,
+                // which the entry would show. Refused, not shown.
+                if prop.is_none()
+                    && i + 1 == parts.len()
+                    && !ek.def().flags.takes_no_whole_write
+                    && crate::components::values::list::holds_sources(ek)
+                {
+                    let placed = self.authored_entries(cur_t, e).map_or(0, |kids| kids.len());
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    let k = index.constant_value();
+                    if k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
+                        && self.hides_unplaced(cur_t, e, k.is_none())
+                    {
+                        let written = self.dast.macro_written(m);
+                        return Err(Error::Unsupported(format!(
+                            "`${written}` may name a component written in the list with its own `hide`, after a reference or text, or by an index known only as the document runs: which entry it is, and so whether it is hidden, isn't known at load (#2982)"
+                        )));
+                    }
                 }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
@@ -4987,6 +5023,27 @@ impl<'a> SourceReader<'a> {
             kids.truncate(before);
         }
         (!kids.is_empty()).then_some(kids)
+    }
+
+    /// Whether value list `e` of template `t` holds, among the components
+    /// written in it, one that writes its `hide` and that
+    /// [`Self::authored_entries`] doesn't place: written after a reference
+    /// or text, or any one when `anywhere` (an index only the run knows).
+    fn hides_unplaced(&self, t: TemplateId, e: ElemId, anywhere: bool) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        let mut placed = !anywhere;
+        d.children(el.node).iter().any(|&c| match d.kind(c) {
+            NodeKind::Element => !placed && d.attr_peek(c, "hide").is_some(),
+            NodeKind::Text if d.str(c).trim().is_empty() => false,
+            _ => {
+                placed = false;
+                false
+            }
+        })
     }
 
     /// A bare `$x` (first name `name`, first part `part`) whose lookup
