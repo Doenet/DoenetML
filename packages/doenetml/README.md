@@ -149,7 +149,7 @@ via Vite environment variables:
 - `VITE_PREFIGURE_INDEX_URL`
 
 If not provided, defaults are used from
-`src/Viewer/renderers/utils/prefigureConfig.ts`.
+`packages/utils/src/prefigure/runtime/prefigureConfig.ts`.
 
 Note: the default module URL pins a published `@doenet/prefigure` package tag
 for CDN usage. That value is intentionally managed independently from

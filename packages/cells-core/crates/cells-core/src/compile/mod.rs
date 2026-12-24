@@ -286,7 +286,11 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         if !matches!(d.kind, Kind::Error | Kind::Warning) {
             continue;
         }
-        let Some(node) = d.node.filter(|&n| dast.kind(n) == NodeKind::Macro) else {
+        // A diagnostic of no node in particular (NONE) quotes nothing.
+        let Some(node) = d
+            .node
+            .filter(|&n| n != NodeId::NONE && dast.kind(n) == NodeKind::Macro)
+        else {
             continue;
         };
         let written = format!("${}", dast.macro_written(node));
@@ -953,6 +957,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "styleDescription" | "fillStyleDescription" => &["filled"],
                 // A choice input's choices' maths are each choice's math.
                 "choiceMaths" => &["math"],
+                // A numbered equation's and a row's math is its LaTeX read
+                // as math (`derived.rs`).
+                "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
                 // A spreadsheet's evaluated cell reads its grid's texts,

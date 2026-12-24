@@ -130,3 +130,20 @@ fn a_fraction_of_integers_is_no_number() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "false false true true false");
 }
+
+/// `mod(a, b)` written in math text is evaluated as `<mod>` computes it:
+/// in a number, and in an anchor over a reference; a `<math>` keeps it
+/// as written, a number only once simplified (CORE-REQUESTS row 190).
+#[test]
+fn mod_written_in_math_text_is_evaluated() {
+    let doc = load(
+        r#"<number name="k">4</number>
+        <graph><text anchor="(mod($k,3), 1)" name="u">D</text></graph>
+        <p name="p"><number>mod(4,3)</number>|<number>mod(-1,3)</number>|<number>mod(7.5,2)</number>|<number>mod($k-1, 3)+1</number>|<math>mod(x,3)</math>|$u.anchor</p>
+        <p name="q"><math name="m">mod(17,3)</math>|<math simplify>mod($k,3)</math>|$m.isNumber</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1|2|1.5|1|mod(x, 3)|(1, 1)");
+    // A math keeps it as the current core does: no number until simplified.
+    assert_eq!(text(&doc, "q"), "mod(17, 3)|1|false");
+}

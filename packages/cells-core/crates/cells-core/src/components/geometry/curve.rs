@@ -528,6 +528,66 @@ pub(crate) struct CurveWires {
     spline: Option<(Vec<Port>, bool)>,
 }
 
+/// A function's graph's `parMin` and `parMax`, as the current core's
+/// (CORE-REQUESTS row 189): the written attribute; else the function's
+/// domain cut to the graph's x-range (y-range when flipped) widened by a
+/// tenth of its width at each end; outside a graph, the domain. Only what
+/// a reader of the props sees: the graph is sampled as before.
+fn function_par_range(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    flip: bool,
+    domain: [Port; 4],
+) -> [Wire; 2] {
+    let graph = if flip {
+        crate::components::prop::graph::Props::PORTS.ymin
+    } else {
+        crate::components::prop::graph::Props::PORTS.xmin
+    };
+    let graph_max = if flip {
+        crate::components::prop::graph::Props::PORTS.ymax
+    } else {
+        crate::components::prop::graph::Props::PORTS.xmax
+    };
+    let range = match (
+        ctx.enclosing_graph_prop(graph),
+        ctx.enclosing_graph_prop(graph_max),
+    ) {
+        (Some(lo), Some(hi)) => {
+            let lo = wiring.hidden(lo);
+            let hi = wiring.hidden(hi);
+            // As the current core rounds them: `min + 0.1 (min - max)`
+            // and `max + 0.1 (max - min)`.
+            let widened = |wiring: &mut ElemWiring, a: Port, b: Port| {
+                let d = wiring.hidden(Source::computed(OpSpec::Sub, vec![a, b]));
+                let t = wiring.hidden(Source::computed_k(OpSpec::Mul, d, 0.1));
+                wiring.hidden(Source::computed(OpSpec::Add, vec![a, t]))
+            };
+            Some([widened(wiring, lo, hi), widened(wiring, hi, lo)])
+        }
+        _ => None,
+    };
+    let written = [
+        (attrs.parMin.clone(), attr::parMin),
+        (attrs.parMax.clone(), attr::parMax),
+    ];
+    let mut out = [0, 1].map(|_| Wire::absent());
+    for (j, (source, a)) in written.into_iter().enumerate() {
+        out[j] = match Wire::attr(a, source) {
+            Some(w) => w,
+            None => match range {
+                Some(r) => Wire::computed(
+                    if j == 0 { OpSpec::Max } else { OpSpec::Min },
+                    vec![domain[j], r[j]],
+                ),
+                None => Wire::own(domain[j]),
+            },
+        };
+    }
+    out
+}
+
 /// A curve's kind as the current core's `curveType` names it.
 fn kind_text(ctx: &mut PlanCtx<'_, '_>, kind: &str) -> Wire {
     Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(kind)))))
@@ -720,10 +780,11 @@ pub(crate) fn plan_curve(
                     Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
                 };
                 let (xs, ys) = (sample(expr), sample(variable));
+                let [par_min, par_max] = function_par_range(ctx, &mut wiring, &attrs, true, domain);
                 [
                     kind_text(ctx, "function"),
-                    Wire::own(at.xmin),
-                    Wire::own(at.xmax),
+                    par_min,
+                    par_max,
                     Wire::own(range[0]),
                     Wire::own(range[1]),
                     constant(1.0),
@@ -740,10 +801,12 @@ pub(crate) fn plan_curve(
                     domain,
                     [at.xmin, at.xmax],
                 );
+                let [par_min, par_max] =
+                    function_par_range(ctx, &mut wiring, &attrs, false, domain);
                 [
                     kind_text(ctx, "function"),
-                    Wire::own(at.xmin),
-                    Wire::own(at.xmax),
+                    par_min,
+                    par_max,
                     xmin,
                     xmax,
                     constant(1.0),

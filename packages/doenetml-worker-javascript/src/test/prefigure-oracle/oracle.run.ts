@@ -159,6 +159,9 @@ async function cellsSide(c: OracleCase) {
             loadErrorCodes: errors.map(
                 (d) => (d as { code?: string }).code ?? "?",
             ),
+            loadErrorMessages: errors.map((d) =>
+                String((d as { message?: unknown }).message ?? ""),
+            ),
         };
     } finally {
         doc.dispose();
