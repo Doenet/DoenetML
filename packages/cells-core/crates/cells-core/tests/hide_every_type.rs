@@ -200,3 +200,23 @@ fn a_reference_to_a_select_is_hidden_with_it() {
     common::set(&mut doc, "h1", "value", 0.0);
     assert_eq!(r(&doc), "a, c|a|c");
 }
+
+/// A reference into a select in `<setup>`, by an index or bare, loads:
+/// a select's `hide` that is a value from the start is read as that value,
+/// not by its slot, which has no cell there (#3897, a load crash).
+#[test]
+fn a_reference_into_a_select_in_setup_loads() {
+    for (src, want) in [
+        (
+            r#"<setup><select name="s" numToSelect="2"><option><text>a</text></option><option><text>b</text></option><option><text>c</text></option></select></setup><p name="p">$s[2]</p>"#,
+            "b",
+        ),
+        (
+            r#"<setup><select name="s"><option><text>a</text></option><option><text>b</text></option></select></setup><p name="p">$s[1] $s</p>"#,
+            "b b",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert_eq!(text(&doc, "p"), want, "{src}");
+    }
+}

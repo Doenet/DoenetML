@@ -2022,11 +2022,16 @@ impl<'c> Builder<'c> {
             return;
         };
         let by_choice = self.slot(choice, ci);
-        // One never hidden by its own `hide` adds nothing.
-        if matches!(self.sources[by_choice.index()], BuiltSource::Const(v) if v == 0.0) {
+        let s = self.slot(idx, pi);
+        // A `hide` that is a value from the start (written, or not: NaN)
+        // is read here, not by its slot, which a choice in `<setup>` gives
+        // no cell: hidden, or nothing added.
+        if let BuiltSource::Const(v) | BuiltSource::Given(v) = self.sources[by_choice.index()] {
+            if v != 0.0 && !v.is_nan() {
+                self.set_source(s, BuiltSource::Const(1.0));
+            }
             return;
         }
-        let s = self.slot(idx, pi);
         let own = self.slot(self.components.referent[idx.index()], pi);
         let own = self.op_slot(OpSpec::Truthy, &[own], scope);
         let by_choice = self.op_slot(OpSpec::Truthy, &[by_choice], scope);
