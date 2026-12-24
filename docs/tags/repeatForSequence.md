@@ -60,12 +60,6 @@ expect: { shows: "1: 3, 2: 5, 3: 7 36, 49, 64, 81" }
 name: from, to and length give the step
 doenetML: <p><repeatForSequence from="2" to="5" length="2" valueName="v"><number>$v</number></repeatForSequence></p>
 expect: { shows: "2, 5" }
-expectedFailures:
-    cells:
-        ref: "#3793"
-        reason: "to is ignored when a length is written: 2, 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

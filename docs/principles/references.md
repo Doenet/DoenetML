@@ -2742,12 +2742,6 @@ steps:
     - { do: typeMath, name: to, value: "5", expect: { shows: "9, 25 [3] [5] [2] 9, 25 9, 25 9, 25 9, 25 9, 25" } }
     - { do: typeMath, name: count, value: "0", expect: { shows: "[3] [5] [0]" } }
     - { do: typeMath, name: count, value: "3", expect: { shows: "9, 16, 25 [3] [5] [3] 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25 9, 16, 25" } }
-expectedFailures:
-    cells:
-        ref: "#3015, #3793"
-        reason: "an extend of an extend of a paragraph holding the repeat is refused, and the next extend names it (error boxes); to is ignored, so from 3 to 5 in 2 shows 9, 16"
-        fails:
-            - "shows"
 ```
 
 ```yaml case
@@ -5864,12 +5858,6 @@ steps:
               - { ref: "$d2.r[2].ans.creditAchieved", value: 1 }
               - { ref: "$d3.r[1].ans.creditAchieved", value: 1 }
               - { ref: "$d3.r[2].ans.submittedResponse", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of what holds an extend of the repeat is refused, and the extend's answer has no input: typing into it throws"
-        fails:
-            - 'after step 1 (typeMath): Error: the answer "d2.r[1].ans" has no input'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value

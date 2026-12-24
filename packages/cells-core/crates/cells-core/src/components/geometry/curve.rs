@@ -159,6 +159,9 @@ component! {
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),
+        // Read back as written (its echo); sampled as the curve's own
+        // `samples` say.
+        numDiscretizationPoints: Text,
         draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one

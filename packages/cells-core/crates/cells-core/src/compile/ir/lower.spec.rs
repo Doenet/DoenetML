@@ -93,10 +93,10 @@ fn symbols_constants_and_calls() {
         ("sin( cellN0 )", "Sin($0)"),
         ("max( cellN0 , 2 , 3 )", "Max($0, 2, 3)"),
         ("clamp( cellN0 , - 1 , 1 )", "Clamp($0, -1, 1)"),
-        // Rounding to places and a logarithm to a base, as the current core
-        // evaluates them (CORE-REQUESTS row 195).
-        ("round( cellN0 , 1 )", "Round($0, 1)"),
-        ("log( cellN0 , 2 )", "Ln($0, 2)"),
+        // Rounding to places and a logarithm to a base: the engine's, as
+        // the current core keeps them (CORE-REQUESTS row 195).
+        ("round( cellN0 , 1 )", "Written($0)"),
+        ("log( cellN0 , 2 )", "Written($0)"),
         ("nCr( cellN0 , 2 )", "NCr($0, 2)"),
         ("cellN0 !", "Factorial($0)"),
         // A call without parentheses, as the engine reads it.

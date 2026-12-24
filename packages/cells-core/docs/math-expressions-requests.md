@@ -24,11 +24,12 @@ entry reproduces with the `math_expressions` crate alone.
 pole, and `evaluate_fast_f64` for any infinity:
 
 ```rust
-let e = TextToAst::new(Default::default()).convert("log(0)")?;
-evaluate_to_constant(&e) // None; DoenetML wants -inf
+let e = TextToAst::new(Default::default()).convert("exp(-infinity)")?;
+evaluate_to_constant(&e) // None; DoenetML wants 0
 ```
 
-Others: `exp(-infinity)` (wants 0), `sqrt(infinity)` (inf),
+(`log(0)` was here; DoenetML now wants NaN there, as the current core
+gives, CORE-REQUESTS row 195.) Others: `sqrt(infinity)` (inf),
 `atan(infinity)` (π/2), `acot(0)` (π/2), `atanh(1)` (inf),
 `min(-infinity, 5)` (-inf), `max(-infinity, 5)` (5), `csc(0)` (inf).
 
