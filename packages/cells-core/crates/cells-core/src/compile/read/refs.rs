@@ -2238,7 +2238,7 @@ impl<'a> SourceReader<'a> {
             }
             _ => return None,
         };
-        let text = ar.intern_literal(d, text);
+        ar.entry_words[k] = Some(ar.intern_literal(d, text));
         let plan = &mut ar.refs[r.index()];
         plan.node = m;
         plan.then = Some(ValueText {
@@ -2247,7 +2247,7 @@ impl<'a> SourceReader<'a> {
             number: false,
             hide: false,
             entry_hide: None,
-            words: Some((k, text)),
+            words: Some(k as u8),
         });
         Some(r)
     }

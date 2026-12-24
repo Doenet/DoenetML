@@ -72,6 +72,9 @@ pub(crate) struct Plans {
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
     pub(crate) coord_maths: crate::fx::HashSet<ExprId>,
+    /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
+    /// by place: a list entry's function symbols, them all and each.
+    pub(crate) entry_words: [Option<StrId>; 3],
     /// In a document with repeats, each symbolic math text's parse, made
     /// once. Empty in a document without repeats.
     pub(crate) sym_trees: HashMap<ExprId, OnceLock<std::result::Result<Tree<RefId>, String>>>,

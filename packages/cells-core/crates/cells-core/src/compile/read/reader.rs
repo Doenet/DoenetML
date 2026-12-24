@@ -75,6 +75,9 @@ pub(in crate::compile) struct Arenas {
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
     pub(in crate::compile) coord_maths: crate::fx::HashSet<ExprId>,
+    /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
+    /// by place: a list entry's function symbols, them all and each.
+    pub(in crate::compile) entry_words: [Option<StrId>; 3],
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,
