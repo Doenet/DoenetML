@@ -96,11 +96,11 @@ component! {
         // horizontal), and where its curvature changes sign, each a list
         // of points and its count, as the current core's; empty for a
         // function's graph or a parametric curve.
-        xCriticalPoints: by_planner { derived },
+        xCriticalPoints: by_planner { derived, expr_when: xCriticalPoints },
         numXCriticalPoints: by_planner { derived },
-        yCriticalPoints: by_planner { derived },
+        yCriticalPoints: by_planner { derived, expr_when: yCriticalPoints },
         numYCriticalPoints: by_planner { derived },
-        curvatureChangePoints: by_planner { derived },
+        curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
         // How it is drawn past its first and last through points: none,
         // the current core's "", as `extrapolateBackward` and

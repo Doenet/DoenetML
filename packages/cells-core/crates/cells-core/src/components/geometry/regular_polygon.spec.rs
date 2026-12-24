@@ -29,6 +29,22 @@ spec! {
         expect { "p[2].coords" = (0, 2), "p.circumradius" = 2 }
     }
 
+    case "every vertex dragged together moves the center to their mean" {
+        doenet r#"<graph><regularPolygon name="p" numVertices="4" center="(0,0)" circumRadius="1"/></graph>"#;
+        // The renderer's whole drag (`movePolygon`): every vertex at once.
+        request {
+            "p[1].coords" = (2, 1), "p[2].coords" = (1, 2),
+            "p[3].coords" = (0, 1), "p[4].coords" = (1, 0),
+        }
+        expect {
+            "p.center" = (1, 1), "p.circumradius" = 1,
+            "p[1].coords" = (2, 1), "p[3].coords" = (0, 1),
+        }
+        // Two of them, the others where they are: the mean of all four.
+        request { "p[1].coords" = (4, 1), "p[3].coords" = (2, 1) }
+        expect { "p.center" = (2, 1), "p[1].coords" = (4, 1) }
+    }
+
     case "a square of a given area, and its sizes" {
         doenet r#"<graph><regularPolygon name="p" numVertices="4" area="100"/></graph>"#;
         expect {
