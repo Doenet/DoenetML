@@ -1355,6 +1355,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
         }
+        SymKind::Column { k } => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::column(engine, h, k as usize).to_value(),
+                None => v(0),
+            };
+        }
         SymKind::Domains { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.domains(&vals).to_value();

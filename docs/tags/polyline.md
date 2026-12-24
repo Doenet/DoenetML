@@ -326,13 +326,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders c: label"
-            - 'after the load: no error at "label=\"zig\""'
 ```
 
 ## Dragging

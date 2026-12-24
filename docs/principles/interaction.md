@@ -1697,7 +1697,6 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -3715,8 +3714,6 @@ expectedFailures:
             - "after step 7 (typeMath): shows"
             - "after step 8 (reload): shows"
             - "after step 9 (typeMath): shows"
-            - 'unexpected error cells-no-default-prop at "<math name=\"written\"'
-            - 'unexpected error cells-no-default-prop at "<math name=\"referenced\"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
