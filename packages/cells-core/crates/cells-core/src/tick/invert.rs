@@ -349,6 +349,20 @@ impl RequestEngine<'_> {
                 &reqs,
                 &mut realized,
             );
+            // A point asked to a number that lands on none, a coordinate
+            // that isn't a number (`(a, 0)`) or a blank one, can't move: the
+            // whole object stays where it was (INTERACTION-1.4, #4062).
+            let stuck = pts.iter().zip(realized.as_chunks::<2>().0).any(|(p, r)| {
+                !at_rest(self.cells, p)
+                    && p.values
+                        .iter()
+                        .zip(r)
+                        .any(|(v, r)| v.is_finite() && !r.is_finite())
+            });
+            if stuck {
+                self.inversion.dropped.push(origin);
+                return;
+            }
             if inv.conflicting {
                 // A point held where it is is kept only where it can be:
                 // the points moved without it (a vector whose tail reads

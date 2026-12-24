@@ -4451,15 +4451,6 @@ steps:
           references:
               - { ref: "$pg.vertices[2][1]", value: 4 }
               - { ref: "$pg.vertices[3][2]", value: 2 }
-expectedFailures:
-    cells:
-        ref: "#4062"
-        reason: "a whole drag moves the vertices that are numbers"
-        fails:
-            - "after step 1 (drag): $pg.vertices[2][1] is"
-            - "after step 1 (drag): $pg.vertices[3][2] is"
-            - "after step 2 (drag): $c.vertices[2][1] is"
-            - "after step 3 (drag): $pg.vertices[3][2] is"
 ```
 
 ```yaml case
@@ -4483,13 +4474,6 @@ steps:
       expect:
           references:
               - { ref: "$s.endpoints[2]", value: "(4,4)" }
-expectedFailures:
-    cells:
-        ref: "#4062"
-        reason: "a whole drag moves the segment, the coordinates that are numbers"
-        fails:
-            - "after step 1 (drag): $s.endpoints[1][2] is"
-            - "after step 1 (drag): $s.endpoints[2] is"
 ```
 
 ```yaml case

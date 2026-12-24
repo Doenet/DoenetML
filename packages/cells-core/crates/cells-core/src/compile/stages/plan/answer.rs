@@ -852,10 +852,17 @@ impl<'a> Planning<'a> {
         let closed = if after_correct {
             let none_left =
                 wiring.hidden(Source::computed_k(OpSpec::Lt, ports.numAttemptsLeft, 1.0));
-            let full = wiring.hidden(Source::op(
+            // Correct: the credit recorded is all the factor it was
+            // earned at allows (`creditByAttempt`, #3760), and not 0.
+            let at_factor = wiring.hidden(Source::computed(
                 OpSpec::Le,
-                vec![Arg::Const(1.0), Arg::Own(ports.credit)],
+                vec![ports.creditFactorUsed, ports.credit],
             ));
+            let some = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(ports.credit)],
+            ));
+            let full = wiring.hidden(Source::computed(OpSpec::Min, vec![at_factor, some]));
             let full_submitted = wiring.hidden(Source::computed(OpSpec::Mul, vec![full, ever]));
             Source::computed(OpSpec::Max, vec![none_left, full_submitted])
         } else {
