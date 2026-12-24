@@ -111,11 +111,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .operand_expr(source)
             .map(|id| Wire::from(Source::Flow(Flow::MathHandle(id, Post::None)))),
         Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => match ctx.reference_entries(*p) {
+            // A list, so a write takes all of the new value or none of it
+            // (ACTIONS-1.4, #4106).
             Some(entries) => Some(crate::components::values::list::entries_op(
                 ctx,
                 &mut wiring,
                 &entries,
-                false,
+                true,
             )?),
             None => None,
         },
