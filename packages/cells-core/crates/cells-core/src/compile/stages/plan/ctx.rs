@@ -346,10 +346,27 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Macro(id) => {
                     let node = self.p.rd.ref_children(t)[id.index()].node;
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    if mode == Joined::Plain && self.names_hidden(p) {
+                        continue;
+                    }
                     if let Joined::Text { latex } = mode {
                         self.read_as_text(p, latex);
                     }
-                    self.joined_ref(wiring, p)
+                    let source = self.joined_ref(wiring, p);
+                    // One to a component hidden by its own `hide` adds
+                    // nothing, as it shows (INHERITANCE-2.4).
+                    match (mode == Joined::Plain)
+                        .then(|| self.bare_ref_hide(p))
+                        .flatten()
+                    {
+                        Some(h) => self.unless_hidden(wiring, source, h),
+                        None => source,
+                    }
+                }
+                // One written hidden adds nothing, whatever it holds
+                // (LISTS-1.5).
+                Child::Elem(k) if mode == Joined::Plain && self.written_hide(k) == Some(true) => {
+                    continue;
                 }
                 Child::Elem(k)
                     if let Joined::Text { latex } = mode
@@ -362,6 +379,18 @@ impl<'a> PlanCtx<'_, 'a> {
                     Some(source) => source,
                     None => return Ok(None),
                 },
+                // A bare reference to a group written hidden, built as an
+                // extend of it, the same (INHERITANCE-2.4).
+                Child::Elem(k)
+                    if mode == Joined::Plain
+                        && let row = self.p.rd.own_row(t, k)
+                        && row.component_type.plays(Role::Group)
+                        && row.node == NodeId::NONE
+                        && let Some(x) = row.extend
+                        && self.names_hidden(x) =>
+                {
+                    continue;
+                }
                 // Math notation (`<m>`, `<me>`) is its text, its LaTeX
                 // read as math and written as text (`f(ξ) = sin(ξ)`), as
                 // a choice's text writes it (#3723).
@@ -414,6 +443,10 @@ impl<'a> PlanCtx<'_, 'a> {
                             |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
                         match self.elem_shown(k, wiring, &show)? {
                             Some(source) => {
+                                let source = match self.written_child_hide(k) {
+                                    Some(h) => self.unless_hidden(wiring, source, h),
+                                    None => source,
+                                };
                                 parts.push(wiring.hidden(source));
                                 continue;
                             }
@@ -429,23 +462,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     let source = self.joined_ref(wiring, p);
                     // One that writes its `hide` adds nothing while it is
                     // hidden, as it shows (LISTS-1.5, #2982).
-                    let node = self.p.rd.own_row(t, k).node;
-                    match (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
-                        .then(|| self.child_prop(k, "hide"))
-                        .flatten()
-                    {
-                        Some(h) => {
-                            let shown = wiring.hidden(source);
-                            let hide = wiring.hidden(Source::reference(h));
-                            let hidden =
-                                wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
-                            let one = wiring.hidden(Source::constant(1.0));
-                            let pick =
-                                wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
-                            let id = self.p.ar.intern_literal(d, "");
-                            let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
-                            Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, empty])
-                        }
+                    match self.written_child_hide(k) {
+                        Some(h) => self.unless_hidden(wiring, source, h),
                         None => source,
                     }
                 }
@@ -465,6 +483,96 @@ impl<'a> PlanCtx<'_, 'a> {
             sep: crate::program::texts::Sep::Empty,
         };
         Ok(Some(Source::computed(OpSpec::Sym(join), parts)))
+    }
+
+    /// The `hide` of element child `k`, where it writes one or extends what
+    /// may.
+    fn written_child_hide(&mut self, k: ElemId) -> Option<RefId> {
+        self.may_hide(self.t, k)
+            .then(|| self.child_prop(k, "hide"))
+            .flatten()
+    }
+
+    /// Whether element `k` of `t` writes its `hide`, or extends a component
+    /// that does; so taken where what it extends is not known here.
+    fn may_hide(&self, mut t: TemplateId, mut k: ElemId) -> bool {
+        let d = self.p.rd.dast;
+        for _ in 0..16 {
+            let row = self.p.rd.own_row(t, k);
+            if row.node == NodeId::NONE {
+                return false;
+            }
+            if d.attr_peek(row.node, "hide").is_some() {
+                return true;
+            }
+            let Some(x) = row.extend else {
+                return d.attr_peek(row.node, "extend").is_some();
+            };
+            let plan = &self.p.ar.refs[x.index()];
+            // A part of a component: an entry may hide, a prop's value
+            // doesn't.
+            if !plan.entries.is_empty() {
+                return true;
+            }
+            let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, t, x) else {
+                return true;
+            };
+            (t, k) = (rt, re);
+        }
+        true
+    }
+
+    /// Whether reference `p` names whole, by a path of names alone, a
+    /// component written hidden, which a reference is too
+    /// (INHERITANCE-2.4).
+    fn names_hidden(&self, p: RefId) -> bool {
+        let d = self.p.rd.dast;
+        self.ref_written_row(p).is_some_and(|row| {
+            let node = row.attr_node(d, "hide");
+            node != NodeId::NONE
+                && d.attr_peek(node, "hide")
+                    .and_then(|a| self.p.rd.attr_text(a))
+                    .is_some_and(|text| ["", "true"].contains(&&*text.trim().to_lowercase()))
+        })
+    }
+
+    /// The `hide` of the component reference `p` names whole, by a path of
+    /// names alone, where its own can hide it (INHERITANCE-2.4).
+    fn bare_ref_hide(&mut self, p: RefId) -> Option<RefId> {
+        let plan = &self.p.ar.refs[p.index()];
+        let d = self.p.rd.dast;
+        if !plan.entries.is_empty()
+            || plan.node == NodeId::NONE
+            || d.kind(plan.node) != NodeKind::Macro
+        {
+            return None;
+        }
+        // A prop written out (`$x.value`) is that value, shown.
+        if plan.prop.is_some() {
+            let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+            let name = self.p.rd.referent_row(rt, x).name;
+            if name == StrId::NONE || d.macro_path(plan.node).last() != Some(&name) {
+                return None;
+            }
+        }
+        // Nothing to read where neither it nor what it extends writes one.
+        let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        self.may_hide(rt, x)
+            .then(|| self.path_hides(p))
+            .flatten()?
+            .1
+    }
+
+    /// `source`, a text, while `hide` doesn't hold, else the empty text.
+    fn unless_hidden(&mut self, wiring: &mut ElemWiring, source: Source, hide: RefId) -> Source {
+        let shown = wiring.hidden(source);
+        let hide = wiring.hidden(Source::reference(hide));
+        let hidden = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+        let one = wiring.hidden(Source::constant(1.0));
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, hidden]));
+        let id = self.p.ar.intern_literal(self.p.rd.dast, "");
+        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
+        Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, empty])
     }
 
     /// Reference `p` as a join of children reads it: as a `<text>` shows
@@ -3299,7 +3407,9 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
         let ty = self.p.rd.referent_row(rt, re).component_type;
-        ty.live_len()?;
+        if ty.live_len().is_none() {
+            return self.child_hides(p, n);
+        }
         // Whether an entry can hide but with the list: an element among
         // its children, or in one of them (a `<group>` of one), writes its
         // `hide`. Read from the rows, as the list may be planned later.
@@ -3337,6 +3447,36 @@ impl<'a> PlanCtx<'_, 'a> {
                 })
                 .collect(),
         )
+    }
+
+    /// The hide of each of the `n` entries of the list `p` names whole,
+    /// where each is one element written in it and one of them writes its
+    /// `hide` or extends what may (LISTS-1.5, #4278). None for any other.
+    fn child_hides(&mut self, p: RefId, n: usize) -> Option<Vec<RefId>> {
+        let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
+        let row = self.p.rd.referent_row(rt, re);
+        if row.component_type.entry_row().is_none() {
+            return None;
+        }
+        let kids: Vec<ElemId> = row
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(x) => Some(*x),
+                _ => None,
+            })
+            .collect();
+        if kids.len() != n || !kids.iter().any(|&k| self.may_hide(rt, k)) {
+            return None;
+        }
+        kids.into_iter()
+            .map(|k| {
+                let mut kid = self.p.ar.refs[p.index()].clone();
+                kid.steps.push(Step::Elem(k));
+                let kid = self.p.ar.push_ref(kid);
+                self.ref_prop(kid, "hide")
+            })
+            .collect()
     }
 
     pub(crate) fn ref_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
