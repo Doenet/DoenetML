@@ -60,12 +60,6 @@ doenetML: <chart name="c" type="bar"><shortDescription>Bars</shortDescription><n
 expect:
     renders:
         c: { shortDescription: Bars }
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "the chart is sent an empty short description"
-        fails:
-            - "after the load: renders c: shortDescription"
 ```
 
 ```yaml case
@@ -214,13 +208,6 @@ steps:
       expect:
           renders:
               c: { shortDescription: A dog here }
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "the chart is sent an empty short description"
-        fails:
-            - "after the load: renders c: shortDescription"
-            - "after step 1 (typeText): renders c: shortDescription"
 ```
 
 ```yaml case
