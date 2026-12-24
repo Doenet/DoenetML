@@ -358,11 +358,13 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
 /// list attribute, ADR 0117 amended): its live entries joined, each past
 /// the live length hidden as its row is. None for anything else.
 fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    if ctx.ref_prop_name(p).is_some() {
-        return None;
-    }
-    ctx.reference_type(p).ok().flatten()?.live_len()?;
-    let (count, items) = ctx.capped_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    // As many as it has, where the records tell, up to what a join takes.
+    let cap = ctx
+        .names_capped(p)?
+        .entries
+        .filter(|&n| n <= 64)
+        .unwrap_or(crate::components::operators::sort::MAX_LIVE_ITEMS);
+    let (count, items) = ctx.capped_items(p, cap)?;
     let kind = items
         .first()
         .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));

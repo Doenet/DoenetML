@@ -5,8 +5,8 @@
         "fails": ["after the load: shows"]
     },
     "reference/functionIterates.mdx#d4f536ab17": {
-        "ref": "#3645, #3436",
-        "reason": "a function and a functionIterates in text show nothing, and an iterate picked by index shows as a tuple",
+        "ref": "#3645",
+        "reason": "a function and a functionIterates in text show nothing",
         "fails": ["after the load: shows"]
     }
 }
