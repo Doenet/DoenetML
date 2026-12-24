@@ -5150,7 +5150,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect inside a when is refused, as one in an answer is"
+        reason: "a <collect isResponse> in a when makes no response; each component it collects is one (the current core counts each)"
         fails:
             - 'after step 1 (submit): p shows "1 1", expected "2 1"'
 ```

@@ -3581,12 +3581,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a copy of a math in error is missing from the response, and a select in an answer is cells-unsupported or bad math"
+        reason: "a select in an answer whose options are a math and a group of one is cells-unsupported (a whole pick of components of different types)"
         fails:
             - "after the load: cr shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"b2\">$s2</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"b3\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
+            - 'after step 2 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case

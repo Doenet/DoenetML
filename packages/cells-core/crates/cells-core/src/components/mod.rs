@@ -2703,7 +2703,9 @@ mod tests {
         // is one list writes that list (#4106).
         // `copied_list_pieces`: a copy of a list of its own pieces has a list
         // of its own, of those pieces (#4106).
-        const PLAN_CTX_METHODS: usize = 182;
+        // `reading_one_value`: an operator on one value reads a list in it
+        // outside brackets as a blank with a warning (LISTS-1.7).
+        const PLAN_CTX_METHODS: usize = 183;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

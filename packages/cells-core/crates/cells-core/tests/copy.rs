@@ -1153,3 +1153,64 @@ fn an_extend_of_an_iteration_holding_a_typed_list_every_case_declares_loads() {
     );
     assert!(doc.is_ok());
 }
+
+#[test]
+fn a_point_s_xs_is_a_list_of_as_many_coordinates_as_it_has() {
+    // #2989: `$P.xs` of a point of two is two entries, in a list's
+    // content, an extend and a copy of it, and to a count and a sum.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<graph><point name="P">(1,2)</point></graph>
+        <p name="b"><list name="ex" extend="$P.xs"/></p>
+        <p name="c"><list name="cx" copy="$P.xs"/></p>
+        <p name="d"><count>$P.xs</count> <sum>$P.xs</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "b"), "1, 2");
+    assert_eq!(common::text(&doc, "c"), "1, 2");
+    assert_eq!(common::text(&doc, "d"), "2 3");
+    common::move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(common::text(&doc, "b"), "5, 6");
+    // The copy holds the values it was made with (COPIES-1.5).
+    assert_eq!(common::text(&doc, "c"), "1, 2");
+}
+
+/// An index after a conditional each case of which shows a repeat or a
+/// select of several is read in the shown case, and a repeat made from
+/// what a choice shows is `doenet-e0071` (ADR 0143, #4584, #3840).
+#[test]
+fn an_index_after_a_conditional_of_collections_is_read_in_the_shown_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat for="5 6" valueName="v"><math>$v</math></repeat></case><else><select numToSelect="2"><option><math>7</math></option><option><math>7</math></option></select></else></conditionalContent><p name="p">$cc[2]</p><repeat extend="$cc[1]"/>"#,
+    )
+    .unwrap();
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(text(&doc), "6");
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(text(&doc), "7");
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-e0071"]);
+}
+
+/// An index after a conditional is checked against every case's entries:
+/// a literal one case has is no error though another case's math has no
+/// entries, and reads the shown case's (#4584, DIAGNOSTICS-2.7).
+#[test]
+fn an_index_after_a_conditional_is_checked_against_every_case() {
+    let doc = load(
+        r#"<conditionalContent name="c1"><case condition="false"><math>1</math></case><else name="e2"><math>(5,6)</math></else></conditionalContent><conditionalContent name="cc2"><case condition="false"><math>3</math></case><else copy="$e2"/></conditionalContent><p name="q">$cc2[1]</p><conditionalContent name="cc3"><case condition="false"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent><p name="r">$cc3[3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "5");
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["cells-no-entry"], "{:?}", doc.diagnostics());
+}
