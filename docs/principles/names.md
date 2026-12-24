@@ -2616,23 +2616,11 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$s[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#3822, #4176"
-        reason: "a sequence whose length is a value, and a repeat, written in a list are each an error at the list (cells-no-default-prop)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index past the end once an input shortens the list has no info: diagnostics are decided at compile"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$s[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"s\" type=\"number\"><number>1</number><sequence length=\"$k\"/><number>$s[1]+5</number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
 ```
 
 ```yaml case
@@ -2816,14 +2804,13 @@ expect: { shows: "7, 8 1, 5, 6, 16 1, 5, 6, 16 1, 1, 2, 12 1, 4, 5, 6, 16 1, 4, 
 expectedFailures:
     cells:
         ref: "#4176, #3822"
-        reason: "a sequence or a repeat written among a list's items is an error at the list, with a written length too"
+        reason: "an entry read past a repeat written before it is a cycle (e0005), and its list a type mix (e0076)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l1\">1 <sequence length=\"2\"/> '
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l2\">1 <sequence from=\"4\" to=\'
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"l3\">1 <repeat for=\"3 4\" '
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"l5\">1 <repeat for=\"$k\" '
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"ls\"><sequence length=\"2\"/><'
+            - 'after the load: unexpected error doenet-e0005 at "$l3[3]"'
+            - 'after the load: unexpected error doenet-e0005 at "$l5[3]"'
 ```
 
 ```yaml case

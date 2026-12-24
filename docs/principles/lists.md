@@ -956,8 +956,6 @@ expectedFailures:
         reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "$ct"'
-            - 'unexpected error cells-unsupported at "$cb"'
             - "after step 1 (typeMath): shows"
 ```
 
@@ -5415,15 +5413,6 @@ expectedFailures:
             - 'after the load: no error at "<list name=\"l\">3 $l[1] $r[1].inner[1].a</list>"'
             - 'after the load: unexpected warning doenet-w0213 at "<list name=\"w\" extend=\"$r[1].inner[1].a\"/>"'
             - 'after the load: unexpected warning doenet-w0213 at "$r[1].inner[1].a"'
-    cells:
-        ref: "#4579"
-        reason: "the core stops: memory access out of bounds"
-        fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "<list name=\"l\">3 $l[1] $r[1].inner[1].a</list>'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"w\" extend=\"$r[1].inner[1].a\"/>"'
-            - 'after the load: unexpected error doenet-e0005 at "$l[1]"'
 ```
 
 ```yaml case
@@ -9278,10 +9267,11 @@ expectedFailures:
             - 'after the load: no error at "<group>$l</group>"'
     cells:
         ref: "#3309"
-        reason: "joined, and the `3` after the group is dropped, with no error"
+        reason: "an error at the list (e0076), not at the group, or joined with no error"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$l</group>"'
+            - 'after the load: unexpected error doenet-e0076 at "<list><group>$l</group> 3</list>"'
 ```
 
 ```yaml case
@@ -9620,14 +9610,13 @@ expectedFailures:
             - "after step 5 (setBoolean): no error"
     cells:
         ref: "#4273, #3822"
-        reason: "a conditional and a repeat among a list's items are each an error at the list (cells-no-default-prop), and typing fails"
+        reason: "a conditional among a list's items is an error at the list (cells-no-default-prop), and a repeat whose iterations each make several has no error"
         fails:
             - 'after the load: shows'
             - 'after the load: ptl shows'
             - 'after the load: no error'
             - 'after the load: unexpected error cells-no-default-prop'
             - 'after step 1 (typeText)'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"tr\" type=\"text\">x <repeat for=\"u v\" valueName=\"w\"><text>$w</text> q</repeat>'
 ```
 
 ```yaml case
@@ -9640,10 +9629,10 @@ expect: { shows: "x, y 1, 2, 3, 4 | a, b, c | y, red | 1, 1, 1, 2, 3, 4, 5 | 7" 
 expectedFailures:
     cells:
         ref: "#4531"
-        reason: "a select of several written in a list is read as a group, an error at the list (e0076)"
+        reason: "a select of several written in a list is an error at it (cells-no-default-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l4\"><select numToSelect=\"2\"><'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\"><select numToSelect=\"2\"><option><math>1</math></option><option><math>1</math></option></sel'
 ```
 
 ```yaml case
@@ -11038,7 +11027,6 @@ expectedFailures:
             - 'after the load: $ch14.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/> r</textList>'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
@@ -11057,6 +11045,8 @@ expectedFailures:
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hidden"'
+            - 'after the load: unexpected warning cells-unsupported at "<p>$m3[1]|$m3|$g3|$m3[1].hide $m3[1].hidden</p>"'
+            - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
 ```
 
 ```yaml case

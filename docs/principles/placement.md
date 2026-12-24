@@ -83,13 +83,6 @@ expect: { shows: "(1, 2, 3)" }
 name: a repeat in a list is its items
 doenetML: <list type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>
 expect: { shows: "1, 2, 5" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a <repeat> beside other items of a typed <list> is refused: its count is known only when built"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\"><repeat for=\"1'
 ```
 
 ```yaml case
