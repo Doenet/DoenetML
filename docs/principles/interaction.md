@@ -582,12 +582,6 @@ expectedFailures:
         fails:
             - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $b is"
-    cells:
-        ref: "#3649"
-        reason: "the case runner's cells adapter doesn't send an entry equal to the value (doenetml-worker/src/cells/headless.ts, a harness diff sent to the orchestrator), so b follows a to y"
-        fails:
-            - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $b is"
 ```
 
 ```yaml case

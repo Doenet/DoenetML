@@ -1202,6 +1202,42 @@ impl ComponentType {
         }
     }
 
+    /// The table position of the count of combined prop `sel`'s parts,
+    /// where a component's plan (`props`) leaves it to a value: a point
+    /// whose dimension is a math's (`<point>$mi</point>`, an entry of a
+    /// list over a value, #2989). None where the count is fixed, or `sel`
+    /// is no point's coordinates.
+    pub(crate) fn live_parts(
+        self,
+        sel: PropSel,
+        props: Option<&[crate::compile::api::Source]>,
+    ) -> Option<usize> {
+        use crate::compile::api::{Leaf, Source};
+        let at = self.parts_count(sel)?;
+        match props?.get(at)? {
+            Source::Leaf(Leaf::Const(_)) => None,
+            _ => Some(at),
+        }
+    }
+
+    /// The table position of what counts combined prop `sel`'s parts: a
+    /// point's `numDimensions`, for its `coords` (#2989).
+    fn parts_count(self, sel: PropSel) -> Option<usize> {
+        match self.text_kind() {
+            Some(TextKind::Coords(n, ..)) if sel.parts().len() == crate::limits::MAX_POINT_DIMS => {
+                Some(n)
+            }
+            _ => None,
+        }
+    }
+
+    /// The table position of the live length of the value `sel` names
+    /// read whole: a point's count of coordinates, else a capped list's.
+    pub(crate) fn live_value(self, sel: Option<PropSel>) -> Option<usize> {
+        sel.and_then(|sel| self.parts_count(sel))
+            .or_else(|| self.live_len())
+    }
+
     /// Whether the type's given list holds points, two cells an entry.
     pub fn lists_points(self) -> bool {
         self.list_width() == 2

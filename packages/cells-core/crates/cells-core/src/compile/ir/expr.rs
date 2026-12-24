@@ -625,6 +625,15 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
+    /// Whether the expression is a number once `i` is read as the
+    /// imaginary unit: it names `i`, and no other free symbol.
+    pub(crate) fn is_complex(&self, id: ExprId) -> bool {
+        let mut names = Vec::new();
+        self.symbols(id, &mut names);
+        names.retain(|s| named_constant(s).is_none());
+        names == ["i"]
+    }
+
     /// The free symbols, in first-appearance order.
     pub(crate) fn symbols(&self, id: ExprId, out: &mut Vec<String>) {
         match self.get(id) {

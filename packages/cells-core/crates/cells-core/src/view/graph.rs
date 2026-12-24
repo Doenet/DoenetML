@@ -129,6 +129,11 @@ pub(crate) fn point_latex(r: &mut Reader<'_>, c: CompIdx) -> String {
             _ => return BLANK.into(),
         },
     };
+    // One written as a math that is no point is that math (#4070).
+    let cells = match cells[..] {
+        [x, y, ..] if crate::program::is_whole(r.cell(x), r.cell(y)) => vec![x],
+        _ => cells,
+    };
     let missing: Vec<bool> = cells.iter().map(|&cell| r.missing_cell(cell)).collect();
     // A missing entry of a list of points, every coordinate missing (one
     // that names nothing), is the blank, as a missing vector is

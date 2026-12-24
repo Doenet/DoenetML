@@ -2935,12 +2935,6 @@ expect:
         w: { tail: [1, null], head: [null, 2] }
         q: { tail: [0, 0], head: [null, null] }
         s: { tail: [0, 0], head: [null, 1] }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "a coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### vector.style: a vector is drawn as a line in its style

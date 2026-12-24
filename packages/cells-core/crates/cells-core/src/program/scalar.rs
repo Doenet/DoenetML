@@ -43,10 +43,27 @@ pub const EQ_TOL: f64 = 1e-12;
 /// every operator says what a missing input gives.
 pub const MISSING: f64 = f64::from_bits(0x7ff8_0000_0000_0d37);
 
-/// Whether `x` is the missing value, by its bits.
+/// The bit that tells [`WHOLE`] from [`MISSING`].
+const WHOLE_BIT: u64 = 1 << 32;
+
+/// The second coordinate of a point written as one math that is no point,
+/// `vertices="(1,2) A"` (#4070): there is none, and the first holds the
+/// whole math `A`, a symbolic number. A missing value to everything that
+/// computes with it ([`is_missing`]); what shows the point shows its
+/// first coordinate alone ([`is_whole`]).
+pub const WHOLE: f64 = f64::from_bits(0x7ff8_0001_0000_0d37);
+
+/// Whether `x` is the missing value ([`WHOLE`] among them), by its bits.
 #[inline(always)]
 pub fn is_missing(x: f64) -> bool {
-    x.to_bits() == MISSING.to_bits()
+    x.to_bits() & !WHOLE_BIT == MISSING.to_bits()
+}
+
+/// Whether a point of coordinates `x` and `y` is one math that is no
+/// point, held in `x` ([`WHOLE`]).
+#[inline(always)]
+pub fn is_whole(x: f64, y: f64) -> bool {
+    y.to_bits() == WHOLE.to_bits() && symbolic_handle(x).is_some()
 }
 
 /// The tag of a symbolic number's bits: a NaN whose low 32 bits are the
