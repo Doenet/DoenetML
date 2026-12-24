@@ -23,8 +23,9 @@ for a document that may draw it, write its entry in the renderer map
 myTag: { component: lazyRenderer("MyTag", () => import("./doenet/my-tag")) },
 ```
 
-and take its module out of `index.ts`'s exports, which would otherwise keep
-it in the main chunk. A source that names the tag loads it as the document
+and take its module out of `index.ts`'s exports, so that no import from
+`./doenet` brings it back into the main chunk (`npm run check:size` fails
+when something does). A source that names the tag loads it as the document
 loads, so it is drawn on the first frame, as one in the main chunk is
 (`../lazy-renderers.ts`). For the tags of elements the core makes it for,
 pass `{ alsoFor: [...] }`, as `MathInput` does for `answer`.
