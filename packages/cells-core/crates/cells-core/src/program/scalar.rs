@@ -20,7 +20,7 @@ impl Op {
     pub fn keeps_symbolic(&self) -> bool {
         matches!(
             self,
-            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..)
+            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..) | Op::NumberOrMath(..)
         )
     }
 }
@@ -447,6 +447,16 @@ scalar_ops! {
         missing: reads,
         eval: if a.is_nan() { b } else { a },
         exact |d| (!d.is_nan()).then_some((A, d)),
+        range: a.hull(b),
+    }
+    /// A coordinate's number `a`, or its math `b` where a math it reads
+    /// gives none (`(2$m, 2)` of a symbolic `$m`, #4070); a blank stays
+    /// blank. An ask goes to the number, whose inverse writes what it
+    /// reads; a symbol asked has none.
+    NumberOrMath(a, b) {
+        missing: reads,
+        eval: if a.is_nan() && !is_missing(a) { b } else { a },
+        exact |d| (!d.is_nan() || is_missing(d)).then_some((A, d)),
         range: a.hull(b),
     }
     /// `a` unless it is 0, then `b`: a style number of 0 on what draws in

@@ -1828,6 +1828,10 @@ impl Reader<'_> {
                         Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
                             v = self.plan_coord(ar, t, id, &toks()?);
                         }
+                        // Its text, references and all, is kept already.
+                        Source::Flow(Flow::Math(id)) => {
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
                         // A math named: the math where it gives no number,
                         // as in the content (`($m, 2)`).
                         Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
