@@ -944,9 +944,12 @@ fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let title = title_child(r.doc, c);
     let number = r.counter(c);
+    // In the document's language where the host gave the word
+    // (CORE-REQUESTS 217).
+    let word = r.word("table-name", "Table");
     let name = match number {
-        Some(n) => format!("Table {n}"),
-        None => "Table".into(),
+        Some(n) => format!("{word} {n}"),
+        None => word.clone(),
     };
     let ident = number.map(|n| n.to_string()).unwrap_or_default();
     let title_id = title.and_then(|t| r.id_of(t));
@@ -966,7 +969,7 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         (
             "xrefLabel",
             json!({
-                "label": "Table",
+                "label": word,
                 "global_ident": ident,
                 "local_ident": ident,
                 "preferred_form": "Global",
@@ -985,9 +988,10 @@ fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let caption = kept_child(r.doc, c, "caption");
+    let word = r.word("figure-name", "Figure");
     let name = match r.counter(c) {
-        Some(n) => format!("Figure {n}"),
-        None => "Figure".into(),
+        Some(n) => format!("{word} {n}"),
+        None => word,
     };
     let caption_child = caption.and_then(|k| r.id_of(k));
     props([
@@ -1250,14 +1254,14 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
             "submitLabel",
             r.doc
                 .attr_text(c, "submitLabel")
-                .unwrap_or_else(|| "Check Work".into())
+                .unwrap_or_else(|| r.word("answer-submit-label", "Check Work"))
                 .into(),
         ),
         (
             "submitLabelNoCorrectness",
             r.doc
                 .attr_text(c, "submitLabelNoCorrectness")
-                .unwrap_or_else(|| "Submit Response".into())
+                .unwrap_or_else(|| r.word("answer-submit-label-no-correctness", "Submit Response"))
                 .into(),
         ),
     ];

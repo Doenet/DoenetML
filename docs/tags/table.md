@@ -255,7 +255,7 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#4027"
-        reason: "the name stays English: no catalog for the language a document declares is loaded where the case runs, and a table's word is not among the words the core takes"
+        reason: "the name stays English: no catalog for the language a document declares is loaded where the case runs"
         fails:
             - "after the load: p shows"
 ```
