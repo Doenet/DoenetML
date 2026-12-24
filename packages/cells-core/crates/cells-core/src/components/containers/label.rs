@@ -74,6 +74,19 @@ pub(crate) fn labels_by(ty: crate::components::ComponentType, name: &str) -> boo
     ty == crate::components::ComponentType::Label && name == "for"
 }
 
+/// Whether a reference to prop `name` of a component of type `ty`, shown,
+/// is drawn as that component: a label's `value`, its math typeset, as
+/// the current core makes a label of it (#4375).
+pub(crate) fn value_drawn_as_label(ty: crate::components::ComponentType, name: &str) -> bool {
+    ty == crate::components::ComponentType::Label && name == "value"
+}
+
+/// Whether a label whose one child is of type `ty` is that child's LaTeX,
+/// which a change to the label sets: a `<math>` (#4375).
+pub(crate) fn labels_with_latex(ty: crate::components::ComponentType) -> bool {
+    ty == crate::components::ComponentType::Math
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One literal text is a given value, which a change written through

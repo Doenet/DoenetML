@@ -1187,6 +1187,31 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // LaTeX in delimiters (a label's of one math, #4375): the
+                // text asked, its delimiters taken off where it has them,
+                // to the LaTeX.
+                Op::Sym(_, _, s, start)
+                    if matches!(self.program.syms[s.index()].kind, SymKind::DelimitedLatex) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    match self.sym.texts.as_mut() {
+                        Some(texts) => match texts.get(d).map(str::to_string) {
+                            Some(text) => {
+                                let t = text.trim();
+                                let inner = t
+                                    .strip_prefix("\\(")
+                                    .and_then(|t| t.strip_suffix("\\)"))
+                                    .unwrap_or(t);
+                                let id = texts.intern(inner);
+                                produced.write(input, id);
+                                true
+                            }
+                            None => false,
+                        },
+                        None => false,
+                    }
+                }
                 // A math's text or LaTeX (#2987): the text written, read as
                 // math as a `<math>`'s text or LaTeX is, to its expression.
                 Op::Sym(_, _, s, start)

@@ -68,6 +68,10 @@ pub(crate) mod repeat_for_sequence {
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1.0 + 1e-10)]) { unnamed },
             lengthFromTo: computed(OpSpec::Floor, [spanStepsEps]) { unnamed },
             length: attr_or(lengthFromTo) { unnamed },
+            // Given `to` and `length` and no `step`, they give the step,
+            // as a `<sequence>`'s do (`sequence_parameters`): the item
+            // reads the span and this.
+            lengthLess1: computed(OpSpec::Sub, [length, (1.0)]) { unnamed },
             lengthFloor: computed(OpSpec::Floor, [length]) { unnamed },
             lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]) { unnamed },
             count: computed(OpSpec::Min, [lengthNonNeg, maxNumber]),
@@ -101,8 +105,22 @@ pub(crate) mod repeat_for_sequence {
     fn item(ctx: &mut ItemCtx<'_>) -> prop::number::Planned {
         let at = Props::PORTS;
         let k = ctx.index_from_zero();
-        let step = ctx.owner(at.step);
-        let scaled = ctx.computed(OpSpec::Mul, vec![k, step]);
+        // `to` and `length` give the step when no `step` is written:
+        // `k (to - from) / (length - 1)`, the first `from` whatever the
+        // length (a length of 1 has no step).
+        let from_length =
+            ctx.owner_writes("to") && ctx.owner_writes("length") && !ctx.owner_writes("step");
+        let scaled = if from_length {
+            let span = ctx.owner(at.span);
+            let less1 = ctx.owner(at.lengthLess1);
+            let spanned = ctx.computed(OpSpec::Mul, vec![k, span]);
+            let ratio = ctx.computed(OpSpec::Div, vec![spanned, less1]);
+            let zero = ctx.constant(0.0);
+            ctx.computed(OpSpec::NanTo, vec![ratio, zero])
+        } else {
+            let step = ctx.owner(at.step);
+            ctx.computed(OpSpec::Mul, vec![k, step])
+        };
         let from = ctx.owner(at.from);
         prop::number::Planned {
             value: Wire::computed(OpSpec::Add, vec![scaled, from]),
