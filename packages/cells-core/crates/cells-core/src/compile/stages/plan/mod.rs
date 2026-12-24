@@ -900,6 +900,18 @@ impl<'a> Planning<'a> {
                     component_type.tag()
                 )))
             }
+            // One only its owner reads, built where it is named in its
+            // owner (`named_in_owner`): its planner reads its attributes
+            // back for references, as its owner reads them.
+            ElemShape::ByType(extend)
+                if component_type.named_in_owner()
+                    && let Planner::Plan(plan) = Self::planner(component_type)
+                    && self.rd.enclosing_row(t, e).is_some_and(|(_, _, row)| {
+                        Some(row.component_type) == component_type.def().owner
+                    }) =>
+            {
+                self.plan_with_extend(t, e, extend, plan)
+            }
             ElemShape::ByType(_) if component_type.def().flags.owned => self.plan_owned(t, e),
             ElemShape::ByType(_) if let Some(m) = component_type.def().machinery => {
                 self.plan_machinery(t, e, m)
