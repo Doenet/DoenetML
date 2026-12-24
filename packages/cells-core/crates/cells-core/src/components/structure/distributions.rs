@@ -134,6 +134,10 @@ pub(crate) fn plan(
                     &format!(
                         "Invalid logMean ({mu}) or logStandardDeviation ({sigma}) for a lognormal random variable. These describe the normal distribution the values are the exponential of: the logMean must be a finite number, and the logStandardDeviation (or the logVariance it is derived from) must be finite and non-negative. No numbers can be sampled."
                     ),
+                    &[
+                        ("logMean", mu.to_string()),
+                        ("logStandardDeviation", sigma.to_string()),
+                    ],
                 );
             }
             Planned {
@@ -161,6 +165,14 @@ pub(crate) fn plan(
                         x.to_string()
                     }
                 };
+                // As the current core sends a parameter not written.
+                let sent = |x: f64| {
+                    if x.is_nan() {
+                        "not-set".to_string()
+                    } else {
+                        x.to_string()
+                    }
+                };
                 if !dists::valid_hypergeometric(total, successes, draws) {
                     if draws.min(total - draws) > dists::MAX_WORK
                         && dists::valid_hypergeometric(total, successes, 0.0)
@@ -172,6 +184,11 @@ pub(crate) fn plan(
                                 "Drawing {draws} items from a population of {total} would need more than {} random draws for each sample, which would stop the page from responding. Reduce numDraws, or bring it closer to numTotal.",
                                 dists::MAX_WORK
                             ),
+                            &[
+                                ("numDraws", draws.to_string()),
+                                ("numTotal", total.to_string()),
+                                ("maxDraws", dists::MAX_WORK.to_string()),
+                            ],
                         );
                     } else {
                         let at = if total.is_nan() || successes.is_nan() || draws.is_nan() {
@@ -195,6 +212,11 @@ pub(crate) fn plan(
                                 shown(successes),
                                 shown(draws)
                             ),
+                            &[
+                                ("numTotal", sent(total)),
+                                ("numSuccesses", sent(successes)),
+                                ("numDraws", sent(draws)),
+                            ],
                         );
                     }
                 }
@@ -226,6 +248,10 @@ pub(crate) fn plan(
                                     "Running {trials} trials would need more than {} random draws for each sample, which would stop the page from responding. Reduce numTrials.",
                                     dists::MAX_WORK
                                 ),
+                                &[
+                                    ("numTrials", trials.to_string()),
+                                    ("maxDraws", dists::MAX_WORK.to_string()),
+                                ],
                             );
                         } else {
                             binomial_invalid(ctx, trials, probability);
@@ -255,6 +281,7 @@ pub(crate) fn plan(
                         &format!(
                             "Invalid mean ({mean}) for a poisson random variable. The mean must be a finite, non-negative number."
                         ),
+                        &[("mean", mean.to_string())],
                     );
                 } else if mean > dists::MAX_WORK {
                     ctx.unusable_parameters(
@@ -264,6 +291,10 @@ pub(crate) fn plan(
                             "A poisson mean of {mean} would need more than {} random draws for each sample, which would stop the page from responding. Reduce the mean.",
                             dists::MAX_WORK
                         ),
+                        &[
+                            ("mean", mean.to_string()),
+                            ("maxDraws", dists::MAX_WORK.to_string()),
+                        ],
                     );
                 }
             }
@@ -291,6 +322,10 @@ fn binomial_invalid(ctx: &mut PlanCtx<'_, '_>, trials: f64, probability: f64) {
         &format!(
             "Invalid numTrials ({trials}) or probability ({probability}) for a binomial random variable. numTrials must be a non-negative whole number below about nine quadrillion, past which whole numbers can no longer be counted exactly, and probability must be between 0 and 1."
         ),
+        &[
+            ("numTrials", trials.to_string()),
+            ("probability", probability.to_string()),
+        ],
     );
 }
 
@@ -347,6 +382,14 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
     } else {
         "variances"
     };
+    // As the current core sends a list not written.
+    let sent = |shown: String| {
+        if shown == "not set" {
+            "not-set".to_string()
+        } else {
+            shown
+        }
+    };
     let warn = |ctx: &mut PlanCtx<'_, '_>, at: Option<&str>| {
         let sds_written = if p.variances.is_empty() {
             shown(&sds)
@@ -362,6 +405,11 @@ fn mixture(ctx: &mut PlanCtx<'_, '_>, p: MoreParams) -> Result<Planned> {
                 sds_written,
                 shown(&weights)
             ),
+            &[
+                ("means", sent(shown(&p.means))),
+                ("standardDeviations", sent(sds_written.clone())),
+                ("weights", sent(shown(&weights))),
+            ],
         );
     };
     if k == 0 {

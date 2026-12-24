@@ -677,8 +677,12 @@ impl<'s, 'a> Types<'s, 'a> {
                     if declared.and_then(|p| p.held_as_text()) == Some(true) {
                         return Ok(PortType::Text);
                     }
-                    // Not a list's point, whose coordinates are numbers.
+                    // Not a list's point, whose coordinates are numbers;
+                    // nor what a reference that names nothing gives, only
+                    // ever the missing value, which joins with a number as
+                    // well as with a math.
                     if !points
+                        && !self.seal.ar.refs[p.index()].names_nothing()
                         && matches!(declared, Some(crate::components::PropType::Is(_)))
                         && declared.and_then(crate::components::PropType::value_kind)
                             == Some(crate::compile::api::ValueKind::Math)
@@ -1566,7 +1570,7 @@ impl<'s, 'a> Types<'s, 'a> {
     /// The elements collect `e` of template `t` gathers, as far as the
     /// templates tell: the elements of `component_type` under what it
     /// gathers from, not recursing into a match; and whether any sits in a
-    /// repeat's body.
+    /// repeat's body or a conditional's case.
     fn collected(&mut self, t: TemplateId, e: ElemId, component_type: ComponentType) -> Collected {
         let key = (t, e);
         if let Some(found) = self.collects.get(&key) {
@@ -1650,8 +1654,12 @@ impl<'s, 'a> Types<'s, 'a> {
                             self.gather(template, None, component_type, true, out, varies, seen);
                         }
                         Body::Choice(cid) => {
-                            for &b in &self.seal.choices[cid.index()].branches {
-                                self.gather(b, None, component_type, in_repeat, out, varies, seen);
+                            // What a case holds is gathered while it is
+                            // shown (#3848).
+                            let def = &self.seal.choices[cid.index()];
+                            let varying = in_repeat || def.reactive;
+                            for &b in &def.branches {
+                                self.gather(b, None, component_type, varying, out, varies, seen);
                             }
                         }
                         Body::Collect { component_type: ct } => {

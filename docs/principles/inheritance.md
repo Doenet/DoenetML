@@ -5076,12 +5076,6 @@ steps:
           shows: "[false] hi [] hi more"
           references:
               - { ref: $c.text, value: a hi b }
-expectedFailures:
-    cells:
-        ref: "#4585"
-        reason: "the choice's text includes the hidden reference: a hi b"
-        fails:
-            - 'after the load: $c.text is'
 ```
 
 ```yaml case

@@ -316,6 +316,20 @@ impl Error {
             }
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
+            Error::UnusableParameters { args, .. } => args.iter().cloned().collect(),
+            Error::SelectVariantOptionCount {
+                variant,
+                options,
+                num_to_select,
+            } => BTreeMap::from([
+                ("variantName", variant.clone()),
+                ("numOptions", options.to_string()),
+                ("numToSelect", num_to_select.to_string()),
+            ]),
+            Error::SelectVariantWithoutOptions(variant)
+            | Error::SelectVariantNotPossible(variant) => {
+                BTreeMap::from([("variantName", variant.clone())])
+            }
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
@@ -431,6 +445,7 @@ impl Error {
                 "doenet-e0063"
             }
             ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            ExtendsSeveral { .. } => "doenet-e0064",
             // The principles' code (`type-change-input-from-value`).
             InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",
@@ -473,7 +488,7 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) => "cells-list-of-lists",
+            ListOfLists | RepeatOfLists(_) | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
@@ -495,6 +510,7 @@ impl Error {
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
             IndexIntoBranches { .. } => "doenet-e0095",
+            PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",
             OnlyFromItsTag { .. } => "doenet-e0071",

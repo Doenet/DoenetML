@@ -163,7 +163,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         values.push(piece);
     }
-    let n_series = series.len().max(1);
+    let series_count = series.len();
+    let n_series = series_count.max(1);
     let pieces = if series.is_empty() {
         values
     } else {
@@ -196,6 +197,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {}
         }
     }
+    // Its values are as many as the DoenetML tells: with a repeat or a
+    // collect among them it holds none, an error at it. A series says so
+    // itself.
+    let entries = ctx.list_entries(pieces.clone(), f64::INFINITY)?;
+    let live = series_count == 0
+        && crate::components::operators::over_math::refuse_live_items(ctx, &entries);
+    let pieces = if live { Vec::new() } else { pieces };
     let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
     let r#type = match written.as_deref() {
         Some(t) if TYPES.contains(&t) => {

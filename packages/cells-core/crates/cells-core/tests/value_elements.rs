@@ -159,11 +159,14 @@ fn an_inputs_element_child_binds_it() {
 /// made without it, where its reference is its value.
 #[test]
 fn a_written_input_is_not_its_value() {
-    for (src, expr) in [
-        (r#"<math name="v"><mathInput prefill="3"/>+1</math>"#, None),
+    // One holding the input and nothing else is its error box, a number's
+    // as a math's.
+    for (src, boxed) in [
+        (r#"<math name="v"><mathInput prefill="3"/>+1</math>"#, false),
+        (r#"<math name="v"><mathInput prefill="3"/></math>"#, true),
         (
             r#"<number name="v"><mathInput prefill="3"/></number>"#,
-            Some(f64::NAN),
+            true,
         ),
     ] {
         let doc = load(src).unwrap();
@@ -179,15 +182,8 @@ fn a_written_input_is_not_its_value() {
             "{}",
             errors[0].message
         );
-        // The tag is built, around the input's place.
-        assert!(doc.resolve_path("v").is_some(), "{src}");
-        if let Some(want) = expr {
-            assert!(
-                doc.value("v", "value")
-                    .is_some_and(|v| v.is_nan() == want.is_nan()),
-                "{src}"
-            );
-        }
+        let v = doc.resolve_path("v").unwrap();
+        assert_eq!(doc.component_type(v).tag() == "_error", boxed, "{src}");
     }
 }
 

@@ -1788,14 +1788,14 @@ steps:
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4273, #4531"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported)"
+        ref: "#4273, #4531, #3903"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
+            - 'after the load: unexpected error cells-unsupported at "<select/>"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
@@ -1847,7 +1847,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a list holding a select of several, or a copy of one, is refused (cells-banned), an error box no input can type into"
+        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, is refused (cells-banned), an error box no input can type into"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
