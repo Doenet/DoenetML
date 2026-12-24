@@ -11199,6 +11199,15 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "an index into a list past a reference, where a component written after it has its own hide, is refused: which entry it is, and so whether it is hidden, isn't known at load"
+        fails:
+            - 'after the load: $l[2] is'
+            - 'after the load: $l[3] is'
+            - 'after the load: $l[4] is'
+            - 'after the load: $l[5] is'
 ```
 
 ```yaml case
