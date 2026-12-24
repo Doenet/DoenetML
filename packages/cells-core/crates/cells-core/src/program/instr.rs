@@ -808,7 +808,7 @@ pub enum SymKind {
     LineCoeffs,
     /// The best-fit line through the points the list input 0 holds, a
     /// tuple each: its coefficients `(m, -1, k)`, as
-    /// [`VecOp::BestFitLine`](crate::program::VecOp::BestFitLine) fits
+    /// [`VecOp::BestFitLine`] fits
     /// them, through any number of points; missing with none that is two
     /// numbers. A `<bestFitLine>` over a collect whose count changes
     /// (#3847). One-way.
@@ -1569,7 +1569,11 @@ impl SymKind {
     pub fn reads_fallback(self) -> bool {
         matches!(
             self,
-            SymKind::EntriesList | SymKind::EntriesVector | SymKind::MathText { .. }
+            SymKind::EntriesList
+                | SymKind::EntriesVector
+                | SymKind::AsMatrix
+                | SymKind::MatrixLines { .. }
+                | SymKind::MathText { .. }
         )
     }
 
@@ -1588,6 +1592,9 @@ impl SymKind {
             | SymKind::ListAtMost { .. } => 1,
             // A math's entries as a list write its expression (#2987).
             SymKind::EntriesList | SymKind::EntriesVector => 1,
+            // A math read as a matrix, or its rows or columns, writes its
+            // expression, its shape kept (#2987).
+            SymKind::AsMatrix | SymKind::MatrixLines { .. } => 1,
             SymKind::MatrixSize {
                 remembers: true, ..
             } => 0b11,
