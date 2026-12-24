@@ -6,7 +6,7 @@ mod common;
 
 use cells_core::Document;
 use cells_core::testing::test_utils::{dast_json, load, load_error};
-use common::{set, v};
+use common::{set, text, type_into, v};
 
 /// The value of the `<number>` named `probe`, which the document defines to
 /// read a path as a number.
@@ -295,4 +295,47 @@ fn a_letters_select_from_sequence_beside_a_text_is_a_text() {
     );
     let r = doc.rendered_text(doc.resolve_path("r").unwrap());
     assert!(["a", "b", "c"].contains(&r.as_str()), "{r}");
+}
+
+/// An extend of a group rendered by a value is rebuilt as a conditional of
+/// its own, whose case's components are their counterparts in the source's
+/// case (ADR 0140 decision 3, #3868): what is typed in either shows in
+/// both, and comes back as it was when the group is rendered again.
+#[test]
+fn an_extend_of_a_group_rendered_by_a_value_shares_its_inputs() {
+    let src = r#"<booleanInput name="r" prefill="true"/><group name="g" rendered="$r"><mathInput name="mi"/></group><group extend="$g" name="e"/>"#;
+    let mut doc = load(src).unwrap();
+    type_into(&mut doc, "e.mi", "5");
+    assert_eq!((text(&doc, "g"), text(&doc, "e")), ("5".into(), "5".into()));
+    set(&mut doc, "r", "value", 0.0);
+    set(&mut doc, "r", "value", 1.0);
+    assert_eq!((text(&doc, "g"), text(&doc, "e")), ("5".into(), "5".into()));
+    type_into(&mut doc, "g.mi", "7");
+    assert_eq!((text(&doc, "g"), text(&doc, "e")), ("7".into(), "7".into()));
+}
+
+/// An extend of a paragraph holding a conditional or a select of one
+/// shows them again: the clone's case or pick holds its source's
+/// components, so an input typed in either shows in both (ADR 0140
+/// decision 3, #3868).
+#[test]
+fn an_extend_of_what_holds_a_choice_shares_its_inputs() {
+    for src in [
+        r#"<booleanInput name="b" prefill="true"/><p name="p1"><conditionalContent><case condition="$b"><mathInput name="mi"/></case><else>no</else></conditionalContent></p><p extend="$p1" name="p2"/>"#,
+        r#"<p name="p1"><select><option><mathInput name="mi"/></option><option><mathInput name="mi"/></option></select></p><p extend="$p1" name="p2"/>"#,
+    ] {
+        let mut doc = load(src).unwrap();
+        type_into(&mut doc, "p2.mi", "5");
+        assert_eq!(
+            (text(&doc, "p1"), text(&doc, "p2")),
+            ("5".into(), "5".into()),
+            "{src}"
+        );
+        type_into(&mut doc, "p1.mi", "7");
+        assert_eq!(
+            (text(&doc, "p1"), text(&doc, "p2")),
+            ("7".into(), "7".into()),
+            "{src}"
+        );
+    }
 }

@@ -691,6 +691,14 @@ impl ElemWiring {
                 self.given.insert(id, port);
             }
         }
+        self.plan_the_rest();
+    }
+
+    /// Every prop `set_planned` was not given: a computed or aggregated
+    /// prop from the type's table, a view's absent, a list's length. Not
+    /// generic, so the callers' copies of `set_planned` share it.
+    #[inline(never)]
+    fn plan_the_rest(&mut self) {
         let ty = self.component_type;
         for (i, def) in ty.prop_defs().iter().enumerate() {
             if self.props[i].is_some() {
@@ -901,6 +909,15 @@ impl GivenPoint {
             GivenPoint::Tuple(xy) => xy[j].clone(),
             GivenPoint::Tuple3(xyz) => xyz[j].clone(),
             GivenPoint::Item(p, i) => Source::item(*p, *i, j),
+        }
+    }
+
+    /// Its two coordinates as written, where both are literal numbers
+    /// (`(1, 2)`): a point no reader changes.
+    pub(crate) fn literal(&self) -> Option<[f64; 2]> {
+        match self {
+            GivenPoint::Tuple([x, y]) => Some([x.literal()?, y.literal()?]),
+            _ => None,
         }
     }
 

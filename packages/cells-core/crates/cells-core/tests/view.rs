@@ -5044,3 +5044,39 @@ fn a_flipped_region_between_curves_says_so() {
     assert_eq!(p["flipFunctions"], Value::Bool(true));
     assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
 }
+
+#[test]
+fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
+    let doc = load(
+        r#"<number name="n">7</number>
+<chart name="c" type="bar" legend="false" legendPosition="upperLeft" layout="Stacked">4 $n <math>1/2</math></chart>
+<chart name="d" type="pie"><number>1</number></chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let p = props(element(&root, &view, &doc, "c"));
+    assert_eq!(p["values"], serde_json::json!([4.0, 7.0, 0.5]));
+    assert_eq!(p["legend"], Value::Bool(false));
+    assert_eq!(p["legendPosition"], Value::from("upperleft"));
+    assert_eq!(p["layout"], Value::from("stacked"));
+    assert!(!p.contains_key("displayValues"));
+    assert!(!p.contains_key("closed"));
+    let d = props(element(&root, &view, &doc, "d"));
+    assert_eq!(d["values"], serde_json::json!([1.0]));
+    assert!(!d.contains_key("legend"));
+}
+
+/// A vector outside a graph whose coordinate is held as math (a
+/// sequence's entry) shows that math, not the handle as a number.
+#[test]
+fn a_vectors_math_coordinate_shows_its_latex() {
+    let doc = load(
+        r#"<setup><sequence name="l" length="1"/></setup><p><vector name="v">($l, 7)</vector></p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &v, &doc, "v"))["latex"],
+        r"\left( 1, 7 \right)"
+    );
+}

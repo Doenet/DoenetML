@@ -420,10 +420,9 @@ expectedFailures:
         fails:
             - "after the load: p4 shows"
     cells:
-        ref: "#3913, #4425, #3444"
-        reason: "categories shows only its first entry, a text made from an entry shows a tag name, and a point extending an entry of no categories is (＿, ＿), with no info"
+        ref: "#4425, #3444"
+        reason: "a text made from an entry shows a tag name, and a point extending an entry of no categories is (＿, ＿), with no info"
         fails:
-            - "after the load: p1 shows"
             - "after the load: p3 shows"
             - "after the load: p4 shows"
             - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'

@@ -347,15 +347,6 @@ expectedFailures:
             - "after the load: $c.slope is"
             - "after the load: $d.slope is"
             - "after the load: $e.slope is"
-    cells:
-        ref: "#4424"
-        reason: "the slope of a segment pointing down is -Infinity"
-        fails:
-            - "after the load: $a.slope is"
-            - "after the load: $b.slope is"
-            - "after the load: $c.slope is"
-            - "after the load: $d.slope is"
-            - "after the load: $e.slope is"
 ```
 
 ```yaml case
@@ -606,11 +597,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4423"
-        reason: "the slope of a segment pointing down is -Infinity"
-        fails:
-            - "after the load: $t.slope is"
-    cells:
-        ref: "#4424"
         reason: "the slope of a segment pointing down is -Infinity"
         fails:
             - "after the load: $t.slope is"
@@ -1632,19 +1618,6 @@ expectedFailures:
             - "after step 3 (drag): $v.slope is"
             - "after step 4 (reload): $m is"
             - "after step 4 (reload): $L is"
-    cells:
-        ref: "#4424, #4125"
-        reason: "a segment pointing down has the slope -Infinity, and a drag writes back -Infinity and the distance, and a vertical segment reloads with no endpoints"
-        fails:
-            - "after the load: $v.slope is"
-            - "after step 1 (drag): $m is"
-            - "after step 1 (drag): $L is"
-            - "after step 3 (drag): $m is"
-            - "after step 3 (drag): $L is"
-            - "after step 3 (drag): $v.slope is"
-            - "after step 4 (reload): renders v: endpoints"
-            - "after step 4 (reload): $m is"
-            - "after step 4 (reload): $L is"
 ```
 
 ```yaml case
@@ -1703,13 +1676,9 @@ expectedFailures:
             - "after step 3 (reload): $n is"
             - "after step 3 (reload): $s.slope is"
     cells:
-        ref: "#4424, #4125"
-        reason: "a drag straight down writes back the slope -Infinity, and a vertical segment reloads with no endpoints"
+        ref: "#4125"
+        reason: "the slope Infinity is saved as null: a reload reads it as NaN, and the segments have no endpoints"
         fails:
-            - "after step 1 (drag): $m is"
-            - "after step 1 (drag): $s.slope is"
-            - "after step 2 (drag): $n is"
-            - "after step 2 (drag): $t.slope is"
             - "after step 3 (reload): renders s: endpoints"
             - "after step 3 (reload): renders t: endpoints"
             - "after step 3 (reload): $m is"
