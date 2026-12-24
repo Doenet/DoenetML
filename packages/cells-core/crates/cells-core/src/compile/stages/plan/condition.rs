@@ -1379,20 +1379,27 @@ impl<'t> CondParser<'t> {
         }
     }
 
-    /// The node of a boolean reference read as a number inside a larger
-    /// operand (`$b + 1`), a type mix (VALUES-1.4).
-    fn boolean_in_arithmetic(&self, a: &Operand) -> Option<NodeId> {
-        let toks = &self.toks[a.span.clone()];
-        if toks.len() < 2 {
-            return None;
+    /// The booleans read as numbers inside larger operands (`$b + 1`,
+    /// `$a$b`), a type mix with a warning at each (VALUES-1.4, #4368):
+    /// the missing value in their place, or None where there are none.
+    fn booleans_mixed(&self, cp: &mut Planning, operands: &[&Operand]) -> Option<Source> {
+        let mut mix = None;
+        for a in operands {
+            let toks = &self.toks[a.span.clone()];
+            if toks.len() < 2 {
+                continue;
+            }
+            for tok in toks {
+                if let Token::Cell(p) = tok
+                    && let Some(k) = self.kind_of(*p)
+                    && k.kind == ValueKind::Boolean
+                {
+                    let message = boolean_as_number(&self.dast.macro_display(k.node));
+                    mix = Some(cp.ar.type_mix(k.node, &message));
+                }
+            }
         }
-        toks.iter().find_map(|tok| match tok {
-            Token::Cell(p) => self
-                .kind_of(*p)
-                .filter(|k| k.kind == ValueKind::Boolean)
-                .map(|k| k.node),
-            _ => None,
-        })
+        mix
     }
 
     fn err(&self, reason: String) -> Error {
@@ -1653,9 +1660,8 @@ impl<'t> CondParser<'t> {
             if let Some(mix) = self.not_boolean(&a) {
                 return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
             }
-            if let Some(m) = self.boolean_in_arithmetic(&a) {
-                let message = boolean_as_number(&self.dast.macro_display(m));
-                return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
+            if let Some(mix) = self.booleans_mixed(cp, &[&a]) {
+                return Ok(two_valued(wiring, mix));
             }
             if let Some((m, _)) = self.text_in(&a) {
                 return Err(self.text_refused(m));
@@ -1732,12 +1738,8 @@ impl<'t> CondParser<'t> {
         b: Operand,
     ) -> Result<Port> {
         // A boolean compared with a number, `$b = 1`, is a type mix (VALUES-1.4).
-        if let Some(m) = self
-            .boolean_in_arithmetic(&a)
-            .or_else(|| self.boolean_in_arithmetic(&b))
-        {
-            let message = boolean_as_number(&self.dast.macro_display(m));
-            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
+        if let Some(mix) = self.booleans_mixed(cp, &[&a, &b]) {
+            return Ok(two_valued(wiring, mix));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
             (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),

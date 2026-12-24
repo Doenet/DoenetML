@@ -2,7 +2,9 @@
 //! brackets, as an entry, it is its items (LISTS-1.7, LISTS-2.9). A
 //! sequence and a `<list>` written in the math are lists too.
 
-use cells_core::testing::test_utils::load;
+mod common;
+
+use cells_core::testing::test_utils::{load, load_unpruned};
 
 /// What `p` shows, and the codes of the document's diagnostics, in order.
 fn shown(src: &str) -> (String, Vec<String>) {
@@ -188,8 +190,6 @@ fn a_live_list_where_its_count_is_fixed_is_refused() {
         (r#"<vector head="($l)"/>"#, "cells-unsupported"),
         (r#"<point coords="($l, 7)"/>"#, "cells-unsupported"),
         (r#"<point coords="($l)"/>"#, "cells-unsupported"),
-        (r#"<number>max($l, 7)</number>"#, "cells-bad-math"),
-        (r#"<number>($l)</number>"#, "cells-bad-math"),
     ] {
         let (_, codes) = live(body);
         assert_eq!(codes, [code], "{body}");
@@ -263,5 +263,174 @@ fn coordinates_past_a_points_most_are_refused_beside_a_live_list() {
             assert_eq!(codes(&body), ["cells-unsupported"], "{body}");
         }
         assert!(codes(&format!("<{tag}>($o, $l)</{tag}>")).is_empty());
+        // One whose count a reader enters may give too many: an info.
+        let entered = format!(
+            r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" length="$n"/><{tag}>($s, 7)</{tag}>"#
+        );
+        assert_eq!(codes(&entered), ["cells-unsupported"], "{tag}");
+    }
+}
+
+/// A number reads a list in brackets, or in a function's parentheses, as
+/// its items there, fixed or live, and one outside them, whatever its
+/// count, as the blank with a warning (LISTS-1.7, LISTS-2.9, #4315).
+#[test]
+fn a_number_reads_a_list_in_brackets_as_its_items() {
+    let read = |body: &str| -> (String, Vec<String>) {
+        let doc = load(&format!(
+            r#"<number name="t">2</number><number name="z">0</number><list name="e"/><list name="one">5</list>
+            <list name="k">1 2</list><list name="n" type="number">1 2</list>
+            <sequence name="l" length="$t"/><sequence name="none" length="$z"/><p name="p">{body}</p>"#
+        ))
+        .unwrap();
+        (
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            doc.diagnostics()
+                .iter()
+                .map(|d| d.code.to_string())
+                .collect(),
+        )
+    };
+    for (content, shown) in [
+        ("($e, 7)", "7"),
+        ("($none, 7)", "7"),
+        ("($one)", "5"),
+        ("3($e, 7)", "21"),
+        ("($k, 7)", "NaN"),
+        ("max($k)", "2"),
+        ("max($n)", "2"),
+        ("max($l)", "2"),
+        ("max($l, 9)", "9"),
+        ("sum($k)", "3"),
+        ("sum($l) + 1", "4"),
+        ("sum(3, 4)", "7"),
+        ("max(3)", "3"),
+    ] {
+        let body = format!("<number>{content}</number>");
+        assert_eq!(read(&body), (shown.into(), vec![]), "{body}");
+    }
+    for content in ["$one", "$k", "$l", "$e", "2$n + 1"] {
+        let body = format!("<number>{content}</number>");
+        let warned = vec!["doenet-w0203".to_string()];
+        assert_eq!(read(&body), ("\u{ff3f}".into(), warned), "{body}");
+    }
+}
+
+/// A list input in brackets is its items there, whatever it holds
+/// (LISTS-2.9): it was one entry, a tuple of them, and its brackets were
+/// lost.
+#[test]
+fn a_list_input_in_brackets_is_its_items_there() {
+    for (value, shown) in [
+        ("3, 4", "(3, 4, 7)|{3, 4}|[3, 4]|(3, 4)|4"),
+        ("(3, 4)", "((3, 4), 7)|{(3, 4)}|(3, 4)|(3, 4)"),
+        ("", "7|{}|\u{ff3f}|\u{ff3f}|\u{ff3f}"),
+    ] {
+        let doc = load(&format!(
+            r#"<mathInput name="mi" list="true" prefill="{value}"/><p name="p"><math>($mi, 7)</math>|<math>{{$mi}}</math>|<math>[$mi]</math>|<math>($mi)</math>|<number>max($mi)</number></p>"#
+        ))
+        .unwrap();
+        let text = doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert!(text.starts_with(shown), "{value}: {text}");
+    }
+}
+
+/// Only a list that makes nothing is empty in brackets: not a sampler, a
+/// selection or a list its attribute makes, though each holds nothing.
+#[test]
+fn a_list_made_with_no_content_is_not_empty() {
+    let infos = |tag: &str, within: &str| {
+        load(&format!(
+            r#"<mathInput name="n" prefill="1"><label>n</label></mathInput><p><{within}>(<{tag}/>, <{tag}/>)</{within}></p>"#
+        ))
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0064")
+        .count()
+    };
+    for within in ["math", "point"] {
+        for tag in [
+            r#"sampleRandomNumbers from="-8" to="8""#,
+            r#"sampleRandomNumbers numSamples="$n""#,
+            "samplePrimeNumbers",
+            "selectRandomNumbers",
+            "selectPrimeNumbers",
+            r#"selectFromSequence length="5""#,
+            r#"sequence length="1""#,
+            r#"indexOf target="3""#,
+        ] {
+            assert_eq!(infos(tag, within), 0, "{tag} in {within}");
+        }
+    }
+    for tag in [
+        r#"indexOf target="3 4""#,
+        r#"tally categories="1 2""#,
+        r#"binCounts bins="0 1 2""#,
+    ] {
+        assert_eq!(infos(tag, "math"), 0, "{tag}");
+    }
+    for tag in [
+        "list",
+        "tally",
+        "cumulativeSum",
+        r#"sequence length="0""#,
+        r#"sampleRandomNumbers numSamples="0""#,
+        r#"selectFromSequence numToSelect="0""#,
+        r#"selectPrimeNumbers numToSelect="0""#,
+    ] {
+        assert_eq!(infos(tag, "math"), 2, "{tag}");
+    }
+}
+
+/// A matrix input is built as a repeat over its rows, but its value is one
+/// matrix: read in a math, a number, a boolean, a matrix or an answer with
+/// no warning, and it follows what is typed.
+#[test]
+fn a_matrix_input_is_one_value() {
+    let mut doc = load_unpruned(
+        r#"<matrixInput name="m" numRows="1" numColumns="1"/>
+        <p name="p"><math>$m</math>|<math>$m+1</math>|<math>2$m</math>|<math>$m.value</math></p>
+        <p name="q"><math>$m+$m</math>|<boolean>$m=$m</boolean>|<number>$m+1</number></p>
+        <answer name="a"><award><when>$m=$m</when></award></answer>
+        <matrix name="A"><row>1 2</row><row>3 4</row></matrix><p name="r"><math>$A</math>|<math>$A+1</math></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    assert!(!codes.contains(&"doenet-w0203".into()), "{codes:?}");
+    common::type_into(&mut doc, "m[1][1][1]", "x");
+    let shown = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(shown("p"), "[[x]]|[[x]] + 1|2 [[x]]|[[x]]");
+    assert_eq!(shown("q"), "[[x]] + [[x]]|true|NaN");
+    assert_eq!(shown("r"), "[[1, 2], [3, 4]]|[[1, 2], [3, 4]] + 1");
+}
+
+/// A number whose text is math no cell holds, a relation or logic, is no
+/// number, and no error, as in the current core.
+#[test]
+fn a_number_of_a_relation_is_no_number() {
+    for text in [
+        "$n > 1",
+        "($n > 1)",
+        "not ($n = 1)",
+        "$n = 2",
+        "log_2($n)",
+        "d$n/dx",
+        "f($n, 3)",
+    ] {
+        let doc = load(&format!(
+            r#"<number name="n">2</number><p name="p"><number>{text}</number></p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "NaN",
+            "{text}"
+        );
+        assert!(doc.diagnostics().is_empty(), "{text}");
     }
 }

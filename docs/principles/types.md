@@ -929,20 +929,6 @@ steps:
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "2 2" }], diagnostics: *d } }
     - { do: submit, name: e, expect: { showsOf: [{ name: t, shows: "false" }], diagnostics: *d } }
     - { do: submit, name: d, expect: { showsOf: [{ name: s, shows: "false 0" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4457, #3680"
-        reason: "a boolean made from a conditionalContent is refused, and a considerAsResponses naming one too, so each answer is an error"
-        fails:
-            - 'after the load: no info at "<boolean name=\"k\" extend=\"$cc\"/>"'
-            - 'after the load: no info at "<boolean extend=\"$cc\"/>"'
-            - 'after the load: no info at "<boolean name=\"m\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"k\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
-            - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
-            - "after step 1 (submit): Error"
-            - "after the load: unexpected error doenet-e0065 at \"<boolean extend=\\\"$cc\\\"/>\""
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load

@@ -600,10 +600,4 @@ expect:
     shows: x
     diagnostics:
         - { level: warning, marks: "<section><shortDescription>sd</shortDescription><p>x</p></section>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4093"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
 ```

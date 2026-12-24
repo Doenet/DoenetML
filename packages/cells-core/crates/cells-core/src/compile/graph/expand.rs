@@ -8,7 +8,7 @@
 
 use super::walk::At;
 use super::*;
-use crate::components::MADE_POINT;
+use crate::components::{ArgFrom, MADE_POINT, PropFrom};
 use crate::error::Error;
 
 /// Stamping, after the templates: list copies, `$ref` children, collects and
@@ -149,6 +149,18 @@ impl<'c> Stamp<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // A choice input that selects several is the list of the values
+        // chosen (#3691), as the build places it.
+        let bare_list = match &at {
+            At::Comp(c @ Comp::Elem(rt, re)) if prop.is_none() && !entries => {
+                let ty = self.component_type(*c);
+                let plan = self.c.plans.templates[rt.index()].plan(*re);
+                crate::components::bare_sequence(ty, |pi| plan.props.get(pi).cloned())
+                    .map(|sel| RefProp::of(ty, sel))
+            }
+            _ => None,
+        };
+        let prop = prop.or(bare_list);
         // An entry shows hidden by its own hide.
         if let (true, At::Comp(list), Some(rp)) = (entries, &at, &prop)
             && rp.sel == PropSel::At(PropAt::List)
@@ -224,6 +236,14 @@ impl<'c> Stamp<'c> {
                         }
                     }
                     None => counted,
+                };
+                // Read bare, none chosen shows as one blank.
+                let live = match live {
+                    Some(n) if bare_list.is_some() => {
+                        let one = self.constant(1.0);
+                        Some(self.op(t, OpSpec::Max, vec![n, one]))
+                    }
+                    live => live,
                 };
                 let held = targets
                     .first()
@@ -606,6 +626,103 @@ impl<'c> Stamp<'c> {
         Comp::Made(m)
     }
 
+    /// The style number of collect `e` of template `t` on `copy`, what it
+    /// gathers for `row`, an entry of a list, which writes none of its own
+    /// (`collect.list-entries`), but where the entry takes one from what it
+    /// names. The build does the same.
+    fn row_collect_style(&mut self, copy: Comp, row: Comp, (t, e): (TemplateId, ElemId)) {
+        let style = |b: &Self, c: Comp| b.component_type(c).style_prop();
+        let (Some(pi), Some(at)) = (style(self, copy), style(self, Comp::Elem(t, e))) else {
+            return;
+        };
+        if let Some(own) = style(self, row) {
+            let own = self.slot(row, own);
+            let missing = self.missing();
+            if !matches!(self.g.defs[own.index()], Def::Alias(n) if n == missing) {
+                return;
+            }
+        }
+        let (s, from) = (self.slot(copy, pi), self.g.port(t, e, at));
+        self.set(s, Def::Alias(from));
+    }
+
+    /// Whether capped list `list`'s live length is no literal: it holds a
+    /// row for each place, past its end too.
+    fn length_follows_a_value(&self, list: Comp) -> bool {
+        let Some(live) = self.component_type(list).live_len() else {
+            return false;
+        };
+        let mut at = self.slot(list, live);
+        while let Def::Alias(n) = self.g.defs[at.index()] {
+            at = n;
+        }
+        match self.comp_of(at) {
+            Some((Comp::Elem(t, e), pi)) => !matches!(
+                self.c.plans.templates[t.index()].plan(e).props.get(pi),
+                Some(Source::Leaf(Leaf::Const(_)))
+            ),
+            _ => !matches!(self.g.defs[at.index()], Def::Const(_)),
+        }
+    }
+
+    /// What a collect of maths gathers for `row`, an entry of a list of
+    /// maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of the
+    /// entry's value, hidden as the entry is, as the build makes it.
+    fn math_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
+        if let Some(&(list, _)) = self.row_of.get(&row)
+            && self.length_follows_a_value(list)
+        {
+            self.fail(Error::Unsupported(
+                "a <collect> of maths from a list whose number of entries a value gives: how many it gathers isn't known at load".into(),
+            ));
+        }
+        let (expr, value) = ty.math_ports().expect("a math's expression");
+        let scalar = self.component_type(row).scalar_prop().expect("a value");
+        let held = self.slot(row, scalar);
+        let m = Comp::Made(self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias));
+        let own_expr = self.slot(m, expr);
+        let missing = self.missing();
+        let hide = self.row_of.get(&row).copied().and_then(|(list, k)| {
+            let at = self.shape(list).row_own_hide_slot(self.n_public(list), k)?;
+            Some(self.slot(list, at))
+        });
+        let of = |kind, n| Def::op(GraphOp::Spec(OpSpec::Sym(kind)), vec![n]);
+        for pi in 0..ty.prop_defs().len() {
+            let def = if pi == expr {
+                match self.value_type(held) {
+                    PortType::Math => Def::Alias(held),
+                    _ => of(
+                        SymKind::NumberAsMath {
+                            writes: false,
+                            symbolic: false,
+                        },
+                        held,
+                    ),
+                }
+            } else if pi == value {
+                of(SymKind::Evaluate, own_expr)
+            } else if let PropFrom::Computed { op, args } = ty.prop_defs()[pi].from {
+                let inputs = args
+                    .iter()
+                    .map(|a| match *a {
+                        ArgFrom::Prop(p) => self.slot(m, usize::from(p)),
+                        ArgFrom::Const(k) => self.constant(k.value()),
+                    })
+                    .collect();
+                Def::op(GraphOp::Spec(op), inputs)
+            } else if let Some(h) = hide.filter(|_| Some(pi) == ty.prop_index("hide")) {
+                Def::Alias(h)
+            } else if Some(pi) == ty.prop_index("written") {
+                Def::Const(Known::of(f64::NAN))
+            } else {
+                Def::Alias(missing)
+            };
+            let s = self.slot(m, pi);
+            self.set(s, def);
+        }
+        m
+    }
+
     /// Expand collect `e` of template `t`: its children are
     /// copies of the components of its type under what it gathers from,
     /// and its count reads the counts of the repeats whose iterations
@@ -651,7 +768,13 @@ impl<'c> Stamp<'c> {
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
         self.check_gathered_count(t, e, &found, !gates.is_empty());
-        let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
+        let copies: Vec<Comp> = found
+            .iter()
+            .map(|&f| match self.component_type(f) == component_type {
+                true => self.copy_of(f, t),
+                false => self.math_of_row(f, t, component_type),
+            })
+            .collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
             // The collect's style, where its source writes none (#2983).
@@ -661,7 +784,10 @@ impl<'c> Stamp<'c> {
                 let (s, around) = (self.slot(copy, pi), self.g.port(t, e, at));
                 self.set(s, Def::Alias(around));
             }
-            let Comp::Elem(ft, fe) = f else { continue };
+            let Comp::Elem(ft, fe) = f else {
+                self.row_collect_style(copy, f, (t, e));
+                continue;
+            };
             for flag in c.plans.collect_flags(c.dast, (ft, fe), (t, e)) {
                 let s = self.slot(copy, flag.port);
                 let def = match flag.of {
@@ -755,7 +881,7 @@ impl<'c> Stamp<'c> {
     ) {
         for k in self.children(c) {
             let ty = self.component_type(k);
-            if ty == component_type {
+            if ty == component_type || ty.gathered_as_math(component_type) {
                 out.push(k);
             } else if ty.collected_through() {
                 let before = out.len();

@@ -280,7 +280,8 @@ impl Outlining<'_> {
             let plan = &self.ar.refs[p.index()];
             // A `<functionIterates>`' iterates whose count is a cell
             // (CORE-REQUESTS row 176).
-            if self.names_live_iterates(t, p) {
+            // So is a choice input's values chosen, of several (#3691).
+            if self.names_live_iterates(t, p) || self.rd().live_sequence(&self.ar, t, p).is_some() {
                 capped = true;
                 continue;
             }
@@ -894,6 +895,28 @@ impl Outlining<'_> {
             for _ in 0..empties {
                 items.push(entry(math).unwrap_or(math));
             }
+        }
+        // Text written among components is a math, of no type they share
+        // (LISTS-2.5, #4579): counted, as the list of them holds no text.
+        // One still holding a collection counts by itself, a cycle; and an
+        // item in error has its own error, and no type.
+        let text = el.node != NodeId::NONE
+            && self.dast.children(el.node).iter().any(|&n| {
+                self.dast.kind(n) == NodeKind::Text
+                    && self
+                        .dast
+                        .str(n)
+                        .contains(|c: char| c != ',' && !c.is_whitespace())
+            });
+        if text
+            && written.is_none()
+            && !items
+                .iter()
+                .any(|&i| composite(i) || i.plays(Role::Refused))
+            && settle(None, &items).is_ok_and(|s| s.ty.plays(Role::ItemList))
+        {
+            let math = settle(None, &[]).map(|s| s.ty)?;
+            items.push(entry(math).unwrap_or(math));
         }
         settle(written.as_deref(), &items)
     }

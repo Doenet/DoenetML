@@ -68,6 +68,10 @@ pub(crate) struct Plans {
     /// The expressions written as a point's coordinates: one that is no
     /// number is the symbolic number that shows it (#3441).
     pub(crate) coord_exprs: crate::fx::HashSet<ExprId>,
+    /// The coordinates written as math with references in it (`2$m`): its
+    /// number, or its math where a value it reads is math and gives none
+    /// (#4070).
+    pub(crate) coord_maths: crate::fx::HashSet<ExprId>,
     /// In a document with repeats, each symbolic math text's parse, made
     /// once. Empty in a document without repeats.
     pub(crate) sym_trees: HashMap<ExprId, OnceLock<std::result::Result<Tree<RefId>, String>>>,
@@ -185,6 +189,35 @@ impl<'a> CompiledRef<'a> {
 }
 
 impl Plans {
+    /// The one component branch `b` of a choice shows, a group of one
+    /// standing for its component and a setup no component (LISTS-2.4).
+    /// The template graph and the build ask the same.
+    pub(crate) fn shown_in_branch(&self, b: TemplateId) -> Option<ElemId> {
+        let tpl = &self.templates[b.index()];
+        let one = |children: &[Child]| {
+            let mut comps = children.iter().filter(|c| match c {
+                Child::Text(_) => false,
+                Child::Elem(x) => !tpl.row(*x).component_type.is_aside(),
+                Child::Macro(_) => true,
+            });
+            match (comps.next(), comps.next()) {
+                (Some(&Child::Elem(x)), None) => Some(x),
+                _ => None,
+            }
+        };
+        let mut x = one(&tpl.children)?;
+        while tpl
+            .row(x)
+            .component_type
+            .plays(crate::components::Role::Group)
+            && matches!(tpl.row(x).body, crate::compile::ir::Body::Plain)
+            && let Some(y) = one(&tpl.row(x).children)
+        {
+            x = y;
+        }
+        Some(x)
+    }
+
     /// Whether element `e` of template `t` is the item of a repeat over
     /// content (ADR 0144): built in each iteration, hidden, no component
     /// of the current core's, so it takes no number (#4346). The template

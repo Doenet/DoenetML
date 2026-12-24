@@ -121,7 +121,9 @@ async function cellsSide(c: OracleCase) {
         const result = doc.load({ source: c.doenetML });
         const flat = doc.getFlatDast();
         const elements = flat.elements as CellsGraphView["elements"];
-        // The graphs not inside a graph, and the charts, in document order.
+        // The graphs not inside a graph that PreFigure draws, and the
+        // charts, in document order: the JS core's `prefigureXML` is null
+        // for a graph its own renderer draws (`renderer="doenet"`).
         const graphIds: number[] = [];
         const walk = (children: unknown[], inGraph: boolean) => {
             for (const child of children) {
@@ -130,7 +132,11 @@ async function cellsSide(c: OracleCase) {
                 if (!el) continue;
                 const isGraph = el.type === "element" && el.name === "graph";
                 const isChart = el.type === "element" && el.name === "chart";
-                if ((isGraph && !inGraph) || isChart) graphIds.push(el.data.id);
+                const drawnByPrefigure =
+                    isGraph && el.data.props?.renderer === "prefigure";
+                if ((drawnByPrefigure && !inGraph) || isChart) {
+                    graphIds.push(el.data.id);
+                }
                 walk(el.children ?? [], inGraph || isGraph);
             }
         };

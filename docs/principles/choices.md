@@ -1997,15 +1997,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1, 2 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a repeat and a select are compared by tag, not as collections of maths: e0094 at $x[2]"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after the load: unexpected error cells-banned at "<p>$x[2]</p>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<p>$x[2]</p>"'
 ```
 
 ```yaml case
@@ -2995,29 +2986,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$c3.w\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<mathList extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<textList extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4625, #4597"
-        reason: "the every-branch error doesn't quote the reference, and a list made from the name is e0065 at the tag with a warning at the reference"
-        fails:
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$s.y" quoting ["$s.y"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$s.y" quoting ["$s.y"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$s.y\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$s.y"'
-            - 'after the load: unexpected error doenet-e0065 at "<mathList extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<textList extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -3098,15 +3066,10 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$r[1].cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$sec2.cc.x\"/>"'
     cells:
-        ref: "#4597, #4626"
-        reason: "a list made from the name is e0065 at the tag with a warning at the reference, and a choice input whose choices don't type it is no error"
+        ref: "#4626"
+        reason: "a choice input whose choices don't type it is no error"
         fails:
-            - 'after the load: no error at "$r[1].cc.x"'
-            - 'after the load: no error at "$sec2.cc.x"'
             - 'after the load: no error at "$ci"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$r[1].cc.x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$r[1].cc.x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$sec2.cc.x\"/>"'
 ```
 
 ```yaml case
@@ -3660,11 +3623,8 @@ expectedFailures:
             - 'after step 1 (setBoolean): shows'
             - 'after step 2 (reload): shows'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
 ```
 
 ```yaml case
@@ -4157,13 +4117,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1] [1] [2]" }
-expectedFailures:
-    cells:
-        ref: "#4601"
-        reason: "the copy follows the case shown"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -4283,17 +4236,15 @@ steps:
       expect: { shows: "[true] 1 [1] [1] [1]" }
 expectedFailures:
     cells:
-        ref: "#4596, #4597"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type), and a <list> made from a group of one math is e0065"
+        ref: "#4596"
+        reason: "a <group> made from the name is refused (cells-uncopyable-type)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -4347,13 +4298,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$x"'
             - 'after the load: unexpected error doenet-e0094 at "<list extend=\"$x\"/>"'
-    cells:
-        ref: "#4597"
-        reason: "a <list> made from a math is e0065 at the list, with a warning w0213 at $x, not e0094 at $x"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$x\"/>"'
-            - 'after the load: unexpected warning doenet-w0213 at "$x"'
 ```
 
 ```yaml case
@@ -4599,12 +4543,6 @@ expectedFailures:
             - 'after step 3 (load): shows'
             - 'after step 3 (load): no error at "$h.x"'
             - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
-    cells:
-        ref: "#4594, #4600, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is doenet-e0093"
-        fails:
-            - 'after step 4 (load): no error at "$t.x"'
-            - 'after step 4 (load): unexpected error doenet-e0093 at "$t.x"'
 ```
 
 ```yaml case
@@ -4839,14 +4777,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$h.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$h.x\"/>"'
-    cells:
-        ref: "#4600"
-        reason: "a name in the options of a <select> in a case is doenet-e0093"
-        fails:
-            - 'after the load: no error at "$h.x"'
-            - 'after step 1 (load): no error at "$h.x"'
-            - 'after the load: unexpected error doenet-e0093 at "$h.x"'
-            - 'after step 1 (load): unexpected error doenet-e0093 at "$h.x"'
 ```
 
 ```yaml case
@@ -4914,18 +4844,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$h[4].x"'
             - 'after step 1 (load): unexpected warning doenet-w0181 at "<math extend=\"$h[4].x\"/>"'
-    cells:
-        ref: "#3894"
-        reason: "the index after the name in the branches is refused (cells-banned) at the tag, not an error at the reference, and the one within is an error box too"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$h[3].x"'
-            - 'after the load: unexpected error cells-banned at "<math extend=\"$h[3].x\"/>"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$h[4].x"'
-            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$h[4].x\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$h[2].x\"/>"'
 ```
 
 ```yaml case
@@ -5269,8 +5187,6 @@ expectedFailures:
             - 'after step 6 (load): shows'
             - 'after step 7 (load): shows'
             - 'after step 8 (load): shows'
-            - 'after step 9 (load): shows'
-            - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
             - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
@@ -6823,13 +6739,6 @@ steps:
           <conditionalContent name="s"><case condition="true"><setup><number name="n">3</number></setup><math>x+$n</math></case></conditionalContent><math name="m" extend="$s"/>
       expect:
           shows: "x + 3 x + 3"
-expectedFailures:
-    cells:
-        ref: "#3893, #4457"
-        reason: "a tag made from a whole select is cells-unsupported, and one made from a conditional is e0065"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error doenet-e0065 at "<math name=\"m\" extend=\"$s\"/>": cannot extend a <conditionalContent> (extend="$s") as a <math>: a <conditionalContent> is not a <math>, and this core cannot make one of it yet'
 ```
 
 ```yaml case
