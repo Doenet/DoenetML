@@ -2804,6 +2804,58 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.ar.push_ref(plan))
     }
 
+    /// The kind of value each iteration of the repeat reference `p` names
+    /// (by a path of names alone, read whole) holds, where an iteration is
+    /// one bare reference to what is outside it (`$ns[$j]`, row 175): what
+    /// that reference reads, planned in the repeat's template. None for
+    /// any other, one reading the iteration's own `valueName` (`$v.value`)
+    /// among them, which is read as an entry.
+    pub(crate) fn iteration_reference_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Repeat { template } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let d = self.p.rd.dast;
+        let mut kids = self
+            .p
+            .rd
+            .template_children(template)
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+                _ => true,
+            });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let rc = self.p.rd.ref_child(template, id);
+        if rc.owner.is_some() {
+            return None;
+        }
+        let node = rc.node;
+        let n = self.p.ar.refs.len();
+        let q = self
+            .p
+            .rd
+            .plan_ref_naming(&mut self.p.ar, template, ROOT_SCOPE, node)
+            .ok();
+        let kind = q
+            .filter(|q| self.p.ar.refs[q.index()].hops > 0)
+            .and_then(|q| self.p.rd.ref_value_kind(&self.p.ar, template, q));
+        self.p.ar.truncate_refs(n);
+        kind.filter(|k| !matches!(k, ValueKind::List))
+    }
+
     /// Reference `p` naming the element itself, without the prop it
     /// reads: `p` when it reads none; None when it names no element by a
     /// path of names alone, or takes an entry.
