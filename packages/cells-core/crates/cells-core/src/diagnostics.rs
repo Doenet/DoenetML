@@ -291,6 +291,7 @@ impl Error {
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
             | Error::BadNumber { attr, .. }
+            | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
@@ -473,7 +474,7 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",
