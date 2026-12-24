@@ -145,6 +145,17 @@ impl Outlining<'_> {
                 Ok(s) => {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
+                    // Among points, a list of points of one (a cobweb's
+                    // `vertices`).
+                    if s.ty == Role::PointValues.ty()
+                        && refs[k]
+                            .iter()
+                            .any(|&p| self.rd().names_live_points(&self.ar, t, p))
+                    {
+                        let el = &mut self.outlined_mut(t).elems[e.index()];
+                        el.component_type = Role::CappedPointValues.ty();
+                        el.planned_as = el.component_type;
+                    }
                     if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
                         // A module's attribute too (ADR 0117, amended): a
                         // copy of the module may give it as many entries as

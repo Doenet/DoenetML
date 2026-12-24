@@ -173,9 +173,7 @@ impl<'a> CompiledRef<'a> {
     pub(crate) fn ref_written(self, p: RefId) -> String {
         let plan = &self.plans.refs[p.index()];
         match plan.display {
-            crate::compile::ir::refs::RefDisplay::Written
-                if self.dast.kind(plan.node) == crate::dast::NodeKind::Macro =>
-            {
+            crate::compile::ir::refs::RefDisplay::Written if self.dast.is_macro(plan.node) => {
                 self.dast.macro_written(plan.node)
             }
             _ => self.ref_display(p),

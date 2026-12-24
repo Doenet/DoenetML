@@ -1938,7 +1938,9 @@ impl<'c> Builder<'c> {
             {
                 let targets =
                     self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
-                self.place_point_list(idx, &targets);
+                let live = self.components.component_type[c.index()].live_len();
+                let live = live.map(|pi| self.slot(c, pi));
+                self.place_point_list(idx, &targets, live, scope);
             }
             // A table's points whole (a segment's `endpoints`) shows as a
             // list of them (#3447).
@@ -1953,7 +1955,7 @@ impl<'c> Builder<'c> {
                         None => self.missing_slot(),
                     })
                     .collect();
-                self.place_point_list(idx, &targets);
+                self.place_point_list(idx, &targets, None, scope);
             }
             // One point of a list of points (`$pg.vertices[2]`) shows as
             // that point (#3447).
@@ -2384,8 +2386,19 @@ impl<'c> Builder<'c> {
     /// Make `idx`, a `$ref` child naming a list of points whole, a
     /// `<pointList>` of them: each entry's two cells aliasing two of
     /// `targets`, with rows of its own; its table props the missing value.
-    fn place_point_list(&mut self, idx: CompIdx, targets: &[SlotId]) {
-        let ty = Role::PointValues.ty();
+    /// With a `live` length, a capped one, each row past it hidden (a
+    /// cobweb's `vertices`).
+    fn place_point_list(
+        &mut self,
+        idx: CompIdx,
+        targets: &[SlotId],
+        live: Option<SlotId>,
+        scope: ScopeId,
+    ) {
+        let ty = match live {
+            Some(_) => Role::CappedPointValues.ty(),
+            None => Role::PointValues.ty(),
+        };
         let shape = crate::components::ListShape::new(ty, None);
         let n_table = ty.prop_defs().len();
         let n = n_table + shape.list_props(targets.len() / 2);
@@ -2405,9 +2418,17 @@ impl<'c> Builder<'c> {
                 }
             }
         }
-        for pi in shape.hide_slots(n) {
-            let s = self.slot(idx, pi);
-            self.set_source(s, BuiltSource::Const(0.0));
+        if let Some(live) = live {
+            if let Some(pi) = ty.live_len() {
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(live));
+            }
+            for (k, pi) in shape.hide_slots(n).enumerate() {
+                let at = self.const_slot((k + 1) as f64);
+                let past = self.op_slot(OpSpec::Lt, &[live, at], scope);
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(past));
+            }
         }
         self.rows_of(idx, &[]);
     }

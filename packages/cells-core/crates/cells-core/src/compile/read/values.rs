@@ -111,7 +111,7 @@ impl<'a> SourceReader<'a> {
                     .default_prop()
                     .is_some_and(|d| ty.list().is_some_and(|l| l.names.contains(&d)))
                 && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
-                && !(self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && !(self.dast.is_macro(plan.node)
                     && self.dast.macro_has_index(plan.node)))
     }
 
@@ -1463,8 +1463,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
-                && self.dast.macro_has_index(plan.node))
+            || (self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
         {
             return false;
         }
@@ -1483,8 +1482,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
-                && self.dast.macro_has_index(plan.node))
+            || (self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
         {
             return false;
         }
