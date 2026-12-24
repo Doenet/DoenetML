@@ -7,17 +7,17 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   113 | 6164 |    2% |
-| … attribute echo                                    |    16 |      |       |
-| … computed                                          |    85 |      |       |
+| properties missing                                  |   102 | 6198 |    2% |
+| … attribute echo                                    |    19 |      |       |
+| … computed                                          |    71 |      |       |
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   444 | 4863 |    9% |
+| attributes refused                                  |   419 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    57 |      |       |
 
-Properties counted on the tags that take a name. 10 tags refuse `name`, so none of their 106 properties can be referenced: `attractTo`, `attractToConstraint`, `attractToGrid`, `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
+Properties counted on the tags that take a name. 7 tags refuse `name`, so none of their 72 properties can be referenced: `bezierControls`, `constrainTo`, `constrainToGraph`, `constrainToGrid`, `constrainToInterior`, `constraintUnion`, `controlVectors`. Their attributes are probed unnamed.
 
 Attributes not tried: `name`, `extend`, `copy`, `copyWithState` (every tag's naming and copying). Tags of the schema the cells core does not have: 3.
 
@@ -42,9 +42,9 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `aside`                          |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `atom`                           |          0/36 |    0 |     0 |    0 |        0 |          1/13 |
 | `attr`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `attractTo`                      |       unnamed |    0 |     0 |    0 |        0 |           1/8 |
-| `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
-| `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
+| `attractTo`                      |           0/9 |    0 |     0 |    0 |        0 |           1/8 |
+| `attractToConstraint`            |           0/8 |    0 |     0 |    0 |        0 |           1/7 |
+| `attractToGrid`                  |          3/17 |    0 |     0 |    3 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
 | `bestFitLine`                    |          1/37 |    0 |     0 |    0 |        1 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
@@ -68,7 +68,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `chart`                          |         11/38 |    0 |     0 |    0 |       11 |          5/27 |
 | `choice`                         |          1/15 |    0 |     0 |    1 |        0 |          0/10 |
 | `choiceInput`                    |          0/29 |    0 |     0 |    0 |        0 |          0/17 |
-| `circle`                         |          2/43 |    0 |     0 |    0 |        2 |          8/38 |
+| `circle`                         |          0/43 |    0 |     0 |    0 |        0 |          6/38 |
 | `clampFunction`                  |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
 | `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `cobwebPolyline`                 |          0/46 |    0 |     0 |    0 |        0 |         14/40 |
@@ -94,7 +94,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          2/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `derivative`                     |          2/54 |    0 |     2 |    0 |        0 |          5/35 |
+| `derivative`                     |          2/54 |    0 |     2 |    0 |        0 |          3/35 |
 | `description`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `differences`                    |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `displayDoenetML`                |          0/11 |    0 |     0 |    0 |        0 |           1/6 |
@@ -104,10 +104,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |          1/50 |    0 |     0 |    1 |        0 |          7/28 |
 | `ellipsis`                       |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `endpoint`                       |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
+| `endpoint`                       |          0/40 |    0 |     0 |    0 |        0 |          2/30 |
 | `equilibriumCurve`               |          2/49 |    0 |     0 |    0 |        2 |          6/35 |
-| `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
-| `equilibriumPoint`               |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
+| `equilibriumLine`                |          0/38 |    0 |     0 |    0 |        0 |          1/26 |
+| `equilibriumPoint`               |          0/40 |    0 |     0 |    0 |        0 |          2/30 |
 | `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -124,7 +124,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
 | `gcd`                            |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `graph`                          |          3/49 |    0 |     0 |    0 |        3 |          3/41 |
+| `graph`                          |          3/49 |    0 |     0 |    0 |        3 |          1/41 |
 | `group`                          |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `hasSameFactoring`               |          0/21 |    0 |     0 |    0 |        0 |          2/22 |
 | `hint`                           |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
@@ -151,7 +151,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `legend`                         |          0/15 |    0 |     0 |    0 |        0 |          1/13 |
 | `li`                             |          0/20 |    0 |     0 |    0 |        0 |          0/15 |
 | `line`                           |          0/36 |    0 |     0 |    0 |        0 |          1/25 |
-| `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          3/28 |
+| `lineSegment`                    |          0/30 |    0 |     0 |    0 |        0 |          1/28 |
 | `list`                           |           0/8 |    0 |     0 |    0 |        0 |          4/19 |
 | `lorem`                          |           0/7 |    0 |     0 |    0 |        0 |          1/13 |
 | `lq`                             |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
@@ -202,8 +202,8 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `piecewiseFunction`              |          3/51 |    0 |     2 |    0 |        1 |          6/27 |
 | `pile`                           |           0/3 |    0 |     0 |    0 |        0 |           0/8 |
 | `pluralize`                      |          0/27 |    0 |     0 |    0 |        0 |          1/13 |
-| `point`                          |          1/38 |    0 |     0 |    0 |        1 |          3/29 |
-| `polygon`                        |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
+| `point`                          |          0/38 |    0 |     0 |    0 |        0 |          1/29 |
+| `polygon`                        |          0/40 |    0 |     0 |    0 |        0 |          2/38 |
 | `polyline`                       |          0/33 |    0 |     0 |    0 |        0 |          2/32 |
 | `pre`                            |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `premise`                        |           0/8 |    0 |     0 |    0 |        0 |           0/7 |
@@ -215,12 +215,12 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `q`                              |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `question`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `ray`                            |          0/25 |    0 |     0 |    0 |        0 |          1/22 |
-| `rectangle`                      |          0/42 |    0 |     0 |    0 |        0 |          4/41 |
+| `rectangle`                      |          0/42 |    0 |     0 |    0 |        0 |          2/41 |
 | `ref`                            |          1/11 |    0 |     0 |    0 |        1 |           0/9 |
 | `regionBetweenCurveXAxis`        |          0/15 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionBetweenCurves`            |          0/16 |    0 |     0 |    0 |        0 |          1/15 |
 | `regionHalfPlane`                |          0/15 |    0 |     0 |    0 |        0 |          2/13 |
-| `regularPolygon`                 |          0/45 |    0 |     0 |    0 |        0 |          3/47 |
+| `regularPolygon`                 |          0/45 |    0 |     0 |    0 |        0 |          1/47 |
 | `repeat`                         |           0/7 |    0 |     0 |    0 |        0 |           0/9 |
 | `repeatForSequence`              |           0/7 |    0 |     0 |    0 |        0 |          0/15 |
 | `rightHandSide`                  |          0/50 |    0 |     0 |    0 |        0 |          1/28 |
@@ -281,16 +281,16 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `textInput`                      |          0/30 |    0 |     0 |    0 |        0 |          0/17 |
 | `theorem`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `title`                          |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
-| `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          4/38 |
+| `triangle`                       |          0/40 |    0 |     0 |    0 |        0 |          2/38 |
 | `triggerSet`                     |          0/12 |    0 |     0 |    0 |        0 |          0/14 |
 | `ul`                             |          0/19 |    0 |     0 |    0 |        0 |          0/17 |
 | `updateValue`                    |          0/13 |    0 |     0 |    0 |        0 |          0/16 |
 | `variance`                       |          0/53 |    0 |     0 |    0 |        0 |          3/31 |
 | `variantControl`                 |           0/7 |    0 |     0 |    0 |        0 |          1/12 |
-| `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          3/32 |
+| `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          1/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
-| `video`                          |          1/20 |    0 |     0 |    0 |        1 |          2/13 |
-| `when`                           |          1/24 |    0 |     0 |    0 |        1 |          2/19 |
+| `video`                          |          0/20 |    0 |     0 |    0 |        0 |          1/13 |
+| `when`                           |          0/24 |    0 |     0 |    0 |        0 |          2/19 |
 | `wrapFunctionPeriodic`           |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
 | `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |

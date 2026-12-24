@@ -1004,7 +1004,7 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
     cells:
         ref: "#3695"
-        reason: "a text written to the selected value is taken as it is, and the input chooses nothing; a list math input bound to selectedIndices is an error; nothing chosen is an empty text (#3722)"
+        reason: "a list math input bound to selectedIndices is an error, so what it shows is an error box; nothing chosen is an empty text (#3722)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
@@ -1092,17 +1092,6 @@ steps:
       name: d
       value: "4"
       expect: { shows: "[yes, no] [yes] [no] [2] yes, no" }
-expectedFailures:
-    cells:
-        ref: "#3695"
-        reason: "a write to an entry of selectedValues or selectedIndices changes nothing; an empty selectedValues shows a blank (#3691)"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
 ```
 
 ```yaml case

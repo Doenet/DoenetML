@@ -5705,3 +5705,86 @@ fn a_chart_sends_its_series_and_no_title_as_a_value() {
     assert_ne!(series[0]["selectedStyle"], series[1]["selectedStyle"]);
     assert_eq!(series[0]["selectedStyle"], series[2]["selectedStyle"]);
 }
+
+#[test]
+fn a_list_reads_a_collect_of_texts_as_its_entries_and_points_refuse_a_collect() {
+    // #3847: a collect of texts or booleans named whole in a list is its
+    // items, of the type it gathers, written last (a capped list); before
+    // other items, refused. A collect read as points is refused, not one
+    // missing point. A paragraph's text nothing names warns of nothing.
+    let doc = load(
+        r#"<section name="s"><text>apple</text><text>fig</text><boolean>true</boolean><math displayDigits="5">3.14159</math></section><setup><collect componentType="text" from="$s" name="ct" /><collect componentType="boolean" from="$s" name="cb" /></setup><p name="a"><list name="ul">$ct</list>|$ul[2]|<list>kiwi $ct</list>|<list>false $cb</list>|<count>$ul</count></p><p name="b"><list>$ct kiwi</list></p><text>$ct</text>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    assert_eq!(
+        doc.rendered_text(a),
+        "apple, fig|fig|kiwi, apple, fig|false, true|2"
+    );
+    let unsupported: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(unsupported.len(), 1, "{unsupported:?}");
+    assert!(unsupported[0].contains("write it last"));
+    // An error at the reference, a blank entry: the paragraph is kept,
+    // its text read where a display setting is written beside a `<text>`
+    // of a reference.
+    let b = doc.resolve_path("b").unwrap();
+    assert_eq!(doc.rendered_text(b), "\u{ff3f}, kiwi");
+    let doc = load(
+        r#"<graph name="g"><shortDescription>g</shortDescription><point>(1,2)</point><point>(3,4)</point></graph><collect name="c" from="$g" componentType="point"/><graph><shortDescription>h</shortDescription><polygon name="poly" vertices="$c"/></graph><p name="p">$poly.numVertices</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported" && d.message.contains("collect read as points")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let doc = load(
+        r#"<section name="s"><number displayDigits="5">3.14159</number><number>4</number></section><p name="a"><collect componentType="number" from="$s" name="cn" /></p><text>$cn</text>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+#[test]
+fn an_item_naming_several_values_says_so_not_that_math_fails_to_parse() {
+    // #4273: a conditional, a select or a reference to one showing a list,
+    // as an item of a list, names several values where the list reads one:
+    // said so, where it was "cannot parse math '<conditionalContent>'".
+    for (src, shown) in [
+        (
+            r#"<mathInput name="n" prefill="1"/><list name="ww"><conditionalContent><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent></list>"#,
+            "`<conditionalContent>`",
+        ),
+        (
+            r#"<mathInput name="n" prefill="1"/><conditionalContent name="c"><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent><list name="ww">$c</list>"#,
+            "`$c`",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-"))
+            .map(|d| (d.code, d.message.clone()))
+            .collect();
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "cells-unsupported");
+        assert!(
+            found[0].1.contains(shown) && found[0].1.contains("names several values"),
+            "{found:?}"
+        );
+    }
+}

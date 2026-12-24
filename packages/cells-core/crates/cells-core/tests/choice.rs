@@ -351,3 +351,27 @@ fn a_property_after_a_choice_is_its_one_components() {
     let doc = load(src).unwrap();
     assert_eq!(text(&doc, "v"), "2|2|2");
 }
+
+/// A name that is an `<integer>` in one case and a `<number>` in another
+/// is one type (CHOICES-1.5), and a property after it is the property of
+/// the one shown, whichever case it is in: never another of its slots
+/// (#4599).
+#[test]
+fn a_property_of_a_name_an_integer_in_one_case_and_a_number_in_another_is_the_shown_ones() {
+    let cases = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><else><number name="x">2.5</number></else></conditionalContent>"#;
+    for body in [
+        r#"<number extend="$x.value"/>"#,
+        r#"<number extend="$cc.x.value"/>"#,
+        r#"[$x.value]"#,
+        r#"<math extend="$x.value"/>"#,
+    ] {
+        let mut doc = load(&format!(r#"{cases}<p name="p">{body}</p>"#)).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        let shown = doc.rendered_text(p).replace(['[', ']'], "");
+        assert_eq!(shown, "2.5", "{body}");
+        let cell = doc.cell("b", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+        let shown = doc.rendered_text(p).replace(['[', ']'], "");
+        assert_eq!(shown, "1", "{body}");
+    }
+}

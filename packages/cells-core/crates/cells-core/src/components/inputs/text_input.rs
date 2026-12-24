@@ -373,9 +373,10 @@ fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
 pub(crate) fn wiring_of(value: Wire, empty: crate::dast::StrId, sizes: Sizes) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::TextInput);
     let at = Props::PORTS;
-    // 2 (the edit) while it was typed over the current value, else 1.
+    // 2 (the edit) while it was typed over the current value, else 1;
+    // typed over a missing value too, which no NaN equals (#3695).
     let current = wiring.hidden(Source::computed(
-        OpSpec::Eq,
+        OpSpec::Same,
         vec![at.immediateBase, at.value],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
@@ -429,9 +430,11 @@ fn update_immediate_value(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 fn update_value(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
     let edit = view.value(at.immediateEdit);
-    if view.value(at.immediateBase).to_bits() != view.value(at.value).to_bits()
-        || view.text(at.immediateEdit) == view.text(at.value)
-    {
+    let (base, value) = (view.value(at.immediateBase), view.value(at.value));
+    // Typed over a missing value (an entry past a list's, #3695): a
+    // request keeps no NaN's bits, so any NaN is the same base.
+    let typed_over = base.to_bits() == value.to_bits() || (base.is_nan() && value.is_nan());
+    if !typed_over || view.text(at.immediateEdit) == view.text(at.value) {
         return Vec::new();
     }
     // The edit is done with: its base is -1, which no value is (as at

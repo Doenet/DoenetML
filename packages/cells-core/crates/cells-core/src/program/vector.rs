@@ -67,6 +67,8 @@
 //! | `Scan{op, n}`            | n inputs → running sums, products,    | none: an operator component's result is not set by a request         | none              |
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
+//! | `ChosenPlaces{n}`        | n ranks → the places ranked, in rank  | the list with each entry asked put in its place, in place order; an  | all               |
+//! |                          | order                                 | entry naming no place refused                                        |                   |
 //! | `Shuffle{n}`             | (draw, n inputs) → them in the order  | none: what the seed chose does not move (ADR 0037)                   | none              |
 //! |                          | the draw permutes them to             |                                                                      |                   |
 //! | `Draws{dist, n, m}`      | (draw, parameters, m excludes) → n    | none: what the seed chose does not move (ADR 0037)                   | none              |
@@ -454,6 +456,19 @@ pub enum VecOp {
         n: u8,
         /// Whether the greatest comes first.
         decreasing: bool,
+    },
+    /// `n` ranks, one a place from 1, each 0 for a place not chosen; the
+    /// outputs are the places chosen in the order of their ranks (a tie
+    /// by place), then infinity: a `selectMultiple` choice input's
+    /// `selectedIndices` from its choices' `selectedRank`s (#3695). The
+    /// inverse puts each entry asked in the list in its place (an entry
+    /// past the list added to it), a place chosen twice kept once, and
+    /// writes every rank so the list runs in place order; an entry asked
+    /// that names no place (a fraction, or outside 1 to `n`) refuses the
+    /// whole.
+    ChosenPlaces {
+        /// How many places.
+        n: u8,
     },
     /// Inputs a draw in `[0, 1)` and `n` values; the outputs are the values
     /// in an order the draw picks ([`draw_stream`]). No inverse: what the
@@ -2416,6 +2431,7 @@ impl VecOp {
             VecOp::SegmentPolar { .. } | VecOp::SegmentMirror => 5,
             VecOp::SegmentMeasures => 4,
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } => n as usize,
+            VecOp::ChosenPlaces { n } => n as usize,
             VecOp::Shuffle { n } => n as usize + 1,
             VecOp::Draws {
                 dist,
@@ -2470,6 +2486,7 @@ impl VecOp {
             | VecOp::Shuffle { .. }
             | VecOp::Draws { .. }
             | VecOp::Moments { .. } => 0,
+            VecOp::ChosenPlaces { n } => first(n as usize),
             VecOp::Choose { n } => first(n as usize + 1) & !1,
             // The flag and the held value; never the source.
             VecOp::Follow => 0b101,
@@ -2643,6 +2660,7 @@ impl VecOp {
                 n,
             } => (n as usize).saturating_sub(1),
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } | VecOp::Shuffle { n } => n as usize,
+            VecOp::ChosenPlaces { n } => n as usize,
             VecOp::Draws { n, .. } => n as usize,
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
@@ -2680,8 +2698,12 @@ impl VecOp {
             | VecOp::WeightedMean { .. }
             | VecOp::SequencePick { .. }
             | VecOp::Sort { .. }
+            | VecOp::ChosenPlaces { .. }
             | VecOp::Shuffle { .. }
             | VecOp::Draws { .. }
+            // A missing exclude (past a live list's end, #3011) excludes
+            // nothing; a missing parameter is still no mean.
+            | VecOp::Moments { .. }
             | VecOp::SequenceParams { .. }
             | VecOp::SequenceCount { .. }
             | VecOp::SequenceEntry { .. }
@@ -2971,6 +2993,12 @@ impl VecOp {
                 sort_values(out, order);
             }
             VecOp::Shuffle { n } => shuffle(inp[0], &inp[1..=n as usize], out),
+            VecOp::ChosenPlaces { n } => {
+                let places = chosen_places(&inp[..n as usize]);
+                for (k, o) in out.iter_mut().enumerate() {
+                    *o = places.get(k).map_or(f64::INFINITY, |&p| p as f64);
+                }
+            }
             VecOp::Draws {
                 dist,
                 n,
@@ -3136,6 +3164,9 @@ impl VecOp {
             values: [x, y],
         };
         match *self {
+            VecOp::ChosenPlaces { n } => {
+                invert_chosen_places(n as usize, inputs, inp, desired, out)
+            }
             VecOp::Shape { n, opts } => invert_rigid(n as usize, opts, inputs, inp, desired, out),
             VecOp::CircleCenterPoint => {
                 // A negative radius puts the point on the other side of the
@@ -4128,6 +4159,53 @@ fn parabola(inp: &[f64], through: usize, vertex: bool) -> [f64; 3] {
 /// the vertex first; points that coincide move together to the vertex);
 /// the leading coefficient is written when `a` was asked. False when the
 /// parabola asked for has no finite vertex where one is needed.
+/// The places, from 1, whose rank is set (above 0), in the order of
+/// their ranks, a tie by place (`VecOp::ChosenPlaces`).
+fn chosen_places(ranks: &[f64]) -> Vec<usize> {
+    let mut chosen: Vec<(f64, usize)> = ranks
+        .iter()
+        .enumerate()
+        .filter(|&(_, &r)| r > 0.0)
+        .map(|(j, &r)| (r, j + 1))
+        .collect();
+    chosen.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    chosen.into_iter().map(|(_, j)| j).collect()
+}
+
+/// `VecOp::ChosenPlaces`'s inverse: each entry asked put in the list of
+/// the places chosen (past its end, added), a place listed twice kept
+/// once, the list in place order, and every rank written so; false for
+/// an entry asked that names no place.
+fn invert_chosen_places(
+    n: usize,
+    inputs: &[CellIdx],
+    inp: &[f64],
+    desired: &[Option<f64>],
+    out: &mut Produced,
+) -> bool {
+    let mut places = chosen_places(&inp[..n]);
+    for (k, d) in desired.iter().enumerate() {
+        let Some(d) = *d else { continue };
+        if d.fract() != 0.0 || d < 1.0 || d > n as f64 {
+            return false;
+        }
+        match places.get_mut(k) {
+            Some(p) => *p = d as usize,
+            None => places.push(d as usize),
+        }
+    }
+    places.sort_unstable();
+    places.dedup();
+    let mut ranks = vec![0.0; n];
+    for (r, &p) in places.iter().enumerate() {
+        ranks[p - 1] = (r + 1) as f64;
+    }
+    for (k, r) in ranks.into_iter().enumerate() {
+        out.write(inputs[k], r);
+    }
+    true
+}
+
 fn invert_parabola(
     through: usize,
     vertex: bool,
@@ -4692,6 +4770,7 @@ mod writes {
                 decreasing: false,
             },
             VecOp::Shuffle { n: 3 },
+            VecOp::ChosenPlaces { n: 3 },
             VecOp::Draws {
                 dist: Dist::Uniform,
                 n: 2,
@@ -4930,6 +5009,7 @@ mod writes {
             | VecOp::Turn
             | VecOp::Scan { .. }
             | VecOp::Sort { .. }
+            | VecOp::ChosenPlaces { .. }
             | VecOp::Shuffle { .. }
             | VecOp::Draws { .. }
             | VecOp::Moments { .. }

@@ -6,7 +6,8 @@
         "first": "<md>"
     },
     "reference/md.mdx#4057a139c6": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/md.mdx:159): xml: <label> attributes; xml: <point> attributes"
     },
     "reference/md.mdx#6358bcf53e": {
         "first": "<md>"
@@ -15,7 +16,8 @@
         "first": "<md>"
     },
     "reference/md.mdx#e134be20f6": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/md.mdx:184): xml: <label> attributes; xml: <point> attributes"
     },
     "reference/md.mdx#e7fe93f5fb": {
         "first": "<md>"

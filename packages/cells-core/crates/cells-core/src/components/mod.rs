@@ -171,10 +171,7 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
     if def.from != PropFrom::Display {
         return None;
     }
-    let input = matches!(
-        ty,
-        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
-    );
+    let input = has_own_display_defaults(ty);
     Some(match def.name {
         "displayDigits" if ty == ComponentType::Round => 14.0,
         "displayDigits" if input => 10.0,
@@ -184,6 +181,16 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
         "displaySmallAsZero" => 1e-14,
         _ => return None,
     })
+}
+
+/// Whether a type's display settings have defaults of its own, not a
+/// math's (10 digits, no small number as zero): the math inputs. A reader
+/// holding one takes none of them, only those it writes (#3630).
+pub(crate) fn has_own_display_defaults(ty: ComponentType) -> bool {
+    matches!(
+        ty,
+        ComponentType::MathInput | ComponentType::MatrixInput | ComponentType::FractionInput
+    )
 }
 
 impl ComponentType {
@@ -2662,9 +2669,9 @@ mod tests {
         // number takes an exact entry (ADR 0141).
         // `condition_attr_nodes`: an attribute written as a condition, a
         // choice's credit `$animal=cat` read as 1 or 0 (#3759).
-        // `referent_display_text`: a `<text>` of a math, or of a number's
-        // math, shows it with the display settings written on it, its
-        // `text` (INHERITANCE-1.8).
+        // `referent_display_text`: a `<text>` of a math, a number or a
+        // number's math shows it as its display settings, written or not,
+        // round it, its `text` (INHERITANCE-1.8, #3582).
         // `attempts_may_be_written`: a container's unwritten
         // `maxNumAttempts` is stored only where a reference may write it
         // (#3678).
@@ -2685,6 +2692,8 @@ mod tests {
         // (CORE-REQUESTS row 187).
         // `blank_valueless_leaf`: a reference that is a math to a component
         // with no value a math reads is a warning and the blank (#4513).
+        // `sole_literal_trimmed`: an `<m>` of one literal LaTeX holds it as
+        // a given text, which a change to a label of it sets (#4375).
         // `parent_in_graph`: whether a constraint named in its point
         // (`named_in_owner`) has its point in a graph (CORE-REQUESTS row
         // 198).
@@ -2692,9 +2701,11 @@ mod tests {
         // (ADR 0117, amended).
         // `through_one_list`: a list input bound to a list whose only content
         // is one list writes that list (#4106).
+        // `copied_list_pieces`: a copy of a list of its own pieces has a list
+        // of its own, of those pieces (#4106).
         // `reading_one_value`: an operator on one value reads a list in it
         // outside brackets as a blank with a warning (LISTS-1.7).
-        const PLAN_CTX_METHODS: usize = 181;
+        const PLAN_CTX_METHODS: usize = 183;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

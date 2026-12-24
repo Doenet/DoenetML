@@ -10,6 +10,7 @@ a repeat in a constraint whose count follows a value is refused: cells 60 · ess
 a coordinate read from a math list's entry is its number: cells 34 · essential 7 · constant 24 · instrs 3 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
 a constraint in a case applies while its case is shown: cells 36 · essential 9 · constant 22 · instrs 3 · components 6
+an object written in a constraint in a case attracts while it is shown: cells 40 · essential 11 · constant 24 · instrs 3 · components 7
 a constraint's objects in a case are those of the case shown: cells 53 · essential 19 · constant 25 · instrs 5 · components 15
 constrained to the points of a repeat, the nearest of them: cells 55 · essential 9 · constant 43 · instrs 1 · components 10
 constrained to a line or the points of a repeat over a sequence: cells 64 · essential 9 · constant 48 · instrs 2 · components 35
@@ -46,5 +47,5 @@ one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 �
 a graphical object's layer reads back: cells 63 · essential 28 · constant 28 · instrs 7 · components 18
 a coordinate given a list is the blank, with a warning: cells 33 · essential 7 · constant 24 · instrs 2 · components 9
 a point of a text reads the tuple it writes: cells 21 · essential 3 · constant 11 · instrs 7 · components 5
-a point's coordinates from a text are the math it writes: cells 66 · essential 12 · constant 28 · instrs 26 · components 11
+a point's coordinates from a text are the math it writes: cells 64 · essential 11 · constant 28 · instrs 25 · components 11
 a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7

@@ -59,6 +59,9 @@ impl Seal<'_> {
             // one component an extend of it could be.
             let empty_branch = def.reactive && def.conditions.last().is_some_and(|c| c.is_some());
             let mut iface = HashMap::default();
+            // Names whose branches' collections hold items of types that
+            // join at nothing: their props are read, never them whole.
+            let mut items_differ: HashSet<String> = HashSet::default();
             if !def.branches.is_empty() {
                 let b0 = def.branches[0];
                 let first = self.view(b0);
@@ -96,15 +99,22 @@ impl Seal<'_> {
                         if types.iter().all(|&ty| ty == types[0]) {
                             return Some(types[0]);
                         }
-                        if let Some(ty) = self.collections_join(&def.branches, elems, &types) {
+                        if !types.iter().any(|ty| ty.plays(Role::Group))
+                            && let Some(ty) = crate::components::types::join(&types)
+                        {
                             return Some(ty);
                         }
-                        if types.iter().any(|ty| ty.plays(Role::Group)) {
-                            return None;
-                        }
-                        crate::components::types::join(&types)
+                        // Collections, whatever their tags (ADR 0143).
+                        self.collections_join(&def.branches, elems)
+                            .map(|(ty, _)| ty)
                     });
                     if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
+                        if matches!(
+                            self.collections_join(&def.branches, &per_branch),
+                            Some((_, false))
+                        ) {
+                            items_differ.insert(name.to_string());
+                        }
                         iface.insert(name.to_string(), (ty, per_branch));
                     }
                 }
@@ -178,15 +188,22 @@ impl Seal<'_> {
                             if types.iter().all(|&ty| ty == types[0]) {
                                 return Some(types[0]);
                             }
-                            if let Some(ty) = self.collections_join(&def.branches, elems, &types) {
+                            if !types.iter().any(|ty| ty.plays(Role::Group))
+                                && let Some(ty) = crate::components::types::join(&types)
+                            {
                                 return Some(ty);
                             }
-                            if types.iter().any(|ty| ty.plays(Role::Group)) {
-                                return None;
-                            }
-                            crate::components::types::join(&types)
+                            // Collections, whatever their tags (ADR 0143).
+                            self.collections_join(&def.branches, elems)
+                                .map(|(ty, _)| ty)
                         });
                         if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
+                            if matches!(
+                                self.collections_join(&def.branches, &per_branch),
+                                Some((_, false))
+                            ) {
+                                items_differ.insert(name.clone());
+                            }
                             iface.insert(name, (ty, per_branch));
                         }
                         continue;
@@ -213,7 +230,18 @@ impl Seal<'_> {
             }
             let mut failure = None;
             for name in &self.choice_seals[cid].used {
-                match iface.get(name) {
+                // Read whole or by index by a reference not boxed yet: the
+                // error, at that reference; a prop is read in every branch.
+                let whole_ref = items_differ
+                    .contains(name)
+                    .then(|| self.reference_reading_whole(ChoiceId::from_index(cid), name))
+                    .flatten();
+                let entry = if whole_ref.is_some() {
+                    None
+                } else {
+                    iface.get(name)
+                };
+                match entry {
                     Some((component_type, _))
                         if (!component_type.copyable() || component_type.symbolic())
                             && self.choice_seals[cid].read_whole.contains(name) =>
@@ -237,10 +265,11 @@ impl Seal<'_> {
                         // written: the error is the reference's, and the
                         // choice shows what it shows (CHOICES-1.5,
                         // DIAGNOSTICS-2.4).
-                        if let Some((mark, node)) = (!empty_branch)
-                            .then(|| self.reference_using(ChoiceId::from_index(cid), name))
-                            .flatten()
-                        {
+                        if let Some((mark, node)) = whole_ref.or_else(|| {
+                            (!empty_branch)
+                                .then(|| self.reference_using(ChoiceId::from_index(cid), name))
+                                .flatten()
+                        }) {
                             let error = match error {
                                 Error::NotInInterface {
                                     choice,
@@ -323,24 +352,24 @@ impl Seal<'_> {
     /// interface (CHOICES-1.5, LISTS-2.4): a `<select>` that picks one,
     /// every option of which holds one component of one type, is that
     /// type; anything else its own.
-    /// Where every branch's element (`elems`, of types `types`) is a
-    /// collection whose item types join, whatever the tags: the type an
-    /// interface entry for them stands as, the first's, whose props a
-    /// stand-in reads in every branch by name (`$cc.x.numItems`; ADR 0143,
+    /// Where every branch's element (`elems`) is a collection, whatever
+    /// the tags: the type an interface entry for them stands as, the
+    /// first's, whose props a stand-in reads in every branch by name
+    /// (`$cc.x.numItems`), and whether their item types join, without which
+    /// reading it whole or by index is the every-branch error (ADR 0143,
     /// decision 2). None otherwise.
     fn collections_join(
         &self,
         branches: &[TemplateId],
         elems: &[ElemId],
-        types: &[ComponentType],
-    ) -> Option<ComponentType> {
+    ) -> Option<(ComponentType, bool)> {
         let items: Vec<ComponentType> = branches
             .iter()
             .zip(elems)
             .map(|(&b, &x)| self.collection_item(b, x))
             .collect::<Option<_>>()?;
-        crate::components::types::join(&items)?;
-        types.first().copied()
+        let first = self.stand_type(*branches.first()?, *elems.first()?);
+        Some((first, crate::components::types::join(&items).is_some()))
     }
 
     /// The item type element `x` of template `t` is a collection of: a
@@ -490,6 +519,28 @@ impl Seal<'_> {
     /// where it is written, and the node to box, the reference itself when
     /// it is a child of a container, else the element holding it (in an
     /// attribute, or among the children of a tag that reads a value).
+    /// The first reference not boxed yet that reads interface name `name`
+    /// of choice `cid` whole or by index, not a prop of it.
+    fn reference_reading_whole(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
+        let boxed = self.boxed_holders();
+        self.ar
+            .refs
+            .iter()
+            .filter(|r| {
+                r.node != NodeId::NONE
+                    && r.steps.iter().enumerate().any(|(k, s)| match s {
+                        Step::Iface(c, id) => {
+                            *c == cid
+                                && self.names.path_text(id) == name
+                                && !(k + 1 == r.steps.len() && r.prop.is_some())
+                        }
+                        _ => false,
+                    })
+            })
+            .map(|r| self.holder(r.node))
+            .find(|&(_, at)| !boxed.contains(&at))
+    }
+
     fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
         self.references_using(cid, name).into_iter().next()
     }

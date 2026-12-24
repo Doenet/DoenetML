@@ -11,6 +11,7 @@ import {
     useGraphObjects,
 } from "./jsxgraph/use-graph-objects";
 import { useCoreAction } from "./_core-action";
+import { typesetBoardText } from "./jsxgraph/typeset";
 
 type ValueData = {
     props: {
@@ -158,7 +159,12 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
             if (CLICKED[name]) {
                 sendClicked(label, send, CLICKED[name]);
             }
-            return { objects: [label], label, shown: content(props) };
+            const hasMath =
+                props.latex !== undefined || props.hasLatex === true;
+            if (hasMath) {
+                typesetBoardText(label);
+            }
+            return { objects: [label], label, shown: content(props), hasMath };
         },
         update: (made, props) => {
             const [x, y] = props.numericalAnchor;
@@ -166,6 +172,9 @@ export const ValueInGraph: BasicComponent<ValueData> = ({ node, htmlId }) => {
             if (shown !== made.shown) {
                 made.label.setText(shown);
                 made.shown = shown;
+                if (made.hasMath) {
+                    typesetBoardText(made.label);
+                }
             }
             setVisible(made.label, finite(x, y));
             setTextCoords(made.label, x, y);

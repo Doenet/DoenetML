@@ -501,7 +501,10 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         seen.push(n);
         keep
     });
-    for &n in records {
+    // Its iterations' items by name (`vertices`, ADR 0091), which a
+    // reference reaches as a list of them, not props of its table.
+    let items: &[&'static str] = def.items_named.map_or(&[], |named| named.names);
+    for &n in records.iter().chain(items) {
         if !names.contains(&n) {
             names.push(n);
         }

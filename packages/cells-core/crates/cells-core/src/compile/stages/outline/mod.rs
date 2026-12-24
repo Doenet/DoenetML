@@ -1341,37 +1341,57 @@ impl<'a> Outlining<'a> {
                 self.member_value_elements(owner, c, out);
                 continue;
             }
-            let Some(member) = groups
-                .iter()
-                .flat_map(|g| g.types.iter())
-                .find(|k| k.def().tags.contains(&tag))
-                .copied()
-            else {
+            // A choice of members (ADR 0135): its cases' members read
+            // theirs too, built as the owner's own, since a case's
+            // template builds no member (`<attractTo><point>(3,3)</point>`
+            // in a case).
+            if let Some((_, cases)) = self.rd().case_member_nodes(&owner.def().children, c) {
+                for m in cases.into_iter().flatten() {
+                    self.member_values_of(owner, m, out);
+                }
                 continue;
-            };
-            let reads_content = matches!(
-                member.def().children.kind,
-                crate::components::ChildrenKind::List | crate::components::ChildrenKind::Value
-            );
-            let member_groups = member.def().children.groups;
-            for &g in d.children(c) {
-                let in_group = d.kind(g) == NodeKind::Element
-                    && member_groups.iter().any(|mg| {
-                        mg.name == d.str(g)
-                            || mg.types.iter().any(|k| k.def().tags.contains(&d.str(g)))
-                    });
-                if in_group {
-                    continue;
-                }
-                // What it is constrained to, or an angle: any element of
-                // its content.
-                if reads_content && d.kind(g) == NodeKind::Element && !self.rd().is_not_content(g) {
-                    out.push(g);
-                }
             }
-            if !member_groups.is_empty() {
-                self.member_value_elements(member, c, out);
+            self.member_values_of(owner, c, out);
+        }
+    }
+
+    /// The element children member `c` of one of `owner`'s groups reads
+    /// as its content, and those of its own members, as
+    /// [`Self::member_value_elements`] gathers them; nothing when `c` is
+    /// no member.
+    fn member_values_of(&self, owner: ComponentType, c: NodeId, out: &mut Vec<NodeId>) {
+        let d = self.dast;
+        let groups = owner.def().children.groups;
+        let tag = d.str(c);
+        let Some(member) = groups
+            .iter()
+            .flat_map(|g| g.types.iter())
+            .find(|k| k.def().tags.contains(&tag))
+            .copied()
+        else {
+            return;
+        };
+        let reads_content = matches!(
+            member.def().children.kind,
+            crate::components::ChildrenKind::List | crate::components::ChildrenKind::Value
+        );
+        let member_groups = member.def().children.groups;
+        for &g in d.children(c) {
+            let in_group = d.kind(g) == NodeKind::Element
+                && member_groups.iter().any(|mg| {
+                    mg.name == d.str(g) || mg.types.iter().any(|k| k.def().tags.contains(&d.str(g)))
+                });
+            if in_group {
+                continue;
             }
+            // What it is constrained to, or an angle: any element of
+            // its content.
+            if reads_content && d.kind(g) == NodeKind::Element && !self.rd().is_not_content(g) {
+                out.push(g);
+            }
+        }
+        if !member_groups.is_empty() {
+            self.member_value_elements(member, c, out);
         }
     }
 
