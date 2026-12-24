@@ -1,6 +1,6 @@
 # PreFigure Conversion Utilities
 
-This folder contains graph-to-PreFigure conversion logic extracted from `Graph` for maintainability and growth.
+This folder contains graph-to-PreFigure conversion logic, exported as `@doenet/utils/prefigure` (#2925). It is shared by the JS core's `prefigureXML` state variable, whose wiring (`stateVariable.ts`) and chart converters stay in `packages/doenetml-worker-javascript/src/utils/prefigure`, and by the consumers of the cells core (the prototype renderer and the PreTeXt export), through `cells/`. The JS core's old paths re-export this module.
 
 ## Organization
 
@@ -24,7 +24,12 @@ This folder contains graph-to-PreFigure conversion logic extracted from `Graph` 
   - Dispatcher that routes each graphical descendant to the correct component converter and normalizes warning behavior.
 - `graph.ts`
   - Graph-level XML assembly: dimensions, bbox, axes mode, axis labels, and aggregation of converted descendants.
-- `stateVariable.ts`
+- `cells/`
+  - The cells core's view of a graph (`CellsGraphView`: its flat-DAST elements and the graph's id) adapted to the converters' input, and `graphToPrefigure(view) -> { xml, warnings }`.
+  - `adapters.ts`: an adapter per flat-DAST element name, from the view's props to the `PrefigureStateValues` the JS core names. `geometry.ts` holds the graph's geometry and text; `fields.ts` the fields and regions.
+  - `jsTypes.ts`: what the JS core knows of component types that the view does not send (which are graphical, and the text type each text-like child is drawn as), taken from its component classes.
+  - Where the view lacks something a converter needs, it gets a view-only prop in the cells core (`packages/cells-core/crates/cells-core/src/view`), with a test in its `tests/view.rs`.
+- `stateVariable.ts` (in the JS core)
   - `returnGraphPrefigureXMLStateVariableDefinition()` to keep state variable wiring out of `Graph.js`.
 
 ## Extension Workflow (Adding a New Component)
@@ -84,5 +89,7 @@ Regression tests in `src/test/prefigure/*.test.ts` include a guard that fails wh
 - Validate both:
   - emitted XML fragments, and
   - warning presence/wording when applicable.
-- Run:
+- Run, in `packages/doenetml-worker-javascript`:
   - `npm run test -- --run src/test/prefigure/*.test.ts`
+- The cells adapters' own tests are `cells/cells.test.ts` (`npx vitest run src/prefigure` in `packages/utils`).
+- The oracle that compares the two cores' output over the JS tests' DoenetML and the docs examples is `packages/doenetml-worker-javascript/src/test/prefigure-oracle/`.

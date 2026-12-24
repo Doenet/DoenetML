@@ -1216,7 +1216,18 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         ),
         ("suppressAnswerSubmitButtons", Value::from(true)),
         ("justSubmitted", Value::from(r.bool(c, "justSubmitted"))),
-        ("creditAchieved", num(r, "creditAchieved")),
+        // The credit its button reports (ADR 0097): its check work's
+        // where that differs (every item weighing nothing), as
+        // DoenetViewer reads `creditAchievedForCheckWork`, else its
+        // credit (#3878).
+        ("creditAchieved", {
+            let for_check_work = r.num(c, "creditAchievedForCheckWork");
+            Value::from(if for_check_work.is_nan() {
+                r.num(c, "creditAchieved")
+            } else {
+                for_check_work
+            })
+        }),
         ("numSubmissions", num(r, "numSubmissions")),
         ("numAttemptsLeft", num(r, "numAttemptsLeft")),
         (

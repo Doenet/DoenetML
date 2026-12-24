@@ -58,12 +58,14 @@ impl Outlining<'_> {
                 Ok(s) => {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
-                    if let Some(capped) = crate::components::values::list::capped_of(s.ty)
-                        && self.holds_live_collection(t, e, &refs[k])
-                    {
-                        let el = &mut self.outlined_mut(t).elems[e.index()];
-                        el.component_type = capped;
-                        el.planned_as = capped;
+                    if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
+                        if self.holds_live_collection(t, e, &refs[k]) {
+                            let el = &mut self.outlined_mut(t).elems[e.index()];
+                            el.component_type = capped;
+                            el.planned_as = capped;
+                        } else if !refs[k].is_empty() {
+                            self.uncapped_lists.push((t, e, refs[k].clone()));
+                        }
                     }
                     self.list_hint(t, e);
                     self.list_brackets(t, e, s.ty);
@@ -119,6 +121,23 @@ impl Outlining<'_> {
                     self.boxes
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
+            }
+        }
+    }
+
+    /// Each typed list left uncapped whose references now hold a capped
+    /// list: an `<indexOf>` or `<searchSorted>` of a list target, settled
+    /// as a list of positions after the lists (#3984), whose count is a
+    /// cell (ADR 0129). The capped list of its type, as one written so.
+    pub(super) fn cap_lists_of_positions(&mut self) {
+        for (t, e, refs) in std::mem::take(&mut self.uncapped_lists) {
+            let ty = self.outlined(t).elems[e.index()].component_type;
+            if let Some(capped) = crate::components::values::list::capped_of(ty)
+                && self.holds_live_collection(t, e, &refs)
+            {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                el.component_type = capped;
+                el.planned_as = capped;
             }
         }
     }

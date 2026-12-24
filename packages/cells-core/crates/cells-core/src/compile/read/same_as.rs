@@ -110,7 +110,7 @@ pub(in crate::compile) fn resolve(
     several.sort_by_key(|(n, _, _)| (n.0, n.1));
     for (n, chain, types) in several {
         let mut tags: Vec<String> = types.iter().map(|t| format!("<{}>", t.tag())).collect();
-        tags.sort();
+        tags.sort_unstable();
         tags.dedup();
         errors.push(Diagnostic::error(
             at(n),

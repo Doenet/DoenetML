@@ -28,5 +28,6 @@ export * from "./components/curve";
 export * from "./components/text";
 export * from "./components/field";
 export * from "./components/regionBetweenCurves";
+export * from "./chart";
 export * from "./chart/scale";
 export * from "./cells";
