@@ -10,6 +10,59 @@ use crate::components::values::list::Settled;
 use crate::components::{AuthorType, PropType};
 
 impl Outlining<'_> {
+    /// The lists a name every branch of a choice declares, each with the
+    /// list type the branches' lists join at by their items, where it is
+    /// not its own (`<list type="number">` beside `<list type="math">`, a
+    /// list of maths: ADR 0143, decision 1). Nothing without choices.
+    fn branch_list_joins(&self) -> Vec<((TemplateId, ElemId), ComponentType)> {
+        let mut out = Vec::new();
+        let names = self.rd().names();
+        for def in &self.settled.choices {
+            let Some((&b0, rest)) = def.branches.split_first() else {
+                continue;
+            };
+            if rest.is_empty() {
+                continue;
+            }
+            for (i, el) in self.outlined(b0).elems.iter().enumerate() {
+                if el.name == StrId::NONE {
+                    continue;
+                }
+                let ty0 = el.component_type;
+                if ty0.numeric_list_item().is_none() {
+                    continue;
+                }
+                let name = self.dast.strings.get(el.name).trim();
+                if !matches!(names.at(b0, ROOT_SCOPE, name), NameHit::One(x) if x.index() == i) {
+                    continue;
+                }
+                let per_branch: Option<Vec<(TemplateId, ElemId, ComponentType)>> = def
+                    .branches
+                    .iter()
+                    .map(|&b| match names.at(b, ROOT_SCOPE, name) {
+                        NameHit::One(x) => {
+                            Some((b, x, self.outlined(b).elems[x.index()].component_type))
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let Some(per_branch) = per_branch else {
+                    continue;
+                };
+                let types: Vec<ComponentType> = per_branch.iter().map(|p| p.2).collect();
+                if let Some(j) = crate::components::types::join_lists(&types) {
+                    out.extend(
+                        per_branch
+                            .iter()
+                            .filter(|p| p.2 != j)
+                            .map(|&(b, x, _)| ((b, x), j)),
+                    );
+                }
+            }
+        }
+        out
+    }
+
     /// Settle each `<list>` outlining found. A list's items may name
     /// another `<list>`, so they are settled again until none changes.
     pub(super) fn settle_lists(&mut self) {
@@ -27,10 +80,14 @@ impl Outlining<'_> {
             .map(|&(t, e, _)| self.groups_that_are_lists(t, e))
             .collect();
         let mut results: Vec<Option<crate::error::Result<Settled>>> = vec![None; lists.len()];
+        // Lists a name every branch of a choice declares, whose items join
+        // at another list type (numbers beside maths): settled as that
+        // type (ADR 0143, decision 1).
+        let mut joined: HashMap<(TemplateId, ElemId), ComponentType> = HashMap::default();
         for _ in 0..=lists.len() {
             let mut changed = false;
             for (k, &(t, e, settle)) in lists.iter().enumerate() {
-                let r = self.list_settled(
+                let mut r = self.list_settled(
                     t,
                     e,
                     &refs[k],
@@ -38,6 +95,9 @@ impl Outlining<'_> {
                     &list_groups[k],
                     settle,
                 );
+                if let (Ok(s), Some(&ty)) = (&mut r, joined.get(&(t, e))) {
+                    s.ty = ty;
+                }
                 if let Ok(s) = &r {
                     let el = &mut self.outlined_mut(t).elems[e.index()];
                     if el.component_type != s.ty {
@@ -47,6 +107,11 @@ impl Outlining<'_> {
                     }
                 }
                 results[k] = Some(r);
+            }
+            for (at, ty) in self.branch_list_joins() {
+                if joined.insert(at, ty) != Some(ty) {
+                    changed = true;
+                }
             }
             if !changed {
                 break;
@@ -59,7 +124,12 @@ impl Outlining<'_> {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
                     if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
-                        if self.holds_live_collection(t, e, &refs[k]) {
+                        // A module's attribute too (ADR 0117, amended): a
+                        // copy of the module may give it as many entries as
+                        // it writes, so what reads it reads its live ones.
+                        if self.holds_live_collection(t, e, &refs[k])
+                            || self.rd().declares_module_attr(&self.ar, t, e)
+                        {
                             let el = &mut self.outlined_mut(t).elems[e.index()];
                             el.component_type = capped;
                             el.planned_as = capped;

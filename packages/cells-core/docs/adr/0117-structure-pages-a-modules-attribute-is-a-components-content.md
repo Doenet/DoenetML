@@ -132,3 +132,38 @@ which a literal attribute refuses since it is read before any value is
 computed (`cells-banned`), and with it `doenet-w0186` and `doenet-i0023`
 (COPIES-1.3). That is a decision about literal attributes, not about
 modules, and is taken up separately.
+
+## Amendment: a list attribute is a capped list, 2026-12-24
+
+A list declared as a module's attribute (`<numberList name="values"/>`
+in `<moduleAttributes>`) took its entry count from the module's own
+default when the module was planned. Everything inside a copy is a
+clone of that plan, so every list operator in a copy read the default's
+count of entries, whatever the copy wrote: with a default of `2 4` and
+a copy's `values="1 5 3"`, `<count>` was 2, `<sum>` 6 (its first two
+entries) and `<max>` 5; with no default, 0, 0 and the blank. Nothing
+warned. A scalar attribute was right; only the static splicing of a
+list's entries was the default's.
+
+- **Decision 4, a list attribute is capped.** A typed list a module
+  declares as an attribute settles as the capped list of its type (ADR
+  0129, amended), as a list holding a collection whose count is a cell
+  does. Its entries are what is written, then the missing value up to
+  the cap a collection's has (32), so the original and every copy hold
+  the same cells; its live length counts the written entries. Static
+  splicing counts no entries for it (`list_len`), so what reads it
+  reads one capped list, resolved in each copy to that copy's list:
+  a fold or a variance reduces inside its live value, a `<count>` reads
+  its live length, and a text joins its live entries (below). More than
+  32 entries is refused (`cells-unsupported`).
+- **A text of a capped list** joins its live entries, each past the
+  live length left out (`text_of`'s `capped_text`), where it read one
+  cell of many: a load error for a module's list (`cells-arity-mismatch`)
+  and a silent blank for any other capped list (a typed list of a repeat
+  whose count is a cell). Both now show their entries.
+
+Still open: a `<math>` of a capped list shows the blank (it was the
+default's count of entries for a module's list, and the blank for other
+capped lists). The cost is the cap's entries: a list attribute holds
+32 entry cells and rows in the module and in each copy (`list.cost`'s
+module case, 13 to 109 cells and 18 to 140 components, two lists).

@@ -839,22 +839,10 @@ expectedFailures:
         ref: "#4267, #4452, #4237"
         reason: "an m has no value where a math reads it, an entry back through a math to a text changes nothing, and a text with fixLocation is drawn as movable"
         fails:
-            - "after the load: hm shows"
-            - "after the load: hm2 shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 4 (typeMath): hm2 shows"
             - "after step 4 (typeMath): renders m2: text"
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
 ```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
@@ -5144,16 +5132,12 @@ steps:
       expect: { shows: "[false] [] [], [] [] [] [[] []]" }
 expectedFailures:
     cells:
-        ref: "#3015, #4586"
-        reason: "a bare reference to a group is refused (cells-uncopyable-type), and so is one to an iteration of several (cells-ambiguous-iteration)"
+        ref: "#4586"
+        reason: "a bare reference to an iteration of several is refused (cells-ambiguous-iteration)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "$outer"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$outer"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "$r[1].g"'
             - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
@@ -5217,12 +5201,6 @@ expectedFailures:
             - "after the load: w1 shows"
             - "after the load: w2 shows"
             - "after the load: w6 shows"
-    cells:
-        ref: "#4017"
-        reason: "an index after the name of a conditionalContent's case is refused"
-        fails:
-            - "after the load: e2 shows"
-            - 'after the load: unexpected error cells-banned at "<sort>$n2[1] $n2[2]</sort>"'
 ```
 
 ### INHERITANCE-1.7: a copy takes the attributes written on its source, not those where the source sits

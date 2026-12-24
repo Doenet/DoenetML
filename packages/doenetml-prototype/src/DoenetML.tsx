@@ -435,6 +435,7 @@ export function DoenetMLWithStore({
                     externalVirtualKeyboardProvided={
                         externalVirtualKeyboardProvided
                     }
+                    sourceHasMathInput={sourceHasMathInput(doenetML)}
                 >
                     <DocumentI18nProvider
                         uiLocale={uiLocale}
@@ -593,11 +594,22 @@ function ThemedVariantSelect(
     return <VariantSelect {...props} darkMode={darkMode ? "dark" : "light"} />;
 }
 
+/**
+ * Whether the source writes a math input: then the keyboard's keys are drawn
+ * as the tray mounts, before the document, rather than when the core's first
+ * render brings the input, where their typesetting would queue behind the
+ * document's own math.
+ */
+function sourceHasMathInput(source: string | undefined): boolean {
+    return /<mathinput[\s/>]/i.test(source ?? "");
+}
+
 /** The virtual keyboard, in the viewer's theme and UI language. */
 function Keyboard(
     props: React.PropsWithChildren<{
         addVirtualKeyboard: boolean;
         externalVirtualKeyboardProvided: boolean;
+        sourceHasMathInput: boolean;
     }>,
 ) {
     const darkMode = useAppSelector(darkModeSelector);

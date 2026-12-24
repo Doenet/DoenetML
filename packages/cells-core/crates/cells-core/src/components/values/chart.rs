@@ -1,5 +1,5 @@
-//! `<chart>`: the data of a chart of one series of values, as the current
-//! core's `Chart.js` reads it. The current core draws a chart with
+//! `<chart>`: the data of a chart, its values or its `<series>`, as the
+//! current core's `Chart.js` reads it. The current core draws a chart with
 //! PreFigure (`prefigureXML`), which the cells core has no renderer for,
 //! so only what a chart *says* is kept: its `type`, its values and how
 //! many there are. Its values are its children, as a `<numberList>`'s
@@ -20,7 +20,8 @@ component! {
     /// `box` and `histogram`; without one, or with any other, it has none
     /// and says so (`cells-chart-no-type`), as the current core draws
     /// nothing. Its values are `values` (`value1`, ...), `numValues` how
-    /// many, and `numSeries` the one series they make.
+    /// many, and `numSeries` the one series they make, or how many
+    /// `<series>` children it has, each a series of its own.
     tags: ["chart"],
     flags: [copyable],
     // A chart says something only a short description tells a reader
@@ -126,6 +127,9 @@ fn checked(
     ))
 }
 
+/// The current core's warning for values written beside `<series>`.
+const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
+
 /// The warning for a chart with no type it knows.
 const NO_TYPE: &str = "cells-chart-no-type";
 
@@ -133,8 +137,66 @@ const NO_TYPE: &str = "cells-chart-no-type";
 /// and trimmed, when it is one of [`TYPES`], else none with a warning.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let (mut wiring, n) = plan_list(ctx, attrs.children, f64::INFINITY)?;
+    // Its values are its pieces of text and its value children; a
+    // `<title>`, a description or a label says what it is, and is left out
+    // (CORE-REQUESTS row 199). With `<series>` children, its values are
+    // theirs, series by series, each series its own (`numSeries`), and
+    // values written beside them are not drawn, with a warning, as the
+    // current core's `seriesData`.
+    let mut values = Vec::with_capacity(attrs.children.len());
+    let mut series = Vec::new();
+    for piece in attrs.children {
+        if let ListPiece::Element(p) = piece {
+            match ctx.reference_type(p)? {
+                Some(ComponentType::Series) => {
+                    series.push(piece);
+                    continue;
+                }
+                Some(
+                    ComponentType::Title
+                    | ComponentType::ShortDescription
+                    | ComponentType::Description
+                    | ComponentType::Label,
+                ) => continue,
+                _ => {}
+            }
+        }
+        values.push(piece);
+    }
+    let n_series = series.len().max(1);
+    let pieces = if series.is_empty() {
+        values
+    } else {
+        if !values.is_empty() {
+            ctx.warn(
+                VALUES_OUTSIDE_SERIES,
+                "A chart with `<series>` children draws only the values inside them, so values written beside a series were not drawn. Move them into a series of their own.",
+            );
+        }
+        series
+    };
     let written = attrs.r#type.as_deref().map(|t| t.trim().to_lowercase());
+    prefigure_value_warnings(ctx, written.as_deref(), &pieces);
+    // A pie and a histogram draw their first series alone (CORE-REQUESTS
+    // row 187).
+    if n_series > 1 {
+        match written.as_deref() {
+            Some("pie") => {
+                ctx.warn(
+                    "doenet-w0152",
+                    "A pie chart draws one series, so only the first was drawn. Chart the others separately, or use a type that draws several series at once.",
+                );
+            }
+            Some("histogram") => {
+                ctx.warn(
+                    "doenet-w0157",
+                    "A histogram draws one series, so only the first was drawn. Chart the others separately, or compare them with `type=\"box\"`.",
+                );
+            }
+            _ => {}
+        }
+    }
+    let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
     let r#type = match written.as_deref() {
         Some(t) if TYPES.contains(&t) => {
             let t = ctx.intern(t);
@@ -161,6 +223,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::undefined(w)
         }
     };
+    prefigure_warnings(ctx, written.as_deref());
     let aspect_ratio = match ctx.reads_prop("aspectRatio") {
         // Positive, and a height at the widest it is drawn (850 pixels)
         // that is finite, as the current core checks it.
@@ -263,7 +326,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         size,
         width,
         r#type,
-        numSeries: Wire::constant(1.0),
+        numSeries: Wire::constant(n_series as f64),
         aspectRatio: aspect_ratio,
         barWidth: bar_width,
         title,
@@ -271,6 +334,166 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
     });
     Ok(wiring)
+}
+
+/// The most bins a histogram's `bins` may ask for (`MAX_REQUESTED_BINS`).
+const MAX_BINS: f64 = 1000.0;
+
+/// What PreFigure, which draws every chart, would warn of, decided from
+/// what is written (CORE-REQUESTS row 187): an axis name on a pie
+/// (`doenet-w0153`); `categories` on a box plot or a histogram
+/// (`doenet-w0155`, `doenet-w0160`); and on a histogram, a `barWidth`
+/// (`doenet-w0161`) and `bins` that are neither a whole count from 1 to
+/// 1000 nor cut points that climb (`doenet-w0158`, `doenet-w0159`), each
+/// at its attribute. What its values written as text say:
+/// [`prefigure_value_warnings`].
+fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>) {
+    let categories = ctx
+        .written_attr_text("categories")
+        .is_some_and(|t| !t.trim().is_empty());
+    match r#type {
+        Some("pie") => {
+            if ctx.last_child_written("xLabel").is_some()
+                || ctx.last_child_written("yLabel").is_some()
+            {
+                ctx.warn(
+                    "doenet-w0153",
+                    "A pie chart has no axes, so an `<xLabel>` or `<yLabel>` was not drawn. Put the text in a `<title>` instead, or in prose beside the chart.",
+                );
+            }
+        }
+        Some("box") if categories => {
+            ctx.warn_at_attribute(
+                "categories",
+                "doenet-w0155",
+                "A box plot names each of its boxes after the series it was drawn from, so `categories` was not used. Give each `<series>` a `<label>` instead.",
+                &[],
+            );
+        }
+        Some("histogram") => {
+            if categories {
+                ctx.warn_at_attribute(
+                    "categories",
+                    "doenet-w0160",
+                    "A histogram names its bars by the cut points they run between, so `categories` was not used. Give `bins` the cut points you want instead.",
+                    &[],
+                );
+            }
+            if ctx.written_attr_nodes("barWidth").is_some() {
+                ctx.warn_at_attribute(
+                    "barWidth",
+                    "doenet-w0161",
+                    "A histogram's bars are adjacent, with no gap between them, so `barWidth` was not used. Give `bins` fewer cut points to draw wider bars.",
+                    &[],
+                );
+            }
+            let Some(text) = ctx.written_attr_text("bins") else {
+                return;
+            };
+            // Each a finite number, or none for one that isn't.
+            let bins: Vec<Option<f64>> = text
+                .split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|t| !t.is_empty())
+                .map(|t| t.parse::<f64>().ok().filter(|v| v.is_finite()))
+                .collect();
+            match bins[..] {
+                [n] if !n.is_some_and(|n| n.fract() == 0.0 && (1.0..=MAX_BINS).contains(&n)) => {
+                    let given = text.trim().to_string();
+                    ctx.warn_at_attribute(
+                        "bins",
+                        "doenet-w0158",
+                        &format!(
+                            "`bins` must be a whole number of bins from 1 to {MAX_BINS}, or two or more cut points, but {given} was given. Choosing bins from the data instead."
+                        ),
+                        &[("bins", given.clone()), ("maximum", MAX_BINS.to_string())],
+                    );
+                }
+                [_, _, ..]
+                    if bins.iter().any(Option::is_none) || bins.windows(2).any(|w| w[1] < w[0]) =>
+                {
+                    ctx.warn_at_attribute(
+                        "bins",
+                        "doenet-w0159",
+                        "Each `bins` cut point must be a finite number at least as large as the one before it. Choosing bins from the data instead.",
+                        &[],
+                    );
+                }
+                _ => {}
+            }
+        }
+        _ => {}
+    }
+}
+
+/// What PreFigure would warn of a chart's values, where they are all
+/// written as text, so the DoenetML decides them (CORE-REQUESTS row 187):
+/// a value that is no finite number gets no bar, slice, point or place in
+/// a box or a bin (`doenet-w0144`, `w0149`, `w0148`, `w0154`, `w0156`); on
+/// a pie, a negative value no slice (`doenet-w0150`) and values with no
+/// positive total none at all (`doenet-w0151`). Each at the chart. Values
+/// a reference gives are the run's (ADR 0013).
+fn prefigure_value_warnings(ctx: &mut PlanCtx<'_, '_>, r#type: Option<&str>, pieces: &[ListPiece]) {
+    let Some(r#type) = r#type else { return };
+    let mut texts = Vec::new();
+    for piece in pieces {
+        let ListPiece::Text(text) = piece else { return };
+        texts.extend(text.split(',').map(str::trim).filter(|t| !t.is_empty()));
+    }
+    let mut engine = crate::sym::Engine::new();
+    // Each value as a number, none for one that is no finite number.
+    let values: Vec<Option<f64>> = texts
+        .iter()
+        .map(|t| {
+            t.parse::<f64>()
+                .ok()
+                .or_else(|| engine.parse(t).ok().map(|h| engine.evaluate(h, None)))
+                .filter(|v| v.is_finite())
+        })
+        .collect();
+    let undrawn = values.iter().any(Option::is_none);
+    let not_drawn: Option<(&'static str, &str)> = match r#type {
+        "bar" => Some((
+            "doenet-w0144",
+            "A bar chart draws no bar for a value that is not a finite number, so those places on the chart are empty rather than zero.",
+        )),
+        "pie" => Some((
+            "doenet-w0149",
+            "A pie chart draws no slice for a value that is not a finite number, and leaves it out of the total.",
+        )),
+        "line" | "scatter" => Some((
+            "doenet-w0148",
+            "A point needs a finite number for both coordinates, so values with no coordinate beside them, and coordinates with no value, were not drawn.",
+        )),
+        "box" => Some((
+            "doenet-w0154",
+            "A box plot summarizes finite numbers, so an observation that is not one was left out of its summary.",
+        )),
+        "histogram" => Some((
+            "doenet-w0156",
+            "A histogram counts finite numbers, so an observation that is not one fell in no bin.",
+        )),
+        _ => None,
+    };
+    if undrawn && let Some((code, message)) = not_drawn {
+        ctx.warn(code, message);
+    }
+    if r#type == "pie" {
+        let finite: Vec<f64> = values.iter().flatten().copied().collect();
+        if finite.iter().any(|&v| v < 0.0) {
+            ctx.warn(
+                "doenet-w0150",
+                "A slice is a share of a total, so a pie chart draws no slice for a negative value and leaves it out of the total.",
+            );
+        }
+        let counted: Vec<f64> = finite.into_iter().filter(|&v| v >= 0.0).collect();
+        // Finite and at least 0, so the sum is a number.
+        if !counted.is_empty() && counted.iter().sum::<f64>() <= 0.0 {
+            ctx.warn(
+                "doenet-w0151",
+                "The values of this pie chart total zero, so there are no shares to draw. A pie needs at least one value above zero.",
+            );
+        }
+    }
 }
 
 #[cfg(all(test, feature = "testing"))]

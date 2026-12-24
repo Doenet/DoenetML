@@ -1324,6 +1324,16 @@ impl Engine {
         }
     }
 
+    /// Whether `v` is the handle of a list (`1, 2`): not a tuple, a
+    /// scalar, the blank or no handle.
+    pub fn is_list(&self, v: f64) -> bool {
+        !v.is_nan()
+            && v >= 0.0
+            && v.fract() == 0.0
+            && (v as usize) < self.exprs.len()
+            && Self::list_items(&self.exprs[v as usize]).is_some()
+    }
+
     /// The empty list: no entry, read as a list's (ACTIONS-1.4).
     pub fn empty_list(&mut self) -> Handle {
         self.push(Expr::Seq(me::expr::SeqKind::List, Vec::new()))
@@ -2191,6 +2201,16 @@ impl Engine {
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             for (o, &x) in out.iter_mut().zip(xs) {
                 *o = self.ode_value(h, x);
+            }
+            return;
+        }
+        // A piecewise function's cases (ADR 0104): each value as
+        // [`Self::evaluate`] gives it, the formula of the row whose
+        // condition holds (a curve given a `<piecewiseFunction>` samples
+        // it, CORE-REQUESTS row 197).
+        if super::piecewise::rows(&self.exprs[h.index()]).is_some() {
+            for (o, &x) in out.iter_mut().zip(xs) {
+                *o = self.evaluate(h, Some((var, x)));
             }
             return;
         }

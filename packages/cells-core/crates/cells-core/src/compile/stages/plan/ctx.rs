@@ -148,6 +148,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Text { latex })
     }
 
+    /// A reference to prop `name` of element child `k` where it is a
+    /// `<math>` written, shown: what a label of one math reads (#4375).
+    fn sole_math_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
+        let row = self.p.rd.own_row(self.t, k);
+        let d = self.p.rd.dast;
+        if !crate::components::containers::label::labels_with_latex(row.component_type)
+            || row.node == NodeId::NONE
+            || d.attr_peek(row.node, "hide").is_some()
+        {
+            return None;
+        }
+        self.child_prop(k, name)
+    }
+
     /// A reference to element child `k`'s prop `name`, if its type has one.
     fn child_prop(&mut self, k: ElemId, name: &str) -> Option<RefId> {
         let ty = self.p.rd.own_row(self.t, k).component_type;
@@ -265,6 +279,23 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 return Ok(Some(Source::reference(p)));
             }
+            // A label of one `<math>` is its LaTeX between `\(` and `\)`,
+            // and a change written to the label sets the math's LaTeX, its
+            // delimiters taken off (#4375), as the current core has it.
+            if let Some(latex) = self.sole_math_prop(k, "latex") {
+                let latex = wiring.hidden(Source::reference(latex));
+                return Ok(Some(Source::computed(
+                    OpSpec::Sym(SymKind::DelimitedLatex),
+                    vec![latex],
+                )));
+            }
+        }
+        // Its text or LaTeX is the math's, which a change sets (#4375).
+        if let Joined::Text { latex } = mode
+            && let [Child::Elem(k)] = children[..]
+            && let Some(p) = self.sole_math_prop(k, if latex { "latex" } else { "text" })
+        {
+            return Ok(Some(Source::reference(p)));
         }
         let mut parts = Vec::with_capacity(children.len());
         for ch in children {
@@ -1154,11 +1185,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().component_type
     }
 
+    /// Whether the element is a module's attribute, or a clone of one
+    /// (ADR 0117): content a copy of the module may give anew.
+    pub(crate) fn is_module_attr(&self) -> bool {
+        self.p.rd.declares_module_attr(&self.p.ar, self.t, self.e)
+    }
+
     /// The prop at `port` (`graph::Props::PORTS`) of the graph the
     /// element sits in directly, if it sits in one.
     pub(crate) fn enclosing_graph_prop(&self, port: Port) -> Option<Source> {
         let graph = self.p.rd.in_graph(self.t, self.e)?;
         Some(Source::alias(Arg::Elem(graph, port)))
+    }
+
+    /// Whether the element's parent sits in a graph directly: for a
+    /// constraint named in its point (`named_in_owner`), whether its point
+    /// is in one.
+    pub(crate) fn parent_in_graph(&self) -> bool {
+        self.p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .is_some_and(|(at, ae, _)| self.p.rd.in_graph(at, ae).is_some())
     }
 
     // Planning.
@@ -1530,6 +1577,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// to numbers.
     pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {
         self.p.ar.arena.is_numeric(id)
+    }
+
+    /// Math text `id` that is one reference naming, whole, a component
+    /// with no value a math reads (`<math>$ion</math>`): a warning at it,
+    /// and it names nothing, the blank (VALUES-1.3, #4513), as a
+    /// `<number>` or a `<boolean>` reads one.
+    pub(crate) fn blank_valueless_leaf(&mut self, id: ExprId) {
+        let Expr::Cell(p) = *self.p.ar.arena.get(id) else {
+            return;
+        };
+        let what = self.component_type().tag();
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return;
+        }
+        let Some(ty) = self
+            .p
+            .rd
+            .ref_target_type(&self.p.ar, self.t, p)
+            .ok()
+            .flatten()
+            .filter(|&ty| crate::components::values::boolean::valueless_in_math(ty))
+        else {
+            return;
+        };
+        let shown = self.ref_shown(p);
+        let message = format!(
+            "{shown} is a <{}>, which has no value a <{what}> can read. To read one of its properties, name it, as {shown}.prop",
+            ty.tag()
+        );
+        self.type_mix(Some(p), &message);
+        let plan = self.p.ar.ref_mut(p);
+        plan.steps = vec![Step::Nothing];
+        plan.hops = 0;
     }
 
     /// Whether math text `id` reads no cell: written alone, with no
@@ -2871,6 +2952,59 @@ impl<'a> PlanCtx<'_, 'a> {
             .and_then(|q| self.p.rd.ref_value_kind(&self.p.ar, template, q));
         self.p.ar.truncate_refs(n);
         kind.filter(|k| !matches!(k, ValueKind::List))
+    }
+
+    /// Reference `p`, naming a value list whose only content is one list
+    /// (`<list><list>1 2</list></list>`), as one naming the list it holds,
+    /// as deep as they nest; None for any other (#4106).
+    pub(crate) fn through_one_list(&mut self, p: RefId) -> Option<RefId> {
+        use crate::components::values::over_value::is_over_value;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let &Step::Elem(mut x) = plan.steps.last()? else {
+            return None;
+        };
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let rt = rd.template_up(self.t, plan.hops);
+        let is_list = |ty: ComponentType| ty.over_value().is_some() || is_over_value(ty);
+        let before = plan.steps.len();
+        for _ in 0..16 {
+            let row = rd.referent_row(rt, x);
+            if row.node == NodeId::NONE
+                || row.extend.is_some()
+                || !is_list(row.component_type)
+                || !d
+                    .attrs(row.node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "type"))
+            {
+                break;
+            }
+            let mut elems = 0;
+            let only = d.children(row.node).iter().all(|&n| match d.kind(n) {
+                NodeKind::Text => d.str(n).trim().is_empty(),
+                NodeKind::Element => {
+                    elems += 1;
+                    elems == 1
+                }
+                _ => false,
+            });
+            let kids = rd.elem_children(rt, x);
+            let (true, 1, [k]) = (only, elems, kids.as_slice()) else {
+                break;
+            };
+            if !is_list(rd.referent_row(rt, *k).component_type) {
+                break;
+            }
+            x = *k;
+            plan.steps.push(Step::Elem(x));
+        }
+        (plan.steps.len() > before).then(|| self.p.ar.push_ref(plan))
     }
 
     /// Reference `p` naming the element itself, without the prop it

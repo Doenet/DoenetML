@@ -25,7 +25,7 @@ import {
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element } from "../src/renderers";
+import { Element, loadAllLazyRenderers } from "../src/renderers";
 import { Answer } from "../src/renderers/doenet/answer";
 import { PENDING_DELAY_MS } from "../src/renderers/doenet/_check-work";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -60,6 +60,9 @@ vi.mock("../src/state/redux-slices/core", async (original) => {
 const packages = resolve(__dirname, "../..");
 
 beforeAll(async () => {
+    // The input renderers load when first drawn (`lazy-renderers.ts`);
+    // this test draws at once, so it loads them first.
+    await loadAllLazyRenderers();
     await initCellsCore(
         readFileSync(resolve(packages, "cells-core/pkg/cells_wasm_bg.wasm")),
     );

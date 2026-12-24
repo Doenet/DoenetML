@@ -111,7 +111,15 @@ async function settle(page, viewer, { timeout = 20000, quietMs = 700 } = {}) {
                 const mjBusy =
                     mj?.startup?.document?.processed === false ||
                     /\\\(|\\\[/.test(target.innerText);
-                if (Date.now() - last > quietMs && !mjBusy) break;
+                // A code editor's preview (`.viewer`) mounts its own viewer
+                // after the page's: JS's lazy-loaded EditorViewer takes
+                // about a second longer than the prototype's, so a page can
+                // be quiet before it arrives. Wait for it.
+                const previewBusy = !!target.querySelector(
+                    ".viewer:not(:has(.doenet-viewer))",
+                );
+                if (Date.now() - last > quietMs && !mjBusy && !previewBusy)
+                    break;
             }
             obs.disconnect();
             await document.fonts.ready;

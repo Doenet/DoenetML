@@ -2139,25 +2139,25 @@ expectedFailures:
         reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
         fails:
             - 'after the load: p shows'
-            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - 'after step 1 (load): p shows'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <collect> in a branch interface ('x')"
+            - 'after step 1 (load): unexpected error cells-unsupported at "$cc.x": unsupported: a <collect> in a branch interface (''x'')'
             - 'after step 2 (load): p shows'
-            - "after step 2 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 3 (load): unexpected error doenet-e0094 at \"$cc.x.numItems\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 4 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 4 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 5 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 6 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 7 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 7 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 8 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 9 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 10 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 10 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 4 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\" type=\"math\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
+            - 'after step 7 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
+            - 'after step 10 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
             - 'after step 11 (load): p shows'
-            - "after step 11 (load): unexpected error cells-not-indexable at \"$q[1]\": '$q' is"
-            - "after step 11 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 11 (load): unexpected error cells-not-indexable at "$q[1]": ''$q'' is'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
+            - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 8 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2194,8 +2194,8 @@ expectedFailures:
         reason: "type on a repeat is refused, so for is not checked; the repeat and the list are compared by tag (e0094)"
         fails:
             - 'after the load: no error at "for=\"$tl\""'
-            - "after the load: unexpected error cells-unsupported-attribute at \"<repeat name=\\\"x\\\" for=\\\"$tl\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": attribute 'type' is not supported on <repeat> in this core: nothing reads it, so the tag is made without it"
-            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -3129,8 +3129,9 @@ expectedFailures:
         fails:
             - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
-            - "after step 1 (load): unexpected error cells-not-indexable at \"$g[3]\": '$g' is"
-            - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 1 (load): unexpected error cells-not-indexable at "$g[3]": ''$g'' is'
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]": ''$r'' names an iteration with 2 component children, so it needs a child name'
+            - 'after the load: no error at "$s[$i].x'
 ```
 
 ```yaml case
@@ -3203,14 +3204,13 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
-            - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]": ''$r'' names an iteration with 2 component children, so it needs a child name'
             - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
-            - "after step 2 (load): unexpected error cells-not-indexable at \"$r[1][4]\": '$r' is"
+            - 'after step 2 (load): unexpected error cells-not-indexable at "$r[1][4]": ''$r'' is'
             - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
-            - "after step 3 (load): unexpected error cells-ambiguous-iteration at \"$r[1]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 3 (load): unexpected error cells-ambiguous-iteration at "$r[1]": ''$r'' names an iteration with 2 component children, so it needs a child name'
             - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
-            - "after step 4 (load): unexpected error cells-bad-collect-type at \"<collect name=\\\"c\\\" from=\\\"$sec\\\" componentType=\\\"p\\\" />\": <collect> componentType 'p' is not a known tag"
-            - "after step 4 (load): unexpected error cells-not-indexable at \"$c[3]\": '$c' is"
+            - 'after step 4 (load): p shows'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning

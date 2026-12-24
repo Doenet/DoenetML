@@ -3,6 +3,7 @@ import { BasicComponentWithPassthroughChildren } from "../types";
 import { sizeToCSS } from "../../utils/size-to-css";
 import { tabularColumnEdgeProperties } from "../../utils/tabular-cell-padding";
 import "./tabular.css";
+import { asArray } from "./_view-values";
 
 export type BorderStyle = "none" | "minor" | "medium" | "major";
 
@@ -54,7 +55,9 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     htmlId,
 }) => {
     const props = node.data.props;
-    const columnSpecs = props.columnSpecs ?? [];
+    const columnSpecs = asArray<NonNullable<typeof props.columnSpecs>[number]>(
+        props.columnSpecs,
+    );
 
     // The cells size their padding from the table's width, so measure it
     // before the first paint and again whenever it changes.
@@ -94,7 +97,10 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
                       }
                     : null,
             ),
-            numColumns: props.numColumns ?? 0,
+            numColumns:
+                Number.isSafeInteger(props.numColumns) && props.numColumns! >= 0
+                    ? props.numColumns!
+                    : 0,
             measuredTableWidth,
         }) as React.CSSProperties),
     };
