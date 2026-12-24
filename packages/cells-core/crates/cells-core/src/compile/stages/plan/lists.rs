@@ -348,6 +348,7 @@ impl<'a> Planning<'a> {
                     // A pick of several options goes on by its interface.
                     let b = match def.branches[..] {
                         [b] => b,
+                        _ if let Some(Step::InOption(b)) = plan.steps.get(i + 1) => *b,
                         [b, ..] if matches!(plan.steps.get(i + 1), Some(Step::Iface(..))) => b,
                         _ => return None,
                     };
@@ -678,6 +679,12 @@ impl<'a> Planning<'a> {
             visiting.push((t, x));
             let n = match self.splice_within(t, q, visiting, points) {
                 Splice::Entries(n) => Some(n),
+                // A list of a pick or a case, copied with it: the original
+                // is that one, whether it shows or not.
+                Splice::Value if self.ar.refs[q.index()].prop.is_none() => self
+                    .fixed_target(t, q)
+                    .filter(|at| !at.named && self.ar.refs[q.index()].entries.is_empty())
+                    .and_then(|at| self.list_len(at.template, at.elem, visiting, points)),
                 Splice::Value | Splice::Nothing => None,
             };
             visiting.pop();
