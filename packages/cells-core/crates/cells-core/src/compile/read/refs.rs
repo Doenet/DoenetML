@@ -453,6 +453,25 @@ impl<'a> SourceReader<'a> {
     /// The type of the one component template `t` holds at its top, when
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
+    /// How many components group element `e` of template `t` holds,
+    /// written or made by an extend (`<group extend="$r[1]"/>`), where
+    /// it holds several; None otherwise.
+    fn group_components(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.plays(crate::components::Role::Group) {
+            return None;
+        }
+        let n = elem
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                _ => true,
+            })
+            .count();
+        (n > 1).then_some(n)
+    }
+
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
         let mut comps = self
             .outlined(t)
@@ -3093,17 +3112,25 @@ impl<'a> SourceReader<'a> {
                     let k = index
                         .constant_value()
                         .ok_or_else(|| Error::NotIndexable(display.to_string()))?;
+                    let held = || {
+                        self.outlined(cur_t)
+                            .children
+                            .iter()
+                            .filter(|c| !matches!(c, Child::Text(_)))
+                    };
                     let place = usize::try_from(k)
                         .ok()
                         .and_then(|k| k.checked_sub(1))
-                        .and_then(|k| {
-                            self.outlined(cur_t)
-                                .children
-                                .iter()
-                                .filter(|c| !matches!(c, Child::Text(_)))
-                                .nth(k)
-                        });
+                        .and_then(|k| held().nth(k));
                     let Some(&Child::Elem(x)) = place else {
+                        // Past them all: say how many it holds.
+                        let n = held().count();
+                        if place.is_none() && k >= 1 {
+                            return Err(Error::PastIteration(
+                                display.to_string(),
+                                format!("{n} component{}", if n == 1 { "" } else { "s" }),
+                            ));
+                        }
                         return Err(Error::NotIndexable(display.to_string()));
                     };
                     steps.push(Step::Elem(x));
@@ -3684,6 +3711,14 @@ impl<'a> SourceReader<'a> {
                                 .to_string(),
                             prop.into(),
                             base,
+                        ));
+                    }
+                    // A group of several, written or made from an
+                    // iteration: say what it holds.
+                    _ if let Some(n) = self.group_components(cur_t, e) => {
+                        return Err(Error::IndexIntoGroup(
+                            display.to_string(),
+                            format!("{n} component{}", if n == 1 { "" } else { "s" }),
                         ));
                     }
                     _ => return Err(Error::NotIndexable(display.to_string())),
@@ -5416,6 +5451,8 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::UnknownProp { .. }
             | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
+            | Error::PastIteration(..)
+            | Error::IndexIntoGroup(..)
             | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }
