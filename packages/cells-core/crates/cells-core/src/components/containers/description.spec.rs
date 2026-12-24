@@ -22,4 +22,12 @@ spec! {
                   <figure><description><p><number name="n">1</number></p></description><image source="a.png"/></figure>"#;
         expect { "n.value" = 1 }
     }
+
+    // One written where nothing takes it, in a `<p>`, a `<div>` or
+    // directly in the document, isn't drawn, with a warning at that
+    // parent (DIAGNOSTICS-2.1, #4128); one in a `<setup>` is silent.
+    case "a description in a paragraph or the document is a warning at it" {
+        doenet r#"<document><title>T</title><description>A desc</description><p>And <description>B</description> here.</p></document>"#;
+        diagnostics["doenet-w0107", "doenet-w0107"]
+    }
 }

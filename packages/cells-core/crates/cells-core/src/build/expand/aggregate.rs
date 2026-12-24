@@ -206,10 +206,13 @@ impl<'c> Builder<'c> {
                                 Some(value) => {
                                     let s = self.slot(item, value);
                                     // A math's handle where the cell is typed
-                                    // math, a number where it is a number.
+                                    // math, as an alias of a math cell is
+                                    // (`$v.value` of an input, #3868); a
+                                    // number where it is a number.
                                     if self.typed_slots.iter().any(|&(t, k)| {
                                         t == s && k == crate::program::ValueType::Math
-                                    }) {
+                                    }) || self.value_type(s) == crate::program::ValueType::Math
+                                    {
                                         (s, s)
                                     } else if self.typed_slots.iter().any(|&(t, _)| t == s) {
                                         (self.missing_slot(), self.missing_slot())

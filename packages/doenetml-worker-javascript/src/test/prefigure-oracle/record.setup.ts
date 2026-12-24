@@ -4,6 +4,7 @@
  * The tests run unchanged; `createTestCore` is wrapped, not replaced.
  */
 import fs from "node:fs";
+import path from "node:path";
 import { expect, vi } from "vitest";
 
 vi.mock("../utils/test-core", async (importOriginal) => {
@@ -22,6 +23,7 @@ vi.mock("../utils/test-core", async (importOriginal) => {
                         doenetML: args.doenetML,
                         theme: (args as { theme?: string }).theme ?? null,
                         test: expect.getState().currentTestName ?? null,
+                        file: path.basename(expect.getState().testPath ?? ""),
                     }) + "\n",
                 );
             }

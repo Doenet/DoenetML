@@ -978,13 +978,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-    cells:
-        ref: "#3700"
-        reason: "the answers are refused: cells-bad-math"
-        fails:
-            - 'no warning at "<answer name=\"a\">x^</answer>'
-            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
 ```
 
 ```yaml case
@@ -1094,12 +1087,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0" } }
     - { do: typeMath, name: m, value: "5xy-5xy+9", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3698"
-        reason: "5xy-5xy+9 > 5 is false"
-        fails:
-            - "after step 10 (submit): shows"
 ```
 
 ```yaml case
@@ -1153,13 +1140,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3699"
-        reason: "a chain of inequalities doesn't parse: the answers are refused"
-        fails:
-            - "after step 18 (submit): shows"
-            - "after step 42 (submit): shows"
 ```
 
 ```yaml case
@@ -1230,8 +1210,8 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#3780"
-        reason: "the comma entry is a blank, as on the JavaScript core, but with no info"
+        ref: "#3780 (decided 2026-12-21; ADR 0013)"
+        reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
         fails:
             - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
             - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
@@ -3195,24 +3175,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 | 0 0.5 | 0 1" } }
     - { do: typeMath, name: ans, value: x^2+2x-3, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#2990, #3761"
-        reason: "numSignErrorsMatched is refused on an award (#2990), and an award has no creditAchieved (#3761)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after the load: unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 3 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 5 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -6181,17 +6143,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$ans.submittedResponse'
             - "after step 3 (submit): shows"
             - 'after step 3 (submit): no error at "$ans.submittedResponse'
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answer earns nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no error at "$ans.submittedResponse'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no error at "$ans.submittedResponse'
 ```
 
 ```yaml case
@@ -6213,14 +6164,6 @@ expectedFailures:
         reason: "the error is given, but the answer isn't drawn as an answer"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3682"
-        reason: "no cycle: no error, and the answer is graded"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.currentResponses.mi'
-            - 'after the load: no error at "$a1.currentResponse'
-            - 'after the load: no error at "$a2.currentResponses'
 ```
 
 ```yaml case
@@ -6255,16 +6198,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0069 at "<answer name=\"a1\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a2\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): shows"
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answers earn nothing"
-        fails:
-            - "after the load: shows"
-            - 'no error at "$a1"'
-            - 'no error at "$a2.submittedResponses"'
-            - 'no error at "$a3.submittedResponses.m3"'
             - "after step 6 (submit): shows"
             - "after step 9 (submit): shows"
 ```

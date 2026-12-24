@@ -934,6 +934,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     .to_value()
             };
         }
+        SymKind::SlopeIntercept => {
+            let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
+            let (vx, vy) = (
+                name(2).unwrap_or_else(|| "x".into()),
+                name(3).unwrap_or_else(|| "y".into()),
+            );
+            out[0] = engine.slope_intercept(v(0), v(1), &vx, &vy).to_value();
+        }
         SymKind::MathNumber => {
             out[0] = match handle(v(0)) {
                 Some(h) => engine.number_math(h).to_value(),
@@ -1619,11 +1627,31 @@ fn run_text(
         }
         SymKind::TextFind { n, kinds, find } => {
             let t = texts.as_deref();
-            let words: Vec<Option<String>> = (0..n as usize)
+            let n = n as usize;
+            // A text among them: every one by its text. Else numbers and
+            // maths as a sort orders them (LISTS-2.5): by value, those
+            // with none after them by text (#4535).
+            let as_text = (0..n).any(|i| kind_at(kinds, i) == KIND_TEXT);
+            let words: Vec<Option<texts::FindKey>> = (0..n)
                 .map(|i| {
-                    let x = v(i);
-                    (!is_missing(x) && !x.is_nan())
-                        .then(|| texts::compare_text(engine, t, kind_at(kinds, i), x))
+                    let (x, kind) = (v(i), kind_at(kinds, i));
+                    // No value, and a blank, take no part (LISTS-2.5).
+                    if is_missing(x)
+                        || x.is_nan()
+                        || (kind == KIND_MATH && handle(x).is_some_and(|h| engine.is_blank(h)))
+                    {
+                        return None;
+                    }
+                    let value = match kind {
+                        _ if as_text => None,
+                        KIND_MATH => Some(handle(x).map_or(f64::NAN, |h| engine.evaluate(h, None)))
+                            .filter(|y| !y.is_nan()),
+                        _ => Some(x),
+                    };
+                    Some(match value {
+                        Some(y) => texts::FindKey::Value(y),
+                        None => texts::FindKey::Word(texts::compare_text(engine, t, kind, x)),
+                    })
                 })
                 .collect();
             out[0] = find.position(&words);
@@ -1817,7 +1845,9 @@ fn run_text(
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                engine.math_of_latex(text).to_value()
+                // A blank to write on is the blank, as in its text (#4267).
+                let text = text.replace(crate::sym::MATH_BLANK_LATEX, "\u{ff3f}");
+                engine.math_of_latex(&text).to_value()
             };
         }
         SymKind::NotationText { rows } => {
