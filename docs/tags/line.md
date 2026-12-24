@@ -477,11 +477,6 @@ expectedFailures:
         reason: "the slope of an equation that is no line is 0, not blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4168"
-        reason: "the slope of an equation that is no line is NaN, not blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -500,10 +495,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#4164, #4168"
-        reason: "no warning, and the slope is NaN, not blank"
+        ref: "#4164"
+        reason: "no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<line name=\"l\"'
 ```
 
@@ -523,10 +517,9 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#4164, #4168"
-        reason: "no warning, and the slope is NaN, not blank"
+        ref: "#4164"
+        reason: "no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<line name=\"l\"'
 ```
 
@@ -695,14 +688,6 @@ expectedFailures:
             - "after the load: xi shows"
             - "after the load: yi shows"
             - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
-    cells:
-        ref: "#4168, #2999"
-        reason: "the slope is NaN, the equation has no value, the intercepts are unknown properties (#2999), and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - "after the load: xi shows"
-            - "after the load: yi shows"
-            - 'after the load: no warning at "through=\"(1,2) (1,2)\""'
 ```
 
 ```yaml case
@@ -745,11 +730,9 @@ expectedFailures:
             - 'after step 2 (drag): no info at "through=\"$A $B\""'
     cells:
         ref: "#4168"
-        reason: "the slope is NaN, and there is no diagnostic"
+        reason: "no diagnostic: an info would be decided at compile, and the points can change"
         fails:
-            - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B\""'
-            - "after step 2 (drag): p shows"
             - 'after step 2 (drag): no info at "through=\"$A $B\""'
 ```
 
