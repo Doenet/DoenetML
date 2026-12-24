@@ -2634,11 +2634,12 @@ impl<'a> Planning<'a> {
         } else {
             content
         };
-        // One holding an input and nothing to check earns nothing (#2928).
+        // One holding an input and nothing to check earns nothing (#2928);
+        // so does a hand-graded one with nothing to check (ADR 0098, #3716).
         let credit = if awards.is_empty()
             && boolean_child.is_none()
             && content.is_empty()
-            && !inputs.is_empty()
+            && (!inputs.is_empty() || self.rd.hand_graded(el)?)
         {
             Source::constant(0.0)
         } else if awards.is_empty() {
@@ -3613,6 +3614,14 @@ impl<'a> Planning<'a> {
             // unsubmitted math is.
             (
                 Source::Leaf(Leaf::missing_text()),
+                Source::own(submitted_port),
+            )
+        } else if matches!(response, ResponseKind::Boolean(_)) {
+            // A `<booleanInput>`'s: nothing submitted yet is the missing
+            // value, shown blank (ANSWERS-1.2), which a boolean made from
+            // it reads as false.
+            (
+                Source::given(crate::program::MISSING),
                 Source::own(submitted_port),
             )
         } else {

@@ -127,6 +127,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ctx.type_mix(Some(p), &message);
                 Source::constant(0.0).into()
             }
+            // An answer's response, missing before the first submission,
+            // is false until then: a boolean is never blank (VALUES-1.3,
+            // ANSWERS-1.2).
+            _ if ctx.reads_response(p) => {
+                ctx.compares_nothing();
+                let read = wiring.hidden(Source::reference(p));
+                Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
+            }
             _ => {
                 ctx.compares_nothing();
                 Source::reference(p).into()

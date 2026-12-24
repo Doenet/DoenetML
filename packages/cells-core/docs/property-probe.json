@@ -705,8 +705,7 @@
         "electronConfiguration": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["unordered"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [

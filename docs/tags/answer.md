@@ -7954,20 +7954,6 @@ steps:
     - { do: typeText, name: a, value: hi, expect: { shows: "[answer] [answer]" } }
     - { do: submit, name: a, expect: { shows: "[answer] Next. [answer]" } }
     - { do: submit, name: b, expect: { shows: "[answer] Next. [answer] Then." } }
-expectedFailures:
-    cells:
-        ref: "#3716"
-        reason: "a hand-graded boolean answer with no content is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 1 (submit): shows"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -9231,17 +9217,6 @@ doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer
 expect:
     showsOf: [{ name: p, shows: "true" }]
     diagnostics: [{ level: warning, marks: aggregateScores="false" }]
-expectedFailures:
-    js:
-        ref: "#4373"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
-    cells:
-        ref: "#4373, #4347"
-        reason: "no warning, and aggregateScores is 1"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
