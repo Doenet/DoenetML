@@ -172,6 +172,10 @@ pub(in crate::compile) struct Arenas {
     /// The references being walked, outermost first: a walk that reaches
     /// one of them again (`<list name="l">$l[1]</list>`, #4579) is a cycle.
     pub(in crate::compile) walking: Vec<WalkKey>,
+    /// The last walk made within another that failed: its error, and, of a
+    /// cycle, how many walks began before the loop's first. The walk around
+    /// it fails by it, and reports nothing of its own (DIAGNOSTICS-2.4).
+    pub(in crate::compile) failed_within: Option<(String, usize)>,
 }
 
 impl Arenas {
@@ -412,7 +416,7 @@ impl Arenas {
     /// number or a condition counts it: a `hide` not given is false, not
     /// the missing value its cell holds. None for any other reference.
     pub(in crate::compile) fn own_hide_as_number(&mut self, p: RefId) -> Option<RefId> {
-        let mut plan = self.refs[p.index()].clone();
+        let plan = &self.refs[p.index()];
         let prop = plan.prop?;
         if plan.then.is_some()
             || !plan.entries.is_empty()
@@ -420,10 +424,10 @@ impl Arenas {
         {
             return None;
         }
-        plan.prop = Some(RefProp::named(
-            prop.of,
-            crate::components::derived::OWN_HIDE,
-        )?);
+        let own = RefProp::named(prop.of, crate::components::derived::OWN_HIDE)?;
+        // Copied only here: every number's references are asked.
+        let mut plan = plan.clone();
+        plan.prop = Some(own);
         Some(self.push_ref(plan))
     }
 

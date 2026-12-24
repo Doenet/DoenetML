@@ -3448,13 +3448,6 @@ expectedFailures:
 name: a list from a collection is its items
 doenetML: <p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>
 expect: { shows: "1x 1, x 1, x 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <list> from a <collect> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -3709,23 +3702,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3846, #4583, #4176"
-        reason: "a collect of paragraphs is refused, a tag made from a sort or a select of several is refused (cells-boxed-referent, cells-banned), a shuffle of groups of several is refused, and the other errors name the list a `<group>`, a `<mathList>` or a `<pointList>`, not the `<list>` written"
+        reason: "a collect of paragraphs is refused, and a shuffle of groups of several is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "<atom extend=\"$l\"/>" quoting ["$l","<atom>","<list>"]'
-            - 'after the load: no error at "<p extend=\"$ps\"/>" quoting ["$ps","<p>","<list>"]'
-            - 'after the load: no error at "<math extend=\"$m\"/>" quoting ["$m","<math>","<list>"]'
-            - 'after the load: no error at "<atom extend=\"$lg\"/>" quoting ["$lg","<atom>","<list>"]'
-            - 'after the load: no error at "<atom extend=\"$one\"/>" quoting ["$one","<atom>","<list>"]'
-            - 'after the load: no error at "<point extend=\"$m\"/>" quoting ["$m","<point>","<list>"]'
-            - 'after the load: unexpected error doenet-e0065 at "<atom extend=\"$l\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<p extend=\"$ps\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$m\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<atom extend=\"$lg\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<atom extend=\"$one\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$m\"/>"'
-            - 'after step 1 (load): no error at "<math extend=\"$as\"/>" quoting ["$as","<math>","<list>"]'
-            - 'after step 1 (load): unexpected error doenet-e0065 at "<math extend=\"$as\"/>"'
 ```
 
 ```yaml case

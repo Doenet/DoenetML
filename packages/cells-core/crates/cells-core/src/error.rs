@@ -168,6 +168,13 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// A select of several named whole in a list, whose picks each hold a
+    /// list (`cells-list-of-lists`, LISTS-2.11). The reference shows the
+    /// blank.
+    #[error(
+        "Lists of lists aren't supported yet: each option {0} picks holds a list, so its picks can't be items of the list. Name one pick by its index for that list's items."
+    )]
+    SelectOfLists(String),
     /// An extend of an `<answer>` writes an attribute that decides what it
     /// records or how it grades (`doenet-e0083`, REFERENCES-1.9).
     #[error(
@@ -236,6 +243,19 @@ pub enum Error {
         component_type: String,
         /// The form that works, after `. `, or empty.
         hint: String,
+    },
+    /// An element of one value extends a property that is a list, whatever
+    /// its count (`doenet-e0064`, LISTS-1.3).
+    #[error(
+        "`<{component_type}>` can't be made from `${referent}` (a {kind}): that is a list, and a `<{component_type}>` is one thing. Name one entry by its index, as in `${referent}[1]`."
+    )]
+    ExtendsSeveral {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the collection it names, or "property".
+        kind: String,
+        /// The tag of the extending element.
+        component_type: String,
     },
     /// An input's `extend` names a value: an input is not its value (REFERENCES-2.2,
     /// REFERENCES-2.2; the principles' `doenet-e0062`).
@@ -758,6 +778,10 @@ pub enum Error {
         attr: Option<String>,
         /// What is wrong, and what the parameters must be.
         message: String,
+        /// The values that fill the code's message, each as `message`
+        /// writes it (`not-set` for a parameter not written, as the
+        /// current core sends it).
+        args: Vec<(&'static str, String)>,
     },
     /// An attribute whose value the element cannot honor: an error at the
     /// attribute, and the element made as if it were not written

@@ -182,6 +182,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             crate::limits::MAX_VEC_IN
         )));
     }
+    if edges
+        .iter()
+        .chain(&values)
+        .any(|e| matches!(*e, ListEntry::Ref(p) if super::over_math::names_live_items(ctx, p)))
+    {
+        return Err(Error::Unsupported(format!(
+            "<{}> of a repeat, a collect or a list whose count a value gives",
+            ty.tag()
+        )));
+    }
     let op = VecOp::BinCounts {
         edges: byte(edges.len()),
         values: byte(values.len()),

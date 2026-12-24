@@ -1674,6 +1674,16 @@ impl Engine {
         }
     }
 
+    /// The number each of `xs` evaluates to, NaN for one with none.
+    fn values_of(&mut self, xs: &[Expr]) -> Vec<f64> {
+        xs.iter()
+            .map(|x| {
+                let h = self.push(x.clone());
+                self.evaluate(h, None)
+            })
+            .collect()
+    }
+
     /// The reduction `op` of the entries of `h`, read as a list's (ADR
     /// 0063), as an operator over those entries spells it (ADR 0043): a
     /// sum, a product, the mean as the sum over the count, a call of the
@@ -1689,6 +1699,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
+        // A statistic passes over an item with no finite value.
+        if let Reduction::Statistic(_) = op {
+            let vs = self.values_of(&xs);
+            let v = op.eval(&vs);
+            return if v.is_nan() {
+                self.push(Expr::Blank)
+            } else {
+                self.num(v)
+            };
+        }
         // A sum of none is 0; another reduction of none the blank.
         if n == 0 {
             return if op == Reduction::Sum {
@@ -1696,6 +1716,11 @@ impl Engine {
             } else {
                 self.push(Expr::Blank)
             };
+        }
+        // One item has no sample variance (variance.md).
+        if n == 1 && !population && matches!(op, Reduction::Variance | Reduction::StandardDeviation)
+        {
+            return self.push(Expr::Blank);
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
@@ -1748,6 +1773,14 @@ impl Engine {
                 }
             };
             if !v.is_nan() {
+                return self.num(v);
+            }
+        }
+        // So is a gcd, an lcm or a mod of numbers it takes.
+        if matches!(op, Reduction::Gcd | Reduction::Lcm) || op == Reduction::Mod && n == 2 {
+            let vs = self.values_of(&xs);
+            let v = op.eval(&vs);
+            if xs.iter().all(is_number) && !v.is_nan() {
                 return self.num(v);
             }
         }
@@ -3062,6 +3095,14 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
             Err(_) => Expr::Blank,
         },
+        Shape::Degree => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("deg")]),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Dollar => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![Expr::sym("$"), x]),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -3375,12 +3416,26 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             Tree::Shape(Shape::Equation, all(operands)?)
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
-        // A percent of what it follows (`$n%`, math.notation).
+        // A unit, which a math shows as written (math.notation): a
+        // percent or a degree of what it follows (`$n%`, `$n deg`), a
+        // dollar before its amount (`$5`).
         Expr::OtherOp(name, args)
             if name.name() == "unit"
                 && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "%") =>
         {
             Tree::Shape(Shape::Percent, vec![to_tree(&args[0])?])
+        }
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "deg") =>
+        {
+            Tree::Shape(Shape::Degree, vec![to_tree(&args[0])?])
+        }
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [Expr::Sym(u), _] if u.name() == "$") =>
+        {
+            Tree::Shape(Shape::Dollar, vec![to_tree(&args[1])?])
         }
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),

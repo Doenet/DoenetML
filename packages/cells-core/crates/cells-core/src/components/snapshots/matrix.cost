@@ -19,3 +19,5 @@ functions in a column: cells 52 · essential 0 · constant 52 · instrs 0 · com
 references as function symbols in a line: cells 45 · essential 0 · constant 45 · instrs 0 · components 19
 a matrix's text, latex and isNumber read back as a math's: cells 23 · essential 0 · constant 23 · instrs 0 · components 9
 its reading settings read its rows' and columns' text: cells 36 · essential 0 · constant 36 · instrs 0 · components 18
+a level of simplify folds only what it says, and expand expands its entries: cells 43 · essential 0 · constant 43 · instrs 0 · components 20
+a simplify it does not take is an error at it, and the matrix is made without it: cells 18 · essential 0 · constant 18 · instrs 0 · components 6

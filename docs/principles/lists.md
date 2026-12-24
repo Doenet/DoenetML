@@ -1248,12 +1248,10 @@ expectedFailures:
             - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
-        ref: "#4235, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a sum of no results is a blank, not 0 (#4235); an index past an end that can change, or a list of none, has no info: diagnostics are of the compile stage only (#3949, decided 2026-12-21; ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index past an end that can change, or a list of none, has no info: diagnostics are of the compile stage only (#3949, decided 2026-12-21; ADR 0013)"
         fails:
             - 'after step 2 (typeMath): no info at "$which[2]"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): p3 shows'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
 ```
@@ -1738,38 +1736,6 @@ expectedFailures:
             - 'after the load: no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
             - 'after step 1 (reload): q shows'
             - 'after step 1 (reload): no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
-    cells:
-        ref: "#3852, #4593, #4735"
-        reason: "a math or a point made from a property of several values is no error, and shows the tuple or the first vertex; numItems after a property is refused (cells-path-too-deep); a list made from vertices counts NaN"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: q2 shows'
-            - 'after the load: no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
-            - 'after the load: no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
-            - 'after the load: no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P1.xs\"/>" quoting ["$P1.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P2.xs\"/>" quoting ["$P2.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P3.xs\"/>" quoting ["$P3.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P4.xs\"/>" quoting ["$P4.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P5.xs\"/>" quoting ["$P5.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P6.xs\"/>" quoting ["$P6.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
-            - 'after the load: no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
-            - 'after step 1 (reload): q shows'
-            - 'after step 1 (reload): q2 shows'
-            - 'after step 1 (reload): no error at "<math extend=\"$P.xs\"/>" quoting ["$P.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<point extend=\"$poly.vertices\"/>" quoting ["$poly.vertices","<point>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$Q.xs\"/>" quoting ["$Q.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P1.xs\"/>" quoting ["$P1.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P2.xs\"/>" quoting ["$P2.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P3.xs\"/>" quoting ["$P3.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P4.xs\"/>" quoting ["$P4.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P5.xs\"/>" quoting ["$P5.xs","<math>"]'
-            - 'after step 1 (reload): no error at "<math extend=\"$P6.xs\"/>" quoting ["$P6.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P7.xs\"/>" quoting ["$P7.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P8.xs\"/>" quoting ["$P8.xs","<math>"]'
             - 'after step 1 (reload): no error at "<math extend=\"$P9.xs\"/>" quoting ["$P9.xs","<math>"]'
@@ -4434,16 +4400,6 @@ expectedFailures:
             - 'after step 7 (load): unexpected warning doenet-w0104 at "$g[1]"'
             - 'after step 8 (load): no error at "$g[1]"'
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
-    cells:
-        ref: "#4584"
-        reason: "where the reference a group holds names nothing or is on a cycle, that error is reported at the index too, as an error box"
-        fails:
-            - 'after step 3 (load): p shows'
-            - 'after step 6 (load): p shows'
-            - 'after step 8 (load): p shows'
-            - 'after step 3 (load): unexpected error doenet-w0104 at "$g[1]"'
-            - 'after step 6 (load): unexpected error doenet-e0005 at "$a[1]"'
-            - 'after step 8 (load): unexpected error doenet-e0005 at "$g[1]"'
 ```
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
@@ -6397,13 +6353,6 @@ expectedFailures:
             - 'after the load: no warning at "$s"'
             - 'after the load: no warning at "$q"'
             - 'after the load: no warning at "$g"'
-    cells:
-        ref: "#3015, #3796"
-        reason: "a bare reference to a select of several picks in a number is refused (cells-banned), where a repeat or a group holding one is the blank with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$s"'
-            - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
 ```
 
 ```yaml case
@@ -9489,13 +9438,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$s"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <list>, for another reason: `$s` needs an index"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$s"'
-            - 'after the load: unexpected error cells-banned at "<list>$s</list>"'
 ```
 
 ```yaml case
@@ -10158,11 +10100,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4277, #4444"
-        reason: "the piece and the entries by index are shown unrounded, and the copy of the entry as a <math> is refused"
+        reason: "the copy of the entry as a <math> is refused"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
-            - "after step 1 (typeMath): pi shows"
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
 ```
 ### LISTS-2.6: a list entry is a target as the component it came from is
@@ -10692,12 +10633,6 @@ principle: [INHERITANCE-1.8, NAMES-1.7]
 name: an entry keeps its own display settings where it is read by index, and one reading it takes the list's
 doenetML: <p><list name="L" type="number" displayDigits="2"><number displayDigits="5">pi</number><number>$L[1]+1</number></list>|$L[1]|$L[2]</p>
 expect: { shows: "3.1416, 4.1|3.1416|4.1" }
-expectedFailures:
-    cells:
-        ref: "#4277"
-        reason: "the entry read by index shows with the list's displayDigits, 3.1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10782,13 +10717,6 @@ expectedFailures:
             - "after the load: p3 shows"
             - "after the load: p4 shows"
             - "after the load: p5 shows"
-    cells:
-        ref: "#4658, #3015"
-        reason: "a bare reference to a repeat and an extend of a repeat are refused; two of its entries show the mathList's usual default digits"
-        fails:
-            - "after the load: p3 shows"
-            - "after the load: p4 shows"
-            - "after the load: p5 shows"
 ```
 
 ```yaml case
@@ -10848,16 +10776,10 @@ expectedFailures:
             - "after the load: el shows"
     cells:
         ref: "#4277, #4444"
-        reason: "the lists of maths are shown unrounded, a copy or an extend of the list of numbers gives an entry the list's displayDecimals over its own displayDigits, and the copies of an entry as a <math> are refused"
+        reason: "the copies of an entry as a <math> are refused"
         fails:
-            - 'after the load: cl shows'
-            - 'after the load: el shows'
             - 'after the load: ce shows'
             - 'after the load: il shows'
-            - 'after the load: cs shows'
-            - 'after the load: es shows'
-            - 'after the load: cnl shows'
-            - 'after the load: enl shows'
             - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\" displayDecimals=\"1\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" displayDigits=\"5\"><math copy=\"$l[2]\"/></list>"'
 ```
@@ -10989,12 +10911,6 @@ steps:
           references:
               - { ref: $c1.text, value: "a, b" }
               - { ref: $c4.text, value: "1, 2 r" }
-expectedFailures:
-    cells:
-        ref: "#3015, #4278"
-        reason: "a list's text keeps an entry hidden by a hide that is a reference"
-        fails:
-            - 'after step 1 (setBoolean): $c1.text is'
 ```
 
 ```yaml case
@@ -11077,24 +10993,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #3015, #4278"
-        reason: "hide on a group, a list or a sampler is unsupported, a reference to a collect or a repeat is refused, and a choice counts hidden content"
+        reason: "a paragraph's text holding a group (`$g`) is not known at load"
         fails:
-            - 'after the load: $ch2.text is'
-            - 'after the load: $ch3.text is'
-            - 'after the load: $ch4.text is'
-            - 'after the load: $ch6.text is'
-            - 'after the load: $ch7.text is'
-            - 'after the load: $ch8.text is'
-            - 'after the load: $ch9.text is'
-            - 'after the load: $ch10.text is'
-            - 'after the load: $ch12.text is'
-            - 'after the load: $ch13.text is'
-            - 'after the load: $ch18.text is'
-            - 'after the load: $ch20.text is'
-            - 'after the load: $ch21.text is'
-            - 'after the load: $ch22.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>4: $g r</p>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch18\"><pointList hide>(1,2)</pointList> r</choice>"'
 ```
 
 ```yaml case
@@ -11153,7 +11054,6 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
-            - 'after the load: $ch2.text is'
             - 'after the load: $ch3.text is'
             - 'after the load: $ch4.text is'
             - 'after the load: $ch9.text is'
