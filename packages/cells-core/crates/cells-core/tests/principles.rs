@@ -1776,3 +1776,54 @@ fn a_misplaced_table_part_or_description_is_a_warning() {
         assert_eq!(warnings(src), Vec::<String>::new(), "{src}");
     }
 }
+
+/// DIAGNOSTICS-2.8: what a graph writes that can't all be as written, and
+/// an attribute of one value written empty, are each a diagnostic.
+#[test]
+fn a_graph_setting_ignored_and_an_empty_style_setting_are_told() {
+    for (src, codes) in [
+        (
+            r#"<graph xMin="5" xMax="-5"/>"#,
+            vec!["cells-graph-bounds-cross"],
+        ),
+        (r#"<graph xMin="20"/>"#, vec!["cells-graph-bounds-cross"]),
+        (r#"<graph xMin="-20" yMax="3"/>"#, vec![]),
+        (
+            r#"<graph size="small" width="500px"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph fixed fixAxes="false"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph identicalAxisScales aspectRatio="2" xMin="0" xMax="10" yMin="0" yMax="10"/>"#,
+            vec!["cells-attribute-ignored"],
+        ),
+        (
+            r#"<graph identicalAxisScales aspectRatio="2" xMin="0" xMax="20" yMin="0" yMax="10"/>"#,
+            vec![],
+        ),
+        (
+            r#"<graph><text anchor="(3,4)" positionFromAnchor="bogus">a</text></graph>"#,
+            vec!["cells-bad-keyword"],
+        ),
+        (
+            r#"<graph><text anchor="(3,4)" positionFromAnchor="upperRight">a</text></graph>"#,
+            vec![],
+        ),
+        (
+            r#"<graph><point styleNumber="" markerSize="">(1,2)</point></graph>"#,
+            vec!["doenet-e0072", "doenet-e0072"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
