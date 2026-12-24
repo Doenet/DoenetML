@@ -5341,13 +5341,6 @@ expect:
               marks: <list>$so <text>hi</text></list>,
               code: doenet-e0076,
           }
-expectedFailures:
-    cells:
-        ref: "#3855"
-        reason: "a list holding a sort's sugar and a text shows the sort's own tag as text, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$so <text>hi</text></list>"'
 ```
 
 ```yaml case
@@ -5361,13 +5354,6 @@ expect:
               marks: <list>$sh <math>1</math></list>,
               code: doenet-e0076,
           }
-expectedFailures:
-    cells:
-        ref: "#3855"
-        reason: "a list holding a shuffle's texts and a math takes the math, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$sh <math>1</math></list>"'
 ```
 
 ```yaml case

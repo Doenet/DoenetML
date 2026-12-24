@@ -232,11 +232,32 @@ impl<'a> SourceReader<'a> {
     /// list of texts a text. None when a child only planning knows (a
     /// reference) could decide it.
     fn ordered_entry_kind(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ValueKind> {
-        use crate::components::ComponentType as T;
-        let plan = &ar.refs[p.index()];
-        if plan.entries.len() != 1 {
+        if ar.refs[p.index()].entries.len() != 1 {
             return None;
         }
+        self.ordered_kind(ar, t, p)
+    }
+
+    /// The kind of the entries of a `<sort>` or `<shuffle>` reference `p`
+    /// names whole (`$so`, read as the list of them), as its record tells
+    /// it ([`Self::ordered_entry_kind`]): what a list holding it takes as
+    /// its items' type (#3855).
+    pub(in crate::compile) fn ordered_items_kind(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKind> {
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.prop.is_some() {
+            return None;
+        }
+        self.ordered_kind(ar, t, p)
+    }
+
+    fn ordered_kind(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ValueKind> {
+        use crate::components::ComponentType as T;
+        let plan = &ar.refs[p.index()];
         let mut last = None;
         for step in &plan.steps {
             match step {
