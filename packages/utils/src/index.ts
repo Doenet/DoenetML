@@ -37,6 +37,8 @@ export * from "./theme/theme";
 export * from "./types/core";
 export * from "./url/url";
 export * from "./version/doenetMLversion";
+export * from "./binning";
+export * from "./summaryStatistics";
 
 import * as subsets from "./math/subset-of-reals";
 export { subsets };

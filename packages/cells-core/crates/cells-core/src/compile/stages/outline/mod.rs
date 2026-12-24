@@ -101,6 +101,10 @@ struct Outlining<'a> {
     /// value or not by what it names once every name is in the table (ADR
     /// 0063).
     over_values: Vec<(TemplateId, ElemId)>,
+    /// Each list that settled as a typed list its references could make
+    /// capped once the `<indexOf>`s of list targets are lists: checked
+    /// again then (ADR 0129).
+    uncapped_lists: Vec<(TemplateId, ElemId, Vec<RefId>)>,
     /// Each `<list>`, settled as a typed list once names resolve, with
     /// how its type settles it.
     lists: Vec<(TemplateId, ElemId, ListSettle)>,
@@ -239,6 +243,7 @@ impl<'a> Outlining<'a> {
             response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
+            uncapped_lists: Vec::new(),
             lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::default(),
@@ -301,6 +306,9 @@ impl<'a> Outlining<'a> {
         // Once lists are settled, an `<indexOf>` of a list target is a list
         // too (#3984), before any reference reads its props.
         self.settle_index_of_lists();
+        // A typed list reading an `<indexOf>` that just became a list of
+        // positions whose count is a cell is the capped list of its type.
+        self.cap_lists_of_positions();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {

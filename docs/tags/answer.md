@@ -5855,14 +5855,6 @@ steps:
     - { do: submit, name: x, expect: {} }
     - { do: submit, name: hello, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a missing text response shows nothing, not \uff3f"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (editMath): shows"
-            - "after step 4 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -7079,13 +7071,10 @@ expectedFailures:
         fails:
             - 'no warning at "credit=\"1\"'
     cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused"
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "ci"'
 ```
 
 ```yaml case
@@ -9221,14 +9210,6 @@ steps:
               sec: { checkWork: { state: unsubmitted } }
               mi1: { correctness: none }
               mi2: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit and submission, not the section's"
-        fails:
-            - "after step 3 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi2: correctness"
-            - "after step 4 (typeMath): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9282,13 +9263,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9328,13 +9302,6 @@ steps:
               sec: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the section's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9374,13 +9341,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case

@@ -4466,12 +4466,6 @@ expect:
         - { ref: $hvariancep.isNumber, value: true }
         - { ref: $fcount.isNumber, value: true }
         - { ref: $gcount.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an operator has no isNumber"
-        fails:
-            - "after the load: $gvariancep.isNumber is"
 ```
 
 ```yaml case
@@ -4527,12 +4521,6 @@ expect:
         - { ref: $smod.isNumber, value: false }
         - { ref: $rvariancep.isNumber, value: true }
         - { ref: $scount.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "an operator has no isNumber"
-        fails:
-            - "after the load: $tvariancep.isNumber is"
 ```
 
 ```yaml case

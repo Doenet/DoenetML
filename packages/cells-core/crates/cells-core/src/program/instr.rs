@@ -606,6 +606,14 @@ pub enum SymKind {
         /// How many variables.
         n: u8,
     },
+    /// Entry `k` of each entry of the list input 0 holds (a function's
+    /// minima's, maxima's or extrema's locations, `k` 1, or values, `k`
+    /// 2, as the current core's `minimumLocations` and the rest): a list,
+    /// the empty list for none; a lone point its entry's list.
+    Column {
+        /// Which entry, from 1.
+        k: u8,
+    },
     /// The tuple of its `n` inputs, each a number or a math cell: a
     /// `<math>` written as a tuple, over the cells of its entries (ADR
     /// 0064 §1). A missing entry is the blank. Its inverse writes each
@@ -1570,6 +1578,7 @@ impl SymKind {
                 | SymKind::SubstituteFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Domains { .. }
+                | SymKind::Column { .. }
                 | SymKind::Tuple { .. }
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
@@ -1802,6 +1811,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
+            OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
                 SymKind::Tuple { n, .. } | SymKind::ListOf { n, .. } | SymKind::ListJoin { n, .. },
             ) => *n as usize,
@@ -2164,6 +2174,7 @@ mod arity {
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
+            OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
             OpSpec::Sym(SymKind::LineCoeffs),
@@ -2419,13 +2430,14 @@ mod arity {
                     SymKind::Coordinate => 121,
                     SymKind::AsWritten => 123,
                     SymKind::BezierPoints { .. } => 125,
+                    SymKind::Column { .. } => 126,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 154;
+    const N_TAGS: usize = 155;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
