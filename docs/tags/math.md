@@ -1763,12 +1763,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$A[2]"'
-    cells:
-        ref: "#3496"
-        reason: "the error marks the paragraph the reference is the only content of, not the reference"
-        fails:
-            - 'after the load: no error at "$A[2]"'
-            - 'after the load: unexpected error cells-no-entry at "<p>$A[2]</p>"'
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired

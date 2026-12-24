@@ -73,6 +73,14 @@ describe("the editor's diagnostics", () => {
         });
     });
 
+    it("shows the worker's English where the worker didn't send a value its message names", () => {
+        const [line] = diagnosticLines(
+            [{ ...reference, args: {} }],
+            formatterFor("es", ES),
+        );
+        expect(line.message).toBe("unknown reference '$nope'");
+    });
+
     it("shows the worker's English without a formatter", () => {
         expect(diagnosticLines([reference, uncoded])).toEqual([
             {

@@ -396,6 +396,25 @@ impl Arenas {
         })
     }
 
+    /// Reference `p` to a component's `hide` (`$n.hide`) as 1 or 0, where a
+    /// number or a condition counts it: a `hide` not given is false, not
+    /// the missing value its cell holds. None for any other reference.
+    pub(in crate::compile) fn own_hide_as_number(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.refs[p.index()].clone();
+        let prop = plan.prop?;
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || RefProp::named(prop.of, "hide")? != prop
+        {
+            return None;
+        }
+        plan.prop = Some(RefProp::named(
+            prop.of,
+            crate::components::derived::OWN_HIDE,
+        )?);
+        Some(self.push_ref(plan))
+    }
+
     /// Plan `p`, to change: a prop named on it after it was planned.
     pub(in crate::compile) fn ref_mut(&mut self, p: RefId) -> &mut RefPlan {
         if self.walk_source.get(p.index()).copied().unwrap_or(false)

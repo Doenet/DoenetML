@@ -11,9 +11,7 @@
  * loaders a host installs, and is English when nothing can load it.
  *
  * Each case renders `DoenetML` on the cells core in a worker on this thread,
- * as `instances.test.tsx` does. Three are known failures on the cells core
- * (`it.fails`, each with its reason): its `submitLabel` and its captions'
- * names are English in a document in another language.
+ * as `instances.test.tsx` does.
  */
 import { vi } from "vitest";
 // A page in a browser, so inputs are drawn as a reader sees them: the
@@ -164,39 +162,23 @@ async function type(container: HTMLElement, selector: string, value: string) {
 const ANSWER = `<answer name="ans">x</answer>`;
 
 describe("the check-work button speaks the document's language", () => {
-    // Known failure (it.fails, self-checking: it fails the run once it
-    // passes): the cells core gives `submitLabel` in English in a document in
-    // another language ("Check Work" for `<document lang="es">`), where the
-    // current core gives the content catalog's `answer-submit-label`;
-    // CORE-REQUESTS row 216.
-    it.fails(
-        "stays Spanish through a submit, for an English reader",
-        async () => {
-            const c = await show(`<document lang="es">${ANSWER}</document>`, {
-                uiLocale: "en",
-            });
-            await shows(c, ".check-work", "Revisar");
-            await click(c, ".check-work");
-            await shows(c, ".check-work", "Incorrecto");
-        },
-    );
+    it("stays Spanish through a submit, for an English reader", async () => {
+        const c = await show(`<document lang="es">${ANSWER}</document>`, {
+            uiLocale: "en",
+        });
+        await shows(c, ".check-work", "Revisar");
+        await click(c, ".check-work");
+        await shows(c, ".check-work", "Incorrecto");
+    });
 
-    // Known failure (it.fails, self-checking: it fails the run once it
-    // passes): the cells core gives `submitLabel` in English in a document in
-    // another language ("Check Work" for `<document lang="es">`), where the
-    // current core gives the content catalog's `answer-submit-label`;
-    // CORE-REQUESTS row 216.
-    it.fails(
-        "names the button the same way the author's prose does",
-        async () => {
-            const c = await show(
-                `<document lang="es"><answer name="ans">x</answer><p name="prose">$ans.submitLabel</p></document>`,
-                { uiLocale: "en" },
-            );
-            await shows(c, "#prose", "Revisar");
-            expect(text(c, ".check-work")).toContain(text(c, "#prose").trim());
-        },
-    );
+    it("names the button the same way the author's prose does", async () => {
+        const c = await show(
+            `<document lang="es"><answer name="ans">x</answer><p name="prose">$ans.submitLabel</p></document>`,
+            { uiLocale: "en" },
+        );
+        await shows(c, "#prose", "Revisar");
+        expect(text(c, ".check-work")).toContain(text(c, "#prose").trim());
+    });
 
     it("keeps an authored label and the prose naming it in step", async () => {
         const c = await show(
@@ -290,12 +272,7 @@ describe("a table's and a figure's caption separator follows the document's lang
             stripBidiIsolates(s.textContent ?? ""),
         );
 
-    // Known failure (it.fails, self-checking): the cells core builds a
-    // caption's name (`titlePrefix`) from an English word and an English
-    // join ("Table 1: "), where the current core takes both from the content
-    // catalog's `table-name` and `figure-name`; CORE-REQUESTS row
-    // 217 (#4027).
-    it.fails("punctuates the join from the catalog in Spanish", async () => {
+    it("punctuates the join from the catalog in Spanish", async () => {
         const c = await show(CAPTIONED, { documentLocale: "es" });
         await vi.waitFor(() =>
             expect(flat(c)).toContain("Tabla 1: Resultados"),

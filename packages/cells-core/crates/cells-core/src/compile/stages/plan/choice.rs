@@ -16,6 +16,25 @@ use crate::limits::MAX_CASES;
 /// branches are templates of their own. Never reads another element's plan (ADR
 /// 0029).
 impl<'a> Planning<'a> {
+    /// The `hide` of the choice that choice `e` of template `t` is made
+    /// from; None for one made from none, or from a property.
+    fn referent_hide(&mut self, t: TemplateId, e: ElemId) -> Result<Option<RefId>> {
+        let row = self.rd.own_row(t, e);
+        let (own, extend) = (row.node, row.extend);
+        let Some(p) = extend.filter(|_| own != NodeId::NONE) else {
+            return Ok(None);
+        };
+        if self.ar.refs[p.index()].prop.is_some() {
+            return Ok(None);
+        }
+        let Some(prop) = self.rd.prop_named(&self.ar, t, p, "hide")? else {
+            return Ok(None);
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(prop);
+        Ok(Some(self.ar.push_ref(plan)))
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.
@@ -97,7 +116,12 @@ impl<'a> Planning<'a> {
                 self.rd
                     .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
             }
-            None => Source::constant(0.0),
+            // Made from another (`$s`, `<select extend="$s"/>`), it is
+            // hidden as that one is (INHERITANCE-2.4, #3897).
+            None => match self.referent_hide(t, e)? {
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            },
         };
         if !self.rd.choice(cid).reactive {
             // `numToSelect` after `hide`: a document constant the check

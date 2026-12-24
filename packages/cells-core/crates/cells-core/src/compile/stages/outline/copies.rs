@@ -191,7 +191,10 @@ impl Outlining<'_> {
             // A pick of a select of one option (`<group extend="$o[2]"/>`):
             // that option's content, cloned and read through the path, so
             // the clones are the pick's own, its draws included (#3894).
-            None if let Some(b) = self.one_option_pick(t, p) => (b, ROOT_SCOPE),
+            None if let Some(b) = self.one_option_pick(t, p) => {
+                self.settled.pick_copies.insert((t, e), p);
+                (b, ROOT_SCOPE)
+            }
             // An iteration of a repeat (`<group extend="$r[2]"/>`):
             // its content, cloned and read through the path, as a pick's
             // (REFERENCES-1.10, #3811).
@@ -204,6 +207,7 @@ impl Outlining<'_> {
             // each option a copy of its element read through the pick
             // when it is that option (#3894).
             None if let Some((st, x, k)) = self.several_options_pick(t, p) => {
+                self.settled.pick_copies.insert((t, e), p);
                 return self.copy_pick_of_several(t, e, p, (st, x), k);
             }
             // An interface name of a conditional read whole (`<p
