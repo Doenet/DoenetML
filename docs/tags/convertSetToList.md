@@ -44,12 +44,6 @@ principle: LISTS-2.9
 name: the empty set is an empty list, which shows nothing
 doenetML: <p>[<convertSetToList name="c">{}</convertSetToList>] [<convertSetToList extend="$c"/>]</p>
 expect: { shows: "[] []" }
-expectedFailures:
-    cells:
-        ref: "#4705"
-        reason: "a written {} is a set holding a blank, so the list is a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ### convertSetToList.unordered: the list compares in any order
