@@ -13,7 +13,6 @@ import {
 } from "@doenet/ui-components";
 import { useTabStore } from "@ariakit/react";
 import { nanInfinityReviver, type DiagnosticRecord } from "@doenet/utils";
-import { prettyPrint } from "@doenet/parser/pretty-printer";
 import type { LSP } from "@doenet/codemirror";
 import type { HelpContent } from "@doenet/lsp-tools";
 import {
@@ -367,7 +366,11 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
     );
 
     const onFormat = (asDoenetML: boolean) => {
-        prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 })
+        // The printer brings the schema with it: loaded when first asked.
+        import("@doenet/parser/pretty-printer")
+            .then(({ prettyPrint }) =>
+                prettyPrint(text, { doenetSyntax: asDoenetML, tabWidth: 2 }),
+            )
             .then((printed) => onChange(printed))
             .catch((err) => console.error("codeEditor: format failed", err));
     };
