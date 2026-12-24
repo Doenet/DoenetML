@@ -58,6 +58,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(positions_from_anchor(dast, &shown));
+    list.extend(annotation_refs_of_text(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -484,6 +485,35 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         }
     }
     out
+}
+
+/// A warning at the `ref` of each `<annotation>` that holds text, which
+/// names no component (`doenet-w0077`, CORE-REQUESTS row 238).
+fn annotation_refs_of_text(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    NodeId::below(d.len())
+        .filter(|n| d.kind(*n) == NodeKind::Element && d.str(*n) == "annotation")
+        .filter(|n| !shown.contains(n))
+        .filter_map(|n| {
+            let text = attr_text(d, d.attr_peek(n, "ref")?);
+            let text = text.trim();
+            if text.is_empty() {
+                return None;
+            }
+            let mut w = Diagnostic::warning(
+                "doenet-w0077",
+                Some(n),
+                format!(
+                    "Invalid value `{text}` for attribute `ref`. Attribute must be composed of references that begin with a `$`."
+                ),
+            );
+            w.args = crate::diagnostics::texts([
+                ("value", text.to_string()),
+                ("attribute", "ref".to_string()),
+            ]);
+            w.attribute = Some("ref".to_string());
+            Some(w)
+        })
+        .collect()
 }
 
 /// An error at each `positionFromAnchor` written as text that is no
