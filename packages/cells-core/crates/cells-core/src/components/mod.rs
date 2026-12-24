@@ -2672,7 +2672,9 @@ mod tests {
         // (CORE-REQUESTS row 187).
         // `blank_valueless_leaf`: a reference that is a math to a component
         // with no value a math reads is a warning and the blank (#4513).
-        const PLAN_CTX_METHODS: usize = 177;
+        // `sole_literal_trimmed`: an `<m>` of one literal LaTeX holds it as
+        // a given text, which a change to a label of it sets (#4375).
+        const PLAN_CTX_METHODS: usize = 178;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
