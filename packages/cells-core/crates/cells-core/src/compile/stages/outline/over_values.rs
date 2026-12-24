@@ -235,7 +235,13 @@ impl Outlining<'_> {
                     }
                     None => None,
                 };
-                if let Some(m) = attr.and_then(|a| self.rd().single_macro(a)) {
+                let m = attr.and_then(|a| self.rd().single_macro(a)).or_else(|| {
+                    // A list input bound by its content, one reference
+                    // (`<mathInput list>$l</mathInput>`), writes it as by
+                    // `bindValueTo` (INTERACTION-1.7, #3610).
+                    (acts_on_content(d, el.node)).then(|| one_content_macro(d, el.node))?
+                });
+                if let Some(m) = m {
                     writers.push((TemplateId::from_index(ti), ElemId::from_index(ei), m));
                 }
             }
@@ -522,4 +528,27 @@ impl Outlining<'_> {
             },
         }
     }
+}
+
+/// Whether `n` is a list input with no binding but its content: `list`
+/// on, no `bindValueTo` and no `prefill`.
+fn acts_on_content(d: &crate::dast::Dast, n: NodeId) -> bool {
+    d.attr_peek(n, "list").is_some()
+        && d.attr_peek(n, "bindValueTo").is_none()
+        && d.attr_peek(n, "prefill").is_none()
+}
+
+/// The one reference that is all of `n`'s content, a label or description
+/// aside, and blank text.
+fn one_content_macro(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
+    let mut found = None;
+    for &c in d.children(n) {
+        match d.kind(c) {
+            NodeKind::Text if d.str(c).trim().is_empty() => {}
+            NodeKind::Element if matches!(d.str(c), "label" | "shortDescription") => {}
+            NodeKind::Macro if found.is_none() => found = Some(c),
+            _ => return None,
+        }
+    }
+    found
 }

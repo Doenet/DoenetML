@@ -32,8 +32,8 @@ a vector is a segment, and a ray a half line: cells 46 · essential 16 · consta
 an interior holds the point inside: cells 34 · essential 9 · constant 21 · instrs 2 · components 4
 a polygon's edges and interior, and a polyline's edges: cells 61 · essential 24 · constant 24 · instrs 5 · components 7
 constrained to a function, a point rides its graph: cells 229 · essential 5 · constant 22 · instrs 3 · components 4
-a curve that is a function's graph is ridden as the function's: cells 439 · essential 6 · constant 25 · instrs 8 · components 6
-riding a curve, a point stays in its function's domain: cells 232 · essential 5 · constant 23 · instrs 4 · components 4
+a curve that is a function's graph is ridden as the function's: cells 450 · essential 6 · constant 26 · instrs 18 · components 6
+riding a curve, a point stays in its function's domain: cells 241 · essential 5 · constant 24 · instrs 12 · components 4
 refused: constrained to a parametric curve: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
 refused: constrained to a parametric curve given by a function: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
 refused: constrained to a curve through points: cells 447 · essential 10 · constant 21 · instrs 12 · components 4

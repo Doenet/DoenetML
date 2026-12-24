@@ -5306,3 +5306,34 @@ fn a_reference_in_a_graph_says_it_was_made_by_one() {
     assert_eq!(made[..2], [false, true]);
     assert!(made[2..].iter().all(|m| !m), "{made:?}");
 }
+
+/// An entry's hide and hidden: a computed list's (a `<cumulativeSum>`'s)
+/// are the list's own; a typed list of references, each to one value,
+/// reads its `k`-th one's; a vector list's entry `value` is its
+/// displacement, by index too; and an index past the end of a list in
+/// error is no second error (stream 14's reds of 167269889 and 482edbac5).
+#[test]
+fn an_entrys_hide_by_its_source_and_a_vector_entrys_value() {
+    let doc = load(
+        r#"<setup><math name="a" hide>1</math><math name="b">2</math><sequence name="q" length="3"/><cumulativeSum name="c">$q</cumulativeSum></setup><mathList name="l">$a $b</mathList><list name="vl" type="vector">(1,2) (3,4)</list><p name="p">$l[1].hide $l[1].hidden $l[2].hide $l[2].hidden|$c[2].hide $c[2].hidden|$vl[2].value[1] $vl[2].value</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.rendered_text(p),
+        "true true false false|false false|3 (3, 4)"
+    );
+    // A reference after a sequence among other items, its list an error:
+    // the error is the list's alone.
+    let doc = load(
+        r#"<mathInput name="k" prefill="2"/><p><list name="s" type="number"><number>1</number><sequence length="$k"/><number>7</number></list></p><p name="p">$s[4]</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code != "doenet-a0003")
+        .map(|d| d.code.to_string())
+        .collect();
+    assert_eq!(codes, vec!["cells-unsupported".to_string()]);
+}
