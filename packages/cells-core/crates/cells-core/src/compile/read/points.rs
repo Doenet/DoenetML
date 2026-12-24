@@ -57,6 +57,22 @@ impl<'a> SourceReader<'a> {
                         }
                         continue;
                     }
+                    // A collect's points, as many as it gathers when
+                    // built: no count the attribute fixes (#3847).
+                    // Refused, not read as one point.
+                    if ar.refs[p.index()].prop.is_none()
+                        && ar.refs[p.index()].entries.is_empty()
+                        && self.static_target(ar, t, p).is_some_and(|(cur_t, e)| {
+                            matches!(
+                                self.outlined(cur_t).elems[e.index()].body,
+                                crate::compile::ir::Body::Collect { .. }
+                            )
+                        })
+                    {
+                        return Err(crate::error::Error::Unsupported(
+                            "a collect read as points (a polygon's vertices, a list of points): name each point, as `$c[1] $c[2]`".into(),
+                        ));
+                    }
                     // A list prop expands to its items.
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
