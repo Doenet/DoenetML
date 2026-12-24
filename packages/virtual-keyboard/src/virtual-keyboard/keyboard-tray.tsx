@@ -67,6 +67,7 @@ export function KeyboardTray({
     theme,
     translate,
     direction,
+    deferKeys = false,
 }: {
     onClick: OnClick;
     /**
@@ -93,13 +94,58 @@ export function KeyboardTray({
      * `keyboard.css` pins them, because they are notation.
      */
     direction?: Direction;
+    /**
+     * Draw the keys only once the tray has been opened, or is about to be:
+     * the pointer over its tab, or the tab focused. Until then the closed
+     * (`inert`) container holds only its close button, and a tray opened
+     * before its keys are typeset slides in once they are. Off by default.
+     */
+    deferKeys?: boolean;
 }) {
     const t = translate ?? untranslated;
+    // Once drawn, the keys stay: closing the tray only slides it away.
+    const [keysWanted, setKeysWanted] = React.useState(!deferKeys || open);
+    if ((!deferKeys || open) && !keysWanted) {
+        setKeysWanted(true);
+    }
+    const wantKeys = deferKeys ? () => setKeysWanted(true) : undefined;
+    // A tray whose keys were not drawn at first is not shown open until
+    // they are typeset: drawn as the reader opens it, they would otherwise
+    // slide in as raw TeX for the half second MathJax takes on a page that
+    // has typeset nothing else. A tray drawn with its keys never waits.
+    const [waitsForKeys] = React.useState(!keysWanted);
+    const [keysTypeset, setKeysTypeset] = React.useState(false);
+    const shown = open && (keysTypeset || !waitsForKeys);
     const openLabel = t("keyboard-open", undefined, "Open Keyboard");
     const closeLabel = t("keyboard-close", undefined, "Close Keyboard");
 
     const containerRef = React.useRef<HTMLDivElement>(null);
     const toggleRef = React.useRef<HTMLButtonElement>(null);
+
+    React.useEffect(() => {
+        const container = containerRef.current;
+        if (!waitsForKeys || keysTypeset || !keysWanted || !container) {
+            return;
+        }
+        const check = () => {
+            const keys = container.querySelectorAll(".key.math");
+            if (
+                keys.length > 0 &&
+                [...keys].every((key) => key.querySelector("mjx-container"))
+            ) {
+                setKeysTypeset(true);
+            }
+        };
+        const observer = new MutationObserver(check);
+        observer.observe(container, { childList: true, subtree: true });
+        check();
+        // Should MathJax never typeset them, the tray still opens.
+        const fallback = setTimeout(() => setKeysTypeset(true), 5000);
+        return () => {
+            observer.disconnect();
+            clearTimeout(fallback);
+        };
+    }, [waitsForKeys, keysTypeset, keysWanted]);
 
     /*
      * Open onto the top of the keyboard. The container below is a scroll port
@@ -114,10 +160,10 @@ export function KeyboardTray({
      * frame.
      */
     React.useLayoutEffect(() => {
-        if (open && containerRef.current) {
+        if (shown && containerRef.current) {
             containerRef.current.scrollTop = 0;
         }
-    }, [open]);
+    }, [shown]);
 
     /*
      * Closing makes the keyboard container inert, and a browser does not
@@ -142,7 +188,7 @@ export function KeyboardTray({
             id={VIRTUAL_KEYBOARD_TRAY_ID}
             data-theme={theme}
             dir={direction}
-            className={classNames({ open })}
+            className={classNames({ open: shown })}
             // Decline focus for the whole tray, keys included: the events from
             // the buttons bubble to here, and cancelling the default action of
             // the pointer press is what stops focus from leaving the input the
@@ -171,6 +217,10 @@ export function KeyboardTray({
                 }}
                 title={open ? closeLabel : openLabel}
                 aria-label={open ? closeLabel : openLabel}
+                // Deferred keys start drawing as the reader heads for the
+                // tab, which shortens the wait for their typesetting.
+                onPointerEnter={wantKeys}
+                onFocus={wantKeys}
             >
                 <KeyboardIcon />
             </button>
@@ -184,7 +234,7 @@ export function KeyboardTray({
             <div
                 className="keyboard-container"
                 ref={containerRef}
-                inert={!open}
+                inert={!shown}
             >
                 <button
                     className="close-keyboard-button"
@@ -194,7 +244,7 @@ export function KeyboardTray({
                 >
                     &times;
                 </button>
-                <ManagedKeyboard onClick={onClick} />
+                {keysWanted ? <ManagedKeyboard onClick={onClick} /> : null}
             </div>
         </div>,
         document.body,

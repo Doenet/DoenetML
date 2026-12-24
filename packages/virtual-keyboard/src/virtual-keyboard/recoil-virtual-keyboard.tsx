@@ -19,6 +19,7 @@ export function ExternalAwareVirtualKeyboard({
     translate,
     direction,
     ownerRef,
+    deferKeysUntilOpened = false,
 }: {
     /**
      * Whether an external virtual keyboard (possibly with a different parent because Doenet is running in an iframe)
@@ -51,6 +52,11 @@ export function ExternalAwareVirtualKeyboard({
      * active when a document-wide shared tray is used.
      */
     ownerRef: React.RefObject<HTMLElement | null>;
+    /**
+     * Draw the keys (and typeset their labels) only once the tray is first
+     * opened, or about to be. See `UniqueKeyboardTray`. Off by default.
+     */
+    deferKeysUntilOpened?: boolean;
 }) {
     React.useEffect(() => {
         if (externalVirtualKeyboardProvided) {
@@ -162,6 +168,7 @@ export function ExternalAwareVirtualKeyboard({
             theme={theme}
             translate={translate}
             direction={direction}
+            deferKeysUntilOpened={deferKeysUntilOpened}
         />
     );
 }

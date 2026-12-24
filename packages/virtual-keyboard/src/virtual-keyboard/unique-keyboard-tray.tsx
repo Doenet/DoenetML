@@ -60,8 +60,13 @@ type VirtualKeyboardState = {
          */
         direction?: Direction;
         ownerRef: React.RefObject<HTMLElement | null>;
+        /** Whether this viewer asked for the keys to wait for the tray's
+         * first opening (`deferKeysUntilOpened`). */
+        deferKeys: boolean;
     }[];
     lastRenderedTranslate?: Translator;
+    /** Whether the tray last rendered with its keys deferred. */
+    lastRenderedDeferKeys?: boolean;
     lastActiveRegistrationId: number | null;
     nextRegistrationId: number;
     handleFocusChange?: () => void;
@@ -269,6 +274,11 @@ function rerenderTray() {
     const theme = registration?.theme;
     const translate = registration?.translate;
     const direction = registration?.direction;
+    // The tray is the page's, so its keys wait only if every viewer on the
+    // page asked them to: one that did not keeps the keys as they were.
+    const deferKeys =
+        virtualKeyboardState.registrations.length > 0 &&
+        virtualKeyboardState.registrations.every((r) => r.deferKeys);
     // The focusin listener fires on every focus change anywhere in the
     // document. Skip the React re-render when what the tray already shows is
     // correct — reconciling the MathJaxContext + tray subtree on every focus
@@ -297,14 +307,16 @@ function rerenderTray() {
         if (
             currentTheme === theme &&
             currentDirection === direction &&
-            virtualKeyboardState.lastRenderedTranslate === translate
+            virtualKeyboardState.lastRenderedTranslate === translate &&
+            virtualKeyboardState.lastRenderedDeferKeys === deferKeys
         ) {
             return;
         }
     }
     virtualKeyboardState.lastRenderedTranslate = translate;
+    virtualKeyboardState.lastRenderedDeferKeys = deferKeys;
     virtualKeyboardState.keyboardReactRoot?.render(
-        renderTray(theme, translate, direction),
+        renderTray(theme, translate, direction, deferKeys),
     );
 }
 
@@ -317,10 +329,12 @@ function TrayWithSharedOpenState({
     theme,
     translate,
     direction,
+    deferKeys,
 }: {
     theme: "dark" | "light" | undefined;
     translate: Translator | undefined;
     direction: Direction | undefined;
+    deferKeys: boolean;
 }) {
     const open = React.useSyncExternalStore(
         subscribeToTrayOpen,
@@ -333,6 +347,7 @@ function TrayWithSharedOpenState({
             theme={theme}
             translate={translate}
             direction={direction}
+            deferKeys={deferKeys}
             open={open}
             onOpenChange={(nextOpen) => setTrayOpen(nextOpen, { byUser: true })}
             onClick={(e) => {
@@ -347,6 +362,7 @@ function renderTray(
     theme: "dark" | "light" | undefined,
     translate: Translator | undefined,
     direction: Direction | undefined,
+    deferKeys: boolean,
 ) {
     return (
         <MathJaxContext
@@ -358,6 +374,7 @@ function renderTray(
                 theme={theme}
                 translate={translate}
                 direction={direction}
+                deferKeys={deferKeys}
             />
         </MathJaxContext>
     );
@@ -373,6 +390,7 @@ export function UniqueKeyboardTray({
     direction,
     translate,
     ownerRef,
+    deferKeysUntilOpened = false,
 }: {
     onClick: OnClick;
     theme?: "dark" | "light";
@@ -380,6 +398,16 @@ export function UniqueKeyboardTray({
     /** The reader's writing direction, for the tray's own chrome. */
     direction?: Direction;
     ownerRef: React.RefObject<HTMLElement | null>;
+    /**
+     * Draw the keys only once the tray is first opened, or about to be (the
+     * pointer over its tab, or the tab focused). A closed tray is `inert`,
+     * so its keys are in neither the Tab order nor the accessibility tree:
+     * the reader meets them only on opening it. Until then their labels are
+     * not typeset, which on a page whose document has no math leaves MathJax
+     * without its speech worker (~25 MB; packages/memory-benchmark). Off by
+     * default; the tray defers only when every viewer on the page asks.
+     */
+    deferKeysUntilOpened?: boolean;
 }) {
     // Allocate a stable registration ID for this instance using a lazy useState
     // initializer. React may invoke the initializer more than once in
@@ -420,6 +448,7 @@ export function UniqueKeyboardTray({
             translate,
             direction,
             ownerRef,
+            deferKeys: deferKeysUntilOpened,
         });
         rerenderTray();
 
@@ -488,9 +517,10 @@ export function UniqueKeyboardTray({
             registration.translate = translate;
             registration.direction = direction;
             registration.ownerRef = ownerRef;
+            registration.deferKeys = deferKeysUntilOpened;
             rerenderTray();
         }
-    }, [onClick, ownerRef, theme, translate, direction]);
+    }, [onClick, ownerRef, theme, translate, direction, deferKeysUntilOpened]);
 
     // This component doesn't render anything directly. Instead it relies on a common instance of the keyboard tray already existing.
     return null;
