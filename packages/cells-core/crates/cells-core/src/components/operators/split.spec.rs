@@ -30,4 +30,23 @@ spec! {
         request { "ti.value" = "bye" }
         expect { "s.numComponents" = 3, "s[1].value" = "b", "s[3].value" = "e" }
     }
+
+    // A text's pieces read whole by a text: each trimmed, joined by `, `,
+    // as the current core's list of texts shows (#2988); an index takes
+    // one, and they follow the text.
+    case "a text's pieces as a text" {
+        doenet r#"<textInput name="ti" prefill="Hi  there, you"/><text name="t">$ti</text>
+                  <text name="w">$t.words</text><text name="ch">$t.characters</text>
+                  <text name="l">$t.list</text><text name="mixed">[$t.words]</text>
+                  <text name="two">$t.words[2]</text>"#;
+        expect {
+            "w.value" = "Hi, there,, you",
+            "ch.value" = "H, i, , , t, h, e, r, e, ,, , y, o, u",
+            "l.value" = "Hi  there, you",
+            "mixed.value" = "[Hi, there,, you]",
+            "two.value" = "there,"
+        }
+        request { "ti.value" = "a b" }
+        expect { "w.value" = "a, b", "ch.value" = "a, , b", "l.value" = "a b", "two.value" = "b" }
+    }
 }

@@ -26,12 +26,6 @@ expect:
     references:
         - { ref: $d, value: 0.25 }
         - { ref: $d.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a wrapNumberPeriodic has no isNumber"
-        fails:
-            - "after the load: $d.isNumber is"
 ```
 
 ```yaml case
@@ -61,17 +55,6 @@ expect:
         - { ref: $w5.isNumber, value: true }
         - { ref: $e1.isNumber, value: true }
         - { ref: $e9.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a wrapNumberPeriodic has no isNumber"
-        fails:
-            - "after the load: $w1.isNumber is"
-            - "after the load: $w9.isNumber is"
-            - "after the load: $w4.isNumber is"
-            - "after the load: $w5.isNumber is"
-            - "after the load: $e1.isNumber is"
-            - "after the load: $e9.isNumber is"
 ```
 
 ```yaml case
@@ -82,13 +65,6 @@ expect:
     references:
         - { ref: $x1.isNumber, value: false }
         - { ref: $x2.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "isNumber has no value"
-        fails:
-            - "after the load: $x1.isNumber is"
-            - "after the load: $x2.isNumber is"
 ```
 
 ## Bounds that can't work

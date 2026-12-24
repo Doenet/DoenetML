@@ -5240,16 +5240,6 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert_eq!(p["layout"], Value::from("stacked"));
     assert!(!p.contains_key("displayValues"));
     assert!(!p.contains_key("closed"));
-    let types = |name: &str| {
-        props(element(&root, &view, &doc, name))["fDefinitions"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|d| d["functionType"].as_str().unwrap().to_string())
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(types("r"), ["interpolated", "formula"]);
-    assert_eq!(types("q"), ["piecewise", "formula"]);
     let d = props(element(&root, &view, &doc, "d"));
     assert_eq!(d["values"], serde_json::json!([1.0]));
     assert!(!d.contains_key("legend"));
@@ -5520,6 +5510,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
            <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
            <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
            <slopeField name="f">y - x</slopeField>
+           <slopeField name="i"><piecewiseFunction><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction></slopeField>
            <regionBetweenCurves name="r" boundaryValues="0 2">$g<function>x</function></regionBetweenCurves>
            <regionBetweenCurves name="q" boundaryValues="0 2">$h<function>x</function></regionBetweenCurves></graph>"#,
     )
@@ -5542,6 +5533,7 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
     assert_eq!(kind("d"), one("formula"));
     assert_eq!(kind("e"), (false, vec![]));
     assert_eq!(kind("f"), one("formula"));
+    assert_eq!(kind("i"), one("piecewise"));
     let types = |name: &str| {
         props(element(&root, &view, &doc, name))["fDefinitions"]
             .as_array()
@@ -5558,4 +5550,31 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
         d["fDefinitions"][0]["formula"],
         serde_json::json!(["tuple", "x", "y"])
     );
+}
+
+/// A region with fewer than two functions has none and draws nothing, as
+/// the current core's (its PreFigure conversion then warns); with more,
+/// it is between its first two.
+#[test]
+fn a_region_with_fewer_than_two_functions_has_none() {
+    let doc = load(
+        r#"<graph><regionBetweenCurves name="a" boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>
+           <regionBetweenCurves name="b" boundaryValues="0 2"></regionBetweenCurves>
+           <regionBetweenCurves name="c" boundaryValues="0 2"><function>x^2</function><function>x</function><function>1</function></regionBetweenCurves>
+           <point name="p" x="1" y="5"><constrainTo>$a</constrainTo></point></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for (name, have, defs) in [("a", false, 0), ("b", false, 0), ("c", true, 2)] {
+        let p = props(element(&root, &view, &doc, name));
+        assert_eq!(p["haveFunctions"], have, "{name}");
+        assert_eq!(p["fDefinitions"].as_array().unwrap().len(), defs, "{name}");
+    }
 }
