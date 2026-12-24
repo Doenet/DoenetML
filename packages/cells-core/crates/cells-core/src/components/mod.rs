@@ -2655,7 +2655,9 @@ mod tests {
         // `attempts_may_be_written`: a container's unwritten
         // `maxNumAttempts` is stored only where a reference may write it
         // (#3678).
-        const PLAN_CTX_METHODS: usize = 168;
+        // `list_parts_entries`: a list input bound to a point's `xs` writes
+        // them coordinate by coordinate (#3610).
+        const PLAN_CTX_METHODS: usize = 169;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

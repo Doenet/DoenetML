@@ -1288,6 +1288,11 @@ impl Engine {
         }
     }
 
+    /// The empty list: no entry, read as a list's (ACTIONS-1.4).
+    pub fn empty_list(&mut self) -> Handle {
+        self.push(Expr::Seq(me::expr::SeqKind::List, Vec::new()))
+    }
+
     /// How many entries `h` holds, read as a list's (ADR 0063): a list's
     /// items, else 1.
     pub fn list_count(&self, h: Handle) -> usize {

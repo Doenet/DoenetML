@@ -286,8 +286,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Bound to one value, it sees a list of one entry (INTERACTION-1.7).
     // Bound to a list over a value (its own pieces, another list input):
     // that value, a list, which typing writes whole, any count (ACTIONS-1.4).
+    // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
+    // as by `bindValueTo` (INTERACTION-1.7).
+    let bound_by = attrs
+        .bindValueTo
+        .or(match (&attrs.children.value, &attrs.prefill) {
+            (ChildValue::Reference(p), None) => Some(*p),
+            _ => None,
+        });
     if matches!(attrs.list, Some(Some(true)))
-        && let Some(p) = attrs.bindValueTo
+        && let Some(p) = bound_by
         && ctx
             .reference_type(p)
             .ok()
@@ -311,19 +319,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
-    // Bound by its content, one reference (`<mathInput list>$m</mathInput>`),
-    // as by `bindValueTo` (INTERACTION-1.7).
-    let bound_by = attrs
-        .bindValueTo
-        .or(match (&attrs.children.value, &attrs.prefill) {
-            (ChildValue::Reference(p), None) => Some(*p),
-            _ => None,
-        });
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
     {
+        // A point's `xs`: its coordinates, the entries (#3610).
         let entries = ctx
             .reference_entries(p)
+            .or_else(|| ctx.list_parts_entries(p))
             .unwrap_or_else(|| vec![ListEntry::Ref(p)]);
         // A `<sequence>` takes no entries from a list input bound to it
         // whole, though each entry takes a write where `fixed="false"`:
@@ -486,7 +488,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Some(id)
                     if ctx.expr_is_numeric(id)
                         && matches!(*arg, Arg::Ref(p, _)
-                            if ctx.reference_type(p).ok().flatten() == Some(ComponentType::Math)
+                            // Read off what is written: a type read is recorded, and
+                            // would make the input an error where the math is one.
+                            if ctx.ref_written_tag(p) == Some("math")
                                 && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
                                 // One number, not a tuple of them or a math of
                                 // symbols.

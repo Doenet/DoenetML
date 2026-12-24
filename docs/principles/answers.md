@@ -620,12 +620,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3,4] [answer] 3, 4 | 3, 4 | 3, 4" } }
     - { do: typeMath, name: mi, value: "", expect: {} }
     - { do: submit, name: a, expect: { shows: "[] [answer] | |" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "an empty list response shows ＿"
-        fails:
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case

@@ -2824,6 +2824,21 @@ impl<'a> PlanCtx<'_, 'a> {
         r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts())
     }
 
+    /// The parts reference `p` names when it names a combined prop read
+    /// as a list of them (a point's `xs`, #2989), one reference per part
+    /// (`$P.xs[k]`); None for any other.
+    pub(crate) fn list_parts_entries(&mut self, p: RefId) -> Option<Vec<ListEntry>> {
+        if !self.ref_list_parts(p) {
+            return None;
+        }
+        let n = self.ref_cells(p)?;
+        Some(
+            (1..=n)
+                .map(|k| ListEntry::Ref(self.p.entry_ref(self.t, p, k)))
+                .collect(),
+        )
+    }
+
     /// The entries reference `p` contributes when it names a static
     /// sequence (ADR 0041, decision 5): one reference per entry (`$p[k]`);
     /// None when it names one value.
