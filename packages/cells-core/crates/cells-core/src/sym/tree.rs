@@ -112,6 +112,8 @@ pub enum Shape {
     /// An equation, its sides in order: `y = a x + b` (ADR 0100), the
     /// one relation a tree with cell leaves says.
     Equation,
+    /// Its one entry as a percent, `$n%` (math.notation's `25%`).
+    Percent,
 }
 
 impl<L: Copy> Tree<L> {

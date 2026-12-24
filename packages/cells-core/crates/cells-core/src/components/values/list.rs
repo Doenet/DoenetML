@@ -48,6 +48,23 @@ const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("interval", Some(ComponentType::IntervalList)),
 ];
 
+/// Whether a list of type `ty` holds the entries written in it, each
+/// keeping its source's `hide` (a typed list, capped or not), rather than
+/// entries its operator computes (#4378).
+pub(crate) fn holds_sources(ty: ComponentType) -> bool {
+    use crate::components::Role;
+    TYPES.iter().any(|&(_, t)| t == Some(ty))
+        || capped_of(ty).is_some()
+        || [
+            Role::CappedNumberValues,
+            Role::CappedMathValues,
+            Role::CappedTextValues,
+            Role::CappedBooleanValues,
+        ]
+        .into_iter()
+        .any(|r| r.ty() == ty)
+}
+
 /// The tags `<list>` replaced (LISTS-1.8), each with the
 /// `<list>` an author writes instead.
 const RETIRED: [(&str, &str); 7] = [
