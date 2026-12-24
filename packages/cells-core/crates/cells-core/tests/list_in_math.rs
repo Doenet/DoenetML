@@ -380,3 +380,29 @@ fn a_list_made_with_no_content_is_not_empty() {
         assert_eq!(infos(tag, "math"), 2, "{tag}");
     }
 }
+
+/// A number whose text is math no cell holds, a relation or logic, is no
+/// number, and no error, as in the current core.
+#[test]
+fn a_number_of_a_relation_is_no_number() {
+    for text in [
+        "$n > 1",
+        "($n > 1)",
+        "not ($n = 1)",
+        "$n = 2",
+        "log_2($n)",
+        "d$n/dx",
+        "f($n, 3)",
+    ] {
+        let doc = load(&format!(
+            r#"<number name="n">2</number><p name="p"><number>{text}</number></p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "NaN",
+            "{text}"
+        );
+        assert!(doc.diagnostics().is_empty(), "{text}");
+    }
+}
