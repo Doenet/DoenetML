@@ -1302,15 +1302,12 @@ expectedFailures:
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
             - 'after step 2 (reload): unexpected warning doenet-w0100 at "$ct.selectedValue[1]"'
     cells:
-        ref: "#3731, #4547"
-        reason: "the value of a choice input of maths is a text, and an index into a text gives it, with no error"
+        ref: "#4547"
+        reason: "an index into a text gives it, with no error"
         fails:
-            - "after the load: p shows"
             - "after the load: q shows"
             - 'after the load: no error at "$ct.selectedValue[1]"'
-            - "after step 1 (choose): p shows"
             - 'after step 1 (choose): no error at "$ct.selectedValue[1]"'
-            - "after step 2 (reload): p shows"
             - 'after step 2 (reload): no error at "$ct.selectedValue[1]"'
 ```
 
