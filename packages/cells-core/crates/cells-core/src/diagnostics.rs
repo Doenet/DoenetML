@@ -335,6 +335,15 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
             ]),
+            Error::ExtendAttributeChangesContent {
+                attribute,
+                referent,
+                tag,
+            } => BTreeMap::from([
+                ("attribute", attribute.clone()),
+                ("componentType", tag.clone()),
+                ("source", referent.clone()),
+            ]),
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),

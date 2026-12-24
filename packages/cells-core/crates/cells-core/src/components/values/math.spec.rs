@@ -401,11 +401,11 @@ spec! {
     // A `<list>` copy's entries are planned from its referent's, so a list
     // of one is its value, a number.
     case "a copy of a list whose count only a build knows" {
-        doenet r#"<list type="number" name="nl">1 2 3</list><list type="number" name="c" extend="$nl"/>
+        doenet r#"<list type="number" name="nl">1 2 3</list><list name="c" extend="$nl"/>
                   <math name="m">($c)</math>
-                  <list type="number" name="one">1</list><list type="number" name="c1" extend="$one"/>
+                  <list type="number" name="one">1</list><list name="c1" extend="$one"/>
                   <math name="m1">($c1) + 1</math>
-                  <list type="point" name="pl">(1,2)</list><list type="point" name="cp" extend="$pl"/>
+                  <list type="point" name="pl">(1,2)</list><list name="cp" extend="$pl"/>
                   <math name="mp">($cp) + 1</math>"#;
         expect { "m.expr" = "(1, 2, 3)", "m1.value" = 2, "mp.expr" = "(1, 2) + 1" }
     }
