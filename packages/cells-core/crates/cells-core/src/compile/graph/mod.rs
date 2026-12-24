@@ -1584,7 +1584,17 @@ impl<'c> Stamp<'c> {
                         // Its own cell: lowering gives a shared constant.
                         Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
-                        Def::Alias(self.lower(id, t))
+                        let number = self.lower(id, t);
+                        if self.is_math_coord(*written, t) {
+                            // Its number, or its math, as a build wires it.
+                            let math = self.coord_math(*written, t);
+                            Def::op(GraphOp::Spec(OpSpec::NumberOrMath), vec![number, math])
+                        } else {
+                            Def::Alias(number)
+                        }
+                    } else if self.c.plans.coord_maths.contains(written) {
+                        // Math with a symbol of its own, `2$m+c`.
+                        Def::Alias(self.coord_math(*written, t))
                     } else if self.c.plans.coord_exprs.contains(written) {
                         // A coordinate written as math of no reference is
                         // the author's value, as a build gives it.
@@ -2036,6 +2046,14 @@ impl<'c> Stamp<'c> {
     pub(super) fn wrapped(&self, t: TemplateId) -> Vec<Comp> {
         let mut all = self.root_children(t);
         all.retain(|&c| !self.component_type(c).is_aside());
+        all
+    }
+
+    /// Component `c`'s children but the setups, which are no components of
+    /// a wrapper (LISTS-2.4).
+    pub(super) fn shown_children(&self, c: Comp) -> Vec<Comp> {
+        let mut all = self.children(c);
+        all.retain(|&k| !self.component_type(k).is_aside());
         all
     }
 
