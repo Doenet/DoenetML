@@ -2829,6 +2829,17 @@ impl<'a> SourceReader<'a> {
                                 && i + 2 == parts.len()
                             {
                                 let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                // `$P.xs.numItems`: how many coordinates
+                                // the point has, its `numDimensions`
+                                // (#3852).
+                                if d.strings.get(names[i + 1]).trim() == "numItems"
+                                    && d.part_indices(parts[i + 1]).next().is_none()
+                                    && let Some(rp) =
+                                        RefProp::named(component_type, "numDimensions")
+                                {
+                                    prop = Some(rp);
+                                    break;
+                                }
                                 let pick = self.point_part(
                                     ar,
                                     t,
@@ -3199,6 +3210,30 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(x);
                     after_iface = true;
                 }
+                // `$cc[2]` of a conditional each case of which shows a
+                // repeat or a select of several, of items that join: the
+                // index is each case's, copied case by case (ADR 0143,
+                // #4584).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.choice(cid).reactive
+                    && i + 1 == parts.len()
+                    && d.part_indices(part).count() == 1
+                    && self.iface_indexable(cid, &[])
+                {
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    return Ok(ar.push_ref(RefPlan {
+                        then: None,
+                        hops,
+                        steps,
+                        prop: None,
+                        entries: vec![EntryIndex { index, width: 1 }],
+                        display: RefDisplay::Written,
+                        node: m,
+                    }));
+                }
                 // `$cc[2]` of a conditional whose cases don't each hold one
                 // component of one type: an error at the reference, decided
                 // at load whatever is shown (CHOICES-1.8, `doenet-e0095`).
@@ -3309,10 +3344,15 @@ impl<'a> SourceReader<'a> {
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     // A literal index past the entries it is written
                     // with (DIAGNOSTICS-2.7, ADR 0105 §3).
+                    // After an interface name, the first branch's entries
+                    // are not every branch's: an error only where no
+                    // branch has the entry.
                     if prop.is_none()
                         && let Some(n) = self.written_entries(cur_t, e)
+                        && let Err(error) = self.entry_written(&index, n, cur_t, e, display)
+                        && !(after_iface && self.some_branch_has_entry(&steps, &index))
                     {
-                        self.entry_written(&index, n, cur_t, e, display)?;
+                        return Err(error);
                     }
                     // An entry inside one (`$tt[1][3]`), each index before
                     // it a literal (#3075).
@@ -4680,6 +4720,24 @@ impl<'a> SourceReader<'a> {
         any
     }
 
+    /// Whether, after the interface step `steps` ends with, some branch's
+    /// element is written with the entry literal `index` names, or with
+    /// entries no text tells (what the shown branch decides).
+    fn some_branch_has_entry(&self, steps: &[Step], index: &IndexPlan) -> bool {
+        let Some(Step::Iface(cid, path)) = steps.last() else {
+            return false;
+        };
+        self.choice(*cid)
+            .branches
+            .iter()
+            .any(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => self
+                    .written_entries(b, x)
+                    .is_none_or(|n| index.entry_in(n).is_some()),
+                _ => false,
+            })
+    }
+
     /// An entry of the entries element `e` of template `t` holds, by
     /// `index`: the prop that is the named sequence `entries`, its index an
     /// entry step on it (as `$s.means[2]`, ADR 0086). A literal past them is
@@ -4888,7 +4946,8 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !(plan.entries.is_empty() || indexed) {
             return None;
         }
-        if path.is_empty() || !self.choice(*cid).reactive {
+        // The conditional itself (`$cc[2]`) only by an index (#4584).
+        if (path.is_empty() && !indexed) || !self.choice(*cid).reactive {
             return None;
         }
         // Every case's stands as one type that is no value (a paragraph,
@@ -5100,9 +5159,6 @@ impl<'a> SourceReader<'a> {
         cid: ChoiceId,
         id: &[NameId],
     ) -> Option<ComponentType> {
-        if id.is_empty() {
-            return None;
-        }
         let types: Vec<ComponentType> = self
             .choice(cid)
             .branches

@@ -20,6 +20,17 @@ spec! {
         expect { "i.value" = 8, "n.value" = 1.5 }
     }
 
+    // A text math reads as a math that is no number is NaN; one it reads
+    // as the blank is the blank (VALUES-2.8, #4335).
+    case "a number reading a text that is no number is NaN, a blank one blank" {
+        doenet r#"<textInput name="ti" prefill="hello"/><number name="a">$ti</number>
+                  <text name="ta" extend="$a.text"/><number name="b"><text></text></number>
+                  <text name="tb" extend="$b.text"/>"#;
+        expect { "ta.value" = "NaN", "tb.value" = "＿" }
+        request { "ti.value" = "7" }
+        expect { "a.value" = 7, "ta.value" = "7" }
+    }
+
     case "a display setting written as math text is read as math (ATTRIBUTES-1.1)" {
         doenet r#"<number name="n" displayDigits="2+2">1.23456</number>"#;
         expect { "n.displayDigits" = 4 }
@@ -147,11 +158,11 @@ spec! {
     }
 
     // Numeric math reads a text as the number it writes, never its
-    // string id: none for `hi`.
+    // string id: NaN for `hi`, which is no number (VALUES-2.8, #4335).
     case "a text inside its math is the number it writes" {
         doenet r#"<text name="t">hi</text><number name="o">-$t</number>
                   <text name="u">2</text><number name="p">-$u</number>"#;
-        expect { "o.value" = crate::program::MISSING, "p.value" = -2 }
+        expect { "o.value" = f64::NAN, "p.value" = -2 }
     }
 
     // ADR 0058: a literal is the number it means, a reference follows
