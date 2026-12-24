@@ -179,3 +179,18 @@ fn a_collect_gathers_from_a_case_shown_in_a_setup() {
     common::set(&mut doc, "b", "value", 1.0);
     assert_eq!(shown(&doc, "p"), "1");
 }
+
+/// A running sum over a list whose number of maths a value gives loads at
+/// once: the type pass read each entry's port again for every place that
+/// names it, a cost of the fourth power of the places (16 s).
+#[test]
+fn a_running_sum_over_a_list_of_live_length_loads_at_once() {
+    let now = std::time::Instant::now();
+    let doc = load(
+        r#"<list name="l"><repeat for="1 2" valueName="v"><math>$v</math></repeat> 7</list>
+        <p name="p"><cumulativeSum>$l</cumulativeSum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "1, 3, 10");
+    assert!(now.elapsed() < std::time::Duration::from_secs(8));
+}

@@ -101,6 +101,10 @@ impl Seal<'_> {
                     let ty = pass
                         .source_type(t, e, pi, src, false)
                         .map_err(|f| vec![f])?;
+                    // Each once: an entry of a list reads every entry's port,
+                    // and a running sum's many such entries the same ones.
+                    pass.reads.sort_unstable();
+                    pass.reads.dedup();
                     for &(rt, rs) in &pass.reads {
                         readers[rt.index()][rs.index()].push((t, slot));
                     }
@@ -114,6 +118,13 @@ impl Seal<'_> {
             for &(t, slot) in &readers[rt.index()][rs.index()] {
                 let (e, pi) = owner[t.index()][slot.index()];
                 let src = &self.view(t).plan(e).props[pi];
+                // A math's handle is a number or math: one that is math
+                // rises no more.
+                if matches!(src, Source::Flow(Flow::MathHandle(..) | Flow::MathEntry(_)))
+                    && pass.types[t.index()][slot.index()] == PortType::Math
+                {
+                    continue;
+                }
                 // Its reads were recorded the first time; they do not
                 // change.
                 pass.reads.clear();
