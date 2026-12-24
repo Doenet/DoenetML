@@ -98,13 +98,15 @@ impl Document {
         out.extend(withheld.into_iter().map(|(_, entry)| entry.clone()));
         // The copies made in such a scope are made still (ADR 0056).
         let live: crate::fx::HashSet<_> = self.copies_made().iter().map(|c| c.key).collect();
-        let mut gone: Vec<String> = Vec::new();
-        for &(scope, key) in self.session.made.iter() {
-            if !live.contains(&(scope, key)) {
-                let copy = json!([self.scope_path(scope), self.loaded.keys.key_text(key)]);
-                gone.push(copy.to_string());
-            }
-        }
+        let mut gone: Vec<String> = self
+            .session
+            .made
+            .iter()
+            .filter(|key| !live.contains(key))
+            .map(|&(scope, key)| {
+                json!([self.scope_path(scope), self.loaded.keys.key_text(key)]).to_string()
+            })
+            .collect();
         gone.sort();
         made.extend(gone.iter().filter_map(|c| serde_json::from_str(c).ok()));
         let doc = format!("{:016x}", self.loaded.version);
