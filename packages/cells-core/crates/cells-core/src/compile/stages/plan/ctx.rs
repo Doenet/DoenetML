@@ -260,6 +260,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     number: false,
                     hide: false,
                     entry_hide: None,
+                    words: None,
                 }),
             ),
             None => {
@@ -279,6 +280,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 number: false,
                                 hide: false,
                                 entry_hide: None,
+                                words: None,
                             }),
                         ),
                         None => return,
@@ -1838,6 +1840,17 @@ impl<'a> PlanCtx<'_, 'a> {
     /// None for one that reads no prop.
     pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
+    }
+
+    /// The prop of this very element that `p` names whole
+    /// (`$(v.head)` on `v`).
+    pub(crate) fn own_prop_named(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
+        let plan = &self.p.ar.refs[p.index()];
+        let own = plan.hops == 0
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && self.p.rd.static_target(&self.p.ar, self.t, p) == Some((self.t, self.e));
+        self.ref_prop_name(p).filter(|_| own)
     }
 
     /// How a reference breaks its text when it names a text's
@@ -3561,6 +3574,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             number: false,
                             hide: false,
                             entry_hide: Some(EntryHide::Own),
+                            words: None,
                         });
                         self.p.ar.push_ref(one)
                     })

@@ -388,7 +388,7 @@ impl Planning<'_> {
                 Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
-            if super::attrs::is_seeded_leaf(source) {
+            if super::attrs::is_seeded_leaf(source, &self.ar.coord_exprs) {
                 *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
             } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                 *source = Source::alias(arg);
@@ -555,6 +555,13 @@ impl Planning<'_> {
                 if let Err(error) = self.plan_style_number(t, to) {
                     self.box_in_place(t, to, error);
                 }
+            }
+        }
+        for &x in &under {
+            if let Some(&to) = clone_of.get(&x).filter(|&&to| (wt, x) != (t, to))
+                && let Err(error) = self.hold_where_it_sits(t, to, (wt, x))
+            {
+                self.box_in_place(t, to, error);
             }
         }
         for mut share in shares {

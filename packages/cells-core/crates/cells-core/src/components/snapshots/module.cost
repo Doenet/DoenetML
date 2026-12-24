@@ -4,9 +4,9 @@ a module copied inside a copied module reads its attribute in that copy: cells 2
 an unnamed module copy inside a module that is copied: cells 27 · essential 0 · constant 27 · instrs 0 · components 28
 an attribute of the same name on the module around a copy: cells 18 · essential 0 · constant 18 · instrs 0 · components 21
 a module copy inside a copied group: cells 14 · essential 0 · constant 14 · instrs 0 · components 18
-a copy of a module copy reads the attribute where it was written: cells 28 · essential 2 · constant 26 · instrs 0 · components 31
+a copy of a module copy reads the attribute where it was written: cells 29 · essential 2 · constant 27 · instrs 0 · components 31
 an extend of a module copy, and copies of it: cells 15 · essential 0 · constant 15 · instrs 0 · components 29
-a copy of a copy keeps what the copy was given: cells 38 · essential 0 · constant 38 · instrs 0 · components 50
+a copy of a copy keeps what the copy was given: cells 47 · essential 0 · constant 47 · instrs 0 · components 50
 the module's own attribute is the content too: cells 13 · essential 0 · constant 13 · instrs 0 · components 13
 a math, from a value its copy names: cells 47 · essential 18 · constant 23 · instrs 6 · components 14
 an extend of a module can't set its attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 6

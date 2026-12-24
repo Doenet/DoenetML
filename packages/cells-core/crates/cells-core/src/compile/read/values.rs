@@ -721,7 +721,18 @@ impl<'a> SourceReader<'a> {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
                 (_, [Token::Cell(_)]) => {
-                    Source::reference(self.plan_ref(ar, t, scope, item.macros[0])?)
+                    let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    // A coordinate naming a math is the math where it gives
+                    // no number, as in the content (`($m, 2)`).
+                    if exact
+                        && ar.refs[p.index()].entries.is_empty()
+                        && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+                    {
+                        let id = ar.arena.push(Expr::Cell(p));
+                        self.plan_coord(ar, t, id, &[])
+                    } else {
+                        Source::reference(p)
+                    }
                 }
                 _ => {
                     let mt = MathText {
@@ -731,6 +742,13 @@ impl<'a> SourceReader<'a> {
                         read: None,
                     };
                     let id = self.parse_math_text(ar, t, scope, &mt)?;
+                    if exact && ar.arena.no_cells(id) {
+                        // The item's text, not the whole attribute's.
+                        ar.sym_text
+                            .insert(id, SymText::Spelled(expr::spelled(&mt.toks)));
+                        out.push(self.plan_coord(ar, t, id, &mt.toks));
+                        continue;
+                    }
                     if !ar.arena.is_numeric(id) {
                         return Err(bad(self));
                     }

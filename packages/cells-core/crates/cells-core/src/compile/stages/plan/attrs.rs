@@ -364,7 +364,7 @@ impl<'a> Planning<'a> {
                     || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
                         && writes(Some(def.attr_name())))
                     || (matches!(def.from, PropFrom::Children) && child_site == 0);
-                if !written && is_seeded_leaf(&source) {
+                if !written && is_seeded_leaf(&source, &self.ar.coord_exprs) {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
                         self.referent_port_arg(&sites[1], Port::table(pi)),
                     )))
@@ -696,7 +696,8 @@ impl<'a> Planning<'a> {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
                 // A `<number>` is one value: a list in it outside brackets
                 // is a type mismatch, as in a `<math>` (LISTS-1.7, #4458).
-                let was_number = std::mem::replace(&mut self.ar.number_math, shows_number);
+                let one_value = self.ar.one_value_math;
+                self.ar.one_value_math |= shows_number;
                 let r = if scientific {
                     self.rd
                         .scientific_math_text(&v.nodes)
@@ -705,7 +706,7 @@ impl<'a> Planning<'a> {
                     self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
                 };
                 self.ar.booleans_in_math = was;
-                self.ar.number_math = was_number;
+                self.ar.one_value_math = one_value;
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
@@ -915,17 +916,19 @@ impl<'a> Planning<'a> {
 }
 
 /// Whether `source` is a given value a copy with state seeds from its
-/// referent's (ADR 0056): a given leaf, or a seed of its own.
-pub(super) fn is_seeded_leaf(source: &Source) -> bool {
-    matches!(
-        source,
-        Source::Leaf(
-            Leaf::Given(_, _)
-                | Leaf::GivenText(_)
-                | Leaf::GivenMath(_)
-                | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol
+/// (one of `coords`), or a seed of its own.
+pub(super) fn is_seeded_leaf(source: &Source, coords: &crate::fx::HashSet<ExprId>) -> bool {
+    matches!(source, Source::Flow(Flow::Math(x)) if coords.contains(x))
+        || matches!(
+            source,
+            Source::Leaf(
+                Leaf::Given(_, _)
+                    | Leaf::GivenText(_)
+                    | Leaf::GivenMath(_)
+                    | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+            )
         )
-    )
 }
 
 #[cfg(test)]
