@@ -623,6 +623,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(super::workarounds::leaf_sign_apart)
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -3066,6 +3067,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
+            .map(super::workarounds::leaf_sign_apart)
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();

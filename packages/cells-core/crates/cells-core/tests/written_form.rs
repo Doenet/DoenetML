@@ -114,3 +114,24 @@ fn a_symbolic_entry_runs_back_through_the_formula() {
         );
     }
 }
+
+/// A reference and a trailing sign lacks an operand, as it does after
+/// another term; no reader is shown the core's name for the reference.
+#[test]
+fn a_trailing_sign_after_a_reference_is_a_blank_operand() {
+    for (src, shows) in [
+        ("<math>$n+</math>", "2 + ＿"),
+        ("<math>$n-</math>", "2 - ＿"),
+        ("<math>x+$n+</math>", "x + 2 + ＿"),
+        ("<math>$v+</math>", "x + ＿"),
+        (r#"<mathInput prefill="$n+" name="i"/>|$i"#, "2 + ＿|2 + ＿"),
+        ("<number>$n+</number>", "＿"),
+        ("<math>3+</math> <math>A+</math>", "3+ A+"),
+    ] {
+        let doc = with(&format!(r#"<math name="v">x</math><p name="p">{src}</p>"#));
+        let shown = text(&doc, "p");
+        assert!(shown.ends_with(shows), "{src}: {shown}");
+        assert!(!shown.contains("cell"), "{src}: {shown}");
+        assert_eq!(reference::check(&doc), None);
+    }
+}
