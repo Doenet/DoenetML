@@ -1145,15 +1145,36 @@ impl Outlining<'_> {
             && matches!(
                 self.rd().ref_target(&self.ar, t, p),
                 Ok((Some(rt), Some((rt_t, re))))
-                    if matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
+                    if match self.outlined(rt_t).elems[re.index()].body {
                         // A repeat written with a body, not one whose
                         // items follow a table (a regular polygon's).
-                        && matches!(self.outlined(rt_t).elems[re.index()].body,
-                            Body::Repeat { template } if self
-                                .outlined(template)
-                                .elems
-                                .iter()
-                                .any(|r| r.node != NodeId::NONE))
+                        Body::Repeat { template } => {
+                            matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
+                                && self
+                                    .outlined(template)
+                                    .elems
+                                    .iter()
+                                    .any(|r| r.node != NodeId::NONE)
+                        }
+                        Body::Collect { .. } => rt.tag() == "collect",
+                        // A select of several picks (LISTS-2.5).
+                        Body::Choice(cid) => {
+                            let def = &self.settled.choices[cid.index()];
+                            !def.reactive && def.num_to_select.is_some_and(|n| n > 1)
+                        }
+                        // A group holding a collection alone: refused as
+                        // the list's one item, as `<list>$g</list>` is
+                        // (LISTS-2.11).
+                        Body::Plain if rt.plays(Role::Group) => {
+                            let group = &self.outlined(rt_t).elems[re.index()];
+                            matches!(group.children[..], [Child::Elem(x)]
+                                if matches!(
+                                    self.outlined(rt_t).elems[x.index()].body,
+                                    Body::Repeat { .. } | Body::Collect { .. }
+                                ))
+                        }
+                        _ => false,
+                    }
             )
     }
 
@@ -1194,7 +1215,13 @@ impl Outlining<'_> {
         self.ar.whole_select = self.dast.str(node) == "select"
             || (self.dast.str(node) == "group"
                 && self.dast.macro_parts(m).len() == 1
-                && !self.dast.macro_has_index(m));
+                && !self.dast.macro_has_index(m))
+            // One of several picks a list extends gives it its picks.
+            || (ComponentType::from_tag(self.dast.str(node))
+                .is_some_and(crate::components::values::list::is_list)
+                && Reader::new(self.dast, &self.settled)
+                    .several_picks(&mut self.ar, t, name_scope, m)
+                    .is_some());
         self.ar.case_copy = true;
         let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, name_scope, m);
         self.ar.whole_grid = false;

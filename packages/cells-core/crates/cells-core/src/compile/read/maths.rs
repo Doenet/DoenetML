@@ -1434,6 +1434,15 @@ impl SourceReader<'_> {
             })
     }
 
+    /// Whether an option of select `cid` holds text of its own.
+    pub(in crate::compile) fn options_hold_text(&self, cid: ChoiceId) -> bool {
+        self.choice(cid).branches.iter().any(|&b| {
+            self.outlined(b).children.iter().any(
+                |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
+            )
+        })
+    }
+
     /// The picks of the select macro `m` names whole, planned from
     /// `scope` of `t`, when it picks a literal number of options, more
     /// than one, each holding one component: a reference to each pick.

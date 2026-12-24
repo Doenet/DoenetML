@@ -1,0 +1,104 @@
+//! A list whose content, or whose `extend` or `copy`, is one reference to a
+//! collection: its items are the list's (LISTS-2.5, REFERENCES-2.2, #3015).
+
+use cells_core::testing::test_utils::load;
+
+/// What `p` shows, and the codes of the document's diagnostics, in order.
+fn shown(src: &str) -> (String, Vec<String>) {
+    let doc = load(src).unwrap();
+    let text = doc.rendered_text(doc.resolve_path("p").unwrap());
+    let codes = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code.to_string())
+        .collect();
+    (text, codes)
+}
+
+#[test]
+fn a_list_extends_or_copies_a_collect() {
+    for (items, ty, want) in [
+        ("<text>x</text><text>y</text>", "text", "x, y"),
+        ("<math>x</math><math>y</math>", "math", "x, y"),
+        ("<number>1</number><number>2</number>", "number", "1, 2"),
+    ] {
+        let source = format!(
+            r#"<section name="z">{items}</section><collect name="r" from="$z" componentType="{ty}"/>"#
+        );
+        for list in [
+            r#"<list extend="$r"/>"#.to_string(),
+            r#"<list copy="$r"/>"#.to_string(),
+            format!(r#"<list type="{ty}" extend="$r"/>"#),
+        ] {
+            let (text, codes) = shown(&format!(r#"{source}<p name="p">{list}</p>"#));
+            assert_eq!(text, want, "{list}");
+            assert!(codes.is_empty(), "{list}: {codes:?}");
+        }
+    }
+}
+
+#[test]
+fn each_pick_of_a_select_of_several_is_an_item_of_a_list() {
+    for (option, one) in [
+        ("<math>x</math>", "x"),
+        ("<number>1</number>", "1"),
+        ("<text>a</text>", "a"),
+    ] {
+        let select = format!(
+            r#"<select name="s" numToSelect="2"><option>{option}</option><option>{option}</option></select>"#
+        );
+        for list in [
+            r#"<list name="l">$s</list>"#,
+            r#"<list name="l" extend="$s"/>"#,
+            r#"<list name="l" copy="$s"/>"#,
+        ] {
+            let (text, codes) = shown(&format!(
+                r#"{select}<p name="p">{list}|$l[2]|$l.numItems</p>"#
+            ));
+            assert_eq!(text, format!("{one}, {one}|{one}|2"), "{list}");
+            assert!(codes.is_empty(), "{list}: {codes:?}");
+        }
+    }
+}
+
+#[test]
+fn picks_are_items_beside_others_a_tuple_in_brackets_and_a_blank_beside_text() {
+    let select = r#"<select name="s" numToSelect="2"><option><math>x</math></option><option><math>x</math></option></select>"#;
+    for (list, want, warns) in [
+        ("<list>$s, 3</list>", "x, x, 3", false),
+        (r#"<list type="math">y $s</list>"#, "y, x, x", false),
+        (r#"<list type="math">($s) y</list>"#, "(x, x), y", false),
+        (r#"<list type="math">2$s y</list>"#, "2 ＿, y", true),
+    ] {
+        let (text, codes) = shown(&format!(r#"{select}<p name="p">{list}</p>"#));
+        assert_eq!(text, want, "{list}");
+        assert_eq!(codes == ["doenet-w0203"], warns, "{list}: {codes:?}");
+        assert!(warns || codes.is_empty(), "{list}: {codes:?}");
+    }
+}
+
+/// Refused, not shown with something left out: options holding text beside
+/// their component, and a group holding a collection (LISTS-2.11).
+#[test]
+fn what_a_list_can_t_hold_as_items_is_an_error() {
+    for (source, list, code) in [
+        (
+            r#"<select name="s" numToSelect="2"><option><math>x</math> t</option><option><math>x</math> t</option></select>"#,
+            "<list>$s</list>",
+            "cells-banned",
+        ),
+        (
+            r#"<group name="s"><repeat for="1 2" valueName="v"><math>x$v</math></repeat></group>"#,
+            r#"<list extend="$s"/>"#,
+            "cells-list-of-lists",
+        ),
+        (
+            r#"<section name="z"><math>x</math></section><group name="s"><collect from="$z" componentType="math"/></group>"#,
+            r#"<list extend="$s"/>"#,
+            "cells-list-of-lists",
+        ),
+    ] {
+        let (_, codes) = shown(&format!(r#"{source}<p name="p">{list}</p>"#));
+        assert_eq!(codes, [code], "{source}");
+    }
+}
