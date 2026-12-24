@@ -299,6 +299,23 @@ fn a_division_sends_the_words_of_its_heading() {
 }
 
 #[test]
+fn a_division_that_takes_no_rename_to_is_drawn_without_it() {
+    // An error at the attribute, and the division made without it, its
+    // heading too (CORE-REQUESTS row 207); a `<problems>` takes it.
+    let doc = load(
+        r#"<section name="s" renameTo="L"><p>a</p></section><problem name="p" renameTo="L"><p>b</p></problem><section name="t" renameTo="L" includeAutoName includeAutoNumber><title>T</title></section><problems name="ps" renameTo="Tasks"><problem><p>c</p></problem></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    assert_eq!(p("s")["xrefLabel"]["label"], "Section");
+    assert_eq!(p("s")["codeNumber"], "1");
+    assert_eq!(p("p")["xrefLabel"]["label"], "Problem");
+    assert_eq!(p("t")["titlePrefix"], "Section 2: ");
+    assert_eq!(p("ps")["xrefLabel"]["label"], "Tasks");
+}
+
+#[test]
 fn a_division_shown_as_a_list_item_says_so() {
     let doc = load(
         r#"<problems><problem name="a"><p>x</p></problem><problem name="b">Text</problem><problem name="c"><title>T</title><p>y</p></problem><problem name="d"><graph/></problem></problems><section name="s"><p>z</p></section>"#,
