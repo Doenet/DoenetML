@@ -3815,15 +3815,6 @@ expect:
     shows: "[false] «a», «b»2 ⟦e0093⟧"
     diagnostics:
         - { level: error, marks: $cc.x.displayDigits, quotes: ["$cc.x.displayDigits", "<repeat>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> and a <selectFromSequence> of one name are e0094, so $cc.x.numItems is an error box, and $cc.x.displayDigits is cells-unknown-prop, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc.x.displayDigits"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.x.displayDigits"'
 ```
 
 ```yaml case
@@ -5338,9 +5329,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #3894, #3015, #4672"
-        reason: "names in branches are compared by tag (e0094 for a group, a sort or a repeat beside a list), an index after the name is refused, a reference to a whole conditional is refused, and a sort or shuffle of a list property is refused"
+        reason: "names in branches are compared by tag where the item type is not known when outlining (e0094 for a group of a sort, of a one-option select, or of a math, and for a sort or a shuffle beside a list), an index after the name is refused, and an index after a repeat name is banned"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (load): shows'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
@@ -5355,10 +5345,7 @@ expectedFailures:
             - 'after step 8 (load): shows'
             - 'after step 9 (load): shows'
             - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'

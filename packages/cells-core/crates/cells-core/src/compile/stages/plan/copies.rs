@@ -448,6 +448,24 @@ impl<'a> Planning<'a> {
                     && ty.type_decl() != crate::components::TypeDecl::ByElement
             })
             && !of_prop;
+        // A referent typed from what is written in it that holds no
+        // components (a `<selectFromSequence>`, a `<sort>`): its props are
+        // its own table's, read by name; one it lacks is the missing value.
+        let by_name = match self.rd.ref_target_type(&self.ar, t, extend) {
+            Ok(Some(ty))
+                if plain_path
+                    && !of_prop
+                    && ty != component_type
+                    && ty.type_decl() == crate::components::TypeDecl::ByElement
+                    && ty.structure_kind().is_none()
+                    && !ty.container()
+                    && !ty.plays(crate::components::Role::Group)
+                    && !ty.prop_defs().is_empty() =>
+            {
+                Some(ty)
+            }
+            _ => None,
+        };
         // A flag its referent took from where it sits, written on neither
         // it nor a source it extends, is not the copy's, which sits
         // elsewhere: not set (#2995).
@@ -484,6 +502,10 @@ impl<'a> Planning<'a> {
                 // prop aliases by position; each is the missing value
                 // (#4579).
                 _ if other_type => Source::constant(f64::NAN),
+                _ if let Some(ty) = by_name => match ty.prop_index(d.name) {
+                    Some(j) => Source::port_of(extend, j),
+                    None => Source::constant(f64::NAN),
+                },
                 _ => Source::port_of(extend, i),
             })
             .collect();

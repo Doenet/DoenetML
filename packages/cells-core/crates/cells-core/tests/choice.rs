@@ -578,3 +578,49 @@ fn a_repeat_made_from_a_select_of_one_options_repeat_is_an_error() {
     assert_eq!(codes_of(&doc).len(), 1, "{:?}", doc.diagnostics());
     assert_eq!(text(&doc, "p"), "");
 }
+
+/// A group holding one reference to a collection, or to a group holding
+/// one, is that collection in a branch interface: compared by its items
+/// beside a list, and read whole through the shown case (ADR 0143,
+/// decision 2, #3840).
+#[test]
+fn a_group_of_a_reference_to_a_list_is_compared_by_its_items() {
+    let doc = load(
+        r#"<list name="ml" type="math">1 2</list><conditionalContent name="cc"><case condition="true"><group name="x">$ml</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "1, 2");
+    let doc = load(
+        r#"<list name="ml" type="math">1 2</list><group name="g">$ml</group><group name="g2">$g</group><conditionalContent name="cc"><case condition="true"><group name="x">$g2</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "1, 2");
+    // One of texts beside a list of maths is still the type error.
+    let doc = load(
+        r#"<list name="tl" type="text">a b</list><conditionalContent name="cc"><case condition="true"><group name="x">$tl</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+}
+
+/// A `<selectFromSequence>` of several picks is a collection of the type
+/// its `type` lists, compared by its items with a repeat of one name: its
+/// count is read in every case, and a property only it has is an error in
+/// the case without it (ADR 0143, decision 2, #3840).
+#[test]
+fn a_select_from_sequence_of_several_picks_is_a_collection_in_a_branch_interface() {
+    let src = |p: &str| {
+        format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2 3" valueName="v"><number>$v</number></repeat></case><else><selectFromSequence name="x" from="3" to="4" numToSelect="2"/></else></conditionalContent><p name="p">{p}</p>"#
+        )
+    };
+    let mut doc = load(&src("$cc.x.numItems")).unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "2");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "3");
+    let doc = load(&src("$cc.x.displayDigits")).unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0093"]);
+}
