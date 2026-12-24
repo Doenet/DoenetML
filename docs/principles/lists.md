@@ -281,8 +281,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList'
     cells:
-        ref: "#2957, #4643"
-        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
+        ref: "#4643"
+        reason: "an extend of the paragraph shows the iterations with commas"
         fails:
             - "after the load: shows"
 ```
@@ -486,7 +486,7 @@ expectedFailures:
         fails:
             - 'no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #4681, #3796, #4315"
+        ref: "#4681, #3796, #4315"
         reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
         fails:
             - "after the load: shows"
@@ -649,8 +649,8 @@ expectedFailures:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $b.text is'
             - 'after the load: $c.text is'
@@ -689,8 +689,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -723,8 +723,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -758,8 +758,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837, #4689"
-        reason: "the deprecation warning marks the whole tag; a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        ref: "#3837, #4689"
+        reason: "a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: $b.text is'
@@ -2772,11 +2772,7 @@ expectedFailures:
         reason: "numItems after a property of several values is refused (cells-path-too-deep)"
         fails:
             - 'after the load: q3 shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs.numItems"'
 ```
 
 ```yaml case
@@ -3591,17 +3587,11 @@ expectedFailures:
         reason: "a property after the conditional is an unknown reference that says nothing of a name, and an index after it is refused (cells-not-indexable)"
         fails:
             - 'after step 1 (load): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 1 (load): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 2 (setBoolean): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 3 (reload): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -4047,12 +4037,6 @@ expectedFailures:
             - 'after step 2 (load): no error at "$r[2][2]" quoting ["$r[2][2]","$r[2].x","<repeatForSequence>","2 components"]'
             - 'after step 3 (load): p shows'
             - 'after step 3 (load): no error at "$r[1][2]" quoting ["$r[1][2]","$r[1].w","<repeat>","2 components"]'
-            - 'after step 6 (load): no error at "$s[1]" quoting ["$s[1]","option 1"]'
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 1"]'
-            - 'after step 6 (load): no error at "$s[3]" quoting ["$s[3]","option 1"]'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[1]"'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[2]"'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[3]"'
             - 'after step 7 (load): no error at "$g[1]" quoting ["$g[1]","$g.x","<group>","2 components"]'
             - 'after step 7 (load): no error at "$g[2]" quoting ["$g[2]","$g.m","<group>","2 components"]'
             - 'after step 7 (load): no error at "$g[3]" quoting ["$g[3]","<group>","2 components"]'
@@ -4396,21 +4380,12 @@ expectedFailures:
         reason: "an index through a group holding a bare $cc or $s is refused (cells-not-indexable), a collect of groups is refused, an index into a sort's math is a silent blank, an index past a point's end is a blank with no box, and the error after a group of several doesn't say how many it holds"
         fails:
             - 'after step 1 (load): q shows'
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[1]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[2]"'
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
             - 'after step 5 (load): p shows'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$g[2]"'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[2]"'
-            - 'after step 6 (load): no error at "$g[1]" quoting ["$g[1]","4 components"]'
-            - 'after step 6 (load): no error at "$h[1]" quoting ["$h[1]","4 components"]'
-            - 'after step 6 (load): unexpected error cells-not-indexable at "$g[1]"'
-            - 'after step 6 (load): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 8 (load): q shows'
             - 'after step 8 (load): no error at "$sh[1][2]"'
             - 'after step 9 (load): q shows'
@@ -5846,15 +5821,13 @@ expectedFailures:
             - 'after the load: no warning at "$k3"'
     cells:
         ref: "#3826, #3539"
-        reason: "type on a repeat is refused, and a list or a math compared with true gives no warning"
+        reason: "a math's entries read as texts by a repeat's type are refused, and a list or a math compared with true gives no warning"
         fails:
-            - 'after the load: d1 shows'
             - 'after the load: d2 shows'
-            - 'after the load: d3 shows'
             - 'after the load: no warning at "$k1"'
             - 'after the load: no warning at "$k2"'
             - 'after the load: no warning at "$k3"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$k2\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
 ```
 
 
@@ -6668,16 +6641,11 @@ expectedFailures:
             - 'after the load: no warning at "$g"'
     cells:
         ref: "#3015, #3796"
-        reason: "a reference to a repeat, a selection of several or a group in a number is an error, with an error box"
+        reason: "a bare reference to a select of several picks in a number is refused (cells-banned), where a repeat or a group holding one is the blank with a warning"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$r"'
             - 'after the load: no warning at "$s"'
-            - 'after the load: no warning at "$q"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$r</number>"'
             - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
 ```yaml case
@@ -7183,7 +7151,6 @@ expectedFailures:
         reason: "unsupported: an evaluation inside a math given a list; a point of a list in brackets is an arity error; g(3, 4) shows a tuple"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point>($l, 7)</point>"'
 ```
 
 ```yaml case
@@ -7201,11 +7168,10 @@ expect:
         - { level: warning, marks: $s, code: doenet-w0203 }
 expectedFailures:
     cells:
-        ref: "#3847, #4768"
-        reason: "a collect has no value, so it is no list and gives no warning; a sequence in LaTeX braces is read as one value, a blank with a warning"
+        ref: "#4768"
+        reason: "a sequence in LaTeX braces is read as one value, a blank with a warning, not a set of its item"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$c"'
             - 'after the load: unexpected warning doenet-w0203 at "$s"'
 ```
 
@@ -9330,8 +9296,6 @@ expectedFailures:
             - 'after the load: no info at "$so'
             - 'after the load: no info at "$sh'
             - 'after the load: no info at "$r'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($so, 7)</math>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($sh, 7)</math>"'
 ```
 
 ```yaml case
@@ -9420,11 +9384,7 @@ expectedFailures:
         reason: "a list in a point's brackets is an arity error"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point>($l, $e)</point>"'
-            - 'unexpected error cells-unsupported at "<point>(1, $l, $e, 2)</point>"'
             - 'unexpected error cells-bad-math at "<point>(<sequence length=\"$n\"/>)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point>(<sequence length=\"$n\"/>, $e)</point>"'
-            - 'unexpected error cells-bad-math at "<point>(1, <sequence length=\"$n\"/>, $e, 2)</point>"'
             - "after step 1 (typeMath): shows"
             - 'no info at "$l"'
             - 'no info at "$e"'
@@ -11104,15 +11064,6 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
-expectedFailures:
-    cells:
-        ref: "#2982"
-        reason: "an index into a list past a reference, where a component written after it has its own hide, is refused: which entry it is, and so whether it is hidden, isn't known at load"
-        fails:
-            - 'after the load: $l[2] is'
-            - 'after the load: $l[3] is'
-            - 'after the load: $l[4] is'
-            - 'after the load: $l[5] is'
 ```
 
 ```yaml case
@@ -11307,8 +11258,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#3645, #2957, #4501"
-        reason: "the cumulativeSum's displayDigits is dropped, a sum of a tally's counts is NaN, and the warning is at the whole tag"
+        ref: "#3645, #4501"
+        reason: "the cumulativeSum's displayDigits is dropped, and a sum of a tally's counts is NaN"
         fails:
             - 'after the load: shows'
 ```

@@ -697,7 +697,7 @@ expectedFailures:
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
     cells:
-        ref: "#4534, #2957"
+        ref: "#4534"
         reason: "a group of several is read as its product or refused, cells-bad-math, with no warning at the reference"
         fails:
             - "after the load: shows"
@@ -1765,10 +1765,10 @@ expectedFailures:
             - 'after the load: no error at "$A[2]"'
     cells:
         ref: "#3496"
-        reason: "a blank, with no diagnostic"
+        reason: "the error marks the paragraph the reference is the only content of, not the reference"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "$A[2]"'
+            - 'after the load: unexpected error cells-no-entry at "<p>$A[2]</p>"'
 ```
 
 ### math.list: `list` is a tuple's entries as a list; `numListItems` is retired

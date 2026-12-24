@@ -607,6 +607,16 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.type_mix(node, &message)
             }
+            // A repeat, a select of several or a group holding a repeat is
+            // several components, not the one value a `<number>` reads: a
+            // type mismatch, the blank (LISTS-1.7, #3015), as in a math.
+            ChildValue::Reference(p)
+                if shows_number && self.rd.names_several_whole(&self.ar, t, *p) =>
+            {
+                let node = self.ar.refs[p.index()].node;
+                let message = list_in_math(&self.rd.dast.macro_display(node));
+                self.ar.type_mix(node, &message)
+            }
             // A group of several is read as its content (PLACEMENT-1.1):
             // math text of it.
             ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {

@@ -949,12 +949,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"1 $t\""'
-    cells:
-        ref: "#3826"
-        reason: "the first iteration is a blank: ＿, 6"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0081 at \"for=\\\"1 $t\\\"\""
 ```
 
 ```yaml case
@@ -1260,11 +1254,6 @@ expectedFailures:
         fails:
             - 'after the load: no error at "$e.P" quoting ["$e.P"]'
             - 'after the load: unexpected error doenet-e0081 at "for=\"$l\""'
-    cells:
-        ref: "#3826"
-        reason: "type on a repeat is refused, and a name after the value is an unknown property"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case
@@ -1290,9 +1279,7 @@ expectedFailures:
         reason: "a repeat over an empty list of texts stops the load"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```

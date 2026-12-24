@@ -40,6 +40,9 @@ impl SourceReader<'_> {
         {
             return None;
         }
+        if let Some(n) = self.written_latex_matrix_entries(el.node, path) {
+            return Some(n);
+        }
         let mt = self.math_text(self.dast.children(el.node)).ok()?;
         if !mt.macros.is_empty() {
             return None;
@@ -61,6 +64,53 @@ impl SourceReader<'_> {
             .iter()
             .any(|t| t.opens() || t.closes() || *t == Token::Comma);
         (!bracketed).then_some(0)
+    }
+
+    /// A math written `format="latex"` as one matrix of literal entries
+    /// (`\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}`): its rows, the
+    /// entries of row `path[0]`, and none inside an entry that is a number
+    /// (#4547). `None` for anything else.
+    fn written_latex_matrix_entries(&self, node: NodeId, path: &[usize]) -> Option<usize> {
+        let d = self.dast;
+        let format: String = d
+            .attr_children(d.attr_peek(node, "format")?)
+            .iter()
+            .map(|&c| d.str(c))
+            .collect();
+        if !format.trim().eq_ignore_ascii_case("latex") {
+            return None;
+        }
+        let kids = d.children(node);
+        if kids.iter().any(|&k| d.kind(k) != NodeKind::Text) {
+            return None;
+        }
+        let text: String = kids.iter().map(|&k| d.str(k)).collect();
+        let body = text.trim();
+        let kind = [
+            "bmatrix", "pmatrix", "matrix", "vmatrix", "Bmatrix", "Vmatrix",
+        ]
+        .into_iter()
+        .find(|k| body.starts_with(&format!("\\begin{{{k}}}")))?;
+        let inner = body
+            .strip_prefix(&format!("\\begin{{{kind}}}"))?
+            .strip_suffix(&format!("\\end{{{kind}}}"))?;
+        if inner.contains("\\begin") {
+            return None;
+        }
+        let rows: Vec<Vec<&str>> = inner
+            .split("\\\\")
+            .filter(|r| !r.trim().is_empty())
+            .map(|r| r.split('&').map(str::trim).collect())
+            .collect();
+        match path {
+            [] => Some(rows.len()),
+            [r] => rows.get(r.checked_sub(1)?).map(Vec::len),
+            [r, c] => {
+                let entry = rows.get(r.checked_sub(1)?)?.get(c.checked_sub(1)?)?;
+                entry.parse::<f64>().is_ok().then_some(0)
+            }
+            _ => None,
+        }
     }
 
     /// A `<matrix>` written as `<row>`s of literal text alone, its rows as

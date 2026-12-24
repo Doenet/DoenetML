@@ -535,7 +535,7 @@ fn entry_wire(
 /// number it writes (`SymKind::TextAsNumber`). `None` for an entry of the
 /// list's type, for a text in a math list, whose entry reads it as the
 /// expression it writes, and for one the records don't type.
-fn fit_entry(
+pub(crate) fn fit_entry(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     kind: EntryKind,
@@ -797,6 +797,14 @@ pub(crate) mod evaluate {
             // is): accepted and read back (#2866).
             createVectors: On,
             createIntervals: On,
+            // Read where it is compared (ADR 0041, decision 7), as a
+            // `<math>`'s: its entries match in any order.
+            unordered: Flag(false),
+            // How the text of its `input` is read, as a `<math>`'s (ADR
+            // 0083, 0104), as the current core's.
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            parseScientificNotation: Bool(false),
         }
         planner: Plan(plan),
     }
@@ -817,6 +825,15 @@ pub(crate) mod evaluate {
             tuple: false,
             blank: false,
         };
+        // Its text read as a `<math>`'s, by its `splitSymbols`,
+        // `functionSymbols` and `parseScientificNotation`, as the current
+        // core's; its `format` not (#2866).
+        let read = crate::components::operators::over_math::reading(ctx, &[])
+            .map(|mut opts| {
+                opts.latex = false;
+                opts
+            })
+            .filter(|opts| !opts.is_default());
         // A list whose items are no values a function takes, given whole:
         // a blank, with a warning at it (#4581).
         let mut pieces = pieces;
@@ -934,7 +951,13 @@ pub(crate) mod evaluate {
                     ListEntry::Ref(_) | ListEntry::Math(_) => count.fixed = false,
                     ListEntry::Text(..) => {}
                 }
-                if let Some(id) = ctx.entry_math(&entry) {
+                let id = match (&entry, &read) {
+                    (ListEntry::Text(_, text), Some(opts)) => {
+                        Some(ctx.text_math_as(text, opts.clone()))
+                    }
+                    _ => ctx.entry_math(&entry),
+                };
+                if let Some(id) = id {
                     out.push(Source::sym_expr(id, Post::None).into());
                 }
             }

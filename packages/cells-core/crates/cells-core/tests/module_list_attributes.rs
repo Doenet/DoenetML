@@ -51,3 +51,26 @@ fn an_index_into_a_search_sorted_of_a_list_attribute_reads_its_entry() {
     let src = r#"<setup><module name="d"><moduleAttributes><numberList name="values"/></moduleAttributes><setup><searchSorted name="f" allowUnsorted target="$values">$values</searchSorted></setup><p name="q">$f[1] $f</p></module></setup><module copy="$d" values="3 1 2" name="m"/>"#;
     assert_eq!(shown(src, "m.q"), "3 3, 1, 2");
 }
+
+#[test]
+fn an_evaluation_of_a_module_attribute_function_in_math_reads_what_the_module_is_given() {
+    // ADR 0117, ADR 0088 (CORE-REQUESTS row 214): a function a
+    // `<moduleAttributes>` declares may be given other content by the
+    // module's attribute, so an evaluation of it in a number or a math
+    // is not its written formula inlined: `x(4-x)` at 1 is 3, not 1.
+    let doc = load(
+        r#"<function name="f">x(4-x)</function>
+        <module name="c" function="$f"><moduleAttributes><function name="function">x</function></moduleAttributes>
+        <number name="q">$$function(1)</number><math name="m">$$function(1)</math>
+        <number name="e"><evaluate function="$function" input="1"/></number><p name="p">$$function(1)</p></module>
+        <module name="d"><moduleAttributes><function name="function">x^2</function></moduleAttributes>
+        <number name="q">$$function(3)</number></module>"#,
+    )
+    .unwrap();
+    for n in ["c.q", "c.m", "c.e", "c.p"] {
+        assert_eq!(doc.rendered_text(doc.resolve_path(n).unwrap()), "3", "{n}");
+    }
+    // Given nothing, it is its default.
+    assert_eq!(doc.rendered_text(doc.resolve_path("d.q").unwrap()), "9");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
