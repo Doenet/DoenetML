@@ -38,6 +38,9 @@ component! {
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
+        // What a full simplify of its value assumes, as written, else the
+        // blank, as a `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
@@ -58,6 +61,8 @@ component! {
         // simplify one of its levels (ADR 0095).
         simplify: Text,
         expand: On,
+        // What a full simplify of its value assumes (ADR 0102).
+        assumptions: Math,
     }
     children: List,
     planner: Plan(plan),
@@ -98,29 +103,38 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     // shape depends on it.
     let population = attrs.population.literal().map(|v| v != 0.0);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
-    let expr = match population {
+    let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+    let symbolic = match population {
         Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {
             let args = over_math::operand_exprs(ctx, &pieces)?;
-            let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
             let post = over_math::simplify_post(simplify, attrs.expand);
-            if over_math::one_value(ctx, &pieces, false).is_some() {
+            Some(if over_math::one_value(ctx, &pieces, false).is_some() {
                 // One math value: its entries, reduced inside it (ADR 0063).
                 let id = ctx.operator_expr(&args, |texts| texts[0].clone());
-                kind.expr(
-                    Some(id),
-                    over_math::reduce_post(reduction, population, post),
-                )
+                (id, over_math::reduce_post(reduction, population, post))
             } else {
                 let twice = [args.as_slice(), args.as_slice()].concat();
                 let id = ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
                 if let Some(opts) = over_math::operand_reading(ctx) {
                     ctx.read_as(id, opts);
                 }
-                kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
-            }
+                (id, over_math::numbers_post(ctx, kind, &args, post))
+            })
         }
-        _ => Wire::absent(),
+        _ => None,
     };
+    let expr = match symbolic {
+        Some((id, post)) => kind.expr(Some(id), post),
+        None => Wire::absent(),
+    };
+    let (expr, assumptions) = over_math::assuming(
+        ctx,
+        &mut wiring,
+        attrs.assumptions.as_deref(),
+        symbolic.filter(|_| simplify == crate::program::Simplify::Full),
+        attrs.expand,
+        expr,
+    )?;
     let none_written = pieces.is_empty();
     let args = operands_up_to(
         ctx,
@@ -144,6 +158,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         expr,
         population: Wire::scalar(attrs.population, GivenId::Attr(attr::population, 0)),
         value,
+        assumptions,
     });
     Ok(wiring)
 }

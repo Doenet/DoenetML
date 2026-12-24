@@ -414,7 +414,23 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
             for (name, v) in f.args {
                 args.insert(name, v);
             }
-            diags.push(Diagnostic::accessibility(1, f.code, f.at, f.message, args));
+            // The attribute that sets it, written last in the document
+            // (#4611): an element's attributes in the order written.
+            let mark = f
+                .keys
+                .iter()
+                .filter_map(|&key| {
+                    let node = s.at(key)?;
+                    let attr = d.attr_peek(node, key.name())?;
+                    Some(((node, attr), key))
+                })
+                .max_by_key(|&(at, _)| at);
+            let mut d = Diagnostic::accessibility(1, f.code, f.at, f.message, args);
+            if let Some(((node, _), key)) = mark {
+                d.node = Some(node);
+                d.attribute = Some(key.name().to_string());
+            }
+            diags.push(d);
         }
     }
     Arc::new(Scope { styles, palette })

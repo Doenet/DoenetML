@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 39,
-            "computed": 192,
-            "meta": 6,
+            "computed": 189,
+            "meta": 5,
             "style": 9
         },
-        "missing_properties": 246,
+        "missing_properties": 242,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 489,
+        "refused_attributes": 486,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -766,8 +766,7 @@
             "attributes": 28,
             "missing": {
                 "attribute echo": ["assumptions"],
-                "computed": ["anchor", "unordered"],
-                "meta": ["draggable"]
+                "computed": ["unordered"]
             },
             "properties": 50,
             "refused": [
@@ -777,10 +776,7 @@
                 "unordered",
                 "createVectors",
                 "createIntervals",
-                "assumptions",
-                "draggable",
-                "anchor",
-                "positionFromAnchor"
+                "assumptions"
             ]
         },
         "ellipsis": {
@@ -869,8 +865,7 @@
         "evaluate": {
             "attributes": 32,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["formula"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 53,
             "refused": [
@@ -1195,9 +1190,7 @@
         },
         "legend": {
             "attributes": 13,
-            "missing": {
-                "computed": ["label"]
-            },
+            "missing": {},
             "properties": 15,
             "refused": ["applyStyleToLabel"]
         },

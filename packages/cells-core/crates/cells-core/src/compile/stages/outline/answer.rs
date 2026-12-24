@@ -178,8 +178,28 @@ impl Outlining<'_> {
             }
         }
         // An answer that makes no response reads its input itself, its own
-        // response that input's.
-        if self.rd().answer_responses_of(t, e).is_empty() {
+        // response that input's. A choice input its awards' `<when>`s
+        // decide on is a response, whose submitted text says whether a
+        // choice was made (ANSWERS-1.9, #3754).
+        let kids = self.rd().elem_children(t, e);
+        let row = |k: ElemId| &self.outlined(t).elems[k.index()];
+        let choice_by_whens = matches!(
+            &kids
+                .iter()
+                .copied()
+                .filter(|&k| row(k).written() != NodeId::NONE
+                    && row(k).component_type.response().is_some())
+                .collect::<Vec<_>>()[..],
+            [ci] if matches!(row(*ci).component_type.response(), Some(ResponseKind::Index(_)))
+        ) && kids.iter().any(|&a| {
+            row(a).component_type.plays(Role::Award)
+                && self
+                    .rd()
+                    .elem_children(t, a)
+                    .iter()
+                    .any(|&w| row(w).component_type.plays(Role::When))
+        });
+        if self.rd().answer_responses_of(t, e).is_empty() && !choice_by_whens {
             return;
         }
         let mut inputs: Vec<ElemId> = Vec::new();

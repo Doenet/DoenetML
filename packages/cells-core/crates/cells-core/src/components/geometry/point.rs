@@ -139,7 +139,7 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
 /// children, each overridden by `x` or `y`; its constraints, applied in
 /// order, make what it shows of them (ADR 0080).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    plan_as(ctx, ComponentType::Point, [])
+    plan_as(ctx, ComponentType::Point, Vec::new())
 }
 
 /// Plans an element of `component_type`, whose table starts as a point's
@@ -149,7 +149,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 pub(super) fn plan_as(
     ctx: &mut PlanCtx<'_, '_>,
     component_type: ComponentType,
-    extra: impl IntoIterator<Item = Wire>,
+    // A Vec, not a generic, so one copy serves every caller.
+    extra: Vec<Wire>,
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
