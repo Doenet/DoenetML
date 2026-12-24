@@ -1713,9 +1713,9 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"C\"'
     cells:
         ref: "#3444, #3075"
-        reason: "the point whose number of coordinates is known only as the document runs is an error, and the warning about a head that is not used marks the whole vector"
+        reason: "a vector given a head, a tail and a displacement is a blank while its head is"
         fails:
-            - "after the load: p shows"
+            - "after the load: q shows"
 ```
 
 ```yaml case

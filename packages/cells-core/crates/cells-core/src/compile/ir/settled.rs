@@ -234,6 +234,17 @@ pub(in crate::compile) struct Settled {
     /// name after the copy that none of its clones has, its value or
     /// index, reads the iteration's.
     pub(in crate::compile) iteration_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each repeat a copy rebuilt from one written in another repeat's
+    /// iteration (`<group extend="$r[2]"/>` holding one, #3811), by its
+    /// body template: its extend, planned from the template it is in. A
+    /// name in the body is looked for in the iterations the extend goes
+    /// through, where it is written, before what is around the copy.
+    pub(in crate::compile) bodies_from_iterations: crate::fx::HashMap<TemplateId, RefId>,
+    /// The same extends for the names in the source's attributes
+    /// (`length="$v"`), by (template, name scope of the copy, the source's
+    /// node); None where two copies there go through different iterations.
+    pub(in crate::compile) attrs_from_iterations:
+        crate::fx::HashMap<(TemplateId, ElemId, NodeId), Option<RefId>>,
     /// Container copies of a pick of a select (`<p extend="$s"/>`), made of
     /// clones of what the option holds, by the reference to the pick: hidden
     /// with the select when it names the select whole (INHERITANCE-2.4).
