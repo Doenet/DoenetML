@@ -4152,21 +4152,33 @@ expectedFailures:
             - 'after step 4 (load): shows'
             - 'after step 6 (setBoolean): shows'
     cells:
-        ref: "#4600, #4017"
-        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes"
+        ref: "#4600, #4017, #4776"
+        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes; and the case lists no info for a tag made from a name in a conditionalContent with no else, which the cells core gives (doenet-i0055, VALUES-1.2)"
         fails:
-            - 'after step 4 (load): shows'
+            - "after step 4 (load): shows"
             - 'after step 4 (load): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 4 (load): unexpected error doenet-w0104 at "$x"'
-            - 'after step 5 (setBoolean): shows'
+            - "after step 5 (setBoolean): shows"
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 6 (setBoolean): shows'
+            - "after step 6 (setBoolean): shows"
             - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 7 (setBoolean): shows'
+            - "after step 7 (setBoolean): shows"
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 7 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
 ```
 
 ```yaml case
