@@ -71,6 +71,8 @@ impl Seal<'_> {
             types: &mut types,
             walks: Default::default(),
             collects: Default::default(),
+            math_rows: Default::default(),
+            to_math_rows: Default::default(),
             has_symbol: Default::default(),
             reads: Default::default(),
             leaf_shapes: Default::default(),
@@ -369,6 +371,12 @@ struct Types<'s, 'a> {
     walks: HashMap<(TemplateId, RefId), (Walk, bool)>,
     /// What each collect gathers, by (template, element).
     collects: HashMap<(TemplateId, ElemId), Collected>,
+    /// The collects of maths that gather entries of a list of maths, which
+    /// are no elements (`collect.list-entries`, #3849).
+    math_rows: HashSet<(TemplateId, ElemId)>,
+    /// The references to an item of one of them, with the type it gathers: a
+    /// math, whatever else the collect gathers.
+    to_math_rows: HashMap<(TemplateId, RefId), ComponentType>,
     /// Whether each math text has a free symbol, by expression.
     has_symbol: HashMap<ExprId, bool>,
     /// The ports read while typing one port, as (template, template
@@ -700,7 +708,15 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 // An element with no port `k` (an error box, which has no
                 // props) adds nothing; the build reports what it names.
-                cands.into_iter().fold(PortType::Num, |ty, (ct, ce)| {
+                // The `expr` of an item of a collect that gathers entries of a
+                // list of maths is a math (#3849).
+                let to_rows = self.names_row_math(t, p, |_, (expr, _)| expr == usize::from(k));
+                let from = if to_rows {
+                    PortType::Math
+                } else {
+                    PortType::Num
+                };
+                cands.into_iter().fold(from, |ty, (ct, ce)| {
                     let k = match reader {
                         Some(r) if iface => {
                             match r.stand_in_prop(self.row(ct, ce).component_type, k as usize) {
@@ -824,6 +840,9 @@ impl<'s, 'a> Types<'s, 'a> {
         // writes, which the build parses in the tick (`SymKind::TextAsMath`,
         // REFERENCES-2.2, ADR 0064 §3), so the math is symbolic.
         if matches!(cells.types[0], PortType::Math | PortType::Text) {
+            return true;
+        }
+        if self.reads_row_math(t, p) {
             return true;
         }
         cells.at.iter().any(|&(ct, ce, pi)| {
@@ -1063,6 +1082,7 @@ impl<'s, 'a> Types<'s, 'a> {
             cells.mixed = false;
             return Ok(cells);
         }
+        let rows = self.reads_row_math(t, p);
         let entries = &self.seal.ar.refs[p.index()].entries;
         // An entry is one value: a tuple when it is several cells.
         if let Some(last) = entries.last() {
@@ -1082,6 +1102,7 @@ impl<'s, 'a> Types<'s, 'a> {
             if entry.in_handle() {
                 let math = cells.types.len() == 1
                     && (cells.types[0] == PortType::Math
+                        || rows
                         || cells.at.iter().any(|&(ct, ce, pi)| {
                             let ty = self.row(ct, ce).component_type;
                             ty.expr_of(pi).is_some_and(|x| {
@@ -1107,6 +1128,31 @@ impl<'s, 'a> Types<'s, 'a> {
         Ok(cells)
     }
 
+    /// Whether `p` names an item of a collect that gathers entries of a list
+    /// of maths, each a symbolic `<math>` the build makes and no element of
+    /// a template (`collect.list-entries`, #3849), by a prop `is` accepts,
+    /// given the positions of its `expr` and `value`.
+    fn names_row_math(
+        &self,
+        t: TemplateId,
+        p: RefId,
+        is: impl Fn(Option<RefProp>, (usize, usize)) -> bool,
+    ) -> bool {
+        self.to_math_rows
+            .get(&(t, p))
+            .and_then(|ty| ty.math_ports())
+            .is_some_and(|ports| is(self.seal.ar.refs[p.index()].prop, ports))
+    }
+
+    /// Whether `p` names such an item's value, which stands for its `expr`.
+    fn reads_row_math(&self, t: TemplateId, p: RefId) -> bool {
+        self.names_row_math(t, p, |rp, (expr, value)| match rp.map(|rp| rp.sel) {
+            None => true,
+            Some(PropSel::At(PropAt::Position(i))) => i == expr || i == value,
+            Some(_) => false,
+        })
+    }
+
     /// `ref_cells` before the plan's entry steps: the cells of the port.
     fn port_cells(
         &mut self,
@@ -1115,8 +1161,11 @@ impl<'s, 'a> Types<'s, 'a> {
         p: RefId,
         check: bool,
     ) -> std::result::Result<Cells, Failure> {
-        let plan = &self.seal.ar.refs[p.index()];
         let Target { at, lands } = self.walk(t, p);
+        let to_rows = self.names_row_math(t, p, |rp, (expr, _)| {
+            rp.is_some_and(|rp| rp.sel == PropSel::At(PropAt::Position(expr)))
+        });
+        let plan = &self.seal.ar.refs[p.index()];
         let mut cells = Cells {
             plan: p,
             types: Vec::new(),
@@ -1187,9 +1236,17 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             Walk::Missing => {
                 cells.lands = false;
+                if to_rows {
+                    cells.types = vec![PortType::Math];
+                } else if self.reads_row_math(t, p) {
+                    cells.types = vec![PortType::Num];
+                }
                 return Ok(cells);
             }
         };
+        if to_rows {
+            cells.types = vec![PortType::Math];
+        }
         for (k, (ct, ce)) in cands.into_iter().enumerate() {
             // A group of one collection read as a value is that collection
             // (`<list><repeat>…</repeat></list>`, #3822).
@@ -1488,6 +1545,7 @@ impl<'s, 'a> Types<'s, 'a> {
 
     fn walk_uncached(&mut self, t: TemplateId, p: RefId) -> Target {
         let plan = &self.seal.ar.refs[p.index()];
+        let from = t;
         let mut t = t;
         for _ in 0..plan.hops {
             let Some((pt, _)) = self.seal.templates[t.index()].parent else {
@@ -1577,6 +1635,9 @@ impl<'s, 'a> Types<'s, 'a> {
                                 Body::Collect { component_type },
                             ) => {
                                 let (items, varies) = self.collected(ct, ce, *component_type);
+                                if self.math_rows.contains(&(ct, ce)) {
+                                    self.to_math_rows.insert((from, p), *component_type);
+                                }
                                 lands &= varies;
                                 elems.extend(items);
                             }
@@ -1664,6 +1725,7 @@ impl<'s, 'a> Types<'s, 'a> {
             Walk::Scope(ts) => ts.into_iter().map(|t| (t, None, true)).collect(),
             Walk::Points | Walk::Missing => Vec::new(),
         };
+        let mut rows = false;
         for (rt, re, in_repeat) in roots {
             self.gather(
                 rt,
@@ -1672,8 +1734,12 @@ impl<'s, 'a> Types<'s, 'a> {
                 in_repeat,
                 &mut out,
                 &mut varies,
+                &mut rows,
                 &mut seen,
             );
+        }
+        if rows {
+            self.math_rows.insert((t, e));
         }
         (out, varies)
     }
@@ -1689,6 +1755,7 @@ impl<'s, 'a> Types<'s, 'a> {
         in_repeat: bool,
         out: &mut Vec<(TemplateId, ElemId)>,
         varies: &mut bool,
+        rows: &mut bool,
         seen: &mut HashSet<(TemplateId, ElemId)>,
     ) {
         if let Some(e) = e
@@ -1714,9 +1781,24 @@ impl<'s, 'a> Types<'s, 'a> {
                         *varies |= in_repeat;
                         continue;
                     }
+                    *rows |= row.component_type.rows_gathered_as_math(component_type)
+                        && (row.children.is_empty()
+                            || row.children.iter().any(|c| {
+                                !matches!(c, Child::Elem(x)
+                                    if tpl.row(*x).component_type == component_type)
+                            }));
                     match row.body {
                         Body::Repeat { template } => {
-                            self.gather(template, None, component_type, true, out, varies, seen);
+                            self.gather(
+                                template,
+                                None,
+                                component_type,
+                                true,
+                                out,
+                                varies,
+                                rows,
+                                seen,
+                            );
                         }
                         Body::Choice(cid) => {
                             // What a case holds is gathered while it is
@@ -1724,7 +1806,16 @@ impl<'s, 'a> Types<'s, 'a> {
                             let def = &self.seal.choices[cid.index()];
                             let varying = in_repeat || def.reactive;
                             for &b in &def.branches {
-                                self.gather(b, None, component_type, varying, out, varies, seen);
+                                self.gather(
+                                    b,
+                                    None,
+                                    component_type,
+                                    varying,
+                                    out,
+                                    varies,
+                                    rows,
+                                    seen,
+                                );
                             }
                         }
                         Body::Collect { component_type: ct } => {
@@ -1732,11 +1823,21 @@ impl<'s, 'a> Types<'s, 'a> {
                             if ct == component_type && seen.insert((t, k)) {
                                 let (items, v) = self.collected(t, k, ct);
                                 *varies |= v;
+                                *rows |= self.math_rows.contains(&(t, k));
                                 out.extend(items);
                             }
                         }
                         Body::Plain if row.component_type.collected_through() => {
-                            self.gather(t, Some(k), component_type, in_repeat, out, varies, seen);
+                            self.gather(
+                                t,
+                                Some(k),
+                                component_type,
+                                in_repeat,
+                                out,
+                                varies,
+                                rows,
+                                seen,
+                            );
                         }
                         Body::Plain => {}
                     }
@@ -1753,6 +1854,10 @@ impl<'s, 'a> Types<'s, 'a> {
                                 out.push((ct, ce));
                                 *varies |= in_repeat;
                             }
+                            *rows |= self
+                                .row(ct, ce)
+                                .component_type
+                                .rows_gathered_as_math(component_type);
                         }
                     }
                 }

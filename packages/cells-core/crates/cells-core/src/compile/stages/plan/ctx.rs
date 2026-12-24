@@ -1904,6 +1904,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
     }
 
+    /// Whether reference `p` reads what a conditional with no `<else>`
+    /// shows, missing while no case is.
+    pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].steps.iter().any(|s| {
+            matches!(s, Step::Iface(cid, _) if {
+                let def = self.p.rd.choice(*cid);
+                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+            })
+        })
+    }
+
     /// The case the `<conditionalContent>` written at `node` in this
     /// element shows: a reference to its `choice` (1-based, 0 for none),
     /// and its cases' templates. An error when no such choice was built
@@ -3100,7 +3111,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// alone (no prop, no entry), as the records tell, or by a path
     /// through a repeat's iteration to an element of it (`$r[2].eq`), as
     /// outlining made it: None for any other reference.
-    fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
+    pub(crate) fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;

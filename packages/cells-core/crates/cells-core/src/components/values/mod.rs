@@ -1598,7 +1598,7 @@ pub mod tuple {
         tags: ["tuple"],
         flags: [copyable, internal, owned],
         roles: [Item],
-        text: Math(value, x1),
+        text: Held(value),
         default_prop: value,
         props {
             n: by_planner { rendered },

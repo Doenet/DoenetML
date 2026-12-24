@@ -1500,8 +1500,24 @@ impl SourceReader<'_> {
 }
 
 impl SourceReader<'_> {
-    /// Whether reference `p`, planned from template `t`, names a `<list>`
-    /// written with nothing in it: no children, no `extend`.
+    /// What the conditional reference `p`, planned from `t`, names bare
+    /// stands for, every case holding one component of types that join:
+    /// the shown case's (CHOICES-1.8, #3015). None for anything else.
+    pub(in crate::compile) fn shown_by_choice(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let (rt, re) = self.static_target(ar, t, p)?;
+        if !matches!(self.outlined(rt).elems[re.index()].body, Body::Choice(c) if self.choice(c).reactive)
+        {
+            return None;
+        }
+        self.stand_in_plan(ar, t, p)
+            .or_else(|| self.cases_in_math(ar, t, p))
+    }
+
     /// The conditional reference `p`, planned from `t`, names bare, with
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default

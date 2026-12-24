@@ -1600,6 +1600,29 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A control direction's word to its code, and its code to
+                // its word (`$c.vectorControlDirections[2]`, `direction`).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::DirectionWord | SymKind::DirectionCode
+                    ) =>
+                {
+                    use crate::program::bezier_controls;
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let texts = self.sym.texts.as_mut();
+                    let value = match self.program.syms[s.index()].kind {
+                        SymKind::DirectionWord => {
+                            texts.and_then(|t| t.get(d)).and_then(bezier_controls::code)
+                        }
+                        _ => texts.map(|t| t.intern(bezier_controls::word(d))),
+                    };
+                    if let Some(v) = value {
+                        produced.write(input, v);
+                    }
+                    value.is_some()
+                }
                 // A boolean's word (a text input bound to a `<boolean>`,
                 // #3552): the word written, in any case, to its value; any
                 // other text is refused (#3543).

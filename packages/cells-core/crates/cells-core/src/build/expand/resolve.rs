@@ -610,7 +610,8 @@ impl<'c> Builder<'c> {
             return Ok(vec![self.const_slot(0.0)]);
         }
         // A generated entry's function symbols, the default's.
-        if let Some((_, text)) = then.words {
+        if let Some(k) = then.words {
+            let text = self.compiled.plans.entry_words[usize::from(k)].expect("kept with the plan");
             let s = self.const_slot(text.index() as f64);
             self.derived.insert(s, ValueType::Text);
             self.typed_slots.push((s, ValueType::Text));
