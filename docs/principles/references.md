@@ -4273,26 +4273,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4594, #3893, #3894, #4730"
-        reason: "a group in error in a case not shown is drawn as an error box; a group made from a select of several is refused (cells-banned) and one from a name in a pick (cells-unsupported), messages that do not quote the group; the error for `$outer[1].r` quotes `$outer.r`; no unique-variants info at a select whose numToSelect is a reference"
+        reason: "a group in error in a case not shown is drawn as an error box; a group made from a name in a pick is cells-uncopyable-type, a message that does not quote the group; the error for `$outer[1].r` quotes `$outer.r`; no unique-variants info at a select whose numToSelect is a reference"
         fails:
             - 'after the load: q shows'
-            - 'after the load: no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
-            - 'after the load: no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after the load: no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
-            - 'after the load: unexpected error cells-banned at "<group copy=\"$r3\"/>"'
-            - 'after the load: unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
-            - 'after step 1 (setBoolean): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
-            - 'after step 1 (setBoolean): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 1 (setBoolean): no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
-            - 'after step 2 (reload): no error at "<group copy=\"$r3\"/>" quoting ["$r3","<group>"]'
-            - 'after step 2 (reload): no error at "<group copyWithState=\"$r4\"/>" quoting ["$r4","<group>"]'
             - 'after step 2 (reload): no error at "<group extend=\"$s[1].r\"/>" quoting ["$s[1].r","<group>"]'
-            - 'after step 2 (reload): unexpected error cells-banned at "<group copy=\"$r3\"/>"'
-            - 'after step 2 (reload): unexpected error cells-banned at "<group copyWithState=\"$r4\"/>"'
             - 'after step 2 (reload): unexpected error cells-uncopyable-type at "<group extend=\"$s[1].r\"/>"'
 ```
 
