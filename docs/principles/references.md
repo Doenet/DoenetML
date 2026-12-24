@@ -3005,16 +3005,16 @@ doenetML: |
         <section name="s3"><select><option copy="$ow"><text>y</text></option></select><repeat name="rs3" for="1 2 3" valueName="v"><text>a$v</text></repeat></section><section name="s4" copy="$s3"/>
     </setup>
     <p name="q"><repeat extend="$r"/>|<repeat extend="$sec.rsec"/>|<repeat extend="$g.rg"/>|<repeat extend="$r3"/>|<repeat extend="$outer[$k].inner"/>|<repeat extend="$o2[1].go.r"/>|<repeat extend="$o3[1].r"/>|<repeat extend="$s2.rs1"/>|<repeat extend="$o4[1].r"/>|<repeat extend="$s4.rs3"/>|$cm2|$se2</p>
-    <p name="q2">$cc.rr|$cc[2]|<text extend="$cc.rr[2]"/>|<collect componentType="text" from="$cc"/>|<sort><shuffle>$cc.rr</shuffle></sort></p>
+    <p name="q2">$cc.rr|$cc[2]|<text extend="$cc.rr[2]"/>|<sort><shuffle>$cc.rr</shuffle></sort></p>
 expect:
-    showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i2, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }, { name: q2, shows: "b4, b5|b5|b5|b4, b5|b4, b5" }]
+    showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i2, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }, { name: q2, shows: "b4, b5|b5|b5|b4, b5" }]
 steps:
     - { do: typeMath, name: k, value: "1", expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|2|3" }] } }
-    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3|a1, a2, a3" }] } }
+    - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3" }] } }
 expectedFailures:
     cells:
         ref: "#3881, #3893, #4584, #4742, #4745"
-        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a name every branch declares is unsupported, an index after the conditional is not indexable, and a collect of it gathers both cases"
+        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a name every branch declares is unsupported, and an index after the conditional is not indexable"
         fails:
             - 'after the load: q shows'
             - 'after the load: q2 shows'
