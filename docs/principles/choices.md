@@ -3828,22 +3828,44 @@ steps:
           shows: "[false] hi ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] ( 1, 2 ) ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+    - do: reload
+      expect:
+          shows: "[true] ( 1, 2 ) ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 3 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
     cells:
         ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message doesn't quote the reference"
+        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
         fails:
-            - 'after the load: no error at "$cc[2]"'
+            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -5865,6 +5887,92 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$x"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: on a repeat, an index past what a select of several picks, a name the component in the branches doesn't hold, a name after a collection, and a name a branch lacks are each an error at the reference, before and after a reload
+doenetML: |
+    <setup>
+        <text name="y">t</text>
+        <select name="s" numToSelect="2"><option><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat></option><option><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></option></select>
+        <section name="sec"><select name="ss" numToSelect="2"><option><repeat name="rq" for="1 2" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rq" for="4 5" valueName="v"><text>b$v</text></repeat></option></select></section><section name="sec2" copy="$sec"/>
+        <conditionalContent name="cx"><case condition="false"><section name="x"><repeat name="rx" for="1 2" valueName="v"><text>a$v</text></repeat></section></case><else><section name="x"><repeat name="rx" for="4 5" valueName="v"><text>b$v</text></repeat></section></else></conditionalContent>
+        <conditionalContent name="cl"><case condition="false"><repeat name="rl" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><math>1</math></else></conditionalContent>
+        <conditionalContent name="cr"><case condition="false"><repeat name="rr" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><repeat name="rr" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <option name="o"><text>w</text></option>
+        <select name="su"><option copy="$o"><text>y</text></option><option><text>z</text></option></select>
+    </setup>
+    <p name="q"><repeat extend="$s[3].r"/>|<repeat extend="$sec2.ss[3].rq"/>|<repeat extend="$cx.x.y"/>|<repeat extend="$cr.rr.x.y"/>|<repeat extend="$cl.rl"/>|<repeat extend="$su.rr"/></p>
+    <p name="z">after</p>
+expect:
+    showsOf: [{ name: z, shows: after }]
+    diagnostics: &c7
+        - { level: error, marks: '$s[3].r' }
+        - { level: error, marks: '$sec2.ss[3].rq' }
+        - { level: error, marks: $cx.x.y }
+        - { level: error, marks: $cr.rr.x.y }
+        - { level: error, marks: $cl.rl }
+        - { level: error, marks: $su.rr }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: z, shows: after }], diagnostics: *c7 } }
+expectedFailures:
+    js:
+        ref: "#3906, #2674, #3886, #4744"
+        reason: "an index past the picks and a name or property after a collection are warnings (w0181, w0104, w0200); a name a branch lacks is marked at the repeat; a name no option holds, where an option is a copy with children of its own, is no diagnostic"
+        fails:
+            - 'after the load: no error at "$s[3].r"'
+            - 'after the load: no error at "$sec2.ss[3].rq"'
+            - 'after the load: no error at "$cx.x.y"'
+            - 'after the load: no error at "$cr.rr.x.y"'
+            - 'after the load: no error at "$cl.rl"'
+            - 'after the load: no error at "$su.rr"'
+            - 'after the load: unexpected warning doenet-w0200 at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after the load: unexpected error doenet-e0093 at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after step 1 (reload): no error at "$s[3].r"'
+            - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
+            - 'after step 1 (reload): no error at "$cx.x.y"'
+            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
+            - 'after step 1 (reload): no error at "$cl.rl"'
+            - 'after step 1 (reload): no error at "$su.rr"'
+            - 'after step 1 (reload): unexpected warning doenet-w0200 at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0093 at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
+    cells:
+        ref: "#3075, #4742, #4745"
+        reason: "each repeat is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
+        fails:
+            - 'after the load: no error at "$s[3].r"'
+            - 'after the load: no error at "$sec2.ss[3].rq"'
+            - 'after the load: no error at "$cx.x.y"'
+            - 'after the load: no error at "$cr.rr.x.y"'
+            - 'after the load: no error at "$cl.rl"'
+            - 'after the load: no error at "$su.rr"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
+            - 'after step 1 (reload): no error at "$s[3].r"'
+            - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
+            - 'after step 1 (reload): no error at "$cx.x.y"'
+            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
+            - 'after step 1 (reload): no error at "$cl.rl"'
+            - 'after step 1 (reload): no error at "$su.rr"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
 ```
 
 ```yaml case
@@ -8126,6 +8234,59 @@ expectedFailures:
 ```
 
 ---
+
+```yaml case
+name: an index after a conditional whose cases hold texts is an error, bare and on a tag, through a change and a reload
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><p>$cc[1]</p>
+expect:
+    shows: "[false] bye ⟦⟧"
+    diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] hi ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+    - do: reload
+      expect:
+          shows: "[true] hi ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><point extend="$cc[1]"/>
+      expect:
+          shows: "[false] bye ( ＿, ＿ ) ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "an index into a text is a warning, not an error, a blank, not an error box; on a point it is marked at the tag, and the point is (0, 0)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after the load: unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 2 (reload): shows'
+            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 2 (reload): unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
+    cells:
+        ref: "#4584"
+        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
+        fails:
+            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$cc[1]"'
+```
 
 ## Variants
 

@@ -14,11 +14,8 @@ chemistry/chemistryWordsLocale.test.ts
 chemistry/ion.test.ts
 chemistry/ionicCompound.test.ts
 chemistry/orbitalDiagram.test.ts
-conformance/collections.test.ts
-copying/collections_keep_their_kind.test.ts
 copying/container_copy_variants.test.ts
 copying/context_attributes.test.ts
-copying/copies_of_composites.test.ts
 copying/copy_and_copy_with_state.test.ts
 copying/copy_keeps_referents.test.ts
 copying/copy_of_extend.test.ts
@@ -31,14 +28,12 @@ copying/extend_parity.test.ts
 copying/extend_references.test.ts
 copying/external_references.test.ts
 copying/group_copy_variants.test.ts
-copying/list_extend_attributes.test.ts
 copying/never_shows_null.test.ts
 copying/sampler_copies.test.ts
 copying/type_change.test.ts
 copying/type_change_run_time.test.ts
 copying/unlinked copy.test.ts
 copying/unlinked_copy_reload.test.ts
-copying/wrappers_lists_and_counts.test.ts
 diagnostics/attributesThatDoNothing.test.ts
 diagnostics/blanksPerItem.test.ts
 diagnostics/choiceFeasibility.test.ts
