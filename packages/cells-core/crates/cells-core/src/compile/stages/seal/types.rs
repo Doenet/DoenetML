@@ -846,8 +846,30 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
             }
         }
+        // A point's `xs` is a list of its coordinates where it is compared:
+        // among other values (`$P.xs = $l`), or as an answer's content
+        // (ANSWERS-1.8). Elsewhere it is read as the point, which a new
+        // value writes coordinate by coordinate (ACTIONS-1.1).
+        let compared = !matches!(self.seal.ar.arena.get(id), Expr::Cell(_))
+            || self.row(t, e).component_type.def().machinery
+                == Some(crate::components::Machinery::Answer);
         for p in leaves {
             let shape = if shaped { self.shaped_leaf(t, p) } else { None };
+            // So read, it is a list, not its tuple (#2989, #3668).
+            let shape = match shape {
+                Some(LeafShape::Tuple { .. })
+                    if compared
+                        && self.seal.ar.refs[p.index()]
+                            .prop
+                            .is_some_and(|rp| rp.sel.is_list_parts()) =>
+                {
+                    Some(LeafShape::List {
+                        width: 1,
+                        bracket: Bracketed::None,
+                    })
+                }
+                shape => shape,
+            };
             let text = match shape {
                 Some(shape) => {
                     let cells = self.ref_cells(t, e, p, true)?;

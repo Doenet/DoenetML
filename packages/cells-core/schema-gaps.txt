@@ -55,7 +55,6 @@
 *@zThreshold                       #2866
 *.absoluteMeasurements             #2866
 *.allIterates                      #2866
-*.allowDilation                    #2866
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
@@ -91,7 +90,6 @@
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
-*.preserveSimilarity               #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.styleDescription                 #2866
@@ -204,9 +202,6 @@ cobwebPolyline@rotationCenter      #2866
 cobwebPolyline@rotationVertex      #2866
 cobwebPolyline@vertices            #2866
 cobwebPolyline@verticesDraggable   #2866
-cobwebPolyline.center              #2866
-cobwebPolyline.length              #2866
-cobwebPolyline.verticesDraggable   #2866
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866

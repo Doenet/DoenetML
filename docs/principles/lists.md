@@ -2963,13 +2963,6 @@ index through a reference in error, and at a cycle).
 name: a group of one stands for it
 doenetML: <group name="g"><point>(1,2)</point></group><p>$g.x $g[2]</p>
 expect: { shows: "(1, 2) 1 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "no `x` there"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
 ```
 
 ```yaml case
@@ -4482,53 +4475,31 @@ expectedFailures:
             - 'after step 9 (load): no error at "$h[5]"'
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
     cells:
-        ref: "#4584, #3853, #3015, #4716, #4546, #4714"
-        reason: "an index after a group of one, or through one holding a reference, is refused (cells-not-indexable), a bare $cc, $s or $x is refused, a collect of groups is refused, an index into a sort's math is a silent blank, and the error after a group of several doesn't say how many it holds"
+        ref: "#4584, #3853, #4716, #4546, #4714"
+        reason: "an index through a group holding a bare $cc or $s is refused (cells-not-indexable), a collect of groups is refused, an index into a sort's math is a silent blank, an index past a point's end is a blank with no box, and the error after a group of several doesn't say how many it holds"
         fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-not-indexable at "$g1[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g1[3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g2[$i]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g3[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g3[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g4[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g5[2][1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g6[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g7[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g8[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g9[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g1[$i]"'
+            - 'after step 1 (load): q shows'
             - 'after step 2 (load): p shows'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h4[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h5[1]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h5[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[1]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[2]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h7[2]"'
             - 'after step 4 (load): p shows'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$g2[2]"'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$g3[1]"'
+            - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
             - 'after step 5 (load): p shows'
             - 'after step 5 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 5 (load): unexpected error cells-not-indexable at "$g[2]"'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[2]"'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$h[2]"'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$h[2][1]"'
             - 'after step 6 (load): no error at "$g[1]" quoting ["$g[1]","4 components"]'
             - 'after step 6 (load): no error at "$h[1]" quoting ["$h[1]","4 components"]'
             - 'after step 6 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 6 (load): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 8 (load): q shows'
             - 'after step 8 (load): no error at "$sh[1][2]"'
-            - 'after step 9 (load): p shows'
-            - 'after step 9 (load): unexpected error cells-not-indexable at "$h[2]"'
-            - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
             - 'after step 9 (load): q shows'
+            - 'after step 9 (load): no error at "$h[5]"'
 ```
 
 ```yaml case

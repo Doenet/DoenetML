@@ -577,7 +577,29 @@ pub(crate) fn constrain(
             crate::limits::MAX_WIDE_VEC_IN
         )));
     }
-    let op = VecOp::Constrain { n_in: n_in as u8 };
+    let n_in = n_in as u8;
+    // Constraints that each hold a coordinate apart (a grid, a graph's
+    // bounds): each coordinate constrained alone, the other missing, which
+    // they leave alone, so neither reads the other, as in the current
+    // core: `(1, $Q.x)` with `<constrainToGraph/>` (CORE-REQUESTS row 175).
+    let apart = constraints.iter().all(|c| {
+        c.cases.is_empty()
+            && matches!(
+                c.component_type,
+                ComponentType::ConstrainToGrid | ComponentType::ConstrainToGraph
+            )
+    });
+    if apart {
+        let mut xs = program.args.clone();
+        xs[1] = Arg::Const(NO_VALUE);
+        let mut ys = program.args;
+        ys[0] = Arg::Const(NO_VALUE);
+        let ox = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 1 }, xs);
+        let oy = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 2 }, ys);
+        let used = Wire::computed(OpSpec::Max, vec![ox[2], oy[2]]);
+        return Ok([Wire::own(ox[0]), Wire::own(oy[1]), used]);
+    }
+    let op = VecOp::Constrain { n_in, axis: 0 };
     let out = wiring.hidden_vector_args(op, program.args);
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }
