@@ -291,6 +291,52 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether element `e` of template `t` makes one value it picks or
+    /// samples (a `<selectFromSequence>` with no `numToSelect`, a
+    /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
+    /// a scalar, with no entries (CHOICES-1.5, NAMES-1.3, #4547). An extend
+    /// or a copy of one is as its source.
+    fn makes_one_value(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let tag = el.component_type.tag();
+        // A multivariate sample is a tuple, which has entries.
+        let count = if tag.contains("Multivariate") {
+            return false;
+        } else if tag.starts_with("select") {
+            "numToSelect"
+        } else if tag.starts_with("sample") {
+            "numSamples"
+        } else {
+            return false;
+        };
+        if !matches!(
+            el.component_type.default_sel(),
+            Some(PropSel::At(PropAt::List))
+        ) {
+            return false;
+        }
+        let written = (el.node != NodeId::NONE)
+            .then(|| self.dast.attr(el.node, count))
+            .flatten();
+        match written {
+            Some(a) => self.attr_text(a).is_some_and(|v| v.trim() == "1"),
+            None => match el.extend {
+                Some(p) if depth < 8 => self
+                    .static_target(ar, t, p)
+                    .is_some_and(|(st, se)| self.makes_one_value(ar, st, se, depth + 1)),
+                Some(_) => false,
+                // An extend or a copy not yet resolved: its source decides,
+                // when it is.
+                None => {
+                    el.node != NodeId::NONE
+                        && ["extend", "copy", "copyWithState"]
+                            .iter()
+                            .all(|a| self.dast.attr(el.node, a).is_none())
+                }
+            },
+        }
+    }
+
     /// The element a plan names, if it is in template `t` itself (a path of
     /// names without indices, no prop).
     pub(in crate::compile) fn plan_elem_target(
@@ -3133,31 +3179,91 @@ impl<'a> SourceReader<'a> {
                                         return Err(Error::PathTooDeep(display.to_string()));
                                     }
                                 };
-                                // A number or a boolean is a sequence of one: a
-                                // literal index past it names nothing, an error
-                                // at load (NAMES-1.3, DIAGNOSTICS-2.7).
-                                let scalar = component_type
-                                    .prop_type(name)
-                                    .and_then(|pt| pt.value_kind())
-                                    .is_some_and(|k| {
-                                        matches!(k, ValueKind::Number | ValueKind::Boolean)
-                                    });
-                                for expr in d.part_indices(part) {
+                                // A scalar has no entries (NAMES-1.3): one
+                                // number, boolean or text, or one coordinate
+                                // of a point (`$P.x`). An index into one names
+                                // nothing in any state, an error at load
+                                // (DIAGNOSTICS-2.7, #4547).
+                                let scalar = matches!(one, PropSel::At(PropAt::Position(_)))
+                                    && component_type
+                                        .prop_type(name)
+                                        .filter(|pt| {
+                                            matches!(pt, crate::components::PropType::Is(_))
+                                        })
+                                        .and_then(|pt| pt.value_kind())
+                                        .is_some_and(|k| {
+                                            matches!(
+                                                k,
+                                                ValueKind::Number
+                                                    | ValueKind::Boolean
+                                                    | ValueKind::Text
+                                            )
+                                        })
+                                    || (point_coord(name).is_some()
+                                        && matches!(
+                                            component_type.default_sel(),
+                                            Some(PropSel::Parts { .. })
+                                        ))
+                                    || (component_type.holds_a_set()
+                                        && component_type.default_sel() == Some(one));
+                                // How many indices its value takes: a
+                                // matrix's two (a row, then an entry), a list
+                                // of points' two (a point, then a coordinate).
+                                let depth = if component_type.def().flags.matrix
+                                    && component_type.handle_sel() == Some(one)
+                                    || component_type.entries_name_coords(name)
+                                    || crate::components::types::POINTS_AS_MATH
+                                        .contains(&component_type.canonical_prop(name))
+                                {
+                                    Some(2)
+                                } else {
+                                    None
+                                };
+                                for (j, expr) in d.part_indices(part).enumerate() {
+                                    if depth.is_some_and(|n| j >= n) {
+                                        return Err(Error::NotIndexable(display.to_string()));
+                                    }
                                     let index =
                                         self.plan_entry_index(ar, t, scope, expr, display)?;
-                                    if scalar
-                                        && let Some(entry) = index.constant_value()
-                                        && index.entry_in(1).is_none()
-                                    {
-                                        return Err(Error::NoEntry {
-                                            display: display.to_string(),
-                                            entry,
-                                            referent: format!(
-                                                "${}.{name}",
-                                                self.elem_label(cur_t, e)
-                                            ),
-                                            has: "has 1 entry".into(),
+                                    if scalar {
+                                        return Err(match index.constant_value() {
+                                            Some(entry) => Error::NoEntry {
+                                                display: display.to_string(),
+                                                entry,
+                                                referent: format!(
+                                                    "${}.{name}",
+                                                    self.elem_label(cur_t, e)
+                                                ),
+                                                has: "is one value, with no entries".into(),
+                                            },
+                                            None => Error::NotIndexable(display.to_string()),
                                         });
+                                    }
+                                    // The value a math holds, by its name
+                                    // (`$ms.value[1]`): past the entries it is
+                                    // written with, as `$ms[1]` (DIAGNOSTICS-2.7).
+                                    if component_type.handle_sel() == Some(one) {
+                                        let path: Option<Vec<usize>> = entries
+                                            .iter()
+                                            .map(|x| {
+                                                x.index
+                                                    .constant_value()
+                                                    .filter(|&k| k >= 1)
+                                                    .map(|k| k as usize)
+                                            })
+                                            .collect();
+                                        if let Some(path) = path
+                                            && let Some(n) =
+                                                self.written_entries_at(cur_t, e, &path)
+                                        {
+                                            if path.is_empty() {
+                                                self.entry_written(&index, n, cur_t, e, display)?;
+                                            } else {
+                                                self.entry_written_at(
+                                                    &index, n, cur_t, e, display, &path,
+                                                )?;
+                                            }
+                                        }
                                     }
                                     entries.push(EntryIndex {
                                         index,
@@ -3469,6 +3575,14 @@ impl<'a> SourceReader<'a> {
                 };
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
                 let ek = self.outlined_elem(cur_t, e)?.component_type;
+                // A set has no entries, and a matrix's value takes two
+                // indices, a row then an entry (NAMES-1.3, #4547).
+                if ek.holds_a_set() && prop.is_none() && entries.is_empty() {
+                    return Err(Error::NotIndexable(display.to_string()));
+                }
+                if ek.def().flags.matrix && entries.iter().filter(|x| x.in_handle()).count() >= 2 {
+                    return Err(Error::NotIndexable(display.to_string()));
+                }
                 // `$m[2]` of a math holding its entries: that entry's cell
                 // (ADR 0064 §1).
                 if prop.is_none()
@@ -3689,6 +3803,12 @@ impl<'a> SourceReader<'a> {
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
                     && ek.list_width() == 1
                 {
+                    // One value picked or sampled is that value, a scalar:
+                    // an index into it names nothing (#4547).
+                    if prop.is_none() && entries.is_empty() && self.makes_one_value(ar, cur_t, e, 0)
+                    {
+                        return Err(Error::NotIndexable(display.to_string()));
+                    }
                     // A sort or a shuffle of points holds points, two
                     // cells an entry: `$s[k]` is the `k`-th point, and
                     // `$s[k].x` its coordinate (LISTS-2.3, #4313).

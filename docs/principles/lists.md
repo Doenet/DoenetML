@@ -281,8 +281,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList'
     cells:
-        ref: "#2957, #4643"
-        reason: "the deprecation warning marks the whole tag, not the attribute; an extend of the paragraph shows the iterations with commas"
+        ref: "#4643"
+        reason: "an extend of the paragraph shows the iterations with commas"
         fails:
             - "after the load: shows"
 ```
@@ -486,7 +486,7 @@ expectedFailures:
         fails:
             - 'no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #4681, #3796, #4315"
+        ref: "#4681, #3796, #4315"
         reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
         fails:
             - "after the load: shows"
@@ -649,8 +649,8 @@ expectedFailures:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $b.text is'
             - 'after the load: $c.text is'
@@ -689,8 +689,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -723,8 +723,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837"
-        reason: "the deprecation warning marks the whole tag, not the attribute, and a paragraph holding a list has no text"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $a.text is'
             - 'after the load: $b.text is'
@@ -758,8 +758,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#2957, #3837, #4689"
-        reason: "the deprecation warning marks the whole tag; a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        ref: "#3837, #4689"
+        reason: "a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: $b.text is'
@@ -11320,8 +11320,8 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList=\"false\""'
     cells:
-        ref: "#3645, #2957, #4501"
-        reason: "the cumulativeSum's displayDigits is dropped, a sum of a tally's counts is NaN, and the warning is at the whole tag"
+        ref: "#3645, #4501"
+        reason: "the cumulativeSum's displayDigits is dropped, and a sum of a tally's counts is NaN"
         fails:
             - 'after the load: shows'
 ```
