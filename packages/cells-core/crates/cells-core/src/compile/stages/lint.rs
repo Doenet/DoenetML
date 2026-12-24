@@ -216,7 +216,8 @@ fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
 /// `graphicalStyleNumberAtLoad`: a literal 0 on a type that draws in a
 /// style's colors is an error at the attribute (`doenet-e0108`), and it is
 /// drawn in style 1; one written on an object drawn as text where it is
-/// written, outside a graph and a setup, is an info (`doenet-i0067`).
+/// written, outside a graph and a setup, is an info (`doenet-i0067`). A
+/// text that is no number is an error at the attribute.
 fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let written: Vec<(NodeId, ComponentType, crate::dast::AttrId)> = NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && !shown.contains(&n))
@@ -247,6 +248,21 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
             .all(|&c| d.kind(c) == NodeKind::Text)
             .then(|| children.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|t| t.trim().to_string());
+        // A text that is no number is an error at the attribute, read as
+        // not written (DIAGNOSTICS-2.8, #3072).
+        if let Some(text) = literal.as_deref()
+            && !text.is_empty()
+            && !text.parse::<f64>().is_ok_and(f64::is_finite)
+        {
+            out.push(Diagnostic::error(
+                Some(n),
+                &crate::error::Error::BadNumber {
+                    attr: "styleNumber".into(),
+                    text: text.to_string(),
+                },
+            ));
+            continue;
+        }
         let tag = d.str(n);
         let mut args = BTreeMap::new();
         args.insert("componentType", tag.to_string());

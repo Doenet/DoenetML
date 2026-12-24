@@ -3,7 +3,12 @@
 // serve.mjs. Writes one JSON line per visit to .bench/tti/results.jsonl.
 // See METHOD.md, "The TTI layer".
 //
+// PAGE=embed drives the prototype's standalone build instead
+// (browser/tti/embed.html, as a host page loads it); a `move` document
+// there is timed to its first render, since the page has no `__rust`.
+//
 // env: DOCS=a,b  NETS=none,fast4g,slow4g  RUNS=3  VISITS=3  CPU=1  OUT=file
+//      PAGE=bench|embed
 import { appendFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -20,12 +25,15 @@ const NETS = (process.env.NETS ?? "none,fast4g").split(",");
 const RUNS = Number(process.env.RUNS ?? 3);
 const VISITS = Number(process.env.VISITS ?? 3);
 const CPU = Number(process.env.CPU ?? 1);
+const PAGE = process.env.PAGE ?? "bench";
+const PAGE_PATH = { bench: "/rust/", embed: "/tti/embed.html" }[PAGE];
+if (!PAGE_PATH) throw new Error(`unknown PAGE ${PAGE}`);
 mkdirSync(outDir, { recursive: true });
 const OUT = process.env.OUT ?? resolve(outDir, "results.jsonl");
 for (const d of DOCS) if (!DOCMETA[d]) throw new Error(`unknown document ${d}`);
 
 /** Runs in the page before any of its scripts. */
-function initScript({ doc, arm }) {
+function initScript({ doc, arm, embed }) {
     const T = (window.__tti = {
         marks: {},
         wasm: [],
@@ -106,6 +114,27 @@ function initScript({ doc, arm }) {
         .then((r) => r.text())
         .then((t) => (mark("docFetched"), t));
     let rust;
+    let ready = false;
+    if (embed) {
+        // embed.html: takes the source from here, sets `__embedStart` once
+        // the bundle has evaluated and `__initialized` at the first render.
+        window.__ttiDoc = text;
+        for (const [key, name] of [
+            ["__embedStart", "entryEvaluated"],
+            ["__initialized", "flatDast"],
+        ]) {
+            let value;
+            Object.defineProperty(window, key, {
+                configurable: true,
+                get: () => value,
+                set(v) {
+                    value = v;
+                    mark(name);
+                    if (name === "flatDast") ready = true;
+                },
+            });
+        }
+    }
     Object.defineProperty(window, "__rust", {
         configurable: true,
         get: () => rust,
@@ -124,7 +153,8 @@ function initScript({ doc, arm }) {
     // Armed: the document has rendered and the interaction's target is on
     // screen; the driver then interacts.
     const check = () => {
-        const ok = rust?.ready && (!arm || document.querySelector(arm));
+        const ok =
+            (rust?.ready || ready) && (!arm || document.querySelector(arm));
         if (ok) {
             mark("armed");
             requestAnimationFrame(() => mark("armedFrame"));
@@ -191,9 +221,25 @@ async function visit(context, doc, net, kind) {
         flatten: true,
     });
     page.on("worker", () => {});
-    await page.addInitScript(initScript, { doc, arm: meta.arm ?? null });
+    // The embed has no `__rust` to move a point through: its graph's TTI
+    // is the first render.
+    const interacts =
+        meta.interact && (PAGE === "bench" || meta.interact.type === "key");
+    await page.addInitScript(initScript, {
+        doc,
+        arm:
+            interacts || meta.interact?.type !== "move"
+                ? (meta.arm ?? null)
+                : null,
+        embed: PAGE === "embed",
+    });
     const t = Date.now();
-    await page.goto(`${BASE}/rust/?core=cells`, { waitUntil: "commit" });
+    await page.goto(
+        PAGE === "bench"
+            ? `${BASE}/rust/?core=cells`
+            : `${BASE}${PAGE_PATH}?doc=${doc}`,
+        { waitUntil: "commit" },
+    );
     const origin = await page.evaluate(() => performance.timeOrigin);
     let tti = null,
         error = null;
@@ -204,7 +250,7 @@ async function visit(context, doc, net, kind) {
             { polling: 50, timeout: 120_000 },
         );
         error = await page.evaluate(() => window.__tti.error ?? null);
-        if (!error && meta.interact) tti = await interact(page, meta);
+        if (!error && interacts) tti = await interact(page, meta);
     } catch (e) {
         error = String(e).slice(0, 300);
     }
@@ -237,7 +283,7 @@ async function visit(context, doc, net, kind) {
     // CDP timestamps are monotonic seconds; align with the page clock by the
     // navigation request (wallTime) against timeOrigin.
     const navReq = [...reqs.values()].find(
-        (r) => r.url.startsWith(`${BASE}/rust/`) && r.wall,
+        (r) => r.url.startsWith(`${BASE}${PAGE_PATH}`) && r.wall,
     );
     const toPage = (ts) =>
         navReq
@@ -262,6 +308,7 @@ async function visit(context, doc, net, kind) {
     }));
     const rec = {
         doc,
+        page: PAGE,
         net,
         kind,
         cpu: CPU,

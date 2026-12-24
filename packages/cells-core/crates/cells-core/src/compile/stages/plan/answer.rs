@@ -4081,6 +4081,18 @@ impl<'a> Planning<'a> {
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()
                 .0;
+        // Nothing holds it (the answer's children are held as it is, in
+        // the view): its `fixed` and `fixLocation` are false, which a
+        // copy of it in an extended repeat reads (#3015), not missing.
+        let ty = self.rd.own_row(t, mi).component_type;
+        for k in 0..crate::components::DISABLED {
+            if let Some(pi) = ty.hold_prop(k)
+                && let Some(port) = self.tables[t.index()].plans[mi.index()].props.get_mut(pi)
+                && matches!(port, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
+            {
+                *port = Source::constant(0.0);
+            }
+        }
         Ok(mi)
     }
 

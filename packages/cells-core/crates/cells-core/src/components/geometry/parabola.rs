@@ -33,6 +33,9 @@ component! {
         // `y = a x² + b x + c`, its numbers folded where they stand, as
         // the current core's `equation`.
         equation: by_planner,
+        // Whether a reader may drag it (ADR 0070): true unless written
+        // false, or false on a container around it.
+        draggable: by_planner { rendered, boolean },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -78,6 +81,13 @@ component! {
     attributes {
         through: Points,
         vertex: Point,
+        draggable: Flag(true),
+        // Read back as written (their echoes); drawn as a function's
+        // curve is, whatever they say.
+        flipFunction: Text,
+        numDiscretizationPoints: Text,
+        splineTension: Text,
+        splineForm: Text,
     }
     params {
         // The leading coefficient where the points leave it free, and,
@@ -154,7 +164,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(xmin), Some(xmax)) => [xmin.into(), xmax.into()],
         _ => [Wire::constant(-10.0), Wire::constant(10.0)],
     };
+    let draggable = Wire::scalar(
+        ctx.draggable(attrs.draggable)?,
+        GivenId::Attr(attr::draggable, 0),
+    );
     wiring.set_planned(Planned {
+        draggable,
         a,
         b,
         c,

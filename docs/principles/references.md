@@ -5864,12 +5864,6 @@ steps:
               - { ref: "$d2.r[2].ans.creditAchieved", value: 1 }
               - { ref: "$d3.r[1].ans.creditAchieved", value: 1 }
               - { ref: "$d3.r[2].ans.submittedResponse", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "an extend of what holds an extend of the repeat is refused, and the extend's answer has no input: typing into it throws"
-        fails:
-            - 'after step 1 (typeMath): Error: the answer "d2.r[1].ans" has no input'
 ```
 
 ### REFERENCES-2.4: an extend follows the source's definition; an extend of a property takes its value
