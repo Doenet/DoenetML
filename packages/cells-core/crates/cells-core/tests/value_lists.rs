@@ -354,3 +354,30 @@ fn a_text_lists_entries_read_as_maths() {
         );
     }
 }
+
+/// A repeat whose iterations each hold a list, written or named, is no
+/// item of a list: an error at the repeat (LISTS-2.11). Elsewhere each
+/// iteration shows its list.
+#[test]
+fn a_repeat_of_lists_written_in_a_list_is_an_error() {
+    let q = r#"<list name="q">7 8</list>"#;
+    for (body, ty) in [
+        ("<list>$i 5</list>", ""),
+        ("<list>$i 5</list>", r#" type="number""#),
+        ("$q", ""),
+    ] {
+        let doc = load(&format!(
+            r#"{q}<list{ty}><repeat for="1 2" indexName="i">{body}</repeat></list>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["cells-list-of-lists"], "{body}{ty}");
+    }
+    let doc = load(r#"<p name="p"><repeat for="1 2" indexName="i"><list>$i 5</list></repeat></p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1, 5, 2, 5"
+    );
+}

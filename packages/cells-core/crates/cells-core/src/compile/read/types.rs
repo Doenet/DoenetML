@@ -292,8 +292,14 @@ impl SourceReader<'_> {
                         // Planned apart: the iteration's own plan reports it.
                         let mut apart = Arenas::default();
                         return match self.plan_ref_naming(&mut apart, t, ROOT_SCOPE, id) {
-                            Ok(q) => self.ref_type(&apart, t, q),
-                            Err(_) => Typed::Unknown,
+                            // A property's cell is not reached through it.
+                            Ok(q)
+                                if apart.refs[q.index()].prop.is_none()
+                                    && apart.refs[q.index()].entries.is_empty() =>
+                            {
+                                self.ref_type(&apart, t, q)
+                            }
+                            _ => Typed::Unknown,
                         };
                     }
                 }
