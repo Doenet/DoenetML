@@ -75,3 +75,14 @@ fn an_index_into_a_list_holding_a_sequence_is_no_list() {
     assert_eq!(text, "end");
     assert_eq!(codes, ["doenet-e0005"]);
 }
+
+/// A collect named whole is the list of what it gathers: outside brackets
+/// in a math a blank with a warning, in brackets its items (LISTS-1.2).
+#[test]
+fn a_collect_in_a_math_is_a_blank_outside_brackets_and_its_items_in_them() {
+    let (text, codes) = shown(
+        r#"<group name="g"><math>1</math><math>2</math></group><collect name="cm" componentType="math" from="$g"/><p name="p"><math>$cm + 1</math>|<math>($cm)</math>|<math>$cm[2] + 1</math></p>"#,
+    );
+    assert_eq!(text, "＿ + 1|(1, 2)|2 + 1");
+    assert_eq!(codes, ["doenet-w0203"]);
+}

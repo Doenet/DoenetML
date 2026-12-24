@@ -737,6 +737,9 @@ impl Seal<'_> {
     /// interface name `name` of choice `cid` whole or by an index into
     /// it (an entry of its list), not a prop of it.
     fn reference_reading_items(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {
+        if name.is_empty() {
+            return None;
+        }
         let boxed = self.boxed_holders();
         self.ar
             .refs
@@ -748,6 +751,13 @@ impl Seal<'_> {
                     && (r.prop.is_none() || !r.entries.is_empty())
             })
             .map(|r| self.holder(r.node))
+            // One in error already keeps that error alone.
+            .filter(|&(mark, at)| {
+                !self.ar.warnings.iter().any(|w| {
+                    w.kind == crate::diagnostics::Kind::Error
+                        && (w.node == Some(mark) || w.node == Some(at))
+                })
+            })
             .find(|(_, at)| !boxed.contains(at))
     }
 

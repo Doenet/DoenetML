@@ -308,13 +308,6 @@ expect: { shows: "false, true t r u e, f a l s e" }
 name: a math typed number is a number
 doenetML: <setup><list name="ml" type="math">1/4 3</list></setup><p><repeat for="$ml" type="number" valueName="v">$v</repeat></p>
 expect: { shows: "0.25, 3" }
-expectedFailures:
-    cells:
-        ref: "#3826"
-        reason: "type on a repeat is cells-unsupported-attribute: the maths are shown, with an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -324,10 +317,9 @@ expect: { shows: "0.25, 1.25" }
 expectedFailures:
     cells:
         ref: "#3826"
-        reason: "type on a repeat is cells-unsupported-attribute, and the iterations show 0, 1"
+        reason: "a repeat over a sequence of maths iterates 0, 1 (each position less one), not the sequence's terms, with or without type"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"number\""'
 ```
 
 ```yaml case
@@ -345,13 +337,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"2 $n\""'
             - 'after the load: unexpected error doenet-e0081 at "for=\"$n\""'
-    cells:
-        ref: "#3826"
-        reason: 'for="2 $n" shows [2], [number] (the tag''s name as text), and for="$n" is cells-unsupported'
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0081 at \"for=\\\"2 $n\\\"\""
-            - "after the load: unexpected error doenet-e0081 at \"for=\\\"$n\\\"\""
 ```
 
 ```yaml case
