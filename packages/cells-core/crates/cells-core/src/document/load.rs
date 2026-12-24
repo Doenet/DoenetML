@@ -226,12 +226,27 @@ fn deserialize(bytes: &[u8]) -> crate::Result<Dast> {
 /// `count` cell.
 impl Built {
     /// Whether every repeat was expanded with the iteration count its
-    /// `count` cell now holds.
+    /// `count` cell now holds, and every collect gathered from the cases
+    /// now shown.
     pub fn structure_settled(&self) -> bool {
         self.structure
             .repeats
             .iter()
             .all(|r| self.repeat_count(r) == r.iterations)
+            && self
+                .structure
+                .gates
+                .iter()
+                .all(|g| self.case_shown(g) == g.open)
+    }
+
+    /// Whether the case of `g`, which a collect gathers through, is shown.
+    pub fn case_shown(&self, g: &Gate) -> bool {
+        let active = self
+            .component_type(g.case)
+            .gate_prop()
+            .expect("a case is a gate");
+        self.cells[self.comp_cells(g.case)[active].index()] == 1.0
     }
 
     /// The iteration count a repeat's `count` cell currently asks for.
