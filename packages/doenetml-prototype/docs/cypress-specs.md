@@ -784,18 +784,18 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 
 | case | verdict | evidence |
 |---|---|---|
-| refreshes the viewer (like Update) when fired from the rendered document and prevents the browser save dialog | port | `E/editorViewer.cy.js:117` presses Ctrl+S *in the code editor* and checks the refresh. Firing from the viewer pane and `defaultPrevented` are untested. |
-| does not reset the viewer when the rendered document has been interacted with but no code changes are pending | covered (partial) | `E/editorViewer.cy.js:133-137`: Ctrl+S in the "Reset" state keeps the typed input. Not asserted: preventDefault, the diagnostics-callback count, and firing from the viewer. |
-| does not refresh or prevent default for a plain 'S' keydown without the modifier | port | No equivalent. |
-| does not refresh or prevent default for Ctrl/Cmd+Shift+S (Save As) | port | No equivalent. |
+| refreshes the viewer (like Update) when fired from the rendered document and prevents the browser save dialog | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
+| does not reset the viewer when the rendered document has been interacted with but no code changes are pending | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported), with preventDefault and the summary-callback count. |
+| does not refresh or prevent default for a plain 'S' keydown without the modifier | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
+| does not refresh or prevent default for Ctrl/Cmd+Shift+S (Save As) | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
 
 ## DoenetEditor.updateRenderedViewRef.cy.tsx (3)
 
 | case | verdict | evidence |
 |---|---|---|
-| flushes pending edits and fires diagnosticsSummaryCallback with the new source | port | Viewer-dependent: the summary comes from the prototype viewer's `setDiagnosticsCallback(diagnostics, source)` (`P/instances.test.tsx:481`). `E/editorViewerAccessibilityReport.cy.js:217` checks the callback's doenetML after Update, not `updateRenderedView()`. |
-| is a no-op when nothing has changed | port | No equivalent. |
-| warns and does not throw when showViewer is false | port | No equivalent. |
+| flushes pending edits and fires diagnosticsSummaryCallback with the new source | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported), through the test app's editor handle (`window.updateRenderedView`). |
+| is a no-op when nothing has changed | covered | `E/editorViewerRefreshAndUpdate.cy.js` (ported). |
+| warns and does not throw when showViewer is false | keep | The legacy editor's own warning about a viewer it doesn't draw: the same code whichever viewer it would draw. Named in the port's header. |
 
 ## DoenetEditor.viewerRenderStall.cy.tsx (5)
 
