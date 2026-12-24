@@ -66,5 +66,4 @@ export * from "./parsons";
 export * from "./paginator";
 export * from "./animate-from-sequence";
 // values viewer group
-export * from "./chart";
 export * from "./orbital-diagram-input";

@@ -285,7 +285,7 @@ cherry-picked backport touches none of them, so the lines do not contend.
   over a version already on the registry. Both are useful backstops, but neither
   is a substitute for pinning the tag.
 - **`@doenet/prefigure` versions independently** of everything else and is pinned
-  by exact CDN URL in `packages/doenetml/src/Viewer/renderers/utils/prefigureConfig.ts`.
+  by exact CDN URL in `packages/utils/src/prefigure/runtime/prefigureConfig.ts`.
   A line that needs a newer one bumps the pin to a version already published from
   `main`; it never mints a prefigure release of its own.
 - **A release adds nothing for anyone to regenerate.** The docs know which

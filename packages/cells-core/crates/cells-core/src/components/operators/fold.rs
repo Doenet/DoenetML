@@ -170,7 +170,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // A median reads it whatever kind it is (a repeat's or a sequence's
     // values, #4176): a number is its own median.
     let known = !matches!(fold, Fold::Reduce(Reduction::Median, _));
-    if let Some(p) = over_math::one_value(ctx, &pieces, known)
+    // A capped list is reduced inside its live value, below, whatever the
+    // fold: its cells are its entries, not one value (24fba700b made a
+    // typed list of one repeat a capped one).
+    if capped.is_none()
+        && let Some(p) = over_math::one_value(ctx, &pieces, known)
         && kind != Kind::Numeric
     {
         let value = match fold {
@@ -212,6 +216,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     }
     // Only the shape of the text matters here: whether there is one.
     let over_math = match one_value {
+        // A capped list is reduced inside its live value whatever the
+        // fold's spelling: a median's too, which has no text of its own.
+        Some(_) if capped.is_some() && matches!(fold, Fold::Reduce(..)) => true,
         Some(_) => !matches!(spelled, Spelled::Never),
         None => spelled.of(&vec![String::new(); pieces.len()]).is_some(),
     };

@@ -136,7 +136,11 @@ fn census() {
     // and a curve's `draggable` (ADR 0070) is an author's value at its
     // default, as a segment's: the golden set's fourteen count one each
     // here.
-    assert_eq!(golden.0, 601, "the golden set as Context counted it");
+    // An input's `focused` (e5531971b), essential and written by a focus
+    // action, never saved: the golden set's twelve inputs count one each
+    // here. An over-determined circle is a circle (#4167, 8b7c263ce): its
+    // given radius, `circles.doenet`'s one, counts here.
+    assert_eq!(golden.0, 614, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a
@@ -152,7 +156,8 @@ fn census() {
     // each, here and below. A conditional's or a feedback's `choice`, which
     // a feedback's `updateWith` press writes (FEEDBACK update-with): its
     // ten, one each.
-    assert_eq!(sir.0, 2797, "sir.doenet as Context counted it");
+    // Its ten math inputs' `focused` (e5531971b), one each.
+    assert_eq!(sir.0, 2807, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
@@ -163,12 +168,16 @@ fn census() {
     // which the graph controls' radius field writes (CORE-REQUESTS row
     // 30): `circles.doenet`'s six written radii, one each. A math input's
     // typed LaTeX (CORE-REQUESTS row 92): one each, the golden set's nine.
-    assert!(golden.1 > 0 && golden.1 <= 239, "golden set: {golden:?}");
+    // An input's `focused`, which a focus action writes (e5531971b): the
+    // golden set's twelve inputs, one each; the over-determined circle's
+    // given radius (#4167): one.
+    assert!(golden.1 > 0 && golden.1 <= 252, "golden set: {golden:?}");
     // A label's anchor, which a drag of a label drawn in a graph writes:
     // `sir.doenet`'s three legend labels count two each.
     // A spreadsheet's places and its literal cells, which a reader types
     // into (ADR 0134): `sir.doenet`'s 808 places and four heading cells.
     // Its ten math inputs' typed LaTeX (CORE-REQUESTS row 92). Its
     // conditionals' `choice`, which a feedback's `updateWith` writes.
-    assert!(sir.1 > 0 && sir.1 <= 893, "sir.doenet: {sir:?}");
+    // Its ten math inputs' `focused` (e5531971b).
+    assert!(sir.1 > 0 && sir.1 <= 903, "sir.doenet: {sir:?}");
 }
