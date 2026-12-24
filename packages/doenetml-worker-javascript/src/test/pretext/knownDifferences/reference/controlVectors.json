@@ -8,9 +8,9 @@
         "cause": "PreFigure converter (oracle reference/controlVectors.mdx:53): xml: <group> missing; xml: <parametric-curve> missing; cells: error at load cells-bad-math"
     },
     "reference/controlVectors.mdx#7ff9611423": {
-        "first": "<text>"
+        "first": "<image>"
     },
     "reference/controlVectors.mdx#8f746eb5b8": {
-        "first": "<text>"
+        "first": "<image>"
     }
 }

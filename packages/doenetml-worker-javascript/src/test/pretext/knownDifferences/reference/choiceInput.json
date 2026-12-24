@@ -1,12 +1,12 @@
 {
     "reference/choiceInput.mdx#7e027f2b58": {
-        "first": "<text>"
+        "first": "<_missing>"
     },
     "reference/choiceInput.mdx#8208a0cb40": {
         "first": "<text>"
     },
     "reference/choiceInput.mdx#bec8664973": {
-        "first": "<shortdescription>",
+        "first": "<image>",
         "cause": "the graph's short description: the cells core leaves out a blank (＿) that the JS core writes (CORE-REQUESTS row 181)"
     },
     "reference/choiceInput.mdx#cc7932e804": {

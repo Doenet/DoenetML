@@ -1,6 +1,6 @@
 {
     "reference/conditionalContent.mdx#7f6f16dcb7": {
-        "first": "<shortdescription>",
+        "first": "<image>",
         "cause": "the graph's short description: the cells core leaves out a blank (＿) that the JS core writes (CORE-REQUESTS row 181)"
     }
 }
