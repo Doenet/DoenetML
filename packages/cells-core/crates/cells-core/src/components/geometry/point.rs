@@ -14,7 +14,7 @@ use crate::tick::snap::Shape;
 component! {
     /// `<point>`. `coords` combines `x` and `y`.
     tags: ["point"],
-    flags: [copyable, located],
+    flags: [copyable, located, hide_condition],
     roles: [ListPoint],
     // Its coordinates, as many as it has (#2989).
     text: Coords(numDimensions, x, y, z),
@@ -372,7 +372,12 @@ pub(super) fn plan_as(
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
-    let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
+    // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3), which the record
+    // passes on (`hide_condition`).
+    let hide = match ctx.condition_attr_nodes("hide") {
+        Some(nodes) => Wire::own(ctx.condition(&nodes, &mut wiring)?),
+        None => Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
+    };
     let draggable = Wire::scalar(
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),

@@ -8,11 +8,24 @@
     "reference/function.mdx#040d7a9381": {
         "first": "<p>"
     },
-    "reference/function.mdx#143186dda8": {
-        "first": "<image>"
+    "reference/function.mdx#0f0afe2a7c": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:625): xml: <group> missing; xml: <graph> missing"
     },
     "reference/function.mdx#152eaf2c92": {
         "first": "<m>"
+    },
+    "reference/function.mdx#15c44c621b": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:763): xml: <group> missing; xml: <graph> missing"
+    },
+    "reference/function.mdx#243a09aa25": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:695): xml: <group> missing; xml: <graph> missing"
+    },
+    "reference/function.mdx#252f149dc3": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:543): xml: <group> missing; xml: <graph> missing"
     },
     "reference/function.mdx#4179eefbcd": {
         "first": "<p>"
@@ -30,7 +43,7 @@
         "first": "<p>"
     },
     "reference/function.mdx#6ee866a340": {
-        "first": "<text>"
+        "first": "<image>"
     },
     "reference/function.mdx#70e27bb355": {
         "first": "<m>"
@@ -38,17 +51,15 @@
     "reference/function.mdx#74704013d7": {
         "first": "<p>"
     },
-    "reference/function.mdx#75489d41db": {
-        "first": "<image>"
-    },
-    "reference/function.mdx#76a185a851": {
-        "first": "<image>"
+    "reference/function.mdx#7d7db1cabc": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:113): xml: <group> missing; xml: <graph> missing"
     },
     "reference/function.mdx#7f44fea962": {
         "first": "<p>"
     },
     "reference/function.mdx#8bc4ded287": {
-        "first": "<ul>"
+        "first": "<image>"
     },
     "reference/function.mdx#8e7ac4d94a": {
         "first": "<p>"
@@ -59,17 +70,22 @@
     "reference/function.mdx#a1d642b0b1": {
         "first": "<p>"
     },
-    "reference/function.mdx#a31fa8085f": {
-        "first": "<image>"
-    },
     "reference/function.mdx#b4188fc3b8": {
         "first": "<p>"
     },
     "reference/function.mdx#baebf3c347": {
         "first": "<p>"
     },
+    "reference/function.mdx#bd736b58fb": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:666): xml: <group> missing; xml: <graph> missing"
+    },
     "reference/function.mdx#e5016e694c": {
         "first": "<m>"
+    },
+    "reference/function.mdx#f1b36e5d71": {
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/function.mdx:584): xml: <group> missing; xml: <graph> missing"
     },
     "reference/function.mdx#f833a08768": {
         "first": "<m>"

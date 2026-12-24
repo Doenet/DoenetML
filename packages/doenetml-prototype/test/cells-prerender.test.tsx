@@ -22,7 +22,11 @@ import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { IdPrefixContext } from "../src/renderers/utils";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
-import { Element, loadGraphRenderers } from "../src/renderers";
+import {
+    Element,
+    loadAllLazyRenderers,
+    loadGraphRenderers,
+} from "../src/renderers";
 // The bridge is not exported from the worker's build; it is read from its
 // source, as the worker's own tests do.
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
@@ -109,9 +113,11 @@ async function renderSource(source: string) {
 }
 
 beforeAll(async () => {
-    // The graph renderers load when a graph is first drawn; this test
-    // draws at once, so it loads them first.
+    // The graph renderers, and the others in chunks of their own
+    // (`lazy-renderers.ts`), load when first drawn; this test draws at
+    // once, so it loads them first.
     await loadGraphRenderers();
+    await loadAllLazyRenderers();
     vi.spyOn(console, "warn").mockImplementation((message: unknown) => {
         const m = String(message).match(
             /^No component for element <(.+?)>(?: satisfying constraint "(\w+)")?/,

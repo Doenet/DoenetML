@@ -4933,12 +4933,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case
@@ -6462,12 +6456,12 @@ expectedFailures:
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
             - 'after the load: no warning at "$$h($gr)"'
+            - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($two)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$h($two)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($gtwo)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$h($gtwo)"'
             - 'after the load: unexpected error cells-no-default-prop at "$$f($para, 1)"'
-            - 'after the load: unexpected error cells-bad-math at "$$f($cc2)"'
 ```
 
 ```yaml case
@@ -6547,15 +6541,6 @@ expect:
     shows: "5, 6 6 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: '<repeat name="e" extend="$cc[1]"/>', quotes: ["$cc[1]", "<repeat>"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#4584, #3045"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box; the repeat made from $cc[1] is its own error, cells-banned, whose message doesn't quote the reference or the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -6955,13 +6940,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
-    cells:
-        ref: "#3075"
-        reason: "nothing is reported, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$s[3]"'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case

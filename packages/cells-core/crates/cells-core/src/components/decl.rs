@@ -1253,6 +1253,11 @@ pub struct ListProp {
     /// cobweb's `iterateValues` counts `numIterateValues`, not its
     /// vertices; a `<repeat for>` over it iterates that many times.
     pub sequence_lives: &'static [(&'static str, &'static str)],
+    /// A capped list whose entries are its operands in an order the run
+    /// decides (a `<sort>`'s, a `<shuffle>`'s): one more cell an entry,
+    /// after the hide sequence and unnamed as it is, holding the `hide`
+    /// of the component the entry shows, its own (`$s[2].hide`, #2982).
+    pub own_hides: bool,
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
@@ -1520,6 +1525,10 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// Its planner reads a `hide` written as a condition (`hide="not
+    /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
+    /// passes it on, where any other flag's expression is refused.
+    pub hide_condition: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands

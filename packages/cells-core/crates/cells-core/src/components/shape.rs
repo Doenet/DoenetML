@@ -167,7 +167,16 @@ impl ListShape {
     /// of values, two per one of points, and one of the hide sequence for
     /// a capped list.
     fn beside(self) -> usize {
-        self.sequences().len() + 2 * self.point_sequences().len() + usize::from(self.capped())
+        self.sequences().len()
+            + 2 * self.point_sequences().len()
+            + usize::from(self.capped())
+            + usize::from(self.own_hides())
+    }
+
+    /// Whether the list holds, past its hide sequence, the own `hide` of
+    /// the component each entry shows ([`super::ListProp::own_hides`]).
+    pub(crate) fn own_hides(self) -> bool {
+        self.capped() && self.ty.list().is_some_and(|l| l.own_hides)
     }
 
     /// How many entries the list of an element with `n_props` props holds:
@@ -225,6 +234,17 @@ impl ListShape {
         start..start + n
     }
 
+    /// The positions of the own-hide sequence of an element with `n_props`
+    /// props, one cell an entry after the hide sequence
+    /// ([`Self::own_hides`]); none for a list that has none.
+    pub fn own_hide_slots(self, n_props: usize) -> std::ops::Range<usize> {
+        if !self.own_hides() {
+            return 0..0;
+        }
+        let hides = self.hide_slots(n_props);
+        hides.end..hides.end + hides.len()
+    }
+
     /// The position of the cell a made row of entry `k` (1-based) hides
     /// by, in an element with `n_props` props: a capped list's hide
     /// sequence's entry (ADR 0041, decision 2: 1 past the live length);
@@ -278,7 +298,7 @@ impl ListShape {
                 });
             }
         }
-        if self.hide_slots(n_props).contains(&pi) {
+        if self.hide_slots(n_props).contains(&pi) || self.own_hide_slots(n_props).contains(&pi) {
             return None;
         }
         let w = self.width().max(1);

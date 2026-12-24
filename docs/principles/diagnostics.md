@@ -2935,19 +2935,6 @@ expectedFailures:
             - 'no error at "$r[1].k.nope"'
             - "unexpected warning doenet-w0044"
             - "unexpected warning doenet-w0043"
-    cells:
-        ref: "#3854"
-        reason: "a click of an updateValue whose target is an error adds a warning (w0223)"
-        fails:
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$n.invalid\" newValue=\"5\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$l.points[1].bad\" newValue=\"5\"/>"'
-            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv3\" target=\"$r[1].k.nope\" newValue=\"5\"/>"'
 ```
 
 ```yaml case

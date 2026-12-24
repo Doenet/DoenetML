@@ -2345,11 +2345,6 @@ expectedFailures:
             - 'after the load: no warning at "<math>@</math>"'
             - 'after the load: no warning at "<number name=\"n\">x + ＿</number>"'
             - 'after the load: no warning at "<number name=\"v\" valueOnBlank=\"0\">x + ＿</number>"'
-    cells:
-        ref: "#4335"
-        reason: "a text that isn't a number is a blank"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -4179,11 +4174,6 @@ expectedFailures:
         fails:
             - 'after the load: unexpected info doenet-i0053 at "<number>$t</number>"'
             - 'after the load: unexpected info doenet-i0053 at "<number><text>xy</text></number>"'
-    cells:
-        ref: "#4335"
-        reason: "a blank, not NaN: hello ＿ ＿"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4222,11 +4212,6 @@ expectedFailures:
         reason: "an info at the number that reads the text alone"
         fails:
             - 'after the load: unexpected info doenet-i0053 at "<number>$ti</number>"'
-    cells:
-        ref: "#4335"
-        reason: "a blank, not NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### VALUES-2.9: `<isNumber>` and `isnumber()` read the expression as written
