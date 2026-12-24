@@ -403,6 +403,7 @@ impl Outlining<'_> {
             follows: Some(follows),
             follow_pick: Some(k),
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches);
@@ -435,7 +436,7 @@ impl Outlining<'_> {
     /// conditional is followed the same way, its cases each holding one
     /// element (#3840). Its case is the followed one's, held at load when
     /// `held` (a `copy`, COPIES-1.1).
-    fn copy_cases(
+    pub(super) fn copy_cases(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -532,6 +533,7 @@ impl Outlining<'_> {
             follows: Some(p),
             follow_pick: None,
             follow_held: held,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
         self.register_branch_names(t, ne, &branches);

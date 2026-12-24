@@ -46,7 +46,7 @@ component! {
         preserveSimilarity: by_planner { boolean },
         allowDilation: echo("true"),
         allowReflection: echo("true"),
-        addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true", "false"]),
+        addControls: echo_choice(&["centerwidthandheight=centerWidthAndHeight", "center", "widthandheight=widthAndHeight", "none", "true=centerWidthAndHeight", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).
@@ -74,7 +74,7 @@ component! {
     }
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
     constrain_target { polygon: true, vertices: 4 }
     attributes {
         vertices: PlanarPoints,

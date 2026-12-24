@@ -59,7 +59,7 @@ component! {
         // that points to it while it is off the graph, as written. A
         // graph's `hideOffGraphIndicators` isn't read yet.
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
+        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true=centerAndRadius", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // A curve's parameter range, which a circle has none of: the
@@ -88,7 +88,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, hideOffGraphIndicator }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, hideOffGraphIndicator, addControls, controlOrder }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).

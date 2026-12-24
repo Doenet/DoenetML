@@ -1029,7 +1029,7 @@ fn a_tag_from_a_name_in_a_conditional_with_no_else_is_an_info() {
     assert!(with.is_empty(), "{with:?}");
     // A last case written `true` is shown whenever no case before it is.
     let always = infos(
-        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><number name="x">1</number></case><case condition="true"><number name="x">2.5</number></case></conditionalContent>
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent>
 <number extend="$x.value"/>"#,
     );
     assert!(always.is_empty(), "{always:?}");
