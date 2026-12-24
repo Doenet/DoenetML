@@ -432,6 +432,24 @@ fn entry_wire(
                 )
                 .into()
             }
+            // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
+            // number as math, which a write through the list lands on.
+            ListEntry::Ref(p)
+                if kind == EntryKind::Math
+                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true,
+                    }),
+                    vec![crate::compile::ir::Arg::Ref(
+                        p,
+                        crate::compile::ir::Sel::Whole,
+                    )],
+                )
+                .into()
+            }
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()
