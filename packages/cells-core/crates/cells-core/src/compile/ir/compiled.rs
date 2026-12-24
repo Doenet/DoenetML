@@ -292,14 +292,16 @@ impl Plans {
         (self.structural_depth as usize + 1).max(floor)
     }
 
-    /// Whether any template is a repeat body: without one the structure
-    /// never changes, the schedule's own check is complete, and no later
+    /// Whether any template is a repeat body, or a collect may gather from
+    /// a case (#3848): without either the structure never changes, the schedule's own check is complete, and no later
     /// build stamps the compile.
     pub(crate) fn has_repeats(&self) -> bool {
-        self.templates.iter().any(|t| {
-            t.elems
+        let any = |is: fn(&Body) -> bool| {
+            self.templates
                 .iter()
-                .any(|e| matches!(e.body, Body::Repeat { .. }))
-        })
+                .any(|t| t.elems.iter().any(|e| is(&e.body)))
+        };
+        any(|b| matches!(b, Body::Repeat { .. }))
+            || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
     }
 }
