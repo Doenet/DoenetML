@@ -872,6 +872,21 @@ impl SourceReader<'_> {
                         .into(),
                 ));
             }
+            // A `<math>` keeps `mod(a, b)` as written here too, over the
+            // values of the elements in it (`mod(<number>17</number>, 3)`),
+            // as the current core does (CORE-REQUESTS row 190).
+            if mt.read.is_some() && calls_kept_as_written(&toks) {
+                let leaves = toks
+                    .iter()
+                    .filter_map(|t| match t {
+                        Token::Cell(p) => Some(ar.arena.push(expr::Expr::Cell(*p))),
+                        _ => None,
+                    })
+                    .collect();
+                let id = ar.arena.push(expr::Expr::Written(leaves));
+                ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
+                return Ok(id);
+            }
             let id = self.parse_tokens(ar, &toks, mt.src())?;
             ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
             return Ok(id);
