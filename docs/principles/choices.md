@@ -4652,7 +4652,6 @@ expectedFailures:
         ref: "#4594, #4600, #3045"
         reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is cells-unknown-prop"
         fails:
-            - "after step 3 (load): shows"
             - 'after step 4 (load): no error at "$t.x"'
             - 'after step 4 (load): unexpected error cells-unknown-prop at "$t.x"'
 ```
@@ -5343,9 +5342,7 @@ expectedFailures:
             - 'after step 5 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
             - 'after step 6 (load): shows'
             - 'after step 7 (load): shows'
-            - 'after step 7 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
             - 'after step 8 (load): shows'
-            - 'after step 8 (load): unexpected error cells-unsupported at "<shuffle name=\"x\">$P.xs</shuffle>": unsupported: a whole list as one operand of a <shuffle>: its entries are not spliced'
             - 'after step 9 (load): shows'
             - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
@@ -5996,11 +5993,7 @@ expectedFailures:
         ref: "#3163"
         reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$cc[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -6536,13 +6529,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
@@ -6764,15 +6754,10 @@ expectedFailures:
         reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable, whose message doesn't quote the reference"
         fails:
             - 'after the load: no error at "$s2[1]"'
-            - 'after the load: no error at "$s3[1]"'
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s2[1]"'
-            - 'after step 2 (load): no error at "$s2[1]"'
             - 'after the load: unexpected error cells-unsupported at "$s2[1]"'
-            - 'after the load: unexpected error cells-unsupported at "$s3[1]"'
             - 'after step 1 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -6806,12 +6791,8 @@ expectedFailures:
         reason: "an extend of a <select> is refused (cells-banned), $s in a group is refused, and names after the groups are unknown"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$g.x"'
-            - 'after the load: no error at "$g.y"'
             - 'after the load: no error at "$h.x"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.y"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2\"/>"'
 ```

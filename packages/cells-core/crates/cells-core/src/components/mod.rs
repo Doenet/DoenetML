@@ -1923,6 +1923,18 @@ impl ComponentType {
             )
     }
 
+    /// Whether a bare reference to a component of the type is its value,
+    /// not the component again (REFERENCES-1.3): an input, an
+    /// `<answer>`, an `<award>` or a `<choice>`. Such a reference takes
+    /// no `hide` of the component's (INHERITANCE-2.4).
+    pub fn bare_reference_is_value(self) -> bool {
+        self.is_input()
+            || matches!(
+                self,
+                ComponentType::Answer | ComponentType::Award | ComponentType::Choice
+            )
+    }
+
     /// The inputs a component of the type owns ([`InnerInput`], ADR 0045).
     pub fn inner(self) -> &'static [InnerInput] {
         self.def().inner

@@ -20,4 +20,15 @@ spec! {
         request { "mi.expr" = "{c, c}" }
         expect { "s.expr" = "c" }
     }
+
+    // Read as a `<math>`'s text, as the current core's (#2866): by its
+    // `format`, `splitSymbols`, `functionSymbols` and
+    // `parseScientificNotation`.
+    case "its text is read as a math's" {
+        doenet r#"<convertSetToList name="l" format="latex">\{1,2\}</convertSetToList>
+                  <convertSetToList name="s" splitSymbols="false">{ab, c}</convertSetToList>
+                  <convertSetToList name="f" functionSymbols="h">{h(x), c}</convertSetToList>
+                  <convertSetToList name="e" parseScientificNotation>{1E2, c}</convertSetToList>"#;
+        expect { "l.expr" = "1, 2", "s.expr" = "ab, c", "f.expr" = "h(x), c", "e.expr" = "100, c" }
+    }
 }

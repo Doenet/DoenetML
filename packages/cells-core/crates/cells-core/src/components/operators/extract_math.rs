@@ -50,6 +50,11 @@ component! {
         // How its value is typeset, as a `<math>`'s.
         renderMode: Choice(&["inline", "display"]),
         unordered: Flag(false),
+        // How its text is read, as a `<math>`'s (ADR 0083), as the current
+        // core's.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
         r#type: Text,
         operandNumber: Scalar,
         argumentNumber: Scalar,
@@ -75,7 +80,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "Must specify a operandNumber when extracting a math operand.",
         );
     }
-    let held = held_math(ctx, &mut wiring, &attrs.children)?;
+    // Its text read as a `<math>`'s, by its `format`, `splitSymbols` and
+    // `functionSymbols`; scientific notation not, as the current core's.
+    let children = &attrs.children;
+    let read = match children.value {
+        ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
+            over_math::reading(ctx, &children.nodes).map(|mut opts| {
+                opts.scientific = false;
+                opts
+            })
+        }
+        _ => None,
+    };
+    let held = match read.filter(|opts| !opts.is_default()) {
+        Some(opts) => {
+            let id = ctx.math_read_with(&children.nodes, opts)?;
+            Some(wiring.hidden(Source::sym_expr(id, Post::None)))
+        }
+        None => held_math(ctx, &mut wiring, children)?,
+    };
     let expr = match held {
         Some(held) => {
             let number = match what {

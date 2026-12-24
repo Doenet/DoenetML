@@ -737,3 +737,26 @@ fn an_extend_of_an_iteration_holding_a_reference_is_what_it_names() {
     }]);
     assert_eq!(shows(&doc).as_deref(), Some("(1, 2, 3) 2 (6, 7)"));
 }
+
+/// An index past what an iteration holds, and an index after a group
+/// made from an iteration of several, are errors that say how many
+/// components it holds (DIAGNOSTICS-2.7, #3811).
+#[test]
+fn an_index_past_an_iteration_or_into_a_group_of_it_says_what_it_holds() {
+    let doc = load(
+        r#"<repeat name="r" for="a b" valueName="v"><text>$v</text><text>!</text></repeat>
+           <group name="g" extend="$r[1]"/>
+           <p name="p">[$r[1][3]] [$g[2]]</p>"#,
+    )
+    .unwrap();
+    let said = |at: &str| {
+        doc.diagnostics()
+            .iter()
+            .find(|d| d.code == "cells-not-indexable" && d.message.contains(at))
+            .unwrap_or_else(|| panic!("{at}: {:?}", doc.diagnostics()))
+            .message
+            .clone()
+    };
+    assert!(said("$r[1][3]").contains("2 components"));
+    assert!(said("$g[2]").contains("2 components"));
+}
