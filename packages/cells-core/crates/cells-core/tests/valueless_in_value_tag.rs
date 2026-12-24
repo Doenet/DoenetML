@@ -160,3 +160,20 @@ fn a_group_of_several_in_a_text_is_its_content() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "ab");
 }
+
+/// A line is its equation where a math reads it, alone or in a list of
+/// maths (REFERENCES-2.2, #4166); a number, a point and a vector read no
+/// value of it: a blank with a warning at the reference (#3263).
+#[test]
+fn a_line_is_its_equation_in_a_math_and_a_blank_in_a_number_or_a_point() {
+    let doc = load(
+        r#"<line name="l" through="(0,0) (1,1)"/><p name="p"><math>$l</math>|<list type="math">$l 2</list>|<number>$l</number>|<point>$l</point>|<vector>$l</vector></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "0 = -x + y|0 = -x + y, 2|＿|＿|＿"
+    );
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0203"; 3]);
+}

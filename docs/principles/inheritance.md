@@ -2381,13 +2381,6 @@ expect:
     diagnostics:
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
         - { level: warning, marks: styleNumber="$n", code: doenet-i0048 }
-expectedFailures:
-    cells:
-        ref: "#2983"
-        reason: "styleNumber isn't a property: $P.styleNumber is an error; no warning at styleNumber=\"$n\""
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "styleNumber=\"$n\""'
 ```
 
 ```yaml case

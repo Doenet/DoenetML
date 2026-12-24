@@ -3553,13 +3553,6 @@ expect:
         - { level: error, marks: "$r[1].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$t[2].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$outer2.cc[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3894, #3893"
-        reason: "$ok.s.cc[1], through a select's pick, is an unknown property; an extend of a <module> holding a select is refused (cells-uncopyable-type), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$ok.s.cc[1]"'
 ```
 
 ```yaml case
@@ -5465,14 +5458,6 @@ expectedFailures:
             - 'after step 11 (load): shows'
             - 'after step 11 (load): no error at "$cc.x"'
             - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
-    cells:
-        ref: "#3015, #4672, #3825"
-        reason: "a reference to a whole conditional, a sort of a list property and a repeat over a group of a math and a text are refused, each an error box of its own"
-        fails:
-            - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
-            - 'after step 11 (load): shows'
-            - 'after step 11 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$mt\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> over a <group> whose items are no values of one type'
 ```
 
 ```yaml case

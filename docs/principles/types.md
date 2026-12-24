@@ -160,12 +160,6 @@ name: a choice input whose choices are all maths has math values
 doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
 expect:
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the choice input's values are texts, so a point made from them is an error (e0065)"
-        fails:
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -270,12 +264,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the choice input's values are texts: a point made from them is an error (e0065)"
-        fails:
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -302,12 +290,6 @@ doenetML: |
     <booleanInput name="b"/><choiceInput name="words"><choice>cat</choice><choice>dog</choice></choiceInput><choiceInput name="maths" preselectChoice="1"><choice><math>(1,2)</math></choice><choice><m>y</m></choice></choiceInput>
     <conditionalContent><case condition="$b"><point extend="$words"/><point extend="$words.selectedValues[1]"/></case></conditionalContent><p name="p"><point extend="$maths"/></p>
 expect: { showsOf: [{ name: p, shows: "(1, 2)" }], diagnostics: [{ level: error, marks: '<point extend="$words"/>' }, { level: error, marks: '<point extend="$words.selectedValues[1]"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "a math choice input's value is a text, so no point is made from it"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -344,11 +326,11 @@ steps:
     - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
 expectedFailures:
     cells:
-        ref: "#4426, #3731"
-        reason: "the choice written on the copy isn't added, and a math choice input's value is a text"
+        ref: "#4426"
+        reason: "a choice input of texts made from one of maths, with a choice added, isn't made yet"
         fails:
             - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<choiceInput name=\"ci2\" copy=\"$ci\"><choice>dog</choice></choiceInput>"'
             - "after step 1 (choose): Error"
 ```
 
@@ -375,12 +357,6 @@ name: a choice of math whose LaTeX doesn't parse is a math, a blank
 doenetML: |
     <choiceInput name="ci" preselectChoice="1"><choice><m>\frac{</m></choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p><p name="q"><math extend="$ci"/></p>
 expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }] }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the input's value is its choice's text, read as math; its choice's math, a blank here, would be (a math-valued choice input)"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

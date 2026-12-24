@@ -138,4 +138,14 @@ spec! {
                   <text name="p">$a.text; $b.text; $r.text; $f.text</text>"#;
         expect { "p.value" = "|x²(-3)|; |x² (-3)|; x²(-3); 2" }
     }
+
+    // `createVectors` and `createIntervals` shape its value after the
+    // operator, as the current core's (#2866); a number is unchanged.
+    case "the shapes are made after" {
+        doenet r#"<round name="r" createIntervals>(1.2,2.7)</round>
+                  <round name="n" createVectors>1.6</round>
+                  <abs name="a" createVectors>-3</abs>
+                  <number name="d" extend="$r.numDimensions"/>"#;
+        expect { "r.expr" = "(1, 3)", "n.value" = 2, "a.value" = 3, "d.value" = 1 }
+    }
 }

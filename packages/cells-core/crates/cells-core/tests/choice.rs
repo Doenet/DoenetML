@@ -489,3 +489,78 @@ fn a_repeat_in_a_select_of_one_option_is_read_through_a_pick() {
     let (x, y) = c.split_once(' ').unwrap();
     assert!(["9", "27"].contains(&x) && ["4", "8"].contains(&y), "{c}");
 }
+
+/// An index after an interface name that stands for a conditional, each
+/// case one math, reads the shown case's entry, also through a select of
+/// one pick each branch holds and whose options each hold the conditional
+/// (`$ok.s.cc[1]`), and follows the case (#3894).
+#[test]
+fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
+    let cc = r#"<conditionalContent name="cc"><case condition="$bb"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>"#;
+    let src = format!(
+        r#"<booleanInput name="bb"/><conditionalContent name="ok"><case condition="$bb"><select name="s"><option>{cc}</option><option>{cc}</option></select></case><else><select name="s"><option>{cc}</option><option>{cc}</option></select></else></conditionalContent><conditionalContent name="ok2"><case condition="$bb">{cc}</case><else>{cc}</else></conditionalContent><p name="a">$ok.s.cc[1] <math extend="$ok.s.cc[2]"/> $ok2.cc[1]</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "3 4 3");
+    set(&mut doc, "bb", "value", 1.0);
+    assert_eq!(text(&doc, "a"), "1 2 1");
+}
+
+/// The codes of a document's diagnostics, its accessibility ones aside.
+fn codes_of(doc: &Document) -> Vec<&'static str> {
+    doc.diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect()
+}
+
+/// Lists of different lengths named alike in the branches are refused at
+/// a reference that reads them whole or by an entry, never the longest
+/// one's slots or count; their count is read (ADR 0143).
+#[test]
+fn lists_of_different_lengths_in_the_branches_are_refused_where_read() {
+    let doc = load(
+        r#"<booleanInput name="bb"/><conditionalContent name="cc"><case condition="$bb"><list type="math" name="x">1 2</list></case><else><list type="math" name="x">3 4 5</list></else></conditionalContent><p name="p">$cc.x</p><p name="q">$cc.x[3]</p><p name="n">$cc.x.numItems</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["cells-unsupported", "cells-unsupported"]);
+    assert_eq!(text(&doc, "n"), "3");
+}
+
+/// Of collections named in the branches, a property one branch's lacks
+/// is the every-branch error, and an entry of collections whose items
+/// differ is too (ADR 0143, decision 3).
+#[test]
+fn a_property_or_an_entry_the_branches_collections_disagree_on_is_an_error() {
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><sampleRandomNumbers name="x" numSamples="2" from="1" to="1"/></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p">$cc.x.from</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0093"]);
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><list name="x" type="math">1 2</list></case><else><list name="x" type="text">a b</list></else></conditionalContent><math name="m" extend="$cc.x[1]"/>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+}
+
+/// A repeat made from the repeat in a select's one option is an error, as
+/// one made from any one branch is, while a bare reference through a pick
+/// shows it (#3901).
+#[test]
+fn a_repeat_made_from_a_select_of_one_options_repeat_is_an_error() {
+    let doc = load(
+        r#"<select name="s1"><option><repeat name="r1s" for="1 2" valueName="v"><text>a$v</text></repeat></option></select><p name="p"><repeat extend="$s1.r1s"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc).len(), 1, "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "");
+}

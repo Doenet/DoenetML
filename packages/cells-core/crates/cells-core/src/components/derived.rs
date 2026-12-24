@@ -501,6 +501,7 @@ const SHORT_DESCRIBED_INPUTS: &[ComponentType] = &[
     ComponentType::TextInput,
     ComponentType::BooleanInput,
     ComponentType::ChoiceInput,
+    ComponentType::MathChoiceInput,
     ComponentType::MatrixInput,
     ComponentType::FractionInput,
     ComponentType::Parsons,

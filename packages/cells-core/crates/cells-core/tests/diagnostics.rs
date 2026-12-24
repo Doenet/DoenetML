@@ -882,6 +882,26 @@ fn a_style_0_the_doenetml_decides_through_a_reference_is_a_warning() {
     );
 }
 
+/// A button draws in a style's colors, as a graphical object does
+/// (INHERITANCE-1.5): its style is 1 with none written, and a 0 the
+/// DoenetML decides through a reference is a warning at the attribute,
+/// read as not written (#2983).
+#[test]
+fn a_button_draws_in_style_1_and_a_style_0_on_it_is_read_as_not_written() {
+    let doc = load(
+        r#"<number name="n">0</number><number name="m">1</number><updateValue name="uv" target="$m" newValue="2" styleNumber="$n"/><updateValue name="uw" target="$m" newValue="3"/><p name="p">$uv.styleNumber $uw.styleNumber</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "1 1");
+    let warnings: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0048")
+        .map(|d| d.attribute.clone())
+        .collect();
+    assert_eq!(warnings, vec![Some("styleNumber".to_string())]);
+}
+
 /// A size that can't be read is an error at the attribute, read as not
 /// written: the input is drawn at its default, with no error box (#2995).
 #[test]

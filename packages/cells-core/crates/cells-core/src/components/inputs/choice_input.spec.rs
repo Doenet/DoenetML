@@ -267,4 +267,28 @@ spec! {
                   <list type="math" name="l">$ci.choiceMaths</list>"#;
         expect { "b.value" = 1, "blank.value" = 1, "l.numItems" = 3 }
     }
+
+    // A choice input whose every choice holds one math is a math: its
+    // value the chosen choice's math, and a math written to it chooses
+    // the choice it equals, one equal to none refused (#3731). Space
+    // around a choice's math makes it a text, so the input a text one.
+    case "a choice input of math choices is the math chosen, written by equality" {
+        doenet r#"<choiceInput name="ci"><label>c</label><choice><math>x</math></choice><choice><number>2</number></choice><choice><m>z+z</m></choice></choiceInput>
+                  <mathInput name="m"><label>m</label>$ci</mathInput>
+                  <mathInput name="n"><label>n</label>$ci.selectedValue</mathInput>
+                  <point name="P" extend="$ci.selectedValue"/>
+                  <choiceInput name="w"><label>w</label><choice> <math>x</math> </choice><choice><math>y</math></choice></choiceInput>
+                  <text name="t">$w</text>"#;
+        request { "m.expr" = "2z" }
+        expect { "ci.selectedIndex" = 3, "n.expr" = "z + z", "m.expr" = "z + z" }
+        request { "n.expr" = "x" }
+        expect { "ci.selectedIndex" = 1, "m.expr" = "x" }
+        request { "n.expr" = "a" }
+        dropped(1)
+        expect { "ci.selectedIndex" = 1, "m.expr" = "x" }
+        request { "m.expr" = "1+1" }
+        expect { "ci.selectedIndex" = 2, "n.expr" = "2" }
+        request { "w.selectedIndex" = 2 }
+        expect { "t.value" = "y" }
+    }
 }

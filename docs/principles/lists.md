@@ -2465,12 +2465,6 @@ doenetML: |
     <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="$g[1].list" numDraws="9"/></p>
     <p><boolean>$s.numItems = 3 and $s[1] + $s[2] + $s[3] = 5</boolean></p>
 expect: { shows: "2, 3, 4 true" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a numbers attribute read from a math's list (`numInCategories=\"$g[1].list\"`) takes one blank, not its entries, so the sampler has no population"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -8347,13 +8341,6 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 name: a line in a list of maths is its equation, as in a `<math>`
 doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>
 expect: { shows: "0 = -x + y, 2" }
-expectedFailures:
-    cells:
-        ref: "#4166"
-        reason: "a bare reference to a `<line>`, in a `<math>` too: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$k 2</list>"'
 ```
 
 ```yaml case

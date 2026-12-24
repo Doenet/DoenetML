@@ -418,12 +418,6 @@ doenetML: |
 expect: { shows: "(1.2, 2.3) 1.2, 2.3 | f, g, h 1.2, 2.3 [2.34567]" }
 steps:
     - { do: typeMath, name: mi, value: "7", expect: { shows: "(1.2, 7) 1.2, 7 | f, g, h 1.2, 7 [7]" } }
-expectedFailures:
-    cells:
-        ref: "#2989, #4469"
-        reason: "a value typed into an entry of a list extending a point's xs doesn't reach the point"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ### PROPERTIES-1.3: a property after a property is a property of the value so far

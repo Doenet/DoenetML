@@ -31,4 +31,13 @@ spec! {
                   <convertSetToList name="e" parseScientificNotation>{1E2, c}</convertSetToList>"#;
         expect { "l.expr" = "1, 2", "s.expr" = "ab, c", "f.expr" = "h(x), c", "e.expr" = "100, c" }
     }
+
+    // `simplify`, `expand` and the shapes are done to the list, after the
+    // set's distinct entries are taken, as the current core's (#2866).
+    case "simplify, expand and the shapes are done after" {
+        doenet r#"<convertSetToList name="s" simplify>{x+x, 2x}</convertSetToList>
+                  <convertSetToList name="e" expand>{(x+1)^2, x^2+2x+1}</convertSetToList>
+                  <convertSetToList name="n" simplify="numbers">{1+1+x, c}</convertSetToList>"#;
+        expect { "s.expr" = "2 x, 2 x", "e.expr" = "x^2 + 2 x + 1, x^2 + 2 x + 1", "n.expr" = "x + 2, c" }
+    }
 }
