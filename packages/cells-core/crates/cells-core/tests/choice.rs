@@ -442,3 +442,27 @@ fn a_group_made_from_a_select_shows_its_picks() {
         }
     }
 }
+
+/// A select of several named bare through a group made from a pick, or
+/// from a group, is shown again whole once the group's clones are made,
+/// as one named directly is (ADR 0140, #3894).
+#[test]
+fn a_select_of_several_named_through_a_group_made_by_extend_shows_its_picks() {
+    let doc = load(
+        r#"<group name="g"><select name="s" numToSelect="2" type="text">a e i o u</select></group><group extend="$g" name="g2"/><p name="p">|$g.s|$g2.s|</p><select name="o" numToSelect="2" withReplacement><option><select name="s" numToSelect="2" type="text">a e i o u</select></option></select><p name="q">|<group extend="$o[2]" name="h"/>|$o[2].s[1]$o[2].s[2]|$h.s|</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    let p = text(&doc, "p");
+    let parts: Vec<&str> = p.split('|').collect();
+    assert_eq!(parts[1], parts[2], "{p}");
+    let q = text(&doc, "q");
+    let parts: Vec<&str> = q.split('|').collect();
+    assert_eq!(parts[2], parts[3], "{q}");
+}
