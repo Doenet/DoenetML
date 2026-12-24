@@ -729,8 +729,8 @@ expectedFailures:
             - "after step 2 (drag): p shows"
             - 'after step 2 (drag): no info at "through=\"$A $B\""'
     cells:
-        ref: "#4168"
-        reason: "no diagnostic: an info would be decided at compile, and the points can change"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: a diagnostic is decided at compile, and the points can change"
         fails:
             - 'after the load: no info at "through=\"$A $B\""'
             - 'after step 2 (drag): no info at "through=\"$A $B\""'
@@ -1399,14 +1399,6 @@ steps:
       expect:
           renders:
               free: { points: [[1, 0], [2, 1]] }
-expectedFailures:
-    cells:
-        ref: "#4062, #3441"
-        reason: "the coordinate that isn't a number is NaN, and the line moves"
-        fails:
-            - "after step 1 (drag): $l.points[1] is"
-            - "after step 1 (drag): $l.points[2] is"
-            - "after step 2 (drag): $m.points[1] is"
 ```
 
 ```yaml case

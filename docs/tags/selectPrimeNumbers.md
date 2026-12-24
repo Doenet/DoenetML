@@ -476,7 +476,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3011"
-        reason: "an exclude read from a list whose length can change (a list input's) is read as one value, so it excludes nothing but that"
+        reason: "an exclude read from a list whose length can change (a list input's) is read as one value, so it excludes nothing but that (parked: spliced as its entries, they reach the draw as constant blanks at build)"
         fails:
             - "after the load: r shows"
             - "after step 1 (typeMath): r shows"
