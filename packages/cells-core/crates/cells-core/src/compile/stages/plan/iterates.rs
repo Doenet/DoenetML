@@ -852,7 +852,7 @@ impl<'a> Planning<'a> {
             && base.prop.is_none()
             && base.entries.is_empty()
         {
-            if item != Some(component_type) || component_type.given_coords().is_some() {
+            if item != Some(component_type) {
                 return None;
             }
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
