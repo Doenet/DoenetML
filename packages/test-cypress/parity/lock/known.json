@@ -262,11 +262,6 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:codeEditor",
-                    "issue": 2923,
-                    "note": "the prototype draws an empty embedded document for an empty <codeEditor showResults>, where JS draws no preview; it shows in some runs and not others (2 of 3 on 19f588185), so a run that misses it reports the record gone"
-                },
-                {
                     "diff": "dom:p",
                     "issue": 3960
                 },
