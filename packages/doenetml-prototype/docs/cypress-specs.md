@@ -960,8 +960,8 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| draws a legend with latex while MathJax is still loading | port | The analog pass exists: `S/renderers/doenet/graph-legend.tsx:146-153` reads `MathJax?.startup?.promise`, which cannot throw. `E/legendTag.cy.js:323` loads MathJax first and says in its comment that it cannot provoke the race. |
-| ignores a layout pass whose graph limits are no longer current | port | `live` guard in `graph-legend.tsx:146-155`, untested. |
+| draws a legend with latex while MathJax is still loading | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported): a staged MathJax config, no engine, before the page loads; no renderer error, and the legend laid out once the engine arrives. Fails if `graph-legend.tsx` reads `MathJax.startup.promise` unguarded. |
+| ignores a layout pass whose graph limits are no longer current | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported). The `live` guard is belt and braces: a stale pass lays out through `place.current`, which by then holds the current graph's layout, so the case also passes without it. |
 
 ## DoenetViewer.loadedLocale.cy.tsx (4)
 
@@ -1068,7 +1068,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.getStateError | 12 | 12 | 0 | 0 | 0 | 0 |
 | DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.lateStateError | 7 | 5 | 1 | 0 | 1 | 0 |
-| DoenetViewer.legendMathJaxLayout | 2 | 0 | 2 | 0 | 0 | 0 |
+| DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
 | DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
 | DoenetViewer.overlappingInitialization | 3 | 2 | 0 | 1 | 0 | 0 |
@@ -1078,7 +1078,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **92** | **38** | **6** | **11** | **6** |
+| **total** | **153** | **94** | **36** | **6** | **11** | **6** |
 
 The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
 
