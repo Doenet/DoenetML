@@ -347,7 +347,7 @@ impl Document {
         Ok(compiled)
     }
 
-    fn settle_load(
+    pub(crate) fn settle_load(
         compiled: Arc<crate::compile::Compiled>,
         options: LoadOptions,
     ) -> crate::Result<(Document, u32)> {

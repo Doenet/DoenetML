@@ -38,6 +38,27 @@ impl Emit<'_> {
         // An essential slot is always live; were one not, it would be kept.
         // A vector output goes with its head, whose instruction writes it.
         let prune = self.x.compiled.plans.prune;
+        // A constant a live cell reads keeps its cell though the record
+        // leaves it dead: its value is known, so a build that reads one the
+        // template graph's walk missed is right, not a document that does
+        // not load. It is not marked live, so `tests/live.rs` finds the gap.
+        let mut read_constant = vec![false; if prune { n } else { 0 }];
+        if prune {
+            for s in SlotId::below(n) {
+                if !slot_cells.defines(s) || !live_slot[s.index()] {
+                    continue;
+                }
+                for needed in slot_cells
+                    .def_of(&self.x, s, &self.x.sources[s.index()])
+                    .needs()
+                {
+                    let root = slot_cells.cell_of(needed).index();
+                    if !live_slot[root] && matches!(self.x.sources[root], BuiltSource::Const(_)) {
+                        read_constant[root] = true;
+                    }
+                }
+            }
+        }
         let pruned = |s: usize| {
             let s = match self.x.sources[s] {
                 BuiltSource::VecOut(head, _) => head.index(),
@@ -45,6 +66,7 @@ impl Emit<'_> {
             };
             prune
                 && !live_slot[s]
+                && !read_constant[s]
                 && !(matches!(self.x.sources[s], BuiltSource::Given(_)) && essential[s])
         };
         let fold = self.folded_slots(&slot_cells, &essential, &pruned);
@@ -1083,4 +1105,44 @@ fn cell_leaves(t: &Tree<CellIdx>, out: &mut Vec<CellIdx>) {
             out.push(cell);
         }
     });
+}
+
+#[cfg(all(test, feature = "testing"))]
+mod tests {
+    use crate::build::PortAttrs;
+    use crate::document::{Document, LoadOptions};
+    use crate::testing::test_utils::dast_json;
+
+    /// A constant a live cell reads that the record leaves dead, as a gap in
+    /// the template graph's walk would, keeps its value in the build: the
+    /// document loads and shows what it did (CORE-REQUESTS rows 182, 235).
+    #[test]
+    fn a_constant_the_record_leaves_dead_keeps_its_value() {
+        let src = r#"<mathInput name="n" prefill="3"/><setup><repeatForSequence name="r" length="$n" valueName="v"><number>$v</number></repeatForSequence></setup><p name="p"><sort>$r</sort></p>"#;
+        let dast = crate::dast::Dast::from_json(&dast_json(src)).unwrap();
+        let mut compiled = crate::testing::compile(&dast).unwrap();
+        let plans = &mut std::sync::Arc::get_mut(&mut compiled).unwrap().plans;
+        let mut cleared = 0;
+        for tpl in &mut plans.templates {
+            for (e, el) in tpl.sealed.elems.iter().enumerate() {
+                let plan = &tpl.tables.plans[e];
+                let table = tpl.outlined.elems[e].component_type.prop_defs().len();
+                for (pi, source) in plan.props.iter().enumerate().skip(table) {
+                    if !matches!(source, crate::compile::ir::Source::Leaf(crate::compile::ir::Leaf::Const(_))) {
+                        continue;
+                    }
+                    let at = el.slot_off.index() + pi;
+                    let a = &mut tpl.checked.attrs[at];
+                    if a.has(PortAttrs::LIVE) {
+                        *a = a.without(PortAttrs::LIVE);
+                        cleared += 1;
+                    }
+                }
+            }
+        }
+        assert!(cleared > 0, "no hidden constant to leave dead");
+        let (doc, _) = Document::settle_load(compiled, LoadOptions::default()).unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "1, 2, 3");
+    }
 }
