@@ -1010,7 +1010,8 @@ impl Outlining<'_> {
                 }
                 if el.written() == NodeId::NONE
                     || el.component_type.structure_kind().is_some()
-                    || el.component_type.default_prop().is_none()
+                    || (el.component_type.default_prop().is_none()
+                        && !el.component_type.shows_equation())
                 {
                     continue;
                 }

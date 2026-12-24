@@ -92,6 +92,9 @@ component! {
         numFeedbacks: by_planner,
         feedback: by_planner,
         feedbacks: by_planner,
+        // The same, as an index takes one (`$x.feedbacks[2]`):
+        // joined by U+001E, planned where the document reads them.
+        feedbackEntries: by_planner { text, private },
         // Whether it shows correctness and colors its inputs
         // (answer.show-correctness, answer.color-correctness): its own,
         // else its container's (INHERITANCE-1.5), and the `colorCorrectness`

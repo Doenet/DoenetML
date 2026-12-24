@@ -30,8 +30,8 @@ pub use range::Range;
 pub(crate) use scalar::math_pow;
 pub(crate) use scalar::round_to_decimals;
 pub use scalar::{
-    EQ_TOL, Inverse, MISSING, Op, OpSpec, is_missing, js_round, symbolic, symbolic_handle,
-    unsymbolic,
+    EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_missing, is_whole, js_round, symbolic,
+    symbolic_handle, unsymbolic,
 };
 pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
@@ -1426,7 +1426,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .enumerate()
                 .map(|(i, c)| {
                     let x = cells[c.index()];
-                    if x.is_nan() {
+                    if let Some(h) = scalar::symbolic_handle(x) {
+                        // A coordinate that is no number is its math (ADR
+                        // 0139).
+                        Handle::new(h)
+                    } else if x.is_nan() {
                         engine.blank()
                     } else if texts::kind_at(kinds, i) == texts::KIND_MATH {
                         Handle::from_value(x)
@@ -1452,6 +1456,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     engine.joined_list(&hs, lists & !blanks)
                 }
                 SymKind::ListJoin { lists, .. } => engine.joined_list(&hs, lists),
+                // A point that is one math, no point, is that math (#4070).
+                _ if inputs.len() > 1 && is_whole(v(0), v(1)) => hs[0],
                 _ => engine.tuple(&hs),
             }
             .to_value();
@@ -1572,7 +1578,7 @@ fn run_text(
             let words = matches!(
                 kind,
                 SymKind::JoinWith {
-                    sep: texts::Sep::Words | texts::Sep::Commas,
+                    sep: texts::Sep::Words | texts::Sep::Commas | texts::Sep::Entries,
                     ..
                 }
             );

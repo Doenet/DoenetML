@@ -1355,6 +1355,17 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         let defs = it.prop_defs();
         let n_table = defs.len();
+        // Each component's own type, whose prop of a name need not be where
+        // the item's is: a rectangle among polygons is read as a polygon
+        // (LISTS-2.8).
+        let own_types: Vec<ComponentType> = refs
+            .iter()
+            .map(|&q| {
+                self.rd
+                    .static_target(&self.ar, t, q)
+                    .map_or(it, |(rt, x)| self.rd.referent_row(rt, x).component_type)
+            })
+            .collect();
         let mut hidden = vec![Source::Leaf(Leaf::Scope(ScopeConst::IterIndex))];
         let mut props = Vec::with_capacity(n_table);
         for (i, def) in defs.iter().enumerate() {
@@ -1362,12 +1373,26 @@ impl<'a> Planning<'a> {
                 props.push(Source::absent());
                 continue;
             }
+            let places: Option<Vec<usize>> = own_types
+                .iter()
+                .map(|&ty| {
+                    if ty == it {
+                        Some(i)
+                    } else {
+                        ty.prop_index(def.name)
+                    }
+                })
+                .collect();
+            let Some(places) = places else {
+                props.push(Source::absent());
+                continue;
+            };
             let base = hidden.len();
-            for &q in &refs {
+            for ((&q, &ty), &place) in refs.iter().zip(&own_types).zip(&places) {
                 let mut r = self.ar.refs[q.index()].clone();
                 r.hops += 1;
                 r.steps = r.steps.iter().map(|s| s.shifted(1)).collect();
-                r.prop = Some(RefProp::of(it, PropSel::At(PropAt::Position(i))));
+                r.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(place))));
                 r.node = NodeId::NONE;
                 hidden.push(Source::reference(self.ar.push_ref(r)));
             }
