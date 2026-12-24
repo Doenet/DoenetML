@@ -139,6 +139,10 @@ pub enum Shape {
     Equation,
     /// Its one entry as a percent, `$n%` (math.notation's `25%`).
     Percent,
+    /// Its one entry in degrees, `$n deg` (math.notation's `60 deg`).
+    Degree,
+    /// Its one entry as an amount of dollars, `$5` (math.notation's).
+    Dollar,
 }
 
 /// Where a reference to a list sits among brackets in math text (LISTS-2.9):

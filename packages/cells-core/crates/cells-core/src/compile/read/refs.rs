@@ -1059,8 +1059,13 @@ impl<'a> SourceReader<'a> {
                 if self.check_coord_index(ar, t, r, m) || self.check_point_index(ar, t, r, m) {
                     return Ok(self.nothing(ar, m));
                 }
-                if let [EntryIndex { index, .. }] = &ar.refs[r.index()].entries[..]
-                    && index.constant_value().is_some_and(|k| k > 1)
+                let past_one = |ip: &IndexPlan| ip.constant_value().is_some_and(|k| k > 1);
+                let plan = &ar.refs[r.index()];
+                if matches!(&plan.entries[..], [e] if past_one(&e.index))
+                    || plan
+                        .steps
+                        .iter()
+                        .any(|s| matches!(s, Step::Item(Collection::Gathered, ip) if past_one(ip)))
                 {
                     ar.literal_indices.push((t, r));
                 }
@@ -7449,7 +7454,14 @@ impl<'a> SourceReader<'a> {
 
     /// The error of index `k` written at `m` past what collection `e` of
     /// template `t` makes, which `has` says ("makes 2 iterations").
-    fn past_made(&self, m: NodeId, t: TemplateId, e: ElemId, k: i64, has: String) -> Error {
+    pub(in crate::compile) fn past_made(
+        &self,
+        m: NodeId,
+        t: TemplateId,
+        e: ElemId,
+        k: i64,
+        has: String,
+    ) -> Error {
         let written = self.dast.macro_written(m);
         let end = format!("[{k}]");
         let display = match written.find(&end) {
