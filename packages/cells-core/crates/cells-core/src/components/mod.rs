@@ -2275,13 +2275,26 @@ impl ComponentType {
 
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
-/// (DIAGNOSTICS-2.8, #3250). A boolean written empty is true, and a text,
-/// a list or a keyword written empty is a value of its own.
-pub(crate) fn attr_takes_one_value(tag: &str, attr: &str) -> bool {
+/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
+/// a text, a list or a keyword written empty is a value of its own. One
+/// holding only `spaces` is written empty, a boolean's too
+/// (ATTRIBUTES-1.1, #4588).
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
     use crate::compile::api::ValueKind as K;
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
+    if spaces
+        && (attr.eq_ignore_ascii_case("isResponse")
+            || ty
+                .prop_defs()
+                .iter()
+                .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+                .is_some_and(|d| boolean(ty.prop_type(d.name))))
+    {
+        return true;
+    }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own
     // reading of a bare attribute (a flag's on).
@@ -2866,7 +2879,10 @@ mod tests {
         // input alone, marked at it (REFERENCES-1.11, #3075).
         // `follow_dims`: a point or a vector whose coordinates are one
         // reference to a point takes its dimension (#2989).
-        const PLAN_CTX_METHODS: usize = 195;
+        // `live_coords`: a point's or a vector's coordinates with a list among
+        // them whose count follows a value; `names_a_listed_tuple`: a math of
+        // such a tuple named by them (#4315).
+        const PLAN_CTX_METHODS: usize = 197;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -3572,12 +3572,6 @@ expectedFailures:
         reason: 'isResponse=" " is read as false, with no warning'
         fails:
             - 'after the load: no warning at "isResponse=\" \""'
-    cells:
-        ref: "#4588"
-        reason: 'isResponse=" " is read as true, with no warning'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "isResponse=\" \""'
 ```
 
 ```yaml case

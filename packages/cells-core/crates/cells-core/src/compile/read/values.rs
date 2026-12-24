@@ -174,6 +174,18 @@ impl<'a> SourceReader<'a> {
                 None => true,
             };
         }
+        self.names_list_input(ar, t, p)
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole a math input
+    /// whose value is a list (`<mathInput list>`).
+    pub(in crate::compile) fn names_list_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
@@ -857,6 +869,7 @@ impl<'a> SourceReader<'a> {
                 Err(Error::Unsupported(format!("a point of {n} coordinates")))
             }
             _ => {
+                self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
                     let id = self.parse_tokens(ar, entry, src)?;
@@ -864,6 +877,23 @@ impl<'a> SourceReader<'a> {
                 }
                 Ok(Some(out))
             }
+        }
+    }
+
+    /// Refuses coordinates one of which is a list whose count follows a
+    /// value (`coords="($s, 7)"`), where how many there are is fixed: the
+    /// list's one cell is no number (#4315).
+    fn refuse_live_coords(&self, ar: &Arenas, t: TemplateId, entries: &[Vec<Token>]) -> Result<()> {
+        let live =
+            |p: RefId| self.names_a_collect(ar, t, p) || self.names_iterations(ar, t, p, false);
+        match entries
+            .iter()
+            .any(|entry| matches!(entry[..], [Token::Cell(p)] if live(p)))
+        {
+            true => Err(Error::Unsupported(
+                "a list among coordinates whose count follows a value".into(),
+            )),
+            false => Ok(()),
         }
     }
 
@@ -881,6 +911,7 @@ impl<'a> SourceReader<'a> {
                 reason: format!("expected 2 coordinates, got {}", parts.len()),
             });
         };
+        self.refuse_live_coords(ar, t, parts)?;
         let (xt, yt) = (&x[..], &y[..]);
         let (x, y) = (
             self.parse_tokens(ar, x, src)?,
@@ -927,6 +958,7 @@ impl<'a> SourceReader<'a> {
             Some(entries)
                 if entries.len() == 1 || entries.len() == crate::limits::MAX_POINT_DIMS =>
             {
+                self.refuse_live_coords(ar, t, &entries)?;
                 let mut out = Vec::with_capacity(entries.len());
                 for entry in &entries {
                     let id = self.parse_tokens(ar, entry, src)?;
@@ -1287,6 +1319,31 @@ impl<'a> SourceReader<'a> {
 }
 
 impl SourceReader<'_> {
+    /// Whether reference `p`, planned from `t`, names a repeat, or a
+    /// sequence whose count follows a value, whole: its value is the
+    /// values of its iterations, as many as the build finds.
+    pub(in crate::compile) fn names_iterations(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        sequence: bool,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && self.dast.macro_has_index(plan.node))
+        {
+            return false;
+        }
+        self.static_target(ar, t, p).is_some_and(|(ct, e)| {
+            let ty = self.outlined(ct).elems[e.index()].component_type;
+            (!sequence || ty.tag() == "sequence")
+                && values_over(ty, crate::components::Collection::Iterations)
+        })
+    }
+
     /// Whether reference `p` names a collect whole, the list of what it
     /// gathers (LISTS-1.2): beside other text in a math, a list where one
     /// value is read (LISTS-1.7); a math's whole content, its list (ADR
@@ -1306,18 +1363,35 @@ impl SourceReader<'_> {
     }
 }
 
+/// Whether a component of type `ty` named whole in brackets in math is the
+/// items of a list there (LISTS-2.9).
+pub(super) fn is_a_list(ty: crate::components::ComponentType) -> bool {
+    matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
+        || crate::components::values::over_value::is_over_value(ty)
+        || crate::components::values::list::is_list(ty)
+        || (ty.lists_entries() && crate::components::structure::one_draw_count_attr(ty).is_none())
+        || gathers_values(ty)
+        || values_over(ty, crate::components::Collection::Iterations)
+}
+
 /// Whether `ty`'s value is the values it gathers (a `<collect>`): no
 /// default prop, and a prop of the values of what it gathers.
 fn gathers_values(ty: crate::components::ComponentType) -> bool {
-    use crate::components::{AggOp, Aggregate, Collection, PropFrom};
+    values_over(ty, crate::components::Collection::Gathered)
+}
+
+/// Whether `ty` has no default prop, and a prop of the values of the
+/// components it holds as `over` names.
+fn values_over(ty: crate::components::ComponentType, over: crate::components::Collection) -> bool {
+    use crate::components::{AggOp, Aggregate, PropFrom};
     ty.default_prop().is_none()
         && ty.prop_defs().iter().any(|d| {
             matches!(
                 d.from,
                 PropFrom::Aggregate(Aggregate {
                     op: AggOp::Values { first: None },
-                    over: Collection::Gathered,
-                })
+                    over: o,
+                }) if o == over
             )
         })
 }
