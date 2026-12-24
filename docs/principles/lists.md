@@ -10975,11 +10975,6 @@ expectedFailures:
         reason: "a literal index past a fixed end is silent"
         fails:
             - 'after the load: no error at "$pl[5]"'
-    cells:
-        ref: "#3292, #4696"
-        reason: "forObject does not choose an entry's object: the entries take the list's styles in order; and a literal index past a fixed end in an attribute is silent"
-        fails:
-            - 'after the load: no error at "$pl[5]"'
 ```
 
 ```yaml case

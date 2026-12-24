@@ -3002,13 +3002,6 @@ expectedFailures:
             - 'after the load: no error at "$l[5]"'
             - 'after step 1 (typeMath): no error at "$l[5]"'
             - 'after step 2 (typeMath): no error at "$l[5]"'
-    cells:
-        ref: "#3075, #3462"
-        reason: "a written index past a fixed end is silent, and the changed entry is lost on a reload"
-        fails:
-            - 'after the load: no error at "$l[5]"'
-            - 'after step 1 (typeMath): no error at "$l[5]"'
-            - 'after step 2 (typeMath): no error at "$l[5]"'
 ```
 
 ```yaml case
