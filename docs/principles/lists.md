@@ -11896,10 +11896,8 @@ expectedFailures:
             - 'after the load: $ch2.text is'
             - 'after the load: $ch3.text is'
             - 'after the load: $ch4.text is'
-            - 'after the load: $ch7.text is'
             - 'after the load: $ch9.text is'
             - 'after the load: $ch14.text is'
-            - 'after the load: $ch15.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
             - 'after the load: unexpected warning doenet-w0203 at "$m3[1]"'
@@ -12019,7 +12017,6 @@ expectedFailures:
         reason: "an entry's hide and hidden in a shuffle holding a hidden list are refused (the per-entry choice is #2982(b)), and a hidden item of a shuffle is drawn"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): $ch16.text is'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hide"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hidden"'
