@@ -510,11 +510,62 @@ impl<'a> Planning<'a> {
             })
             .collect();
         mark_aggregates(component_type, &mut props);
+        // A copy of what a whole select picks is hidden with the select
+        // too (INHERITANCE-2.4, #3897).
+        if let Some(pi) = component_type.prop_index("hide")
+            && let Some(hide) = self.choice_hide(t, extend)
+        {
+            let n = props.len();
+            let own = std::mem::replace(&mut props[pi], Source::absent());
+            props.push(own);
+            props.push(Source::reference(hide));
+            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n)]));
+            props.push(Source::computed(OpSpec::Truthy, vec![Port::table(n + 1)]));
+            props[pi] = Source::computed(OpSpec::Max, vec![Port::table(n + 2), Port::table(n + 3)]);
+        }
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
         if component_type.given_coords().is_some() {
             plan.list = ListLen::AsReferent;
         }
+    }
+
+    /// The `hide` of the select reference `p`, planned from template `t`,
+    /// names whole, when it reads through the select's picks: what hides
+    /// the select hides what it picks, read by reference.
+    fn choice_hide(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        let [
+            Step::Elem(x),
+            Step::Item(crate::components::Collection::Picks, _),
+            ..,
+        ] = plan.steps[..]
+        else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let row = self.rd.referent_row(rt, x);
+        if !matches!(row.body, Body::Choice(_)) {
+            return None;
+        }
+        // One that writes no `hide` is never hidden by its own.
+        let d = self.rd.dast;
+        let written = |n: NodeId| n != NodeId::NONE && d.attr_peek(n, "hide").is_some();
+        if !written(row.node) && !written(row.source) {
+            return None;
+        }
+        let ty = row.component_type;
+        let sel = ty.resolve_prop("hide")?;
+        let hops = plan.hops;
+        Some(self.ar.push_ref(RefPlan {
+            then: None,
+            hops,
+            steps: vec![Step::Elem(x)],
+            prop: Some(RefProp::of(ty, sel)),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(the select's hide)".into()),
+            node: NodeId::NONE,
+        }))
     }
 
     /// The prop whose rise presses element `e` of template `t`, an extend

@@ -20,3 +20,4 @@ a point in its math is refused: cells 13 · essential 2 · constant 11 · instrs
 valueOnBlank: cells 31 · essential 7 · constant 15 · instrs 9 · components 7
 a number of a coordinate or a radius that holds a list's math entry is its value: cells 35 · essential 11 · constant 17 · instrs 7 · components 11
 a numeric attribute that is a math list's entry is its number: cells 48 · essential 8 · constant 29 · instrs 8 · components 14
+a true or false written in it is a number only with convertBoolean: cells 8 · essential 0 · constant 8 · instrs 0 · components 6
