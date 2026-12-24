@@ -9,8 +9,8 @@ ADR 0008 (no symbolic inverse).
 Amended by ADR 0115: the compile no longer reads math text with a parser of
 its own; text it once refused or read as a product of words is the
 engine's reading. Amended 2026-12-24 (CORE-REQUESTS row 195): more of the
-engine's functions lower, and a symbolic math keeps `round`, `floor`,
-`min` and `max`.
+engine's functions lower, a symbolic math keeps `round`, `floor`, `min`
+and `max`, and `log(0)` is NaN.
 
 ## Context
 
@@ -182,13 +182,13 @@ written. So:
   `<number>` gives what a `<math>`'s number gives; a value off the real
   line is NaN. A `<math>` keeps a call to one as written, as it keeps
   `sin(1)`.
-- `log(x, b)` is the logarithm to base `b` (`ln x / ln b`) and
-  `round(x, n)` rounds to `n` decimals, where they were refused for their
-  arity. A `<math>` keeps `round(x, n)` as written, as it keeps `mod(a,
-  b)` (row 190).
-- A `<number>`'s `log(0)` (and `log10(0)`) is NaN, as the current core's;
-  the engine's value at the pole stays -infinity (request 1), a listed
-  difference in `compile/ir/expr.spec.rs`.
+- `log(x, b)` and `round(x, n)`, refused for their arity before, are the
+  engine's, kept as written (`Expr::Written`), as the current core keeps
+  them: a `<math>` or a formula shows them, and a `<number>` of them is
+  NaN, as the current core's is.
+- `log(0)` (and `log10(0)`) is NaN, in a `<number>` and as a math's
+  number (`$m.number`), as the current core gives: the value at the pole
+  that request 1 gave (-infinity) is gone for the logarithm.
 - A symbolic math (a `<function>`'s formula, a `<math>` over a symbol)
   keeps `round`, `floor`, `min` and `max` as written, for the engine to
   read and evaluate: "stay numeric only" above now holds for `clamp`
