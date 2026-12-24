@@ -92,7 +92,7 @@ steps:
               - { ref: $g.xMax, value: 6 }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
             - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
@@ -156,7 +156,7 @@ expectedFailures:
             - "after step 1 (typeMath): $g.xMin is"
             - 'after step 1 (typeMath): no info at "xMin=\"$n\""'
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
             - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
@@ -1392,7 +1392,7 @@ steps:
               g2: { grid: medium }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
         fails:
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
@@ -1479,7 +1479,7 @@ expectedFailures:
             - 'after step 1 (typeText): no info at "grid=\"$t\""'
             - 'after step 1 (typeText): unexpected info doenet-w0119 at "<graph name=\"g\" grid=\"$t\"/>"'
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the grid can't be used"
         fails:
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
@@ -2036,7 +2036,7 @@ steps:
     - { do: typeMath, name: n, value: "30", expect: { renders: { g: { xMin: -10, xMax: 30, yMin: -10, yMax: 10, aspectRatio: 2 } } } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
             - 'after the load: unexpected info cells-bound-default at "xMax=\"$n\""'

@@ -37,10 +37,7 @@
     "reference/point.mdx#a1c297c023": {
         "ref": "#3000, #2985, #4157",
         "reason": "xTickScaleFactor on <graph> and anchor on <booleanInput> are errors; and the animation can't set a <number> written -4pi, so the point doesn't move",
-        "fails": [
-            "after step 2 (wait): renders p: coords is",
-            "unexpected error cells-unsupported-attribute at \"xTickScaleFactor=\\\"pi\\\"\""
-        ]
+        "fails": ["after step 2 (wait): renders p: coords is"]
     },
     "reference/point.mdx#da9a287185": {
         "ref": "#3320",

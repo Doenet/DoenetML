@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   102 | 6198 |    2% |
+| properties missing                                  |   100 | 6198 |    2% |
 | … attribute echo                                    |    19 |      |       |
-| … computed                                          |    71 |      |       |
+| … computed                                          |    69 |      |       |
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   405 | 4863 |    8% |
+| attributes refused                                  |   396 | 4863 |    8% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    57 |      |       |
 
@@ -84,7 +84,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `constrainToInterior`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `constraintUnion`                |       unnamed |    0 |     0 |    0 |        0 |           1/6 |
 | `controlVectors`                 |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
-| `convertSetToList`               |          1/49 |    0 |     0 |    1 |        0 |         10/27 |
+| `convertSetToList`               |          1/49 |    0 |     0 |    1 |        0 |          6/27 |
 | `coords`                         |          0/50 |    0 |     0 |    0 |        0 |          1/27 |
 | `count`                          |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `cumulativeMax`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
@@ -94,7 +94,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          2/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `derivative`                     |          2/54 |    0 |     2 |    0 |        0 |          3/35 |
+| `derivative`                     |          2/54 |    0 |     2 |    0 |        0 |          2/35 |
 | `description`                    |           0/7 |    0 |     0 |    0 |        0 |           0/6 |
 | `differences`                    |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `displayDoenetML`                |          0/11 |    0 |     0 |    0 |        0 |           1/6 |
@@ -112,7 +112,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
 | `exercises`                      |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
-| `extractMath`                    |          1/52 |    0 |     0 |    1 |        0 |         10/31 |
+| `extractMath`                    |          1/52 |    0 |     0 |    1 |        0 |          7/31 |
 | `extractMathOperator`            |          0/25 |    0 |     0 |    0 |        0 |          1/11 |
 | `feedback`                       |           0/6 |    0 |     0 |    0 |        0 |           0/6 |
 | `feedbackDefinition`             |           0/7 |    0 |     0 |    0 |        0 |           1/8 |
@@ -120,7 +120,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `floor`                          |          0/50 |    0 |     0 |    0 |        0 |          3/28 |
 | `footnote`                       |           0/9 |    0 |     0 |    0 |        0 |           0/6 |
 | `fractionInput`                  |          0/31 |    0 |     0 |    0 |        0 |          0/23 |
-| `function`                       |          0/52 |    0 |     0 |    0 |        0 |          3/33 |
+| `function`                       |          0/52 |    0 |     0 |    0 |        0 |          2/33 |
 | `functionIterates`               |          1/18 |    0 |     0 |    0 |        1 |          4/14 |
 | `gcd`                            |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `givenAnswer`                    |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
@@ -163,7 +163,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `math`                           |          0/50 |    0 |     0 |    0 |        0 |          1/29 |
 | `mathInput`                      |          0/53 |    0 |     0 |    0 |        0 |          0/33 |
 | `matrix`                         |          3/50 |    0 |     0 |    0 |        3 |          9/31 |
-| `matrixInput`                    |          2/34 |    0 |     0 |    0 |        2 |          0/26 |
+| `matrixInput`                    |          0/34 |    0 |     0 |    0 |        0 |          0/26 |
 | `max`                            |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `md`                             |          0/16 |    0 |     0 |    0 |        0 |          0/10 |
 | `mdash`                          |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
