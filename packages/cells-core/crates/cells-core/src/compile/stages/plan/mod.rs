@@ -30,6 +30,7 @@ use crate::components::HOLD_PROPS;
 // part of planning, which `api` re-exports to the components.
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
+pub(crate) use ctx::Numbers;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use ctx::Reached;
 pub(crate) use display::constant_math;

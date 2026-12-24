@@ -411,7 +411,7 @@ fn entry_wire(
             ListEntry::Ref(p)
                 if kind == EntryKind::Math
                     && ctx.ref_written_tag(p) == Some("math")
-                    && ctx.ref_content_one_number(p, true) =>
+                    && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal) =>
             {
                 Source::op(
                     OpSpec::Sym(SymKind::NumberAsMath {

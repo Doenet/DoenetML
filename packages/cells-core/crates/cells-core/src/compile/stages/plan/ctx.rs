@@ -88,6 +88,20 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     }
 }
 
+/// What a reference in a math's content may name, for
+/// [`PlanCtx::ref_content_one_number`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Numbers {
+    /// Anything but an input (ADR 0141): the math may still be symbolic.
+    Exact,
+    /// Nothing: no reference at all (`<math>2</math>`), a math the build
+    /// lowers whatever else.
+    Literal,
+    /// A number, or a math of the same kind: a math the build lowers to a
+    /// chain of numbers.
+    Lowered,
+}
+
 impl<'a> PlanCtx<'_, 'a> {
     fn elem(&self) -> &Elem {
         self.p.rd.own_row(self.t, self.e)
@@ -2495,49 +2509,76 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether the element reference `p` names by a path of names alone
     /// writes one number as its content, references in it or not (`2$a`):
     /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
-    /// the tokenizer leaves to the engine (ADR 0141).
-    /// With `literal`, a reference in it is none either (`<math>2</math>`):
-    /// a math the build lowers whatever its references hold.
-    pub(crate) fn ref_content_one_number(&self, p: RefId, literal: bool) -> bool {
-        use crate::compile::expr::{Token, named_constant};
+    /// the tokenizer leaves to the engine (ADR 0141). What a reference in it
+    /// may name is as `numbers` says.
+    pub(crate) fn ref_content_one_number(&self, p: RefId, numbers: Numbers) -> bool {
         let Some(row) = self.ref_written_row(p) else {
             return false;
         };
-        if row.node == NodeId::NONE {
-            return false;
-        }
-        let rd = &self.p.rd;
         let r = &self.p.ar.refs[p.index()];
         let Some(&Step::Elem(scope)) = r.steps.last() else {
             return false;
         };
-        let rt = rd.template_up(self.t, r.hops);
-        let nodes = rd.dast.children(row.node).to_vec();
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        self.content_one_number(rt, scope, row.node, numbers, 8)
+    }
+
+    /// [`ref_content_one_number`](Self::ref_content_one_number) of the
+    /// `<math>` written at `node`, element `scope` of template `rt`, at most
+    /// `depth` references deep.
+    fn content_one_number(
+        &self,
+        rt: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        numbers: Numbers,
+        depth: u32,
+    ) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        if node == NodeId::NONE || depth == 0 {
+            return false;
+        }
+        // Its value is what it extends or copies, whatever it writes.
+        if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
+            return false;
+        }
+        let nodes = d.children(node).to_vec();
         let Ok(mt) = self.math_text(&nodes) else {
             return false;
         };
-        // An input's value is the expression entered: a math, not a number.
-        let reads_input = |m: NodeId| {
-            let d = rd.dast;
+        // What a reference in it names.
+        let names_ok = |m: NodeId| {
             if d.kind(m) != NodeKind::Macro {
-                return true;
+                return false;
             }
             let names = d.macro_path(m);
             let Some(&first) = names.first() else {
-                return true;
+                return false;
             };
             let Ok(Some((hops, e))) = rd.lookup(rt, scope, first) else {
-                return true;
+                return false;
             };
             let t = rd.template_up(rt, hops);
-            rd.referent_row(t, e).component_type.def().flags.worked
+            let row = rd.referent_row(t, e);
+            let ty = row.component_type;
+            match numbers {
+                Numbers::Literal => false,
+                // An input's value is the expression entered: a math, not a
+                // number.
+                Numbers::Exact => !ty.def().flags.worked,
+                // A number, or a math the build lowers in its turn.
+                Numbers::Lowered => {
+                    names.len() == 1
+                        && (crate::components::PropType::Is(ty).value_kind()
+                            == Some(crate::compile::api::ValueKind::Number)
+                            || (d.str(row.node) == "math"
+                                && self.content_one_number(t, e, row.node, numbers, depth - 1)))
+                }
+            }
         };
-        // Its value is what it extends or copies, whatever it writes.
-        let d = rd.dast;
-        if d.attr_peek(row.node, "extend").is_some() || d.attr_peek(row.node, "copy").is_some() {
-            return false;
-        }
-        if (literal && !mt.macros.is_empty()) || mt.macros.iter().any(|&m| reads_input(m)) {
+        if !mt.macros.iter().all(|&m| names_ok(m)) {
             return false;
         }
         let toks = mt.tokens().to_vec();
