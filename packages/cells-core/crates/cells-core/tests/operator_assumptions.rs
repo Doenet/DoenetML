@@ -63,3 +63,30 @@ fn an_operators_assumptions_read_back_as_written_else_blank() {
     assert_eq!(texts, ["x > 0", "＿", "x > 0"]);
     assert!(codes.is_empty(), "{codes:?}");
 }
+
+#[test]
+fn an_interval_and_a_matrix_simplified_fully_assume_what_they_are_given() {
+    let (texts, codes) = shown(
+        r#"<interval name="i" simplify assumptions="x>0">(sqrt(x^2), x+x]</interval>
+        <interval name="i2" simplify>(sqrt(x^2), x+x]</interval>
+        <interval name="i3" assumptions="x>0">(sqrt(x^2), 2]</interval>
+        <matrix name="m" simplify assumptions="x>0"><row>sqrt(x^2) 1</row><row>x 2</row></matrix>
+        <matrix name="m2" simplify><row>sqrt(x^2) 1</row><row>x 2</row></matrix>
+        <p name="a">$i.assumptions $m.assumptions $m.numRows</p>
+        <p name="b">$i2.assumptions $m2.assumptions</p>"#,
+        &["i", "i2", "i3", "m", "m2", "a", "b"],
+    );
+    assert_eq!(
+        texts,
+        [
+            "(x, 2 x]",
+            "(sqrt(x²), 2 x]",
+            "(sqrt(x²), 2]",
+            "[[x, 1], [x, 2]]",
+            "[[sqrt(x²), 1], [x, 2]]",
+            "x > 0 x > 0 2",
+            "＿ ＿"
+        ]
+    );
+    assert!(codes.is_empty(), "{codes:?}");
+}

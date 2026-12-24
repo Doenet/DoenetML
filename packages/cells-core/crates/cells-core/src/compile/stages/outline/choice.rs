@@ -767,7 +767,7 @@ impl Outlining<'_> {
             // their counterparts in the source's branch of the same
             // position (ADR 0140 decision 3, #3868).
             if r.is_ok()
-                && self.outlined(t).elems[e.index()].copy != CopyKind::Copy
+                && !self.outlined(t).elems[e.index()].copy.unlinked()
                 && let Body::Choice(own) = self.outlined(t).elems[e.index()].body
             {
                 self.link_rebuilt_branches(p, own, cid);
@@ -783,7 +783,8 @@ impl Outlining<'_> {
 
 impl Outlining<'_> {
     /// The branches of choice `own`, rebuilt from choice `src`, which
-    /// reference `p` names, shown again (an extend, a bare reference): each
+    /// reference `p` names, shown again (an extend, a bare reference, a
+    /// clone in a container so shown; not a copy of either kind): each
     /// plain component of branch `k`, written in the same DoenetML,
     /// extends its counterpart in `src`'s branch `k` (ADR 0140 decision 3,
     /// as ADR 0128 decision 1 links a repeat's iterations), so the two are
@@ -791,7 +792,7 @@ impl Outlining<'_> {
     /// links where it picks one; the pick of a select of several, and a
     /// component with a body of its own (a select, a repeat), stay their
     /// own, refused if they hold state (`refuse_stateful_extends`).
-    fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
+    pub(super) fn link_rebuilt_branches(&mut self, p: RefId, own: ChoiceId, src: ChoiceId) {
         let def = &self.settled.choices[src.index()];
         if !def.reactive && def.num_to_select != Some(1) {
             return;

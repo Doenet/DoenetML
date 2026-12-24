@@ -848,14 +848,34 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     .split_whitespace()
                     .map(Value::from)
                     .collect();
-                props([
+                // Its values, and the attributes its PreFigure drawing
+                // reads as written (#2925), each as the current core holds
+                // it; one not written is left out, for its default.
+                let values: Vec<Value> = list_cells(r.doc, c)
+                    .to_vec()
+                    .into_iter()
+                    .map(|cell| num(r.cell(cell)))
+                    .collect();
+                let mut out = props([
                     ("chartType", chart_type),
                     ("categories", categories.into()),
                     ("shortDescription", short_description(r, c).into()),
+                    ("values", values.into()),
                     // Whether it describes nothing (DIAGNOSTICS-1.3), as an
                     // image's and a graph's.
                     ("decorative", r.bool(c, "decorative").into()),
-                ])
+                ]);
+                for name in ["legend", "displayValues", "markers"] {
+                    if r.doc.attr_through(c, name).is_some() {
+                        out.insert(name.into(), super::graph::flag_or(r.doc, c, name, true).into());
+                    }
+                }
+                for name in ["legendPosition", "layout", "closed"] {
+                    if let Some(text) = r.doc.attr_through(c, name) {
+                        out.insert(name.into(), text.trim().to_lowercase().into());
+                    }
+                }
+                out
             }),
         ),
         // A matrix input (ADR 0045): its label and size, and as its
