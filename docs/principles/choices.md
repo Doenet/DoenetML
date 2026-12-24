@@ -4726,12 +4726,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$cc.notThere"'
             - 'after step 1 (load): unexpected warning doenet-w0104 at "$cc.notThere"'
-    cells:
-        ref: "#4514"
-        reason: "$cc.value is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.value"'
 ```
 
 ```yaml case
