@@ -1,6 +1,1 @@
-{
-    "reference/function.mdx#6ee866a340": {
-        "ref": "#2985",
-        "reason": "cells-unsupported-attribute: attribute 'applyStyleToLabel' is not supported on <function> in this core: nothing reads it, so the tag is made without it"
-    }
-}
+{}
