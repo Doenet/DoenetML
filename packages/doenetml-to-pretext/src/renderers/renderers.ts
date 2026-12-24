@@ -243,6 +243,7 @@ export const PRETEXT_TEXT_MODE_COMPONENTS: RendererObject = {
     wrapFunctionPeriodic: { component: PretextComponent.Math },
     wrapNumberPeriodic: { component: PretextComponent.Math },
     graph: { component: PretextComponent.Graph },
+    chart: { component: PretextComponent.Graph },
     point: { component: PretextComponent.PointInText },
     division: {
         component: PretextComponent.Division,

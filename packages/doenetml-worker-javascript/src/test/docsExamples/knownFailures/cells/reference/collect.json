@@ -1,6 +1,1 @@
-{
-    "reference/collect.mdx#072c6f0eb2": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'c' has no prop 'radius'"
-    }
-}
+{}

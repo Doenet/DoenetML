@@ -450,7 +450,9 @@ the bench page and the standalone build `immutable`, everything else
 `no-cache`. It serves the bench page (`browser/rust-viewer/dist`, or
 `PAGE_DIR`), the cells worker (`packages/doenetml-worker/dist-cells`, or
 `WORKER_DIR`, to try another build of the wasm), the prototype's
-standalone build, the pages in `browser/tti/`, and the documents of
+standalone build (`packages/doenetml-prototype/dist-standalone`, or
+`STANDALONE_DIR`, so that two builds can be served side by side on two
+ports and measured in turn), the pages in `browser/tti/`, and the documents of
 `common.mjs` under `/doc/`. MathJax comes from jsDelivr, as in production,
 so the machine needs the network. Measure release builds only, built fresh
 in the order of [Builds](#builds).
@@ -470,6 +472,15 @@ FCP and LCP, the first MathJax typeset (`math1`), long tasks, the worker's
 messages each way, and the Resource Timing of every request, the
 worker's included (the waterfall).
 
+**Pages.** `PAGE=bench` (the default) measures the bench page;
+`PAGE=embed` the standalone bundle on `browser/tti/embed.html`, loaded as
+PreTeXt and `doenetml-iframe` load it: a module script after the
+stylesheet in the head, `renderDoenetViewerToContainer` called once it
+has loaded. There the entry is the bundle's evaluation, `render` the
+viewer's `initializedCallback`, and a document whose `arm` moves a point
+is interactive at its first render, as the embed has no store to dispatch
+to.
+
 **TTI.** The document is armed when its `arm` element (in `common.mjs`:
 the first input, or the graph's SVG) is in the page and the core's first
 view is in the store; the script then uses it: a real key typed into the
@@ -481,7 +492,8 @@ wait for MathJax: math typeset late is reported as `math1`, apart.
 
 **Reading it.** `python3 browser/tti/analyze.py [file] --table` gives the
 medians per document × network × visit; `--waterfall` each visit's
-requests in order, with their start, end, bytes and cache.
+requests in order, with their start, end, bytes and cache, on
+`--net=NAME` (`slow4g`).
 
 **Explaining it.** `trace.mjs` traces a cold visit per document (Chrome
 trace of every thread) and sums each thread's time by phase (parse,
