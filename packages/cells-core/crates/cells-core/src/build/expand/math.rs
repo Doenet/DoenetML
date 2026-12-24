@@ -467,27 +467,25 @@ impl<'c> Builder<'c> {
         Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[math], scope))
     }
 
-    /// Whether coordinate `expr`, math with references, reads a value that
-    /// is math, or a text, the math it writes.
-    pub(in crate::build) fn is_math_coord(&mut self, expr: ExprId, scope: ScopeId) -> bool {
-        if !self.compiled.plans.coord_maths.contains(&expr) {
-            return false;
-        }
-        let mut plans = Vec::new();
-        self.compiled.plans.arena.cell_leaves(expr, &mut plans);
-        plans.into_iter().any(|p| {
-            self.one_ref(p, scope).is_ok_and(|s| {
-                self.value_type(s) == ValueType::Text || self.math_target(s).is_some()
-            })
-        })
+    /// Whether coordinate `expr`, math with references, instantiated as
+    /// `made`, reads a value that is math, or a text, the math it writes.
+    pub(in crate::build) fn is_math_coord(&self, expr: ExprId, made: ExprId) -> bool {
+        self.compiled.plans.coord_maths.contains(&expr)
+            && self
+                .arena
+                .any_cell(made, &|leaf| self.math_leaves.contains(&leaf))
     }
 
     /// The slot a `$ref` inside math lowered to numbers names: one cell. A
     /// text is the number it writes, read in the tick
     /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as the template graph
     /// reads it.
-    fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
+    /// `math` is set where what it names is math, or a text, and a
+    /// coordinate may read it.
+    fn math_ref(&mut self, plan: RefId, scope: ScopeId, math: &mut bool) -> Result<SlotId> {
         let slot = self.one_ref(plan, scope)?;
+        *math = !self.compiled.plans.coord_maths.is_empty()
+            && (self.value_type(slot) == ValueType::Text || self.math_target(slot).is_some());
         if self.value_type(slot) == ValueType::Text {
             // A text read as LaTeX (VALUES-2.7, #4336): the number the math
             // it writes evaluates to.
@@ -682,12 +680,13 @@ impl<'c> Builder<'c> {
             return Ok(done);
         }
         let e = self.compiled.plans.arena.get(id).clone();
+        let mut math = false;
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
             // `e` and infinity where math is numeric (ADR 0083).
             Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
             Expr::Sym(s) => Expr::Sym(s),
-            Expr::Cell(plan) => Expr::Cell(self.math_ref(plan, scope)?),
+            Expr::Cell(plan) => Expr::Cell(self.math_ref(plan, scope, &mut math)?),
             Expr::Add(a, b)
             | Expr::Sub(a, b)
             | Expr::Mul(a, b)
@@ -720,6 +719,9 @@ impl<'c> Builder<'c> {
             ),
         };
         let done = self.arena.push(out);
+        if math {
+            self.math_leaves.insert(done);
+        }
         if let Some(key) = class {
             self.instantiated.insert(key, done);
         }

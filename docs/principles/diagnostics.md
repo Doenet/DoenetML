@@ -4236,9 +4236,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\">'
     cells:
         ref: "#3798"
-        reason: "nothing is reported"
+        reason: "the case leaves out the error box after the repeat, which DIAGNOSTICS-2.8 asks for and the cells core shows"
         fails:
-            - 'after the load: no error at "type=\"text\""'
+            - 'after the load: p shows "1 + x, 2 + x⟦'
 ```
 
 ---

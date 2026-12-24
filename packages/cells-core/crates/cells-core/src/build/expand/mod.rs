@@ -203,6 +203,8 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The lists of a live length a collect gathers from.
+    pub(in crate::build) lengths: Vec<Length>,
     /// The reference sites built: one per site and instance of where it
     /// stands (a core API `showReference`, ADR 0120).
     pub(in crate::build) sites: Vec<SiteComp>,
@@ -302,6 +304,10 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) share_math: bool,
     /// Each expression class instantiated, by scope.
     pub(in crate::build) instantiated: HashMap<(ExprId, ScopeId), ExprId>,
+    /// The cell leaves of the build's arena that read a value that is
+    /// math, or a text, where a coordinate may read one
+    /// (`Plans::coord_maths`).
+    pub(in crate::build) math_leaves: crate::fx::HashSet<ExprId>,
     /// Each node of the build's arena lowered, to its slot.
     pub(in crate::build) lowered: HashMap<ExprId, SlotId>,
     /// The node of the element whose expansion or resolution failed; none
@@ -367,6 +373,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The lists of a live length a collect gathers from.
+    pub(in crate::build) lengths: Vec<Length>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -490,6 +498,7 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            lengths,
             sites,
             missing,
             consts,
@@ -528,6 +537,7 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            lengths,
             sites,
             missing,
             consts,
@@ -808,6 +818,7 @@ impl<'c> Builder<'c> {
             comp_repeat: Vec::with_capacity(guess),
             repeats: Vec::new(),
             gates: Vec::new(),
+            lengths: Vec::new(),
             case_scopes: HashMap::default(),
             sites: Vec::new(),
             deferred_sites: Vec::new(),
@@ -847,6 +858,7 @@ impl<'c> Builder<'c> {
             author_ops: Vec::new(),
             share_math: false,
             instantiated: HashMap::default(),
+            math_leaves: Default::default(),
             lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,
@@ -2575,13 +2587,16 @@ impl<'c> Builder<'c> {
 
     /// Descendants of `c` of `component_type`, in document order, not
     /// recursing into a match, nor into a case that is not shown (#3848),
-    /// each case that holds one kept in `gates`.
+    /// each case that holds one kept in `gates`; and of a list whose length
+    /// a value gives only the entries it has, the list kept in `lengths`.
     pub(in crate::build) fn collect_descendants(
         &mut self,
         c: CompIdx,
         component_type: ComponentType,
         out: &mut Vec<CompIdx>,
     ) {
+        let first = out.len();
+        let live = self.live_length_key(c);
         for e in self.child_comps(c) {
             let ty = self.components.component_type[e.index()];
             if ty == component_type || ty.gathered_as_math(component_type) {
@@ -2606,6 +2621,43 @@ impl<'c> Builder<'c> {
                 }
             }
         }
+        // Its rows are its entries, a place for each it might have.
+        if let Some(key) = live
+            && out.len() > first
+        {
+            let gathered = self.counts.get(key.0, key.1);
+            if !self.lengths.iter().any(|l| l.key == key) {
+                self.lengths.push(Length {
+                    list: c,
+                    key,
+                    gathered,
+                });
+            }
+            out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// What names list `c` in every build when a value gives how many
+    /// entries it has: the scope and the element whose length it is, its
+    /// own or that of the list it copies. None for one whose length is a
+    /// literal, as the template graph has it (`live_length`).
+    fn live_length_key(&self, c: CompIdx) -> Option<(ScopeId, NodeId)> {
+        let live = self.components.component_type[c.index()].live_len()?;
+        let mut s = self.slot(c, live);
+        while let BuiltSource::Alias(of) = self.sources[s.index()] {
+            s = of;
+        }
+        let of = self.slot_comp[s.index()];
+        if of == CompIdx::NONE || self.comp_instance[of.index()].is_none() {
+            return None;
+        }
+        let inst = self.instances[self.comp_instance[of.index()].index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        let literal = matches!(
+            tpl.plan(inst.elem).props.get(self.slots().port_of(of, s)),
+            Some(Source::Leaf(Leaf::Const(_)))
+        );
+        (!literal).then(|| (inst.scope, tpl.row(inst.elem).node))
     }
 
     /// The scope of what case `c` holds, or what the case it copies does;
@@ -3110,7 +3162,7 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(v)
                     } else if self.arena.is_numeric(id) {
                         let number = self.lower(id, inst.scope);
-                        if self.is_math_coord(*expr, inst.scope) {
+                        if self.is_math_coord(*expr, id) {
                             // Its number, or its math where a math it reads
                             // gives none (#4070).
                             let math = self.coord_math(*expr, inst.scope)?;

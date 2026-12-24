@@ -605,6 +605,27 @@ impl Arenas {
         }
     }
 
+    /// [`Self::warn_at_attr`], with the values that fill the coded
+    /// message's blanks.
+    pub(in crate::compile) fn warn_at_attr_with(
+        &mut self,
+        node: NodeId,
+        attr: &str,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) {
+        self.warn_with(node, code, message, args);
+        if let Some(d) = self
+            .warnings
+            .iter_mut()
+            .rev()
+            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+        {
+            d.attribute = Some(attr.to_string());
+        }
+    }
+
     /// [`Self::warn`], with the values that fill the coded message's
     /// blanks.
     pub(in crate::compile) fn warn_with(
