@@ -5422,7 +5422,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$cc.x[1]"'
-            - "after the load: unexpected error cells-banned at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
+            - 'after the load: unexpected error cells-banned at "<math name=\"m\" extend=\"$cc.x[1]\"/>"'
 ```
 
 ```yaml case
@@ -7003,8 +7003,8 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
             - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
     cells:
-        ref: "#4594"
-        reason: "a point made from a reference that is an error shows one blank before its error box, not a blank for each coordinate"
+        ref: "#4799"
+        reason: "a point made from a reference in error shows one blank, as VALUES-1.2 says, not a blank for each coordinate"
         fails:
             - 'after step 3 (load): shows'
 ```
