@@ -5958,6 +5958,7 @@ fn a_reference_to_an_iteration_of_several_shows_its_components() {
         r#"<setup><repeat name="s" for="1 2" valueName="k"><math>$k</math><text>z</text></repeat></setup><p name="p">[$s[3]]</p>"#,
     );
     assert!(!codes.is_empty(), "past the end is loud");
+}
 
 #[test]
 fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
