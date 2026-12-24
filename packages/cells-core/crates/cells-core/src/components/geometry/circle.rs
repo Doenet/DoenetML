@@ -62,6 +62,11 @@ component! {
         addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
+        // A curve's parameter range, which a circle has none of: the
+        // blank, where the current core's is NaN (a constant is never NaN
+        // here).
+        parMin: by_planner,
+        parMax: by_planner,
     }
     combined_props {
         center: [centerX, centerY],
@@ -316,6 +321,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.draggable(attrs.draggable)?,
             GivenId::Attr(attr::draggable, 0),
         ),
+        parMin: Wire::absent(),
+        parMax: Wire::absent(),
     });
     wiring.set_list(through_points);
     Ok(wiring)
