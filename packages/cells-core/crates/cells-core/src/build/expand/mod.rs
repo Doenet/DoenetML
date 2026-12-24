@@ -701,6 +701,7 @@ impl<'c> Builder<'c> {
                 links: Vec::new(),
                 own_entries: Default::default(),
                 settings_from: Default::default(),
+                hidden_with: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 response_digits: Default::default(),

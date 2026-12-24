@@ -328,11 +328,35 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let capped_row = doc
         .parent(c)
         .is_some_and(|p| doc.component_type(p).live_len().is_some());
+    let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
     if !capped_row
-        && own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const))
+        && no_own
         && let Some(source) = copied_row(doc, c)
     {
         return hidden_by_hide(r, source);
+    }
+    // A row a component written or named in its list gives (`$h`, a list
+    // written in it) is hidden while that component is, or while the
+    // component's own row at its place is (#4278).
+    if !capped_row
+        && no_own
+        && let Some(&(of, j)) = doc.components.hidden_with.get(&c)
+    {
+        if hidden_by_hide(r, of) {
+            return true;
+        }
+        if doc.component_type(of).entry_row().is_some()
+            && let Some(at) = doc
+                .children(of)
+                .filter_map(|ch| match ch {
+                    Child::Component(k) => Some(k),
+                    Child::Text(_) => None,
+                })
+                .nth(j as usize)
+            && hidden_by_hide(r, at)
+        {
+            return true;
+        }
     }
     // A reference to an entry of a sort or a shuffle (`$s[k]`, a capped
     // list's row) shows it, though the row is hidden while its operand is

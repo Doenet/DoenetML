@@ -2708,7 +2708,9 @@ mod tests {
         // count's diagnostic (`doenet-w0249`, #4759).
         // `attr_written_tuple`: whether an `<evaluate>`'s `input` is one
         // tuple, one input, with references in it (#4759).
-        const PLAN_CTX_METHODS: usize = 184;
+        // `reading_one_value`: an operator on one value reads a list in it
+        // outside brackets as a blank with a warning (LISTS-1.7).
+        const PLAN_CTX_METHODS: usize = 185;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
