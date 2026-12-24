@@ -557,6 +557,11 @@ pub enum SymKind {
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,
+    /// [`SymKind::TextAsMath`] of a text as one shows a math, its Unicode
+    /// subscripts and superscripts read back (`x²/2` is `x^2/2`): a
+    /// choice's text a choice input bound to a math compares, as the
+    /// current core's choice of a math reads as that math.
+    ShownTextAsMath,
     /// The expression the text of input 0 (a string id) is, read as LaTeX
     /// (a `<text isLatex>`'s `math`, #2988), as a handle; the blank
     /// expression for LaTeX that is no math, the missing value for a
@@ -1563,6 +1568,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber
                 | SymKind::TextAsMath
+                | SymKind::ShownTextAsMath
                 | SymKind::LatexAsMath
                 | SymKind::TextLength
                 | SymKind::HasLatex
@@ -1648,6 +1654,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::ShownTextAsMath
                 | SymKind::LatexAsMath
                 | SymKind::PiecewiseCases
                 | SymKind::ExtractMath { .. }
@@ -1863,6 +1870,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
             OpSpec::Sym(SymKind::NotationText { .. }) => 1,
             OpSpec::Sym(SymKind::DelimitedLatex) => 1,
@@ -2225,6 +2233,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
             OpSpec::Sym(SymKind::DelimitedLatex),
@@ -2522,13 +2531,14 @@ mod arity {
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
                     SymKind::DelimitedLatex => 130,
+                    SymKind::ShownTextAsMath => 132,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 160;
+    const N_TAGS: usize = 161;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

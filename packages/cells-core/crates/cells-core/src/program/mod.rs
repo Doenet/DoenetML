@@ -1290,6 +1290,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber
         | SymKind::TextAsMath
+        | SymKind::ShownTextAsMath
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
@@ -1568,7 +1569,14 @@ fn run_text(
                         joined.push_str(texts.as_deref().and_then(|t| t.get(x)).unwrap_or(""))
                     }
                     KIND_MATH if x.is_nan() => joined.push_str(BLANK),
-                    KIND_MATH => joined.push_str(&engine.text(Handle::from_value(x))),
+                    // Its numbers' subscripts and superscripts in Unicode
+                    // (`x²`, `x₁`), as the current core writes a math in a
+                    // text.
+                    KIND_MATH => {
+                        joined.push_str(&crate::sym::display::super_subscripts_to_unicode(
+                            &engine.text(Handle::from_value(x)),
+                        ))
+                    }
                     _ if booleans => joined.push_str(if x != 0.0 && !x.is_nan() {
                         "true"
                     } else {
@@ -1861,6 +1869,16 @@ fn run_text(
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 engine.math_of_text(text).to_value()
+            };
+        }
+        SymKind::ShownTextAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                engine
+                    .math_of_text(&crate::sym::display::unicode_to_super_subscripts(text))
+                    .to_value()
             };
         }
         SymKind::LatexAsMath => {
