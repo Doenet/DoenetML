@@ -2215,11 +2215,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "grid=\"$P\""'
     cells:
         ref: "#3072"
-        reason: "a grid from a reference to a point refuses the whole graph (cells-unsupported at the tag), and neither attribute is reported"
+        reason: "the reference in error boxes the graph (CHOICES-1.5) before its settings are read, so the grid isn't reported"
         fails:
-            - 'after the load: no error at "$cc.x"'
             - 'after the load: no error at "grid=\"$P\""'
-            - 'after the load: unexpected error cells-unsupported at "<graph grid=\"$P\" xMin=\"$cc.x\"/>"'
 ```
 
 ### DIAGNOSTICS-2.5: an error doesn't stop the rest of the document
