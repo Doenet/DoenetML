@@ -1241,6 +1241,9 @@ impl<'a> Outlining<'a> {
             // every element child, which it reads as it shows in text; an
             // element where a value is read is built, and read as a
             // reference to it (ADR 0113).
+            // One only its owner reads, built where it is named in its
+            // owner (`named_in_owner`): its children are its owner's.
+            _ if component_type.named_in_owner() && self.in_its_owner(t, e) => {}
             _ if !component_type.def().children.built() => {
                 let joins = component_type.def().flags.joins_elements;
                 let presentational: Vec<NodeId> = d
@@ -1258,6 +1261,7 @@ impl<'a> Outlining<'a> {
                                 .rd()
                                 .case_member_nodes(&component_type.def().children, n)
                                 .is_some()
+                            || self.named_owned(component_type, n)
                     })
                     .collect();
                 // The elements a member of one of its groups reads as a
@@ -1269,6 +1273,21 @@ impl<'a> Outlining<'a> {
                     let mut kids =
                         self.add_children(t, Some(e), child_scope, &presentational, false);
                     let mut values = self.value_kids(t, component_type, el, &kids);
+                    // A named member it reads (`named_in_owner`): never
+                    // drawn.
+                    values.extend(
+                        kids.iter()
+                            .filter(|k| match **k {
+                                Child::Elem(x) => {
+                                    let ty = self.outlined(t).elems[x.index()].component_type;
+                                    ty.named_in_owner()
+                                        && ty.only_in_owner()
+                                        && ty.def().owner == Some(component_type)
+                                }
+                                _ => false,
+                            })
+                            .cloned(),
+                    );
                     // A choice of members (ADR 0135): never drawn.
                     values.extend(
                         kids.iter()
@@ -1719,6 +1738,28 @@ impl<'a> Outlining<'a> {
             None => ComponentType::from_tag(tag),
         };
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
+    }
+
+    /// Whether element `e`, of an owned type, is written directly in an
+    /// element of the type that owns it.
+    fn in_its_owner(&self, t: TemplateId, e: ElemId) -> bool {
+        let elems = &self.outlined(t).elems;
+        let el = &elems[e.index()];
+        el.name_scope != ROOT_SCOPE
+            && el.component_type.def().owner
+                == elems.get(el.name_scope.index()).map(|p| p.component_type)
+    }
+
+    /// Whether child `n` of an element of type `owner` is one only its
+    /// owner reads, of a type built where it is named
+    /// ([`ComponentType::named_in_owner`]), written with a name.
+    fn named_owned(&self, owner: ComponentType, n: NodeId) -> bool {
+        let d = self.dast;
+        d.kind(n) == NodeKind::Element
+            && owner.child_type(d.str(n)).is_some_and(|ty| {
+                ty.named_in_owner() && ty.only_in_owner() && ty.def().owner == Some(owner)
+            })
+            && d.attr_peek(n, "name").is_some()
     }
 
     /// Whether a child of tag `tag` of `parent`, of a type only its owner
