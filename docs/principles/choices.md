@@ -3553,13 +3553,6 @@ expect:
         - { level: error, marks: "$r[1].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$t[2].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$outer2.cc[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3894, #3893"
-        reason: "$ok.s.cc[1], through a select's pick, is an unknown property; an extend of a <module> holding a select is refused (cells-uncopyable-type), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$ok.s.cc[1]"'
 ```
 
 ```yaml case

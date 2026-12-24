@@ -923,6 +923,9 @@ pub(crate) enum Settle {
             &[ComponentType],
         ) -> crate::error::Result<crate::components::values::list::Settled>,
     ),
+    /// The type it is from its written choices, if not its own (a
+    /// `<choiceInput>` whose every choice holds one math, #3731).
+    MathChoices(fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<ComponentType>),
 }
 
 /// What `extend="$x.prop"` makes of the value for an element of a type

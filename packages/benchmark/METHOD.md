@@ -493,7 +493,11 @@ wait for MathJax: math typeset late is reported as `math1`, apart.
 **Reading it.** `python3 browser/tti/analyze.py [file] --table` gives the
 medians per document × network × visit; `--waterfall` each visit's
 requests in order, with their start, end, bytes and cache, on
-`--net=NAME` (`slow4g`).
+`--net=NAME` (`slow4g`). `browser/tti/gate.sh OUT` runs the gate matrix
+against a running `serve.mjs`, and `python3 browser/tti/cmp.py a.jsonl
+b.jsonl` puts two builds' medians side by side with ΔTTI and ΔFCP: serve
+the two on two ports and alternate their runs, as the gate drifts
+between runs.
 
 **Explaining it.** `trace.mjs` traces a cold visit per document (Chrome
 trace of every thread) and sums each thread's time by phase (parse,

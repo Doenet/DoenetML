@@ -183,6 +183,12 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
     })
 }
 
+/// Whether a type is a choice input: of texts (which an answer's
+/// `<choice>`s make, `Role::ImplicitChoiceInput`) or of maths (#3731).
+pub(crate) fn is_choice_input(ty: ComponentType) -> bool {
+    ty.plays(Role::ImplicitChoiceInput) || ty == ComponentType::MathChoiceInput
+}
+
 /// Whether a type's display settings have defaults of its own, not a
 /// math's (10 digits, no small number as zero): the math inputs. A reader
 /// holding one takes none of them, only those it writes (#3630).
@@ -232,6 +238,7 @@ component_types! {
     Evaluate => values::evaluate::DEFINITION,
     MathInput => inputs::math_input::DEFINITION,
     ChoiceInput => inputs::choice_input::DEFINITION,
+    MathChoiceInput => inputs::choice_input::math::DEFINITION,
     Choice => inputs::choice::DEFINITION,
     Circle => geometry::circle::DEFINITION,
     Line => geometry::line::DEFINITION,
@@ -1661,6 +1668,9 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
+            // A math's expression: a math choice input's `selectedValue`,
+            // its default (#3731).
+            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
             _ => Some(name),
         }
     }
@@ -1809,7 +1819,7 @@ impl ComponentType {
         Some(match self {
             Document => VariantDecl::Document,
             RepeatForSequence => VariantDecl::Repeat,
-            ChoiceInput => VariantDecl::ChoiceInput,
+            ChoiceInput | MathChoiceInput => VariantDecl::ChoiceInput,
             Choice => VariantDecl::Choice,
             ConditionalContent => VariantDecl::Repeat,
             Select => VariantDecl::Select,

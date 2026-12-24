@@ -503,6 +503,17 @@ pub enum SymKind {
         /// How many texts follow input 0.
         n: u8,
     },
+    /// The math of the `n` maths after inputs 0 and 1 at the place input
+    /// 0 names, from 1, input 1 where it names none (the missing value):
+    /// a choice input of math choices' selected value, its choices' maths
+    /// by its selected index (#3731). The maths are handles. The inverse
+    /// writes to input 0 the place of the first math equal to the one
+    /// asked, as `equals` compares them (the current core's
+    /// `ChoiceInput.js`); a math equal to none is refused.
+    PlaceMath {
+        /// How many maths follow input 1.
+        n: u8,
+    },
     /// Which of the `n` texts after input 0 an item of the text of input
     /// 0, split at its commas, names, letter case and the spaces around
     /// each ignored: bit `i` of the number is set when the text `i + 1`
@@ -1513,7 +1524,7 @@ impl SymKind {
                 1
             }
             // The place of the text asked, to the place it reads.
-            SymKind::PlaceText { .. } => 1,
+            SymKind::PlaceText { .. } | SymKind::PlaceMath { .. } => 1,
             // The texts named, joined, to what it reads.
             SymKind::TextItemsNamed { .. } => 1,
             // A `<math>` of its entries writes each (ADR 0064 §1).
@@ -1657,6 +1668,7 @@ impl SymKind {
         matches!(
             self,
             SymKind::Instantiate { .. }
+                | SymKind::PlaceMath { .. }
                 | SymKind::Derivative
                 | SymKind::ClampFunction
                 | SymKind::WrapFunctionPeriodic
@@ -1898,7 +1910,7 @@ impl OpSpec {
             }
             OpSpec::Sym(SymKind::TextChoice { n }) => 2 + 2 * *n as usize,
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
-            OpSpec::Sym(SymKind::PlaceText { n }) => 2 + *n as usize,
+            OpSpec::Sym(SymKind::PlaceText { n } | SymKind::PlaceMath { n }) => 2 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
@@ -2268,6 +2280,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextChoice { n: 1 }),
             OpSpec::Sym(SymKind::TextPlace { n: 2 }),
             OpSpec::Sym(SymKind::PlaceText { n: 2 }),
+            OpSpec::Sym(SymKind::PlaceMath { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
@@ -2579,13 +2592,14 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::PiecewisePieces => 133,
                     SymKind::PlaceText { .. } => 134,
+                    SymKind::PlaceMath { .. } => 136,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 164;
+    const N_TAGS: usize = 165;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

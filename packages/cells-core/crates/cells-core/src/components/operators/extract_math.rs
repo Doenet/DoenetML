@@ -55,6 +55,12 @@ component! {
         format: Text,
         splitSymbols: Bool(true),
         functionSymbols: Text,
+        // Done to its value after the operator, as the current core's
+        // (#2866).
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
         r#type: Text,
         operandNumber: Scalar,
         argumentNumber: Scalar,
@@ -105,9 +111,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Extract::FunctionArgument => at.argumentNumber,
                 _ => at.operandNumber,
             };
-            Wire::computed(
+            let part = Wire::computed(
                 OpSpec::Sym(SymKind::ExtractMath { what }),
                 vec![held, number],
+            );
+            over_math::done_after(
+                ctx,
+                &mut wiring,
+                part,
+                attrs.simplify.as_deref(),
+                attrs.expand,
+                (attrs.createVectors, attrs.createIntervals),
             )
         }
         None => Wire::absent(),
