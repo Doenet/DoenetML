@@ -42,7 +42,7 @@ one `doenet-e0065`.
 4. A choice's `math` is built where a math choice input is written
    (`compile::read_names`), as where `choiceMaths` is read.
 5. A bare `$ci` is its math (`text: Held(selectedValue)`, and a math's
-   `expr` read from a default that is a math, `value_alias`).
+   `expr` read from its `selectedValue`, `value_alias`).
 6. A choice input made by `extend` or `copy` of one, writing no children
    of its own, is of its referent's type (`extending`). One of the other
    type, with choices of its own, is refused as not made yet
