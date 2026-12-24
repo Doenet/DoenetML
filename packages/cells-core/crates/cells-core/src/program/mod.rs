@@ -1114,6 +1114,29 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 engine.num(v(0)).to_value()
             };
         }
+        SymKind::NumberAsWritten { symbolic } => {
+            let value = v(0);
+            let as_number = || {
+                (!is_missing(value)).then(|| {
+                    scalar::symbolic_handle(value)
+                        .filter(|_| symbolic)
+                        .map(f64::from)
+                })
+            };
+            let form = handle(v(1)).or_else(|| handle(v(2)));
+            // Its text no longer says its value once a value is written
+            // over a literal (`2/4` set to 7).
+            let form = form.filter(|&h| {
+                let of = engine.evaluate(h, None);
+                !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
+            });
+            out[0] = match (as_number(), form) {
+                (Some(Some(h)), _) => h,
+                (_, Some(h)) => h.to_value(),
+                (None, None) => MISSING,
+                (Some(None), None) => engine.num(value).to_value(),
+            };
+        }
         SymKind::MaskList => {
             let mask = v(0);
             let places: Vec<Handle> = if mask.is_finite() && mask >= 1.0 && mask.fract() == 0.0 {

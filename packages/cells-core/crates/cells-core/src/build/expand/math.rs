@@ -590,7 +590,10 @@ impl<'c> Builder<'c> {
             && matches!(
                 **op,
                 PlannedOp::Spec(OpSpec::Sym(
-                    SymKind::Entry | SymKind::EntryInside | SymKind::NumberAsMath { .. }
+                    SymKind::Entry
+                        | SymKind::EntryInside
+                        | SymKind::NumberAsMath { .. }
+                        | SymKind::NumberAsWritten { .. }
                 ))
             )
         {
