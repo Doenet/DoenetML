@@ -838,6 +838,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Derivative => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.derivative(h, "x").to_value())
         }
+        SymKind::PlaceMath { n } => {
+            let place = v(0);
+            out[0] = (place.fract() == 0.0 && place >= 1.0 && place <= f64::from(n))
+                .then(|| v(1 + place as usize))
+                .filter(|&x| !is_missing(x) && !x.is_nan())
+                .unwrap_or_else(|| v(1));
+        }
         SymKind::MathPlace { n } => {
             out[0] = match handle(v(0)) {
                 Some(h) if !engine.is_blank(h) => (0..n as usize)
@@ -2272,9 +2279,12 @@ pub fn eval_function_at(
     else {
         return blank;
     };
-    // One input with entries is spread over the variables, as the current
-    // core spreads a vector: for a function of one variable, too many.
+    // One input that is a list is spread over the variables, as the
+    // current core gives a list's items; a tuple or a vector is one input
+    // (LISTS-1.7, #4759), so a function of two variables given one is the
+    // blank, and one of one variable is at the tuple.
     if let [x] = xs[..]
+        && engine.is_list(x.to_value())
         && let Some(entries) = engine.entries(x)
     {
         xs = entries;

@@ -158,6 +158,8 @@ spec! {
                   <boolean name="ok">abs($x4 - (8 e^0.4 - 7 e^0.8)) < 10^(-5)
                     and abs($y4 - (-4 e^0.4 + 7 e^0.8)) < 10^(-5)</boolean>
                   <boolean name="ok2">abs($y4b - (-4 e^0.4 + 7 e^0.8)) < 10^(-5)</boolean>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name"]
         expect {
             "ode.latex" = r"\frac{dx}{dt} &=  -0.2 y\notag\\\frac{dy}{dt} &=  0.1 x + 0.3 y\notag\\x(0) &= 1\notag\\y(0) &= 3\notag",
             "ok.value" = 1, "ok2.value" = 1, "ode.numDimensions" = 2,

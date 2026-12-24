@@ -2,6 +2,7 @@ no attributes: one blank box: cells 20 · essential 5 · constant 9 · instrs 6 
 a prefill gives the size and the boxes: cells 23 · essential 6 · constant 10 · instrs 7 · components 6
 a size larger than the prefill fills with the default entry: cells 31 · essential 10 · constant 10 · instrs 11 · components 10
 typing into its boxes makes the matrix: cells 26 · essential 8 · constant 9 · instrs 9 · components 8
+its rows and columns follow what is typed: cells 35 · essential 8 · constant 12 · instrs 15 · components 10
 a resize keeps what was typed by row and column: cells 20 · essential 5 · constant 9 · instrs 6 · components 4
 a size that follows an input, which a resize writes: cells 32 · essential 10 · constant 13 · instrs 9 · components 3
 bound to a value, its boxes are the value's entries: cells 38 · essential 10 · constant 15 · instrs 13 · components 7

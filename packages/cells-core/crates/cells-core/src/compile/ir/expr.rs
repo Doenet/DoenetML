@@ -156,7 +156,18 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
         Tree::Shape(kind, entries) => Tree::Shape(kind, entries.into_iter().map(go).collect()),
         Tree::Add(xs) => Tree::Add(xs.into_iter().map(go).collect()),
         Tree::Mul(xs) => Tree::Mul(xs.into_iter().map(go).collect()),
-        Tree::Call(f, xs) => Tree::Call(f, xs.into_iter().map(go).collect()),
+        // A function's arguments take a list's items as a shape's entries
+        // do (`sum(1, $l, 10)`, LISTS-2.9, #4315).
+        Tree::Call(f, xs) => {
+            let mut out = Vec::with_capacity(xs.len());
+            for x in xs {
+                match go(x) {
+                    Tree::Shape(Shape::List, items) => out.extend(items),
+                    x => out.push(x),
+                }
+            }
+            Tree::Call(f, out)
+        }
         Tree::ApplyCell { cell, math, args } => Tree::ApplyCell {
             cell,
             math,
@@ -166,7 +177,15 @@ pub(crate) fn splice_lists<L: Clone>(tree: Tree<L>, missing: &impl Fn() -> Tree<
         Tree::Div(a, b) => Tree::Div(boxed(a), boxed(b)),
         Tree::Pow(a, b) => Tree::Pow(boxed(a), boxed(b)),
         Tree::Neg(a) => Tree::Neg(boxed(a)),
-        Tree::Apply(f, a) => Tree::Apply(f, boxed(a)),
+        // A function given a list alone takes its items as arguments
+        // (`max($l)`, #4315).
+        Tree::Apply(f, a) => match go(*a) {
+            Tree::Shape(Shape::List, items) if items.len() > 1 => Tree::Call(f, items),
+            Tree::Shape(Shape::List, mut items) if items.len() == 1 => {
+                Tree::Apply(f, Box::new(items.remove(0)))
+            }
+            a => Tree::Apply(f, Box::new(a)),
+        },
         leaf @ (Tree::Num(_) | Tree::Sym(_) | Tree::Cell { .. } | Tree::Written(_)) => leaf,
     }
 }

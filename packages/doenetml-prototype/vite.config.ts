@@ -142,6 +142,11 @@ export default defineConfig({
                 globals: Object.fromEntries(
                     EXTERNAL_DEPS.map((dep) => [dep, dep]),
                 ),
+                // A bare `@doenet/i18n` reached through a bundled package
+                // (`@doenet/utils`' diagnostics, under the PreFigure
+                // converter) is `@doenet/doenetml`'s copy, the one this
+                // viewer reads, so a page holds one.
+                paths: { "@doenet/i18n": "@doenet/doenetml/i18n.js" },
             },
         },
     },

@@ -155,6 +155,7 @@ spec! {
         expect { "f.numMaxima" = 4, "f.numMinima" = 4 }
     }
 
+    // A tuple is one input, which it is at (LISTS-1.7, #4759).
     case "an evaluation is symbolic: its input substituted, then simplified (ADR 0081)" {
         doenet r#"<function name="f">x^2</function>
                   <evaluate name="a" function="$f" input="y"/>
@@ -162,7 +163,7 @@ spec! {
                   <evaluate name="c" function="$f" input="(1, 2)"/>"#;
         expect {
             "f.symbolic" = 1, "f.numInputs" = 1, "f.numOutputs" = 1,
-            "a.expr" = "y^2", "b.expr" = "9", "c.expr" = "＿",
+            "a.expr" = "y^2", "b.expr" = "9", "c.expr" = "(1, 2)^2",
         }
     }
 
@@ -216,7 +217,9 @@ spec! {
         expect { "f.symbolic" = 0, "a.value" = 4, "b.value" = f64::NAN }
     }
 
-    case "a function of two variables: inputs a list, a vector or one by one (ADR 0081)" {
+    // A tuple is one input, so a function of two variables given one, or
+    // given one number, is a blank, with a warning (LISTS-1.7, #4759).
+    case "a function of two variables: inputs a list or one by one (ADR 0081)" {
         doenet r#"<function name="f" variables="x y">x^2/y^3</function>
                   <evaluate name="a" function="$f" input="2 3"/>
                   <evaluate name="b" function="$f" input="(2, 3)"/>
@@ -228,9 +231,10 @@ spec! {
                   <evaluate name="i" function="$f" input="2 3" forceNumeric/>"#;
         expect {
             "f.numInputs" = 2, "f.variablesExpr" = "(x, y)",
-            "a.expr" = "4/27", "b.expr" = "4/27", "c.expr" = "4/z^3", "d.expr" = "＿",
+            "a.expr" = "4/27", "b.expr" = "＿", "c.expr" = "4/z^3", "d.expr" = "＿",
             "e.expr" = "5", "h.expr" = "NaN", "i.expr" = "0.14814814814814814",
         }
+        diagnostics ["doenet-w0249", "doenet-w0249"]
     }
 
     case "a function returning a tuple returns a vector" {

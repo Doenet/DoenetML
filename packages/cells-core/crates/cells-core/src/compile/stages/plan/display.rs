@@ -668,7 +668,7 @@ impl Planning<'_> {
     /// a text one to the text a `true` or `false` shows; a number or a
     /// boolean written as an expression as the value it computes. Anything
     /// else is refused.
-    fn echo_reference(
+    pub(super) fn echo_reference(
         &mut self,
         t: TemplateId,
         e: ElemId,
