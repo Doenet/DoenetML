@@ -48,7 +48,12 @@ in `packages/cells-core/docs/exit-criteria.md`. Tracking issue #2862, long PR #4
    contains the fix you rely on.
 6. Clear the markers your change makes pass, in the same commit.
 7. Watch the disk. Delete your own old cargo targets before you run out.
-8. Run independent slow checks in parallel where memory allows, without dropping any of them.
+8. If a wasm build fails while downloading `wasm-opt` (wasm-pack's downloader fails in these
+   containers; curl works), install binaryen once and put it on the PATH of every build:
+   `mkdir -p ~/binaryen && curl -sSfL https://github.com/WebAssembly/binaryen/releases/download/version_117/binaryen-version_117-x86_64-linux.tar.gz | tar xz -C ~/binaryen --strip-components=1`,
+   then `export PATH="$HOME/binaryen/bin:$PATH"`. A stub `wasm-opt` is fine for behavior tests but
+   not for sizes or performance.
+9. Run independent slow checks in parallel where memory allows, without dropping any of them.
 
 ## Commits and comments
 - End commits with the attribution trailers your own session gives you. The `Claude-Session` trailer
