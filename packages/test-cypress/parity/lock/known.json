@@ -148,17 +148,13 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:answer",
-                    "issue": 3680,
-                    "note": "CORE-REQUESTS row 211: a considerAsResponses holding a conditionalContent is refused at load"
-                },
-                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
                 {
-                    "diff": "dom:number",
-                    "issue": 3960
+                    "diff": "dom:p",
+                    "issue": 3680,
+                    "note": "CORE-REQUESTS row 211, what remains: the answer is drawn now, but the <p> holding $ans is not, and its e0091 box is drawn at the document root with no message; types.md keeps its cells known failure #3680 for shows"
                 },
                 {
                     "diff": "pixels",
@@ -209,9 +205,9 @@
                     "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
                 },
                 {
-                    "diff": "dom:document",
+                    "diff": "dom:p",
                     "issue": 3706,
-                    "note": "core, a known failure of the spec case answers.md:678: the core places the [0] error as a child of the document root, beside the <p> (which gets a blank), instead of in place of the reference"
+                    "note": "the box's place is right (answers.md, \"an index that is no position is an error, and one past the end a blank\"): both viewers draw it in the <p>, JS's as _error, the prototype's as p. Its text is a defect: the core sends doenet-e0101 without args, so since cd8772f7f the box says `{$reference}` literally"
                 }
             ]
         },
@@ -483,10 +479,6 @@
                 {
                     "diff": "dom:paginator",
                     "issue": 2924
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
                 }
             ]
         },
