@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 169,
+            "computed": 153,
             "meta": 5,
             "style": 9
         },
-        "missing_properties": 199,
+        "missing_properties": 183,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 466,
+        "refused_attributes": 463,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -92,7 +92,6 @@
             },
             "properties": 59,
             "refused": [
-                "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
                 "selectMultiple",
                 "shuffleOrder",
@@ -201,7 +200,6 @@
             "properties": 33,
             "refused": [
                 "disabled",
-                "numSignErrorsMatched",
                 "numPeriodicSetMatchesRequired",
                 "splitSymbols",
                 "parseScientificNotation"
@@ -600,18 +598,7 @@
         },
         "coords": {
             "attributes": 27,
-            "missing": {
-                "computed": [
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ]
-            },
+            "missing": {},
             "properties": 50,
             "refused": ["disabled"]
         },
@@ -1707,18 +1694,7 @@
         },
         "rightHandSide": {
             "attributes": 28,
-            "missing": {
-                "computed": [
-                    "list",
-                    "matrixSize",
-                    "numRows",
-                    "numColumns",
-                    "matrix",
-                    "rows",
-                    "columns",
-                    "numListItems"
-                ]
-            },
+            "missing": {},
             "properties": 50,
             "refused": ["disabled"]
         },
@@ -2221,11 +2197,7 @@
                 "computed": ["conditionSatisfied"]
             },
             "properties": 24,
-            "refused": [
-                "disabled",
-                "numSignErrorsMatched",
-                "numPeriodicSetMatchesRequired"
-            ]
+            "refused": ["disabled", "numPeriodicSetMatchesRequired"]
         },
         "wrapFunctionPeriodic": {
             "attributes": 35,

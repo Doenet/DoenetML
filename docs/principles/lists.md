@@ -3978,14 +3978,12 @@ steps:
               - { level: info, marks: <tally type="text" categories="1 x">1 x 1.0</tally>, code: doenet-i0050 }
 expectedFailures:
     cells:
-        ref: "#4180, #4535"
-        reason: "a piece written as a fraction in an indexOf is refused, 0.5 doesn't equal 1/2, and a tally gives no info for an unmatched item"
+        ref: "#4535"
+        reason: "a piece written as a fraction in an indexOf is refused, and 0.5 doesn't equal 1/2"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "<tally type=\"text\" categories=\"1 x\">1 x '
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
             - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"1 x\">1 x '
             - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
 ```
 
@@ -4041,10 +4039,9 @@ expectedFailures:
             - 'after step 1 (reload): po2 shows'
     cells:
         ref: "#4180, #1965, #4535, #4624"
-        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally counts a blank and gives no info for an unmatched item; a blank target is placed; a target of a value and a blank is refused"
+        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a blank target is placed; a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: pt shows'
             - 'after the load: ps1 shows'
             - 'after the load: po1 shows'
             - 'after the load: po2 shows'
@@ -4053,7 +4050,6 @@ expectedFailures:
             - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po1 shows'
             - 'after step 1 (reload): po2 shows'

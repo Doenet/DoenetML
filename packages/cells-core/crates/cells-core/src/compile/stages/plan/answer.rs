@@ -472,6 +472,10 @@ impl<'a> Planning<'a> {
         let correct = if text_nodes.is_empty() {
             Source::absent()
         } else {
+            // An operator written with nothing on one side (`x^`) is
+            // likely a typo: a warning at the answer (#3700,
+            // DIAGNOSTICS-2.2).
+            self.warn_dangling(el, &text_nodes);
             let id = self.answer_math(t, scope, &[el], &text_nodes)?;
             Source::sym_expr(id, Post::None)
         };
@@ -637,6 +641,38 @@ impl<'a> Planning<'a> {
             how: how.to_string(),
             written: written.trim().to_string(),
         })
+    }
+
+    /// A warning at `at` when its content `nodes` writes an operator with
+    /// nothing on one side (`cells-missing-operand`), as a math's text
+    /// is (#3509, #3700).
+    fn warn_dangling(&mut self, at: NodeId, nodes: &[NodeId]) {
+        use crate::compile::ir::expr::{Token, dangling_operator, missing_operand, tokenize};
+        let d = self.rd.dast;
+        let mut toks = Vec::new();
+        let mut text = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    if tokenize(d.str(n), &mut toks).is_err() {
+                        return;
+                    }
+                    text.push_str(d.str(n));
+                }
+                NodeKind::Element | NodeKind::Macro => {
+                    toks.push(Token::Ident("x".into()));
+                    text.push('…');
+                }
+                _ => {}
+            }
+        }
+        if dangling_operator(&toks) {
+            self.ar.warn(
+                at,
+                crate::compile::ir::expr::MISSING_OPERAND,
+                &missing_operand(&text),
+            );
+        }
     }
 
     /// The first reference in award `award` (written in answer `answer`)

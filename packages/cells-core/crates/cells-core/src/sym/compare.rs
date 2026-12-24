@@ -125,6 +125,11 @@ pub struct CompareOpts {
     /// side's lower-cased first, as the current core's `checkEquality`
     /// lower-cases the strings of both trees (`X^2` matches `x^2`).
     pub case_insensitive: bool,
+    /// How many sign errors a match forgives (`numSignErrorsMatched`):
+    /// with `n`, the second side with exactly `n` of its subtrees negated
+    /// equals the first, as the current core's `equalSpecifiedSignErrors`
+    /// asks; 0 for none. Not with `syntactic`.
+    pub sign_errors: u8,
 }
 
 impl CompareOpts {
@@ -219,7 +224,9 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         eq
     };
     let base = |x: &Expr, y: &Expr| -> f64 {
-        let equal = if opts.syntactic {
+        let equal = if opts.sign_errors > 0 && !opts.syntactic {
+            me::equal_specified_sign_errors(y, x, eq, u32::from(opts.sign_errors))
+        } else if opts.syntactic {
             me::equals_syntactic(x, y, eq)
         } else if past_exact_powers(x) || past_exact_powers(y) {
             // A power no cell can hold exactly is compared by its value:

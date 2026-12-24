@@ -1,2 +1,3 @@
 a graph's description holds values that follow their sources: cells 29 · essential 7 · constant 21 · instrs 1 · components 8
 an input's description, beside its label: cells 30 · essential 7 · constant 19 · instrs 4 · components 10
+a description in a paragraph or the document is a warning at it: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
