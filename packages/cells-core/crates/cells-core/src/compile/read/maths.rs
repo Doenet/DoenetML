@@ -323,6 +323,19 @@ impl SourceReader<'_> {
                 pieces.push(vec![Token::Cell(nothing)]);
                 continue;
             }
+            // A select that picks several, named whole where one value is
+            // read, is a list there: a type mismatch (LISTS-1.7, #3015).
+            if one_value
+                && !ar.booleans_in_math
+                && !placeholder_an_entry(toks, k)
+                && let Some(p) = self.several_picks(ar, t, scope, m)
+            {
+                let display = self.dast.macro_display(m);
+                let nothing = ar.mix_ref(p, &list_in_math(&display));
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A select that picks several, each option holding one
             // component, named whole or written here: the list of its
             // picks (#3668).
@@ -424,6 +437,7 @@ impl SourceReader<'_> {
                     || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
                 && (products
                     || self.names_a_list_value(ar, t, p)
+                    || self.names_a_repeat(ar, t, p)
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
                 && !placeholder_an_entry(toks, k)
             {
@@ -1382,6 +1396,42 @@ impl SourceReader<'_> {
                 })
                 .collect(),
         )
+    }
+
+    /// The select macro `m` names whole, planned from `scope` of `t`, when
+    /// it may pick other than one.
+    pub(in crate::compile) fn several_picks(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<RefId> {
+        if self.dast.kind(m) != NodeKind::Macro || self.dast.macro_has_index(m) {
+            return None;
+        }
+        let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
+        (self.choice(cid).num_to_select != Some(1)).then_some(p)
+    }
+
+    /// Whether reference `p`, planned from `t`, names a repeat whole: a
+    /// list, whatever its count (LISTS-1.2).
+    fn names_a_repeat(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.entries.is_empty()
+            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                let el = &self.outlined(rt).elems[re.index()];
+                matches!(el.body, Body::Repeat { .. })
+                    && match plan.prop {
+                        None => true,
+                        // The property a bare reference reads.
+                        Some(_) => {
+                            el.name != StrId::NONE
+                                && plan.node != NodeId::NONE
+                                && self.dast.macro_path(plan.node).last() == Some(&el.name)
+                        }
+                    }
+            })
     }
 
     /// The picks of the select macro `m` names whole, planned from

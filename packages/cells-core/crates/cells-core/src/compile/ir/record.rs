@@ -1315,7 +1315,18 @@ impl Reader<'_> {
             // join of them keeps the space between (`$verb $animal`).
             ChildrenKind::Value => {
                 let spaced = self.with_inner_blanks(kids, &content);
-                Content::Value(self.parse_value_children(ar, t, scope, spaced)?)
+                // A `<number>`'s one reference to a select of several names
+                // it whole, a list where one value is read (LISTS-1.7).
+                let several = matches!(
+                    ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
+                    Some(crate::components::TextKind::Number(_))
+                ) && spaced
+                    .iter()
+                    .any(|&n| self.several_picks(ar, t, scope, n).is_some());
+                let was = std::mem::replace(&mut ar.whole_select, several);
+                let children = self.parse_value_children(ar, t, scope, spaced);
+                ar.whole_select = was;
+                Content::Value(children?)
             }
             ChildrenKind::List => {
                 Content::List(self.parse_list_children(ar, t, scope, tag, &content)?)

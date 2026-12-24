@@ -6595,13 +6595,6 @@ expectedFailures:
             - 'after the load: no warning at "$s"'
             - 'after the load: no warning at "$q"'
             - 'after the load: no warning at "$g"'
-    cells:
-        ref: "#3015, #3796"
-        reason: "a bare reference to a select of several picks in a number is refused (cells-banned), where a repeat or a group holding one is the blank with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$s"'
-            - 'after the load: unexpected error cells-banned at "<number>$s</number>"'
 ```
 
 ```yaml case
@@ -6628,10 +6621,9 @@ expectedFailures:
             - 'after the load: no warning at "$oneI"'
     cells:
         ref: "#4458"
-        reason: "a number, a boolean, an attribute and an index read it as its entry, with no warning"
+        reason: "a boolean, an attribute and an index read it as its entry, with no warning"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$oneN"'
             - 'after the load: no warning at "$oneB"'
             - 'after the load: no warning at "$oneD"'
             - 'after the load: no warning at "$oneI"'
