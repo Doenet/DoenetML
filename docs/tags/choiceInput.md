@@ -1287,8 +1287,8 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
             - 'after step 2 (typeText): unexpected info doenet-i0048 at "<choiceInput name=\"ci\"'
     cells:
-        ref: "#4210"
-        reason: "no info"
+        ref: "#4210 (decided 2026-12-21; ADR 0013)"
+        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
         fails:
             - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
 ```
