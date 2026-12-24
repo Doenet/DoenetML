@@ -5044,3 +5044,27 @@ fn a_flipped_region_between_curves_says_so() {
     assert_eq!(p["flipFunctions"], Value::Bool(true));
     assert_eq!(p["boundaryValues"], serde_json::json!([0.0, 1.0]));
 }
+
+/// A count of a capped list (ADR 0129) is its live length, not one; a
+/// typed list of an `<indexOf>` or `<searchSorted>` of a target whose
+/// count is a cell, settled as a list of positions after the lists, is
+/// the capped list of its type, and its positions past the count are
+/// blanks (lists.md, `$which`).
+#[test]
+fn a_capped_list_of_positions_counts_and_lists_its_entries() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><sequence name="d" from="40" step="40" length="$n"/><cumulativeSum name="cs">$d</cumulativeSum><searchSorted name="ss" target="$d">50 100</searchSorted></setup><p name="p"><count>$cs</count> <count>$ss</count> <count>$ss 5</count> <count>$cs.numComponents</count>|<list type="number">$ss</list>|<list type="text">$ss</list>|<list>$ss</list></p><mathInput name="m" prefill="1"/><setup><sequence name="e" from="40" step="40" length="$m"/><searchSorted name="se" target="$e">50 100</searchSorted></setup><p name="q">$se|$se[2]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3 3 4 1|1, 2, 3|1, 2, 3|1, 2, 3");
+    // A position past the live count is a blank, not where a missing
+    // target would go.
+    let q = doc.resolve_path("q").unwrap();
+    assert_eq!(doc.rendered_text(q), "1|＿");
+    assert!(
+        doc.diagnostics().iter().all(|d| d.code == "doenet-a0003"),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

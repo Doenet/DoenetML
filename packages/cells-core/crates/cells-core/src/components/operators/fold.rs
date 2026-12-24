@@ -237,13 +237,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Fold::Count if pieces.is_empty() => Wire::constant(0.0),
         _ if pieces.is_empty() => Wire::absent(),
         // A repeat or a collect counts its items (LISTS-1.3), which follow
-        // its count.
+        // its count; a capped list (ADR 0129) its live length, not one.
         Fold::Count => {
             let mut known = 0.0;
             let mut counts = Vec::new();
             for piece in &pieces {
                 match piece {
-                    ListEntry::Ref(p) => match ctx.items_count(*p) {
+                    ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
+                        ctx.reference_type(*p)
+                            .ok()
+                            .flatten()
+                            .is_some_and(|ty| ty.live_len().is_some())
+                            .then(|| ctx.capped_items(*p, 0).map(|(count, _)| count))
+                            .flatten()
+                    }) {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
                         None => known += 1.0,
                     },

@@ -91,17 +91,6 @@ expect:
         - { ref: $k.isNumber, value: true }
         - { ref: $f.isNumber, value: true }
         - { ref: $ek.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a count has no isNumber"
-        fails:
-            - "after the load: $t.isNumber is"
-            - "after the load: $xc.isNumber is"
-            - "after the load: $o.isNumber is"
-            - "after the load: $k.isNumber is"
-            - "after the load: $f.isNumber is"
-            - "after the load: $ek.isNumber is"
 ```
 
 ```yaml case
