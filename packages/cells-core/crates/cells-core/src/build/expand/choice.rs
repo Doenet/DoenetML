@@ -85,6 +85,7 @@ impl<'c> Builder<'c> {
                 let active_slot = self.slot(case, active);
                 let source = self.op_source(OpSpec::Eq, &[choice, pos]);
                 self.set_source(active_slot, source);
+                self.case_scopes.insert(case, s);
                 self.shown_again(def.at, s);
                 self.enter_scope(s, def.branches[k - 1]);
                 let these = self.expand(def.branches[k - 1], s, case)?;

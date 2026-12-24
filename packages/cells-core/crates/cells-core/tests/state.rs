@@ -706,3 +706,255 @@ fn an_entry_written_to_a_number_with_a_value_on_nan_comes_back() {
     fresh.restore_state(&doc.save_state()).unwrap();
     assert_eq!(common::text(&fresh, "p"), "0.75|0.75|0.75");
 }
+
+/// An infinite number, such as a vertical segment's slope, comes back as
+/// itself: JSON has none, and `null` is NaN (#4125).
+#[test]
+fn an_infinite_number_comes_back() {
+    let src = r#"<number name="m">1</number><number name="k">1</number>
+<numberInput name="w" value="3"/><numberInput name="q" value="3"/>
+<graph><lineSegment name="s" endpoints="(0,0)" slope="$m"/>
+<lineSegment name="t" endpoints="(1,1)" slope="-$k"/></graph>"#;
+    let mut doc = load(src).unwrap();
+    for (name, x, y) in [("s", 0.0, -3.0), ("t", 1.0, -2.0)] {
+        let requests = [("x2", x), ("y2", y)].map(|(prop, value)| Request {
+            cell: doc.cell(name, prop).unwrap(),
+            value,
+        });
+        doc.request(&requests);
+    }
+    set(&mut doc, "w", "value", 4.5);
+    set(&mut doc, "q", "value", f64::NAN);
+    let ends = |doc: &Document, name| ["x1", "y1", "x2", "y2"].map(|p| v(doc, name, p));
+    let was = [[0.0, 0.0, 0.0, -3.0], [1.0, 1.0, 1.0, -2.0]];
+    assert_eq!([ends(&doc, "s"), ends(&doc, "t")], was);
+
+    let state = doc.save_state();
+    let saved: serde_json::Value = serde_json::from_str(&state).unwrap();
+    let kept = |name: &str| {
+        let entries = saved["state"].as_array().unwrap();
+        let mut of = entries.iter().filter(|e| e[1] == name && e[2] == "value");
+        of.next().unwrap_or_else(|| panic!("{name} in {state}"))[4].clone()
+    };
+    assert_eq!(kept("m"), "Infinity");
+    assert_eq!(kept("k"), "-Infinity");
+    assert_eq!(kept("w"), 4.5);
+    assert_eq!(kept("q"), serde_json::Value::Null);
+
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&state).unwrap();
+    assert_eq!(v(&fresh, "m", "value"), f64::INFINITY);
+    assert_eq!(v(&fresh, "k", "value"), f64::NEG_INFINITY);
+    assert!(v(&fresh, "q", "value").is_nan());
+    assert_eq!([ends(&fresh, "s"), ends(&fresh, "t")], was);
+    assert_eq!(fresh.save_state(), state);
+}
+
+/// `src` loaded with `state` restored.
+fn reloaded(src: &str, state: &str) -> Document {
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(state).unwrap();
+    fresh
+}
+
+const WITHHELD: &str = r#"<mathInput name="n" prefill="3"/><numberInput name="from" value="1"/>
+<repeatForSequence name="r" from="$from" length="$n" valueName="v">
+<textInput name="t"/><mathInput name="m"/><answer name="a"><mathInput name="ai"/><award>$v</award></answer>
+<graph><point name="q" x="$v" y="0"/><point name="u" x="0" y="0"/></graph></repeatForSequence>"#;
+
+/// What a reader did in iteration 3 of `WITHHELD`.
+fn work_in_the_third(doc: &mut Document) {
+    type_text(doc, "r[3].t", "mine");
+    type_into(doc, "r[3].m", "x+1");
+    type_into(doc, "r[3].ai", "3");
+    doc.submit(doc.resolve_path("r[3].a").unwrap());
+    set(doc, "r[3].u", "x", 5.0);
+}
+
+fn third(doc: &Document) -> (String, String, String, f64, f64, f64) {
+    (
+        doc.text_value(doc.cell("r[3].t", "value").unwrap()),
+        doc.math_text(doc.cell("r[3].m", "value").unwrap()),
+        doc.math_text(doc.cell("r[3].ai", "value").unwrap()),
+        v(doc, "r[3].a", "creditAchieved"),
+        v(doc, "r[3].u", "x"),
+        v(doc, "r[3].q", "x"),
+    )
+}
+
+/// An iteration withheld at a save comes back with what the reader did in
+/// it, whether the save was made as it was dropped or by a later session
+/// that never showed it (#3795).
+#[test]
+fn an_iteration_withheld_at_a_save_comes_back_as_it_was() {
+    let mut doc = load(WITHHELD).unwrap();
+    work_in_the_third(&mut doc);
+    let was = third(&doc);
+    assert_eq!((was.0.as_str(), was.3, was.4), ("mine", 1.0, 5.0));
+    let shown = doc.save_state();
+
+    set(&mut doc, "n", "value", 1.0);
+    let state = doc.save_state();
+    // Saved again while its values wait: the same, once and twice over.
+    let mut again = reloaded(WITHHELD, &state);
+    assert_eq!(again.save_state(), state);
+    let mut twice = reloaded(WITHHELD, &again.save_state());
+    assert_eq!(twice.save_state(), state);
+    for doc in [&mut doc, &mut again, &mut twice] {
+        assert!(doc.cell("r[3].t", "value").is_none());
+        set(doc, "n", "value", 3.0);
+        assert_eq!(third(doc), was);
+        assert_eq!(v(doc, "r[2].u", "x"), 0.0);
+        // Nothing is withheld now: each value is saved once, by its cell.
+        let entries = |s: &str| {
+            let saved: serde_json::Value = serde_json::from_str(s).unwrap();
+            let state = saved["state"].as_array().unwrap().iter();
+            let mut of: Vec<String> = state.map(|e| e.to_string()).collect();
+            of.retain(|e| !e.starts_with(r#"[[],"n","#));
+            of.sort();
+            of
+        };
+        assert_eq!(entries(&doc.save_state()), entries(&shown));
+    }
+}
+
+/// One that never comes back is kept for a later session, and gives its
+/// values to no other iteration.
+#[test]
+fn an_iteration_that_does_not_come_back_gives_its_values_to_no_other() {
+    let mut doc = load(WITHHELD).unwrap();
+    work_in_the_third(&mut doc);
+    set(&mut doc, "n", "value", 1.0);
+    let mut fresh = reloaded(WITHHELD, &doc.save_state());
+    set(&mut fresh, "n", "value", 2.0);
+    for i in [1, 2] {
+        assert_eq!(v(&fresh, &format!("r[{i}].u"), "x"), 0.0);
+        assert_eq!(v(&fresh, &format!("r[{i}].a"), "creditAchieved"), 0.0);
+        let t = fresh.cell(&format!("r[{i}].t"), "value").unwrap();
+        assert_eq!(fresh.text_value(t), "");
+    }
+    let mut later = reloaded(WITHHELD, &fresh.save_state());
+    set(&mut later, "n", "value", 3.0);
+    assert_eq!(v(&later, "r[3].u", "x"), 5.0);
+}
+
+/// With the repeat's source changed while the iteration is withheld, before
+/// the save or after it, the iteration is what it is without a reload.
+#[test]
+fn a_withheld_iteration_whose_source_changed_comes_back_as_without_a_reload() {
+    let run = |reload_before: bool, reload_after: bool| {
+        let mut doc = load(WITHHELD).unwrap();
+        work_in_the_third(&mut doc);
+        set(&mut doc, "n", "value", 1.0);
+        if reload_before {
+            doc = reloaded(WITHHELD, &doc.save_state());
+        }
+        set(&mut doc, "from", "value", 10.0);
+        if reload_after {
+            doc = reloaded(WITHHELD, &doc.save_state());
+        }
+        set(&mut doc, "n", "value", 4.0);
+        assert_eq!(v(&doc, "r[4].u", "x"), 0.0);
+        third(&doc)
+    };
+    let kept = run(false, false);
+    assert_eq!(kept.5, 12.0);
+    assert_eq!(run(true, false), kept);
+    assert_eq!(run(false, true), kept);
+    assert_eq!(run(true, true), kept);
+
+    // An edit of the DoenetML that takes the point away leaves nothing of
+    // it, and what is still there comes back.
+    let mut doc = load(WITHHELD).unwrap();
+    work_in_the_third(&mut doc);
+    set(&mut doc, "n", "value", 1.0);
+    let edited = WITHHELD.replace(r#"<point name="u" x="0" y="0"/>"#, "");
+    let mut fresh = reloaded(&edited, &doc.save_state());
+    assert!(!fresh.save_state().contains(r#""u""#));
+    set(&mut fresh, "n", "value", 3.0);
+    let t = fresh.cell("r[3].t", "value").unwrap();
+    assert_eq!(fresh.text_value(t), "mine");
+}
+
+/// An iteration inside a withheld one, and one withheld twice with a change
+/// between, come back as last left.
+#[test]
+fn nested_and_changed_withheld_iterations_come_back_as_last_left() {
+    let src = r#"<mathInput name="n" prefill="2"/><mathInput name="k" prefill="2"/>
+<repeatForSequence name="r" length="$n"><repeatForSequence name="s" length="$k"><numberInput name="i" value="0"/></repeatForSequence></repeatForSequence>"#;
+    let mut doc = load(src).unwrap();
+    set(&mut doc, "r[2].s[2].i", "value", 7.0);
+    set(&mut doc, "k", "value", 1.0);
+    set(&mut doc, "n", "value", 1.0);
+    let mut fresh = reloaded(src, &doc.save_state());
+    set(&mut fresh, "n", "value", 2.0);
+    set(&mut fresh, "k", "value", 2.0);
+    assert_eq!(v(&fresh, "r[2].s[2].i", "value"), 7.0);
+    assert_eq!(v(&fresh, "r[1].s[2].i", "value"), 0.0);
+    // Changed again, while there and withheld again, by the outer count,
+    // the inner one or both: one entry for its path, the last value.
+    set(&mut fresh, "r[2].s[2].i", "value", 8.0);
+    let entries_of_i = |doc: &Document| {
+        let saved: serde_json::Value = serde_json::from_str(&doc.save_state()).unwrap();
+        let entries = saved["state"].as_array().unwrap().clone();
+        let paths: std::collections::HashSet<String> = entries
+            .iter()
+            .map(|e| format!("{} {} {}", e[0], e[1], e[2]))
+            .collect();
+        assert_eq!(paths.len(), entries.len(), "a path saved twice: {saved}");
+        let of_i = entries
+            .into_iter()
+            .filter(|e| e[0] != serde_json::json!([]));
+        of_i.map(|e| e[4].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(entries_of_i(&fresh), [8.0]);
+    let mut value = 8.0;
+    for counts in [&["n"][..], &["k"], &["n", "k"], &["k", "n"]] {
+        for name in counts {
+            set(&mut fresh, name, "value", 1.0);
+            assert_eq!(entries_of_i(&fresh), [value]);
+        }
+        let mut later = reloaded(src, &fresh.save_state());
+        for doc in [&mut fresh, &mut later] {
+            for name in counts {
+                set(doc, name, "value", 2.0);
+                assert_eq!(entries_of_i(doc), [value]);
+            }
+            assert_eq!(v(doc, "r[2].s[2].i", "value"), value);
+            set(doc, "r[2].s[2].i", "value", value + 1.0);
+            assert_eq!(entries_of_i(doc), [value + 1.0]);
+        }
+        value += 1.0;
+    }
+}
+
+/// A text that reads "Infinity" is a text still (#4125).
+#[test]
+fn a_text_infinity_stays_a_text() {
+    let src = r#"<textInput name="t"/><text name="x">$t</text>"#;
+    let mut doc = load(src).unwrap();
+    type_text(&mut doc, "t", "Infinity");
+    let fresh = reloaded(src, &doc.save_state());
+    let t = fresh.cell("t", "value").unwrap();
+    assert_eq!(fresh.text_value(t), "Infinity");
+}
+
+/// A copy with state made in an iteration keeps what it took, though the
+/// iteration is withheld at the save and its source changes after.
+#[test]
+fn a_copy_made_in_a_withheld_iteration_keeps_its_own_state() {
+    let src = r#"<mathInput name="n" prefill="2"/><graph><point name="P" x="1" y="2"/></graph>
+<graph><repeatForSequence name="r" length="$n"><point name="q" copy="$P"/></repeatForSequence></graph>"#;
+    let run = |reload: bool| {
+        let mut doc = load(src).unwrap();
+        set(&mut doc, "n", "value", 1.0);
+        if reload {
+            doc = reloaded(src, &doc.save_state());
+        }
+        set(&mut doc, "P", "x", 9.0);
+        set(&mut doc, "n", "value", 2.0);
+        [v(&doc, "r[1].q", "x"), v(&doc, "r[2].q", "x")]
+    };
+    assert_eq!(run(false), [1.0, 1.0]);
+    assert_eq!(run(true), [1.0, 1.0]);
+}

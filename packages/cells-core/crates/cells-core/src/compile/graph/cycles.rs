@@ -52,7 +52,55 @@ pub(crate) fn check_cycles(
     })?;
     check_loops(g, c)?;
     check_number_counts(g, c)?;
-    Ok(findings)
+    check_gates(g, c)?;
+    Ok(CycleFindings {
+        // A case shown may decide another's: a pass each at most.
+        structural_depth: findings.structural_depth + g.gates.len() as u32,
+        ..findings
+    })
+}
+
+/// A case whose condition reads what a collect gathers through it
+/// (`<case condition="$c[1] > 0">`, `c` collecting from the case): what is
+/// gathered would decide itself (DIAGNOSTICS-2.5).
+fn check_gates(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
+    for (gate, made) in &g.gates {
+        let made: HashSet<GraphNode> = made.iter().copied().collect();
+        if let Some(members) = path_to(g, *gate, |v| made.contains(&v)) {
+            return Err(loop_failure(g, c, &members));
+        }
+    }
+    Ok(())
+}
+
+/// The nodes from the first `found` accepts among what `from` reads, by
+/// however many steps, back to `from`; none where it accepts none.
+fn path_to(
+    g: &TemplateGraph,
+    from: GraphNode,
+    found: impl Fn(GraphNode) -> bool,
+) -> Option<Vec<GraphNode>> {
+    let mut prev: FxMap<GraphNode, GraphNode> = FxMap::default();
+    prev.insert(from, from);
+    let mut stack = vec![from];
+    while let Some(v) = stack.pop() {
+        if found(v) {
+            let mut members = vec![v];
+            let mut v = v;
+            while v != from {
+                v = prev[&v];
+                members.push(v);
+            }
+            return Some(members);
+        }
+        for &w in g.reads(v) {
+            if let std::collections::hash_map::Entry::Vacant(slot) = prev.entry(w) {
+                slot.insert(v);
+                stack.push(w);
+            }
+        }
+    }
+    None
 }
 
 /// A count of a repeat or a load-time choice that reads a number its own
@@ -63,31 +111,9 @@ pub(crate) fn check_cycles(
 fn check_number_counts(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
     for (s, counts) in &g.number_counts {
         for &k in counts {
-            let mut prev: FxMap<GraphNode, GraphNode> = FxMap::default();
-            prev.insert(k, k);
-            let mut stack = vec![k];
-            let mut found = false;
-            while let Some(v) = stack.pop() {
-                if v == *s {
-                    found = true;
-                    break;
-                }
-                for &w in g.reads(v) {
-                    if let std::collections::hash_map::Entry::Vacant(slot) = prev.entry(w) {
-                        slot.insert(v);
-                        stack.push(w);
-                    }
-                }
-            }
-            if !found {
+            let Some(members) = path_to(g, k, |v| v == *s) else {
                 continue;
-            }
-            let mut members = vec![*s];
-            let mut v = *s;
-            while v != k {
-                v = prev[&v];
-                members.push(v);
-            }
+            };
             return Err(loop_failure(g, c, &members));
         }
     }

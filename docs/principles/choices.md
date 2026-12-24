@@ -3558,7 +3558,7 @@ expectedFailures:
             - 'after step 3 (load): no error at "$k"'
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
     cells:
-        ref: "#3836, #3894"
+        ref: "#3894"
         reason: "a branch that copies the one it is in is an error (#4595), but the whole choice is drawn as error boxes, and an index after $outer.cc or an extend of $outer reads none of it"
         fails:
             - 'after the load: shows'

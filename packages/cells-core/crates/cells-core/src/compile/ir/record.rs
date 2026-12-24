@@ -1271,7 +1271,18 @@ impl Reader<'_> {
             // join of them keeps the space between (`$verb $animal`).
             ChildrenKind::Value => {
                 let spaced = self.with_inner_blanks(kids, &content);
-                Content::Value(self.parse_value_children(ar, t, scope, spaced)?)
+                // A `<number>`'s one reference to a select of several names
+                // it whole, a list where one value is read (LISTS-1.7).
+                let several = matches!(
+                    ComponentType::from_tag(tag).and_then(ComponentType::text_kind),
+                    Some(crate::components::TextKind::Number(_))
+                ) && spaced
+                    .iter()
+                    .any(|&n| self.several_picks(ar, t, scope, n).is_some());
+                let was = std::mem::replace(&mut ar.whole_select, several);
+                let children = self.parse_value_children(ar, t, scope, spaced);
+                ar.whole_select = was;
+                Content::Value(children?)
             }
             ChildrenKind::List => {
                 Content::List(self.parse_list_children(ar, t, scope, tag, &content)?)
@@ -1810,9 +1821,28 @@ impl Reader<'_> {
                 let mut v = blank_on_bad_math(ar, r)?;
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
-                if matches!(decl.name, "x" | "y" | "z") && v.literal().is_some() {
-                    let toks = self.math_text(d.attr_children(a))?.toks;
-                    v = self.exact_literal(ar, v, &toks);
+                // One written as a symbol (`x="2a"`) is its math.
+                if matches!(decl.name, "x" | "y" | "z") {
+                    let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
+                    match v {
+                        Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
+                            v = self.plan_coord(ar, t, id, &toks()?);
+                        }
+                        // A math named: the math where it gives no number,
+                        // as in the content (`($m, 2)`).
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                            if ar.refs[p.index()].entries.is_empty()
+                                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+                                && !self.names_a_list_value(ar, t, p) =>
+                        {
+                            let id = ar.arena.push(Expr::Cell(p));
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
+                        ref given if given.literal().is_some() => {
+                            v = self.exact_literal(ar, v, &toks()?);
+                        }
+                        _ => {}
+                    }
                 }
                 // One an evaluation gives (`y="$$f(2)"`) is computed, not
                 // given: a drag doesn't write it (CORE-REQUESTS row 50).
@@ -2114,6 +2144,10 @@ impl SourceReader<'_> {
         // text before each, and the text after the last.
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
+        // The picks of each select of several named whole outside brackets
+        // (LISTS-2.5, #3015), which its first pick stands for until its
+        // entry is read.
+        let mut selects: Vec<Vec<RefId>> = Vec::new();
         let mut depth = 0i32;
         // Brackets that don't balance are ignored: the separators split
         // the text wherever they are (`doenet-i0058`, which outlining
@@ -2201,11 +2235,26 @@ impl SourceReader<'_> {
                     if !piece.is_empty() {
                         frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     }
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                    let refs = self.list_item_refs(ar, t, scope, n)?;
+                    frags.push(PieceFrag::Ref(refs[0]));
+                    selects.extend((refs.len() > 1).then_some(refs));
                 }
                 NodeKind::Macro => {
                     frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                    let refs = self.list_item_refs(ar, t, scope, n)?;
+                    if depth <= 0 {
+                        frags.push(PieceFrag::Ref(refs[0]));
+                        selects.extend((refs.len() > 1).then_some(refs));
+                        continue;
+                    }
+                    // In brackets, its picks are the tuple's entries
+                    // (LISTS-1.7).
+                    for (k, p) in refs.into_iter().enumerate() {
+                        if k > 0 {
+                            frags.push(PieceFrag::Text(", ".into()));
+                        }
+                        frags.push(PieceFrag::Ref(p));
+                    }
                 }
                 // Left out of a `<list>`, with a warning outlining gave.
                 NodeKind::Element
@@ -2233,7 +2282,69 @@ impl SourceReader<'_> {
             }
         }
         end(&mut frags, &mut piece, &mut pieces, commas && !filled);
-        Ok(pieces)
+        if selects.is_empty() {
+            return Ok(pieces);
+        }
+        let mut out = Vec::with_capacity(pieces.len());
+        for piece in pieces {
+            let picks_of = |p: RefId| selects.iter().find(|picks| picks[0] == p);
+            // The reference alone in its entry.
+            let alone = match &piece {
+                ListPiece::Reference(p) => Some(*p),
+                ListPiece::Math(frags) => {
+                    let mut written = frags
+                        .iter()
+                        .filter(|f| !matches!(f, PieceFrag::Text(text) if text.trim().is_empty()));
+                    match (written.next(), written.next()) {
+                        (Some(PieceFrag::Ref(p)), None) => Some(*p),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
+            match piece {
+                _ if let Some(picks) = alone.and_then(picks_of) => {
+                    out.extend(picks.iter().map(|&q| ListPiece::Reference(q)));
+                }
+                // Beside text it is a list in a math (`2$s`): the blank,
+                // with a warning (LISTS-1.7).
+                ListPiece::Math(frags) => {
+                    let frags = frags.into_iter().map(|f| match f {
+                        PieceFrag::Ref(p) if picks_of(p).is_some() => {
+                            let node = ar.refs[p.index()].node;
+                            let shown = d.macro_display(node);
+                            PieceFrag::Ref(
+                                ar.mix_ref(p, &crate::compile::read::list_in_math(&shown)),
+                            )
+                        }
+                        f => f,
+                    });
+                    out.push(ListPiece::Math(frags.collect()));
+                }
+                piece => out.push(piece),
+            }
+        }
+        Ok(out)
+    }
+
+    /// What reference `n` gives a list written in `t`: itself, or, of a
+    /// select of several named whole, each of its picks (LISTS-2.5, #3015).
+    pub(in crate::compile) fn list_item_refs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+    ) -> Result<Vec<RefId>> {
+        match self.plan_ref(ar, t, scope, n) {
+            Ok(p) => Ok(vec![p]),
+            // Not one whose options hold text beside their component, which
+            // no item would show.
+            Err(error) => match self.plan_whole_select(ar, t, scope, n) {
+                Some((_, cid)) if self.options_hold_text(cid) => Err(error),
+                _ => self.select_picks(ar, t, scope, n).ok_or(error),
+            },
+        }
     }
 }
 

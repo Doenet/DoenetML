@@ -955,6 +955,18 @@ pub(crate) fn operand_ports(
     mode: Mode,
     raw_numbers: bool,
 ) -> Result<Vec<Port>> {
+    operand_ports_read(ctx, wiring, ops, mode, raw_numbers, None)
+}
+
+/// [`operand_ports`], the text of those that are maths read as `opts` say.
+pub(crate) fn operand_ports_read(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    ops: &[Operand],
+    mode: Mode,
+    raw_numbers: bool,
+    opts: Option<&crate::sym::ParseOpts>,
+) -> Result<Vec<Port>> {
     let mut ports = Vec::with_capacity(ops.len());
     for o in ops {
         let (e, kind) = (o.entry.clone(), o.kind);
@@ -964,7 +976,8 @@ pub(crate) fn operand_ports(
                 let wire = match mode {
                     Mode::Text => Wire::given_text(id, ctx.intern(text.trim())),
                     Mode::Math => {
-                        Wire::given_math(id, crate::sym::Engine::new().parse_tree(text.trim()).ok())
+                        let mut engine = crate::sym::Engine::new();
+                        Wire::given_math(id, engine.parse_tree_as(text.trim(), opts).ok())
                     }
                     Mode::Boolean => {
                         let v = text.trim().eq_ignore_ascii_case("true");
@@ -984,6 +997,9 @@ pub(crate) fn operand_ports(
                 wiring.hidden_wire(wire)
             }
             ListEntry::Math(id) => {
+                if let Some(opts) = opts {
+                    ctx.read_as(id, opts.clone());
+                }
                 let m = wiring.hidden(Source::sym_expr(id, Post::None));
                 if mode == Mode::Text {
                     wiring.hidden(Source::computed(text_of(false), vec![m]))

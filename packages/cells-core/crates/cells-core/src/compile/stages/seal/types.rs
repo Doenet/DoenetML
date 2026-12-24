@@ -178,8 +178,9 @@ impl Seal<'_> {
                             Source::Leaf(Leaf::Const(_)) => true,
                             Source::Flow(Flow::Alias(Arg::Ref(..))) => {
                                 let r = &reads[t.index()][slot];
-                                !r.is_empty()
-                                    && r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
+                                // One that lands on no typed port (an item of
+                                // an empty list, a whole pick) reads none.
+                                r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
                             }
                             _ => false,
                         };
@@ -306,14 +307,14 @@ impl Seal<'_> {
                     let missing = match &tpl.plan(e).props[pi] {
                         Source::Leaf(Leaf::Const(_)) => true,
                         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            // A whole pick of options of unlike types is
-                            // refused as it is read, an error at it.
-                            self.ar.refs[p.index()].names_nothing()
-                                || names_box(t, *p)
-                                || matches!(
-                                    self.ar.refs[p.index()].steps.last(),
-                                    Some(Step::Item(crate::components::Collection::Picks, _))
-                                )
+                            // A whole item (a pick whose options are of
+                            // unlike types, an entry that is a conditional)
+                            // is refused where it is read, after sealing.
+                            let plan = &self.ar.refs[p.index()];
+                            let whole_item = !plan.entries.is_empty()
+                                || plan.prop.is_none()
+                                    && matches!(plan.steps.last(), Some(Step::Item(..)));
+                            plan.names_nothing() || names_box(t, *p) || whole_item
                         }
                         _ => false,
                     };
@@ -1577,7 +1578,7 @@ impl<'s, 'a> Types<'s, 'a> {
     /// The elements collect `e` of template `t` gathers, as far as the
     /// templates tell: the elements of `component_type` under what it
     /// gathers from, not recursing into a match; and whether any sits in a
-    /// repeat's body.
+    /// repeat's body or a conditional's case.
     fn collected(&mut self, t: TemplateId, e: ElemId, component_type: ComponentType) -> Collected {
         let key = (t, e);
         if let Some(found) = self.collects.get(&key) {
@@ -1661,8 +1662,12 @@ impl<'s, 'a> Types<'s, 'a> {
                             self.gather(template, None, component_type, true, out, varies, seen);
                         }
                         Body::Choice(cid) => {
-                            for &b in &self.seal.choices[cid.index()].branches {
-                                self.gather(b, None, component_type, in_repeat, out, varies, seen);
+                            // What a case holds is gathered while it is
+                            // shown (#3848).
+                            let def = &self.seal.choices[cid.index()];
+                            let varying = in_repeat || def.reactive;
+                            for &b in &def.branches {
+                                self.gather(b, None, component_type, varying, out, varies, seen);
                             }
                         }
                         Body::Collect { component_type: ct } => {

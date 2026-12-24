@@ -822,7 +822,7 @@ fn from_several(cells: &Cells<'_>, def: &Def) -> bool {
         // A value an iteration takes from a generated sequence: every
         // entry the choose picks among a constant. One from literal text
         // (`for="1 2"`) or a selection takes a change through its entry.
-        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => op
+        GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::ChooseY { .. })) => op
             .inputs()
             .iter()
             .skip(1)
