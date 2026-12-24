@@ -357,8 +357,8 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (reload): shows"
     cells:
-        ref: "#3011"
-        reason: "no info for a numDraws an input makes invalid"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a numDraws that describes no population is decided at compile, so a value an input gives later makes no info (diagnostics are compile-stage); the values are blanks as the case expects"
         fails:
             - 'after step 1 (typeMath): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'
             - 'after step 2 (reload): no info at "<sampleMultivariateRandomNumber name=\"s\" type=\"hypergeometric\" numInCategories=\"5 3 2\" numDraws=\"$n\"/>"'

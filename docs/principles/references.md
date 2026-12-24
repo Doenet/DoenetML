@@ -3622,9 +3622,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m1\">$a</math>"'
             - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m2\">$i</math>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m3\" extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m4\" extend=\"$i\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math name=\"m5\" extend=\"$as[1]\"/>"'
 ```
 
 ```yaml case

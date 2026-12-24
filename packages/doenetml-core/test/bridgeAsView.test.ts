@@ -1178,7 +1178,7 @@ describe("step 3 components", () => {
     it("sends a graph's objects' labels", async () => {
         const { props } = await open(`<graph>
 <line through="(0,0) (1,1)" labelPosition="upperLeft"><label>ℓ</label></line>
-<circle center="(1,2)" radius="3" label="C" applyStyleToLabel/>
+<circle center="(1,2)" radius="3" applyStyleToLabel><label>C</label></circle>
 <polygon vertices="(0,0) (1,0) (0,1)"><label><m>\\triangle</m></label></polygon>
 </graph>`);
         expect(props("line")).toMatchObject({

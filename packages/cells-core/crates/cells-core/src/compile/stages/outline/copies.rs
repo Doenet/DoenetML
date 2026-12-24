@@ -140,6 +140,13 @@ impl Outlining<'_> {
             // that option's content, cloned and read through the path, so
             // the clones are the pick's own, its draws included (#3894).
             None if let Some(b) = self.one_option_pick(t, p) => (b, ROOT_SCOPE),
+            // An iteration of a repeat (`<group extend="$r[2]"/>`):
+            // its content, cloned and read through the path, as a pick's
+            // (REFERENCES-1.10, #3811).
+            None if let Some(it) = self.one_iteration(t, p) => {
+                self.settled.iteration_copies.insert((t, e), p);
+                (it, ROOT_SCOPE)
+            }
             // A pick of a select of several options, each holding one
             // element: the copy holds a select picking as that pick does,
             // each option a copy of its element read through the pick
@@ -208,6 +215,37 @@ impl Outlining<'_> {
 
     /// The one option's template of the select whose pick reference `p`
     /// ends at, by a literal index, with no prop: `$o[2]`, `$o[2].p[1]`.
+    /// The iteration template of the repeat reference `p` of template `t`
+    /// ends in, by a literal index, when the path before is elements
+    /// alone and reads no prop: `$r[2]`.
+    fn one_iteration(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        if plan.prop.is_some() || !plan.entries.is_empty() || n < 2 {
+            return None;
+        }
+        // A literal index only: a whole component is not read through a
+        // cell (`$r[$k]` stays refused, #3811).
+        let Step::Iter(ip) = &plan.steps[n - 1] else {
+            return None;
+        };
+        ip.constant_value()?;
+        let Step::Elem(x) = plan.steps[n - 2] else {
+            return None;
+        };
+        if !plan.steps[..n - 2]
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let st = self.rd().template_up(t, plan.hops);
+        match self.outlined(st).elems[x.index()].body {
+            Body::Repeat { template } => Some(template),
+            _ => None,
+        }
+    }
+
     fn one_option_pick(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
         let plan = &self.ar.refs[p.index()];
         let n = plan.steps.len();
@@ -475,7 +513,7 @@ impl Outlining<'_> {
             .iter()
             .filter_map(|&(t, e)| self.written_node(t, e))
             .collect();
-        marks.sort();
+        marks.sort_unstable();
         marks.dedup();
         if marks.is_empty() {
             Error::Cycle(label)
