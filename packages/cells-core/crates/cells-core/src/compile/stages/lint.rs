@@ -52,8 +52,153 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
     list.extend(misplaced_award_content(dast, &shown));
+    list.extend(comma_text_entries(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// An info at each list of texts the DoenetML writes, for each entry it
+/// fixes that holds a comma (`doenet-i0065`, DIAGNOSTICS-2.3, #4653): a
+/// list shows its entries separated by commas, so such an entry reads as
+/// several where the list is shown. A literal piece of a `<textList>` or
+/// a `<list type="text">` (`f(a, b)`), and a `<text>` of literal text in a
+/// list of texts or one typed by what is written in it (a `<list>`, a
+/// `<sort>`, a `<shuffle>`): one info each, at the outermost list, which a
+/// list written in another shows as its entries. None in a `<setup>`,
+/// never shown, nor in a list written `asList="false"`. An entry whose
+/// text only the run knows (a reference) has none here: diagnostics are
+/// the compile stage's.
+fn comma_text_entries(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    /// How a list holds texts: literal pieces too, or only `<text>`s.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Texts {
+        Pieces,
+        Elements,
+        None,
+    }
+    fn texts_of(d: &Dast, n: NodeId) -> Option<Texts> {
+        let typed = |name: &str| {
+            d.attr_peek(n, "type").map(|a| {
+                d.attr_children(a)
+                    .iter()
+                    .filter(|&&c| d.kind(c) == NodeKind::Text)
+                    .map(|&c| d.str(c))
+                    .collect::<String>()
+                    .trim()
+                    .eq_ignore_ascii_case(name)
+            })
+        };
+        match d.str(n) {
+            "textList" => Some(Texts::Pieces),
+            "list" => match d.attr_peek(n, "type") {
+                None => Some(Texts::Elements),
+                Some(_) if typed("text") == Some(true) => Some(Texts::Pieces),
+                Some(_) => Some(Texts::None),
+            },
+            "sort" | "shuffle" => Some(Texts::Elements),
+            t if t.ends_with("List") => Some(Texts::None),
+            _ => None,
+        }
+    }
+    fn literal_text(d: &Dast, n: NodeId) -> Option<String> {
+        let kids = d.children(n);
+        kids.iter()
+            .all(|&c| d.kind(c) == NodeKind::Text)
+            .then(|| kids.iter().map(|&c| d.str(c)).collect::<String>())
+            .map(|s| s.trim().to_string())
+    }
+    fn entries(d: &Dast, n: NodeId, texts: Texts, out: &mut Vec<String>) {
+        for &c in d.children(n) {
+            match d.kind(c) {
+                NodeKind::Text if texts == Texts::Pieces => {
+                    for piece in crate::components::values::list::split_pieces(d.str(c)) {
+                        if piece.contains(',') {
+                            out.push(piece);
+                        }
+                    }
+                }
+                NodeKind::Element if d.str(c) == "text" && texts != Texts::None => {
+                    if let Some(text) = literal_text(d, c)
+                        && text.contains(',')
+                    {
+                        out.push(text);
+                    }
+                }
+                NodeKind::Element => {
+                    if let Some(inner) = texts_of(d, c)
+                        && !as_list_false(d, c)
+                    {
+                        entries(d, c, inner, out);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    fn as_list_false(d: &Dast, n: NodeId) -> bool {
+        d.attr_peek(n, "asList").is_some_and(|a| {
+            d.attr_children(a)
+                .iter()
+                .filter(|&&c| d.kind(c) == NodeKind::Text)
+                .map(|&c| d.str(c))
+                .collect::<String>()
+                .trim()
+                .eq_ignore_ascii_case("false")
+        })
+    }
+    fn walk(d: &Dast, n: NodeId, shown: &crate::fx::HashSet<NodeId>, out: &mut Vec<Diagnostic>) {
+        for &c in d.children(n) {
+            if d.kind(c) != NodeKind::Element || shown.contains(&c) {
+                continue;
+            }
+            // As the parser left it: a retired `<textList>` is a `<list>`.
+            let tag = d.str(c);
+            if tag == "setup" {
+                continue;
+            }
+            match texts_of(d, c) {
+                Some(texts) => {
+                    if as_list_false(d, c) {
+                        continue;
+                    }
+                    let mut found = Vec::new();
+                    entries(d, c, texts, &mut found);
+                    let mut seen = crate::fx::HashSet::default();
+                    for entry in found {
+                        if !seen.insert(entry.clone()) {
+                            continue;
+                        }
+                        let mut i = Diagnostic::info(
+                            "doenet-i0065",
+                            Some(c),
+                            format!(
+                                "The entry `{entry}` of this `<{tag}>` holds a comma, and a list shows its entries separated by commas, so where it is shown it reads as more than one entry. It is still one entry, which an index picks whole."
+                            ),
+                        );
+                        i.args.insert("entry", entry.into());
+                        i.args.insert("component", tag.to_string().into());
+                        out.push(i);
+                    }
+                }
+                None => walk(d, c, shown, out),
+            }
+        }
+    }
+    // Cheap first: no list of texts, nothing to walk.
+    if !NodeId::below(d.len()).any(|n| {
+        d.kind(n) == NodeKind::Element && matches!(texts_of(d, n), Some(t) if t != Texts::None)
+    }) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let mut out = Vec::new();
+    // From each root element, one no element holds, as a virtual parent.
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element && parent[n.index()] == NodeId::NONE {
+            walk(d, n, shown, &mut out);
+        }
+    }
+    out
 }
 
 /// A warning at each attribute that takes one number, math or point and

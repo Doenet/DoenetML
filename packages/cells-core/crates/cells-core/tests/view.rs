@@ -5958,4 +5958,28 @@ fn a_reference_to_an_iteration_of_several_shows_its_components() {
         r#"<setup><repeat name="s" for="1 2" valueName="k"><math>$k</math><text>z</text></repeat></setup><p name="p">[$s[3]]</p>"#,
     );
     assert!(!codes.is_empty(), "past the end is loud");
+
+#[test]
+fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
+    // #4653: one `doenet-i0065` at the outermost list for each entry it
+    // fixes that holds a comma; none in a setup, in a list written
+    // `asList="false"`, or for text a list of maths converts.
+    let doc = load(
+        r#"<p><list type="text">f(a, b) g hello</list></p>
+        <p><list type="text"><text>red, green</text> blue <text>red, green</text></list></p>
+        <p><sort><text>b, c</text><text>a</text></sort></p>
+        <p><list><list type="text"><text>e, f</text></list> g</list></p>
+        <setup><list name="l" type="text"><text>a, b</text></list></setup>
+        <p><list asList="false"><text>q, r</text></list></p>
+        <p><list type="math"><text>1, 2</text></list></p>"#,
+    )
+    .unwrap();
+    let mut found: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0065")
+        .map(|d| d.message.split('`').nth(1).unwrap_or("").to_string())
+        .collect();
+    found.sort();
+    assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
 }
