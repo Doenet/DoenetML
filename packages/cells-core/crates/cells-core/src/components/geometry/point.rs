@@ -56,7 +56,7 @@ component! {
         value: coords,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     // What gives its value besides its `(a, b)` content.
     value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
