@@ -3825,33 +3825,6 @@ impl<'a> SourceReader<'a> {
                     at = At::Elem(kids[k - 1]);
                     continue;
                 }
-                // `$l[k]` alone, of a typed list with a component that
-                // writes its `hide` where the index can't be placed among
-                // the components (after a reference or text, or an index
-                // only the run knows): it may be that component, hidden,
-                // which the entry would show. Refused, not shown.
-                if prop.is_none()
-                    && i + 1 == parts.len()
-                    && !ek.def().flags.takes_no_whole_write
-                    && crate::components::values::list::holds_sources(ek)
-                {
-                    let placed = self.authored_entries(cur_t, e).map_or(0, |kids| kids.len());
-                    // An index that is no index is reported where the
-                    // entry is read, below.
-                    let k = self
-                        .plan_index(ar, t, scope, expr, display)
-                        .ok()
-                        .map(|index| index.constant_value());
-                    if let Some(k) = k
-                        && k.is_none_or(|k| usize::try_from(k).is_ok_and(|k| k > placed))
-                        && self.hides_unplaced(cur_t, e, k.is_none())
-                    {
-                        let written = self.dast.macro_written(m);
-                        return Err(Error::Unsupported(format!(
-                            "`${written}` may name a component written in the list with its own `hide`, after a reference or text, or by an index known only as the document runs: which entry it is, and so whether it is hidden, isn't known at load (#2982)"
-                        )));
-                    }
-                }
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
@@ -5252,27 +5225,6 @@ impl<'a> SourceReader<'a> {
             kids.truncate(before);
         }
         (!kids.is_empty()).then_some(kids)
-    }
-
-    /// Whether value list `e` of template `t` holds, among the components
-    /// written in it, one that writes its `hide` and that
-    /// [`Self::authored_entries`] doesn't place: written after a reference
-    /// or text, or any one when `anywhere` (an index only the run knows).
-    fn hides_unplaced(&self, t: TemplateId, e: ElemId, anywhere: bool) -> bool {
-        let el = &self.outlined(t).elems[e.index()];
-        let d = self.dast;
-        if el.node == NodeId::NONE {
-            return false;
-        }
-        let mut placed = !anywhere;
-        d.children(el.node).iter().any(|&c| match d.kind(c) {
-            NodeKind::Element => !placed && d.attr_peek(c, "hide").is_some(),
-            NodeKind::Text if d.str(c).trim().is_empty() => false,
-            _ => {
-                placed = false;
-                false
-            }
-        })
     }
 
     /// A bare `$x` (first name `name`, first part `part`) whose lookup

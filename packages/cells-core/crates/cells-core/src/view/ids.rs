@@ -139,7 +139,21 @@ impl View {
                 }
             }
         }
-        let names = doc.root_names(&|c| !withheld.get(c.index()).copied().unwrap_or(true));
+        let names = doc.root_names(
+            &|c| !withheld.get(c.index()).copied().unwrap_or(true),
+            // A component the build made is of the document its nearest
+            // ancestor came from.
+            &|c| {
+                let mut at = Some(c);
+                while let Some(k) = at {
+                    if let Some(d) = doc.source_doc(k) {
+                        return Some(d);
+                    }
+                    at = doc.parent(k);
+                }
+                None
+            },
+        );
         (0..n)
             .map(|i| {
                 let id = self.ids.get(i).copied().filter(|&id| id != NO_ID)?;
