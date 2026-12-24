@@ -49,7 +49,7 @@ component! {
         domainMaxClosed: by_planner,
         // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
         // 0092): a literal, as written.
-        flipFunction: by_planner,
+        flipFunction: by_planner { rendered },
         // The variable it gives its children's functions: `x`, unless
         // `variable` names another (ADR 0092).
         variableForChild: by_planner,

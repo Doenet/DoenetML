@@ -335,9 +335,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     crate::components::values::over_value::is_over_value(ty) || ty.gathers()
                 })
     };
+    // So is the list of the places chosen in a choice input that selects
+    // several, `$ci.selectedIndices` (#3695); of one that selects one, it
+    // is bound to that place, a list of one entry.
+    let places = bound_by
+        .filter(|&p| ctx.ref_prop_name(p).as_deref() == Some("selectedIndices"))
+        .and_then(|p| Some((p, ctx.names_capped(p)?)));
+    let bound_by = match places {
+        Some((p, places)) if !places.several => ctx
+            .capped_items(p, places.entries.unwrap_or(1))
+            .and_then(|(_, items)| items.first().copied())
+            .or(bound_by),
+        _ => bound_by,
+    };
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
-        && over_list(ctx, p)
+        && (places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {

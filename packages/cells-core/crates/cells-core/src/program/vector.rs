@@ -69,7 +69,7 @@
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
 //! | `ChosenPlaces{n}`        | n ranks → the places ranked, in rank  | the list with each entry asked put in its place, in place order; an  | all               |
-//! |                          | order                                 | entry naming no place refused                                        |                   |
+//! |                          | order, and how many                   | entry naming no place, or the count, refused                         |                   |
 //! | `Shuffle{n}`             | (draw, n inputs) → them in the order  | none: what the seed chose does not move (ADR 0037)                   | none              |
 //! |                          | the draw permutes them to             |                                                                      |                   |
 //! | `Draws{dist, n, m}`      | (draw, parameters, m excludes) → n    | none: what the seed chose does not move (ADR 0037)                   | none              |
@@ -467,13 +467,14 @@ pub enum VecOp {
     },
     /// `n` ranks, one a place from 1, each 0 for a place not chosen; the
     /// outputs are the places chosen in the order of their ranks (a tie
-    /// by place), then infinity: a `selectMultiple` choice input's
-    /// `selectedIndices` from its choices' `selectedRank`s (#3695). The
+    /// by place), then the missing value, and last how many they are: a
+    /// `selectMultiple` choice input's `selectedIndices` and their count
+    /// from its choices' `selectedRank`s (#3695). The
     /// inverse puts each entry asked in the list in its place (an entry
     /// past the list added to it), a place chosen twice kept once, and
     /// writes every rank so the list runs in place order; an entry asked
     /// that names no place (a fraction, or outside 1 to `n`) refuses the
-    /// whole.
+    /// whole, as does the count asked.
     ChosenPlaces {
         /// How many places.
         n: u8,
@@ -2675,7 +2676,7 @@ impl VecOp {
                 n,
             } => (n as usize).saturating_sub(1),
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } | VecOp::Shuffle { n } => n as usize,
-            VecOp::ChosenPlaces { n } => n as usize,
+            VecOp::ChosenPlaces { n } => n as usize + 1,
             VecOp::Draws { n, .. } => n as usize,
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
@@ -3026,8 +3027,9 @@ impl VecOp {
             VecOp::ChosenPlaces { n } => {
                 let places = chosen_places(&inp[..n as usize]);
                 for (k, o) in out.iter_mut().enumerate() {
-                    *o = places.get(k).map_or(f64::INFINITY, |&p| p as f64);
+                    *o = places.get(k).map_or(crate::program::MISSING, |&p| p as f64);
                 }
+                out[n as usize] = places.len() as f64;
             }
             VecOp::Draws {
                 dist,
@@ -4215,6 +4217,9 @@ fn invert_chosen_places(
     desired: &[Option<f64>],
     out: &mut Produced,
 ) -> bool {
+    if desired[n].is_some() {
+        return false;
+    }
     let mut places = chosen_places(&inp[..n]);
     for (k, d) in desired.iter().enumerate() {
         let Some(d) = *d else { continue };
