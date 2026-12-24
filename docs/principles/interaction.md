@@ -1772,7 +1772,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4106"
-        reason: "a write through a list that holds one list is refused"
+        reason: "a copy of a list holding one list shares its list: it follows the original, and an entry to the copy writes the original"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"

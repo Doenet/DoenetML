@@ -294,6 +294,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (ChildValue::Reference(p), None) => Some(*p),
             _ => None,
         });
+    // A list input bound to a wrapper of one (a group of one, or a list whose
+    // only content is one list, `<list><list>1 2</list></list>`) is bound to
+    // what it holds (LISTS-2.4, #4106).
+    let bound_by = match bound_by {
+        Some(p) if matches!(attrs.list, Some(Some(true))) => Some(
+            ctx.through_one(p)
+                .or_else(|| ctx.through_one_list(p))
+                .unwrap_or(p),
+        ),
+        other => other,
+    };
     // Another list input: its value, a list, written whole (#4324). Read
     // off what is written, as a type read is recorded.
     let over_list = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
