@@ -157,12 +157,21 @@ const COMPARE_SETTINGS: &[&str] = &[
     "matchBlanks",
 ];
 
-/// Attributes of a table that one of its tags alone takes, the others
-/// refusing them (`values::curve::plan`).
-pub(crate) const ONE_TAGS_ATTRS: &[(ComponentType, &[&str])] = &[(
-    ComponentType::Derivative,
-    &["derivVariables", "derivVariable"],
-)];
+/// Attributes of a table that some of its tags alone take, the others
+/// refusing them (`values::curve::plan`, `operators::index_of::plan`).
+pub(crate) const ONE_TAGS_ATTRS: &[(&[ComponentType], &[&str])] = &[
+    (
+        &[ComponentType::Derivative],
+        &["derivVariables", "derivVariable"],
+    ),
+    // A `<math>`'s, which an `<argMin>` and an `<argMax>` take, as the
+    // current core's (they are maths), and an `<indexOf>` and a
+    // `<searchSorted>` refuse.
+    (
+        &[ComponentType::ArgMax, ComponentType::ArgMin],
+        &["simplify", "expand", "createVectors", "createIntervals"],
+    ),
+];
 
 const READ_BY_NAME: &[(&str, &[&str])] = &[
     // An answer's kind, its hand grading, how it reads the maths in it,
@@ -369,8 +378,8 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
         // One that another tag of its table alone takes (a
         // `<derivative>`'s `derivVariables`) is refused here.
         if ONE_TAGS_ATTRS.iter().any(|(only, names)| {
-            *only != t
-                && std::ptr::eq(def.attributes, only.def().attributes)
+            !only.contains(&t)
+                && std::ptr::eq(def.attributes, only[0].def().attributes)
                 && names.contains(&a.name)
         }) {
             continue;

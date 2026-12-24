@@ -160,6 +160,12 @@ pub(in crate::compile) struct Settled {
     /// (#3668): one response of what it collects, counted as a response
     /// per component it collects.
     pub(in crate::compile) collect_responses: HashMap<(TemplateId, ElemId), Vec<ElemId>>,
+    /// The answers, by (template, answer), whose responses are of more than
+    /// one type in places known only as the document runs (TYPES-2.3,
+    /// #3680): a `<conditionalContent>` with no else among its considered
+    /// responses, beside one of another type. A reference that reads them
+    /// all is `doenet-e0091`.
+    pub(in crate::compile) undecided_responses: HashMap<(TemplateId, ElemId), ()>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.

@@ -100,26 +100,18 @@ anyOrder@asList                    #2866
 anyOrder@rendered                  #2866
 argMax@assumptions                 #2866
 argMax.assumptions                 #2866
-argMax@createIntervals             #2866
-argMax@createVectors               #2866
-argMax@expand                      #2866
 argMax@format                      #2866
 argMax@functionSymbols             #2866
 argMax@parseScientificNotation     #2866
-argMax@simplify                    #2866
 argMax@splitSymbols                #2866
 argMax@unordered                   #2866
 argMax.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMax.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 argMin@assumptions                 #2866
 argMin.assumptions                 #2866
-argMin@createIntervals             #2866
-argMin@createVectors               #2866
-argMin@expand                      #2866
 argMin@format                      #2866
 argMin@functionSymbols             #2866
 argMin@parseScientificNotation     #2866
-argMin@simplify                    #2866
 argMin@splitSymbols                #2866
 argMin@unordered                   #2866
 argMin.x                           #2866  accepted: LISTS-1.3, a number has no coordinates
@@ -208,8 +200,6 @@ equilibriumPoint.latex             #2866
 equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866
-evaluate@createIntervals           #2866
-evaluate@createVectors             #2866
 evaluate@format                    #2866
 evaluate@functionSymbols           #2866
 evaluate@parseScientificNotation   #2866
