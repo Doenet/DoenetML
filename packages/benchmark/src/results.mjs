@@ -72,7 +72,7 @@ function builds(cores) {
     const defaults = {
         javascript: "source, bundled by src/bundle-driver.mjs",
         rust: "wasm-pack --release, without logging features",
-        cells: "wasm-pack --release (npm run build -w packages/cells-core)",
+        cells: "wasm-pack --profile wasm-release, opt-level s (npm run build -w packages/cells-core)",
     };
     // The cells core behind the prototype's renderers is the same build.
     defaults["cells-prototype"] = defaults.cells;

@@ -1691,7 +1691,7 @@ impl<'a> Outlining<'a> {
     /// The children `nodes` of an element, outlined. With `keep_blank`
     /// (an element whose type keeps them, [`blank_text`]), whitespace-only
     /// text stays as written, as the current core keeps it (ADR 0096).
-    fn add_children(
+    pub(super) fn add_children(
         &mut self,
         t: TemplateId,
         owner: Option<ElemId>,

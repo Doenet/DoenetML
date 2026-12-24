@@ -753,6 +753,26 @@ impl Seal<'_> {
         None
     }
 
+    /// The element that element `x` of branch `t` shows again: its
+    /// counterpart in the branch its choice is made from, through the links
+    /// a choice shown again gives its branches' components; else itself.
+    fn linked_member(&self, mut t: TemplateId, mut x: ElemId) -> (TemplateId, ElemId) {
+        for _ in 0..16 {
+            let Some(p) = self.view(t).row(x).extend else {
+                break;
+            };
+            let plan = &self.ar.refs[p.index()];
+            let [.., Step::InOption(b), Step::Elem(y)] = plan.steps[..] else {
+                break;
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                break;
+            }
+            (t, x) = (b, y);
+        }
+        (t, x)
+    }
+
     /// Whether the interface members `elems` of `branches`, standing in as
     /// a list of type `ty`, hold different numbers of entries (or one a
     /// number its plan does not tell).
@@ -766,6 +786,7 @@ impl Seal<'_> {
             .iter()
             .zip(elems)
             .map(|(&b, &x)| {
+                let (b, x) = self.linked_member(b, x);
                 let mty = self.view(b).row(x).component_type;
                 if mty.default_sel() != Some(PropSel::At(PropAt::List))
                     || !matches!(self.view(b).row(x).body, Body::Plain)
