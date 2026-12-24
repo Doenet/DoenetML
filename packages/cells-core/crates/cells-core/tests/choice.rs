@@ -1394,3 +1394,41 @@ fn an_index_into_items_of_several_in_one_case_is_the_every_branch_error() {
         assert_eq!(codes, ["doenet-e0094"], "{at}");
     }
 }
+
+/// A group made from a conditional shows its case, and content written in
+/// the group comes after it, for a select's pick too (COPIES-1.10).
+#[test]
+fn a_group_made_from_a_choice_shows_it_and_its_own_content() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><math name="x">6</math></case><else><math name="x">7</math></else></conditionalContent>
+<p name="p"><group extend="$cc"/>|<group copy="$cc"/></p>
+<p name="q"><group name="g" extend="$cc"><text name="y">more</text></group>|$g.x|$g.y|<group extend="$g"/>|<group copy="$g"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "7|7");
+    assert_eq!(text(&doc, "q"), "7more|7|more|7more|7more");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "6|6");
+    assert_eq!(text(&doc, "q"), "6more|6|more|6more|6more");
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    let doc = load(
+        r#"<select name="s"><option><math>6</math></option></select><p name="p"><group extend="$s"><text>more</text></group>|<group copy="$s"><text>more</text></group></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "6more|6more");
+}
+
+/// A math made from a conditional is the component its case shows, beside
+/// a setup too, and is missing, with an info at it, while none is
+/// (VALUES-1.2).
+#[test]
+fn a_math_made_from_a_conditional_with_no_else() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><setup><number name="n">3</number></setup><math>x+$n</math></case></conditionalContent><p name="p">|<math extend="$cc"/>|</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-i0055"]);
+    assert_eq!(text(&doc, "p"), "|\u{ff3f}|");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "|x + 3|");
+}
