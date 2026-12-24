@@ -739,6 +739,10 @@ impl<'a> Planning<'a> {
     /// Whether expression `id`, of math text read from template `t`, reads
     /// a list in brackets, where it is its items (LISTS-2.9).
     fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+        // Most documents have none: no list of leaves is made for them.
+        if self.ar.list_brackets.is_empty() {
+            return false;
+        }
         let mut leaves = Vec::new();
         self.ar.arena.cell_leaves(id, &mut leaves);
         leaves.into_iter().any(|p| {

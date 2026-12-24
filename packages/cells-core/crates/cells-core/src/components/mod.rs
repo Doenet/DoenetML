@@ -2239,12 +2239,15 @@ impl ComponentType {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
     }
 
-    /// Whether an element of the type holds the points of the list it
-    /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
+    /// Whether an index into an element of the type is one of the points
+    /// it holds as rows: a `<pointList>`, which may hold those of the list
+    /// it extends, made when built ([`ExtendValue::List`]).
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
             // A list of vectors' entries, by their displacements (row 70).
             || self == ComponentType::VectorList
+            // An intersection's points (`$i[1]`, CORE-REQUESTS row 231).
+            || self == ComponentType::Intersection
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).
