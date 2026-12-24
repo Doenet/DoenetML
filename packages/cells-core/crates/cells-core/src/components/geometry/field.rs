@@ -11,7 +11,7 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, formula_binds, n_variables, plan_domain, written_variables,
+    self as function, domain_of, formula_binds, n_variables, plan_domains, written_variables,
 };
 use crate::components::{ComponentType, Role};
 use crate::error::{Error, Result};
@@ -58,6 +58,16 @@ component! {
         domainMax: by_planner { rendered },
         domainMinClosed: by_planner { rendered },
         domainMaxClosed: by_planner { rendered },
+        // Its function's domain, an interval per input, for one of two
+        // inputs, which narrows the lattice as the current core's does
+        // (CORE-REQUESTS row 194); none for one input, whose domain is
+        // the four props above.
+        domain: by_planner { rendered },
+        // What its function is, for the renderer's `functionType`: 0 a
+        // formula, 1 interpolated (through points, maxima, minima or
+        // extrema), 2 piecewise, none of which but a formula a field
+        // evaluates (CORE-REQUESTS row 194). The core's own.
+        functionKind: by_planner { private, rendered },
         dx: by_planner { rendered },
         dy: by_planner { rendered },
         xoffset: by_planner { rendered },
@@ -93,8 +103,12 @@ component! {
 const WRONG_OUTPUTS: &str = "cells-field-outputs";
 
 /// The props of a field's function: whether it has one, its expression,
-/// its variables, its inputs and outputs, and its domain.
-type FieldFunction = ([Wire; 5], [Wire; 4]);
+/// its variables, its inputs and outputs, its first input's domain, and
+/// its domain of every input, and its kind (`functionKind`).
+type FieldFunction = ([Wire; 5], [Wire; 4], Wire, Wire);
+
+/// `functionKind`'s codes.
+const INTERPOLATED: f64 = 1.0;
 
 /// Its function, from its `<function>` member; its lattice from its
 /// attributes.
@@ -125,7 +139,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
-    let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3]) =
+    let ([have, expr, variables, inputs, outputs], [d0, d1, d2, d3], domain, kind) =
         match attrs.functions.as_slice() {
             [] => no_function(),
             [member] => plan_function(ctx, &mut wiring, field, ty, member)?,
@@ -146,6 +160,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &field: &Field) -> Result<ElemWiring> {
         domainMax: d1,
         domainMinClosed: d2,
         domainMaxClosed: d3,
+        domain,
+        functionKind: kind,
         dx: number(attrs.dx, attr::dx, 1.0),
         dy: number(attrs.dy, attr::dy, 1.0),
         xoffset: number(attrs.xoffset, attr::xoffset, 0.0),
@@ -168,6 +184,8 @@ fn no_function() -> FieldFunction {
             Wire::absent(),
         ],
         function::whole_line(),
+        Wire::absent(),
+        Wire::constant(0.0),
     )
 }
 
@@ -205,6 +223,7 @@ fn plan_function(
             prop("domainMinClosed")?,
             prop("domainMaxClosed")?,
         ];
+        let all = prop("domain")?;
         // It has a function when the one named gives the outputs it needs
         // (a piecewise function, one).
         let have = if has_prop(named, "numOutputs") {
@@ -214,9 +233,48 @@ fn plan_function(
         } else {
             Wire::constant(f64::from(field.outputs == 1))
         };
-        return Ok(([have, expr, variables, inputs, outputs], domain));
+        let kind = super::region_between_curves::function_kind(ctx, wiring, p)?;
+        return Ok(([have, expr, variables, inputs, outputs], domain, all, kind));
     }
-    let m = tuple_entries(&toks).map_or(1, |entries| entries.len().max(1));
+    // Given by points it passes through, maxima, minima or extrema: an
+    // interpolated function of one input and one output, which a field
+    // does not evaluate (its renderer draws no mark, as the current
+    // core's PreFigure conversion draws none), a slope field's function
+    // all the same.
+    if f.through.is_some() || f.minima.is_some() || f.maxima.is_some() || f.extrema.is_some() {
+        if field.outputs != 1 {
+            ctx.warn(
+                WRONG_OUTPUTS,
+                &format!(
+                    "`<{}>` needs a function with two outputs, but the one given has 1 output. \
+                     `<{}>` is the component for that function.",
+                    ty.tag(),
+                    field.other
+                ),
+            );
+            return Ok(no_function());
+        }
+        return Ok((
+            [
+                Wire::constant(1.0),
+                Wire::absent(),
+                Wire::absent(),
+                Wire::constant(1.0),
+                Wire::constant(1.0),
+            ],
+            function::whole_line(),
+            Wire::absent(),
+            Wire::constant(INTERPOLATED),
+        ));
+    }
+    // Its outputs: its `numOutputs` where written, as a function's, else
+    // its formula's entries (`numOutputs="1"` over `(x, y)` its first).
+    let written_outputs = f.numOutputs.clone()?;
+    let m = if written_outputs >= 1.0 {
+        written_outputs.round() as usize
+    } else {
+        tuple_entries(&toks).map_or(1, |entries| entries.len().max(1))
+    };
     if toks.is_empty() || m != field.outputs {
         if !toks.is_empty() {
             let needs = if field.outputs == 1 {
@@ -256,11 +314,26 @@ fn plan_function(
     } else {
         ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")))
     };
-    let domain = if n == 1 {
-        plan_domain(ctx, wiring, f.domain.as_deref())?.0
+    // Each input's domain; the first the four props, the rest hidden.
+    let (mut domains, _) = plan_domains(ctx, wiring, f.domain.as_deref(), n)?;
+    let all = if n > 1 {
+        let at = Props::PORTS;
+        let mut ports = vec![
+            at.domainMin,
+            at.domainMax,
+            at.domainMinClosed,
+            at.domainMaxClosed,
+        ];
+        for d in &domains[1..] {
+            for w in d.clone() {
+                ports.push(wiring.hidden_wire(w));
+            }
+        }
+        domain_of(ports)
     } else {
-        function::whole_line()
+        Wire::absent()
     };
+    let domain = domains.swap_remove(0);
     Ok((
         [
             Wire::constant(1.0),
@@ -270,6 +343,8 @@ fn plan_function(
             Wire::constant(m as f64),
         ],
         domain,
+        all,
+        Wire::constant(0.0),
     ))
 }
 

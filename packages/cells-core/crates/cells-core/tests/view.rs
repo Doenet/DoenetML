@@ -5240,6 +5240,16 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert_eq!(p["layout"], Value::from("stacked"));
     assert!(!p.contains_key("displayValues"));
     assert!(!p.contains_key("closed"));
+    let types = |name: &str| {
+        props(element(&root, &view, &doc, name))["fDefinitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["functionType"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(types("r"), ["interpolated", "formula"]);
+    assert_eq!(types("q"), ["piecewise", "formula"]);
     let d = props(element(&root, &view, &doc, "d"));
     assert_eq!(d["values"], serde_json::json!([1.0]));
     assert!(!d.contains_key("legend"));
@@ -5420,4 +5430,95 @@ fn a_graph_sends_its_annotations_and_keeps_those_whose_ref_names_nothing() {
     let doc = load(r#"<graph name="g"><point>(1,2)</point></graph>"#).unwrap();
     let (v, root) = view(&doc, DisplayFlags::default());
     assert!(!props(element(&root, &v, &doc, "g")).contains_key("annotations"));
+}
+
+/// A field's function of two inputs sends its domain, an interval per
+/// input, which narrows the lattice (CORE-REQUESTS row 194), whether
+/// written on its formula or on the function it names.
+#[test]
+fn a_fields_function_of_two_inputs_sends_its_domain() {
+    let doc = load(
+        r#"<graph><slopeField name="s"><function variables="x y" domain="[0,5) (-2,2]">x y</function></slopeField>
+           <slopeField name="t">x y</slopeField>
+           <function name="f" variables="x y" domain="(-inf, inf) [0, inf)">(1, sqrt(y))</function>
+           <vectorField name="v">$f</vectorField></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let domain =
+        |name: &str| props(element(&root, &view, &doc, name))["fDefinitions"][0]["domain"].clone();
+    let (inf, neg) = (
+        serde_json::json!({ "$": "Inf" }),
+        serde_json::json!({ "$": "-Inf" }),
+    );
+    assert_eq!(
+        domain("s"),
+        serde_json::json!([
+            ["interval", ["tuple", 0, 5], ["tuple", true, false]],
+            ["interval", ["tuple", -2, 2], ["tuple", false, true]]
+        ])
+    );
+    let whole = serde_json::json!(["interval", ["tuple", neg, inf], ["tuple", false, false]]);
+    assert_eq!(domain("t"), serde_json::json!([whole, whole]));
+    assert_eq!(
+        domain("v"),
+        serde_json::json!([
+            whole,
+            ["interval", ["tuple", 0, inf], ["tuple", true, false]]
+        ])
+    );
+}
+
+/// A field's function that is no formula sends its kind, as the current
+/// core's `definitionType`, which no renderer evaluates; its outputs
+/// written are its own (CORE-REQUESTS row 194).
+#[test]
+fn a_fields_function_sends_its_kind_and_its_written_outputs() {
+    let doc = load(
+        r#"<function name="g" through="(0,0) (1,1) (2,0)"/>
+           <piecewiseFunction name="h"><function domain="(-inf, 0]">x</function><function domain="(0, inf)">-x</function></piecewiseFunction>
+           <graph><slopeField name="a"><function through="(0,0) (1,1) (2,0)"/></slopeField>
+           <slopeField name="b">$g</slopeField>
+           <slopeField name="c">$h</slopeField>
+           <slopeField name="d"><function numOutputs="1">(x, y)</function></slopeField>
+           <vectorField name="e"><function through="(0,0) (1,1) (2,0)"/></vectorField>
+           <slopeField name="f">y - x</slopeField>
+           <regionBetweenCurves name="r" boundaryValues="0 2">$g<function>x</function></regionBetweenCurves>
+           <regionBetweenCurves name="q" boundaryValues="0 2">$h<function>x</function></regionBetweenCurves></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let kind = |name: &str| {
+        let p = props(element(&root, &view, &doc, name));
+        let defs = p["fDefinitions"].as_array().unwrap().clone();
+        (
+            p["haveFunction"].as_bool().unwrap(),
+            defs.iter()
+                .map(|d| d["functionType"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>(),
+        )
+    };
+    let one = |k: &str| (true, vec![k.to_string()]);
+    assert_eq!(kind("a"), one("interpolated"));
+    assert_eq!(kind("b"), one("interpolated"));
+    assert_eq!(kind("c"), one("piecewise"));
+    assert_eq!(kind("d"), one("formula"));
+    assert_eq!(kind("e"), (false, vec![]));
+    assert_eq!(kind("f"), one("formula"));
+    let types = |name: &str| {
+        props(element(&root, &view, &doc, name))["fDefinitions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|d| d["functionType"].as_str().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(types("r"), ["interpolated", "formula"]);
+    assert_eq!(types("q"), ["piecewise", "formula"]);
+    let d = props(element(&root, &view, &doc, "d"));
+    assert_eq!(d["fDefinitions"][0]["numOutputs"], 1.0);
+    assert_eq!(
+        d["fDefinitions"][0]["formula"],
+        serde_json::json!(["tuple", "x", "y"])
+    );
 }

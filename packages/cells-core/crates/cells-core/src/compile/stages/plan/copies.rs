@@ -13,15 +13,18 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
 impl<'a> Planning<'a> {
-    /// Whether reference `p` names an answer's response record
+    /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), missing before
-    /// the first submission (ANSWERS-1.2).
+    /// the first submission (ANSWERS-1.2). Only a boolean one: any other
+    /// is no boolean, a type mismatch (VALUES-1.2).
     pub(super) fn reads_response(&self, t: TemplateId, p: RefId) -> bool {
-        self.rd
-            .static_target(&self.ar, t, p)
-            .is_some_and(|(rt, x)| {
-                self.rd.own_row(rt, x).component_type == crate::components::Role::Response.ty()
-            })
+        self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+            && self
+                .rd
+                .static_target(&self.ar, t, p)
+                .is_some_and(|(rt, x)| {
+                    self.rd.own_row(rt, x).component_type == crate::components::Role::Response.ty()
+                })
     }
 
     /// What a `<boolean>` made from reference `p` reads, `source` as
