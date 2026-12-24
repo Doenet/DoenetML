@@ -25,8 +25,20 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| Perf gate counts: one more 32-byte allocation for each element a load makes (breadth-10000 `load_allocs` 502785 → 512785), in 32 or more counts | 0ca15e0c7, bisected natively: `components` collects a `Vec` where the count was enough. Not re-recorded. Apart from it, 8c95e090c adds a fixed 24 bytes to a load, to be re-recorded once the fix lands | 0ca15e0c7's session (session_019Xq7C1C6Rg6j6Tbxq3msYs) | routed | 2026-12-24 18:10, f990f6e0f |
-| The error box of `doenet-e0101` says "`{$reference}` names nothing: nothing named `{$field}`…" literally: the core sends the code without its args. Parity document `principles/answers.md:465` (recorded as `dom:p` in ee5def8f1, whose note says so) | visible since cd8772f7f, which says a box by its code and args | orchestrator to assign (stream 2 or 10) | routed | 2026-12-24 16:43, f0130d572 |
+| A `<list>` of a `<repeat>` over a collect of math inputs whose item is `<math>$v</math>` stops the core at the load, in a release build too: `setting_of` (compile/stages/plan/display.rs) reads an attribute of an element with no node of its own (dast/mod.rs:415). No spec case or test holds it | ec3ecf567 (#3630), bisected natively | stream 13 (suggested to the orchestrator) | routed | 2026-12-24 21:58, 89dfd0653 |
+| Perf gate counts, symbolic-10000: `tick_bytes` 515173067 → 515824499, `load_allocs` 2 to 3 more for each element; symrepeat-10000: `load_allocs` 3 more for each element, `tick_bytes` 479986961 → 480626945. Not re-recorded | 4be12d429 (row 190, `mod` in math), bisected natively | its session, session_019Xq7C1yRTob8qxbeB2n3pa | routed | 2026-12-24 21:52, bisect |
+| Perf gate counts: `load_peak_bytes` of breadth-10000 24591387 → 25551387, 96 bytes for each element. Not re-recorded | 91501c453, bisected natively | streams 16b, 12 and 6 (the orchestrator) | owned | 2026-12-24 21:15, bisect |
+| Parity lock, `cypress/tagSpecific/paginator.cy.js:1061`: pixels. The error box for `<copy>` ends its sentence with a period, as the catalog entry does, where the JS viewer has none | between f0130d572 and db2caa680, not bisected | prototype team (suggested to the orchestrator) | routed | 2026-12-24 22:10, db2caa680 |
+
+A constant 10 allocations a load, from 6acad927b (#2987, bisected natively), is not a growth, and waits to be re-recorded with the rest.
+
+## Pass 23 (0252ec6d9, then db2caa680)
+
+On db2caa680: cargo 2270/0, fmt and clippy clean; cells cases 5473 with no unmarked failure and 4 drifts, all explained below; docs examples 5012/5012; PreTeXt 1838/1838; doenetml-core 270/271; i18n 2465/2465 (one test passed its 5 s limit while the machine was loaded, and passes alone); parity lock 1 new difference (above) and 2 recorded ones gone, both "CI only" records, kept. JS cases 5473/5473 on 0252ec6d9.
+
+Every save and reload in the cases and the docs examples gives the same document, with no marked exception (exit criterion 4).
+
+Fixed since pass 22: the per-element allocation of 0ca15e0c7 (81b3fc330); false `doenet-i0064` on `<sampleRandomNumbers>` in brackets, from 9a9da7d1e (bbab62b73); the hidden rows of vector, polygon, lineSegment (55a0d5f01) and lists "a property after an index into a list operator's results…"; the matrix input read in a math, from be5a4d152 (d9263caea, after db2caa680: the doenetml-core failure above); `convertBoolean` of a relation or logic as an error, from 6d7792856 (1ec0aa058, after db2caa680: two of the drifts). The other two drifts, in lists.md: the select in a list's marker, updated in e1c8df1f7; and an info where a list may pass a point's coordinates, new in 6d7792856, to be marked or fixed by its author. Cleared: 1 docs known failure (subsetOfReals) and 4 stale lines of select.mdx#62d04124cb.
 
 ## Pass 22 (f0130d572, then f990f6e0f)
 
@@ -93,9 +105,8 @@ integrator clears them.
 
 | Case | Since | Owner | Status |
 | --- | --- | --- | --- |
-| `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`, `.fixed`, `.styleNumber`…) | fc9420adf | stream 11 | routed; still so on f990f6e0f |
-| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is hidden; before, it was drawn at blank coordinates | ec18ecf8e (#4166), bisected on wasm; its parent draws P. In the core, not the bridge | stream 12 (suggested to the orchestrator) | routed; the marker was re-recorded to say so in 6271e358f |
-| `tags/polygon.md` "an index from an input reaches a vertex…" and `tags/lineSegment.md` "an index from an input reaches an endpoint…": an index that names nothing shows `( ＿, ＿ )`, not ＿ | 004446ecd (#4313), bisected on wasm. It fixed the steps in range, which gave the first coordinate only; its parent gave ＿ out of range | stream 12 (suggested to the orchestrator) | routed; still so on f990f6e0f |
+
+None at db2caa680.
 
 ## Cleared in pass 13 (28cae2274)
 

@@ -307,6 +307,7 @@ impl<'a> SourceReader<'a> {
             prop: RefProp::of(ty, sel),
             live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
             entries: choices,
+            several: self.chooses_several(ar, rt, x),
         })
     }
 
@@ -2238,7 +2239,7 @@ impl<'a> SourceReader<'a> {
             }
             _ => return None,
         };
-        let text = ar.intern_literal(d, text);
+        ar.entry_words[k] = Some(ar.intern_literal(d, text));
         let plan = &mut ar.refs[r.index()];
         plan.node = m;
         plan.then = Some(ValueText {
@@ -2247,7 +2248,7 @@ impl<'a> SourceReader<'a> {
             number: false,
             hide: false,
             entry_hide: None,
-            words: Some((k, text)),
+            words: Some(k as u8),
         });
         Some(r)
     }
@@ -3332,7 +3333,9 @@ impl<'a> SourceReader<'a> {
                     // here, decided at load, and a blank while that branch
                     // shows (LISTS-2.4, #4514). After an index into the
                     // picks it is an error (CHOICES-1.5).
-                    if self.branch_prop(cid, name).is_some_and(|p| p.lacked)
+                    if let Some(lacking) = self
+                        .branch_prop(cid, name)
+                        .and_then(|p| p.lacked.as_deref())
                         && matches!(&step, Step::Iface(_, path)
                             if self.names().text(path[0]).starts_with('.'))
                     {
@@ -3354,7 +3357,12 @@ impl<'a> SourceReader<'a> {
                                 mark: m,
                             });
                         }
-                        ar.warn(
+                        let container = {
+                            let (t, e) = self.choice(cid).at;
+                            &self.outlined(t).elems[e.index()]
+                        };
+                        let named = container.name != StrId::NONE;
+                        ar.warn_with(
                             m,
                             "doenet-w0192",
                             &format!(
@@ -3362,6 +3370,21 @@ impl<'a> SourceReader<'a> {
                                 d.macro_written(m),
                                 name.trim(),
                             ),
+                            std::collections::BTreeMap::from([
+                                ("reference", format!("${}", d.macro_written(m))),
+                                ("lackingType", lacking.to_string()),
+                                ("hasName", named.to_string()),
+                                (
+                                    "container",
+                                    if named {
+                                        d.strings.get(container.name).trim().to_string()
+                                    } else {
+                                        container.component_type.tag().to_string()
+                                    },
+                                ),
+                                ("property", name.trim().to_string()),
+                                ("branch", branch.to_string()),
+                            ]),
                         );
                     }
                     // A select of one option: each pick is that option, so
@@ -3795,7 +3818,7 @@ impl<'a> SourceReader<'a> {
                             // A name read as another (a vector list entry's
                             // `value`, its `displacement`).
                             let sel = if name != d.strings.get(names[i]).trim() {
-                                component_type.resolve_prop(component_type.canonical_prop(name))
+                                component_type.named_prop(name)
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
@@ -5723,7 +5746,7 @@ impl<'a> SourceReader<'a> {
 
 /// Whether `name`, in any spelling the type takes, is a prop of `ty`.
 pub(super) fn names_prop(ty: ComponentType, name: &str) -> bool {
-    ty.resolve_prop(ty.canonical_prop(name)).is_some()
+    ty.named_prop(name).is_some()
 }
 
 /// Where a reference path stands while `plan_ref` walks it.
@@ -7401,15 +7424,19 @@ impl<'a> SourceReader<'a> {
             }
         }
         let put = |p: &str| format!("${}", name_put_in(d, m, i, None, p));
-        let advice = match (own, by_ref) {
-            (Some(own), _) => format!("To read the property of a child, write `{}`.", put(&own)),
-            (None, Some(tag)) => format!(
-                "To read the property of a child, write it as a tag with a name, such as `{tag}`, and write `{}`.",
-                put("P")
+        let suggestion = put(own.as_deref().unwrap_or("P"));
+        let (child, made) = match (own, by_ref) {
+            (Some(_), _) => ("named", None),
+            (None, Some(tag)) => ("reference", Some(tag)),
+            (None, None) => ("unnamed", None),
+        };
+        let advice = match (child, &made) {
+            ("named", _) => format!("To read the property of a child, write `{suggestion}`."),
+            (_, Some(tag)) => format!(
+                "To read the property of a child, write it as a tag with a name, such as `{tag}`, and write `{suggestion}`."
             ),
-            (None, None) => format!(
-                "To read the property of a child, give it a name, such as `name=\"P\"`, and write `{}`.",
-                put("P")
+            (_, None) => format!(
+                "To read the property of a child, give it a name, such as `name=\"P\"`, and write `{suggestion}`."
             ),
         };
         let n = held.len();
@@ -7424,6 +7451,18 @@ impl<'a> SourceReader<'a> {
                     "what is written inside the `<{tag}>` holds {n} components, so each item holds {n}, and a property applies to an item only when it is one component. {advice}"
                 )
             },
+            args: vec![
+                ("reference", format!("${}", d.macro_written(m))),
+                ("suggestion", suggestion),
+                ("child", child.to_string()),
+                ("tag", made.unwrap_or_default()),
+                (
+                    "container",
+                    if group { "group" } else { "iteration" }.to_string(),
+                ),
+                ("component", tag.to_string()),
+                ("count", n.to_string()),
+            ],
         })
     }
 
@@ -8223,6 +8262,8 @@ pub(in crate::compile) struct LiveSequence {
     pub live: RefProp,
     /// How many entries it has, live or not, where the records tell.
     pub entries: Option<usize>,
+    /// Whether it is of a choice input that selects several.
+    pub several: bool,
 }
 
 impl SourceReader<'_> {

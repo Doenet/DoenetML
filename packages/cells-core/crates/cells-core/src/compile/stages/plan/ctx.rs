@@ -109,6 +109,8 @@ pub(crate) struct NamesCapped {
     pub sequence: bool,
     /// How many entries it has, live or not, where the records tell.
     pub entries: Option<usize>,
+    /// Whether it is of a choice input that selects several.
+    pub several: bool,
 }
 
 impl<'a> PlanCtx<'_, 'a> {
@@ -3111,7 +3113,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// alone (no prop, no entry), as the records tell, or by a path
     /// through a repeat's iteration to an element of it (`$r[2].eq`), as
     /// outlining made it: None for any other reference.
-    fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
+    pub(crate) fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
@@ -3842,6 +3844,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Some(NamesCapped {
                 sequence: true,
                 entries: seq.entries,
+                several: seq.several,
             });
         }
         if self.ref_prop_name(p).is_some() {
@@ -3851,6 +3854,7 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(NamesCapped {
             sequence: false,
             entries: None,
+            several: false,
         })
     }
 
@@ -4798,7 +4802,7 @@ impl<'a> PlanCtx<'_, 'a> {
             Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
-            Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
+            Source::Flow(Flow::Math(id) | Flow::Symbol(id)) => match self.p.ar.sym_text.get(id)? {
                 text @ SymText::Nodes {
                     plans, opts: None, ..
                 } if plans.is_empty() => Some(text.spell(self.p.rd.dast)),
@@ -4817,7 +4821,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let ar = &mut self.p.ar;
         Some(match source {
             Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
-            Source::Flow(Flow::Math(id)) => *id,
+            Source::Flow(Flow::Math(id) | Flow::Symbol(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));
                 ar.sym_text.insert(id, SymText::Leaf(*p));

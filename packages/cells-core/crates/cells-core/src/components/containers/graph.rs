@@ -624,7 +624,8 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
 }
 
 /// PreFigure's warnings about the annotations it walks, those of the
-/// graph's last `<annotations>` (CORE-REQUESTS row 187): an annotation
+/// graph's last `<annotations>`, with an info where it has others
+/// (`doenet-i0020`) (CORE-REQUESTS rows 187 and 238): an annotation
 /// whose `ref` names several components (`doenet-w0096`), one outside the
 /// graph (`doenet-w0097`) or one PreFigure doesn't draw (`doenet-w0098`),
 /// and one with no text (`doenet-w0099`), each at the annotation. A `ref`
@@ -651,6 +652,17 @@ fn annotation_warnings(
         }
         false
     };
+    if let Some(ignored) = reached[..j]
+        .iter()
+        .rfind(|r| r.within.is_none() && r.ty.tag() == "annotations")
+    {
+        ctx.warn_at_child(
+            &ignored.inner,
+            "doenet-i0020",
+            |_| "Multiple `<annotations>` children found in `<graph>`; all but the last one are ignored.".to_string(),
+            &[],
+        );
+    }
     let graph = ctx.own_elem();
     for (i, r) in reached.iter().enumerate() {
         if r.ty.tag() != "annotation" || !under(i) {

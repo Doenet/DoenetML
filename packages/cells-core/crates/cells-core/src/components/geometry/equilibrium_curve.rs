@@ -85,7 +85,8 @@ component! {
         interactive: true,
         rendered: true,
         // A curve's (ADR 0091).
-        sequences: [vectorControlDirections, hiddenControls],
+        sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
+        unnamed: [controlDirectionWords],
         point_sequences: [
             previousControls,
             nextControls,
@@ -97,6 +98,8 @@ component! {
             controlPoints: [previousControlPoints, nextControlPoints],
         ],
     }
+    // As a curve's.
+    alternate_names { vectorControlDirections: controlDirectionWords }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
     presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
@@ -107,7 +110,7 @@ component! {
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,
-        splineTension: Number(0.8),
+        splineTension: Scalar,
         splineForm: Text,
         flipFunction: LiteralFlag,
         stable: Flag(true),

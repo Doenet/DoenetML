@@ -247,12 +247,6 @@ doenetML: |
     <p>K <collect componentType="cumulativeSum" from="$cum"/>|L <collect componentType="sortIndices" from="$si"/>|M <collect componentType="sort" from="$st"/>|N <collect componentType="shuffle" from="$sh"/></p>
 expect:
     shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6|B 9|C |D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H |I 2, 3, 1|J 10, 30 K |L |M |N"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths finds nothing in a cumulativeSum, a sort or a shuffle, nor from the cumulativeSum or the sort"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

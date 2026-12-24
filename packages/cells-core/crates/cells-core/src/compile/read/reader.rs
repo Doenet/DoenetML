@@ -71,13 +71,13 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) never_shown: Option<crate::fx::HashSet<crate::dast::NodeId>>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
     pub(in crate::compile) coord_maths: crate::fx::HashSet<ExprId>,
+    /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
+    /// by place: a list entry's function symbols, them all and each.
+    pub(in crate::compile) entry_words: [Option<StrId>; 3],
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,
@@ -531,7 +531,7 @@ impl Arenas {
         {
             return *sel;
         }
-        let sel = ty.resolve_prop(ty.canonical_prop(dast.strings.get(name)));
+        let sel = ty.named_prop(dast.strings.get(name));
         if self.prop_sels.len() <= i {
             self.prop_sels.resize(dast.strings.len().max(i + 1), None);
         }

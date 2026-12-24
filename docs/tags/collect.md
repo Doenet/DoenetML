@@ -382,13 +382,6 @@ steps:
     value: "3"
     expect:
       shows: "[3] 1 5, 3, 7 1, 2, 3 1, 3 x 1, 5, 3, 7, 1, 2, 3 1, 3, x 7"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -411,13 +404,6 @@ steps:
     value: "3"
     expect:
       shows: "[3] 1, 3, 6 x 1, 3 1, 3, 6, x 3 x 1 5, 3, 7 1, 2, 3 1, 5, 3, 7, 1, 2, 3 7 2 1, 5, 3"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths leaves out a <cumulativeSum>'s entries"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -431,12 +417,6 @@ doenetML: |
   <p>$c[1].styleNumber $c[4].styleNumber</p>
 expect:
   shows: "1, 3, 6 x 1, 3 1, 3, 6, x 3 x 2 2"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths leaves out a <cumulativeSum>'s entries, and an entry reads its source's styleNumber, not the collect's"
-        fails:
-            - "after the load: shows"
 ```
 
 ### collect.max-number: `maxNumber` keeps the first that many
