@@ -296,6 +296,34 @@ impl<'a> SourceReader<'a> {
         Ok(out)
     }
 
+    /// Whether reference `p`, planned from `t`, names whole an entry of a
+    /// list of points over a value, whose count of coordinates follows it
+    /// (`$pl[2]` of a list holding a list input, #2989).
+    pub(in crate::compile) fn names_live_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        let ([Step::Elem(list), Step::Iter(_)] | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]) =
+            plan.steps[..]
+        else {
+            return false;
+        };
+        if plan.prop.is_some_and(|rp| !rp.is_own_parts())
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+        {
+            return false;
+        }
+        let ty = self
+            .elem(self.template_up(t, plan.hops), list)
+            .component_type;
+        crate::components::values::over_value::point_entry(ty).is_some()
+            && self.entry_of_three(ar, t, p, 0).is_none()
+    }
+
     /// Whether reference `p`, planned from `t`, names whole a point or a
     /// vector the DoenetML gives three coordinates (#2989): by its `z`, by
     /// what it writes as its coordinates, or by a point of three that gives

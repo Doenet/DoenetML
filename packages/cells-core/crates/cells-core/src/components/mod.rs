@@ -2958,7 +2958,9 @@ mod tests {
         // else is false while no case is shown (VALUES-1.3, #3015).
         // `written_items`: a repeat's items where the DoenetML fixes how
         // many, in a list or a sort of any number of them (#3847).
-        const PLAN_CTX_METHODS: usize = 208;
+        // `live_point`: the dimension of a shape follows that of the points
+        // of a list input (#2989).
+        const PLAN_CTX_METHODS: usize = 209;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -349,10 +349,9 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     let three = ctx.constant(3.0);
     let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
     let zero = ctx.constant(0.0);
-    let blank = ctx.constant(crate::program::MISSING);
     let tail_z = ctx.computed(
-        OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-        vec![spatial, blank, zero],
+        OpSpec::Vec(crate::program::VecOp::Choose { n: 1 }),
+        vec![spatial, zero],
     );
     crate::components::geometry::vector::Planned {
         tailX: Wire::constant(0.0),

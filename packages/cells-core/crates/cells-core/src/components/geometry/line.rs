@@ -69,9 +69,10 @@ component! {
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
-        // The third coordinates of its points, a math tuple, in a shape in
-        // space (ADR 0137); read by an index, never planned in the plane.
-        zs: by_planner { unnamed },
+        // Its points and its center in a shape in space, as math (ADR
+        // 0137, amended); read by a reference to one whole or to its
+        // third coordinate, never planned in the plane.
+        inSpace: by_planner { unnamed },
         // Its equation's variables, as `variables` names them, `x` and
         // `y` unless two are written.
         variables: by_planner,
@@ -191,23 +192,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
     plan_variables(ctx, &mut wiring, Props::PORTS.variables);
-    // In space (ADR 0137): three coordinates, the third a tuple of its own.
-    let zs: Vec<Option<Source>> = Attrs::of(ctx.record())
-        .through
-        .iter()
-        .take(2)
-        .map(GivenPoint::z)
-        .collect();
-    if zs.iter().any(Option::is_some) {
-        let mut zs = zs;
-        zs.resize(2, None);
-        let zs = super::polygon::z_tuple(&mut wiring, zs)?;
-        wiring.set_prop(Props::PORTS.numDimensions, Wire::constant(3.0));
-        wiring.set_prop(Props::PORTS.zs, zs);
-    } else {
-        wiring.set_prop(Props::PORTS.numDimensions, Wire::constant(2.0));
-        wiring.set_prop(Props::PORTS.zs, Wire::absent());
-    }
+    // In space (ADR 0137): three coordinates, its points held as math.
+    let through = Attrs::of(ctx.record()).through;
+    let at = Props::PORTS;
+    let xy = [[at.x1, at.y1], [at.x2, at.y2]];
+    let given = &through[..through.len().min(2)];
+    let space = super::polygon::in_space(ctx, &mut wiring, given, &xy, None)?;
+    // Its equation, slope and intercepts are a line's in the plane
+    // (line.dimensions).
+    super::polygon::only_in_the_plane(
+        &mut wiring,
+        space.as_ref(),
+        [
+            at.slope,
+            at.xIntercept,
+            at.yIntercept,
+            at.coeffvar1,
+            at.coeffvar2,
+            at.coeff0,
+            at.equation,
+        ],
+    );
+    let (num_dimensions, in_space) = super::polygon::Space::wires(space);
+    wiring.set_prop(at.numDimensions, num_dimensions);
+    wiring.set_prop(at.inSpace, in_space);
     Ok(wiring)
 }
 
@@ -384,7 +392,7 @@ pub(super) fn plan_as(
                 displayBlanks: Wire::absent(),
                 text: Wire::absent(),
                 latex: Wire::absent(),
-                zs: Wire::absent(),
+                inSpace: Wire::absent(),
                 variables: Wire::absent(),
             }
             .into_iter()
@@ -493,7 +501,7 @@ pub(super) fn plan_as(
             displayBlanks: Wire::absent(),
             text: Wire::absent(),
             latex: Wire::absent(),
-            zs: Wire::absent(),
+            inSpace: Wire::absent(),
             variables: Wire::absent(),
         }
         .into_iter()

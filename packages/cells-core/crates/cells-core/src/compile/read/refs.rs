@@ -1259,17 +1259,19 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A point's third coordinate in a shape in space (`$pg.vertices[2][3]`,
-    /// `$l.points[$k].z`, ADR 0137): entry `k` of the shape's `zs`, the
-    /// tuple of its points' third coordinates, where the DoenetML writes
-    /// the shape with a point of three.
-    /// A point of such a shape read whole is refused, an error at the
-    /// reference: its points are two cells (ADR 0137).
+    /// `$l.points[$k].z`, ADR 0137): of entry `k` of the points the shape's
+    /// `inSpace` holds, where the DoenetML writes the shape with a point of
+    /// three, or with one whose dimension is a value's.
+    /// A point of such a shape, its points or its center read whole in text
+    /// or math is what `inSpace` holds of it. Anywhere else one of a shape
+    /// always in space is refused, an error at the reference: its points
+    /// are two cells (ADR 0137).
     fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
         let plan = &ar.refs[r.index()];
         let Some(rp) = plan.prop else {
             return;
         };
-        let Some(zs) = rp.of.prop_index("zs") else {
+        let Some(held) = rp.of.prop_index("inSpace") else {
             return;
         };
         let pair = |sel: PropSel| {
@@ -1283,7 +1285,7 @@ impl<'a> SourceReader<'a> {
         let whole = match (rp.sel, &plan.entries[..]) {
             (PropSel::At(PropAt::Item(_) | PropAt::List) | PropSel::TableList, []) => true,
             (PropSel::At(PropAt::List), [e]) => e.width == 2,
-            // Its midpoint or its center too, which has no third here.
+            // Its midpoint or its center too.
             (sel @ PropSel::Parts { list: false, .. }, []) => sel.parts().len() == 2,
             _ => false,
         };
@@ -1305,10 +1307,14 @@ impl<'a> SourceReader<'a> {
         let Some(e) = target else {
             return;
         };
-        if !self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) {
+        let Some(always) = self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) else {
+            return;
+        };
+        let read_as_math = !whole || self.read_in_text_or_math(m);
+        if !read_as_math && !always {
             return;
         }
-        if whole {
+        if !read_as_math {
             ar.error_at(
                 m,
                 &Error::Unsupported(format!(
@@ -1318,35 +1324,99 @@ impl<'a> SourceReader<'a> {
             );
             return;
         }
+        // Entry 1 of what it holds is its points, entry 2 its center.
         let plan = &ar.refs[r.index()];
-        let rest = &plan.entries[..plan.entries.len() - 1];
-        let k = match (rp.sel, rest) {
-            (PropSel::At(PropAt::Item(k)), []) => IndexPlan::constant(k as i64),
-            (PropSel::At(PropAt::List), [e]) if e.width == 2 => e.index.clone(),
+        let rest = &plan.entries[..plan.entries.len() - usize::from(third)];
+        let mut path = match (rp.sel, rest) {
+            (PropSel::At(PropAt::Item(k)), []) => {
+                vec![IndexPlan::constant(1), IndexPlan::constant(k as i64)]
+            }
+            (PropSel::At(PropAt::List) | PropSel::TableList, []) if whole => {
+                vec![IndexPlan::constant(1)]
+            }
+            (PropSel::At(PropAt::List), [e]) if e.width == 2 => {
+                vec![IndexPlan::constant(1), e.index.clone()]
+            }
             (sel @ PropSel::Parts { list: false, .. }, []) => match pair(sel) {
-                Some(k) => IndexPlan::constant(k as i64 + 1),
-                None => return,
+                Some(k) => vec![IndexPlan::constant(1), IndexPlan::constant(k as i64 + 1)],
+                None => vec![IndexPlan::constant(2)],
             },
             _ => return,
         };
+        if third {
+            path.push(IndexPlan::constant(3));
+        }
         let plan = &mut ar.refs[r.index()];
-        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(zs))));
-        plan.entries = vec![EntryIndex {
-            index: k,
-            width: EntryIndex::IN_HANDLE,
-        }];
+        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(held))));
+        plan.entries = path
+            .into_iter()
+            .map(|index| EntryIndex {
+                index,
+                width: EntryIndex::IN_HANDLE,
+            })
+            .collect();
+    }
+
+    /// Whether reference `m` is written in the content of an element that
+    /// shows it or reads it in math, outside a graph, where it would be a
+    /// point drawn.
+    fn read_in_text_or_math(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        let holder = |x: NodeId| {
+            (0..d.len())
+                .map(NodeId::from_index)
+                .find(|&n| d.kind(n) == NodeKind::Element && d.children(n).contains(&x))
+        };
+        let Some(reader) = holder(m) else {
+            // In an attribute, or in the document itself.
+            return !(0..d.len()).map(NodeId::from_index).any(|n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attrs(n).any(|a| d.attr_children(a).contains(&m))
+            });
+        };
+        let reads = crate::components::ComponentType::from_tag(d.str(reader)).is_some_and(|ty| {
+            use crate::components::ChildrenKind;
+            let point = matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            );
+            !point
+                && match ty.def().children.kind {
+                    ChildrenKind::Rendered | ChildrenKind::Math => true,
+                    ChildrenKind::Value => ty.def().default_prop.is_some(),
+                    ChildrenKind::List | ChildrenKind::None => false,
+                }
+        });
+        let mut at = Some(reader);
+        while let Some(n) = at {
+            if d.str(n) == "graph" {
+                return false;
+            }
+            at = holder(n);
+        }
+        reads
     }
 
     /// Whether element `e` of template `t` writes a point of three
     /// coordinates in an attribute that keeps them (ADR 0137).
     /// one of its own or a reference to one, or is another's extension that
     /// writes no points of its own.
-    fn written_spatial(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
+    ///
+    /// Some(true) where the DoenetML fixes it, Some(false) where a point
+    /// has as many coordinates as a value's entry
+    /// ([`names_live_entry`](Self::names_live_entry)).
+    fn written_spatial(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+    ) -> Option<bool> {
         let d = self.dast;
         let el = self.elem(t, e);
         // An element no source writes (a copy's clone) writes no point.
         if el.node == NodeId::NONE {
-            return false;
+            return None;
         }
         let mut keeping = el.component_type.def().attributes.iter().filter(|decl| {
             matches!(
@@ -1355,11 +1425,8 @@ impl<'a> SourceReader<'a> {
             )
         });
         let Some(a) = keeping.find_map(|decl| d.attr_peek(el.node, decl.name)) else {
-            return depth < 32
-                && el.extend.is_some_and(|q| {
-                    self.static_target(ar, t, q)
-                        .is_some_and(|(t, e)| self.written_spatial(ar, t, e, depth + 1))
-                });
+            let (t, e) = self.static_target(ar, t, el.extend.filter(|_| depth < 32)?)?;
+            return self.written_spatial(ar, t, e, depth + 1);
         };
         let tuple = (|| {
             let Ok(mt) = self.math_text(d.attr_children(a)) else {
@@ -1394,13 +1461,23 @@ impl<'a> SourceReader<'a> {
         let midpoint = d
             .attr_peek(el.node, "midpoint")
             .map_or(&[][..], |a| d.attr_children(a));
-        tuple
-            || d.attr_children(a).iter().chain(midpoint).any(|&n| {
-                d.kind(n) == NodeKind::Macro
-                    && self
-                        .plan_ref_naming(ar, t, el.name_scope, n)
-                        .is_ok_and(|q| self.names_three(ar, t, q, 0))
-            })
+        if tuple {
+            return Some(true);
+        }
+        let mut live = None;
+        for &n in d.attr_children(a).iter().chain(midpoint) {
+            if d.kind(n) == NodeKind::Macro
+                && let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n)
+            {
+                if self.names_three(ar, t, q, 0) {
+                    return Some(true);
+                }
+                if self.names_live_entry(ar, t, q) {
+                    live = Some(false);
+                }
+            }
+        }
+        live
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
