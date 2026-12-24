@@ -8,6 +8,7 @@
 //! draws no graphics. `Document::style_number` reads the cell.
 
 use super::Planning;
+use super::remap::Remap;
 use crate::compile::*;
 
 /// How deep a chain of referents is followed: deeper than a document
@@ -21,6 +22,24 @@ enum Found {
     /// A value only the running document knows, and, on what draws in a
     /// style's colors, what a 0 in it gives way to.
     Live(Source, Option<Box<Found>>),
+}
+
+/// `source`, read from a template, as read `hops` templates down from it.
+fn lift(ar: &mut Arenas, source: &mut Source, hops: u32) -> Result<()> {
+    match source {
+        _ if hops == 0 => Ok(()),
+        Source::Leaf(Leaf::Const(_)) => Ok(()),
+        Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
+            let mut plan = ar.refs[p.index()].clone();
+            plan.hops += hops;
+            *p = ar.push_ref(plan);
+            Ok(())
+        }
+        _ => Err(Error::Unsupported(
+            "a styleNumber given by an expression on a component in another template than what it styles"
+                .into(),
+        )),
+    }
 }
 
 impl<'a> Planning<'a> {
@@ -163,8 +182,29 @@ impl<'a> Planning<'a> {
                 .then(|| self.rd.dast.attr(node, "styleNumber"))
                 .flatten();
             if let Some(attr) = attr {
-                let referent_hops = if kt == t { hops } else { u32::MAX };
-                match self.style_given(kt, krow, attr, referent_hops)? {
+                // What a clone of a copy takes from its original names what
+                // was copied with it (ADR 0056).
+                let maps = self
+                    .clones
+                    .origin(t, e)
+                    .filter(|&(w, _)| depth > 0 && w == (kt, ke))
+                    .filter(|_| self.rd.own_row(t, e).copy.unlinked())
+                    .map(|(_, maps)| maps.into_iter().cloned().collect::<Vec<CopyMap>>());
+                let given = match maps {
+                    Some(maps) => {
+                        let mut given = self.style_given(kt, krow, attr, 0)?;
+                        if let Some(Found::Live(source, _)) = &mut given {
+                            Remap::new(*self.rd, maps, true).source(&mut self.ar, source);
+                            lift(&mut self.ar, source, hops)?;
+                        }
+                        given
+                    }
+                    None => {
+                        let referent_hops = if kt == t { hops } else { u32::MAX };
+                        self.style_given(kt, krow, attr, referent_hops)?
+                    }
+                };
+                match given {
                     // Style 0 draws no graphics: a 0 written on what draws
                     // in a style's colors, or around it, is read as if it
                     // weren't written (INHERITANCE-1.5).
