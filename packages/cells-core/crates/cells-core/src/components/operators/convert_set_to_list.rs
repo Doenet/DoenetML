@@ -41,6 +41,12 @@ component! {
     attributes {
         // How its value is typeset, as a `<math>`'s.
         renderMode: Choice(&["inline", "display"]),
+        // How its text is read, as a `<math>`'s (ADR 0083, 0104), as the current
+        // core's.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
     }
     children: Value,
     planner: Plan(plan),
@@ -51,24 +57,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ctx.component_type());
-    // Its text read as a `<math>`'s, with the references its
-    // `referencesAreFunctionSymbols` names function symbols (#2986).
+    // Its text read as a `<math>`'s, by its `format`, `splitSymbols`,
+    // `functionSymbols` and `parseScientificNotation`, with the references
+    // its `referencesAreFunctionSymbols` names function symbols (#2986).
     let children = &attrs.children;
-    let ref_functions = match children.value {
+    let read = match children.value {
         ChildValue::Text { .. } | ChildValue::Math if children.element.is_none() => {
-            ctx.ref_function_symbols(&children.nodes)
+            over_math::reading(ctx, &children.nodes)
         }
-        _ => Vec::new(),
+        _ => None,
     };
-    let held = if ref_functions.is_empty() {
-        held(ctx, &mut wiring, children)?
-    } else {
-        let opts = crate::sym::ParseOpts {
-            ref_functions,
-            ..Default::default()
-        };
-        let id = ctx.math_read_with(&children.nodes, opts)?;
-        Some(wiring.hidden(Source::sym_expr(id, crate::program::Post::None)))
+    let held = match read {
+        Some(opts) => {
+            let id = ctx.math_read_with(&children.nodes, opts)?;
+            Some(wiring.hidden(Source::sym_expr(id, crate::program::Post::None)))
+        }
+        None => held(ctx, &mut wiring, children)?,
     };
     let expr = match held {
         Some(held) => Wire::computed(OpSpec::Sym(SymKind::SetToList), vec![held]),

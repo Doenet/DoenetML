@@ -196,6 +196,15 @@ jobs:
             - name: Check cells worker size
               run: npm run check:size -w packages/doenetml-worker
 
+            # What the prototype's standalone bundle makes a page fetch before
+            # it draws: its eager chunks and stylesheet, held raw and at
+            # brotli 11 to 3% above their last observation, and no module it
+            # loads with import() (the editor, the input, graph and rare
+            # renderers) back in those chunks, which a static import would
+            # quietly do (packages/benchmark/METHOD.md, TTI).
+            - name: Check prototype standalone bundle
+              run: npm run check:size -w packages/doenetml-prototype
+
             # The language server ships embedded in the code editor as well as
             # in the VS Code extension, so its size is editor startup cost. It
             # also has no locale, so a message catalog reaching it is always a

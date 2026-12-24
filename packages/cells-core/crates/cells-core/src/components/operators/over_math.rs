@@ -401,7 +401,10 @@ pub(crate) fn simplify_of(
 /// attributes a `<math>` reads it by (`Outline::math_read`), and the
 /// references its `referencesAreFunctionSymbols` names; none when it
 /// writes none of them, read then as any value is.
-fn reading(ctx: &PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option<crate::sym::ParseOpts> {
+pub(super) fn reading(
+    ctx: &PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Option<crate::sym::ParseOpts> {
     // Its `format` as written; the rest as written, else as an operator
     // it is written in says.
     let text = |name: &str| ctx.operator_attr_text(name);

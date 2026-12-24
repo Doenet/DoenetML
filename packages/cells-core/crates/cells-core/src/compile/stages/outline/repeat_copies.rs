@@ -73,7 +73,7 @@ impl Outlining<'_> {
             owner,
             has_index,
         } = self.outlined(t).ref_children[id.index()];
-        if site || has_index || self.boxes.prior.contains(&m) {
+        if site || self.boxes.prior.contains(&m) {
             return None;
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -89,7 +89,13 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let (rt, re) = self.rd().static_target(&self.ar, t, p)?;
+            // An index only on the way to a select's one option, whose
+            // element is the same in every pick (`$o[2].r`, #3901).
+            let (rt, re) = if has_index {
+                self.rd().one_option_target(&self.ar, p)?
+            } else {
+                self.rd().static_target(&self.ar, t, p)?
+            };
             (self.rebuilds(rt, re) || self.derived(rt, re)).then(|| {
                 (
                     p,
@@ -346,7 +352,11 @@ impl Outlining<'_> {
         };
         let plan = &self.ar.refs[p.index()];
         let target = (plan.prop.is_none() && plan.entries.is_empty())
-            .then(|| known.or_else(|| self.rd().static_target(&self.ar, t, p)))
+            .then(|| {
+                known
+                    .or_else(|| self.rd().static_target(&self.ar, t, p))
+                    .or_else(|| self.rd().one_option_target(&self.ar, p))
+            })
             .flatten()
             .filter(|&(rt, re)| self.rebuilds(rt, re));
         let Some((rt, re)) = target else {

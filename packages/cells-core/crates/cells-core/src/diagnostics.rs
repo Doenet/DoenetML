@@ -447,7 +447,7 @@ impl Error {
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
-            NotIndexable(_) => "cells-not-indexable",
+            NotIndexable(_) | PastIteration(..) | IndexIntoGroup(..) => "cells-not-indexable",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",

@@ -1821,6 +1821,43 @@ impl<'a> PlanCtx<'_, 'a> {
             .then_some(nodes)
     }
 
+    /// Whether attribute `name` is written as one tuple of several entries,
+    /// `(2, 3)` or `($a, $b)`, a reference or an element in it standing
+    /// for one value (LISTS-1.7: a tuple is one input, #4759).
+    pub(crate) fn attr_written_tuple(&self, name: &str) -> bool {
+        let Some(nodes) = self.written_attr_nodes(name) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let mut text = String::new();
+        for &n in &nodes {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                NodeKind::Macro | NodeKind::Element => text.push('$'),
+                NodeKind::Other => {}
+            }
+        }
+        let text = text.trim();
+        let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) else {
+            return false;
+        };
+        // One bracket pair around it all, with a comma at its top level.
+        let mut depth = 0i32;
+        let mut comma = false;
+        for c in inner.chars() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                ',' if depth == 0 => comma = true,
+                _ => {}
+            }
+            if depth < 0 {
+                return false;
+            }
+        }
+        depth == 0 && comma
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -1828,6 +1865,63 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let d = self.p.rd.dast;
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
+    }
+
+    /// How many inputs the function reference `p` names takes, where its
+    /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
+    /// `<derivative>` written with no extend, copy or `derivVariables` and
+    /// its content as text, its `variables` (or
+    /// `variable`) written as literal names, else its literal `numInputs`,
+    /// else one. None where a reference or a value may decide it.
+    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(rt, re);
+        let node = row.node;
+        if node == NodeId::NONE || !row.component_type.plays(crate::components::Role::Function) {
+            return None;
+        }
+        let d = rd.dast;
+        let written = |name: &str| d.attr_peek(node, name);
+        // A derivative's `derivVariables` decide its inputs too.
+        if ["extend", "copy", "derivVariables", "derivVariable"]
+            .iter()
+            .any(|a| written(a).is_some())
+        {
+            return None;
+        }
+        // Its content written as text alone: a reference or an element
+        // there may bring its variables.
+        if d.children(node)
+            .iter()
+            .any(|&c| d.kind(c) != NodeKind::Text)
+        {
+            return None;
+        }
+        let names = |a| {
+            rd.attr_text(a).map(|t| {
+                t.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|s| !s.is_empty())
+                    .count()
+            })
+        };
+        match (
+            written("variables").or(written("variable")),
+            written("numInputs"),
+        ) {
+            (Some(a), _) => names(a).filter(|&n| n > 0),
+            (None, Some(a)) => rd
+                .attr_text(a)?
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .filter(|&n| n > 0),
+            (None, None) => Some(1),
+        }
     }
 
     /// How the number reference `p` names shows its digits, when the
@@ -2862,18 +2956,115 @@ impl<'a> PlanCtx<'_, 'a> {
             list.entries = Vec::new();
             list.prop = None;
             let list = self.p.ar.push_ref(list);
-            let (mut out, _) = self.path_hides(list)?;
-            let own = self
-                .entry_hides(list, n)
-                .and_then(|hides| hides.get(k - 1).copied());
+            // A part of a referenced list is shown though the list is
+            // hidden (INHERITANCE-2.4): only its own entry's hide counts.
+            let node = self.p.ar.refs[p.index()].node;
+            let macro_ref =
+                node != NodeId::NONE && self.p.rd.dast.kind(node) == crate::dast::NodeKind::Macro;
+            let mut out = if macro_ref {
+                Vec::new()
+            } else {
+                self.path_hides(list)?.0
+            };
+            let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, list)?;
+            let row = self.p.rd.referent_row(rt, re);
+            let capped = row.component_type.live_len().is_some();
+            // Whether anything written in the list could hide an entry by
+            // its own: a `hide`, an extend, a collection or a reference.
+            fn may_hide(d: &crate::dast::Dast, n: NodeId) -> bool {
+                d.children(n).iter().any(|&c| match d.kind(c) {
+                    crate::dast::NodeKind::Element => {
+                        d.attr_peek(c, "hide").is_some()
+                            || d.attr_peek(c, "extend").is_some()
+                            || d.str(c).eq_ignore_ascii_case("collect")
+                            || may_hide(d, c)
+                    }
+                    crate::dast::NodeKind::Macro => true,
+                    _ => false,
+                })
+            }
+            let written = row.node != NodeId::NONE && row.extend.is_none() && !row.cloned;
+            let own = if capped && macro_ref && written && !may_hide(self.p.rd.dast, row.node) {
+                None
+            } else if capped && macro_ref {
+                // Through a reference only the entry's own hide carries:
+                // an ordered list's own-hide cell for it (#2982), zero
+                // where it reads none.
+                ListShape::new(row.component_type, None)
+                    .own_hides()
+                    .then(|| {
+                        let mut one = self.p.ar.refs[p.index()].clone();
+                        one.then = Some(ValueText {
+                            latex: false,
+                            boolean: false,
+                            number: false,
+                            hide: false,
+                            entry_hide: Some(EntryHide::Own),
+                        });
+                        self.p.ar.push_ref(one)
+                    })
+            } else if capped {
+                self.entry_hides(list, n)
+                    .and_then(|hides| hides.get(k - 1).copied())
+            } else {
+                // A typed list: where its children are elements, its
+                // `k`-th entry is its `k`-th child, whose own hide is the
+                // entry's (#4502); where they are text, nothing hides one.
+                let kids: Vec<ElemId> = row
+                    .children
+                    .iter()
+                    .filter_map(|c| match c {
+                        Child::Elem(x) => Some(*x),
+                        _ => None,
+                    })
+                    .collect();
+                if kids.is_empty() {
+                    None
+                } else {
+                    if kids.len() != n {
+                        return None;
+                    }
+                    let mut kid = self.p.ar.refs[list.index()].clone();
+                    kid.steps.push(Step::Elem(kids[k - 1]));
+                    let kid = self.p.ar.push_ref(kid);
+                    Some(self.ref_prop(kid, "hide")?)
+                }
+            };
             out.extend(own);
             return Some((out, own));
         }
-        if r.hops != 0
-            || (r.node != NodeId::NONE
-                && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro)
-            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-        {
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        // A `$ref` to a component: what hides it is its source's own
+        // `hide` (#4502), not what is around the source.
+        if r.node != NodeId::NONE && self.p.rd.dast.kind(r.node) == crate::dast::NodeKind::Macro {
+            let mut plan = r.clone();
+            plan.prop = None;
+            plan.entries = Vec::new();
+            let q = self.p.ar.push_ref(plan);
+            // A bare reference to an input, an answer, an award or a choice is its value,
+            // which hides by nothing (REFERENCES-1.3).
+            let ty = self.reference_type(q).ok()??;
+            if ty.bare_reference_is_value() {
+                return None;
+            }
+            // A source that writes no `hide` and extends nothing is never
+            // hidden by its own: nothing to plan.
+            let (rt, x) = self.p.rd.static_target(&self.p.ar, self.t, q)?;
+            let row = self.p.rd.referent_row(rt, x);
+            let d = self.p.rd.dast;
+            if row.extend.is_none()
+                && row.node != NodeId::NONE
+                && d.attr_peek(row.node, "hide").is_none()
+                && d.attr_peek(row.node, "extend").is_none()
+            {
+                return Some((Vec::new(), None));
+            }
+            let own = self.ref_prop(q, "hide");
+            return Some((own.into_iter().collect(), own));
+        }
+        if r.hops != 0 {
             return None;
         }
         let steps = r.steps.clone();
