@@ -306,7 +306,14 @@ impl Seal<'_> {
                     let missing = match &tpl.plan(e).props[pi] {
                         Source::Leaf(Leaf::Const(_)) => true,
                         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => {
-                            self.ar.refs[p.index()].names_nothing() || names_box(t, *p)
+                            // A whole pick of options of unlike types is
+                            // refused as it is read, an error at it.
+                            self.ar.refs[p.index()].names_nothing()
+                                || names_box(t, *p)
+                                || matches!(
+                                    self.ar.refs[p.index()].steps.last(),
+                                    Some(Step::Item(crate::components::Collection::Picks, _))
+                                )
                         }
                         _ => false,
                     };

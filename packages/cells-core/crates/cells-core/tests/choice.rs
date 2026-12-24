@@ -1197,3 +1197,150 @@ fn a_copy_of_a_repeat_in_a_branch_is_in_a_copy_of_its_choice() {
         .count();
     assert_eq!(errors, 1, "{:?}", doc.diagnostics());
 }
+
+/// What a copy of a choice writes inside comes after its source's
+/// (COPIES-1.10): options to pick from, cases to show, through a copy of
+/// the copy and a container shown again or copied.
+#[test]
+fn a_copy_of_a_choice_adds_its_own_branches() {
+    let sorted = |s: &str| {
+        let mut c: Vec<char> = s.chars().filter(|c| c.is_alphabetic()).collect();
+        c.sort_unstable();
+        c.into_iter().collect::<String>()
+    };
+    for seed in 0..4 {
+        let doc = load_seeded(
+            r#"<group name="g"><p name="p"><select name="s"><option><text>a</text></option></select></p><p name="q"><select name="t" copy="$s" numToSelect="2"><option><text>b</text></option></select></p><p name="r"><select name="u" copy="$t" numToSelect="3"><option><text>c</text></option></select></p></group>
+<group name="h" extend="$g"/><group name="k" copy="$g"/>"#,
+            seed,
+        );
+        assert_eq!(sorted(&text(&doc, "q")), "ab");
+        assert_eq!(sorted(&text(&doc, "r")), "abc");
+        assert_eq!(text(&doc, "h.r"), text(&doc, "r"));
+        assert_eq!(sorted(&text(&doc, "k.r")), "abc");
+        assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    }
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="c" condition="$b">yes</conditionalContent><p name="p"><conditionalContent name="d" copy="$c"><else>no</else></conditionalContent></p><p name="q"><conditionalContent extend="$d"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("no", "no"));
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("yes", "yes"));
+}
+
+/// An extend of a choice is the same choice again: what would choose
+/// otherwise is an error at it (REFERENCES-1.9).
+#[test]
+fn an_extend_of_a_choice_cannot_change_what_it_chooses() {
+    for (extend, code) in [
+        (
+            r#"<select extend="$s"><option><text>b</text></option></select>"#,
+            "doenet-e0057",
+        ),
+        (r#"<select extend="$s" numToSelect="1"/>"#, "doenet-e0056"),
+        (
+            r#"<conditionalContent extend="$c"><else>no</else></conditionalContent>"#,
+            "doenet-e0057",
+        ),
+        (
+            r#"<conditionalContent extend="$c" condition="true"/>"#,
+            "doenet-e0056",
+        ),
+        (r#"<select extend="$s" hide/>"#, ""),
+    ] {
+        let doc = load(&format!(
+            r#"<select name="s"><option><text>a</text></option></select><conditionalContent name="c" condition="false">yes</conditionalContent><p>{extend}</p>"#
+        ))
+        .unwrap();
+        let want: Vec<&str> = Some(code).filter(|c| !c.is_empty()).into_iter().collect();
+        assert_eq!(codes_of(&doc), want, "{extend}");
+    }
+}
+
+/// A choice in a copied select's option that extends another is still that
+/// one; the copy's count is its own, not the inner select's.
+#[test]
+fn a_choice_inside_a_copied_option_is_read_as_written() {
+    let doc = load(
+        r#"<select name="s"><option><conditionalContent extend="$c"/></option></select><conditionalContent name="c" condition="true"><text>hi</text></conditionalContent><p name="p"><select copy="$s"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "hi");
+}
+
+/// A pick of a bare text or a math, read whole by a `<text>`, is an error
+/// at the text.
+#[test]
+fn a_pick_of_text_or_a_math_read_by_a_text_is_an_error() {
+    let doc = load(
+        r#"<select name="s"><option>x</option><option><math>4</math></option></select><text name="t">$s</text>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["cells-unsupported"]);
+}
+
+/// A copy of a copy is written with what each wrote: the condition the
+/// first gave, the content each joined to the one case (COPIES-1.12), a
+/// count that is no literal.
+#[test]
+fn a_copy_of_a_copied_choice_keeps_what_the_first_wrote() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="c" condition="$b">yes</conditionalContent>
+<conditionalContent name="d" copy="$c" condition="true"><text>more</text></conditionalContent>
+<p name="p"><conditionalContent name="e" copy="$d"/></p><p name="q"><conditionalContent copy="$e"><text>still</text></conditionalContent></p><p name="r"><conditionalContent extend="$d"/></p>
+<p name="u"><conditionalContent copy="$c" condition="false"><else>no</else></conditionalContent></p>"#,
+    )
+    .unwrap();
+    for on in [0.0, 1.0] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), "yesmore");
+        assert_eq!(text(&doc, "q"), "yesmorestill");
+        assert_eq!(text(&doc, "r"), "yesmore");
+        assert_eq!(text(&doc, "u"), "no");
+    }
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+
+    let doc = load(
+        r#"<integer name="n">2</integer><select name="s" numToSelect="$n"><option><text>a</text></option><option><text>b</text></option></select><select name="t" copy="$s"/><p name="p"><select copy="$t"/></p><p name="q"><select extend="$t"/></p>"#,
+    )
+    .unwrap();
+    for name in ["p", "q"] {
+        let shown = text(&doc, name);
+        assert!(
+            shown.contains('a') && shown.contains('b'),
+            "{name}: {shown}"
+        );
+    }
+}
+
+/// A condition beside cases is ignored, with a warning at it, written on
+/// the conditional or on a copy of one written with cases
+/// (conditionalContent.condition-with-cases, COPIES-1.12).
+#[test]
+fn a_condition_beside_cases_is_ignored_with_a_warning() {
+    let doc = load(
+        r#"<p name="p"><conditionalContent name="c" condition="false"><case condition="true">A</case></conditionalContent></p><p name="q"><conditionalContent copy="$c"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("A", "A"));
+    assert_eq!(codes_of(&doc), ["doenet-w0079"]);
+    let doc = load(
+        r#"<conditionalContent name="c"><case condition="true">A</case></conditionalContent><p name="q"><conditionalContent copy="$c" condition="false"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "A");
+    assert_eq!(codes_of(&doc), ["doenet-w0079"]);
+}
+
+/// A copied feedback takes the condition written on it (COPIES-1.12).
+#[test]
+fn a_copy_of_a_feedback_takes_the_condition_it_writes() {
+    let doc = load(
+        r#"<feedback name="f" condition="true"><p>fb</p></feedback><section name="q"><feedback copy="$f" condition="false"/></section><section name="r"><feedback copy="$f"/></section>"#,
+    )
+    .unwrap();
+    assert!(!text(&doc, "q").contains("fb"));
+    assert!(text(&doc, "r").contains("fb"));
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+}

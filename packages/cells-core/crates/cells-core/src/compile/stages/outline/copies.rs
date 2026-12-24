@@ -538,6 +538,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
@@ -720,6 +721,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: def.conditions.clone(),
             num_to_select: def.num_to_select,
+            count_at: None,
             with_replacement: false,
             weights: def.weights.clone(),
             for_variants: Vec::new(),
@@ -958,7 +960,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c))?;
                         if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
                             && (path.is_some() || copy != CopyKind::Copy)
                         {
@@ -990,7 +992,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c))?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
                         if !copy.unlinked()
