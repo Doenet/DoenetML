@@ -152,6 +152,16 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// The every-branch error of the interface name reference `p` ends at,
+    /// a group of several in one case and one collection in another.
+    fn iface_copy_differs(&self, p: RefId) -> Option<Error> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        self.rd().iface_groups_differ(*cid, path, plan.node)
+    }
+
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Some(p) = self.with_clones(|cp| cp.plan_extend(t, e))? else {
             // A group that holds the choice it is made from, beside content
@@ -231,6 +241,7 @@ impl Outlining<'_> {
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
             // that one, each case a copy of what that case names (#3840).
+            None if let Some(error) = self.iface_copy_differs(p) => return Err(error),
             None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
                 return self.copy_iface_cases(t, e, p, cid, &xs);
             }
