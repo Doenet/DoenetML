@@ -2795,7 +2795,7 @@ expectedFailures:
             - 'no info at "$r2[1].P.x"'
             - 'no info at "$r1[1].P.x"'
     cells:
-        ref: "#3949, #3793, #4646"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #3793, #4646"
         reason: "the infos stay once the repeats have items; to is ignored, so from 3 to 5 in 2 gives 3, 4; $g4.r1 names the second repeat's points"
         fails:
             - 'unexpected info doenet-i0054 at "$r2[1].P.x"'

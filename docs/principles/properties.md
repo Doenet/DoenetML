@@ -599,7 +599,7 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949, #4587"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4587"
         reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013)), and a list of points read whole is several cells"
         fails:
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
@@ -673,7 +673,7 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index a reader enters into what has a length fixed at the load, decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$v.xs[$n].latex"'
