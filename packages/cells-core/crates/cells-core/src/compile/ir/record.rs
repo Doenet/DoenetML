@@ -1904,7 +1904,14 @@ impl Reader<'_> {
                         ar.error_at(node, &Error::BadNumber { attr, text });
                         AttrValue::Absent
                     }
-                    Ok(v) if self.several_in_one(ar, t, a, &v) => AttrValue::Absent,
+                    // An action's target is refused by its planner, which
+                    // says what to write (ACTIONS-1.6).
+                    Ok(v)
+                        if !(decl.name == "target" && d.str(node) == "updateValue")
+                            && self.several_in_one(ar, t, a, &v) =>
+                    {
+                        AttrValue::Absent
+                    }
                     r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
                 }
             }

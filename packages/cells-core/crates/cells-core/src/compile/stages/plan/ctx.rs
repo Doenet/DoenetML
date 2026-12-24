@@ -3097,6 +3097,40 @@ impl<'a> PlanCtx<'_, 'a> {
         (node != NodeId::NONE).then(|| self.p.rd.dast.str(node))
     }
 
+    /// Why bare reference `p`, an action's target, names no one component:
+    /// the wrapper of several it names (a `<group>` of several, a
+    /// `<repeat>`, a `<repeatForSequence>`), as written, and what to write
+    /// instead (ACTIONS-1.6). None when it names anything else.
+    pub(crate) fn names_several(&self, p: RefId) -> Option<String> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rd, d) = (&self.p.rd, self.p.rd.dast);
+        let shown = self.ref_shown(p);
+        let one = if matches!(
+            self.ref_written_tag(p),
+            Some("repeat" | "repeatForSequence")
+        ) {
+            format!("`{shown}[1]`")
+        } else {
+            let (gt, ge) = rd.group_of_several(&self.p.ar, self.t, p)?;
+            let name = rd.elem_children(gt, ge).iter().find_map(|&k| {
+                let node = rd.referent_row(gt, k).node;
+                (node != NodeId::NONE)
+                    .then(|| rd.attr_text(d.attr_peek(node, "name")?))
+                    .flatten()
+            });
+            match name {
+                Some(name) => format!("`{shown}.{}`", name.trim()),
+                None => "the name of one of them".to_string(),
+            }
+        };
+        Some(format!(
+            "its target `{shown}` holds several components, and an action changes one. Write the one to change, as {one}."
+        ))
+    }
+
     /// The literal text the element reference `p` names by a path of names
     /// alone writes for attribute `name` (`includeAutoName`, a division's
     /// `type`), trimmed: None when it does not write it, writes it as a
