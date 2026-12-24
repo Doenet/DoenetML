@@ -1604,16 +1604,6 @@ expect:
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <p><when>true</when></p> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> in an award is cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group copy=\"$g\"/></award>"'
-            - 'after the load: no warning at "<award><group><p><when>true</when></p></group></award>"'
-            - 'after the load: no warning at "<p><when>true</when></p>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><mathInput/><award><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput name=\"mi1\"/><'
 ```
 
 ```yaml case
@@ -1738,12 +1728,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <math>x</math> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> in an answer is cells-unsupported, and no w0205"
-        fails:
-            - 'after the load: no warning at "<math>x</math>"'
 ```
 
 ```yaml case

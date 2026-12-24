@@ -643,11 +643,14 @@ impl SourceReader<'_> {
                 // as what it holds is (#3667).
                 _ if when.is_none()
                     && ty.plays(Role::Group)
+                    // Written plain, or a copy of a group (#3667).
                     && self
                         .dast
                         .attrs(self.outlined(t).elems[k.index()].written())
-                        .next()
-                        .is_none()
+                        .all(|a| {
+                            let name = self.dast.attr_name(a);
+                            name.starts_with('_') || name.eq_ignore_ascii_case("copy")
+                        })
                     && self.inputs_inside(t, k).is_none_or(|i| i.is_empty()) =>
                 {
                     values.push(self.outlined(t).elems[k.index()].written())

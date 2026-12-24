@@ -51,6 +51,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(empty_values(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
+    list.extend(misplaced_award_content(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -170,6 +171,42 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
         );
         w.attribute = Some("aggregateScores".to_string());
         out.push(w);
+    }
+    out
+}
+
+/// Content an award holds that it can't (#3667), a warning
+/// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
+/// `<award>`, looked through groups, at the award; and a `<when>` in a
+/// `<p>`, at the paragraph, where it is no condition.
+fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let is = |n: NodeId, tag: &str| d.kind(n) == NodeKind::Element && d.str(n) == tag;
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if shown.contains(&n) {
+            continue;
+        }
+        if is(n, "award") {
+            let mut todo: Vec<NodeId> = d.children(n).to_vec();
+            while let Some(c) = todo.pop() {
+                if is(c, "group") {
+                    todo.extend(d.children(c).iter().copied());
+                } else if is(c, "p") {
+                    out.push(Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(n),
+                        "Invalid children for `<award>`: Found invalid children: `<p>`".to_string(),
+                    ));
+                    break;
+                }
+            }
+        } else if is(n, "p") && d.children(n).iter().any(|&c| is(c, "when")) {
+            out.push(Diagnostic::warning(
+                "doenet-w0107",
+                Some(n),
+                "Invalid children for `<p>`: Found invalid children: `<when>`".to_string(),
+            ));
+        }
     }
     out
 }
