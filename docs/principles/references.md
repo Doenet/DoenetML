@@ -4487,13 +4487,11 @@ steps:
           showsOf: [{ name: q, shows: "12|1, 2|1|1|3|4|5|6|aa" }]
 expectedFailures:
     cells:
-        ref: "#3811, #3853, #3893, #3894, #4176, #4732"
-        reason: "a group made from an iteration, a group holding a repeat, a pick or a whole select is refused (cells-uncopyable-type), a shuffle of groups of several is refused, and a group made from a conditional is an error (e0065)"
+        ref: "#4176, #4732"
+        reason: "a group made from an item of a shuffle of groups is refused (cells-path-too-deep), an error box"
         fails:
             - 'after the load: q shows'
-            - 'after the load: unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
             - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<group extend=\"$cc\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
 ```

@@ -36,21 +36,30 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
-                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) | EntryOf::Piece(_) => None,
+                    EntryOf::StyleOf(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             let styles: Vec<(u32, RefId)> = entries
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_) | EntryOf::HiddenWith(_) | EntryOf::Piece(_) => None,
+                    EntryOf::Elem(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             let hiders: Vec<RefId> = entries
                 .iter()
                 .filter_map(|&(_, x)| match x {
                     EntryOf::HiddenWith(p) => Some(p),
-                    EntryOf::Elem(_) | EntryOf::StyleOf(_) | EntryOf::Piece(_) => None,
+                    EntryOf::Elem(_)
+                    | EntryOf::StyleOf(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             for (i, &p) in hiders.iter().enumerate() {
