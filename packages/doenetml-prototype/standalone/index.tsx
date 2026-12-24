@@ -25,6 +25,7 @@ import type { DoenetEditorHandle } from "../src/doenet-editor";
 import type { DiagnosticsTabId } from "@doenet/doenetml";
 import { doenetGlobalConfig, recordCellsWasmUrl } from "../src/global-config";
 import { ResizeWatcher } from "../../standalone/src/resize-watcher";
+import { KEYBOARD_KEYS_PROTOCOL } from "@doenet/virtual-keyboard";
 
 // Injected by vite.
 declare const DOENETML_VERSION: string;
@@ -387,4 +388,9 @@ if (typeof window !== "undefined") {
     target.renderDoenetEditorToContainer = renderDoenetEditorToContainer;
     target.getDoenetStylePalettes = getStylePalettes;
     target.getDoenetStylePalette = getStylePalette;
+    // The keyboard keys protocol this bundle's viewer speaks: embedded by
+    // doenetml-iframe, it tells the page's tray whether its document wants
+    // the keys (`IframeKeysMessage`), so the page loads MathJax for them
+    // only when they are needed.
+    target.doenetKeyboardKeys = KEYBOARD_KEYS_PROTOCOL;
 }

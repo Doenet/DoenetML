@@ -151,6 +151,22 @@ fn mod_written_in_math_text_is_evaluated() {
     assert_eq!(text(&doc, "r"), "mod(17, 3)|false|2|2");
 }
 
+/// A `<math>` keeps `min` and `max` as written too, as the current core
+/// does, with numbers, elements or references in them; simplified, or
+/// in a `<number>`, they are evaluated (#4740).
+#[test]
+fn a_math_keeps_min_and_max_as_written() {
+    let doc = load(
+        r#"<setup><number name="a">3</number><number name="b">17</number></setup>
+        <p name="p"><math name="m0">min(3,17)</math>|<math simplify>min(3,17)</math>|<math name="m2">min(<number>3</number>,<number>17</number>)</math>|<math name="m3" simplify>max(<number>3</number><number>17</number>)</math>|<math name="m4">max($a,$b)</math>|<number>min(3,17)</number></p>
+        <p name="q">$m0.isNumber $m2.isNumber $m3.isNumber $m4.isNumber</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "min(3, 17)|3|min(3, 17)|51|max(3, 17)|3");
+    assert_eq!(text(&doc, "q"), "false false true false");
+}
+
 /// CORE-REQUESTS row 195: a `<number>` evaluates the engine's functions of
 /// numbers as the current core does, over literals and references; `log(x,
 /// b)` and `round(x, n)` are kept as written, so NaN as a number; `log(0)`
