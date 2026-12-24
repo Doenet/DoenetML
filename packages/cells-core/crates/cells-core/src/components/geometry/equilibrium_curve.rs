@@ -103,7 +103,7 @@ component! {
     // As a curve's (ADR 0087).
     constrain_target { by_element: curve_target }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,

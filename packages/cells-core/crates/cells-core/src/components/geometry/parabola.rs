@@ -79,7 +79,7 @@ component! {
     // A point constrained to it goes to its nearest point (ADR 0100).
     constrain_target { ports: [a, b, c], shape: Parabola }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         vertex: Point,
         draggable: Flag(true),
         // Read back as written (their echoes); drawn as a function's
@@ -126,10 +126,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect(),
     );
     let through_ports: Vec<[Port; 2]> = wiring.items().collect();
-    let vertex = match attrs.vertex {
-        Some(v) => Some(v.point()?),
-        None => None,
-    };
+    let vertex = super::in_plane(ctx, "vertex", attrs.vertex)?;
     let unsupported = match (&vertex, through.len()) {
         (Some(_), n) if n > 1 => Some(VERTEX_AND_POINTS),
         (None, n) if n > 3 => Some(TOO_MANY_POINTS),

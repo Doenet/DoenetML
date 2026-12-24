@@ -96,7 +96,7 @@ component! {
     attributes {
         center: Point,
         radius: Scalar,
-        through: Points(3),
+        through: PlanarPoints(3),
         draggable: Flag(true),
         // Read back as written (their echoes); a circle is drawn as one
         // whatever they say.
@@ -156,16 +156,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let blank = || Source::constant(crate::program::MISSING);
             Some(GivenPoint::Tuple([blank(), blank()]))
         }
-        // A center of three coordinates loses its third: a circle is drawn
-        // in the plane (#2989, #4072), with a warning at the attribute.
-        Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
-            let _ = ctx.warn_at_attribute(
-                "center",
-                "cells-dropped-coordinate",
-                "the center's third coordinate is dropped: a circle is in the plane",
-                &[],
-            );
-            Some(GivenPoint::Tuple([coords[0].clone(), coords[1].clone()]))
+        // One of three coordinates loses its third.
+        ref given @ Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
+            super::in_plane(ctx, "center", given.clone())?
         }
         // A symbol or another math that is no point (`center="A"`) keeps its
         // math, and isn't drawn (#4070).
@@ -189,8 +182,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Source::undefined(w),
             ]))
         }
-        Some(p) => Some(p.point()?),
-        None => None,
+        given => super::in_plane(ctx, "center", given)?,
     };
     let radius = attrs.radius;
     let through = attrs.through;

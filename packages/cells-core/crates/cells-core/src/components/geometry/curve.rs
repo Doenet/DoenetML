@@ -150,7 +150,7 @@ component! {
     // spline, it is refused (ADR 0087).
     constrain_target { by_element: constrain_target }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,

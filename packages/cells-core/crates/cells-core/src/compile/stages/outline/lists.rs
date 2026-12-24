@@ -779,6 +779,12 @@ impl Outlining<'_> {
                 items.push(entry(x).unwrap_or(x));
                 continue;
             }
+            // The items a component makes, by their name on it (a
+            // `<regularPolygon>`'s `$rp.vertices`, CORE-REQUESTS row 230).
+            if let Some(x) = rd.names_all_items(&self.ar, t, p) {
+                items.push(entry(x).unwrap_or(x));
+                continue;
+            }
             // A sort or a shuffle named whole: its entries' kind, as its
             // record tells it (#3855).
             if let Some(kind) = rd.ordered_items_kind(&self.ar, t, p) {

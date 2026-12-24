@@ -75,7 +75,7 @@ component! {
     // How a renderer shows and draws it.
     presentation { inDegrees, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         radians: Math,
         degrees: Math,
         chooseReflexAngle: Text,

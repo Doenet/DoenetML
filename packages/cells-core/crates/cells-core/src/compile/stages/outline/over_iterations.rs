@@ -148,7 +148,9 @@ impl Outlining<'_> {
 
     /// The one reference shape `e` of template `t` reads its vertices
     /// from: its `vertices` when they are one reference and nothing else,
-    /// else what it extends when it gives no `vertices`.
+    /// else what it extends when it gives no `vertices`; for a list of
+    /// points, the reference it extends or its content is
+    /// (`<list type="point">$rp.vertices</list>`).
     fn over_iteration_source(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
         if self.tables[t.index()].is_box(e) {
             return None;
@@ -159,6 +161,24 @@ impl Outlining<'_> {
             return None;
         }
         let d = self.dast;
+        if el.component_type.lists_points() && extend.is_none() {
+            // `maxNumber` cuts a list of its own pieces alone.
+            if d.attr_peek(node, "maxNumber").is_some() {
+                return None;
+            }
+            let m = self.one_reference_content(node)?;
+            let rd = Reader::new(self.dast, &self.settled);
+            let p = rd.plan_ref_naming(&mut self.ar, t, name_scope, m).ok()?;
+            // A shape is no point itself (`$rp`); its vertices are named.
+            let shape = self
+                .rd()
+                .static_target(&self.ar, t, p)
+                .is_some_and(|(st, se)| {
+                    let ty = self.outlined(st).elems[se.index()].component_type;
+                    ty.def().items_named.is_some() && !ty.lists_points()
+                });
+            return (!shape || self.rd().names_all_items(&self.ar, t, p).is_some()).then_some(p);
+        }
         match d.attr_peek(node, "vertices") {
             Some(a) => {
                 let m = self.rd().single_macro(a)?;

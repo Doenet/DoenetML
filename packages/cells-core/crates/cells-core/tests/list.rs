@@ -662,7 +662,7 @@ fn a_shape_keeps_every_coordinate_of_a_point_named_in_it() {
         ("$l[2] $l[3]", "3 6 7"),
         ("$T (1,2)", "2 ＿ ＿"),
     ] {
-        for tag in ["polyline", "polygon"] {
+        for tag in ["polyline", "polygon", "triangle"] {
             let shape = format!(r#"<{tag} name="g" vertices="{vertices}"/>"#);
             assert_eq!(shown(&shape, read), expected, "{tag} {vertices}");
         }
@@ -676,4 +676,127 @@ fn a_shape_keeps_every_coordinate_of_a_point_named_in_it() {
         let shape = format!(r#"<lineSegment name="g" {attrs}/>"#);
         assert_eq!(shown(&shape, read), expected, "{attrs}");
     }
+}
+
+/// A shape in the plane reads the first two coordinates of a point of
+/// three, written or named by a reference, with a warning at the attribute
+/// that names the point (#2989, #4072): never silently.
+#[test]
+fn a_shape_in_the_plane_warns_of_a_third_coordinate_it_drops() {
+    for (tag, attr, before, read, expected) in [
+        ("circle", "through", "(1,2)", "center", "(3, 4)"),
+        ("circle", "center", "", "center", "(5, 6)"),
+        ("regularPolygon", "center", "", "center", "(5, 6)"),
+        (
+            "regularPolygon",
+            "vertices",
+            "(1,2)",
+            "vertices[2]",
+            "(5, 6)",
+        ),
+        ("rectangle", "vertices", "(1,2)", "vertices[3]", "(5, 6)"),
+        ("rectangle", "center", "", "center", "(5, 6)"),
+        ("parabola", "through", "(1,2)", "throughPoints[2]", "(5, 6)"),
+        ("parabola", "vertex", "", "vertex", "(5, 6)"),
+        ("angle", "through", "(1,2)", "vertex", "(5, 6)"),
+        ("ray", "endpoint", "", "endpoint", "(5, 6)"),
+        ("curve", "through", "(1,2)", "throughPoints[2]", "(5, 6)"),
+    ] {
+        for point in ["(5,6,7)", "$F", "$E"] {
+            let src = format!(
+                r#"<point name="F">(5,6,7)</point><point name="E" extend="$F"/>
+<graph><{tag} name="s" {attr}="{before} {point}"/></graph><p name="p">$s.{read}</p>"#
+            );
+            let doc = load(&src).unwrap();
+            let dropped = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| d.code == "cells-dropped-coordinate")
+                .count();
+            assert_eq!(dropped, 1, "{src}");
+            if tag != "angle" {
+                assert_eq!(common::text(&doc, "p"), expected, "{src}");
+            }
+        }
+    }
+}
+
+/// A list of points that can't keep a point of three coordinates beside
+/// the others (one written as a component, or beside a pair holding a
+/// reference) warns that it drops the third (#2989).
+#[test]
+fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
+    let points = r#"<point name="F">(5,6,7)</point><number name="n">2</number>"#;
+    for (list, expected, warns) in [
+        (
+            r#"<list type="point"><point>(1,2,3)</point> (3,4)</list>"#,
+            "(1, 2), (3, 4)",
+            1,
+        ),
+        (
+            r#"<list type="point">$F ($n,2)</list>"#,
+            "(5, 6), (2, 2)",
+            1,
+        ),
+        (
+            r#"<list type="vector"><vector>(1,2,3)</vector></list>"#,
+            "(1, 2)",
+            1,
+        ),
+        (
+            r#"<list type="point"><point>(1,2)</point> (3,4)</list>"#,
+            "(1, 2), (3, 4)",
+            0,
+        ),
+        (
+            r#"<list type="point">$F (3,4)</list>"#,
+            "(5, 6, 7), (3, 4)",
+            0,
+        ),
+    ] {
+        let doc = load(&format!("{points}<p name=\"p\">{list}</p>")).unwrap();
+        assert_eq!(common::text(&doc, "p"), expected, "{list}");
+        let dropped = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-dropped-coordinate")
+            .count();
+        assert_eq!(dropped, warns, "{list}");
+    }
+}
+
+/// A `<regularPolygon>`'s vertices are points in a list, by content or by
+/// `extend`, typed or not (CORE-REQUESTS row 230); beside another point,
+/// where the count can't be followed, they are reported.
+#[test]
+fn a_regular_polygons_vertices_are_points_of_a_list() {
+    let polygon = r#"<graph decorative><regularPolygon name="s" numSides="4" vertices="(0,0) (3,1)"/></graph>"#;
+    for list in [
+        r#"<list name="l" type="point">$s.vertices</list>"#,
+        r#"<list name="l" type="point" extend="$s.vertices"/>"#,
+        r#"<list name="l" extend="$s.vertices"/>"#,
+        r#"<list name="l">$s.vertices</list>"#,
+    ] {
+        let doc = load(&format!(
+            "{polygon}<p name=\"p\">{list}</p><p name=\"q\">$l[2] $l.numItems</p>"
+        ))
+        .unwrap();
+        assert_eq!(
+            common::text(&doc, "p"),
+            "(0, 0), (3, 1), (2, 4), (-1, 3)",
+            "{list}"
+        );
+        assert_eq!(common::text(&doc, "q"), "(3, 1) 4", "{list}");
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    }
+    let reported = |ml: &str| {
+        !load(&format!("{polygon}{ml}"))
+            .unwrap()
+            .diagnostics()
+            .is_empty()
+    };
+    assert!(reported(
+        r#"<graph decorative><polygon vertices="$s.vertices (9,9)"/></graph>"#
+    ));
+    assert!(reported(r#"<list type="point">$s</list>"#));
 }
