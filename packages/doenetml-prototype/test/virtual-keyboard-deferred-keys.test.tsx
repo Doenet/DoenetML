@@ -131,8 +131,10 @@ describe("the prototype's keyboard tray", () => {
             </WithVirtualKeyboard>,
         );
         expect(tray().keys).toBeGreaterThan(20);
-        // Never held back for typesetting.
+        // Opened before MathJax has typeset them, the tray still waits.
         await act(() => tray().toggle!.click());
+        expect(tray().container!.hasAttribute("inert")).toBe(true);
+        await act(() => typesetKeys());
         expect(tray().container!.hasAttribute("inert")).toBe(false);
     });
 
@@ -154,5 +156,9 @@ describe("the prototype's keyboard tray", () => {
         await mount(<VirtualKeyboard ownerRef={ownerRef} />);
         expect(tray().container!.hasAttribute("inert")).toBe(true);
         expect(tray().keys).toBeGreaterThan(20);
+        // A viewer that says nothing about its keys (the old one's) has the
+        // tray open at once, as before, typeset or not.
+        await act(() => tray().toggle!.click());
+        expect(tray().container!.hasAttribute("inert")).toBe(false);
     });
 });
