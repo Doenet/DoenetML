@@ -318,14 +318,6 @@ expectedFailures:
             - 'after the load: no error at "margins=\"hello\""'
             - 'after the load: no error at "vAlign=\"up\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"banana\""'
-    cells:
-        ref: "#3072, #2825"
-        reason: "silent, and no box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "width=\"banana\""'
-            - 'after the load: no error at "margins=\"hello\""'
-            - 'after the load: no error at "vAlign=\"up\""'
 ```
 
 ```yaml case
@@ -385,13 +377,6 @@ expect:
         - { level: error, marks: widths="30% abc 40%" }
 expectedFailures:
     js:
-        ref: "#3072, #2825"
-        reason: "only the entry is read as not given, with no error and no box"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: widths"
-            - 'after the load: no error at "widths=\"30% abc 40%\""'
-    cells:
         ref: "#3072, #2825"
         reason: "only the entry is read as not given, with no error and no box"
         fails:

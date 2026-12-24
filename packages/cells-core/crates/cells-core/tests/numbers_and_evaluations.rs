@@ -140,12 +140,15 @@ fn mod_written_in_math_text_is_evaluated() {
         r#"<number name="k">4</number>
         <graph><text anchor="(mod($k,3), 1)" name="u">D</text></graph>
         <p name="p"><number>mod(4,3)</number>|<number>mod(-1,3)</number>|<number>mod(7.5,2)</number>|<number>mod($k-1, 3)+1</number>|<math>mod(x,3)</math>|$u.anchor</p>
-        <p name="q"><math name="m">mod(17,3)</math>|<math simplify>mod($k,3)</math>|$m.isNumber</p>"#,
+        <p name="q"><math name="m">mod(17,3)</math>|<math simplify>mod($k,3)</math>|$m.isNumber</p>
+        <p name="r"><math name="e">mod(<number>17</number>,<number>3</number>)</math>|$e.isNumber|<math simplify>mod(<number>17</number>,3)</math>|<number>mod(<number>17</number>,3)</number></p>"#,
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "1|2|1.5|1|mod(x, 3)|(1, 1)");
     // A math keeps it as the current core does: no number until simplified.
     assert_eq!(text(&doc, "q"), "mod(17, 3)|1|false");
+    // So with elements inside it: as written, a number where one is read.
+    assert_eq!(text(&doc, "r"), "mod(17, 3)|false|2|2");
 }
 
 /// CORE-REQUESTS row 195: a `<number>` evaluates the engine's functions of

@@ -484,7 +484,8 @@ const PREFIGURE_UNDRAWN: &[&str] = &[
 /// (`doenet-w0063`, `doenet-w0064`), each at its attribute; each
 /// descendant it doesn't draw (`doenet-w0084`), a curve's label it omits
 /// (`doenet-w0086`), and a region it can't draw, flipped (`doenet-w0088`)
-/// or between functions given by points (`doenet-w0089`), at it. A
+/// or between functions given by points (`doenet-w0089`), at it (a
+/// field's own planner warns of what it can't draw of it). A
 /// labelPosition PreFigure can't place (`doenet-w0090`) is none a
 /// segment or point takes; a curve's function of a type it can't draw
 /// (`doenet-w0087`) is decided by its value. A graph in a graph
@@ -557,9 +558,16 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
     for (i, r) in reached.iter().enumerate() {
         let tag = r.ty.tag();
         if PREFIGURE_UNDRAWN.contains(&tag) {
-            ctx.warn_at_child(&r.inner, "doenet-w0084", |subject| {
-                format!("{subject}: unsupported in graph prefigure renderer; descendant skipped.")
-            });
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0084",
+                |subject| {
+                    format!(
+                        "{subject}: unsupported in graph prefigure renderer; descendant skipped."
+                    )
+                },
+                &[],
+            );
             continue;
         }
         // One hidden isn't drawn, so is warned of nothing.
@@ -580,7 +588,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
                     format!(
                         "{subject}: labels are not supported on converted curve elements; label omitted."
                     )
-                });
+                }, &[]);
             }
             // A region drawn with its functions flipped, or between
             // functions given by points, isn't drawn.
@@ -589,7 +597,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
                     format!(
                         "{subject}: unsupported flipFunctions attribute on regionBetweenCurves; descendant skipped."
                     )
-                });
+                }, &[]);
             }
             "regionBetweenCurves"
                 if held(i)
@@ -605,7 +613,7 @@ fn prefigure_warnings(ctx: &mut PlanCtx<'_, '_>) {
                     format!(
                         "{subject}: only formula-typed child functions are supported on regionBetweenCurves; descendant skipped."
                     )
-                });
+                }, &[]);
             }
             _ => {}
         }
@@ -680,7 +688,7 @@ fn annotation_warnings(
             None
         };
         if let Some((code, message)) = warned {
-            ctx.warn_at_child(&r.inner, code, |_| message.to_string());
+            ctx.warn_at_child(&r.inner, code, |_| message.to_string(), &[]);
             if code != "doenet-w0096" {
                 continue;
             }
@@ -693,9 +701,12 @@ fn annotation_warnings(
                 .is_some_and(|t| t.trim().is_empty()),
         };
         if blank {
-            ctx.warn_at_child(&r.inner, "doenet-w0099", |_| {
-                "`<annotation>`: missing or empty `text`; emitting empty text.".to_string()
-            });
+            ctx.warn_at_child(
+                &r.inner,
+                "doenet-w0099",
+                |_| "`<annotation>`: missing or empty `text`; emitting empty text.".to_string(),
+                &[],
+            );
         }
     }
 }
