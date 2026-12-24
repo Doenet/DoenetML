@@ -3,7 +3,7 @@
 //! them: a list of numbers, one per category in the order they are
 //! declared, its children read as a list (ADR 0041) as `<sort>` reads
 //! them ([`super::sort`]: bare text as numbers when every piece is one,
-//! else as text, unless `type` says), and the categories its second
+//! else as maths, unless `type` says), and the categories its second
 //! named sequence (`categories`, ADR 0053), each as it was written.
 //!
 //! A category is compared with the operands the way they are read: as a
@@ -88,6 +88,9 @@ fn one_each(_: &Record, n: usize) -> usize {
     n
 }
 
+/// An item equal to no declared category (`doenet-i0050`).
+const OUTSIDE: &str = "doenet-i0050";
+
 /// Two declared categories compare equal (`doenet-w0142`).
 const REPEATED: &str = "doenet-w0142";
 
@@ -121,7 +124,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
-    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, false);
+    // Plain text is maths, as a sort reads it (TYPES-2.6, #4180).
+    let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, true);
+    // Every item written as text: what the compile can compare with the
+    // categories (`doenet-i0050`).
+    let literal: Option<Vec<String>> = entries
+        .iter()
+        .map(|e| match e {
+            ListEntry::Text(_, text) => Some(text.trim().to_string()),
+            _ => None,
+        })
+        .collect();
     let mut ops = operands_of(ctx, entries, pieces)?;
     // Its operands have one type, decided at load (LISTS-2.5); a written
     // `type` types every one of them.
@@ -198,6 +211,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             REPEATED,
             "`categories` names the same category more than once. Each count reports the values equal to its own category, so the repeated ones all report the same number.",
         );
+    }
+    // An item equal to no category isn't counted: an info, where the
+    // DoenetML decides it, every item and category written as numbers or
+    // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
+    if let Some(items) = &literal {
+        let key = |text: &str| match mode {
+            Mode::Number | Mode::Math => real_number(text).map(Written::Number),
+            Mode::Text => Some(Written::Text(text.to_string())),
+            _ => None,
+        };
+        let items: Option<Vec<Written>> = items.iter().map(|t| key(t)).collect();
+        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
+        if let (Some(items), Some(cats)) = (items, cats)
+            && items.iter().any(|x| !cats.contains(&x))
+        {
+            ctx.info_at_attribute(
+                None,
+                OUTSIDE,
+                "Some values matched none of the declared categories, so they were not counted.",
+            );
+        }
     }
     let counts: Vec<Wire> = if n == 0 {
         (0..k).map(|_| Wire::constant(0.0)).collect()

@@ -385,12 +385,17 @@ spec! {
 
     // The compare attributes: a literal compares nothing by them, so they
     // are taken, changing nothing, as in the current core; a comparison
-    // reads them, but not numSignErrorsMatched, which is refused there.
-    case "a literal takes the compare attributes; a comparison refuses one it can't make" {
+    // reads them: numSignErrorsMatched forgives that many sign errors,
+    // exactly (`x = x` is no match with one), and is refused as written
+    // (`symbolicEquality`), where the current core matches nothing (#2818).
+    case "a literal takes the compare attributes; a comparison reads them" {
         doenet r#"<boolean name="a" symbolicEquality numSignErrorsMatched="1">true</boolean>
                   <boolean name="c" symbolicEquality expandOnCompare>(x+1)^2=x^2+2x+1</boolean>
-                  <boolean name="e" numSignErrorsMatched="1">x=-x</boolean>"#;
-        diagnostics ["cells-unsupported-attribute"]
-        expect { "a.value" = 1, "c.value" = 1, "e.value" = 0 }
+                  <boolean name="e" numSignErrorsMatched="1">x=-x</boolean>
+                  <boolean name="f" numSignErrorsMatched="1">x=x</boolean>
+                  <boolean name="g" numSignErrorsMatched="2">x-y=y-x</boolean>
+                  <boolean name="h" symbolicEquality numSignErrorsMatched="1">x=-x</boolean>"#;
+        diagnostics ["cells-unsupported"]
+        expect { "a.value" = 1, "c.value" = 1, "e.value" = 1, "f.value" = 0, "g.value" = 1 }
     }
 }
