@@ -866,7 +866,13 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t` is a list written with no
     /// content, its `extend` or `copy` attribute `a` naming a repeat by
     /// `p` alone: read as a list holding that reference.
-    fn list_of_a_repeat(&self, t: TemplateId, e: ElemId, a: crate::dast::AttrId, p: RefId) -> bool {
+    pub(super) fn list_of_a_repeat(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        a: crate::dast::AttrId,
+        p: RefId,
+    ) -> bool {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let node = el.node;
@@ -969,10 +975,18 @@ impl Outlining<'_> {
             Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
             _ => None,
         }) && self.settled.choices[choice.index()].reactive
+            // An `<else>`, or a case whose condition is written `true`,
+            // is shown whenever no case before it is: never missing.
             && !self.settled.choices[choice.index()]
                 .conditions
                 .iter()
-                .any(|c| c.is_none())
+                .any(|c| {
+                    c.is_none_or(|a| {
+                        self.rd()
+                            .attr_text(a)
+                            .is_some_and(|t| t.trim().eq_ignore_ascii_case("true"))
+                    })
+                })
         {
             let written = self.dast.macro_written(m);
             let tag = self.dast.str(node).to_string();
