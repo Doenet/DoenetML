@@ -11,9 +11,9 @@
  * `DocViewer/unenteredEdits.cy.js` (#2934): the same documents and checks.
  * Where the original brought the point back with `callAction1`, which the
  * prototype doesn't have, it is dragged back ("how the point comes back
- * doesn't matter"). The cells core gives what is in a `<case>` its own
- * name as its id (`#pw`), where `DoenetViewer` prefixes the
- * conditionalContent's (`cc.pw`).
+ * doesn't matter"). What is in a `<case>` gets the conditionalContent's
+ * name as a prefix in its id (`#cc\\.pw`), as in `DoenetViewer` (CORE-REQUESTS
+ * row 213).
  *
  * The drags here are real mouse input through the browser (the devtools
  * protocol), not a synthesized `pointerdown`, which wouldn't move focus
@@ -124,7 +124,7 @@ describe(
             cy.get("#px").should("not.have.text", "x: 0");
 
             // the copy it made has the edit entered
-            cy.get("#pc").should("have.text", "copy's value: 4");
+            cy.get("#cc\\.pc").should("have.text", "copy's value: 4");
         });
 
         it("an input in a case a drag hides enters its edit when shown again", () => {
@@ -146,22 +146,22 @@ describe(
             });
 
             cy.get("#pv").should("have.text", "x: 1");
-            cy.get("#w textarea").type("{end}{backspace}4", {
+            cy.get("#cc\\.w textarea").type("{end}{backspace}4", {
                 force: true,
             });
             cy.get("#pv").should("have.text", "x: 1");
 
             dragInGraph([0, 0], [5, 0]);
-            cy.get("#pw").should("not.exist");
+            cy.get("#cc\\.pw").should("not.exist");
 
             // shown again: how the point comes back doesn't matter
             // A moment after the case is hidden before the next drag: one
             // begun at once misses the point.
             cy.wait(1000);
             dragInGraph([5, 0], [0, 0]);
-            cy.get("#pw").should("exist");
+            cy.get("#cc\\.pw").should("exist");
             cy.get("#pv").should("have.text", "x: 4");
-            cy.get("#w .mq-editable-field").should("contain.text", "4");
+            cy.get("#cc\\.w .mq-editable-field").should("contain.text", "4");
         });
     },
 );
