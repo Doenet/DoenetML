@@ -16,6 +16,10 @@
 //! one the text `"Infinity"` or `"-Infinity"`), `"t"` (text) or
 //! `"m"` (an expression as text), and a value is restored only into a cell
 //! of its kind.
+//!
+//! What a student changed in an iteration or a branch the document no longer
+//! holds is saved as it was when it was dropped, after the entries of the
+//! cells there are, so it comes back though the reload came between (#3795).
 
 use crate::fx::HashMap;
 use std::sync::Arc;
@@ -24,13 +28,16 @@ use serde_json::{Value, json};
 
 use super::{CellIdx, Document};
 use crate::Error;
-use crate::build::ScopeId;
+use crate::build::{ScopeId, TemplateSlot};
 use crate::compile::ir::ElemKey;
 use crate::program::ValueType;
 use crate::session::Parked;
 
 /// The saved state format `save_state` writes and `restore_state` reads.
 const FORMAT: u64 = 3;
+
+/// The essential cells by what they are saved under.
+type CellsByKey = HashMap<(ScopeId, ElemKey, u32), CellIdx>;
 
 /// Saved state: the essential cells a session changed, saved as JSON and
 /// restored, keyed by scope path.
@@ -69,88 +76,37 @@ impl Document {
                 self.loaded.keys.key_text(key)
             ]));
         }
-        // The essential cells by what they are saved under: an edit's base
-        // is saved as the value it was typed over (SAVING-2.4).
-        let by_element: HashMap<(ScopeId, ElemKey, u32), usize> = st
-            .essential_slots
-            .iter()
-            .zip(&st.essential_keys)
-            .enumerate()
-            .map(|(i, (&(scope, _), &(key, prop)))| ((scope, key, prop), self.n_const + i))
-            .collect();
+        let cells = self.cells_by_key();
         let mut out = Vec::new();
-        for (i, &(scope, tslot)) in st.essential_slots.iter().enumerate() {
-            if !self.session.touched.contains(&(scope, tslot)) && !snapshots.contains(&i) {
-                continue;
+        for (i, at) in st.essential_slots.iter().enumerate() {
+            if (self.session.touched.contains(at) || snapshots.contains(&i))
+                && let Some(entry) = self.saved_entry(i, &cells, &mut scratch)
+            {
+                out.push(entry);
             }
-            let (key, prop) = st.essential_keys[i];
-            // A hidden slot that holds no shared state has no name to save
-            // it by.
-            let Some(prop) = self.loaded.keys.prop_key(key, prop) else {
-                continue;
-            };
-            // Where the reader's focus is is not saved, as the current core
-            // does not save it (`doNotSave`): a reload starts unfocused.
-            if prop == "focused" {
-                continue;
-            }
-            // The essential cells follow the constants.
-            let c = self.n_const + i;
-            let cell = CellIdx::from_index(c);
-            let v = self.cells[c];
-            // An edit typed over the value entered (`immediateBase` as
-            // that value): saved as the prop it equals, not as a handle,
-            // which a reload makes anew (CORE-REQUESTS row 43).
-            let entered = (prop == "immediateBase")
-                .then(|| {
-                    ["expr", "value"].into_iter().find(|name| {
-                        self.loaded
-                            .keys
-                            .prop_named(key, name)
-                            .and_then(|p| by_element.get(&(scope, key, p)))
-                            .is_some_and(|&e| self.cells[e].to_bits() == v.to_bits())
-                    })
-                })
-                .flatten();
-            let as_text = self.loaded.keys.key_type(key).saved_as_text(&prop);
-            let (kind, value) = match self.value_types[c] {
-                _ if let Some(name) = entered => ("e", json!(name)),
-                // A coordinate that is no number, as the math it stands
-                // for (ADR 0139).
-                _ if let Some(h) = crate::program::symbolic_handle(v) => (
-                    "s",
-                    self.math
-                        .engine
-                        .saved_form(crate::sym::Handle::new(h), &mut scratch),
-                ),
-                _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
-                // A number with the exact number a reader typed beside it
-                // (ADR 0141): both.
-                ValueType::Number if let Some(&h) = self.sym.exact.get(&cell) => (
-                    "x",
-                    json!({
-                        "n": number(v),
-                        "m": self.math.engine.saved_form(crate::sym::Handle::new(h), &mut scratch),
-                    }),
-                ),
-                // A string id in a number cell, as its text.
-                _ if as_text => ("t", json!(self.text_value(cell))),
-                ValueType::Number => ("n", number(v)),
-                ValueType::Text => ("t", json!(self.text_value(cell))),
-                ValueType::Math => ("m", self.saved_math(cell, &mut scratch)),
-            };
-            let mut entry = vec![
-                self.scope_path(scope),
-                json!(self.loaded.keys.key_text(key)),
-                json!(prop),
-                json!(kind),
-                value,
-            ];
-            if self.loaded.keys.is_view(key, &prop) {
-                entry.push(number(st.essential_defaults[i]));
-            }
-            out.push(Value::Array(entry));
         }
+        // What the student changed in a scope the document no longer holds.
+        // By its text, so the order is the same after a reload.
+        let mut withheld: Vec<(String, &Value)> = self
+            .session
+            .withheld
+            .iter()
+            .filter(|(at, _)| !cells.contains_key(at))
+            .map(|(_, entry)| (entry.to_string(), entry))
+            .collect();
+        withheld.sort_by(|a, b| a.0.cmp(&b.0));
+        out.extend(withheld.into_iter().map(|(_, entry)| entry.clone()));
+        // The copies made in such a scope are made still (ADR 0056).
+        let live: crate::fx::HashSet<_> = self.copies_made().iter().map(|c| c.key).collect();
+        let mut gone: Vec<String> = Vec::new();
+        for &(scope, key) in self.session.made.iter() {
+            if !live.contains(&(scope, key)) {
+                let copy = json!([self.scope_path(scope), self.loaded.keys.key_text(key)]);
+                gone.push(copy.to_string());
+            }
+        }
+        gone.sort();
+        made.extend(gone.iter().filter_map(|c| serde_json::from_str(c).ok()));
         let doc = format!("{:016x}", self.loaded.version);
         let mut saved = json!({ "v": FORMAT, "core": crate::RELEASE, "doc": doc, "state": out });
         if !made.is_empty() {
@@ -164,6 +120,145 @@ impl Document {
             saved["sampleSeed"] = json!(format!("{:016x}", v.sample_seed));
         }
         saved.to_string()
+    }
+
+    /// Every essential cell by what it is saved under: its scope, element
+    /// key and position.
+    fn cells_by_key(&self) -> CellsByKey {
+        let st = &self.structure;
+        st.essential_slots
+            .iter()
+            .zip(&st.essential_keys)
+            .enumerate()
+            .map(|(i, (&(scope, _), &(key, prop)))| {
+                ((scope, key, prop), CellIdx::from_index(self.n_const + i))
+            })
+            .collect()
+    }
+
+    /// The entry essential cell `i` is saved as, whether or not it was
+    /// touched; none for one that is never saved. An edit's base is saved as
+    /// the value it was typed over (SAVING-2.4), found in `cells`.
+    fn saved_entry(
+        &self,
+        i: usize,
+        cells: &CellsByKey,
+        scratch: &mut crate::sym::Engine,
+    ) -> Option<Value> {
+        let st = &self.structure;
+        let (scope, _) = st.essential_slots[i];
+        let (key, prop) = st.essential_keys[i];
+        // A hidden slot that holds no shared state has no name to save
+        // it by.
+        let prop = self.loaded.keys.prop_key(key, prop)?;
+        // Where the reader's focus is is not saved, as the current core
+        // does not save it (`doNotSave`): a reload starts unfocused.
+        if prop == "focused" {
+            return None;
+        }
+        // The essential cells follow the constants.
+        let c = self.n_const + i;
+        let cell = CellIdx::from_index(c);
+        let v = self.cells[c];
+        // An edit typed over the value entered (`immediateBase` as
+        // that value): saved as the prop it equals, not as a handle,
+        // which a reload makes anew (CORE-REQUESTS row 43).
+        let entered = (prop == "immediateBase")
+            .then(|| {
+                ["expr", "value"].into_iter().find(|name| {
+                    self.loaded
+                        .keys
+                        .prop_named(key, name)
+                        .and_then(|p| cells.get(&(scope, key, p)))
+                        .is_some_and(|&e| self.cells[e.index()].to_bits() == v.to_bits())
+                })
+            })
+            .flatten();
+        let as_text = self.loaded.keys.key_type(key).saved_as_text(&prop);
+        let (kind, value) = match self.value_types[c] {
+            _ if let Some(name) = entered => ("e", json!(name)),
+            // A coordinate that is no number, as the math it stands
+            // for (ADR 0139).
+            _ if let Some(h) = crate::program::symbolic_handle(v) => (
+                "s",
+                self.math
+                    .engine
+                    .saved_form(crate::sym::Handle::new(h), scratch),
+            ),
+            _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
+            // A number with the exact number a reader typed beside it
+            // (ADR 0141): both.
+            ValueType::Number if let Some(&h) = self.sym.exact.get(&cell) => (
+                "x",
+                json!({
+                    "n": number(v),
+                    "m": self.math.engine.saved_form(crate::sym::Handle::new(h), scratch),
+                }),
+            ),
+            // A string id in a number cell, as its text.
+            _ if as_text => ("t", json!(self.text_value(cell))),
+            ValueType::Number => ("n", number(v)),
+            ValueType::Text => ("t", json!(self.text_value(cell))),
+            ValueType::Math => ("m", self.saved_math(cell, scratch)),
+        };
+        let mut entry = vec![
+            self.scope_path(scope),
+            json!(self.loaded.keys.key_text(key)),
+            json!(prop),
+            json!(kind),
+            value,
+        ];
+        if self.loaded.keys.is_view(key, &prop) {
+            entry.push(number(st.essential_defaults[i]));
+        }
+        Some(Value::Array(entry))
+    }
+
+    /// The entries of what a student changed that `built`, about to take
+    /// this build's place, has no cell for, by what each is saved under
+    /// (#3795): encoded now, while the cells holding it are here. A made
+    /// copy's own values are among them, whatever its source holds by the
+    /// time it is made again.
+    pub(super) fn withheld_by(
+        &self,
+        built: &super::Built,
+    ) -> Vec<((ScopeId, ElemKey, u32), Value)> {
+        let st = &self.structure;
+        let mut gone: HashMap<(ScopeId, TemplateSlot), usize> = HashMap::default();
+        for (i, at) in st.essential_slots.iter().enumerate() {
+            if self.session.touched.contains(at) {
+                gone.insert(*at, i);
+            }
+        }
+        for &(_, cell, _) in &st.copy_seeds {
+            let i = cell.index() - self.n_const;
+            let (scope, _) = st.essential_slots[i];
+            if self.copy_is_made((scope, st.essential_keys[i].0)) {
+                gone.insert(st.essential_slots[i], i);
+            }
+        }
+        if gone.is_empty() {
+            return Vec::new();
+        }
+        for at in &built.structure.essential_slots {
+            gone.remove(at);
+        }
+        if gone.is_empty() {
+            return Vec::new();
+        }
+        let cells = self.cells_by_key();
+        let mut scratch = crate::sym::Engine::new();
+        let mut at: Vec<usize> = gone.into_values().collect();
+        at.sort_unstable();
+        at.into_iter()
+            .filter_map(|i| {
+                let ((scope, _), (key, prop)) = (st.essential_slots[i], st.essential_keys[i]);
+                Some((
+                    (scope, key, prop),
+                    self.saved_entry(i, &cells, &mut scratch)?,
+                ))
+            })
+            .collect()
     }
 
     /// Apply saved state to a freshly loaded document and recompute,
@@ -204,19 +299,12 @@ impl Document {
             .and_then(Value::as_array)
             .ok_or_else(|| Error::Unsupported("saved state without a `state` array".into()))?;
         // The live cells by the key they are saved under.
-        let st = &self.structure;
-        let by_element: HashMap<(ScopeId, ElemKey, u32), CellIdx> = st
-            .essential_slots
-            .iter()
-            .zip(&st.essential_keys)
-            .enumerate()
-            .map(|(i, (&(scope, _), &(key, prop)))| {
-                ((scope, key, prop), CellIdx::from_index(self.n_const + i))
-            })
-            .collect();
+        let by_element = self.cells_by_key();
         let keys = self.loaded.keys.clone();
         let by_text = keys.by_text();
         let mut bases = Vec::new();
+        // The same of an iteration waiting for its scope.
+        let mut parked_bases = Vec::new();
         // Exact numbers restored beside their numbers (ADR 0141).
         let mut exact: Vec<(CellIdx, u32)> = Vec::new();
         for e in entries {
@@ -269,13 +357,19 @@ impl Document {
                 if !parked_kind.fits(self.value_types[c], default) {
                     continue;
                 }
+            } else {
+                // Saved again as it is until its scope is made (#3795).
+                Arc::make_mut(&mut self.session.withheld).insert((scope, key, prop), e.clone());
             }
             // An edit's base saved as the value it was typed over: that
             // value, once every entry is restored.
             if kind == "e" {
                 let entered = raw.as_str().ok_or_else(bad)?;
-                if let (Some(cell), Some(of)) = (live, keys.prop_named(key, entered)) {
-                    bases.push((cell, (scope, key, of)));
+                if let Some(of) = keys.prop_named(key, entered) {
+                    match live {
+                        Some(cell) => bases.push((cell, (scope, key, of))),
+                        None => parked_bases.push(((scope, key, prop), of, parked_kind)),
+                    }
                 }
                 continue;
             }
@@ -366,6 +460,15 @@ impl Document {
                 self.built.cells[cell.index()] = self.built.cells[entered.index()];
                 let at = self.structure.essential_slots[cell.index() - self.n_const];
                 Arc::make_mut(&mut self.session.touched).insert(at);
+            }
+        }
+        for (at, of, kind) in parked_bases {
+            if let Some(&entered) = self.session.parked.get(&(at.0, at.1, of)) {
+                let base = Parked {
+                    value: entered.value,
+                    ..kind
+                };
+                self.session.parked.insert(at, base);
             }
         }
         // The copies made before the reload are made (ADR 0056).

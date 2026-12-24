@@ -721,6 +721,7 @@ impl Emit<'_> {
             values: self.x.session.values.clone(),
             counts: self.x.session.counts.clone(),
             parked,
+            withheld: self.x.session.withheld.clone(),
             touched,
             made: self.x.session.made.clone(),
             runtime_strings,
