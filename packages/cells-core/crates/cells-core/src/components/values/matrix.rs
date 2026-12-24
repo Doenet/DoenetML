@@ -4,8 +4,9 @@
 
 use crate::compile::api::*;
 use crate::components::define::*;
+use crate::components::values::math::level_post;
 use crate::error::{Error, Result};
-use crate::program::{Post, SymKind};
+use crate::program::{Post, Simplify, SymKind};
 
 component! {
     /// `<matrix>`: a math cell holding a matrix, of its `<row>`s (each a
@@ -69,7 +70,10 @@ component! {
         numRows: Value,
         numColumns: Value,
         defaultEntry: Text,
-        simplify: On,
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
         // How the text of its entries is read, a row's and a column's
@@ -178,10 +182,25 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         lines.push(line);
     }
+    // A keyword `simplify` does not take is an error at it, and the matrix
+    // is made as if it were not written (DIAGNOSTICS-2.8).
+    let written = attrs.simplify.as_deref();
+    let simplify = match level_post(written, attrs.expand) {
+        Ok(_) => written.and_then(crate::program::simplify_level),
+        Err(error) => {
+            ctx.error_not_boxing(&error);
+            None
+        }
+    }
+    .unwrap_or_default();
+    let (vectors, intervals) = (attrs.createVectors, attrs.createIntervals);
     let post = |rows: u32, cols: u32| Post::Matrix {
         rows,
         cols,
-        simplify: attrs.simplify,
+        simplify,
+        expand: attrs.expand,
+        vectors,
+        intervals,
     };
     // A `<math>` beside rows or columns is ignored; of several `<math>`
     // children, the last is used (REFERENCES-1.7). Each is a warning
@@ -209,13 +228,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let [ListPiece::Reference(p) | ListPiece::Element(p)] = others[..]
     {
         let id = entry_expr(ctx, &ListEntry::Ref(p))?;
-        let mut wiring = wiring_of(id, post_of(attrs.simplify));
+        let post = Post::normalized(simplify, attrs.expand);
+        let post = match simplify {
+            // A level is applied to no shapes made first: refused rather
+            // than one of the two left out.
+            Simplify::Level(_) if vectors || intervals => {
+                return Err(Error::Unsupported(
+                    "a <matrix> of one reference with createVectors or createIntervals and a simplify short of full"
+                        .into(),
+                ));
+            }
+            _ => post.with_shapes(vectors, intervals),
+        };
+        let mut wiring = wiring_of(id, post);
         assuming(
             ctx,
             &mut wiring,
-            attrs.simplify,
+            simplify,
+            attrs.expand,
             attrs.assumptions.as_deref(),
-            (id, post_of(attrs.simplify)),
+            (id, post),
         )?;
         return Ok(wiring);
     }
@@ -294,7 +326,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     assuming(
         ctx,
         &mut wiring,
-        attrs.simplify,
+        simplify,
+        attrs.expand,
         attrs.assumptions.as_deref(),
         (id, post),
     )?;
@@ -306,21 +339,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn assuming(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    simplify: bool,
+    simplify: Simplify,
+    expand: bool,
     assumptions: Option<&[crate::dast::NodeId]>,
     held: crate::components::operators::over_math::Held,
 ) -> Result<()> {
-    let full = simplify
-        && ctx
-            .written_attr_text("simplify")
-            .and_then(|t| crate::program::simplify_level(&t))
-            == Some(crate::program::Simplify::Full);
+    let full = simplify == Simplify::Full;
     let (expr, prop) = crate::components::operators::over_math::assuming(
         ctx,
         wiring,
         assumptions,
         full.then_some(held),
-        false,
+        expand,
         Wire::absent(),
     )?;
     if full && assumptions.is_some() {
@@ -359,11 +389,6 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
 /// names, a leaf of it, unsimplified.
 fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
     wiring_of(id, Post::None).finish().0
-}
-
-/// A matrix's post for an expression it holds as it is.
-fn post_of(simplify: bool) -> Post {
-    if simplify { Post::Simplify } else { Post::None }
 }
 
 /// An entry as the engine reads it: a piece of text as written, math text,

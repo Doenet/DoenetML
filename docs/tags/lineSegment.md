@@ -873,8 +873,8 @@ steps:
     - { do: typeMath, name: n, value: "3", expect: { shows: "[graph: lineSegment] [3] ＿ ＿" } }
 expectedFailures:
     cells:
-        ref: "#3447, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a endpoint the index names nothing for shows as ( ＿, ＿ ), not ＿; and the decided i0054 info is at each reference"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the decided i0054 info is at each reference"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[$n]"'
             - 'after the load: unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
@@ -882,7 +882,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[$n]"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.endpoints[2][$n]"'
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1432,12 +1431,6 @@ steps:
           references:
               - { ref: $k, value: 0 }
               - { ref: $K, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#4125"
-        reason: "a vertical segment reloads with no endpoints"
-        fails:
-            - "after a save and reload: <graph>"
 ```
 
 ```yaml case
@@ -1648,15 +1641,6 @@ expectedFailures:
             - "after step 1 (drag): $s.slope is"
             - "after step 2 (drag): $n is"
             - "after step 2 (drag): $t.slope is"
-            - "after step 3 (reload): $m is"
-            - "after step 3 (reload): $n is"
-            - "after step 3 (reload): $s.slope is"
-    cells:
-        ref: "#4125"
-        reason: "the slope Infinity is saved as null: a reload reads it as NaN, and the segments have no endpoints"
-        fails:
-            - "after step 3 (reload): renders s: endpoints"
-            - "after step 3 (reload): renders t: endpoints"
             - "after step 3 (reload): $m is"
             - "after step 3 (reload): $n is"
             - "after step 3 (reload): $s.slope is"

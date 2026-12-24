@@ -1295,15 +1295,23 @@ pub enum Post {
         expand: bool,
     },
     /// Its entries, a list by row, made a matrix of `rows` by `cols`
-    /// (ADR 0041, decision 8), then simplified as the flag says: a
+    /// (ADR 0041, decision 8), its entries' tuples made vectors and pairs
+    /// intervals, then simplified and expanded, as a `<math>`'s are: a
     /// `<matrix>`'s post.
     Matrix {
         /// How many rows.
         rows: u32,
         /// How many columns.
         cols: u32,
-        /// Simplified after.
-        simplify: bool,
+        /// How far it is simplified after.
+        simplify: Simplify,
+        /// Expanded after.
+        expand: bool,
+        /// Its entries' tuples made vectors (`createVectors`).
+        vectors: bool,
+        /// Its entries' tuples and arrays of two made intervals
+        /// (`createIntervals`).
+        intervals: bool,
     },
     /// Its numerator over its denominator, the blank when both are blank
     /// ([`Engine::as_fraction`](crate::sym::Engine::as_fraction)): a
@@ -1465,9 +1473,13 @@ impl Post {
                 rows,
                 cols,
                 simplify,
+                expand,
+                vectors,
+                intervals,
             } => {
                 let h = engine.matrix(h, rows, cols);
-                if simplify { engine.simplify(h) } else { h }
+                let h = engine.normalize_shapes(h, vectors, intervals);
+                Post::normalized(simplify, expand).apply(engine, h)
             }
             Post::Fraction => engine.as_fraction(h),
             Post::Reduce {
@@ -2201,6 +2213,7 @@ mod arity {
             OpSpec::Vec(VecOp::ProjectLine),
             OpSpec::Vec(VecOp::First { n: 3 }),
             OpSpec::Vec(VecOp::Choose { n: 3 }),
+            OpSpec::Vec(VecOp::ChooseY { n: 3 }),
             OpSpec::Vec(VecOp::Follow),
             OpSpec::Vec(VecOp::WeightedMean { n: 3 }),
             OpSpec::Vec(VecOp::Clamp),
@@ -2534,6 +2547,7 @@ mod arity {
                 VecOp::ProjectLine => 8,
                 VecOp::First { .. } => 9,
                 VecOp::Choose { .. } => 10,
+                VecOp::ChooseY { .. } => 171,
                 VecOp::Follow => 150,
                 VecOp::WeightedMean { .. } => 11,
                 VecOp::Clamp => 12,
@@ -2720,7 +2734,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 171;
+    const N_TAGS: usize = 172;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
