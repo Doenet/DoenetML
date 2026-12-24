@@ -2486,7 +2486,6 @@ expectedFailures:
         ref: "#2987"
         reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath)'
             - 'after step 2 (typeMath)'
             - 'after step 3 (typeMath)'
@@ -2992,14 +2991,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$gr.x"'
             - 'after the load: unexpected warning doenet-w0200 at "$gr.P.x"'
             - 'after the load: unexpected warning doenet-w0104 at "$gcc.numItems"'
-    cells:
-        ref: "#3853"
-        reason: "a group holding one collection has no numItems and no index, and a reference to a repeat, a collect or a conditionalContent in it is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$gc.numItems"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gs.numItems"'
-            - 'after the load: unexpected error cells-not-indexable at "$gs[1]"'
 ```
 
 ```yaml case
@@ -3182,13 +3173,6 @@ doenetML: |
     <p name="q">$g.P.x</p>
 expect:
     showsOf: [{ name: q, shows: "1" }]
-expectedFailures:
-    cells:
-        ref: "#3853"
-        reason: "a name and a property after a group are refused: only $name.prop is read"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$g.P.x"'
 ```
 
 ```yaml case
@@ -5231,7 +5215,6 @@ expectedFailures:
         ref: "#3780, #3630"
         reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 

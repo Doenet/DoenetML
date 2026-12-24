@@ -51,7 +51,7 @@ fn an_extended_points_echo_is_its_referents() {
 fn a_graphical_objects_label_and_dimension_read_back() {
     let doc = load(
         r#"<graph><shortDescription>G</shortDescription>
-        <circle name="c"><label>C</label></circle><polygon name="q" vertices="(0,0) (1,0) (0,1)" label="Q"/>
+        <circle name="c"><label>C</label></circle><polygon name="q" vertices="(0,0) (1,0) (0,1)"><label>Q</label></polygon>
         <angle name="a" labelIsName/><equilibriumLine name="e" stable="false"><label>E</label>y=1</equilibriumLine>
         <circle name="d" extend="$c"/><triangle name="t"/></graph>
         <p name="p">$c.label $q.label $a.label $e.label $d.label $e.stable</p>
