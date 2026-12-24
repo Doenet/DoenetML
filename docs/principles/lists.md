@@ -1371,15 +1371,6 @@ expect:
     references:
         - { ref: $pg.numVertices, value: 3 }
         - { ref: $c.numVertices, value: 3 }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points gives only its first point as vertices"
-        fails:
-            - "after the load: renders pg: vertices"
-            - "after the load: renders c: vertices"
-            - "after the load: $pg.numVertices is"
-            - "after the load: $c.numVertices is"
 ```
 
 ```yaml case
@@ -1421,12 +1412,6 @@ doenetML: |
 expect:
     renders:
         s: { endpoints: [[1, 2], [3, 4]] }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points gives only its first point as an endpoint"
-        fails:
-            - "after the load: renders s: endpoints"
 ```
 
 ```yaml case
