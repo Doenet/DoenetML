@@ -1381,6 +1381,20 @@ impl<'a> Planning<'a> {
     }
 
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        // Entry `k` of a point's `xs` (#2989) is its coordinate `k`, by
+        // position, which a write reaches as the point's own.
+        if let Some(rp) = self.ar.refs[p.index()].prop
+            && rp.sel.is_list_parts()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some(&part) = rp.sel.parts().get(k.wrapping_sub(1))
+        {
+            let mut one = self.ar.refs[p.index()].clone();
+            one.prop = Some(RefProp::of(
+                rp.of,
+                PropSel::At(PropAt::Position(part as usize)),
+            ));
+            return self.ar.push_ref(one);
+        }
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);
         // An entry of a math's `list` is that entry of what it holds.
