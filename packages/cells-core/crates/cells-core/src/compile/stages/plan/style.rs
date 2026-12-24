@@ -110,7 +110,7 @@ impl<'a> Planning<'a> {
             .get(pi)?
         {
             Source::Leaf(Leaf::Const(v)) => (v.round() == 0.0).then_some(false),
-            Source::Leaf(Leaf::Given(v)) => (v.round() == 0.0).then_some(true),
+            Source::Leaf(Leaf::Given(v, _)) => (v.round() == 0.0).then_some(true),
             _ => None,
         }?;
         Some((rt, re, pi, given))

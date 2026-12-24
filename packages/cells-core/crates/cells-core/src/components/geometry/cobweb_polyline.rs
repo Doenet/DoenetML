@@ -183,10 +183,10 @@ fn measures(
     }
     match &attrs.numPoints {
         // No vertex: a length of 0, and no center.
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if *v <= 0.0 => {
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if *v <= 0.0 => {
             return [Wire::constant(0.0), Wire::absent(), Wire::absent()];
         }
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if v.is_finite() => {}
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {}
         None => {}
         Some(_) => {
             let w = ctx.warn(
@@ -240,7 +240,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     // Its cap: a literal `numPoints`'s, else the most it holds.
     let cap = match &attrs.numPoints {
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if v.is_finite() => {
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
             let n = v.round().max(1.0) as usize;
             if n > MAX_VERTICES {
                 ctx.warn(

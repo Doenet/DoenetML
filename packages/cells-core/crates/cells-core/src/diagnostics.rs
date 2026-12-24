@@ -314,7 +314,7 @@ impl Error {
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
-            Error::AtAttr { error, .. } => error.args(),
+            Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
@@ -386,7 +386,7 @@ impl Error {
     pub fn code(&self) -> &'static str {
         use Error::*;
         match self {
-            AtAttr { error, .. } => error.code(),
+            AtAttr { error, .. } | AtNode { error, .. } => error.code(),
             Several(list) => list[0].code(),
             Json(_) => "cells-invalid-json",
             WireFormat(_) => "cells-invalid-wire-format",
@@ -447,8 +447,8 @@ impl Error {
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
-            BadIndex(_) => "cells-bad-index",
-            NotIndexable(_) | PastIteration(..) | IndexIntoGroup(..) => "cells-not-indexable",
+            BadIndex(_) | IndexBelowOne(_) | IndexPastEnd(_) => "cells-bad-index",
+            NotIndexable(_) | IndexIntoSeveral { .. } => "cells-not-indexable",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",

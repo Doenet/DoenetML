@@ -153,6 +153,48 @@ spec! {
         expect { "a.expr" = "(1, 2, 7)", "b.expr" = "{1, 2}", "d.expr" = "(0, 1, 2)" }
     }
 
+    // LISTS-2.9, INTERACTION-1.3 (#4706): each item written where it
+    // stands, the value beside the list held as its own; an entry of
+    // another count, or one that changes an item no write reaches, takes
+    // nothing.
+    case "a math of a list and a value in brackets is written item by item, all or none" {
+        doenet r#"<setup><list name="l" type="math"/><list name="m" type="math">a b</list></setup>
+                  <math name="b">($l, x)</math><math name="c">($m, x)</math>
+                  <math name="s">[$m, x]</math>
+                  <math name="p">($g, x)</math><collect name="g" componentType="math" from="$h"/>
+                  <group name="h"><math>u</math><math>v</math></group>
+                  <mathInput name="bi" bindValueTo="$b"><label>b</label></mathInput><mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>
+                  <mathInput name="pi" bindValueTo="$p"><label>p</label></mathInput>"#;
+        expect { "b.expr" = "x", "c.expr" = "(a, b, x)", "s.expr" = "[a, b, x]", "p.expr" = "(u, v, x)" }
+        request { "bi.expr" = "y" }
+        expect { "b.expr" = "y", "c.expr" = "(a, b, x)" }
+        request { "ci.expr" = "(d,b,z)" }
+        expect { "c.expr" = "(d, b, z)", "s.expr" = "[d, b, x]" }
+        request { "ci.expr" = "(d,z)" }
+        dropped(1)
+        expect { "c.expr" = "(d, b, z)" }
+        request { "pi.expr" = "(u,w,z)" }
+        dropped(1)
+        expect { "p.expr" = "(u, v, x)" }
+        request { "pi.expr" = "(u,v,z)" }
+        expect { "p.expr" = "(u, v, z)" }
+    }
+
+    case "a value in brackets beside a sequence stays as the sequence's length changes" {
+        doenet r#"<number name="n">2</number><sequence name="l" length="$n"/>
+                  <math name="r">($l, x)</math>
+                  <mathInput name="ri" bindValueTo="$r"><label>r</label></mathInput><mathInput name="ni" bindValueTo="$n"><label>n</label></mathInput>"#;
+        expect { "r.expr" = "(1, 2, x)" }
+        request { "ri.expr" = "(1,2,y)" }
+        request { "ni.value" = 3 }
+        expect { "r.expr" = "(1, 2, 3, y)" }
+        request { "ni.value" = 0 }
+        expect { "r.expr" = "y" }
+        request { "ri.expr" = "z" }
+        request { "ni.value" = 1 }
+        expect { "r.expr" = "(1, z)" }
+    }
+
     case "format=latex reads LaTeX" {
         doenet r#"<math name="m" format="latex">\frac{x}{z}</math>
                   <math name="h" format="latex">\frac{1}{2}</math>

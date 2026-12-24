@@ -209,9 +209,6 @@ pub mod boolean_input {
         combined_props {
             anchor: [anchorX, anchorY],
         }
-        alternate_names {
-            immediateValueChanged: valueChanged,
-        }
         // Drawn as a button that stays pressed (booleanInput.toggle-button).
         presentation { asToggleButton }
         attributes {

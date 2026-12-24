@@ -399,7 +399,7 @@ fn preselect_warnings(
         return;
     }
     let n = attrs.choices.len() as f64;
-    if let Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = attrs.preselectChoice
+    if let Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = attrs.preselectChoice
         && !(v.fract() == 0.0 && v >= 1.0 && v <= n)
     {
         ctx.warn_at_attribute(
@@ -436,6 +436,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(text), _) | (None, Some(text)) => written(text),
         (None, None) => ctx.extend_shown().is_none() && ctx.parent_flag("inline"),
     };
+    // `labelPosition` places a dropdown's label; a list of buttons has its
+    // label above it, so there it changes nothing (choiceInput.label-position,
+    // #3728). An `inline` that is no literal decides neither at load.
+    if !inline
+        && ctx.written_attr_nodes("labelPosition").is_some()
+        && (ctx.written_attr_nodes("inline").is_none() || ctx.written_attr_text("inline").is_some())
+    {
+        ctx.warn_at_attribute(
+            "labelPosition",
+            "doenet-w0012",
+            "labelPosition is ignored for non-inline choiceInput",
+            &[],
+        );
+    }
     // A dropdown shows its choices as text: an inline extend of a source
     // with an input in a choice can't (REFERENCES-1.11).
     if inline

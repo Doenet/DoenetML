@@ -1650,13 +1650,6 @@ steps:
       name: mi
       value: 2y+1
       expect: { shows: "y [2 y + 1]" }
-expectedFailures:
-    cells:
-        ref: "#3601"
-        reason: "the input shows an empty box, and an entry does nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1696,13 +1689,6 @@ steps:
       name: mi
       value: 2z
       expect: { shows: "x [2 z]" }
-expectedFailures:
-    cells:
-        ref: "#3607"
-        reason: "bindValueTo is used: the input shows x, and an entry writes m"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ## `<mathInput list>`
@@ -1793,12 +1779,6 @@ doenetML: <booleanInput name="b"/><mathInput name="mi" list="$b"/>
 expect:
     diagnostics:
         - { level: error, marks: list="$b", code: doenet-e0090 }
-expectedFailures:
-    cells:
-        ref: "#3625"
-        reason: "no error: the input is made a plain one"
-        fails:
-            - 'after the load: no error at "list=\"$b\""'
 ```
 
 ```yaml case

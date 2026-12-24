@@ -511,21 +511,25 @@ impl SourceReader<'_> {
     /// stands for no value: `doenet-e0100` at it, naming the tag it is
     /// written in (REFERENCES-1.11), and true.
     pub(in crate::compile) fn report_input_in_value(&self, ar: &mut Arenas, n: NodeId) -> bool {
-        let d = self.dast;
-        let Some(input) = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input()) else {
+        let Some(error) = self.input_in_value(n) else {
             return false;
         };
+        ar.error_at(n, &error);
+        true
+    }
+
+    /// The error of element `n`, written where a value is read, when it is
+    /// an input.
+    pub(in crate::compile) fn input_in_value(&self, n: NodeId) -> Option<Error> {
+        let d = self.dast;
+        let input = ComponentType::from_tag(d.str(n)).filter(|c| c.is_input())?;
         let parent = NodeId::below(d.len())
             .find(|&p| d.kind(p) == NodeKind::Element && d.children(p).contains(&n))
             .map_or("", |p| d.str(p));
-        ar.error_at(
-            n,
-            &Error::InputNotShown {
-                input: input.tag().into(),
-                tag: parent.into(),
-            },
-        );
-        true
+        Some(Error::InputNotShown {
+            input: input.tag().into(),
+            tag: parent.into(),
+        })
     }
 
     /// Whether node `n` (a `$ref`, or an element in a value position)

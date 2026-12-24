@@ -493,7 +493,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(
         crate::components::derived::DERIVED
             .iter()
-            .filter(|d| d.of_type(t))
+            .filter(|d| d.of_type(t) && d.name != crate::components::derived::OWN_HIDE)
             .map(|d| d.name),
     );
     // An answer's responses, records a reference reaches by name

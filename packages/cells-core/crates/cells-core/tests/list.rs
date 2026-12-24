@@ -468,3 +468,94 @@ fn a_point_whose_dimension_a_value_gives_is_read_and_written_whole() {
     );
     assert_eq!(common::text(&doc, "b"), "(4, 5, 6)|(4, 5, 6)");
 }
+
+#[test]
+fn an_extend_of_an_entry_of_any_dimension_is_that_entry() {
+    // #2989: a list with an entry of three coordinates is a list over a
+    // value, settled after the extends are planned. An extend of an entry
+    // past the first reads it whole, drags and writes as it does, and is
+    // fixed where the list is.
+    let mut doc = load(
+        r#"<list name="pl" type="point">(1,2) (3,4,5)</list><list name="vl" type="vector">(1,2) (3,4,5)</list>
+        <point name="A" extend="$pl[2]"/><vector name="V" extend="$vl[2]"/><number name="z" extend="$pl[2].z"/>
+        <p name="p">$A|$A.numDimensions|$z|$V|<point extend="$pl[1]"/>|<point extend="$pl[7]"/></p>
+        <p name="l">$pl|$vl</p>
+        <updateValue name="u1" target="$A.x" type="number" newValue="9"/>
+        <updateValue name="u2" target="$V.y" type="number" newValue="8"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(3, 4, 5)|3|5|(3, 4, 5)|(1, 2)|\u{ff3f}");
+    for u in ["u1", "u2"] {
+        let c = doc.resolve_path(u).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(text(&doc, "l"), "(1, 2), (9, 4, 5)|(1, 2), (3, 8, 5)");
+    assert_eq!(text(&doc, "p"), "(9, 4, 5)|3|5|(3, 8, 5)|(1, 2)|\u{ff3f}");
+
+    let doc = load(
+        r#"<mathInput name="mi" prefill="((1,2),(3,4))"/><list name="pl" type="point" fixed>$mi</list>
+        <point name="A" extend="$pl[1]"/><p name="p">$A.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "true");
+}
+
+#[test]
+fn what_reads_a_point_whose_dimension_a_value_gives_reads_every_coordinate() {
+    // #2989: its `xs`, its LaTeX, and a point or a vector made of it, in
+    // any order, by any index, have as many coordinates as it has.
+    let setup = r#"<list name="pl" type="point">(1,2) (3,4,5)</list><number name="n">2</number>
+        <mathInput name="mi" prefill="(1,2,3)"/><point name="B">$mi</point><point name="F">(6,7,8)</point>"#;
+    for (read, shown) in [
+        (
+            "$pl[2].xs|$pl[1].xs|$pl[$n].xs|$B.xs",
+            "3, 4, 5|1, 2|3, 4, 5|1, 2, 3",
+        ),
+        (
+            "$pl[2].coords.latex|$pl[1].coords.latex",
+            r"\left( 3, 4, 5 \right)|\left( 1, 2 \right)",
+        ),
+        (
+            "<point>$pl[2]</point>|<point>$pl[1]</point>|<point>$pl[$n]</point>|<point z='9'>$pl[1]</point>",
+            "(3, 4, 5)|(1, 2)|(3, 4, 5)|(1, 2, 9)",
+        ),
+        // Read before it is written, and through an extend.
+        (
+            "<point>$Y</point>|<point name='Y' extend='$Z'/>|<point name='Z'>$B</point>",
+            "(1, 2, 3)|(1, 2, 3)|(1, 2, 3)",
+        ),
+        (
+            "<vector name='A'>$pl[2]</vector>|$A.head|$A.tail|<vector extend='$A'/>|<vector>$pl[1]</vector>",
+            "(3, 4, 5)|(3, 4, 5)|(0, 0, 0)|(3, 4, 5)|(1, 2)",
+        ),
+        (
+            "<vector>$F</vector>|<vector tail='(1,2,3)' head='$F'/>",
+            "(6, 7, 8)|(5, 5, 5)",
+        ),
+        // Pieces of other dimensions: no value.
+        (
+            "<vector tail='(1,1)' head='$pl[1]'/>|<vector tail='(1,1)' head='$pl[2]'/>|<vector tail='$pl[1]' head='$pl[2]'/>|<vector tail='$pl[1]' head='$pl[1]'/>",
+            "(0, 1)|\u{ff3f}|\u{ff3f}|(0, 0)",
+        ),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{read}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{read}");
+    }
+
+    // A write through one reaches the value.
+    for (target, value) in [("P", "(7,7,7)"), ("P.z", "9"), ("V.head", "(8,8,8)")] {
+        let mut doc = load(&format!(
+            r#"{setup}<point name="P">$pl[2]</point><vector name="V">$pl[2]</vector><p name="p">$pl</p>
+            <updateValue name="u" target="${target}" newValue="{value}"/>"#
+        ))
+        .unwrap();
+        let c = doc.resolve_path("u").unwrap();
+        doc.act(c, "updateValue", &[]);
+        let shown = match target {
+            "P" => "(1, 2), (7, 7, 7)",
+            "P.z" => "(1, 2), (3, 4, 9)",
+            _ => "(1, 2), (8, 8, 8)",
+        };
+        assert_eq!(text(&doc, "p"), shown, "{target}");
+    }
+}

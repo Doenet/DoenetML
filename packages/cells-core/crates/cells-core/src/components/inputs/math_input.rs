@@ -225,6 +225,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
+    // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
+    let has_content = !matches!(attrs.children.value, ChildValue::Blank);
+    if has_content {
+        attrs.bindValueTo = None;
+    }
     let unbound = unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
@@ -268,19 +273,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // CORE-REQUESTS row 168).
     if attrs.bindValueTo.is_none()
         && !unbound
+        && !has_content
         && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
         // One reference alone is a binding the record read (a list's is
         // none), not an expression.
         && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
         && let Some(id) = ctx.content_math(&nodes)
     {
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            Source::Flow(Flow::MathHandle(id, Post::None)).into(),
-            defaults,
-        );
+        let (value, expr) = formula(ctx, id, &nodes);
+        planned(&mut wiring, min_width, value, expr, defaults);
         return Ok(wiring);
     }
     // A list input bound to a list: the list of its entries, which typing
@@ -480,6 +481,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         GivenId::Children(0)
     };
+    // Its content a formula, text and references mixed
+    // (`<mathInput>2$m+1</mathInput>`): that math, its expression the
+    // input's, which typing writes back through (mathInput.child-formula,
+    // INTERACTION-1.3, #3601).
+    if attrs.bindValueTo.is_none()
+        && attrs.prefill.is_none()
+        && attrs.children.references > 0
+        && matches!(attrs.children.value, ChildValue::Math)
+    {
+        let nodes = attrs.children.nodes.to_vec();
+        let id = ctx.math_read_with(&nodes, opts)?;
+        let (value, expr) = formula(ctx, id, &nodes);
+        planned(&mut wiring, min_width, value, expr, defaults);
+        return Ok(wiring);
+    }
     let entry = Entry {
         remove: words(&attrs.removeStrings),
         union_from_u: attrs.unionFromU,
@@ -648,6 +664,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         defaults,
     );
     Ok(wiring)
+}
+
+/// The `value` and `expr` of an input whose value is the formula `id`,
+/// written as `nodes` (`2$m+1`), which an entry is written back through.
+/// Of numbers alone (`2$n+1` of a `<number>`), its expression is its number
+/// as math, whose request solves it for its one changeable number. Where a
+/// reference in it may be symbolic, its value is the numbers' and its
+/// expression the formula, made while that is missing. Each is as of an
+/// input bound to a `<math>` of the formula.
+fn formula(ctx: &mut PlanCtx<'_, '_>, id: ExprId, nodes: &[crate::dast::NodeId]) -> (Wire, Wire) {
+    let at = Props::PORTS;
+    let handle = Source::Flow(Flow::MathHandle(id, Post::None)).into();
+    if !ctx.expr_is_numeric(id) {
+        let value = Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+        return (value.into(), handle);
+    }
+    let value = ctx.plan_expr(id).into();
+    if !ctx.own_one_number(nodes, crate::compile::api::Numbers::Lowered) {
+        return (value, handle);
+    }
+    let as_math = OpSpec::Sym(SymKind::NumberAsMath {
+        writes: true,
+        symbolic: false,
+    });
+    (value, Source::computed(as_math, vec![at.value]).into())
 }
 
 /// The input's expression given by attribute `name`, read as a `<math>`'s
@@ -972,6 +1013,23 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
     let raw = raw_renderer_value(wiring, &texts, current, blank);
+    // What it shows while nothing is typed, where the document reads
+    // `immediateValue`: its expression, or bound to a number, which has
+    // none, that number as math.
+    let shown = if crate::compile::name_read("immediateValue") {
+        let number = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: false,
+            }),
+            vec![at.value],
+        ));
+        // One of the two by type, never both: a request on it has one way
+        // back.
+        wiring.hidden(Source::held_by(at.expr, at.expr, number))
+    } else {
+        at.expr
+    };
     wiring.set_planned(Planned {
         x,
         y,
@@ -982,11 +1040,8 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         focused: Wire::param(param::FOCUSED, 0.0),
         value,
         expr,
-        immediateValue: Source::vector(
-            VecOp::Choose { n: 2 },
-            vec![pick, at.expr, at.immediateEdit],
-        )
-        .into(),
+        immediateValue: Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, at.immediateEdit])
+            .into(),
         immediateEdit: Wire::given_math(GivenId::Param(param::IMMEDIATE_EDIT), None),
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
@@ -994,7 +1049,8 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
         typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
         rawRendererValue: raw,
-        prefill: Wire::absent(),
+        // Not written: blank.
+        prefill: Wire::missing(),
     });
 }
 

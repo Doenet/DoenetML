@@ -452,7 +452,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 {
                     PortType::Text
                 }
-                Leaf::Given(_) | Leaf::Const(_) => PortType::Num,
+                Leaf::Given(_, _) | Leaf::Const(_) => PortType::Num,
                 Leaf::GivenText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
                 Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,
@@ -1273,6 +1273,15 @@ impl<'s, 'a> Types<'s, 'a> {
                 PropSel::Derived { op, .. } if crate::components::derived::up_flag(op) => {
                     cells.types[0] = cells.types[0].join(PortType::Num);
                 }
+                // A flag counted as 1 or 0.
+                PropSel::Derived { op, .. }
+                    if matches!(
+                        crate::components::derived::DERIVED[op as usize].spec,
+                        OpSpec::Truthy
+                    ) =>
+                {
+                    cells.types[0] = cells.types[0].join(PortType::Num);
+                }
                 PropSel::Derived { op, .. } => {
                     let OpSpec::Sym(kind) = crate::components::derived::DERIVED[op as usize].spec
                     else {
@@ -1321,32 +1330,60 @@ impl<'s, 'a> Types<'s, 'a> {
         let mut out = Vec::new();
         for &bt in templates {
             let children = self.seal.view(bt).children.clone();
-            let roots: Vec<ElemId> = children
-                .iter()
-                .filter_map(|c| match c {
-                    Child::Elem(e) => Some(*e),
-                    _ => None,
-                })
-                .collect();
-            if let [one] = roots[..] {
-                out.push((bt, one));
-                continue;
-            }
-            // A branch of one `$ref` (`<option>$m</option>`) holds a copy
-            // of the one component it names, whole (#3668).
-            let mut refs = children.iter().filter(|c| !matches!(c, Child::Text(_)));
-            if roots.is_empty()
-                && let (Some(Child::Macro(id)), None) = (refs.next(), refs.next())
-                && let RefChildPlan::Ref(p) = self.seal.view(bt).tables.ref_child_plans[id.index()]
-                && self.seal.ar.refs[p.index()].prop.is_none()
-                && self.seal.ar.refs[p.index()].entries.is_empty()
-                && let Walk::Elems(es) = self.walk(bt, p).at
-                && let [one] = es[..]
-            {
-                out.push(one);
+            out.extend(self.single_component_of(bt, &children));
+        }
+        // A group of one beside a component of its type stands for the one
+        // it holds (CHOICES-1.5, #3668), as the template graph has it.
+        let one_type = |s: &Self, out: &[(TemplateId, ElemId)]| {
+            let mut types = out.iter().map(|&(t, e)| s.row(t, e).component_type);
+            let first = types.next();
+            types.all(|ty| Some(ty) == first)
+        };
+        if !one_type(self, &out) {
+            for m in &mut out {
+                while self.row(m.0, m.1).component_type.stands_for_its_one() {
+                    let children = self.row(m.0, m.1).children.clone();
+                    let Some(held) = self.single_component_of(m.0, &children) else {
+                        break;
+                    };
+                    *m = held;
+                }
             }
         }
         out
+    }
+
+    /// The one component `children`, of template `bt`, hold: an element, or
+    /// the one a lone `$ref` names whole.
+    fn single_component_of(
+        &mut self,
+        bt: TemplateId,
+        children: &[Child],
+    ) -> Option<(TemplateId, ElemId)> {
+        let roots: Vec<ElemId> = children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(e) => Some(*e),
+                _ => None,
+            })
+            .collect();
+        if let [one] = roots[..] {
+            return Some((bt, one));
+        }
+        // A branch of one `$ref` (`<option>$m</option>`) holds a copy
+        // of the one component it names, whole (#3668).
+        let mut refs = children.iter().filter(|c| !matches!(c, Child::Text(_)));
+        if roots.is_empty()
+            && let (Some(Child::Macro(id)), None) = (refs.next(), refs.next())
+            && let RefChildPlan::Ref(p) = self.seal.view(bt).tables.ref_child_plans[id.index()]
+            && self.seal.ar.refs[p.index()].prop.is_none()
+            && self.seal.ar.refs[p.index()].entries.is_empty()
+            && let Walk::Elems(es) = self.walk(bt, p).at
+            && let [one] = es[..]
+        {
+            return Some(one);
+        }
+        None
     }
 
     /// Where reference `p`, planned from template `t`, lands, as far as

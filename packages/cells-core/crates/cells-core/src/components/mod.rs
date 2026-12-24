@@ -1709,9 +1709,17 @@ impl ComponentType {
             // A reference read as its value is shown wherever it is (`$mi`
             // of a hidden input, INHERITANCE-1.5): it takes no `hide`.
             _ if name == "hide" => None,
-            // A math's expression: a math choice input's `selectedValue`,
-            // its default (#3731).
-            (_, Some(r)) if name == "expr" && self == ComponentType::MathChoiceInput => Some(r),
+            // A math's expression: a math choice input's `selectedValue`
+            // (#3731) and a subset input's `subsetValue`, their defaults.
+            (_, Some(r))
+                if name == "expr"
+                    && matches!(
+                        self,
+                        ComponentType::MathChoiceInput | ComponentType::SubsetOfRealsInput
+                    ) =>
+            {
+                Some(r)
+            }
             _ => Some(name),
         }
     }
@@ -1908,9 +1916,11 @@ impl ComponentType {
     }
 
     /// Whether a `<collect>` gathers from inside an element of this type:
-    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    /// not from a `<setup>`, whose content is defined, not shown (#3873),
+    /// nor the vertices of a shape over a repeat's or a collect's points,
+    /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
-        self != ComponentType::Setup
+        self != ComponentType::Setup && self.def().machinery != Some(Machinery::OverIterations)
     }
 
     /// The structural cell of a type built like a repeat (one scope per
@@ -2839,7 +2849,16 @@ mod tests {
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
-        const PLAN_CTX_METHODS: usize = 189;
+        // `names_several`: an action's target that is a wrapper of several
+        // is refused, saying what to write (ACTIONS-1.6, #4120).
+        // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
+        // `live_points`: a best-fit line reads a collect of points whose
+        // count changes as a capped list of them (#3847).
+        // `own_one_number`: whether a `<mathInput>`'s own formula is one
+        // number, so an entry solves it for its number (#3601).
+        // `follow_dims`: a point or a vector whose coordinates are one
+        // reference to a point takes its dimension (#2989).
+        const PLAN_CTX_METHODS: usize = 194;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

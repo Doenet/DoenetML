@@ -969,10 +969,26 @@ impl Outlining<'_> {
             macros.push(m);
         }
         let rd = Reader::new(self.dast, &self.settled);
-        macros
-            .into_iter()
-            .filter_map(|m| rd.plan_ref_naming(&mut self.ar, t, scope, m).ok())
-            .collect()
+        let mut out = Vec::new();
+        for m in macros {
+            let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                continue;
+            };
+            // An answer's whole record of several responses is an item
+            // each, of its response's type (#3706).
+            let n = rd
+                .record_responses(&self.ar, t, p)
+                .map_or(0, |(made, _)| made.len());
+            if n == 0 {
+                out.push(p);
+            }
+            for k in 1..=n {
+                if let Some(one) = rd.record_entry(&self.ar, t, p, k) {
+                    out.push(self.ar.push_ref(one));
+                }
+            }
+        }
+        out
     }
 }
 

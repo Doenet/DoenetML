@@ -432,24 +432,18 @@ impl<'c> Stamp<'c> {
         };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
-        let (entries, label) = match sel {
-            Some(sel @ PropSel::Parts { .. }) => {
-                let mut parts = Vec::with_capacity(sel.parts().len());
-                let mut label = label;
-                for &pi in sel.parts() {
-                    let part = RefProp::of(of, PropSel::At(PropAt::Position(usize::from(pi))));
-                    let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
-                    parts.push(one.first().copied().flatten());
-                    label = l;
-                }
-                (parts, label)
+        let (entries, live, label) = match sel {
+            Some(sel @ PropSel::Parts { .. }) => self.coords_of(p, &at, of, sel, live_at, label, t),
+            _ => {
+                let (entries, label) = self.port_targets(p, at.clone(), prop, label, t, None);
+                let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
+                let (live, _) =
+                    self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
+                let Some(&live) = live.first() else {
+                    return (self.or_missing(None), label);
+                };
+                (entries, live, label)
             }
-            _ => self.port_targets(p, at.clone(), prop, label, t, None),
-        };
-        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
-        let (live, _) = self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
-        let Some(&live) = live.first() else {
-            return (self.or_missing(None), label);
         };
         let n = entries.len() / usize::from(width.max(1));
         let mut inputs = Vec::with_capacity(1 + entries.len());
@@ -464,20 +458,73 @@ impl<'c> Stamp<'c> {
         (self.op(t, spec, inputs), label)
     }
 
+    /// Every coordinate a point or a vector can have and the count of those
+    /// it has, as the build reads them (`Expander::coords_of`).
+    #[allow(clippy::too_many_arguments)]
+    fn coords_of(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        of: crate::components::ComponentType,
+        sel: PropSel,
+        live_at: usize,
+        mut label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Option<GraphNode>, Label) {
+        let mut nodes = Vec::with_capacity(1 + sel.parts().len());
+        for pi in sel
+            .parts()
+            .iter()
+            .map(|&pi| usize::from(pi))
+            .chain([live_at])
+        {
+            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+            let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
+            nodes.push(one.first().copied().flatten());
+            label = l;
+        }
+        let live = nodes.pop().flatten();
+        (nodes, live, label)
+    }
+
+    /// The coordinates of a point or a vector whose count follows a value,
+    /// where `prop` of `at` is them, as the build finds them
+    /// (`Expander::live_coords`).
+    pub(super) fn live_coords(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        prop: RefProp,
+        label: Label,
+        t: TemplateId,
+    ) -> Option<(Vec<Option<GraphNode>>, Option<GraphNode>, Label)> {
+        let c = self.component_named(at)?;
+        let ty = self.component_type(c);
+        let sel = prop
+            .sel_on(ty)
+            .filter(|s| matches!(s, PropSel::Parts { .. }))?;
+        let live_at = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))?;
+        Some(self.coords_of(p, at, ty, sel, live_at, label, t))
+    }
+
     /// The type of the component `at` names, as a build finds it: an
     /// iteration's, its one component's; one an index chooses, any of them.
     fn type_named(&self, at: &super::walk::At) -> Option<crate::components::ComponentType> {
+        self.component_named(at).map(|c| self.component_type(c))
+    }
+
+    /// The component [`type_named`](Self::type_named) reads the type of.
+    fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
         use super::walk::At;
-        let c = match at {
-            At::Comp(c) => *c,
+        match at {
+            At::Comp(c) => Some(*c),
             At::Iter(s) => match self.root_children(*s)[..] {
-                [one] => one,
-                _ => return None,
+                [one] => Some(one),
+                _ => None,
             },
-            At::Chosen { items, .. } => return items.iter().find_map(|x| self.type_named(x)),
-            At::Missing => return None,
-        };
-        Some(self.component_type(c))
+            At::Chosen { items, .. } => items.iter().find_map(|x| self.component_named(x)),
+            At::Missing => None,
+        }
     }
 
     /// The value prop of element `e` that stands for its expression prop

@@ -2863,7 +2863,6 @@ impl<'a> PlanCtx<'_, 'a> {
         numbers: Numbers,
         depth: u32,
     ) -> bool {
-        use crate::compile::expr::{Token, named_constant};
         let rd = &self.p.rd;
         let d = rd.dast;
         if node == NodeId::NONE || depth == 0 {
@@ -2873,8 +2872,30 @@ impl<'a> PlanCtx<'_, 'a> {
         if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
             return false;
         }
-        let nodes = d.children(node).to_vec();
-        let Ok(mt) = self.math_text(&nodes) else {
+        self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
+    }
+
+    /// Whether the element's own content `nodes` is one number, as
+    /// [`ref_content_one_number`](Self::ref_content_one_number) says of a
+    /// `<math>`'s: a `<mathInput>2$n+1</mathInput>`'s formula.
+    pub(crate) fn own_one_number(&self, nodes: &[NodeId], numbers: Numbers) -> bool {
+        self.nodes_one_number(self.t, self.scope_for(nodes), nodes, numbers, 8)
+    }
+
+    /// [`content_one_number`](Self::content_one_number) of content `nodes`,
+    /// its names looked up from `scope`.
+    fn nodes_one_number(
+        &self,
+        rt: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        numbers: Numbers,
+        depth: u32,
+    ) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let rd = &self.p.rd;
+        let d = rd.dast;
+        let Ok(mt) = self.math_text(nodes) else {
             return false;
         };
         // What a reference in it names.
@@ -3095,6 +3116,40 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn ref_written_tag(&self, p: RefId) -> Option<&str> {
         let node = self.ref_written_row(p)?.node;
         (node != NodeId::NONE).then(|| self.p.rd.dast.str(node))
+    }
+
+    /// Why bare reference `p`, an action's target, names no one component:
+    /// the wrapper of several it names (a `<group>` of several, a
+    /// `<repeat>`, a `<repeatForSequence>`), as written, and what to write
+    /// instead (ACTIONS-1.6). None when it names anything else.
+    pub(crate) fn names_several(&self, p: RefId) -> Option<String> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rd, d) = (&self.p.rd, self.p.rd.dast);
+        let shown = self.ref_shown(p);
+        let one = if matches!(
+            self.ref_written_tag(p),
+            Some("repeat" | "repeatForSequence")
+        ) {
+            format!("`{shown}[1]`")
+        } else {
+            let (gt, ge) = rd.group_of_several(&self.p.ar, self.t, p)?;
+            let name = rd.elem_children(gt, ge).iter().find_map(|&k| {
+                let node = rd.referent_row(gt, k).node;
+                (node != NodeId::NONE)
+                    .then(|| rd.attr_text(d.attr_peek(node, "name")?))
+                    .flatten()
+            });
+            match name {
+                Some(name) => format!("`{shown}.{}`", name.trim()),
+                None => "the name of one of them".to_string(),
+            }
+        };
+        Some(format!(
+            "its target `{shown}` holds several components, and an action changes one. Write the one to change, as {one}."
+        ))
     }
 
     /// The literal text the element reference `p` names by a path of names
@@ -3374,6 +3429,29 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The collect of points `p` names whole by a path of names alone, as a
+    /// capped list's points (#3847): a reference to how many it gathers and
+    /// one to each of its first `cap` (`$c[k]`), the missing value past its
+    /// end. None for anything else.
+    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        let &Step::Elem(x) = r.steps.last()? else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        if component_type != crate::components::Role::ListPoint.ty() {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let items = (1..=cap)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<_>>()?;
         Some((count, items))
     }
 
@@ -3744,24 +3822,44 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(rt, re);
-        if row.component_type != ty {
+        // A vector's coordinates are a point's, and a point's a vector's.
+        let coords = |ty: ComponentType| {
+            matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        };
+        if row.component_type != ty && !(coords(row.component_type) && coords(ty)) {
             return None;
         }
-        let planned = ty.prop_index("numDimensions").and_then(|k| {
-            match self.p.tables[rt.index()]
-                .plans
-                .get(re.index())?
-                .props
-                .get(k)?
-            {
-                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
-                _ => None,
-            }
-        });
+        let planned = row
+            .component_type
+            .prop_index("numDimensions")
+            .and_then(|k| {
+                match self.p.tables[rt.index()]
+                    .plans
+                    .get(re.index())?
+                    .props
+                    .get(k)?
+                {
+                    Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                    _ => None,
+                }
+            });
         if planned.is_some() {
             return planned;
         }
         rd.written_dims(rt, re)
+    }
+
+    /// The element, a point or a vector, reads coordinates from what
+    /// reference `p` names whole. Where that is a point or a vector of
+    /// three, or of as many as a value gives, `how` says what the element
+    /// makes of it, told once every element is planned
+    /// (`Planning::followed_dimensions`), so in any order (#2989).
+    pub(crate) fn follow_dims(&mut self, p: RefId, how: super::Follow) {
+        let at = (self.t, self.e);
+        self.p.follow_dims.push(super::FollowDims { at, p, how });
     }
 
     /// The element of the element's own template that reference `p`
@@ -4203,7 +4301,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0074).
     pub(crate) fn source_text(&self, source: &Source) -> Option<String> {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => {
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
             Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
@@ -4224,7 +4322,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn operand_expr(&mut self, source: &Source) -> Option<ExprId> {
         let ar = &mut self.p.ar;
         Some(match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
             Source::Flow(Flow::Math(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));
