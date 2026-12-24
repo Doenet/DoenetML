@@ -1390,6 +1390,15 @@ impl Outlining<'_> {
                 .push(Step::Iface(cid, Box::new([])));
             self.warn_missing_without_case(cid, node, m);
         }
+        // A value copied from what each case names or holds (`<math
+        // copy="$cc.x"/>`, `<math copy="$cc"/>`): of the case shown when
+        // it is made, held (COPIES-1.1).
+        let p = if self.outlined(t).elems[e.index()].copy.unlinked() && !component_type.container()
+        {
+            self.held_case_copy(t, e, p)?.unwrap_or(p)
+        } else {
+            p
+        };
         // A `<group>` extending a conditional, or a `<group rendered>`,
         // which is one (PLACEMENT-1.2, #3868): that conditional rebuilt
         // where the extend stands, as an extend of one is (#3767).
@@ -1752,6 +1761,64 @@ impl Outlining<'_> {
             .map(|tag| format!("`<{tag}>`"))
     }
 
+    /// What a value `e` copied from an interface name of a conditional is
+    /// made of: a conditional of its own, shown nowhere, that holds the
+    /// case shown when the copy is made; `e` extends that name of it. None
+    /// where reference `p`
+    /// ends at no such name.
+    fn held_case_copy(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Option<RefId>> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last().cloned() else {
+            return Ok(None);
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !self.settled.choices[cid.index()].reactive
+        {
+            return Ok(None);
+        }
+        // Written in a conditional's case, it is made when that case is
+        // shown, as in `copy_iface_cases` (#3840).
+        if self.in_conditional_case(t) {
+            return Err(Error::Unsupported(
+                "a copy of what every case of a <conditionalContent> holds, written in a case of another: made when that case is shown"
+                    .into(),
+            ));
+        }
+        let mut of = self.ar.refs[p.index()].clone();
+        of.steps.pop();
+        let of = self.ar.push_ref(of);
+        let (m, copy) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (self.ar.refs[p.index()].node, el.copy)
+        };
+        let at = self.settled.choices[cid.index()].at;
+        let ty = self.outlined(at.0).elems[at.1.index()].component_type;
+        let scope = self.rd().child_scope(t, e);
+        let x = self
+            .push_elem(t, m, ty, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.outlined_mut(t).elems[x.index()].copy = copy;
+        self.work.to_plan.push((t, x));
+        let held = self.hold_case(t, x, of).ok_or_else(|| {
+            Error::Unsupported(
+                "a copy of what a case holds, from where its path cannot name the <conditionalContent>"
+                    .into(),
+            )
+        })?;
+        let q = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x), Step::Iface(held, path)],
+            None,
+            self.ar.refs[p.index()].display.clone(),
+        ));
+        self.ar.ref_mut(q).node = m;
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.copy = CopyKind::Extend;
+        el.extend = Some(q);
+        Ok(Some(q))
+    }
+
     /// A `<group>` `e` made from the choice reference `p` names, of type
     /// `ty`, that holds content of its own: it stays a group, holding that
     /// choice shown again and then its content (COPIES-1.10), as
@@ -1791,14 +1858,30 @@ impl Outlining<'_> {
             .children
             .insert(0, Child::Elem(x));
         self.work.to_plan.push((t, x));
-        let mut done = HashSet::default();
-        self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
-        if held && let Body::Choice(cid) = self.outlined(t).elems[x.index()].body {
-            let def = &mut self.settled.choices[cid.index()];
-            def.follows = Some(p);
-            def.follow_held = true;
+        if held {
+            self.hold_case(t, x, p);
+        } else {
+            let mut done = HashSet::default();
+            self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
         }
         true
+    }
+
+    /// Make element `x` the conditional reference `p` names, written again,
+    /// that holds the case shown when it is made (COPIES-1.1). None where
+    /// it can't be made: `x` is boxed.
+    fn hold_case(&mut self, t: TemplateId, x: ElemId, p: RefId) -> Option<ChoiceId> {
+        let mut done = HashSet::default();
+        self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = &mut self.settled.choices[cid.index()];
+        def.follows = Some(p);
+        def.follow_held = true;
+        // The lists its cases hold settle now, as the source's did.
+        self.settle_lists();
+        Some(cid)
     }
 
     /// An info at `node`, a tag made from what reference `m` names in

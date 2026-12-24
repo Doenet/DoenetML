@@ -77,7 +77,12 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::of(own_type);
             // The item of a repeat over content is never drawn itself
             // (ADR 0144).
-            let hide = Source::constant(if by_iteration { 1.0 } else { 0.0 });
+            // Another is hidden as the one it follows is (INHERITANCE-2.4).
+            let hide = match self.referent_hide(t, e)? {
+                _ if by_iteration => Source::constant(1.0),
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            };
             let at = conditional_content::Props::PORTS;
             let zero = wiring.hidden(Source::constant(0.0));
             wiring.set_public_sources(conditional_content::Props {

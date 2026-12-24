@@ -634,14 +634,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3602"
-        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case

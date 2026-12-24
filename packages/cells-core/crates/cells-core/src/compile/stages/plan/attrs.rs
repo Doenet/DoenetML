@@ -477,6 +477,9 @@ impl<'a> Planning<'a> {
         if let Source::Flow(Flow::Math(id)) = source
             && (shows_number || declared_number)
             && (!self.ar.arena.is_numeric(id) || self.reads_list_in_brackets(t, id))
+            // Not math no cell holds (a relation, `$n > 1`): no number, as
+            // the current core has it.
+            && self.engine_reads(id)
         {
             let held = Port::table(component_type.prop_defs().len() + hidden.len());
             hidden.push(Source::sym_expr(id, crate::program::Post::None));
@@ -721,6 +724,15 @@ impl<'a> Planning<'a> {
                     r => Source::math(r?),
                 }
             }
+        })
+    }
+
+    /// Whether the engine reads the text of expression `id` as math a cell
+    /// holds: not a relation, logic or a log with a base.
+    fn engine_reads(&self, id: ExprId) -> bool {
+        self.ar.sym_text.get(&id).is_some_and(|text| {
+            text.parse_tree::<RefId>(self.rd.dast, &mut crate::sym::Engine::new())
+                .is_ok()
         })
     }
 

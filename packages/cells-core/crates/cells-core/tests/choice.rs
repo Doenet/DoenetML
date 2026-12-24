@@ -1573,6 +1573,50 @@ fn an_input_of_a_conditional_shown_again_in_a_case_is_read() {
     }
 }
 
+/// A value copied from what a conditional's cases name or hold is made of
+/// the case shown when it is made, and an input so copied keeps its own
+/// state (COPIES-1.1); an extend follows the case.
+#[test]
+fn a_value_copied_from_a_case_holds_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><math copy="$cc.x"/>|<math name="w" copyWithState="$cc.x"/>|<math copy="$cc"/>|<text copy="$cc"/>|$w.value|<math extend="$w"/>|<math extend="$cc.x"/></p>
+<conditionalContent name="ci"><case condition="$b"><mathInput name="x" prefill="1"><label>x</label></mathInput></case><else><mathInput name="x" prefill="2"><label>x</label></mathInput></else></conditionalContent>
+<mathInput name="k" copy="$ci.x"/><p name="q">$k.value $ci.x.value</p>
+<conditionalContent name="cl"><case condition="$b"><list name="l">1 2</list></case><else><list name="l">3 4</list></else></conditionalContent><p name="r"><list copy="$cl.l"/></p>
+<conditionalContent name="cp"><case condition="$b"><point name="P">(1,2)</point></case><else><point name="P">(3,4)</point></else></conditionalContent><point name="Q" copy="$cp.P"/><p name="s">$Q.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2|2|2|2|2|2|2");
+    assert_eq!(text(&doc, "q"), "2 2");
+    type_into(&mut doc, "k", "7");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2|2|2|2|2|2|1");
+    assert_eq!(text(&doc, "q"), "7 1");
+    assert_eq!(text(&doc, "r"), "3, 4");
+    assert_eq!(text(&doc, "s"), "3");
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+}
+
+/// What is copied whole from a hidden conditional is hidden with it, as an
+/// extend is; what is copied from a name in it is shown (INHERITANCE-2.4).
+#[test]
+fn a_copy_of_a_hidden_conditional_is_hidden_with_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc" hide="$b"><case condition="true"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><math copy="$cc"/>|<math copy="$cc.x"/>|<math extend="$cc"/>|<math extend="$cc.x"/>|<group copy="$cc"/>|<conditionalContent copy="$cc"/>|<math copyWithState="$cc"/>|<math copy="$cc" hide="false"/></p>"#,
+    )
+    .unwrap();
+    for (on, shown) in [
+        (0.0, "1|1|1|1|1|1|1|1"),
+        (1.0, "|1||1||||1"),
+        (0.0, "1|1|1|1|1|1|1|1"),
+    ] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), shown);
+    }
+}
+
 /// A setup beside the one component of an option, a case or a group is no
 /// component of it (LISTS-2.4): among a list's items, the wrapper is that
 /// component.

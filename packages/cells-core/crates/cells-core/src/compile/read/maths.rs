@@ -1614,7 +1614,14 @@ impl SourceReader<'_> {
         plan.entries.is_empty()
             && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
                 let el = &self.outlined(rt).elems[re.index()];
+                let ty = el.component_type;
+                // One value built as a repeat, a matrix input's matrix over
+                // its rows of boxes, is no list.
+                let one = ty.default_prop().is_some_and(|d| {
+                    ty.prop_type(d).and_then(|p| p.value_kind()) != Some(ValueKind::List)
+                });
                 matches!(el.body, Body::Repeat { .. })
+                    && !one
                     && match plan.prop {
                         None => true,
                         // The property a bare reference reads.
