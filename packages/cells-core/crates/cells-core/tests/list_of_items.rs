@@ -120,6 +120,22 @@ fn picks_that_hold_lists_are_an_error() {
     }
 }
 
+/// A select of one stands for its pick, a list, whose items are the list's.
+#[test]
+fn a_list_of_a_one_pick_select_of_a_list_has_its_items() {
+    for select in [
+        r#"<select name="s"><option><list>1 2</list></option></select>"#,
+        r#"<select name="s" numToSelect="1"><option><list>1 2</list></option></select>"#,
+        r#"<select name="s0"><option><list>1 2</list></option></select><select name="s" extend="$s0"/>"#,
+    ] {
+        for list in ["<list>$s</list>", r#"<list extend="$s"/>"#] {
+            let (text, codes) = shown(&format!(r#"{select}<p name="p">{list}</p>"#));
+            assert_eq!(text, "1, 2", "{list} of {select}");
+            assert!(codes.is_empty(), "{list} of {select}: {codes:?}");
+        }
+    }
+}
+
 /// A component inside one pick, extended as a math, is that component.
 #[test]
 fn a_name_in_a_pick_of_several_is_extended() {

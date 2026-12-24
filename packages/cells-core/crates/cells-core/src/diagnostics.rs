@@ -431,6 +431,7 @@ impl Error {
                 "doenet-e0063"
             }
             ExtendTypeMismatch { .. } | ExtendNotA { .. } => "doenet-e0065",
+            ExtendsSeveral { .. } => "doenet-e0064",
             // The principles' code (`type-change-input-from-value`).
             InputFromValue { .. } => "doenet-e0062",
             BoxedReferent(_) => "cells-boxed-referent",

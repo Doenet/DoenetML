@@ -1133,12 +1133,32 @@ impl Outlining<'_> {
         {
             return false;
         }
+        // A tag that is a list, not a math, which only holds one.
+        let whole = tag == "list"
+            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         let blank = d.children(node).iter().all(|&k| match d.kind(k) {
             NodeKind::Text => d.str(k).trim().is_empty(),
             NodeKind::Other => true,
             _ => false,
         });
         let plan = &self.ar.refs[p.index()];
+        // The pick of a select of one that extends another: the pick is made
+        // again after this list's type settles, so it is read as content.
+        if blank
+            && whole
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.node != NodeId::NONE
+            && !d.macro_has_index(plan.node)
+            && let [
+                ..,
+                Step::Elem(x),
+                Step::Item(crate::components::Collection::Picks, _),
+            ] = plan.steps[..]
+        {
+            let rt = self.rd().template_up(t, plan.hops);
+            return self.outlined(rt).elems[x.index()].extend.is_some();
+        }
         blank
             && plan.prop.is_none()
             && plan.entries.is_empty()
@@ -1158,6 +1178,7 @@ impl Outlining<'_> {
                                     .iter()
                                     .any(|r| r.node != NodeId::NONE)
                         }
+                        _ if !whole => false,
                         Body::Collect { .. } => {
                             rt.def().machinery == Some(crate::components::Machinery::Collect)
                         }
@@ -1449,6 +1470,16 @@ impl Outlining<'_> {
             r.steps = vec![Step::Nothing];
             r.hops = 0;
         }
+        if component_type.container()
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Some(kind) = self.several_of(t, p, component_type)
+        {
+            return Err(Error::ExtendsSeveral {
+                referent: self.dast.macro_written(m),
+                kind,
+                component_type: component_type.tag().into(),
+            });
+        }
         if !component_type.container()
             && self.ar.refs[p.index()].prop.is_none()
             && !over_points(self)
@@ -1518,7 +1549,19 @@ impl Outlining<'_> {
                 self.outlined_mut(t).elems[e.index()].extend = Some(p);
                 return Ok(Some(p));
             }
-            match crate::components::types::extend_as(rt, component_type, &referent) {
+            let made = crate::components::types::extend_as(rt, component_type, &referent);
+            if matches!(
+                made,
+                ExtendAs::Copy | ExtendAs::NotBuilt | ExtendAs::NotA(_)
+            ) && let Some(kind) = self.several_of(t, p, component_type)
+            {
+                return Err(Error::ExtendsSeveral {
+                    referent,
+                    kind,
+                    component_type: component_type.tag().into(),
+                });
+            }
+            match made {
                 ExtendAs::Copy => {}
                 // A math as a point or a vector reads its entries, where it
                 // holds a pair (ADR 0064 §1); any other gives none
@@ -1574,6 +1617,49 @@ impl Outlining<'_> {
         }
         self.outlined_mut(t).elems[e.index()].extend = Some(p);
         Ok(Some(p))
+    }
+
+    /// The tag, as written, of the list or other collection reference `p`
+    /// names whole, where `component_type` is one thing, which none can
+    /// be made (LISTS-1.3, REFERENCES-2.2). None for any other.
+    fn several_of(&self, t: TemplateId, p: RefId, component_type: ComponentType) -> Option<String> {
+        let several = |ty: ComponentType| {
+            ty.entry_row().is_some() || ty.lists_items() || ty.plays(Role::ItemList)
+        };
+        if several(component_type)
+            || component_type.plays(Role::Group)
+            || component_type.def().machinery == Some(crate::components::Machinery::Choice)
+        {
+            return None;
+        }
+        // Named whole, not an entry of it, one iteration or a range.
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || !matches!(plan.steps.last(), Some(Step::Elem(_))) {
+            return None;
+        }
+        let (rt, at) = self.rd().ref_target(&self.ar, t, p).ok()?;
+        let (rt_t, re) = at?;
+        // Not a sampler, which picks one unless it says how many, nor a
+        // part of a table or a spreadsheet.
+        if component_type.table_part().is_some()
+            || rt.is_some_and(|ty| {
+                ty.table_part().is_some()
+                    || crate::components::containers::spreadsheet::placement::is_place(ty)
+                    || ty.def().attributes.iter().any(|d| d.name == "numToSelect")
+            })
+        {
+            return None;
+        }
+        let source = self.source_node(rt_t, re);
+        let written = (source != NodeId::NONE).then(|| self.dast.str(source));
+        let list = written
+            .and_then(ComponentType::from_tag)
+            .is_some_and(crate::components::values::list::is_list);
+        (list || rt.is_some_and(several))
+            .then(|| written.or(rt.map(ComponentType::tag)))?
+            // Not a part the core makes, which no author names.
+            .filter(|tag| !tag.starts_with('_'))
+            .map(|tag| format!("`<{tag}>`"))
     }
 
     /// Whether choice `cid` stands in as the component of its case chosen

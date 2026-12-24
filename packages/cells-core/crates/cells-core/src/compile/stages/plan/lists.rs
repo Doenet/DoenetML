@@ -1201,10 +1201,22 @@ impl<'a> Planning<'a> {
     /// a collection: Some, whether it is the first (LISTS-2.11).
     fn pick_of_a_collection(&self, t: TemplateId, p: RefId) -> Option<bool> {
         let plan = &self.ar.refs[p.index()];
-        let Some(Step::Item(crate::components::Collection::Picks, index)) = plan.steps.last()
+        let [
+            ..,
+            Step::Elem(x),
+            Step::Item(crate::components::Collection::Picks, index),
+        ] = &plan.steps[..]
         else {
             return None;
         };
+        // A select of one stands for its pick (LISTS-2.4).
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Choice(cid) = self.rd.referent_row(rt, *x).body else {
+            return None;
+        };
+        if self.rd.choice(cid).num_to_select == Some(1) {
+            return None;
+        }
         let ty = self.rd.ref_target_type(&self.ar, t, p).ok()??;
         // Not one the author names by its index (`$s[1]`).
         let named = plan.node != NodeId::NONE && self.rd.dast.macro_has_index(plan.node);

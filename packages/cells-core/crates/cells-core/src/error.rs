@@ -244,6 +244,19 @@ pub enum Error {
         /// The form that works, after `. `, or empty.
         hint: String,
     },
+    /// An element of one value extends a property that is a list, whatever
+    /// its count (`doenet-e0064`, LISTS-1.3).
+    #[error(
+        "`<{component_type}>` can't be made from `${referent}` (a {kind}): that is a list, and a `<{component_type}>` is one thing. Name one entry by its index, as in `${referent}[1]`."
+    )]
+    ExtendsSeveral {
+        /// The `extend` reference.
+        referent: String,
+        /// The tag of the collection it names, or "property".
+        kind: String,
+        /// The tag of the extending element.
+        component_type: String,
+    },
     /// An input's `extend` names a value: an input is not its value (REFERENCES-2.2,
     /// REFERENCES-2.2; the principles' `doenet-e0062`).
     #[error(
