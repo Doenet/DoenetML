@@ -363,7 +363,6 @@ parabola@numDiscretizationPoints   #2866
 parabola@splineForm                #2866
 parabola@splineTension             #2866
 parabola.draggable                 #2866
-parabola.throughPoints             #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
 periodicSet.assumptions            #2866

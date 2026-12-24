@@ -7,10 +7,10 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   150 | 6164 |    2% |
+| properties missing                                  |   144 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   120 |      |       |
-| … meta                                              |     5 |      |       |
+| … computed                                          |   115 |      |       |
+| … meta                                              |     4 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
 | attributes refused                                  |   463 | 4863 |   10% |
@@ -46,7 +46,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `attractToConstraint`            |       unnamed |    0 |     0 |    0 |        0 |           1/7 |
 | `attractToGrid`                  |       unnamed |    0 |     0 |    0 |        0 |          4/16 |
 | `award`                          |          3/33 |    0 |     0 |    1 |        2 |          4/25 |
-| `bestFitLine`                    |          6/37 |    1 |     0 |    0 |        5 |          4/22 |
+| `bestFitLine`                    |          3/37 |    0 |     0 |    0 |        3 |          4/22 |
 | `bezierControls`                 |       unnamed |    0 |     0 |    0 |        0 |           2/7 |
 | `binCounts`                      |          1/14 |    0 |     0 |    0 |        1 |          1/14 |
 | `block`                          |          0/10 |    0 |     0 |    0 |        0 |           0/8 |
@@ -104,10 +104,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |          2/50 |    0 |     0 |    1 |        1 |          7/28 |
 | `ellipsis`                       |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `endpoint`                       |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
 | `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
-| `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `equilibriumPoint`               |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
 | `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -193,7 +193,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `page`                           |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `paginator`                      |           0/9 |    0 |     0 |    0 |        0 |           0/7 |
 | `paginatorControls`              |          0/11 |    0 |     0 |    0 |        0 |          0/10 |
-| `parabola`                       |          2/37 |    1 |     0 |    0 |        1 |         10/30 |
+| `parabola`                       |          1/37 |    1 |     0 |    0 |        0 |         10/30 |
 | `paragraphs`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `parsons`                        |          0/27 |    0 |     0 |    0 |        0 |          1/13 |
 | `part`                           |          0/33 |    0 |     0 |    0 |        0 |          0/33 |

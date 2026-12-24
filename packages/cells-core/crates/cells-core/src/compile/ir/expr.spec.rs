@@ -27,6 +27,7 @@ fn spellings(f: Func) -> &'static [&'static str] {
         Func::Min => &["min"],
         Func::Max => &["max"],
         Func::Clamp => &["clamp"],
+        Func::Mod => &["mod"],
         Func::Sqrt => &["sqrt"],
         Func::Cbrt => &["cbrt"],
         Func::Abs => &["abs"],
