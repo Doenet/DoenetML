@@ -1153,3 +1153,23 @@ fn an_extend_of_an_iteration_holding_a_typed_list_every_case_declares_loads() {
     );
     assert!(doc.is_ok());
 }
+
+#[test]
+fn a_point_s_xs_is_a_list_of_as_many_coordinates_as_it_has() {
+    // #2989: `$P.xs` of a point of two is two entries, in a list's
+    // content, an extend and a copy of it, and to a count and a sum.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<graph><point name="P">(1,2)</point></graph>
+        <p name="b"><list name="ex" extend="$P.xs"/></p>
+        <p name="c"><list name="cx" copy="$P.xs"/></p>
+        <p name="d"><count>$P.xs</count> <sum>$P.xs</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "b"), "1, 2");
+    assert_eq!(common::text(&doc, "c"), "1, 2");
+    assert_eq!(common::text(&doc, "d"), "2 3");
+    common::move_point(&mut doc, "P", 5.0, 6.0);
+    assert_eq!(common::text(&doc, "b"), "5, 6");
+    // The copy holds the values it was made with (COPIES-1.5).
+    assert_eq!(common::text(&doc, "c"), "1, 2");
+}
