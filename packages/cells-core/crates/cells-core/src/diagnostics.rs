@@ -335,6 +335,15 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
             ]),
+            Error::ExtendAttributeChangesContent {
+                attribute,
+                referent,
+                tag,
+            } => BTreeMap::from([
+                ("attribute", attribute.clone()),
+                ("componentType", tag.clone()),
+                ("source", referent.clone()),
+            ]),
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
@@ -438,7 +447,7 @@ impl Error {
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
-            NotIndexable(_) => "cells-not-indexable",
+            NotIndexable(_) | PastIteration(..) | IndexIntoGroup(..) => "cells-not-indexable",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",

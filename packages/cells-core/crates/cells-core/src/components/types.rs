@@ -425,6 +425,8 @@ impl ComponentType {
             // A choice input is the text of its choice (ADR 0077, amended):
             // the current core's `selectedValues`.
             ChoiceInput => input("selectedValue", Text),
+            // One whose choices each hold a math is that math (#3731).
+            MathChoiceInput => input("selectedValue", Math),
             MathInput | FractionInput | MatrixInput => input("value", Math),
             // An angle is its measure (REFERENCES-2.2).
             Angle => input("radians", Math),
@@ -882,6 +884,12 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
     // A referent boxed by an error of its own is the box's to report.
     if from == to || from.plays(super::Role::Refused) {
         return ExtendAs::Copy;
+    }
+    // A choice input of maths and one of texts are one tag, which
+    // outlining settles by its choices (#3731): one made from the other,
+    // with choices of its own, isn't made yet (#4426).
+    if super::is_choice_input(from) && super::is_choice_input(to) {
+        return ExtendAs::NotBuilt;
     }
     let (Some(have), Some(want)) = (AuthorType::of(from), AuthorType::of(to)) else {
         return ExtendAs::Copy;

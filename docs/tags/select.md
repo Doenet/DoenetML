@@ -420,15 +420,6 @@ doenetML: |
     </select>
     <p>|<group extend="$o[2]" name="g"/>|$o[2].s[1]|$o[2].s[2]|$g.s|</p>
 expect: { shows: "«a», «b», «c», «d» |«c», «d»|«c»|«d»|«c», «d»|" }
-expectedFailures:
-    cells:
-        ref: "#3894"
-        reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
-        fails:
-            - 'after the load (variant 1): shows'
-            - 'after the load (variant 2): shows'
-            - 'after the load (variant 1): unexpected error cells-banned at "$g.s"'
-            - 'after the load (variant 2): unexpected error cells-banned at "$g.s"'
 ```
 
 ```yaml case
@@ -697,14 +688,6 @@ doenetML: |
     <p>a: <select name="a"><option>The $animal1 $verb1.</option><option>The $animal2 $verb2.</option></select></p>
     <p>a1: <group extend="$a" name="a1"/></p>
 expect: { shows: "a: The «x» «y». a1: The «x» «y»." }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a <group> made from a <select> is cells-uncopyable-type"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error cells-uncopyable-type at "<group extend=\"$a\" name=\"a1\"/>"'
 ```
 
 ### select.text-options: plain text in a select is its options, one value of `type` each

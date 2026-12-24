@@ -10,7 +10,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::MAX_VEC_IN;
-use crate::program::Reduction;
+use crate::program::{Post, Reduction};
 
 component! {
     /// A number over its children read as a list (ADR 0041), or over math the
@@ -82,6 +82,10 @@ component! {
         expand: On,
         // What a full simplify of its value assumes (ADR 0102).
         assumptions: Math,
+        // Its value's tuples made vectors, its pairs intervals, after the
+        // operator, as the current core's (#2866).
+        createVectors: On,
+        createIntervals: On,
     }
     children: List,
     planner: Plan(plan),
@@ -244,7 +248,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         })
     };
     let expr = match symbolic {
-        Some((id, post)) => kind.expr(Some(id), post),
+        // Its shapes after, where its value may hold a tuple: not a
+        // number over numbers, nor a reduction of one value's entries,
+        // where they are refused over a reference that may hold one.
+        Some((id, post @ (Post::NumberOverNumbers { .. } | Post::Reduce { .. }))) => {
+            if !pieces.iter().all(|p| matches!(p, ListEntry::Text(..))) {
+                over_math::refuse_shapes(ctx);
+            }
+            kind.expr(Some(id), post)
+        }
+        Some((id, post)) => {
+            let expr = kind.expr(Some(id), post);
+            over_math::done_after(
+                ctx,
+                &mut wiring,
+                expr,
+                None,
+                false,
+                (attrs.createVectors, attrs.createIntervals),
+            )
+        }
         None => Wire::absent(),
     };
     let numeric = match fold {

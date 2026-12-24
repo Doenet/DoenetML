@@ -1105,6 +1105,18 @@ steps:
     - { do: click, name: uv3, expect: { references: [ { ref: $P, value: "(3,7)" }, { ref: $Q, value: "(3,4)" } ] } }
     - { do: click, name: uv1, expect: { references: [ { ref: $P, value: "(6,7)" } ] } }
     - { do: click, name: uv2, expect: { references: [ { ref: $P, value: "(12,7)" }, { ref: $Q, value: "(3,4)" } ] } }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 1 (click): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 2 (click): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 3 (click): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 4 (click): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 5 (click): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 6 (click): unexpected warning cells-entry-name at "$l.point1.x"'
 ```
 
 ```yaml case

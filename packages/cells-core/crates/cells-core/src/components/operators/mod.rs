@@ -382,6 +382,10 @@ pub(crate) mod abs {
             expand: On,
             // What a full simplify of its value assumes (ADR 0102).
             assumptions: Math,
+            // Its value's tuples made vectors, its pairs intervals, after
+            // the operator, as the current core's (#2866).
+            createVectors: On,
+            createIntervals: On,
         }
         children: Value,
         planner: Plan(plan),
@@ -476,6 +480,10 @@ pub(crate) mod set_small_to_zero {
             threshold: Scalar,
             // What a full simplify of its value assumes (ADR 0102).
             assumptions: Math,
+            // Its value's tuples made vectors, its pairs intervals, after
+            // the operator, as the current core's (#2866).
+            createVectors: On,
+            createIntervals: On,
         }
         children: Value,
         planner: Plan(plan),
@@ -565,6 +573,18 @@ pub(crate) mod wrap_number_periodic {
             // How its value is typeset, as a `<math>`'s.
             renderMode: Choice(&["inline", "display"]),
             unordered: Flag(false),
+            // How its text is read, as a `<math>`'s (ADR 0104):
+            // `parseScientificNotation` reads `1E3` as one number. The
+            // others change no number (a symbol in it is NaN however it
+            // is read): accepted and read back, as the current core's
+            // (#2866). `format` is not taken yet.
+            parseScientificNotation: Bool(false),
+            splitSymbols: Bool(true),
+            functionSymbols: Text,
+            simplify: Text,
+            expand: On,
+            createVectors: On,
+            createIntervals: On,
         }
         children: Value,
         planner: Props,

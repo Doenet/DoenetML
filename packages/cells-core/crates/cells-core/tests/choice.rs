@@ -426,3 +426,89 @@ fn a_count_read_from_outside_a_case_is_that_number() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "1, 1");
 }
+
+/// A group made from a select, of one pick or several, shows the same
+/// picks: the select made again where the group stands, following its
+/// source (ADR 0140, #3893).
+#[test]
+fn a_group_made_from_a_select_shows_its_picks() {
+    for seed in 0..4 {
+        for src in [
+            r#"<p name="p1"><select name="s"><option><math>1</math></option><option><math>2</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+            r#"<p name="p1"><select name="s" numToSelect="2"><option><math>1</math></option><option><math>2</math></option><option><math>3</math></option></select></p><p name="p2"><group extend="$s"/></p>"#,
+        ] {
+            let doc = load_seeded(src, seed);
+            assert_eq!(text(&doc, "p1"), text(&doc, "p2"), "seed {seed}: {src}");
+        }
+    }
+}
+
+/// A select of several named bare through a group made from a pick, or
+/// from a group, is shown again whole once the group's clones are made,
+/// as one named directly is (ADR 0140, #3894).
+#[test]
+fn a_select_of_several_named_through_a_group_made_by_extend_shows_its_picks() {
+    let doc = load(
+        r#"<group name="g"><select name="s" numToSelect="2" type="text">a e i o u</select></group><group extend="$g" name="g2"/><p name="p">|$g.s|$g2.s|</p><select name="o" numToSelect="2" withReplacement><option><select name="s" numToSelect="2" type="text">a e i o u</select></option></select><p name="q">|<group extend="$o[2]" name="h"/>|$o[2].s[1]$o[2].s[2]|$h.s|</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    let p = text(&doc, "p");
+    let parts: Vec<&str> = p.split('|').collect();
+    assert_eq!(parts[1], parts[2], "{p}");
+    let q = text(&doc, "q");
+    let parts: Vec<&str> = q.split('|').collect();
+    assert_eq!(parts[2], parts[3], "{q}");
+}
+
+/// A repeat in a select's one option is the same in every pick: read
+/// through a pick it is that repeat, shown again, indexed, and a path
+/// goes on into its iterations (#3901).
+#[test]
+fn a_repeat_in_a_select_of_one_option_is_read_through_a_pick() {
+    let doc = load(
+        r#"<select name="o" numToSelect="2" withReplacement><option><repeat name="r" for="2 3" valueName="x"><number>$x^2</number></repeat></option></select><p name="a">$o[2].r</p><p name="b">$o[2].r[2]</p><select name="t" numToSelect="2" withReplacement><option><repeat name="r" for="2 3" valueName="x"><select numToSelect="2" name="s"><option><number name="p">$x^2</number></option><option><number name="p">$x^3</number></option></select></repeat></option></select><p name="c">$t[2].r[2].s[1].p $t[1].r[1].s[2].p</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "4, 9");
+    assert_eq!(text(&doc, "b"), "9");
+    let c = text(&doc, "c");
+    let (x, y) = c.split_once(' ').unwrap();
+    assert!(["9", "27"].contains(&x) && ["4", "8"].contains(&y), "{c}");
+}
+
+/// An index after an interface name that stands for a conditional, each
+/// case one math, reads the shown case's entry, also through a select of
+/// one pick each branch holds and whose options each hold the conditional
+/// (`$ok.s.cc[1]`), and follows the case (#3894).
+#[test]
+fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
+    let cc = r#"<conditionalContent name="cc"><case condition="$bb"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>"#;
+    let src = format!(
+        r#"<booleanInput name="bb"/><conditionalContent name="ok"><case condition="$bb"><select name="s"><option>{cc}</option><option>{cc}</option></select></case><else><select name="s"><option>{cc}</option><option>{cc}</option></select></else></conditionalContent><conditionalContent name="ok2"><case condition="$bb">{cc}</case><else>{cc}</else></conditionalContent><p name="a">$ok.s.cc[1] <math extend="$ok.s.cc[2]"/> $ok2.cc[1]</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "3 4 3");
+    set(&mut doc, "bb", "value", 1.0);
+    assert_eq!(text(&doc, "a"), "1 2 1");
+}

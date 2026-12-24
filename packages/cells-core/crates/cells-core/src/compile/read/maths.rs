@@ -1562,9 +1562,15 @@ fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
         (Token::Open('⟨'), Token::Close('⟩')) => Shape::AltVector,
         _ => return None,
     };
+    // Alone in a function's parentheses (`max($l)`): its arguments, as
+    // among other arguments (#4315).
+    let called = kind == Shape::Tuple
+        && open > 0
+        && matches!(&toks[open - 1], Token::Ident(f)
+            if expr::Func::named(f).is_some() || matches!(f.as_str(), "sum" | "prod"));
     // Alone in braces the engine reads a set of it, which the build
     // splices its items into, as among other entries.
-    if open + 1 == i && i + 1 == close && kind != Shape::Set {
+    if open + 1 == i && i + 1 == close && kind != Shape::Set && !called {
         return Some(Bracketed::Alone(kind));
     }
     let before = (open + 1 == i) || toks[i - 1] == Token::Comma;

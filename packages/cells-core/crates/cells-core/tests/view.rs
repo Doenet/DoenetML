@@ -299,6 +299,23 @@ fn a_division_sends_the_words_of_its_heading() {
 }
 
 #[test]
+fn a_division_that_takes_no_rename_to_is_drawn_without_it() {
+    // An error at the attribute, and the division made without it, its
+    // heading too (CORE-REQUESTS row 207); a `<problems>` takes it.
+    let doc = load(
+        r#"<section name="s" renameTo="L"><p>a</p></section><problem name="p" renameTo="L"><p>b</p></problem><section name="t" renameTo="L" includeAutoName includeAutoNumber><title>T</title></section><problems name="ps" renameTo="Tasks"><problem><p>c</p></problem></problems>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let p = |name: &str| props(element(&root, &v, &doc, name)).clone();
+    assert_eq!(p("s")["xrefLabel"]["label"], "Section");
+    assert_eq!(p("s")["codeNumber"], "1");
+    assert_eq!(p("p")["xrefLabel"]["label"], "Problem");
+    assert_eq!(p("t")["titlePrefix"], "Section 2: ");
+    assert_eq!(p("ps")["xrefLabel"]["label"], "Tasks");
+}
+
+#[test]
 fn a_division_shown_as_a_list_item_says_so() {
     let doc = load(
         r#"<problems><problem name="a"><p>x</p></problem><problem name="b">Text</problem><problem name="c"><title>T</title><p>y</p></problem><problem name="d"><graph/></problem></problems><section name="s"><p>z</p></section>"#,
@@ -5130,18 +5147,48 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         text(r#"<list name="l"><math hide>1</math><math>2</math></list>|$l[1].hide|$l[2].hide"#),
         ("1, 2|true|false".into(), vec![])
     );
+    // A reference written before an element adds entries before it: an
+    // index is no place among the elements (#2982).
+    let (shown, _) = text(
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math>9</math></list>|$l[1]|$l[2]|$l[3]|$l[4]|$l[5]"#,
+    );
+    assert!(shown.ends_with("|0|1|2|3|9"), "{shown}");
+    // One that may be a component written with its own `hide`, after a
+    // reference or by an index only the run knows, is refused: its entry
+    // isn't known at load, nor so whether it is hidden.
+    for doenet in [
+        r#"<list name="h">1 2 3</list><list name="l"><math>0</math> $h <math hide>9</math></list>|$l[5]"#,
+        r#"<numberInput name="n" value="2"/><list name="l"><math>0</math> <math hide>9</math></list>|$l[$n]"#,
+    ] {
+        let (_, codes) = text(doenet);
+        assert!(
+            codes.iter().any(|c| c == "cells-unsupported"),
+            "{doenet}: {codes:?}"
+        );
+    }
     let (shown, codes) =
         text(r#"<mathList name="ml"><math hide>2</math> 3</mathList>|$ml[1].hide"#);
     assert!(
         shown.ends_with("|true") && codes.is_empty(),
         "{shown} {codes:?}"
     );
-    // An entry of a sort of references keeps its source's hide, which
-    // this doesn't read: refused, not read as false.
-    let (_, codes) = text(
+    // An entry of a sort of references has its source's own hide
+    // (INHERITANCE-2.4, #4502); one of a collection's is refused, not read
+    // as false.
+    let (shown, codes) = text(
         r#"<math name="a" hide>1</math><math name="b">2</math><sort name="s">$a $b</sort>|$s[1].hide"#,
     );
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(
+        shown.ends_with("|true") && codes.is_empty(),
+        "{shown} {codes:?}"
+    );
+    let (_, codes) = text(
+        r#"<section name="c"><math hide>1</math><math>2</math></section><sort name="s"><collect from="$c" componentType="math"/></sort>|$s[1].hide"#,
+    );
+    assert!(
+        codes.iter().any(|c| c == "cells-path-too-deep"),
+        "{codes:?}"
+    );
     // An entry of a sort or shuffle of bare literals is a math (a number
     // where each piece is one): its text, LaTeX, value and number
     // (#4378).
@@ -5329,10 +5376,17 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
     assert!(codes.is_empty(), "{codes:?}");
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "true true false false");
-    // An entry of a list written in it, whose own hide it doesn't read:
+    // An entry of a list written in it has the entry's own hide (#4502);
+    // of a list of elements and text, whose entries it can't tell apart,
     // refused, not read as false.
     let doc = load(
         r#"<p><sort name="s"><mathList><math hide>2</math></mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true");
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math> 3</mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
     )
     .unwrap();
     assert!(

@@ -220,7 +220,19 @@ impl Seal<'_> {
                                 let ty = self.view(b).row(x).component_type;
                                 (*component_type.get_or_insert(ty) == ty).then_some(x)
                             }
-                            _ => None,
+                            // A select of one pick, or a conditional, each
+                            // of whose branches holds the last name as its
+                            // one component (`$ok.s.cc`, #3894): a member
+                            // standing for them.
+                            // Only where it stands for one type (its own
+                            // type when its components differ).
+                            _ => self.through_named_choice(b, path).and_then(|y| {
+                                let (sb, sy) = self.stands_for(b, y);
+                                let ty = self.stand_type(sb, sy);
+                                (ty != self.view(b).row(y).component_type
+                                    && *component_type.get_or_insert(ty) == ty)
+                                    .then_some(y)
+                            }),
                         })
                         .collect();
                     if let (Some(per_branch), Some(ty)) = (per_branch, component_type) {
@@ -242,9 +254,13 @@ impl Seal<'_> {
                     iface.get(name)
                 };
                 match entry {
+                    // A select of one option: its element is the same in
+                    // every pick, read through the pick, never a stand-in
+                    // (#3901).
                     Some((component_type, _))
                         if (!component_type.copyable() || component_type.symbolic())
-                            && self.choice_seals[cid].read_whole.contains(name) =>
+                            && self.choice_seals[cid].read_whole.contains(name)
+                            && !(!def.reactive && def.branches.len() == 1) =>
                     {
                         failure = Some(Error::Unsupported(format!(
                             "a <{}> in a branch interface ('{name}')",
@@ -489,6 +505,33 @@ impl Seal<'_> {
         }
         let def = &self.choices[icid.index()];
         let every = !def.branches.is_empty()
+            && def.branches.iter().all(|&ib| {
+                self.one_child(ib).is_some_and(
+                    |z| matches!(self.names.at(ib, ROOT_SCOPE, name), NameHit::One(w) if w == z),
+                )
+            });
+        every.then_some(y)
+    }
+
+    /// The choice at `path` less its last name in branch `b`, a conditional
+    /// or a select of one pick, when each of its branches holds one
+    /// component of that last name (#3894): an interface member standing
+    /// for those components, as [`Self::through_unnamed_choice`]'s is.
+    fn through_named_choice(&self, b: TemplateId, path: &[NameId]) -> Option<ElemId> {
+        let (&last, prefix) = path.split_last()?;
+        if prefix.is_empty() {
+            return None;
+        }
+        let NameHit::One(y) = self.names.at_path(b, prefix) else {
+            return None;
+        };
+        let Body::Choice(icid) = self.view(b).row(y).body else {
+            return None;
+        };
+        let def = &self.choices[icid.index()];
+        let name = self.names.text(last);
+        let every = (def.reactive || def.num_to_select == Some(1))
+            && !def.branches.is_empty()
             && def.branches.iter().all(|&ib| {
                 self.one_child(ib).is_some_and(
                     |z| matches!(self.names.at(ib, ROOT_SCOPE, name), NameHit::One(w) if w == z),

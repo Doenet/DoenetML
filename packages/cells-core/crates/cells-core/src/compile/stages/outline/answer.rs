@@ -860,6 +860,29 @@ impl Outlining<'_> {
                         _ => {}
                     }
                 }
+                // A `<collect isResponse>` of maths or numbers: what it
+                // collects, one response of their values, counted as a
+                // response per component (#3668).
+                if d.str(n) == "collect"
+                    && d.attr_peek(n, "componentType")
+                        .and_then(|a| self.rd().attr_text(a))
+                        .is_some_and(|ty| {
+                            matches!(
+                                ty.trim().to_ascii_lowercase().as_str(),
+                                "math" | "number" | "integer"
+                            )
+                        })
+                    && let Some(x) = self.rd().value_elem(t, n)
+                    && self.outlined(t).elems[x.index()].component_type.gathers()
+                {
+                    list_responses.push((x, n));
+                    self.settled
+                        .collect_responses
+                        .entry((t, e))
+                        .or_default()
+                        .push(x);
+                    continue;
+                }
                 let from = match d.attr_peek(n, "extend") {
                     Some(e) => d.attr_children(e).to_vec(),
                     None => d.children(n).to_vec(),
