@@ -38,10 +38,10 @@ export function prefigureXmlOf({
 }: PrefigureXmlRequest): PrefigureXml {
     const result: { xml: string | null; hasAuthorAnnotations?: boolean } =
         graphToPrefigure({
-            elements: elements as Parameters<
+            elements: elements as unknown as Parameters<
                 typeof graphToPrefigure
             >[0]["elements"],
-            graphId: node.id,
+            graphId: node.data.id,
             darkMode,
         });
     if (typeof result.hasAuthorAnnotations === "boolean") {

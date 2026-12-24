@@ -16,10 +16,10 @@ export const Graph: BasicComponent<{
     const prefigureXML =
         node.data.props.prefigureXML ||
         graphToPrefigure({
-            elements: elements as Parameters<
+            elements: elements as unknown as Parameters<
                 typeof graphToPrefigure
             >[0]["elements"],
-            graphId: node.id,
+            graphId: node.data.id,
             darkMode: false,
         }).xml;
     if (!prefigureXML) {
