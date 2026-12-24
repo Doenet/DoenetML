@@ -48,5 +48,10 @@ The cells side reads `packages/cells-core/pkg/cells_wasm_bg.wasm`, and
   code and arguments. Positions are not compared: the flat DAST carries a
   node, not a source position.
 - Each difference is sorted by cause: an element tag missing, extra or with
-  other attributes, a warning code missing or extra, and so on. The summary
-  counts identical cases out of those compared, and the causes by frequency.
+  other attributes, a warning code missing or extra, a load error (an
+  unsupported attribute or unknown prop by name), and so on.
+- The summary counts the cases identical in all, in their XML and in their
+  warnings, out of those compared, overall, by source and by test file
+  (`families`), and the causes by frequency: `causes` for the XML and the
+  load, `warningCauses` apart. The warnings are the oracle's data only: a
+  document's diagnostics come from the core.

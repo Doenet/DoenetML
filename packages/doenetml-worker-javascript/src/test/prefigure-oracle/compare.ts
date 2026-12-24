@@ -123,6 +123,7 @@ export function compareCase(
         warnings: DiagnosticRecord[];
         loadErrors: number;
         loadErrorCodes?: string[];
+        loadErrorMessages?: string[];
     },
 ): OracleOutcome {
     const jsXmls = js.xmls.map(normalizeXml);
@@ -164,9 +165,9 @@ export function compareCase(
             causes.push("warning: count or args");
         }
     }
-    for (const code of new Set(cells.loadErrorCodes ?? [])) {
-        causes.push(`cells: error at load ${code}`);
-    }
+    (cells.loadErrorCodes ?? []).forEach((code, i) => {
+        causes.push(loadErrorCause(code, cells.loadErrorMessages?.[i] ?? ""));
+    });
     return {
         case: c,
         status: xmlSame && warningsSame ? "identical" : "different",
@@ -178,6 +179,32 @@ export function compareCase(
     };
 }
 
+/**
+ * A load error's cause: its code, and for an unsupported attribute or an
+ * unknown prop, which one, so that each can be filed on its own.
+ */
+function loadErrorCause(code: string, message: string): string {
+    const attribute = /attribute '([^']+)' is not supported on (<[^>]+>)/.exec(
+        message,
+    );
+    if (attribute) {
+        return `cells: error at load ${code} ${attribute[2]} ${attribute[1]}`;
+    }
+    const prop = /has no prop '([^']+)'/.exec(message);
+    if (prop) return `cells: error at load ${code} ${prop[1]}`;
+    return `cells: error at load ${code}`;
+}
+
+/** Counts of a set of outcomes: all the same, the XML, the warnings. */
+function counts(of: OracleOutcome[]) {
+    return {
+        identical: of.filter((o) => o.status === "identical").length,
+        xmlIdentical: of.filter((o) => o.xmlSame).length,
+        warningsIdentical: of.filter((o) => o.warningsSame).length,
+        of: of.length,
+    };
+}
+
 export function summarize(outcomes: OracleOutcome[]) {
     const compared = outcomes.filter(
         (o) =>
@@ -185,27 +212,24 @@ export function summarize(outcomes: OracleOutcome[]) {
             o.status === "different" ||
             o.status === "cells-throws",
     );
-    const bySource = (source: string) => {
-        const of = compared.filter((o) => o.case.source === source);
-        return {
-            identical: of.filter((o) => o.status === "identical").length,
-            xmlIdentical: of.filter((o) => o.xmlSame).length,
-            of: of.length,
-        };
-    };
-    const families: Record<string, { identical: number; of: number }> = {};
+    const bySource = (source: string) =>
+        counts(compared.filter((o) => o.case.source === source));
+    const byFamily = new Map<string, OracleOutcome[]>();
     for (const o of compared) {
-        const f = (families[o.case.family ?? o.case.source] ??= {
-            identical: 0,
-            of: 0,
-        });
-        f.of++;
-        if (o.status === "identical") f.identical++;
+        const family = o.case.family ?? o.case.source;
+        byFamily.set(family, [...(byFamily.get(family) ?? []), o]);
     }
+    const families = Object.fromEntries(
+        [...byFamily].map(([family, of]) => [family, counts(of)]),
+    );
+    // The warnings apart from the rest: they are the oracle's data, not
+    // what a renderer shows (a document's diagnostics come from the core).
     const causes = new Map<string, number>();
+    const warningCauses = new Map<string, number>();
     for (const o of outcomes) {
         for (const cause of o.causes ?? []) {
-            causes.set(cause, (causes.get(cause) ?? 0) + 1);
+            const into = cause.startsWith("warning:") ? warningCauses : causes;
+            into.set(cause, (into.get(cause) ?? 0) + 1);
         }
         if (o.status === "cells-throws") {
             const k = `cells throws: ${String(o.detail).split("\n")[0].slice(0, 100)}`;
@@ -213,13 +237,15 @@ export function summarize(outcomes: OracleOutcome[]) {
         }
     }
     return {
-        identical: compared.filter((o) => o.status === "identical").length,
-        of: compared.length,
+        ...counts(compared),
         tests: bySource("test"),
         docs: bySource("docs"),
         families,
         jsThrows: outcomes.filter((o) => o.status === "js-throws").length,
         noJsGraph: outcomes.filter((o) => o.status === "no-js-graph").length,
         causes: Object.fromEntries([...causes].sort((a, b) => b[1] - a[1])),
+        warningCauses: Object.fromEntries(
+            [...warningCauses].sort((a, b) => b[1] - a[1]),
+        ),
     };
 }
