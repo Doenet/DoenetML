@@ -176,6 +176,10 @@ pub(crate) fn text_of_children(
         // A reference to what has no value to alias (a `<group>`): what
         // it stands in as, a group of one's component or a conditional's
         // chosen one (ADR 0076 §5); else the blank, with a warning.
+        // A collect of texts or booleans: its items joined (#3847).
+        ChildValue::Reference(p) if let Some(source) = collect_text(ctx, wiring, p) => {
+            source.into()
+        }
         ChildValue::Reference(p)
             if ctx
                 .reference_type(p)
@@ -289,6 +293,9 @@ fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
 /// The text of reference `p` among other content: a static sequence's
 /// entries joined, a value its text ([`shown`]), a text itself.
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    if let Some(source) = collect_text(ctx, wiring, p) {
+        return source;
+    }
     if let Some(entries) = ctx.reference_entries(p) {
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
         if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
@@ -336,6 +343,31 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
     if kind == Some(ValueKind::Point) {
         return None;
     }
+    Some(live_joined(ctx, wiring, p, count, items, &[]))
+}
+
+/// The text of reference `p` to a `<collect>` of texts or booleans whole:
+/// its items joined, as a capped list's (#3847). None for anything else.
+fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
+    let (count, items, hides) =
+        ctx.collect_value_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    // A hidden item is left out, as the collect shows it (LISTS-1.5).
+    Some(live_joined(ctx, wiring, p, count, items, &hides))
+}
+
+/// The first `items.len()` items of what `p` names, `count` of them live,
+/// joined: each past the live length the blank, which the join leaves out.
+fn live_joined(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+    count: RefId,
+    items: Vec<RefId>,
+    hides: &[RefId],
+) -> Source {
+    let kind = items
+        .first()
+        .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
     let booleans = kind == Some(ValueKind::Boolean);
     let empty = ctx.intern("");
     let count = wiring.hidden(Source::reference(count));
@@ -350,7 +382,14 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
             let value = wiring.hidden(Source::reference(q));
             let text = wiring.hidden(super::join(vec![value], booleans));
             let k = wiring.hidden(Source::constant((i + 1) as f64));
-            let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
+            let mut past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
+            // Or hidden by its own hide, an unset one shown.
+            if let Some(&h) = hides.get(i) {
+                let h = wiring.hidden(Source::reference(h));
+                let zero = wiring.hidden(Source::constant(0.0));
+                let h = wiring.hidden(Source::computed(OpSpec::NanTo, vec![h, zero]));
+                past = wiring.hidden(Source::computed(OpSpec::Max, vec![past, h]));
+            }
             let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
             wiring.hidden(Source::vector(
                 VecOp::Choose { n: 2 },
@@ -367,7 +406,7 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
         kinds: 0,
         sep,
     };
-    Some(Source::computed(OpSpec::Sym(join), parts))
+    Source::computed(OpSpec::Sym(join), parts)
 }
 
 /// A reference to a list of several cells a text can't be formed from

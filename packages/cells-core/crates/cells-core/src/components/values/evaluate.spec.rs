@@ -165,4 +165,15 @@ spec! {
                   <text name="t">$e.formula|$n.formula|$m.formula|$g.formula</text>"#;
         expect { "t.value" = "a + 9|y² + a|t²|＿" }
     }
+
+    // A math's `createVectors` and `createIntervals`, which the current
+    // core's `<evaluate>` does not apply: accepted and read back (#2866).
+    case "createVectors and createIntervals change nothing" {
+        doenet r#"<function name="f">(x, 2x)</function>
+                  <evaluate name="v" function="$f" input="1" createVectors/>
+                  <evaluate name="i" function="$f" input="1" createIntervals/>
+                  <number name="d" extend="$i.numDimensions"/>
+                  <text name="t">$v.createVectors $i.createIntervals</text>"#;
+        expect { "v.expr" = "(1, 2)", "i.expr" = "(1, 2)", "d.value" = 2, "t.value" = "true true" }
+    }
 }
