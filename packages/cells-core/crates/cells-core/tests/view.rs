@@ -5586,3 +5586,45 @@ fn a_region_with_fewer_than_two_functions_has_none() {
         assert_eq!(p["fDefinitions"].as_array().unwrap().len(), defs, "{name}");
     }
 }
+
+/// A chart's `<title>` is no value, and its `<series>` are sent as series,
+/// each its values, its label and its style: its own number, else the
+/// chart's and one more for each series before it (CORE-REQUESTS row 199).
+#[test]
+fn a_chart_sends_its_series_and_no_title_as_a_value() {
+    let doc = load(
+        r#"<chart name="c" type="bar" categories="a b c" decorative><title>x</title>3 5 2</chart>
+           <chart name="s" type="bar" decorative><series styleNumber="3">3 5 2</series><series><label>B</label>1 2 3</series><series>4</series></chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let props = |name: &str| match element(&root, &view, &doc, name) {
+        FlatDastElement::Element { data, .. } => data.props.clone(),
+        FlatDastElement::Error { .. } => panic!("{name} is an error"),
+    };
+    let c = props("c");
+    assert_eq!(c["values"], serde_json::json!([3.0, 5.0, 2.0]));
+    assert!(!c.contains_key("series"));
+    let s = props("s");
+    let series = s["series"].as_array().unwrap();
+    let summary: Vec<_> = series
+        .iter()
+        .map(|x| {
+            (
+                x["label"].clone(),
+                x["values"].clone(),
+                x["styleNumber"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("".into(), serde_json::json!([3.0, 5.0, 2.0]), 3.0.into()),
+            ("B".into(), serde_json::json!([1.0, 2.0, 3.0]), 2.0.into()),
+            ("".into(), serde_json::json!([4.0]), 3.0.into()),
+        ]
+    );
+    assert_ne!(series[0]["selectedStyle"], series[1]["selectedStyle"]);
+    assert_eq!(series[0]["selectedStyle"], series[2]["selectedStyle"]);
+}
