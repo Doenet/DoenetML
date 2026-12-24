@@ -22,6 +22,10 @@ import {
 } from "../../boot";
 import { initMathWasm } from "math-expressions";
 import { loadGraphRenderers } from "../../../renderers/load-graph-renderers";
+import {
+    loadPrefigureRenderers,
+    mayDrawWithPrefigure,
+} from "../../../renderers/load-prefigure-renderers";
 
 export const dastThunks = {
     setSource: createLoggingAsyncThunk(
@@ -59,6 +63,11 @@ export const dastThunks = {
             // the graph's to show, when it loads them again.
             if (/<graph\b/.test(source)) {
                 loadGraphRenderers().catch(() => {});
+            }
+            // So are the PreFigure renderers, for a source that may draw
+            // through PreFigure.
+            if (mayDrawWithPrefigure(source)) {
+                loadPrefigureRenderers().catch(() => {});
             }
 
             // We parse the source string to get the DAST tree.

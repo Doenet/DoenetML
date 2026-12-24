@@ -590,12 +590,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after the load: p shows"
-    cells:
-        ref: "#2996"
-        reason: "removeStrings isn't applied to a prefill: a unit in it is read, with a warning (#3639)"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1266,15 +1260,6 @@ steps:
       name: s2
       value: "0.0000000000000004x+2"
       expect: { showsOf: [{ name: s2, shows: "[0 x + 2]" }, { name: r, shows: '4 10^{-16} x + 2|0 x + 2' }] }
-expectedFailures:
-    cells:
-        ref: "#3630"
-        reason: "the box isn't rounded"
-        fails:
-            - "after step 1 (typeMath): b2 shows"
-            - "after step 1 (typeMath): b3 shows"
-            - "after step 2 (drag): b2 shows"
-            - "after step 2 (drag): b3 shows"
 ```
 
 ```yaml case

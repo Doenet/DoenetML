@@ -17,12 +17,15 @@ component! {
     /// written and the props.
     tags: ["annotation"],
     flags: [container],
-    renders: Never,
+    // Not drawn (`view::kinds` omits it), but placed in a graph, so its
+    // texts and settings are outputs the graph's `annotations` reads
+    // (CORE-REQUESTS row 188).
+    renders: InGraph,
     props {
-        text: by_planner { text },
-        speech: by_planner { text },
-        sonify: by_planner { boolean },
-        circular: by_planner { boolean },
+        text: by_planner { text, rendered },
+        speech: by_planner { text, rendered },
+        sonify: by_planner { boolean, rendered },
+        circular: by_planner { boolean, rendered },
     }
     attributes {
         r#ref: Link,
@@ -33,6 +36,10 @@ component! {
     }
     planner: Plan(plan),
 }
+
+/// The position of `ref` among its attributes: what the graph's
+/// `annotations` reads its targets by (`Document::linked`).
+pub(crate) const REF: u16 = attr::r#ref.index() as u16;
 
 /// Its texts and its two settings, as written.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {

@@ -115,10 +115,8 @@ const RESOLVE_FAILURES: &[Findings] = &[
     ),
     (
         "numeric-function-in-symbolic-math",
-        r#"<number name="n">1</number><math name="m">round($n) + x</math>"#,
-        &[
-            "cannot parse math 'round( cellN0 ) + x': round, floor, min, max and clamp are for numeric math only",
-        ],
+        r#"<number name="n">1</number><math name="m">clamp($n, 0, 1) + x</math>"#,
+        &["cannot parse math 'clamp( cellN0 , 0, 1) + x': clamp is for numeric math only"],
     ),
     (
         "collect-from-by-a-cell",

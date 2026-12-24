@@ -51,7 +51,8 @@ impl<'c> Builder<'c> {
 
     /// Row `k` (0-based) of list `comp`, made, takes the `styleNumber` of
     /// the component reference `p` names, where it is of the row's type
-    /// (`EntryOf::StyleOf`), as the template graph gives it.
+    /// (`EntryOf::StyleOf`), as the template graph gives it, and that
+    /// component's display settings after its own and the list's.
     fn row_style(&mut self, comp: CompIdx, k: usize, p: RefId, scope: ScopeId) {
         let s = self.components.child_start[comp.index()] as usize;
         let n = self.components.child_count[comp.index()] as usize;
@@ -64,6 +65,9 @@ impl<'c> Builder<'c> {
         let Ok((Resolved::Comp(of), None)) = self.resolve(p, scope) else {
             return;
         };
+        // Its value's source, whose display settings it shows by after
+        // its own and the list's (LISTS-1.5, #4658).
+        self.components.settings_from.entry(row).or_insert(of);
         let ty = self.components.component_type[row.index()];
         if self.components.component_type[of.index()] != ty {
             return;

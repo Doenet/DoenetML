@@ -1343,13 +1343,6 @@ steps:
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
     - do: reload
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content writes each entry, and keeps the list's count: typing a third entry snaps back"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1386,12 +1379,6 @@ steps:
       name: mi
       value: "5"
       expect: { shows: "5 [5] [1]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "a list input bound by its content keeps the list's count: one entry snaps back"
-        fails:
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1604,17 +1591,6 @@ steps:
     - { do: typeMath, name: labeled, value: "1, 2", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [1] [1] [1] [1]" } }
     - { do: typeMath, name: toList, value: "5, 6, 7", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [1] [1]" } }
     - { do: typeMath, name: labeledTo, value: "8, 9", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [8, 9] [8, 9]" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4324"
-        reason: "a list input holding two references has no value, and one bound to a list input takes no entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1624,14 +1600,6 @@ expect: { shows: "1 [1]" }
 steps:
     - { do: typeMath, name: mb, value: "1, 2", expect: { shows: "1 [1]" } }
     - { do: typeMath, name: mb, value: "5", expect: { shows: "5 [5]" } }
-expectedFailures:
-    cells:
-        ref: "#4324"
-        reason: "a list input bound to a math with bindValueTo is empty, and takes no entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1653,21 +1621,6 @@ steps:
     - { do: typeMath, name: mnone, value: "u, v", expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: reload, expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "1 a, b, c 7, 8 u, v [1] [1] [a, b, c] [7, 8] [u, v] 1|v|2" } }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "a list input bound by its content is an arity error"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (reload): shows"
-            - "after step 10 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1686,17 +1639,6 @@ steps:
     - { do: typeMath, name: mmix, value: "1", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
     - { do: typeMath, name: mxs, value: "1, 2, 3", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
     - { do: reload, expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4106"
-        reason: "a list input bound to an extend of a list is blank, one bound to a point's xs is an arity error, and a write of entries from elsewhere is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<mathInput list name=\"mxs\">$P.xs</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2090,14 +2032,6 @@ expectedFailures:
         fails:
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
-    cells:
-        ref: "#4324"
-        reason: "a list input bound to a list input is one tuple and takes no entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension

@@ -53,6 +53,9 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else not given (#2866).
+        unordered: display,
         ..anchor
     }
     // How it is typeset, inline or display: its view's, as a `<math>`'s
@@ -61,6 +64,7 @@ component! {
     attributes {
         variable: Content,
         displayMode: Content,
+        unordered: Flag(false),
     }
     children: Math,
     planner: Plan(plan),

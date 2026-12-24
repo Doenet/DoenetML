@@ -48,6 +48,23 @@ const TYPES: [(&str, Option<ComponentType>); 7] = [
     ("interval", Some(ComponentType::IntervalList)),
 ];
 
+/// Whether a list of type `ty` holds the entries written in it, each
+/// keeping its source's `hide` (a typed list, capped or not), rather than
+/// entries its operator computes (#4378).
+pub(crate) fn holds_sources(ty: ComponentType) -> bool {
+    use crate::components::Role;
+    TYPES.iter().any(|&(_, t)| t == Some(ty))
+        || capped_of(ty).is_some()
+        || [
+            Role::CappedNumberValues,
+            Role::CappedMathValues,
+            Role::CappedTextValues,
+            Role::CappedBooleanValues,
+        ]
+        .into_iter()
+        .any(|r| r.ty() == ty)
+}
+
 /// The tags `<list>` replaced (LISTS-1.8), each with the
 /// `<list>` an author writes instead.
 const RETIRED: [(&str, &str); 7] = [
@@ -174,8 +191,26 @@ fn entry_ports(
             // An entry that holds math: its expression, which a write
             // through it writes, as a bound math input's (a symbolic
             // `<math>`'s value is no number).
-            ListEntry::Ref(_) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
-                match ctx.entry_math(entry) {
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
+                // As a bound math input reads it: the referent's expression,
+                // a lowered math's number as math (#4324).
+                match ctx.operand_expr(&Source::reference(*q)) {
+                    // A math the build lowers to a number (ADR 0005), one
+                    // number written, whose expression is NaN: its number
+                    // as math, which a write through it writes as its
+                    // number, or a symbolic number (ADR 0139, amended).
+                    Some(_)
+                        if ctx.ref_written_tag(*q) == Some("math")
+                            && ctx.ref_content_one_number(*q, true) =>
+                    {
+                        Source::op(
+                            OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: true,
+                                symbolic: true,
+                            }),
+                            vec![Arg::Ref(*q, crate::compile::ir::Sel::Whole)],
+                        )
+                    }
                     Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
@@ -323,7 +358,10 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     let (t, _) = TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w))?;
     // An `<m>` among maths is the math its LaTeX writes, as a `<math>`
     // reads it (#3163).
-    if *t == "math" && item.def().default_prop.is_none() && item.prop_index("math").is_some() {
+    if *t == "math"
+        && item.def().default_prop.is_none_or(|p| p == "math")
+        && item.prop_index("math").is_some()
+    {
         return None;
     }
     // An object or notation with no value (a `<line>`, an `<m>`) among

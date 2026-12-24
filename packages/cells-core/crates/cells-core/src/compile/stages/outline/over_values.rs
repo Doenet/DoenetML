@@ -27,8 +27,9 @@ impl Outlining<'_> {
         for a in d.attrs(el) {
             match d.attr_name(a) {
                 // A `<list>`'s `type` says what it settled as; a list over
-                // a value reads `maxNumber` too (ACTIONS-1.4).
-                "name" | "type" | "maxNumber" => {}
+                // a value reads `maxNumber` too (ACTIONS-1.4), and passes
+                // its `styleNumber` to its items (CORE-REQUESTS row 192).
+                "name" | "type" | "maxNumber" | "styleNumber" => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
@@ -235,7 +236,13 @@ impl Outlining<'_> {
                     }
                     None => None,
                 };
-                if let Some(m) = attr.and_then(|a| self.rd().single_macro(a)) {
+                let m = attr.and_then(|a| self.rd().single_macro(a)).or_else(|| {
+                    // A list input bound by its content, one reference
+                    // (`<mathInput list>$l</mathInput>`), writes it as by
+                    // `bindValueTo` (INTERACTION-1.7, #3610).
+                    (acts_on_content(d, el.node)).then(|| one_content_macro(d, el.node))?
+                });
+                if let Some(m) = m {
                     writers.push((TemplateId::from_index(ti), ElemId::from_index(ei), m));
                 }
             }
@@ -517,9 +524,37 @@ impl Outlining<'_> {
                 matches!(&*rp.of.sel_name(rp.sel), "list" | "matrixSize")
             }
             Some(rp) => match rp.sel {
-                PropSel::At(PropAt::Position(i)) => !ty.lists_entries() && ty.expr_of(i).is_some(),
+                // A declared prop that holds an expression, also of a type
+                // that lists entries (a curve's `xCriticalPoints`, CORE-REQUESTS
+                // row 192), not one of its entries.
+                PropSel::At(PropAt::Position(i)) => {
+                    (!ty.lists_entries() || i < ty.prop_defs().len()) && ty.expr_of(i).is_some()
+                }
                 _ => false,
             },
         }
     }
+}
+
+/// Whether `n` is a list input with no binding but its content: `list`
+/// on, no `bindValueTo` and no `prefill`.
+fn acts_on_content(d: &crate::dast::Dast, n: NodeId) -> bool {
+    d.attr_peek(n, "list").is_some()
+        && d.attr_peek(n, "bindValueTo").is_none()
+        && d.attr_peek(n, "prefill").is_none()
+}
+
+/// The one reference that is all of `n`'s content, a label or description
+/// aside, and blank text.
+fn one_content_macro(d: &crate::dast::Dast, n: NodeId) -> Option<NodeId> {
+    let mut found = None;
+    for &c in d.children(n) {
+        match d.kind(c) {
+            NodeKind::Text if d.str(c).trim().is_empty() => {}
+            NodeKind::Element if matches!(d.str(c), "label" | "shortDescription") => {}
+            NodeKind::Macro if found.is_none() => found = Some(c),
+            _ => return None,
+        }
+    }
+    found
 }

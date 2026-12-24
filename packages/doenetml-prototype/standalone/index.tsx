@@ -18,6 +18,7 @@ import { getStylePalette, getStylePalettes } from "@doenet/utils";
 // core's viewer and worker included. The editor is `./editor`'s chunk.
 import "../src/styles/index.css";
 import "@doenet/ui-components/style.css";
+import "./portals.css";
 import { DoenetML } from "../src/DoenetML";
 import { EditorViewer } from "../src/editor/editor-viewer";
 import type { DoenetEditorHandle } from "../src/doenet-editor";

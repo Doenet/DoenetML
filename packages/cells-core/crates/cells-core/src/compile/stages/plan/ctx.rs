@@ -1011,13 +1011,25 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let ty = self.p.rd.own_row(self.t, x).component_type;
-        if ty.def().default_prop.is_some() || ty.def().encloses.is_none() {
+        if ty.def().default_prop.is_some_and(|d| d != "math") || ty.def().encloses.is_none() {
             return None;
         }
         let math = RefProp::named(ty, "math")?;
         let mut plan = plan.clone();
         plan.prop = Some(math);
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// Whether a reference to the element alone (`$m`, or an extend of
+    /// it) is written anywhere: one with its name as its whole path. Over
+    /// the document, not resolved, so it may plan what no one reads.
+    pub(crate) fn named_by_bare_reference(&self) -> bool {
+        let name = self.elem().name;
+        let d = self.p.rd.dast;
+        name != StrId::NONE
+            && (0..d.len()).map(NodeId::from_index).any(|n| {
+                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if *part == name)
+            })
     }
 
     /// Whether the element is written where its parent reads a value (ADR
@@ -1654,13 +1666,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// where it names a whole component of math with a display setting
     /// written on it (`<math displayDigits="2">`, a `<round>`'s
     /// `displayDecimals`): what a `<text>` of it shows, as the current
-    /// core's text reads a math's `text` (INHERITANCE-1.8). None for any
-    /// other reference, read as its value.
+    /// core's text reads a math's `text` (INHERITANCE-1.8); or names
+    /// notation read as its math, whose own text is shown (an `<m>`,
+    /// #4267). None for any other reference, read as its value.
     pub(crate) fn referent_display_text(&mut self, p: RefId) -> Option<RefId> {
         let plan = &self.p.ar.refs[p.index()];
         if !plan.entries.is_empty() {
             return None;
         }
+        let plan_prop_none = plan.prop.is_none();
         // A number's math keeps its display settings (PROPERTIES-1.1):
         // `$n.math` is shown as `$n` is.
         let p = match plan.prop {
@@ -1678,6 +1692,15 @@ impl<'a> PlanCtx<'_, 'a> {
         let ty = row.component_type;
         if row.node == NodeId::NONE || ty.resolve_prop("text").is_none() {
             return None;
+        }
+        // Notation read as its math (an `<m>`) shows its own text, the
+        // text of its math (#4267).
+        let notation = matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { prop: "math", .. })
+        );
+        if notation && plan_prop_none {
+            return self.with_prop(p, "text").ok();
         }
         let written = [
             "displayDigits",
@@ -2384,7 +2407,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// writes one number as its content, references in it or not (`2$a`):
     /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
     /// the tokenizer leaves to the engine (ADR 0141).
-    pub(crate) fn ref_content_one_number(&self, p: RefId) -> bool {
+    /// With `literal`, a reference in it is none either (`<math>2</math>`):
+    /// a math the build lowers whatever its references hold.
+    pub(crate) fn ref_content_one_number(&self, p: RefId, literal: bool) -> bool {
         use crate::compile::expr::{Token, named_constant};
         let Some(row) = self.ref_written_row(p) else {
             return false;
@@ -2418,17 +2443,24 @@ impl<'a> PlanCtx<'_, 'a> {
             let t = rd.template_up(rt, hops);
             rd.referent_row(t, e).component_type.def().flags.worked
         };
-        if mt.macros.iter().any(|&m| reads_input(m)) {
+        // Its value is what it extends or copies, whatever it writes.
+        let d = rd.dast;
+        if d.attr_peek(row.node, "extend").is_some() || d.attr_peek(row.node, "copy").is_some() {
+            return false;
+        }
+        if (literal && !mt.macros.is_empty()) || mt.macros.iter().any(|&m| reads_input(m)) {
             return false;
         }
         let toks = mt.tokens().to_vec();
-        toks.iter().enumerate().all(|(i, t)| match t {
-            Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
-            Token::Ident(name) => {
-                named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
-            }
-            _ => true,
-        })
+        // Nothing written is the blank, no number.
+        !toks.is_empty()
+            && toks.iter().enumerate().all(|(i, t)| match t {
+                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Ident(name) => {
+                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+                }
+                _ => true,
+            })
     }
 
     /// Whether the `<conditionalContent>` reference `p` names by a path of
@@ -2781,6 +2813,58 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.ar.push_ref(plan))
     }
 
+    /// The kind of value each iteration of the repeat reference `p` names
+    /// (by a path of names alone, read whole) holds, where an iteration is
+    /// one bare reference to what is outside it (`$ns[$j]`, row 175): what
+    /// that reference reads, planned in the repeat's template. None for
+    /// any other, one reading the iteration's own `valueName` (`$v.value`)
+    /// among them, which is read as an entry.
+    pub(crate) fn iteration_reference_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Repeat { template } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let d = self.p.rd.dast;
+        let mut kids = self
+            .p
+            .rd
+            .template_children(template)
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+                _ => true,
+            });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let rc = self.p.rd.ref_child(template, id);
+        if rc.owner.is_some() {
+            return None;
+        }
+        let node = rc.node;
+        let n = self.p.ar.refs.len();
+        let q = self
+            .p
+            .rd
+            .plan_ref_naming(&mut self.p.ar, template, ROOT_SCOPE, node)
+            .ok();
+        let kind = q
+            .filter(|q| self.p.ar.refs[q.index()].hops > 0)
+            .and_then(|q| self.p.rd.ref_value_kind(&self.p.ar, template, q));
+        self.p.ar.truncate_refs(n);
+        kind.filter(|k| !matches!(k, ValueKind::List))
+    }
+
     /// Reference `p` naming the element itself, without the prop it
     /// reads: `p` when it reads none; None when it names no element by a
     /// path of names alone, or takes an entry.
@@ -2911,6 +2995,12 @@ impl<'a> PlanCtx<'_, 'a> {
             Some((t, e)) if t == self.t => Some(e),
             _ => None,
         }
+    }
+
+    /// Whether reference `p` names an answer's response record, missing
+    /// before the first submission (ANSWERS-1.2).
+    pub(crate) fn reads_response(&self, p: RefId) -> bool {
+        self.p.reads_response(self.t, p)
     }
 
     /// What reference `p` reads, where the templates tell (a boolean, a
@@ -3201,6 +3291,47 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .ar
             .warn_at_attribute_args(node, attr, code, message, args)
+    }
+
+    /// The text attribute `name` of the element's child `child` holds as
+    /// written, when it holds text alone ([`Self::written_attr_text`] of
+    /// the child).
+    pub(crate) fn child_written_attr_text(&self, child: &Inner, name: &str) -> Option<String> {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let rd = &self.p.rd;
+        rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// A warning at the element's child `child`, which it is about, its
+    /// message from the child's tag and written `name` (`<parabola>
+    /// (p)`, `<legend>`): `message` given that subject (an element
+    /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
+    /// code's blank `subject`.
+    pub(crate) fn warn_at_child(
+        &mut self,
+        child: &Inner,
+        code: &'static str,
+        message: impl Fn(&str) -> String,
+    ) -> Warned {
+        let row = self.p.rd.owned_row(self.t, self.e, child.0);
+        let (node, ty) = (row.node, row.component_type);
+        let rd = &self.p.rd;
+        let name = (node != NodeId::NONE)
+            .then(|| {
+                rd.dast
+                    .attr_peek(node, "name")
+                    .and_then(|a| rd.attr_text(a))
+            })
+            .flatten();
+        let subject = match name {
+            Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
+            None => format!("<{}>", ty.tag()),
+        };
+        let args = [("subject", subject.clone())].into_iter().collect();
+        self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 
     /// [`Self::warn_at_attribute`], about attribute `attr` of the

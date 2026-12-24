@@ -256,6 +256,8 @@ pub(crate) enum Func {
     Max,
     /// `clamp(x, lo, hi)`, with number bounds.
     Clamp,
+    /// `mod(a, b)`, as `<mod>` computes it (CORE-REQUESTS row 190).
+    Mod,
     Sqrt,
     Cbrt,
     Abs,
@@ -286,6 +288,21 @@ pub(crate) enum Func {
     Asinh,
     Acosh,
     Atanh,
+    Acoth,
+    Acsch,
+    Asech,
+    /// The engine's own functions of numbers, evaluated by its numerics so
+    /// a `<number>` gives what the engine gives (CORE-REQUESTS row 195).
+    Erf,
+    /// `n!`, and `factorial(n)`: `Γ(n + 1)`.
+    Factorial,
+    Arg,
+    Re,
+    Im,
+    Atan2,
+    NPr,
+    NCr,
+    NthRoot,
 }
 
 /// How a [`Func`] lowers: to one operator over its argument, the
@@ -306,6 +323,7 @@ impl Func {
             "min" => Func::Min,
             "max" => Func::Max,
             "clamp" => Func::Clamp,
+            "mod" => Func::Mod,
             "sqrt" => Func::Sqrt,
             "cbrt" => Func::Cbrt,
             "abs" => Func::Abs,
@@ -335,6 +353,18 @@ impl Func {
             "asinh" | "arcsinh" => Func::Asinh,
             "acosh" | "arccosh" => Func::Acosh,
             "atanh" | "arctanh" => Func::Atanh,
+            "acoth" | "arccoth" => Func::Acoth,
+            "acsch" | "arccsch" => Func::Acsch,
+            "asech" | "arcsech" => Func::Asech,
+            "erf" => Func::Erf,
+            "factorial" => Func::Factorial,
+            "arg" => Func::Arg,
+            "re" => Func::Re,
+            "im" => Func::Im,
+            "atan2" => Func::Atan2,
+            "nPr" => Func::NPr,
+            "nCr" => Func::NCr,
+            "nthroot" => Func::NthRoot,
             _ => return None,
         })
     }
@@ -359,21 +389,46 @@ impl Func {
         )
     }
 
-    /// Whether `n` arguments are allowed: `min` and `max` take two or more.
+    /// Whether `n` arguments are allowed: `min` and `max` take two or more;
+    /// `log(x, b)` is the logarithm to base `b` and `round(x, n)` rounds to
+    /// `n` decimals, as the current core evaluates them (CORE-REQUESTS row
+    /// 195).
     pub(crate) fn takes(self, n: usize) -> bool {
         match self {
             Func::Min | Func::Max => n >= 2,
             Func::Clamp => n == 3,
+            Func::Ln | Func::Round => n == 1 || n == 2,
+            Func::Mod | Func::Atan2 | Func::NPr | Func::NCr | Func::NthRoot => n == 2,
             _ => n == 1,
         }
     }
 
     /// How a one-argument function lowers; `None` for `round`, `floor`,
-    /// `min`, `max` and `clamp`, which the lowering spells out itself.
+    /// `min`, `max`, `clamp` and the functions of two arguments, which the
+    /// lowering spells out itself.
     pub(crate) fn lowered(self) -> Option<Lowered> {
         use crate::program::OpSpec as S;
         Some(match self {
-            Func::Round | Func::Floor | Func::Min | Func::Max | Func::Clamp => return None,
+            Func::Round
+            | Func::Floor
+            | Func::Min
+            | Func::Max
+            | Func::Clamp
+            | Func::Mod
+            | Func::Atan2
+            | Func::NPr
+            | Func::NCr
+            | Func::NthRoot => {
+                return None;
+            }
+            Func::Acoth => Lowered::OfRecip(S::Atanh),
+            Func::Acsch => Lowered::OfRecip(S::Asinh),
+            Func::Asech => Lowered::OfRecip(S::Acosh),
+            Func::Erf => Lowered::Op(S::Erf),
+            Func::Factorial => Lowered::Op(S::Factorial),
+            Func::Arg => Lowered::Op(S::Arg),
+            Func::Re => Lowered::Op(S::Re),
+            Func::Im => Lowered::Op(S::Im),
             Func::Sqrt => Lowered::Op(S::Sqrt),
             Func::Cbrt => Lowered::Op(S::Cbrt),
             Func::Abs => Lowered::Op(S::Abs),
@@ -410,11 +465,14 @@ impl Func {
     pub(crate) fn eval(self, args: &[f64]) -> f64 {
         let x = args[0];
         match self {
-            Func::Round => crate::program::round_to_decimals(args[0], 0.0),
+            Func::Round => {
+                crate::program::round_to_decimals(x, args.get(1).copied().unwrap_or(0.0))
+            }
             Func::Floor => args[0].floor(),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
+            Func::Mod => crate::program::modulo(args[0], args[1]),
             Func::Sqrt => x.sqrt(),
             Func::Cbrt => crate::fmath::cbrt(x),
             Func::Abs => x.abs(),
@@ -429,8 +487,9 @@ impl Func {
             }
             Func::Ceil => x.ceil(),
             Func::Exp => crate::fmath::exp(x),
-            Func::Ln => crate::fmath::ln(x),
-            Func::Log10 => crate::fmath::log10(x),
+            Func::Ln if args.len() == 2 => crate::program::ln(x) / crate::program::ln(args[1]),
+            Func::Ln => crate::program::ln(x),
+            Func::Log10 => crate::program::log10(x),
             Func::Sin => crate::fmath::sin(x),
             Func::Cos => crate::fmath::cos(x),
             Func::Tan => crate::fmath::tan(x),
@@ -452,6 +511,18 @@ impl Func {
             Func::Asinh => crate::fmath::asinh(x),
             Func::Acosh => crate::fmath::acosh(x),
             Func::Atanh => crate::fmath::atanh(x),
+            Func::Acoth => crate::fmath::atanh(1.0 / x),
+            Func::Acsch => crate::fmath::asinh(1.0 / x),
+            Func::Asech => crate::fmath::acosh(1.0 / x),
+            Func::Erf => crate::program::special::erf(x),
+            Func::Factorial => crate::program::special::factorial(x),
+            Func::Arg => crate::program::special::arg(x),
+            Func::Re => crate::program::special::re(x),
+            Func::Im => crate::program::special::im(x),
+            Func::Atan2 => crate::program::special::atan2(x, args[1]),
+            Func::NPr => crate::program::special::npr(x, args[1]),
+            Func::NCr => crate::program::special::ncr(x, args[1]),
+            Func::NthRoot => crate::program::special::nthroot(x, args[1]),
         }
     }
 }
@@ -622,9 +693,12 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
     }
 
     /// Whether the expression calls a function only numeric math may call
-    /// ([`Func::numeric_only`]) anywhere.
+    /// ([`Func::numeric_only`]) and the engine does not read: `clamp`. A
+    /// symbolic math keeps `round`, `floor`, `min` and `max` as written, for
+    /// the engine to read, as the current core does (`<function>round(x,
+    /// 2)</function>`, CORE-REQUESTS row 195).
     pub(crate) fn has_call(&self, id: ExprId) -> bool {
-        self.calls(id, &|f| f.numeric_only())
+        self.calls(id, &|f| f.numeric_only() && !f.engine_reads())
     }
 
     /// Whether the expression calls a function the symbolic engine does
@@ -833,6 +907,10 @@ pub(crate) fn tokenize_with(
         } else {
             out.push(match c {
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
+                // The percent unit after what it follows (`40%`, `$n%`,
+                // `<number>50</number>%`), the engine's to read, as text
+                // notation's `25%` is (math.notation).
+                '%' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,

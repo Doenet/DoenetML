@@ -402,6 +402,396 @@ doenetML: <setup><math name="f">h</math><math name="x">t</math></setup><p><math 
 expect: { shows: "h(t)|t h" }
 ```
 
+### math.functions: the functions a math knows, kept as written until a full simplify computes them
+
+**Statement.** These words, followed by their arguments in parentheses, separated by commas, are
+functions in a math: `sum`, `prod`, `mean`, `median`, `variance`, `std`, `count`, `min`, `max`,
+`mod`, `round`, `floor`, `ceil`, `abs`, `sign`, `sqrt`, `cbrt`, `nthroot`, `exp`, `ln`, `log`
+(natural), `log10`, `binom`, `nCr`, `nPr`, and the trigonometric functions `sin`, `cos`, `tan`,
+`sec`, `csc` and `cot` and their inverses, each with two names (`arcsin` or `asin`, `arccos` or
+`acos`, and so on to `arccot` or `acot`). `n!` is the factorial, `|x|` is `abs(x)`, and in LaTeX
+(math.format) `\lfloor x \rfloor` and `\lceil x \rceil` are `floor(x)` and `ceil(x)`. A word that
+isn't a function is the product of its letters (math.split-symbols): `product`, `var`, `stdev` and
+`factorial` aren't functions.
+
+A function is kept as written, `min(3, 1, 2)`, `⌊2.9⌋` or `|-3|`, and isn't a number (math.number),
+until a full simplify (math.simplify) computes it; `simplify="numbers"` combines the numbers in its
+arguments and doesn't compute it. A full simplify computes each function below whose arguments are
+numbers, as the tag of the same name computes its items, a fraction staying exact (`mean(1/2, 1/3)`
+is `5/12`):
+
+- `sum`, `prod`, `mean` and `median` as sum.value, product.value, mean.value and median.middle;
+- `variance` and `std` the sample's, as variance.sample and standardDeviation.sample, `std` where
+  it is a whole number or a fraction (`std(13, 25, 1)` is 12, `std(0, 1/2, 1)` is `1/2`); of one
+  value there is none, and the function is left as written, `variance(5)`;
+- `count` the number of its arguments, as count.items: `count(3 17)` is 1;
+- `min` and `max` the smallest and the largest, as min.value and max.value;
+- `round` to the nearest whole number, a half away from zero, as round.digits does;
+- `floor` and `ceil` as floor.value and ceil.value, a value within floating-point roundoff of a
+  whole number counting as that number: `floor(0.29*100)` is 29;
+- `mod` the remainder, which takes the sign of the divisor, as mod.value: `mod(-7, 3)` is 2;
+- `abs` and `sign` as abs.value and sign.value.
+
+The other functions it simplifies as it does any number (math.simplify): `sqrt(40)` is
+`2 \sqrt{10}`.
+
+An argument with no numerical value leaves the function as written: `min(x, 1)` stays
+`min(x, 1)`. Each argument is one value (LISTS-1.7): a product written between two commas is one
+argument, so `sum(3 17)` is 51; a reference to a number or a math, and a `<number>` or `<math>`
+written there, is its value (VALUES-1.1, VALUES-1.5); a list given by reference gives its items,
+beside other arguments too (`sum(1, $l, 10)` of the list `3 1 2` is 17); and a `<group>` of
+several is a blank with a warning at the reference.
+
+A `<number>` reads its content as a math does and evaluates it (VALUES-2.8), so it computes these
+functions with no `simplify`: `<number>mod(17, 3)</number>` is 2, and
+`<number>floor(0.29*100)</number>` is 29. So does a comparison in a `<boolean>`.
+
+Not stated yet: whether `gcd` and `lcm` are functions in a math; how many a `count` of a tuple is
+(`count((1, 2, 3))`); what a full simplify does with a function of an exact number that isn't a
+fraction (`floor(pi)`, `min(pi, 3)`), and with a `std` whose value isn't a fraction (`std(1, 2)`,
+which both cores leave as written); a second argument to `round`; and whether a written decimal is
+read exactly (#4720).
+
+```yaml case
+name: a function is kept as written until a full simplify computes it
+doenetML: |
+    <math name="m1">min(3,17,5-4)</math><math name="m2" simplify>min(3,17,5-4)</math><math name="m3" simplify="numbers">min(3,17,5-4)</math>
+    <p><math>max(3,17,5-4)</math>|<math>sum(3,17,5-4)</math>|<math>mod(17,3)</math>|<math>round(2.5)</math>|<math>floor(55.3)</math>|<math>ceil(log(31.1))</math>|<math>abs(-3)</math>|<math>count(3,17,5-4)</math></p>
+    <p><math simplify="numbers">mod(17,3)</math>|<math simplify="numbers">floor(2.9)</math>|<math simplify="numbers">abs(-3)</math></p>
+expect:
+    shows: '\operatorname{min}(3, 17, 5 - 4) 1 \operatorname{min}(3, 17, 1) \operatorname{max}(3, 17, 5 - 4)|\operatorname{sum}(3, 17, 5 - 4)|\operatorname{mod}(17, 3)|\operatorname{round}(2.5)|\lfloor 55.3 \rfloor|\lceil \log(31.1) \rceil||-3||\operatorname{count}(3, 17, 5 - 4) \operatorname{mod}(17, 3)|\lfloor 2.9 \rfloor||-3|'
+    references:
+        - { ref: $m1.isNumber, value: false }
+        - { ref: $m2.isNumber, value: true }
+        - { ref: $m3.isNumber, value: false }
+```
+
+```yaml case
+name: the statistics of numbers
+doenetML: |
+    <p><math simplify>sum(3,17,5-4)</math>|<math simplify>prod(3,17,5-4)</math>|<math simplify>mean(3,17,5-4)</math>|<math simplify>median(3,17,1)</math>|<math simplify>median(3,17,1,5)</math>|<math simplify>variance(3,17,5-4)</math>|<math simplify>std(13,25,5-4)</math>|<math simplify>count(3,17,5-4)</math></p>
+    <p><math simplify>sum(1/2,1/3)</math>|<math simplify>mean(1/2,1/3)</math>|<math simplify>variance(251)</math>|<math simplify>std(251)</math>|<math simplify>std(0,1/2,1)</math></p>
+expect:
+    shows: '21|51|7|3|4|76|12|3 \frac{5}{6}|\frac{5}{12}|\operatorname{variance}(251)|\operatorname{std}(251)|\frac{1}{2}'
+```
+
+```yaml case
+principle: [VALUES-1.1, VALUES-1.5]
+name: each statistic, min, max and mod, written with numbers, numbers inside and references, separated by commas or side by side
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><number name="d">13</number><number name="e">25</number></setup>
+    <p><math name="sum0">sum(3,17,5-4)</math>|<math name="sum0s" simplify>sum(3,17,5-4)</math>|<math name="sum1">sum(3 17 5-4)</math>|<math name="sum1s" simplify>sum(3 17 5-4)</math>|<math name="sum2">sum(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="sum2s" simplify>sum(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="sum3">sum(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="sum3s" simplify>sum(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="sum4">sum($a,$b,$c)</math>|<math name="sum4s" simplify>sum($a,$b,$c)</math>|<math name="sum5">sum($a$b$c)</math>|<math name="sum5s" simplify>sum($a$b$c)</math></p>
+    <p><math name="prod0">prod(3,17,5-4)</math>|<math name="prod0s" simplify>prod(3,17,5-4)</math>|<math name="prod1">prod(3 17 5-4)</math>|<math name="prod1s" simplify>prod(3 17 5-4)</math>|<math name="prod2">prod(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="prod2s" simplify>prod(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="prod3">prod(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="prod3s" simplify>prod(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="prod4">prod($a,$b,$c)</math>|<math name="prod4s" simplify>prod($a,$b,$c)</math>|<math name="prod5">prod($a$b$c)</math>|<math name="prod5s" simplify>prod($a$b$c)</math></p>
+    <p><math name="mean0">mean(3,17,5-4)</math>|<math name="mean0s" simplify>mean(3,17,5-4)</math>|<math name="mean1">mean(3 17 5-4)</math>|<math name="mean1s" simplify>mean(3 17 5-4)</math>|<math name="mean2">mean(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="mean2s" simplify>mean(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="mean3">mean(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="mean3s" simplify>mean(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="mean4">mean($a,$b,$c)</math>|<math name="mean4s" simplify>mean($a,$b,$c)</math>|<math name="mean5">mean($a$b$c)</math>|<math name="mean5s" simplify>mean($a$b$c)</math></p>
+    <p><math name="variance0">variance(3,17,5-4)</math>|<math name="variance0s" simplify>variance(3,17,5-4)</math>|<math name="variance1">variance(3 17 5-4)</math>|<math name="variance1s" simplify>variance(3 17 5-4)</math>|<math name="variance2">variance(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="variance2s" simplify>variance(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="variance3">variance(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="variance3s" simplify>variance(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="variance4">variance($a,$b,$c)</math>|<math name="variance4s" simplify>variance($a,$b,$c)</math>|<math name="variance5">variance($a$b$c)</math>|<math name="variance5s" simplify>variance($a$b$c)</math></p>
+    <p><math name="std0">std(13,25,5-4)</math>|<math name="std0s" simplify>std(13,25,5-4)</math>|<math name="std1">std(13 25 5-4)</math>|<math name="std1s" simplify>std(13 25 5-4)</math>|<math name="std2">std(<number>13</number>,<number>25</number>,<number>5-4</number>)</math>|<math name="std2s" simplify>std(<number>13</number>,<number>25</number>,<number>5-4</number>)</math>|<math name="std3">std(<number>13</number><number>25</number><number>5-4</number>)</math>|<math name="std3s" simplify>std(<number>13</number><number>25</number><number>5-4</number>)</math>|<math name="std4">std($d,$e,$c)</math>|<math name="std4s" simplify>std($d,$e,$c)</math>|<math name="std5">std($d$e$c)</math>|<math name="std5s" simplify>std($d$e$c)</math></p>
+    <p><math name="count0">count(3,17,5-4)</math>|<math name="count0s" simplify>count(3,17,5-4)</math>|<math name="count1">count(3 17 5-4)</math>|<math name="count1s" simplify>count(3 17 5-4)</math>|<math name="count2">count(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="count2s" simplify>count(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="count3">count(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="count3s" simplify>count(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="count4">count($a,$b,$c)</math>|<math name="count4s" simplify>count($a,$b,$c)</math>|<math name="count5">count($a$b$c)</math>|<math name="count5s" simplify>count($a$b$c)</math></p>
+    <p><math name="min0">min(3,17,5-4)</math>|<math name="min0s" simplify>min(3,17,5-4)</math>|<math name="min1">min(3 17 5-4)</math>|<math name="min1s" simplify>min(3 17 5-4)</math>|<math name="min2">min(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="min2s" simplify>min(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="min3">min(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="min3s" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="min4">min($a,$b,$c)</math>|<math name="min4s" simplify>min($a,$b,$c)</math>|<math name="min5">min($a$b$c)</math>|<math name="min5s" simplify>min($a$b$c)</math></p>
+    <p><math name="max0">max(3,17,5-4)</math>|<math name="max0s" simplify>max(3,17,5-4)</math>|<math name="max1">max(3 17 5-4)</math>|<math name="max1s" simplify>max(3 17 5-4)</math>|<math name="max2">max(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="max2s" simplify>max(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math name="max3">max(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="max3s" simplify>max(<number>3</number><number>17</number><number>5-4</number>)</math>|<math name="max4">max($a,$b,$c)</math>|<math name="max4s" simplify>max($a,$b,$c)</math>|<math name="max5">max($a$b$c)</math>|<math name="max5s" simplify>max($a$b$c)</math></p>
+    <p><math name="mod0">mod(17,3)</math>|<math name="mod0s" simplify>mod(17,3)</math>|<math name="mod1">mod(<number>17</number>,<number>3</number>)</math>|<math name="mod1s" simplify>mod(<number>17</number>,<number>3</number>)</math>|<math name="mod2">mod($b,$a)</math>|<math name="mod2s" simplify>mod($b,$a)</math></p>
+expect:
+    shows: '\operatorname{sum}(3, 17, 5 - 4)|21|\operatorname{sum}(3 17 5 - 4)|251|\operatorname{sum}(3, 17, 1)|21|\operatorname{sum}(3 17 1)|51|\operatorname{sum}(3, 17, 1)|21|\operatorname{sum}(3 17 1)|51 \operatorname{prod}(3, 17, 5 - 4)|51|\operatorname{prod}(3 17 5 - 4)|251|\operatorname{prod}(3, 17, 1)|51|\operatorname{prod}(3 17 1)|51|\operatorname{prod}(3, 17, 1)|51|\operatorname{prod}(3 17 1)|51 \operatorname{mean}(3, 17, 5 - 4)|7|\operatorname{mean}(3 17 5 - 4)|251|\operatorname{mean}(3, 17, 1)|7|\operatorname{mean}(3 17 1)|51|\operatorname{mean}(3, 17, 1)|7|\operatorname{mean}(3 17 1)|51 \operatorname{variance}(3, 17, 5 - 4)|76|\operatorname{variance}(3 17 5 - 4)|\operatorname{variance}(251)|\operatorname{variance}(3, 17, 1)|76|\operatorname{variance}(3 17 1)|\operatorname{variance}(51)|\operatorname{variance}(3, 17, 1)|76|\operatorname{variance}(3 17 1)|\operatorname{variance}(51) \operatorname{std}(13, 25, 5 - 4)|12|\operatorname{std}(13 25 5 - 4)|\operatorname{std}(1621)|\operatorname{std}(13, 25, 1)|12|\operatorname{std}(13 25 1)|\operatorname{std}(325)|\operatorname{std}(13, 25, 1)|12|\operatorname{std}(13 25 1)|\operatorname{std}(325) \operatorname{count}(3, 17, 5 - 4)|3|\operatorname{count}(3 17 5 - 4)|1|\operatorname{count}(3, 17, 1)|3|\operatorname{count}(3 17 1)|1|\operatorname{count}(3, 17, 1)|3|\operatorname{count}(3 17 1)|1 \operatorname{min}(3, 17, 5 - 4)|1|\operatorname{min}(3 17 5 - 4)|251|\operatorname{min}(3, 17, 1)|1|\operatorname{min}(3 17 1)|51|\operatorname{min}(3, 17, 1)|1|\operatorname{min}(3 17 1)|51 \operatorname{max}(3, 17, 5 - 4)|17|\operatorname{max}(3 17 5 - 4)|251|\operatorname{max}(3, 17, 1)|17|\operatorname{max}(3 17 1)|51|\operatorname{max}(3, 17, 1)|17|\operatorname{max}(3 17 1)|51 \operatorname{mod}(17, 3)|2|\operatorname{mod}(17, 3)|2|\operatorname{mod}(17, 3)|2'
+    references:
+        - { ref: $sum0.isNumber, value: false }
+        - { ref: $sum0s.isNumber, value: true }
+        - { ref: $prod0.isNumber, value: false }
+        - { ref: $prod0s.isNumber, value: true }
+        - { ref: $mean0.isNumber, value: false }
+        - { ref: $mean0s.isNumber, value: true }
+        - { ref: $variance0.isNumber, value: false }
+        - { ref: $variance0s.isNumber, value: true }
+        - { ref: $std0.isNumber, value: false }
+        - { ref: $std0s.isNumber, value: true }
+        - { ref: $count0.isNumber, value: false }
+        - { ref: $count0s.isNumber, value: true }
+        - { ref: $min0.isNumber, value: false }
+        - { ref: $min0s.isNumber, value: true }
+        - { ref: $max0.isNumber, value: false }
+        - { ref: $max0s.isNumber, value: true }
+        - { ref: $mod0.isNumber, value: false }
+        - { ref: $mod0s.isNumber, value: true }
+        - { ref: $variance1.isNumber, value: false }
+        - { ref: $variance1s.isNumber, value: false }
+        - { ref: $std1.isNumber, value: false }
+        - { ref: $std1s.isNumber, value: false }
+        - { ref: $sum1.isNumber, value: false }
+        - { ref: $sum1s.isNumber, value: true }
+        - { ref: $sum2.isNumber, value: false }
+        - { ref: $sum2s.isNumber, value: true }
+        - { ref: $sum3.isNumber, value: false }
+        - { ref: $sum3s.isNumber, value: true }
+        - { ref: $sum4.isNumber, value: false }
+        - { ref: $sum4s.isNumber, value: true }
+        - { ref: $sum5.isNumber, value: false }
+        - { ref: $sum5s.isNumber, value: true }
+        - { ref: $prod1.isNumber, value: false }
+        - { ref: $prod1s.isNumber, value: true }
+        - { ref: $prod2.isNumber, value: false }
+        - { ref: $prod2s.isNumber, value: true }
+        - { ref: $prod3.isNumber, value: false }
+        - { ref: $prod3s.isNumber, value: true }
+        - { ref: $prod4.isNumber, value: false }
+        - { ref: $prod4s.isNumber, value: true }
+        - { ref: $prod5.isNumber, value: false }
+        - { ref: $prod5s.isNumber, value: true }
+        - { ref: $mean1.isNumber, value: false }
+        - { ref: $mean1s.isNumber, value: true }
+        - { ref: $mean2.isNumber, value: false }
+        - { ref: $mean2s.isNumber, value: true }
+        - { ref: $mean3.isNumber, value: false }
+        - { ref: $mean3s.isNumber, value: true }
+        - { ref: $mean4.isNumber, value: false }
+        - { ref: $mean4s.isNumber, value: true }
+        - { ref: $mean5.isNumber, value: false }
+        - { ref: $mean5s.isNumber, value: true }
+        - { ref: $count1.isNumber, value: false }
+        - { ref: $count1s.isNumber, value: true }
+        - { ref: $count2.isNumber, value: false }
+        - { ref: $count2s.isNumber, value: true }
+        - { ref: $count3.isNumber, value: false }
+        - { ref: $count3s.isNumber, value: true }
+        - { ref: $count4.isNumber, value: false }
+        - { ref: $count4s.isNumber, value: true }
+        - { ref: $count5.isNumber, value: false }
+        - { ref: $count5s.isNumber, value: true }
+        - { ref: $min1.isNumber, value: false }
+        - { ref: $min1s.isNumber, value: true }
+        - { ref: $min2.isNumber, value: false }
+        - { ref: $min2s.isNumber, value: true }
+        - { ref: $min3.isNumber, value: false }
+        - { ref: $min3s.isNumber, value: true }
+        - { ref: $min4.isNumber, value: false }
+        - { ref: $min4s.isNumber, value: true }
+        - { ref: $min5.isNumber, value: false }
+        - { ref: $min5s.isNumber, value: true }
+        - { ref: $max1.isNumber, value: false }
+        - { ref: $max1s.isNumber, value: true }
+        - { ref: $max2.isNumber, value: false }
+        - { ref: $max2s.isNumber, value: true }
+        - { ref: $max3.isNumber, value: false }
+        - { ref: $max3s.isNumber, value: true }
+        - { ref: $max4.isNumber, value: false }
+        - { ref: $max4s.isNumber, value: true }
+        - { ref: $max5.isNumber, value: false }
+        - { ref: $max5s.isNumber, value: true }
+        - { ref: $variance2.isNumber, value: false }
+        - { ref: $variance2s.isNumber, value: true }
+        - { ref: $variance3.isNumber, value: false }
+        - { ref: $variance3s.isNumber, value: false }
+        - { ref: $variance4.isNumber, value: false }
+        - { ref: $variance4s.isNumber, value: true }
+        - { ref: $variance5.isNumber, value: false }
+        - { ref: $variance5s.isNumber, value: false }
+        - { ref: $std2.isNumber, value: false }
+        - { ref: $std2s.isNumber, value: true }
+        - { ref: $std3.isNumber, value: false }
+        - { ref: $std3s.isNumber, value: false }
+        - { ref: $std4.isNumber, value: false }
+        - { ref: $std4s.isNumber, value: true }
+        - { ref: $std5.isNumber, value: false }
+        - { ref: $std5s.isNumber, value: false }
+        - { ref: $mod1.isNumber, value: false }
+        - { ref: $mod1s.isNumber, value: true }
+        - { ref: $mod2.isNumber, value: false }
+        - { ref: $mod2s.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#4740, #4760"
+        reason: "min or max of numbers written side by side is a blank, and a min or max's isNumber is wrong"
+        fails:
+            - "after the load: shows"
+            - "after the load: $min2.isNumber is"
+            - "after the load: $min3s.isNumber is"
+            - "after the load: $min4.isNumber is"
+            - "after the load: $max2.isNumber is"
+            - "after the load: $max3s.isNumber is"
+            - "after the load: $max4.isNumber is"
+            - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3\">min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3s\" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3\">max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3s\" simplify>max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
+```
+
+```yaml case
+name: min, max, round, floor, ceil, mod, abs and sign of numbers
+doenetML: |
+    <p><math simplify>min(3,17,5-4)</math>|<math simplify>max(3,17,5-4)</math>|<math simplify>min(1/2,1/3)</math>|<math simplify>max(0.5,1/3)</math>|<math simplify>round(2.5)</math>|<math simplify>round(-2.5)</math>|<math simplify>round(2.4)</math></p>
+    <p><math simplify>floor(2.9)</math>|<math simplify>floor(-2.1)</math>|<math simplify>ceil(2.1)</math>|<math simplify>ceil(-2.1)</math>|<math simplify>mod(17,3)</math>|<math simplify>mod(-7,3)</math>|<math simplify>mod(7,-3)</math>|<math simplify>mod(7.5,2)</math></p>
+    <p><math simplify>abs(-3)</math>|<math simplify>|-3/4|</math>|<math simplify>sign(-3)</math>|<math simplify>sign(0)</math>|<math simplify>2 round(2.4) + max(3,1)</math></p>
+expect:
+    shows: '1|17|\frac{1}{3}|0.5|3|-3|2 2|-3|3|-2|2|2|-2|1.5 3|\frac{3}{4}|-1|0|7'
+```
+
+```yaml case
+name: floor and ceil of a value within roundoff of a whole number count it as that number
+doenetML: <p><math simplify>floor(0.29*100)</math>|<math simplify>ceil(0.07*100)</math></p>
+expect: { shows: "29|7" }
+expectedFailures:
+    cells:
+        ref: "#4736"
+        reason: "28 and 8: the floor and ceil of the floating-point value"
+        fails:
+            - "after the load: shows"
+```
+
+```yaml case
+name: an argument with no numerical value leaves the function as written
+doenetML: |
+    <setup><math name="x">x</math><number name="a">3</number></setup>
+    <p><math simplify>min(x,1)</math>|<math simplify>max($a,$x)</math>|<math simplify>round(x)</math>|<math simplify>floor(x)</math>|<math simplify>ceil(x)</math>|<math simplify>mod(x,3)</math>|<math simplify>abs(x)</math>|<math simplify>sum(x,y,x)</math>|<math simplify>mean(x,y)</math></p>
+expect:
+    shows: '\operatorname{min}(x, 1)|\operatorname{max}(3, x)|\operatorname{round}(x)|\lfloor x \rfloor|\lceil x \rceil|\operatorname{mod}(x, 3)||x||\operatorname{sum}(x, y, x)|\operatorname{mean}(x, y)'
+expectedFailures:
+    cells:
+        ref: "#3991"
+        reason: "min, max, round and floor of a math with no numerical value are errors"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(x,1)</math>"'
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>max($a,$x)</math>"'
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>round(x)</math>"'
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>floor(x)</math>"'
+```
+
+```yaml case
+name: the words that are functions, and words that are products of their letters
+doenetML: |
+    <p><math simplify>sqrt(16)</math>|<math simplify>cbrt(27)</math>|<math simplify>nthroot(16,4)</math>|<math simplify>exp(0)</math>|<math simplify>ln(e)</math>|<math simplify>log(e^2)</math>|<math simplify>log10(100)</math>|<math simplify>4!</math>|<math simplify>binom(5,3)</math>|<math simplify>nCr(5,3)</math>|<math simplify>nPr(5,3)</math></p>
+    <p><math simplify>sin(0)</math>|<math simplify>cos(pi)</math>|<math simplify>tan(0)</math>|<math simplify>sec(0)</math>|<math simplify>csc(pi/2)</math>|<math simplify>cot(pi/4)</math>|<math simplify>arcsin(1)</math>|<math simplify>asin(1)</math>|<math simplify>arccos(1)</math>|<math simplify>acos(1)</math>|<math simplify>arctan(1)</math>|<math simplify>atan(1)</math>|<math simplify>arcsec(1)</math>|<math simplify>asec(1)</math>|<math simplify>arccsc(1)</math>|<math simplify>acsc(1)</math>|<math simplify>arccot(1)</math>|<math simplify>acot(1)</math></p>
+    <p><math>product(2,3)</math>|<math>var(2,3)</math>|<math>stdev(2,3)</math>|<math>factorial(4)</math></p>
+expect:
+    shows: '4|3|2|1|1|2|2|24|10|10|60 0|-1|0|1|1|1|\frac{\pi}{2}|\frac{\pi}{2}|0|0|\frac{\pi}{4}|\frac{\pi}{4}|0|0|\frac{\pi}{2}|\frac{\pi}{2}|\frac{\pi}{4}|\frac{\pi}{4} p r o d u c t (2, 3)|v a r (2, 3)|s t d e v (2, 3)|f a c t o r i a l 4'
+```
+
+```yaml case
+principle: [VALUES-1.1, VALUES-1.5, REFERENCES-2.4]
+name: arguments written as references, as numbers inside, as a product, in LaTeX, and an extend that simplifies
+doenetML: |
+    <setup><number name="a">3</number><number name="b">17</number><number name="c">5-4</number><math name="f1" format="latex">\lfloor 55.3252326 \rfloor</math><math name="c1">ceil(log(31.1))</math></setup>
+    <p><math>sum($a,$b,$c)</math>|<math simplify>sum($a,$b,$c)</math>|<math simplify>max(<number>3</number>,<number>17</number>,<number>5-4</number>)</math>|<math>sum(3 17 5-4)</math>|<math simplify>sum(3 17 5-4)</math>|<math simplify>count(3 17 5-4)</math>|<math simplify>min($a$b$c)</math>|<math simplify>mod($b,$a)</math></p>
+    <p>$f1|<math extend="$f1" simplify/>|$c1|<math extend="$c1" simplify/>|<math format="latex" simplify>\lceil 2.1 \rceil</math></p>
+expect:
+    shows: '\operatorname{sum}(3, 17, 1)|21|17|\operatorname{sum}(3 17 5 - 4)|251|1|51|2 \lfloor 55.33 \rfloor|55|\lceil \log(31.1) \rceil|4|3'
+```
+
+```yaml case
+principle: VALUES-1.5
+name: a math written as an argument is its value, separated by commas or side by side
+doenetML: <p><math>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math><math>17</math>)</math>|<math simplify>max(<math>3</math>,<math>17</math>)</math>|<math simplify>mod(<math>17</math>,<math>3</math>)</math>|<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math></p>
+expect: { shows: '\operatorname{sum}( 3, 17, 5 - 4 )|21|51|17|2|1' }
+expectedFailures:
+    cells:
+        ref: "#3991"
+        reason: "a min of maths written inside, one not a number at load, is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>"'
+```
+
+```yaml case
+name: a floor or ceil of a reference to a floor or ceil, and in LaTeX
+doenetML: |
+    <setup><math name="f1" format="latex">\lfloor 55.3252326 \rfloor</math><math name="c1">ceil(log(31.1))</math></setup>
+    <p><math simplify>floor($f1/$c1)</math>|<math format="latex" simplify>\lfloor $f1/$c1 \rfloor</math>|<math simplify>ceil($c1/$f1)</math>|<math format="latex" simplify>\lceil $c1/$f1 \rceil</math></p>
+expect: { shows: "13|13|1|1" }
+expectedFailures:
+    cells:
+        ref: "#3991"
+        reason: "a floor of a math not known to be a number at load is an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>floor($f1/$c1)</math>"'
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a list given by reference gives its items, beside other arguments too
+doenetML: |
+    <setup><list name="l">3 1 2</list><list name="two">17 3</list><sequence name="s" from="2" to="5"/></setup>
+    <p><math simplify>min($l)</math>|<math simplify>max($s)</math>|<math simplify>sum($l)</math>|<math simplify>mean($s)</math>|<math simplify>count($s)</math>|<math simplify>mod($two)</math>|<math simplify>sum(1, $l, 10)</math>|<math simplify>min($l, 0)</math>|<math>max($l)</math></p>
+expect:
+    shows: '1|5|6|\frac{7}{2}|4|2|17|0|\operatorname{max}(3, 1, 2)'
+expectedFailures:
+    cells:
+        ref: "#4315, #3991"
+        reason: "a list beside other arguments is a tuple, a list given to min beside a number is an error, and max($l) shows a tuple"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-bad-math at "<math simplify>min($l, 0)</math>"'
+```
+
+```yaml case
+principle: LISTS-1.7
+name: a group of several given to a function in a math is a blank, with a warning, with asList too
+doenetML: |
+    <setup><group name="g"><number>3</number><number>17</number></group><group name="h" asList><number>3</number><number>17</number></group><number name="a">5</number></setup>
+    <p><math>sum($g)</math>|<math simplify>max($g)</math>|<math>mean($a, $g)</math>|<math>min($h)</math></p>
+expect:
+    shows: '\operatorname{sum}(＿)|\operatorname{max}(＿)|\operatorname{mean}(5, ＿)|\operatorname{min}(＿)'
+    diagnostics:
+        - { level: warning, marks: asList }
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $g, code: doenet-w0203 }
+        - { level: warning, marks: $h, code: doenet-w0203 }
+expectedFailures:
+    js:
+        ref: "#2747, #2845"
+        reason: "a group is read as the product of its items, with asList as its items, and no warning"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "asList"'
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$h"'
+    cells:
+        ref: "#4534, #2957"
+        reason: "a group of several is read as its product or refused, cells-bad-math, with no warning at the reference"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no warning at "$g"'
+            - 'after the load: no warning at "$h"'
+            - 'after the load: unexpected warning cells-bad-math at "<math simplify>max($g)</math>"'
+            - 'after the load: unexpected warning cells-bad-math at "<math>min($h)</math>"'
+```
+
+```yaml case
+principle: VALUES-2.8
+name: a number and a condition compute the functions with no simplify
+doenetML: |
+    <setup><list name="l">3 1 2</list><number name="n">2.6</number></setup>
+    <p><number>min(3,17,1)</number>|<number>max(3,17,1)</number>|<number>round(2.5)</number>|<number>ceil(2.1)</number>|<number>floor(-2.1)</number>|<number>mod(17,3)</number>|<number>abs(-3)</number>|<number>sign(-3)</number></p>
+    <p><number>sum(3,17,1)</number>|<number>prod(3,17,1)</number>|<number>mean(3,17,1)</number>|<number>median(3,17,1)</number>|<number>variance(3,17,1)</number>|<number>std(13,25,1)</number>|<number>count(3,17,1)</number>|<number>min($l)</number>|<number>sum($l)</number></p>
+    <p><boolean>min(3,1) = 1</boolean>|<boolean>round($n) = 3</boolean>|<boolean>mod(17,3) = 2</boolean>|<boolean>abs(-2) = 2</boolean>|<boolean>ceil($n) = 3</boolean>|<boolean>max(2, $n) > 2.5</boolean>|<boolean>sum(1,2) = 3</boolean></p>
+expect:
+    shows: '1|17|3|3|-3|2|3|-1 21|51|7|3|76|12|3|1|6 true|true|true|true|true|true|true'
+expectedFailures:
+    cells:
+        ref: "#4739"
+        reason: "a number gives NaN for mod and the statistics, and a list given to a function there is a blank or an error"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected warning cells-bad-math at "<number>min($l)</number>"'
+            - 'after the load: unexpected error cells-bad-math at "<number>sum($l)</number>"'
+```
+
+```yaml case
+principle: VALUES-2.8
+name: a floor or ceil in a number or a condition, of a value within roundoff of a whole number, counts it as that number
+doenetML: <p><number>floor(0.29*100)</number>|<number>ceil(0.07*100)</number>|<boolean>floor(0.29*100) = 29</boolean></p>
+expect: { shows: "29|7|true" }
+expectedFailures:
+    js:
+        ref: "#4737"
+        reason: "28, 8 and false: the floor and ceil of the floating-point value"
+        fails:
+            - "after the load: shows"
+    cells:
+        ref: "#4738"
+        reason: "28, 8 and false: the floor and ceil of the floating-point value"
+        fails:
+            - "after the load: shows"
+```
+
 ### math.scientific-notation: `parseScientificNotation` reads `2E3` as 2000
 
 **Statement.** In the content, `E` is a letter: `2E3` is `2` times the symbol `E3`. With

@@ -254,6 +254,11 @@ impl<'a> Rows<'a> {
         &self.whole.outlined(t).ref_children
     }
 
+    /// `$ref` child `id` of template `t`, as outlining recorded it.
+    pub(super) fn ref_child(&self, t: TemplateId, id: RefChildId) -> &'a RefChild {
+        &self.whole.outlined(t).ref_children[id.index()]
+    }
+
     /// The children of template `t` itself: a choice's branch's, an
     /// iteration's.
     pub(super) fn template_children(&self, t: TemplateId) -> &'a [Child] {

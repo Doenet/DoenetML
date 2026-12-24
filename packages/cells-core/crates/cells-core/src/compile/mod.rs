@@ -174,6 +174,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -285,7 +286,11 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         if !matches!(d.kind, Kind::Error | Kind::Warning) {
             continue;
         }
-        let Some(node) = d.node.filter(|&n| dast.kind(n) == NodeKind::Macro) else {
+        // A diagnostic of no node in particular (NONE) quotes nothing.
+        let Some(node) = d
+            .node
+            .filter(|&n| n != NodeId::NONE && dast.kind(n) == NodeKind::Macro)
+        else {
             continue;
         };
         let written = format!("${}", dast.macro_written(node));
@@ -324,7 +329,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    list.extend(crate::style::settle(dast).1);
+    let (styles, style_diagnostics) = crate::style::settle(dast);
+    list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, (warnings, written_maths))) = plan_and_check(
@@ -569,7 +576,7 @@ impl Compiler {
         let mut boxes = boxes.relink(prior);
         drop(parsed);
         boxes.restart_if_needed().map_err(one)?;
-        drop_unread_derived(&settled, &mut tables);
+        drop_unread_derived(dast, &settled, &mut tables);
         READ_NAMES.with(|r| *r.borrow_mut() = None);
         boxes.enter(Stage::Link);
         let root_warnings = stages::link::link(
@@ -667,11 +674,32 @@ impl Compiler {
 /// (a reference check declared at the load among them), planned as the
 /// missing value: it costs no element anything (ADR 0127). A choice's
 /// stand-in, an extend and a collect read a prop of the same name, so
-/// what one keeps another has.
-fn drop_unread_derived(settled: &Settled, tables: &mut [Tables]) {
+/// what one keeps another has. A component that shows one of its props
+/// (an `<me>` its text) keeps them where a bare reference names it
+/// ([`bare_reference_names`], #4267).
+fn drop_unread_derived(dast: &Dast, settled: &Settled, tables: &mut [Tables]) {
+    let shows = |ty: ComponentType| {
+        matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { .. })
+        )
+    };
+    // Gathered only where one is written.
+    let bare = if settled
+        .templates
+        .iter()
+        .any(|tpl| tpl.elems.iter().any(|el| shows(el.component_type)))
+    {
+        bare_reference_names(dast)
+    } else {
+        std::collections::HashSet::new()
+    };
     for (ti, tpl) in settled.templates.iter().enumerate() {
         for (ei, el) in tpl.elems.iter().enumerate() {
             let ty = el.component_type;
+            if shows(ty) && bare.contains(&el.name) {
+                continue;
+            }
             let Some(plan) = tables[ti].plans.get_mut(ei) else {
                 continue;
             };
@@ -684,6 +712,19 @@ fn drop_unread_derived(settled: &Settled, tables: &mut [Tables]) {
             }
         }
     }
+}
+
+/// The names a reference to an element alone is written with (`$m`, an
+/// `extend="$m"`): those whose whole path is one name. Not resolved.
+pub(crate) fn bare_reference_names(dast: &Dast) -> std::collections::HashSet<crate::dast::StrId> {
+    (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .filter(|&n| dast.kind(n) == crate::dast::NodeKind::Macro)
+        .filter_map(|n| match dast.macro_path(n) {
+            [part] => Some(*part),
+            _ => None,
+        })
+        .collect()
 }
 
 thread_local! {
@@ -916,6 +957,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "styleDescription" | "fillStyleDescription" => &["filled"],
                 // A choice input's choices' maths are each choice's math.
                 "choiceMaths" => &["math"],
+                // A numbered equation's and a row's math is its LaTeX read
+                // as math (`derived.rs`).
+                "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
                 // A spreadsheet's evaluated cell reads its grid's texts,

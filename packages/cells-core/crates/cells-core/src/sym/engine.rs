@@ -576,6 +576,42 @@ impl Engine {
             .unwrap_or_else(|_| self.blank())
     }
 
+    /// The equation `vy = m vx + k`, its zero terms left out, as the
+    /// current core's best-fit line simplifies it; the blank where `m` or
+    /// `k` is not finite.
+    pub fn slope_intercept(&mut self, m: f64, k: f64, vx: &str, vy: &str) -> Handle {
+        if !(m.is_finite() && k.is_finite()) {
+            return self.blank();
+        }
+        let mut rhs = String::new();
+        for (c, v) in [(m, vx), (k, "")] {
+            if c == 0.0 {
+                continue;
+            }
+            let sign = match (c < 0.0, rhs.is_empty()) {
+                (true, _) => "-",
+                (false, true) => "",
+                (false, false) => "+",
+            };
+            let size = c.abs();
+            let term = match (v.is_empty(), size == 1.0) {
+                (false, true) => v.to_string(),
+                (false, false) => format!("{size} {v}"),
+                (true, _) => format!("{size}"),
+            };
+            rhs = if rhs.is_empty() {
+                format!("{sign}{term}")
+            } else {
+                format!("{rhs} {sign} {term}")
+            };
+        }
+        if rhs.is_empty() {
+            rhs = "0".into();
+        }
+        self.parse(&format!("{vy} = {rhs}"))
+            .unwrap_or_else(|_| self.blank())
+    }
+
     /// Store the number `v`.
     pub fn num(&mut self, v: f64) -> Handle {
         self.push(number(v))
@@ -1286,6 +1322,11 @@ impl Engine {
             }
             _ => h,
         }
+    }
+
+    /// The empty list: no entry, read as a list's (ACTIONS-1.4).
+    pub fn empty_list(&mut self) -> Handle {
+        self.push(Expr::Seq(me::expr::SeqKind::List, Vec::new()))
     }
 
     /// How many entries `h` holds, read as a list's (ADR 0063): a list's
@@ -2536,6 +2577,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             operands: xs,
         },
         Shape::Equation => Expr::Blank,
+        Shape::Percent => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -2849,6 +2894,13 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             Tree::Shape(Shape::Equation, all(operands)?)
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
+        // A percent of what it follows (`$n%`, math.notation).
+        Expr::OtherOp(name, args)
+            if name.name() == "unit"
+                && matches!(&args[..], [_, Expr::Sym(u)] if u.name() == "%") =>
+        {
+            Tree::Shape(Shape::Percent, vec![to_tree(&args[0])?])
+        }
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

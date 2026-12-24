@@ -646,6 +646,11 @@ fn spline(pts: &[Pt]) -> Vec<(f64, [f64; 4])> {
 /// outputs: its expression and its domain's four.
 pub(crate) const PIECE_OUT: usize = 5;
 
+/// How many cells come before the pieces among an `Interpolate`
+/// instruction's outputs: the pieces as one value, the knots and the
+/// coefficients ([`Engine::interpolate`]).
+pub(crate) const HEAD_OUT: usize = 3;
+
 /// The most pieces a spline through `n` prescribed points has: each adds
 /// itself and at most two points before it, and the ends one each.
 pub(crate) const fn max_pieces(n: usize) -> usize {
@@ -656,6 +661,11 @@ impl Engine {
     /// The pieces of the spline through `given` (ADR 0061), into `out`:
     /// first the pieces as one value, a list of tuples (expression, its
     /// domain's four), for a reader (`Document::function_value`); then
+    /// its knots, every one, the last included, a list of numbers, and
+    /// each segment's coefficients `(c0, c1, c2, c3)` of the cubic in
+    /// `x - x_i` from its knot `x_i`, a list of tuples, as the current
+    /// core's interpolated definition gives them (`xs`, `coeffs`) to the
+    /// PreFigure converter (CORE-REQUESTS row 191); then
     /// [`PIECE_OUT`] cells each, its expression in the variable `var` and
     /// its domain (the first from -∞, the last to ∞, each closed on its
     /// left), the rest left out (a domain of NaN, ADR 0049).
@@ -668,7 +678,7 @@ impl Engine {
         out: &mut [f64],
     ) {
         out.fill(f64::NAN);
-        let (whole, out) = out.split_at_mut(1);
+        let (whole, out) = out.split_at_mut(HEAD_OUT);
         let mut list = Vec::new();
         let xscale = if xscale.is_finite() && xscale > 0.0 {
             xscale
@@ -681,11 +691,22 @@ impl Engine {
             1.0
         };
         let Some(pts) = interpolation_points(given, xscale, yscale) else {
-            whole[0] = self.store(Expr::Seq(SeqKind::List, list)).to_value();
+            for cell in whole.iter_mut() {
+                *cell = self.store(Expr::Seq(SeqKind::List, Vec::new())).to_value();
+            }
             return;
         };
         let pieces = spline(&pts);
         let n = pieces.len();
+        let knots = pts.iter().map(|p| number(p.x)).collect();
+        let coefficients = pieces
+            .iter()
+            .map(|(_, c)| Expr::Seq(SeqKind::Tuple, c.iter().map(|&v| number(v)).collect()))
+            .collect();
+        whole[1] = self.store(Expr::Seq(SeqKind::List, knots)).to_value();
+        whole[2] = self
+            .store(Expr::Seq(SeqKind::List, coefficients))
+            .to_value();
         for (k, (x0, c)) in pieces.into_iter().enumerate() {
             let Some(cells) = out.as_chunks_mut::<PIECE_OUT>().0.get_mut(k) else {
                 break;

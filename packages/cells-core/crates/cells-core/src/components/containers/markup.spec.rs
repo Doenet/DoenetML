@@ -10,6 +10,13 @@ use crate::spec;
 spec! {
     markup;
 
+    // A character's text is itself, as the current core's.
+    case "a character's text" {
+        doenet r#"<p><lq name="a"/><mdash name="b"/><nbsp name="c"/><ellipsis name="d"/><rsq name="e"/></p>
+                  <text name="o">[$a.text][$b.text][$c.text][$d.text][$e.text]</text>"#;
+        expect { "o.value" = "[“][—][\u{a0}][…][’]" }
+    }
+
     case "an input and a value inside inline markup" {
         doenet r#"<p>
                     <em><numberInput name="k" value="2"><label>k</label></numberInput></em>

@@ -8,16 +8,16 @@ the tip `7555f9aba` (stream 1's six-hourly re-check). CI has finished no
 run of the branch since 12-22: every push cancels the last, so these are
 local runs on the cloud container. This file is replaced at each re-check.
 
-| Criterion                           | Status | In one line                                                                                                  |
-| ----------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------ |
-| 1. The specification holds          | fail   | 4,406 cases; 1,404 carry a `cells` marker, 1,385 of them citing to-do issues, 18 a divergence (`a845345e59`) |
-| 3. Every consumer on the core API   | fail   | Behavioral specs (#2934) open; 181 parity rows, 117 fixed, about 59 open                                     |
-| 4. Students' work is safe           | fail   | 4 cases reload to another document (#3611/#4099, #4433, #3786, #4125); 2 more don't reach the reload         |
-| 5. No known crash from author input | fail   | 9 open "stops the core" issues; the nightly fuzzer failed its last 4 runs (`math_text`)                      |
-| 6. Not worse for students           | pass   | Every measure within the 8 ms tolerance; prototype page 3.72 MB brotli, under the 3.76 MB budget             |
-| Core performance gate               | fail   | `coords-1000` load 1.24× the merge base (limit 1.2×); every fixed budget met                                 |
-| Long-session memory                 | pass   | 130 of 138 pages; no core leaves a byte behind                                                               |
-| Determinism on wasm32               | pass   | `determinism` and `symbolic_number` pass on wasm32                                                           |
+| Criterion                           | Status | In one line                                                                                                    |
+| ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
+| 1. The specification holds          | fail   | 4,406 cases; 1,404 carry a `cells` marker, 1,385 of them citing to-do issues, 18 a divergence (`a845345e59`)   |
+| 3. Every consumer on the core API   | fail   | Behavioral specs (#2934) open; 181 parity rows, 117 fixed, about 59 open                                       |
+| 4. Students' work is safe           | fail   | 4 cases reload to another document (#3611/#4099, #4433, #3786, #4125); 2 more don't reach the reload           |
+| 5. No known crash from author input | fail   | 9 open "stops the core" issues; the nightly fuzzer failed its last 4 runs (`math_text`)                        |
+| 6. Not worse for students           | pass   | Every measure within the 8 ms tolerance; prototype page 3.75 MB brotli, under the 4.00 MB budget (`2f7401d7c`) |
+| Core performance gate               | pass   | Loads ≤ 1.07×, timed ticks ≤ 1.08× the merge base; every fixed budget met (`2f7401d7c`)                        |
+| Long-session memory                 | pass   | 131 of 138 pages; no core leaves a byte behind (`2f7401d7c`)                                                   |
+| Determinism on wasm32               | pass   | `determinism` and `symbolic_number` pass on wasm32                                                             |
 
 ## 1. The specification holds: fail
 
@@ -76,31 +76,31 @@ Re-run on `7555f9aba`: the six cells cases whose markers name a line "after a sa
 
 ## 6. Not worse for students: pass
 
-Source: benchmark run `2026-12-23-claude-cloud-7555f9aba` (`packages/benchmark/results/runs/…`): CI's eight documents, both viewers in one run on the cloud container, then `npm run viewer-check` (passes).
+Re-measured 2026-12-24 at 00:30–01:30 UTC on the tip `2f7401d7c`. Source: benchmark run `2026-12-24-claude-cloud-2f7401d7c`: CI's eight documents, both viewers in one run on the cloud container, then `npm run viewer-check` (passes).
 
-- **Medians of cells/JS** over 8 documents (5 comparable):
+- **Medians of cells/JS** over 7 documents that loaded (5 comparable):
 
     | Measure      | Median cells/JS | Slower on |
     | ------------ | --------------- | --------- |
-    | First render | 0.39×           | 0 of 8    |
+    | First render | 0.50×           | 0 of 7    |
     | Drag         | 0.03×           | 0 of 3    |
-    | Key          | 0.34×           | 0 of 3    |
-    | Action       | 0.86×           | 0 of 3    |
-    | Enter        | 0.88×           | 1 of 3    |
+    | Key          | 0.04×           | 0 of 3    |
+    | Action       | 0.96×           | 0 of 3    |
+    | Enter        | 1.02×           | 2 of 3    |
 
-- **Within tolerance:** the one slower measure is homework `p12.ti` Enter, 24 → 28 ms, inside the 8 ms tolerance in `viewer-budgets.json`. Each key is now typed 7 times (7555f9aba), so an Enter is a median of 7 presses.
-- **Bundle:** the cells prototype viewer page is 3.72 MB brotli, against the 3.76 MB budget (3.49 MB at the last check).
-- **Caveats:**
-    - One shared-host run, one round.
-    - dot-plot-4, measures-of-spread and venn aren't comparable: the cells viewer draws an error box the JS page lacks.
+- **Within tolerance:** homework `p12.ti` Enter 25 → 26 ms and `p3.mi` Enter 31 → 33 ms, inside the 8 ms tolerance. Each Enter is a median of 7 presses.
+- **Bundle:** the cells prototype viewer page is 3.75 MB brotli, against the 4.00 MB budget (raised from 3.76 MB by the orchestrator, 40300e8653).
+- **measures-of-spread** did not load on cells in this run ("core start failed": a `<median>` and a `<standardDeviation>` of a capped list, after 24fba700b, then a panic in 0ef35db6f's reference quoting). Fixed in 37d4a2703; it loads again, though its dot plots are still empty on cells, an older bug (a `<count>` of a module attribute's list reads 0).
+- **Caveats:** one shared-host run, one round. dot-plot-4 and venn aren't comparable: the cells viewer draws fewer elements or an error box the JS page lacks.
 
 ## The core's own checks
 
-- **Performance gate** (`scripts/perf-gate.sh` against the merge base with `main`, `6c7046cad6`, 5 runs each): fail.
-    - `coords-1000` load is 19.6 → 24.3 ms, 1.24× (limit 1.2×). `refs-1000` is 1.19×, and `refs-10000` and `coords-10000` 1.16× and 1.15×. The cloud container's own noise on this comparison is up to 11%.
-    - Every tick is within 1.08× (1.23× on `refs-1000`, under 0.05 ms, not compared).
-    - Scaling from 10k to 40k: loads 1.15 (depth) and 1.12 (refs), against 1.35.
-    - Fixed budgets are all met. `breadth-10000` peak heap is 2,588 bytes per element against 2,590, and `refs-10000` 4,649 against 4,742. `refs-10000` load is 353 ms against 500.
+Re-measured 2026-12-24 on the tip `2f7401d7c`.
+
+- **Performance gate** (`scripts/perf-gate.sh` against the merge base with `main`, `c1f245c33e`, 5 runs each): pass.
+    - Loads 0.88–1.07× the base (the most, symbolic-1000); timed ticks 0.96–1.08× (the most, symrepeat-10000).
+    - Scaling from 10k to 40k: loads 1.15 (depth) and 1.13 (refs) against 1.35; ticks 1.03 and 1.02 against 1.15.
+    - Fixed budgets: `breadth-10000` peak heap 2,459 bytes per element against 2,590 (5% margin, after 9a83cb162); `refs-10000` 4,588 against 4,742 (3%); `refs-10000` load 331 ms against 500; ticks 0.08–0.60 ms against 4.
     - The exact counts match `perf-gate-counts/`.
-- **Long-session memory** (`node scripts/wasm-memory.mjs --session --check`): pass. It starts at 2.88 MiB (46 pages) and ends at 130 of 138 pages. The keystrokes' text is as recorded, and no core leaves a byte behind.
+- **Long-session memory** (`node scripts/wasm-memory.mjs --session --check`): pass. It starts at 2.94 MiB (47 pages) and ends at 131 of 138 pages. The keystrokes' text is as recorded, and no core leaves a byte behind.
 - **Determinism on wasm32** (`cargo test -p cells-wasm --target wasm32-unknown-unknown --test determinism --test symbolic_number`): pass.

@@ -572,10 +572,14 @@ impl SourceReader<'_> {
             && ty.response().is_none()
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
-            && self.is_when_value_element(el.node)
-            // A group with no input in it is a value as what it holds is.
+            && !self.is_presentation_child(el.node)
+            && (self.is_when_value_element(el.node) || shows_notation(ty))
+            // A group with no input in it is a value as what it holds is;
+            // so is notation, an `<m>` or an `<me>` (#3666).
             && self.inputs_inside(t, k).is_none_or(|inputs| {
-                inputs.is_empty() && ty.plays(Role::Group) && matches!(el.body, Body::Plain)
+                inputs.is_empty()
+                    && ((ty.plays(Role::Group) && matches!(el.body, Body::Plain))
+                        || shows_notation(ty))
             })
     }
 
@@ -636,10 +640,10 @@ impl SourceReader<'_> {
             .collect();
         if kinds.is_empty() {
             None
-        } else if kinds
-            .iter()
-            .any(|k| !k.plays(Role::TextValue) && !k.plays(Role::BooleanValue))
-        {
+        } else if kinds.iter().any(|&k| {
+            // Notation (an `<m>`, an `<me>`) is the math it writes (#3666).
+            shows_notation(k) || (!k.plays(Role::TextValue) && !k.plays(Role::BooleanValue))
+        }) {
             Some(ValueKind::Math)
         } else if kinds.iter().any(|k| k.plays(Role::TextValue)) {
             Some(ValueKind::Text)
@@ -762,4 +766,18 @@ impl SourceReader<'_> {
         }
         out
     }
+}
+
+/// Whether `ty` is content that stands in as the value it shows, as an
+/// `<m>` stands in as its math and an `<me>` as its text (#4267): written
+/// as an answer's content it is read as that value (#3666). Labels and
+/// titles, the other such content, are an answer's presentation.
+pub(in crate::compile) fn shows_notation(ty: ComponentType) -> bool {
+    ty.typing().is_some_and(|t| {
+        t.kind == crate::components::types::TypeKind::Content
+            && matches!(
+                t.stands_in,
+                Some(crate::components::types::StandsIn::Shows { .. })
+            )
+    })
 }

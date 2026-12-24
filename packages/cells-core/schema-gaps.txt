@@ -39,13 +39,11 @@
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@hideOffGraphIndicators           #2866
-intComma@isLatex                   #2866  a number here, the current core's text (formatted.rs)
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
 *@nearestPointAsCurve              #2866
 *@numPeriodicSetMatchesRequired    #2866
-*@numSignErrorsMatched             #2866
 *@periodic                         #2866
 *@referencesAreResponses           #2866
 *@rotationHandleVertices           #2866
@@ -63,7 +61,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.buffer                           #2866
-*.characters                       #2866
 *.colorCorrectness                 #2866
 *.columns                          #2866
 *.conditionSatisfied               #2866
@@ -72,63 +69,39 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
 *.currentResponse                  #2866
-*.curvatureChangePoints            #2866
 *.data                             #2866
-*.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
 *.expand                           #2866
-*.expandSpecified                  #2866
-*.extrapolateBackwardMode          #2866
-*.extrapolateForwardMode           #2866
-*.extremumLocations                #2866
-*.extremumValues                   #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
-*.hiddenControls                   #2866
 *.includeGridlines                 #2866
 *.items                            #2866
-*.list                             #2866
 *.margins                          #2866
-*.maximumLocations                 #2866
-*.maximumValues                    #2866
 *.maxNumber                        #2866
-*.minimumLocations                 #2866
-*.minimumValues                    #2866
-*.number                           #2866
-*.numCharacters                    #2866
 *.numComponents                    #2866
-*.numCurvatureChangePoints         #2866
 *.numDimensionsForConstraints      #2866
-*.numListItems                     #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
 *.numVectors                       #2866
-*.numWords                         #2866
-*.numXCriticalPoints               #2866
-*.numYCriticalPoints               #2866
 *.outliers                         #2866
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.preserveSimilarity               #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.simplify                         #2866
 *.styleDescription                 #2866
 *.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.widths                           #2866
-*.words                            #2866
-*.xCriticalPoints                  #2866
 *.xLabel                           #2866
 *.xs                               #2866
 *.xThreshold                       #2866
-*.yCriticalPoints                  #2866
 *.yLabel                           #2866
 *.yThreshold                       #2866
 *.z                                #2866
@@ -176,11 +149,8 @@ attractToGrid.yOffset              #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
-bestFitLine.draggable              #2866
-bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
-bestFitLine.variables              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -216,7 +186,6 @@ circle.parMax                      #2866  NaN in the current core, which the cel
 circle.parMin                      #2866  NaN in the current core, which the cells core writes only as no value
 clampFunction.latex                #2866
 clampFunction.text                 #2866
-clampFunction.variables            #2866
 clampNumber@assumptions            #2866
 clampNumber.assumptions            #2866
 clampNumber@createIntervals        #2866
@@ -286,17 +255,13 @@ electronConfiguration@createVectors #2866
 electronConfiguration@expand       #2866
 electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
-electronConfiguration.unordered    #2866
-ellipsis.text                      #2866
 endpoint.latex                     #2866
-endpoint.numDimensions             #2866
 endpoint.value                     #2866
 equilibriumCurve@numDiscretizationPoints #2866
 equilibriumLine.latex              #2866
 equilibriumLine.text               #2866
 equilibriumLine.variables          #2866
 equilibriumPoint.latex             #2866
-equilibriumPoint.numDimensions     #2866
 equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866
@@ -328,11 +293,7 @@ functionIterates@initialValue      #2866
 gcd@createIntervals                #2866
 gcd@createVectors                  #2866
 indexOf@asList                     #2866
-indexOf.numItems                   #2866
-intComma.math                      #2866
-intComma.text                      #2866
-interval@unordered                 #2866
-interval.unordered                 #2866
+indexOf.numItems                   #4191
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
@@ -343,8 +304,6 @@ list@functionSymbols               #2866
 list@parseScientificNotation       #2866
 list@splitSymbols                  #2866
 list.numItems                      #2866
-lq.text                            #2866
-lsq.text                           #2866
 matrix@createIntervals             #2866
 matrix@createVectors               #2866
 matrix@expand                      #2866
@@ -353,19 +312,15 @@ matrix@functionSymbols             #2866
 matrix@parseScientificNotation     #2866
 matrix@splitSymbols                #2866
 matrix@unordered                   #2866
-matrix.unordered                   #2866
-matrix.x                           #2866
-matrix.y                           #2866
+matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
+matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 matrixInput.rows                   #2866
 max@createIntervals                #2866
 max@createVectors                  #2866
-mdash.text                         #2866
-me.math                            #2866
 mean@createIntervals               #2866
 mean@createVectors                 #2866
 median@createIntervals             #2866
 median@createVectors               #2866
-men.math                           #2866
 min@createIntervals                #2866
 min@createVectors                  #2866
 mod@createIntervals                #2866
@@ -374,9 +329,6 @@ mrow@anchor                        #2866
 mrow@draggable                     #2866
 mrow@positionFromAnchor            #2866
 mrow.draggable                     #2866
-mrow.math                          #2866
-nbsp.text                          #2866
-ndash.text                         #2866
 odeSystem@number                   #2866
 odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
@@ -388,7 +340,6 @@ parabola@numDiscretizationPoints   #2866
 parabola@splineForm                #2866
 parabola@splineTension             #2866
 parabola.draggable                 #2866
-parabola.throughPoints             #2866
 parsons@forAnswer                  #2866
 periodicSet@assumptions            #2866
 periodicSet.assumptions            #2866
@@ -422,11 +373,9 @@ repeat@type                        #2866
 repeat@valueName                   #2866
 round@createIntervals              #2866
 round@createVectors                #2866
-rq.text                            #2866
-rsq.text                           #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
-searchSorted.numItems              #2866
+searchSorted.numItems              #4191
 series@x                           #2866
 series.x                           #2866
 setSmallToZero@createIntervals     #2866
@@ -446,8 +395,6 @@ subsetOfReals@createIntervals      #2866
 subsetOfReals@createVectors        #2866
 subsetOfReals@expand               #2866
 subsetOfReals@simplify             #2866
-subsetOfReals@unordered            #2866
-subsetOfReals.unordered            #2866
 sum@createIntervals                #2866
 sum@createVectors                  #2866
 tally.numItems                     #2866
@@ -472,7 +419,6 @@ wrapFunctionPeriodic@variables     #2866
 wrapFunctionPeriodic@yScale        #2866
 wrapFunctionPeriodic.latex         #2866
 wrapFunctionPeriodic.text          #2866
-wrapFunctionPeriodic.variables     #2866
 wrapNumberPeriodic@assumptions     #2866
 wrapNumberPeriodic.assumptions     #2866
 wrapNumberPeriodic@createIntervals #2866
@@ -498,3 +444,4 @@ cardSort@disableAfterCorrect       #2866
 cardSort@displayDigitsForResponses #2866
 matching@disableAfterCorrect       #2866
 matching@displayDigitsForResponses #2866
+hasSameFactoring@numSignErrorsMatched #2866  refused: the current core compares by it, not modelled in its factoring here (has_same_factoring.rs)

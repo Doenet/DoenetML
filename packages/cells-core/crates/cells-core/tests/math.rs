@@ -194,3 +194,71 @@ fn a_numbers_scripts_in_a_maths_text_are_unicode() {
     assert_eq!(text("p"), "1.54 * 10⁻¹⁷");
     assert_eq!(text("q"), "1.54 * 10^(-17)");
 }
+
+/// `%` after what it follows reads as text notation's percent where the
+/// math holds a reference or a component too (`$n%`, `<number>50</number>%`,
+/// `$mi = 40% and …`), as it does after a number (math.notation,
+/// CORE-REQUESTS row 11): it parses, shows, and an answer it writes is
+/// built and grades a percent as its share.
+#[test]
+fn a_percent_after_a_reference_or_a_component_is_read() {
+    let src = r#"<number name="n">3</number><p name="p"><math>40% + 1</math>|<math>$n%</math>|<math><number>50</number>%</math></p>"#;
+    let doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "40 % + 1|3 %|50 %");
+
+    let graded = |src: &str, latex: &str| {
+        let mut doc = load(src).unwrap();
+        assert!(
+            !doc.diagnostics()
+                .iter()
+                .any(|d| d.message.contains("parse")),
+            "{:?}",
+            doc.diagnostics()
+        );
+        let mi = doc.resolve_path("mi").unwrap();
+        let h = doc.parse_math_latex_for(mi, latex).unwrap();
+        let typed = doc.typed_text(latex);
+        doc.act(mi, "updateImmediateValue", &[h, typed]);
+        doc.act(mi, "updateValue", &[]);
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        doc.rendered_text(doc.resolve_path("g").unwrap())
+    };
+    let award = r#"<answer name="a"><mathInput name="mi"/><award><number>50</number>%</award></answer><p name="g">$a.creditAchieved</p>"#;
+    assert_eq!(graded(award, r"50\%"), "1");
+    assert_eq!(graded(award, "0.5"), "1");
+    assert_eq!(graded(award, "50"), "0");
+    let when = r#"<mathInput name="mi"/><answer name="a"><award><when>$mi = 40% and $mi = 40%</when></award></answer><p name="g">$a.creditAchieved</p>"#;
+    assert_eq!(graded(when, r"40\%"), "1");
+    assert_eq!(graded(when, "40"), "0");
+}
+
+/// An `<m>` read where a value is is its math: in a `<math>`, with a blank
+/// for an empty input in it, and in a `<mathInput>`; an `<m>`, an `<me>`
+/// read as a text is the text of its math, and an extend of one is made
+/// into what it shows and nothing further; in a `<boolean>` it is no
+/// boolean, named as itself (#4267).
+#[test]
+fn notation_read_as_a_value_is_its_math() {
+    let doc = load(
+        r#"<m name="m">x^2+y</m><m name="n">\frac{1}{2}</m><me name="e">x^2</me><m name="a">x = <mathInput/> + 3</m>
+        <p name="p"><text>$m</text>; <text>$n</text>; <text>$e</text>; <text>a $m b</text>|<math>$m+1</math>|<math>$a</math>|<mathInput>$m</mathInput>|<boolean>$m</boolean>|<text extend="$e"/>|<math extend="$m"/></p><p name="q"><number extend="$e"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "x² + y; 1/2; x²; a x² + y b|x² + y + 1|x = ＿ + 3|x² + y|false|x²|x² + y"
+    );
+    // An `<me>` is made only into a text, which a number is not.
+    assert!(doc.diagnostics().iter().any(|d| {
+        d.message
+            .starts_with("cannot extend a <md> (extend=\"$e\") as a <number>")
+    }));
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message == "$m is a <m>, not true or false")
+    );
+}
