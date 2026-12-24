@@ -2582,7 +2582,20 @@ impl<'a> PlanCtx<'_, 'a> {
     /// one cell or the expression that cell stands for.
     pub(crate) fn entry_math(&mut self, entry: &ListEntry) -> Option<ExprId> {
         match entry {
-            ListEntry::Text(_, text) => self.p.text_math(text),
+            // `()` alone is a blank, `＿` (there is no empty tuple): the
+            // blank expression, which no text spells.
+            ListEntry::Text(_, text) => self.p.text_math(text).or_else(|| {
+                let mut toks = Vec::new();
+                crate::compile::ir::expr::tokenize(text, &mut toks).ok()?;
+                matches!(
+                    toks[..],
+                    [
+                        crate::compile::ir::expr::Token::LParen,
+                        crate::compile::ir::expr::Token::RParen
+                    ]
+                )
+                .then(|| self.p.text_math(""))?
+            }),
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
