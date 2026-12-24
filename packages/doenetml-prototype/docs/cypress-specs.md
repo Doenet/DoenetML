@@ -827,7 +827,7 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| punctuates the join from the catalog in Spanish | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; a core row (L). |
+| punctuates the join from the catalog in Spanish | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; CORE-REQUESTS row 217 (#4027). |
 | renders the same text as before when the document declares no language | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | puts the separator inside the bold name | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | leaves the name bare when nothing follows it | covered | `P/document-locale.widgets.test.tsx` (ported). |
@@ -836,8 +836,8 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| stays Spanish through a submit, for an English reader | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
-| names the button the same way the author's prose does | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| stays Spanish through a submit, for an English reader | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; CORE-REQUESTS row 216. |
+| names the button the same way the author's prose does | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; CORE-REQUESTS row 216. |
 | keeps an authored label and the prose naming it in step | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders the same English as before when nothing declares a language | covered | `E/docViewerI18n.cy.js:57` "renders chrome in English by default" ("Check Work" → submit → "Incorrect"). |
 | keeps the button English when only the reader declares a language | covered | `P/ui-locale.test.tsx:104` (uiLocale es → "Correct", "2 attempts remaining"). The disclosure label following the reader is `E/docViewerI18n.cy.js:77`. |
@@ -952,7 +952,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | reports the loss as a notice rather than as an alert | covered | `P/splice-get-state.test.tsx:257`, and no `role=alert` in "the answers a getState request heeds". |
 | tells the host nothing went wrong with the document | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | shows both failures when the host answers before the ladder gives up | decision | The prototype's failure pane drops the host's words (the notice lives inside the document renderer, `document.tsx:69`, and the pane is `page-viewer.tsx:149-168`), and it has no "Try again". This goes with the #1712 decision. |
-| never puts the notice on the page in the same commit as its region | port | Implemented (`S/viewer/state-load-notice.tsx:62-66`) but untested. |
+| never puts the notice on the page in the same commit as its region | covered | `P/splice-get-state.test.tsx` (ported): a host answering as the request is posted; no `role="status"` node is inserted already holding text, read at insertion (`appendChild`/`insertBefore`). Fails with the region's own commit removed (`S/viewer/state-load-notice.tsx:62-63`). |
 | survives an error whose message is not text | covered (partial) | `P/splice-get-state.test.tsx:335` exercises the same branch (non-string `message` → ignored, `splice-get-state.ts:154-155, 172-176`) with `{code:500}`. No object or number message is sent. |
 | retires the notice when the document is rebuilt | covered | `P/splice-get-state.test.tsx:363`. |
 
@@ -960,8 +960,8 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| draws a legend with latex while MathJax is still loading | port | The analog pass exists: `S/renderers/doenet/graph-legend.tsx:146-153` reads `MathJax?.startup?.promise`, which cannot throw. `E/legendTag.cy.js:323` loads MathJax first and says in its comment that it cannot provoke the race. |
-| ignores a layout pass whose graph limits are no longer current | port | `live` guard in `graph-legend.tsx:146-155`, untested. |
+| draws a legend with latex while MathJax is still loading | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported): a staged MathJax config, no engine, before the page loads; no renderer error, and the legend laid out once the engine arrives. Fails if `graph-legend.tsx` reads `MathJax.startup.promise` unguarded. |
+| ignores a layout pass whose graph limits are no longer current | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported). The `live` guard is belt and braces: a stale pass lays out through `place.current`, which by then holds the current graph's layout, so the case also passes without it. |
 
 ## DoenetViewer.loadedLocale.cy.tsx (4)
 
@@ -1051,40 +1051,38 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | DoenetEditor.diagnosticsPanelInset | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetEditor.diagnosticsPanelRef | 5 | 2 | 3 | 0 | 0 | 0 |
 | DoenetEditor.initialOpenTab | 8 | 8 | 0 | 0 | 0 | 0 |
-| DoenetEditor.refreshKeyboardShortcut | 4 | 1 | 3 | 0 | 0 | 0 |
-| DoenetEditor.updateRenderedViewRef | 3 | 0 | 3 | 0 | 0 | 0 |
-| DoenetEditor.viewerRenderStall | 5 | 3 | 1 | 0 | 1 | 0 |
+| DoenetEditor.refreshKeyboardShortcut | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetEditor.updateRenderedViewRef | 3 | 2 | 0 | 0 | 0 | 1 |
+| DoenetEditor.viewerRenderStall | 5 | 4 | 0 | 0 | 1 | 0 |
 | DoenetViewer.bootLadderSingleFlight | 1 | 0 | 0 | 1 | 0 | 0 |
-| DoenetViewer.bootSupersession | 3 | 2 | 1 | 0 | 0 | 0 |
-| DoenetViewer.captionSeparatorLocale | 4 | 0 | 4 | 0 | 0 | 0 |
-| DoenetViewer.checkWorkLocale | 8 | 3 | 5 | 0 | 0 | 0 |
+| DoenetViewer.bootSupersession | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.captionSeparatorLocale | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetViewer.checkWorkLocale | 8 | 8 | 0 | 0 | 0 | 0 |
 | DoenetViewer.coreStartFailed | 5 | 4 | 0 | 1 | 0 | 0 |
 | DoenetViewer.coreStartRetry | 9 | 1 | 0 | 0 | 8 | 0 |
-| DoenetViewer.errorLocale | 5 | 1 | 4 | 0 | 0 | 0 |
-| DoenetViewer.failedRestoreHold | 8 | 7 | 1 | 0 | 0 | 0 |
-| DoenetViewer.fetchedCatalog | 3 | 0 | 3 | 0 | 0 | 0 |
+| DoenetViewer.errorLocale | 5 | 5 | 0 | 0 | 0 | 0 |
+| DoenetViewer.failedRestoreHold | 8 | 8 | 0 | 0 | 0 | 0 |
+| DoenetViewer.fetchedCatalog | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.firstBootCensus | 1 | 0 | 0 | 1 | 0 | 0 |
 | DoenetViewer.flushState | 2 | 2 | 0 | 0 | 0 | 0 |
-| DoenetViewer.getStateError | 12 | 5 | 7 | 0 | 0 | 0 |
-| DoenetViewer.getStateFirstAnswerWins | 3 | 2 | 1 | 0 | 0 | 0 |
-| DoenetViewer.lateStateError | 7 | 3 | 3 | 0 | 1 | 0 |
-| DoenetViewer.legendMathJaxLayout | 2 | 0 | 2 | 0 | 0 | 0 |
-| DoenetViewer.loadedLocale | 4 | 2 | 2 | 0 | 0 | 0 |
-| DoenetViewer.noRenderCoreWorker | 3 | 0 | 1 | 2 | 0 | 0 |
-| DoenetViewer.overlappingInitialization | 3 | 1 | 1 | 1 | 0 | 0 |
+| DoenetViewer.getStateError | 12 | 12 | 0 | 0 | 0 | 0 |
+| DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.lateStateError | 7 | 6 | 0 | 0 | 1 | 0 |
+| DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
+| DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
+| DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
+| DoenetViewer.overlappingInitialization | 3 | 2 | 0 | 1 | 0 | 0 |
 | DoenetViewer.pageHideFlush | 4 | 4 | 0 | 0 | 0 | 0 |
-| DoenetViewer.paginatorLocale | 3 | 1 | 2 | 0 | 0 | 0 |
-| DoenetViewer.sharedCoreWorker | 4 | 2 | 2 | 0 | 0 | 0 |
+| DoenetViewer.paginatorLocale | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.sharedCoreWorker | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **82** | **49** | **6** | **11** | **5** |
+| **total** | **153** | **126** | **4** | **6** | **11** | **6** |
 
-The `port` column includes 4 "port (gap)" or "blocked" cases, where a ported test would currently fail:
-- sharedCoreWorker "quarantine + retry"
-- errorLocale "coded error in Spanish" (unsure)
-- loadedLocale "nested document" (#2930)
-- getStateError "platform codes" (partial)
+The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
+
+The `covered` column includes the "(known failure)" cases: ported as self-checking known failures, which pass once their cause is fixed. These are checkWorkLocale's two on `submitLabel` (CORE-REQUESTS row 216) and captionSeparatorLocale's Spanish join (row 217, #4027).
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 
