@@ -205,6 +205,12 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each container copy of a repeat's iteration (`<group
+    /// extend="$r[2]"/>`, #3811), by (template, copy): its extend, which
+    /// outlining clears once it has cloned the iteration's content, so a
+    /// name after the copy that none of its clones has, its value or
+    /// index, reads the iteration's.
+    pub(in crate::compile) iteration_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
     /// Every place that wants another place's type, resolved by the
     /// dependency graph once outlining is done (ADR 0076 §4).
     pub(in crate::compile) same_as:
