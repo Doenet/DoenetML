@@ -837,6 +837,39 @@ impl SourceReader<'_> {
         self.path_key(ar, t, p, 0).map(ValueKey::Path)
     }
 
+    /// [`value_key`](Self::value_key) of a value a `<considerAsResponses>`
+    /// holds, where a list of maths, numbers or points is one too: one
+    /// response holding the list, whatever its length as the document runs
+    /// (answer.consider-as-responses). None for a list of texts or of
+    /// booleans, which a math doesn't hold.
+    pub(in crate::compile) fn considered_key(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKey> {
+        if self.ref_value_kind(ar, t, p) != Some(ValueKind::List) {
+            return self.value_key(ar, t, p);
+        }
+        let Typed::Is(ty) = self.ref_type(ar, t, p) else {
+            return None;
+        };
+        use crate::components::PropType;
+        // Its items' type: a prop's (`vertices`), or a list tag's.
+        let item = match ty {
+            PropType::ListOf(item) => item,
+            PropType::Is(ty) => ty.list_item_type()?,
+            _ => return None,
+        };
+        if !matches!(
+            PropType::Is(item).value_kind(),
+            Some(ValueKind::Math | ValueKind::Number | ValueKind::Point)
+        ) {
+            return None;
+        }
+        self.path_key(ar, t, p, 0).map(ValueKey::Path)
+    }
+
     /// The path reference `p`, planned from template `t`, takes, as text
     /// that is the same for two references reaching the same component by
     /// the same path however written (ANSWERS-2.1, #3679): an index that
