@@ -57,3 +57,22 @@ describe("a cells diagnostic's position", () => {
         ).toEqual(position(0, 29));
     });
 });
+
+describe("a cells diagnostic's args", () => {
+    it("keeps a list as a list, for the viewer to join in its language (CORE-REQUESTS row 94)", () => {
+        const record = cellsDiagnosticRecord(
+            {
+                kind: "info",
+                code: "doenet-i0001",
+                message: "slope and length are ignored",
+                args: { attributes: ["slope", "length"], first: "x" },
+            },
+            [],
+            undefined,
+        );
+        expect(record.args).toEqual({
+            attributes: ["slope", "length"],
+            first: "x",
+        });
+    });
+});

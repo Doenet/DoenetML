@@ -262,6 +262,20 @@ pub(super) fn plan_as(
             &[("attribute", "through".to_string())],
         );
     }
+    // One point written twice makes no line: a warning at `through`, and
+    // the line is blank (DIAGNOSTICS-2.1, #4168).
+    if equation.is_none()
+        && let [p, q, ..] = &through[..]
+        && let (Some(p), Some(q)) = (p.literal(), q.literal())
+        && p == q
+    {
+        ctx.warn_at_attribute(
+            "through",
+            "cells-line-one-point",
+            "a line through one point twice is no line",
+            &[],
+        );
+    }
 
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.

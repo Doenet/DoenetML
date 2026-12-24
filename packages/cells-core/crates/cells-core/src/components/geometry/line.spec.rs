@@ -154,7 +154,7 @@ spec! {
         doenet r#"<graph><line name="l">y = x^2</line></graph>"#;
         diagnostics["doenet-w0004"]
         expect {
-            "l.slope" = NAN, "l.coeffvar1" = NAN, "l.coeffvar2" = NAN,
+            "l.slope" = crate::program::MISSING, "l.coeffvar1" = NAN, "l.coeffvar2" = NAN,
             "l.coeff0" = NAN,
         }
     }
@@ -268,7 +268,7 @@ spec! {
         expect { "l.slope" = f64::INFINITY }
         // The points coincide, as the current core has them, not missing.
         request { "l.point2" = (1, 7) }
-        expect { "l.point2" = (1, 7), "l.slope" = f64::NAN }
+        expect { "l.point2" = (1, 7), "l.slope" = crate::program::MISSING }
     }
 
     case "two points, one on a grid: a whole drag moves both by the snapped shift" {
@@ -339,7 +339,7 @@ spec! {
         expect { "l.slope" = -0.5, "l.yIntercept" = 3 }
         // Not linear: no line.
         request { "equation.expr" = "y=x^2" }
-        expect { "l.slope" = f64::NAN }
+        expect { "l.slope" = crate::program::MISSING }
         request { "equation.expr" = "5x - 2y = 3" }
         expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -3 }
     }

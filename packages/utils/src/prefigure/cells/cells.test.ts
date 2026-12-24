@@ -1,0 +1,226 @@
+import { describe, expect, it } from "vitest";
+import { graphToPrefigure } from ".";
+import type { CellsFlatDastElement, CellsGraphView } from "./view";
+
+const STYLE = {
+    lineColor: "#1f5dff",
+    lineWidth: 4,
+    lineOpacity: 0.7,
+    lineStyle: "solid",
+    fillColor: "#1f5dff",
+    fillOpacity: 0.3,
+    fillStyle: "solid",
+    markerColor: "#1f5dff",
+    markerOpacity: 0.7,
+    markerSize: 5,
+    markerStyle: "circle",
+};
+
+let nextId = 1;
+
+function el(
+    name: string,
+    props: Record<string, unknown>,
+    children: CellsFlatDastElement[] = [],
+): CellsFlatDastElement & { all: CellsFlatDastElement[] } {
+    const element: CellsFlatDastElement = {
+        type: "element",
+        name,
+        data: { id: nextId++, props },
+        children: children.map((c) => ({ id: c.data.id })),
+    };
+    const all = [
+        element,
+        ...children.flatMap(
+            (c) =>
+                (c as unknown as { all?: CellsFlatDastElement[] }).all ?? [c],
+        ),
+    ];
+    return Object.assign(element, { all });
+}
+
+const GRAPH_PROPS = {
+    xMin: -10,
+    xMax: 10,
+    yMin: -10,
+    yMax: 10,
+    width: { size: 425, isAbsolute: true },
+    aspectRatio: 1,
+    grid: "none",
+    displayXAxis: true,
+    displayYAxis: true,
+};
+
+function viewOf(
+    children: CellsFlatDastElement[],
+    graphProps: Record<string, unknown> = {},
+): CellsGraphView {
+    const graph = el("graph", { ...GRAPH_PROPS, ...graphProps }, children);
+    return {
+        elements: Object.fromEntries(graph.all.map((e) => [e.data.id, e])),
+        graphId: graph.data.id,
+    };
+}
+
+describe("graphToPrefigure on the cells view", () => {
+    it("assembles the diagram from the graph's bounds, size and axes", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([], { xLabel: "x", xLabelHasLatex: false }),
+        );
+        expect(xml).toBe(
+            '<diagram dimensions="(425,425)"><coordinates bbox="(-10,-10,10,10)"><axes axes="all"><xlabel alignment="nw" color="currentColor">x</xlabel></axes></coordinates><annotations></annotations></diagram>',
+        );
+        expect(warnings).toEqual([]);
+    });
+
+    it("draws a point from its serialized coordinates, its label at the upper right by default", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("point", {
+                    x: { math_object: "1" },
+                    y: { math_object: "2" },
+                    selectedStyle: STYLE,
+                    labelForGraph: "P",
+                    labelHasLatex: false,
+                }),
+            ]),
+        );
+        expect(xml).toContain('<point at="point_0" p="(1,2)"');
+        expect(xml).toContain('alignment="ne">P</point>');
+    });
+
+    it("names an endpoint by its own type", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("point", {
+                    componentType: "endpoint",
+                    open: true,
+                    x: { math_object: "1" },
+                    y: { math_object: "2" },
+                    selectedStyle: STYLE,
+                }),
+            ]),
+        );
+        expect(xml).toContain('<point at="endpoint_0" p="(1,2)"');
+        expect(xml).not.toContain("fill=");
+    });
+
+    it("draws a function by its formula, on the graph's range widened by a tenth", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "function",
+                    numericalVertices: [],
+                    selectedStyle: STYLE,
+                    fDefinitions: [
+                        {
+                            functionType: "formula",
+                            formula: ["^", "x", 2],
+                            variables: ["x"],
+                            domain: null,
+                        },
+                    ],
+                }),
+            ]),
+        );
+        expect(xml).toContain(
+            '<graph at="curve_0" function="curve_0_f(x)=x^2" domain="(-12,12)"',
+        );
+    });
+
+    it("draws a curve of a function on its domain cut to the widened range", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "curve",
+                    curveType: "function",
+                    numericalVertices: [],
+                    selectedStyle: STYLE,
+                    parMin: -10,
+                    parMax: 10,
+                    flipFunction: false,
+                    fDefinitions: [
+                        {
+                            functionType: "formula",
+                            formula: ["^", "x", 2],
+                            variables: ["x"],
+                            domain: [
+                                [
+                                    "interval",
+                                    ["tuple", -1, 50],
+                                    ["tuple", false, false],
+                                ],
+                            ],
+                        },
+                    ],
+                }),
+            ]),
+        );
+        expect(xml).toContain('domain="(-1,12)"');
+    });
+
+    it("draws a spline from its through points and control points", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("polyline", {
+                    componentType: "curve",
+                    curveType: "bezier",
+                    parMin: 0,
+                    parMax: 1,
+                    selectedStyle: STYLE,
+                    numericalThroughPoints: [
+                        [0, 0],
+                        [3, 0],
+                    ],
+                    numericalControlPoints: [
+                        [
+                            [-1, 0],
+                            [1, 1],
+                        ],
+                        [
+                            [2, 1],
+                            [4, -1],
+                        ],
+                    ],
+                }),
+            ]),
+        );
+        expect(xml).toContain("<parametric-curve");
+    });
+
+    it("reports a graphical type it does not draw, and leaves out what is not graphical", () => {
+        const { warnings } = graphToPrefigure(
+            viewOf([el("parabola", {}), el("textInput", {})]),
+        );
+        expect(
+            warnings.map((w) => [
+                (w as { code?: string }).code,
+                (w as { args?: unknown }).args,
+            ]),
+        ).toEqual([["doenet-w0084", { subject: "<parabola>" }]]);
+    });
+
+    it("draws an integer as the number it inherits from", () => {
+        const { xml } = graphToPrefigure(
+            viewOf([
+                el("integer", {
+                    numericalAnchor: [5, 5],
+                    positionFromAnchor: "center",
+                    text: "4",
+                }),
+            ]),
+        );
+        expect(xml).toContain(
+            '<label at="integer_0" anchor="(5,5)" alignment="c" color="currentColor">4</label>',
+        );
+    });
+
+    it("draws nothing for a graph inside a graph", () => {
+        const inner = el("graph", GRAPH_PROPS);
+        const view = viewOf([inner]);
+        expect(graphToPrefigure({ ...view, graphId: inner.data.id })).toEqual({
+            xml: null,
+            warnings: [],
+        });
+    });
+});
