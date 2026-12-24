@@ -8,7 +8,8 @@
 
 use super::define::*;
 use crate::compile::api::{
-    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PlanCtx, RefId, Source, ValueKind, Wire,
+    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, RefId, Source,
+    ValueKind, Wire,
 };
 use crate::components::EntryKind;
 use crate::program::{Post, SymKind};
@@ -776,7 +777,70 @@ pub(crate) mod evaluate {
             fixed: true,
             by_value: false,
             tuple: false,
+            blank: false,
         };
+        // A list whose items are no values a function takes, given whole:
+        // a blank, with a warning at it (#4581).
+        let mut pieces = pieces;
+        // One standing alone among a math's arguments (`$$f($cl, 3)`,
+        // `$$g(($cl))`): it names nothing, the blank where it stands.
+        for piece in &pieces {
+            if let ListPiece::Math(frags) = piece {
+                for (k, frag) in frags.iter().enumerate() {
+                    let PieceFrag::Ref(p) = frag else { continue };
+                    let before = match k.checked_sub(1).map(|j| &frags[j]) {
+                        None => true,
+                        Some(PieceFrag::Text(t)) => {
+                            matches!(t.trim_end().chars().last(), None | Some('(' | ','))
+                        }
+                        Some(PieceFrag::Ref(_)) => false,
+                    };
+                    let after = match frags.get(k + 1) {
+                        None => true,
+                        Some(PieceFrag::Text(t)) => {
+                            matches!(t.trim_start().chars().next(), None | Some(')' | ','))
+                        }
+                        Some(PieceFrag::Ref(_)) => false,
+                    };
+                    if before && after && ctx.argument_not_a_value(*p).is_some() {
+                        ctx.names_nothing(*p);
+                        count.blank = true;
+                    }
+                }
+            }
+        }
+        let mut blanks = Vec::new();
+        for (k, piece) in pieces.iter().enumerate() {
+            if let ListPiece::Reference(p) = piece
+                && let Some(blank) = ctx.argument_not_a_value(*p)
+            {
+                blanks.push((k, blank));
+            }
+        }
+        if !blanks.is_empty() {
+            count.blank = true;
+            let at: Vec<usize> = blanks.iter().map(|b| b.0).collect();
+            let kept: Vec<ListPiece> = pieces
+                .drain(..)
+                .enumerate()
+                .filter(|(k, _)| !at.contains(k))
+                .map(|(_, piece)| piece)
+                .collect();
+            // In order: each piece kept planned alone, each blank in its place.
+            let mut blanks = blanks.into_iter().peekable();
+            let mut k = 0;
+            for piece in kept {
+                while let Some((_, blank)) = blanks.next_if(|b| b.0 == k) {
+                    out.push(blank.into());
+                    k += 1;
+                }
+                let (more, _) = inputs(ctx, vec![piece])?;
+                out.extend(more);
+                k += 1;
+            }
+            out.extend(blanks.map(|(_, blank)| blank.into()));
+            return Ok((out, count));
+        }
         let entries = ctx.list_entries(pieces, f64::INFINITY)?;
         count.tuple = entries.len() == 1 && ctx.attr_written_tuple("input");
         for entry in entries {
@@ -796,6 +860,16 @@ pub(crate) mod evaluate {
                 _ => vec![entry],
             };
             for entry in entries {
+                // What is no value a function takes: a blank, with a
+                // warning at it (#4581).
+                if let ListEntry::Ref(p) = &entry
+                    && !coordinates
+                    && let Some(blank) = ctx.argument_not_a_value(*p)
+                {
+                    count.blank = true;
+                    out.push(blank.into());
+                    continue;
+                }
                 match &entry {
                     // A coordinate of those: one input each, which the
                     // current core says nothing of.
@@ -838,6 +912,9 @@ pub(crate) mod evaluate {
         fixed: bool,
         by_value: bool,
         tuple: bool,
+        /// One is no value a function takes, a blank already warned of
+        /// (#4581): the evaluation is the blank, and no count is said.
+        blank: bool,
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
@@ -917,6 +994,7 @@ pub(crate) mod evaluate {
         // Given more or fewer inputs than its function takes, both fixed:
         // a blank, said at compile.
         if count.fixed
+            && !count.blank
             && k > 0
             && let Some(takes) = ctx.referent_num_inputs(p)
             && takes != k

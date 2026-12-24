@@ -2710,7 +2710,10 @@ mod tests {
         // tuple, one input, with references in it (#4759).
         // `reading_one_value`: an operator on one value reads a list in it
         // outside brackets as a blank with a warning (LISTS-1.7).
-        const PLAN_CTX_METHODS: usize = 185;
+        // `argument_not_a_value`, `names_nothing`: a reference given to a
+        // function that names what is no value it takes is a blank with a
+        // warning (#4581).
+        const PLAN_CTX_METHODS: usize = 187;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -6911,9 +6911,7 @@ expectedFailures:
         reason: "a collect, a repeat, a select of several and a group given to a function are refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$g"'
             - 'after the load: unexpected error cells-banned at "$$f($sel)": not allowed: ''$sel'' needs an '
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($g)": ''g'' has no default prop, so a bare '
 ```
 
 ```yaml case
@@ -6985,36 +6983,6 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a function given an object, content or a list of them is refused (cells-no-default-prop), not a blank with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$pp" quoting ["$pp"]'
-            - 'after the load: no warning at "$gg" quoting ["$gg"]'
-            - 'after the load: no warning at "$pg" quoting ["$pg"]'
-            - 'after the load: no warning at "$lb" quoting ["$lb"]'
-            - 'after the load: no warning at "$g1" quoting ["$g1"]'
-            - 'after the load: no warning at "$c" quoting ["$c"]'
-            - 'after the load: no warning at "$c" quoting ["$c"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cl)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cl, 3)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cl\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($pp)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($gg)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($pg)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($lb)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($g1)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($c)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$c\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g(($cl))"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"($cl)\"/>"'
 ```
 
 ```yaml case
@@ -7163,26 +7131,6 @@ expect:
         - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
         - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
         - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4534, #4581"
-        reason: "a function given a group, a conditionalContent or a collect is refused (cells-no-default-prop)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$g" quoting ["$g"]'
-            - 'after the load: no warning at "$g" quoting ["$g"]'
-            - 'after the load: no warning at "$g" quoting ["$g"]'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: no warning at "$cc2" quoting ["$cc2"]'
-            - 'after the load: no warning at "$cc2" quoting ["$cc2"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($g)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f1($g)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc2)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc2\"/>"'
 ```
 
 ```yaml case

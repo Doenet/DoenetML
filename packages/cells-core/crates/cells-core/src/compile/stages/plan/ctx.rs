@@ -3624,6 +3624,35 @@ impl<'a> PlanCtx<'_, 'a> {
             .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
     }
 
+    /// Reference `p`, given to a function as an argument, when it names
+    /// what is no value a function takes (an object, content, a group of
+    /// several, a list of those, a conditional that can show one): a
+    /// warning at it, and the blank in its place (LISTS-1.7, #4581).
+    pub(crate) fn argument_not_a_value(&mut self, p: RefId) -> Option<Source> {
+        let what = self.p.rd.argument_not_a_value(&self.p.ar, self.t, p)?;
+        let node = self.p.ar.refs[p.index()].node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let source = self.ref_shown(p);
+        let message = what.message(&source);
+        let args = std::collections::BTreeMap::from([
+            ("reason", "functionGivenNotValues".to_string()),
+            ("source", source),
+            ("itemType", what.item_type),
+            ("form", what.form.to_string()),
+        ]);
+        self.p.ar.warn_with(node, "doenet-w0203", &message, args);
+        Some(Source::constant(crate::program::MISSING))
+    }
+
+    /// Reference `p` made to name nothing: the blank wherever it is read.
+    pub(crate) fn names_nothing(&mut self, p: RefId) {
+        let plan = self.p.ar.ref_mut(p);
+        plan.steps = vec![Step::Nothing];
+        plan.hops = 0;
+    }
+
     pub(crate) fn type_mix(&mut self, at: Option<RefId>, message: &str) -> Source {
         // A reference the compile made itself (an element child's) is
         // warned at the element.
