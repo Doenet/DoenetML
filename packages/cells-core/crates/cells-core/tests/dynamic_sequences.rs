@@ -296,3 +296,27 @@ fn a_math_value_in_numeric_math_is_its_number() {
         (2.0, 4.0)
     );
 }
+
+/// A `for` holding sequences whose lengths follow values, beside a
+/// literal, iterates over each sequence's entries in its place, as many
+/// as it has now (REPEATS-2.1, #3015).
+#[test]
+fn a_for_splices_sequences_whose_lengths_change() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><mathInput name="m" prefill="0"/>
+        <setup><sequence name="s" length="$n"/><sequence name="s10" length="$m" from="10"/></setup>
+        <p name="p"><repeat for="0 $s $s10" valueName="v" indexName="i"><math>($i, $v)</math></repeat></p>
+        <p name="q"><repeat for="$s 7" valueName="v"><number>2$v</number></repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(1, 0), (2, 1), (3, 2)");
+    assert_eq!(text(&doc, "q"), "2, 4, 14");
+    type_into(&mut doc, "n", "0");
+    assert_eq!(text(&doc, "p"), "(1, 0)");
+    assert_eq!(text(&doc, "q"), "14");
+    type_into(&mut doc, "m", "2");
+    assert_eq!(text(&doc, "p"), "(1, 0), (2, 10), (3, 11)");
+    type_into(&mut doc, "n", "1");
+    assert_eq!(text(&doc, "p"), "(1, 0), (2, 1), (3, 10), (4, 11)");
+    assert_eq!(text(&doc, "q"), "2, 14");
+}

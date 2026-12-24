@@ -1002,11 +1002,17 @@ impl Outlining<'_> {
     /// Whether element `g` of template `t` is a `<group>` that holds
     /// nothing: no element, no reference and no text but white space.
     /// The text element `re` of template `rt` holds, written in the source
-    /// as text alone: no element, reference, copy or extend.
+    /// as text alone: no element, reference, copy or extend, and not as
+    /// LaTeX (`isLatex`).
     fn written_text_of(&self, rt: TemplateId, re: ElemId) -> Option<String> {
         let el = &self.outlined(rt).elems[re.index()];
         let d = self.rd().dast;
-        if el.extend.is_some() || el.cloned || el.node == NodeId::NONE {
+        // A text written as LaTeX is read as LaTeX, not as math text.
+        if el.extend.is_some()
+            || el.cloned
+            || el.node == NodeId::NONE
+            || d.attr_peek(el.node, "isLatex").is_some()
+        {
             return None;
         }
         let kids = d.children(el.node);

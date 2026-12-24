@@ -5570,15 +5570,6 @@ steps:
       name: c2
       text: [p]
       expect: { shows: "[p] [p] [answer] [answer] a b [answer] p | p | p | p | p | p" }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "an entry of a list field isn't read"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unknown-prop at "$b.currentResponses.c2[1]'
-            - 'unexpected error cells-unknown-prop at "$c.currentResponses.c2[1]'
-            - "after step 2 (choose): shows"
 ```
 
 ```yaml case

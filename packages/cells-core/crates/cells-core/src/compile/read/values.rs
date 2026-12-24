@@ -177,14 +177,6 @@ impl<'a> SourceReader<'a> {
             return false;
         };
         let el = &self.outlined(cur_t).elems[e.index()];
-        // A collect named whole: the list of what it gathers (LISTS-1.2,
-        // LISTS-1.7).
-        if gathers_values(el.component_type)
-            && !(self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
-                && self.dast.macro_has_index(plan.node))
-        {
-            return true;
-        }
         crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
             && el.node != NodeId::NONE
             && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
@@ -1128,6 +1120,26 @@ impl<'a> SourceReader<'a> {
             [one] => self.elem_not_a_value(t, one, depth),
             _ => Some("several".into()),
         }
+    }
+}
+
+impl SourceReader<'_> {
+    /// Whether reference `p` names a collect whole, the list of what it
+    /// gathers (LISTS-1.2): beside other text in a math, a list where one
+    /// value is read (LISTS-1.7); a math's whole content, its list (ADR
+    /// 0041 decision 5).
+    pub(in crate::compile) fn names_a_collect(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && self.dast.macro_has_index(plan.node))
+        {
+            return false;
+        }
+        self.static_target(ar, t, p).is_some_and(|(ct, e)| {
+            gathers_values(self.outlined(ct).elems[e.index()].component_type)
+        })
     }
 }
 

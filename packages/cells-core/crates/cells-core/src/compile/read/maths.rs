@@ -386,7 +386,9 @@ impl SourceReader<'_> {
                 // #4315).
                 && (self.dast.kind(m) == NodeKind::Macro
                     || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
-                && (products || self.names_a_list_value(ar, t, p))
+                && (products
+                    || self.names_a_list_value(ar, t, p)
+                    || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
                 && !placeholder_an_entry(toks, k)
             {
                 let display = self.dast.macro_display(m);
@@ -887,6 +889,14 @@ impl SourceReader<'_> {
             )));
         }
         let opts = mt.read.as_ref().and_then(|r| r.opts.clone());
+        // A text read as LaTeX (VALUES-2.7): a reference, or an element
+        // written in it (a `<text isLatex>`, #4336).
+        let latex = opts.as_ref().is_some_and(|o| o.latex);
+        for &p in &plans {
+            if self.reads_latex(ar, t, p, latex) {
+                ar.latex_texts.insert(p);
+            }
+        }
         // Text holding an evaluation is its inlined tokens (ADR 0088),
         // spelled for the engine as the compile reads them.
         // So is text holding a group of several, read as its content
@@ -948,12 +958,6 @@ impl SourceReader<'_> {
             let id = self.parse_tokens(ar, &toks, mt.src())?;
             ar.sym_text.insert(id, SymText::Spelled(spelled(&toks)));
             return Ok(id);
-        }
-        let latex = opts.as_ref().is_some_and(|o| o.latex);
-        for &p in &plans {
-            if self.reads_latex(ar, t, p, latex) {
-                ar.latex_texts.insert(p);
-            }
         }
         // A LaTeX math that is one reference is the value it names, a
         // text read as LaTeX unless it says otherwise (VALUES-2.7).
@@ -1049,7 +1053,13 @@ impl SourceReader<'_> {
     /// LaTeX when `reader_latex`, is read as LaTeX (VALUES-2.7): a `.latex`
     /// property is; a type that reads `isLatex` (a `<text>`) with it
     /// written is as it says; any other text takes the reader's notation.
-    fn reads_latex(&self, ar: &Arenas, t: TemplateId, p: RefId, reader_latex: bool) -> bool {
+    pub(in crate::compile) fn reads_latex(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        reader_latex: bool,
+    ) -> bool {
         let plan = &ar.refs[p.index()];
         if let Some(rp) = plan.prop
             && let PropSel::At(PropAt::Position(i)) = rp.sel

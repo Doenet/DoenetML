@@ -68,9 +68,10 @@ type CellsCoreInfo = {
  * for good. */
 const MAX_STEPS_PER_ADVANCE = 10_000;
 
-/** The LaTeX a math input's editor holds, typed and not entered, and
- * the input's value (as JSON) when it was typed. */
-type TypedLatex = { latex: string; value: string };
+/** The LaTeX a math input's editor holds, typed and not entered, and, as
+ * JSON, the input's value after the last keystroke (`value`) and before
+ * the first (`start`), and its edit after the last (`edit`). */
+type TypedLatex = { latex: string; value: string; start: string; edit: string };
 
 /** The renderers' actions that move what a graph draws at an anchor. */
 const ANCHOR_MOVES = new Set([
@@ -675,11 +676,18 @@ function runAction(
                 "immediateValue",
             ]);
             // Stale: the value changed since the LaTeX was typed (one bound
-            // to a number, which has no edit, shows it only so), or the
-            // edit is the value now, which Enter leaves as it is.
+            // to a number, which has no edit, shows it only so); the edit
+            // did (replaced by an entry elsewhere); or the keystrokes
+            // entered the edit already (content made as the reader types,
+            // #4436), which Enter leaves as it is. An edit equal to a value
+            // the keystrokes left alone is entered: it ends the following
+            // of a prefill (INTERACTION-1.8).
             const stale =
                 JSON.stringify(value) !== typed.value ||
-                (immediateValue != null && immediateValue === value);
+                JSON.stringify(immediateValue) !== typed.edit ||
+                (immediateValue != null &&
+                    immediateValue === value &&
+                    typed.value !== typed.start);
             return stale
                 ? undefined
                 : request({ prop: "value", value: { latex: typed.latex } });
@@ -692,13 +700,24 @@ function runAction(
         // waits for Enter, as the bridge keeps it.
         case "mathInput.updateRawValue": {
             const latex = String(args.rawRendererValue ?? "");
+            const start =
+                typedLatex.get(c)?.start ??
+                JSON.stringify(doc.readProperties(c, ["value"]).value);
             const result = request({
                 prop: "immediateValue",
                 value: { latex },
             });
             if (result.ok) {
-                const { value } = doc.readProperties(c, ["value"]);
-                typedLatex.set(c, { latex, value: JSON.stringify(value) });
+                const { value, immediateValue } = doc.readProperties(c, [
+                    "value",
+                    "immediateValue",
+                ]);
+                typedLatex.set(c, {
+                    latex,
+                    value: JSON.stringify(value),
+                    start,
+                    edit: JSON.stringify(immediateValue),
+                });
             }
             return result;
         }

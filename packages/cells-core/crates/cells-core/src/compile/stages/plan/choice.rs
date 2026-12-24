@@ -103,7 +103,15 @@ impl<'a> Planning<'a> {
             // `numToSelect` after `hide`: a document constant the check
             // evaluates (ADR 0037).
             // A literal is a constant, as a literal `hide` is: never state.
+            // A select made again from another (#3893) that writes no
+            // count of its own picks as many as outlining settled from its
+            // referent.
+            let made_again = self.rd.own_row(t, e).source != NodeId::NONE
+                && d.attr_peek(node, "numToSelect").is_none();
             let num = match d.attr(node, "numToSelect") {
+                None if made_again && let Some(n) = self.rd.choice(cid).num_to_select => {
+                    Source::constant(f64::from(n))
+                }
                 Some(a) => {
                     match self
                         .rd
