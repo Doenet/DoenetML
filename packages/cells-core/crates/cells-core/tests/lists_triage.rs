@@ -167,15 +167,22 @@ fn a_plain_math_input_bound_to_a_list_is_bound_to_a_blank() {
 }
 
 /// A select of one (a `<selectFromSequence>` with no `numToSelect`) names
-/// one value: a plain math input bound to it is bound to that value, with
-/// no warning.
+/// one value: a plain math input bound to it is bound to that value. A
+/// value drawn is fixed, so the input warns that it can never write
+/// (#3178), and says nothing else.
 #[test]
 fn a_plain_math_input_bound_to_a_select_of_one_is_bound_to_it() {
     let doc = load(
         r#"<p><selectFromSequence name="b" from="6" to="6"/></p><mathInput name="mb"><label>b</label>$b</mathInput><p name="p">$mb</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        ["cells-request-lands-nowhere"],
+        "{:?}",
+        doc.diagnostics()
+    );
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6");
 }
 
@@ -259,5 +266,21 @@ fn a_copy_of_a_list_of_its_own_pieces_has_its_own() {
             doc.request(&[Request { cell, value: h }]);
         }
         assert_eq!(text(&doc, "p"), "5, 6, 7|9", "{doenet}");
+    }
+}
+
+/// An `<updateValue>` whose new value is `()` sets a blank, `＿` (there is
+/// no empty tuple), and is drawn with no error (CORE-REQUESTS row 209).
+#[test]
+fn an_update_value_setting_empty_brackets_sets_a_blank() {
+    for (new_value, after) in [("()", "＿"), ("() 3", "＿, 3")] {
+        let mut doc = load(&format!(
+            r#"<setup><list type="math" name="l">1 2</list></setup><updateValue name="u" target="$l" newValue="{new_value}"><label>Reset</label></updateValue><p name="p">$l</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let u = doc.resolve_path("u").unwrap();
+        doc.act(u, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
     }
 }
