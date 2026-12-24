@@ -82,9 +82,16 @@ component! {
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
         numDiscretizationPoints: echo("1000"),
-        periodic: echo("false"),
-        extrapolateBackward: echo("false"),
-        extrapolateForward: echo("false"),
+        // Whether it is periodic, as written: read back only, as the
+        // current core reads it only to find a constrained point's
+        // nearest point, and a point is not constrained to a spline here
+        // (ADR 0087).
+        periodic: by_planner { boolean },
+        // Whether a spline is drawn past its first and last through
+        // points, as the current core's. Its samples run past them
+        // (`SymKind::SampleBezier`).
+        extrapolateBackward: by_planner { boolean },
+        extrapolateForward: by_planner { boolean },
         showCoordsWhenDragging: echo("true"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
@@ -103,9 +110,9 @@ component! {
         numYCriticalPoints: by_planner { derived },
         curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
-        // How it is drawn past its first and last through points: none,
-        // the current core's "", as `extrapolateBackward` and
-        // `extrapolateForward` are refused where written.
+        // How a spline is drawn past its first and last through points,
+        // as the current core's: "" where it is not, else `line`,
+        // `parabolaVertical` or `parabolaHorizontal`.
         extrapolateBackwardMode: by_planner { text, derived },
         extrapolateForwardMode: by_planner { text, derived },
     }
@@ -150,6 +157,9 @@ component! {
         splineTension: Number(0.8),
         splineForm: Text,
         flipFunction: LiteralFlag,
+        extrapolateBackward: OptFlag,
+        extrapolateForward: OptFlag,
+        periodic: Flag(false),
         // Read back as written (its echo); sampled as the curve's own
         // `samples` say.
         numDiscretizationPoints: Text,
@@ -573,6 +583,36 @@ pub(crate) struct CurveWires {
     /// A spline's [`SymKind::SampleBezier`] inputs and form; none for
     /// another curve.
     pub(crate) spline: Option<(Vec<Port>, bool)>,
+    /// A spline that may be extrapolated past an end: its
+    /// [`SymKind::SampleBezier`] inputs with `ends` (its flags then the
+    /// graph's bounds last) and its form.
+    pub(crate) ends: Option<(Vec<Port>, bool)>,
+}
+
+/// The cells of a `<curve>`'s `extrapolateBackward` and
+/// `extrapolateForward`, when it writes either; none for another type.
+fn extrapolate_flags(
+    attrs: &Attrs,
+    component_type: ComponentType,
+    wiring: &mut ElemWiring,
+) -> Option<[Port; 2]> {
+    if component_type != ComponentType::Curve
+        || (attrs.extrapolateBackward.is_none() && attrs.extrapolateForward.is_none())
+    {
+        return None;
+    }
+    let flag = |wiring: &mut ElemWiring, source: &Option<Source>, name| match source {
+        Some(s) => wiring.hidden_wire(Wire::scalar(s.clone(), GivenId::Attr(name, 0))),
+        None => wiring.hidden_wire(Wire::constant(0.0)),
+    };
+    Some([
+        flag(
+            wiring,
+            &attrs.extrapolateBackward,
+            attr::extrapolateBackward,
+        ),
+        flag(wiring, &attrs.extrapolateForward, attr::extrapolateForward),
+    ])
 }
 
 /// A function's graph's `parMin` and `parMax`, as the current core's
@@ -759,17 +799,48 @@ pub(crate) fn plan_curve(
         for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
             wiring.set_sequence(name, wires);
         }
+        let flags = extrapolate_flags(&attrs, component_type, &mut wiring);
+        let ends = flags.is_some();
+        // Past an end, drawn to the graph's edge (none outside a graph).
+        let mut sampled = inputs.clone();
+        if let Some(flags) = flags {
+            sampled.extend(flags);
+            let graph = crate::components::prop::graph::Props::PORTS;
+            for bound in [graph.xmin, graph.xmax, graph.ymin, graph.ymax] {
+                let wire = match ctx.enclosing_graph_prop(bound) {
+                    Some(b) => Wire::own(wiring.hidden(b)),
+                    None => Wire::absent(),
+                };
+                sampled.push(wiring.hidden_wire(wire));
+            }
+        }
         let sample = |coord: u8| {
             Wire::computed(
-                OpSpec::Sym(SymKind::SampleBezier { coord, uniform }),
-                inputs.clone(),
+                OpSpec::Sym(SymKind::SampleBezier {
+                    coord,
+                    uniform,
+                    ends,
+                }),
+                sampled.clone(),
             )
+        };
+        // Its parameter runs past an end it extrapolates by as much again.
+        let len = (n - 1) as f64;
+        let (par_min, par_max) = match flags {
+            None => (constant(0.0), constant(len)),
+            Some([backward, forward]) => {
+                let more = wiring.hidden(Source::computed_k(OpSpec::Mul, forward, len));
+                (
+                    Source::computed_k(OpSpec::Mul, backward, -len).into(),
+                    Source::computed_k(OpSpec::Add, more, len).into(),
+                )
+            }
         };
         let props = table(
             [
                 kind_text(ctx, "bezier"),
-                constant(0.0),
-                constant((n - 1) as f64),
+                par_min,
+                par_max,
                 Wire::absent(),
                 Wire::absent(),
                 constant(1.0),
@@ -787,6 +858,7 @@ pub(crate) fn plan_curve(
                 props,
                 points,
                 spline: Some((inputs, uniform)),
+                ends: ends.then_some((sampled, uniform)),
             },
         ));
     }
@@ -869,6 +941,7 @@ pub(crate) fn plan_curve(
                     props,
                     points: Vec::new(),
                     spline: None,
+                    ends: None,
                 },
             ))
         }
@@ -922,6 +995,7 @@ pub(crate) fn plan_curve(
                     props,
                     points: Vec::new(),
                     spline: None,
+                    ends: None,
                 },
             ))
         }
@@ -950,10 +1024,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
     let at = Props::PORTS;
+    let ends = wires.ends.take();
     plan_spline_extras(
         ctx,
         &mut wiring,
         wires.spline.take(),
+        ends.clone(),
         [
             at.xCriticalPoints,
             at.numXCriticalPoints,
@@ -976,6 +1052,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ],
     );
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    let attrs = Attrs::of(ctx.record());
+    // Its flags, the cells its samples read (the last six inputs start
+    // with them), else false.
+    let [backward, forward] = match &ends {
+        Some((inputs, _)) => {
+            let at = inputs.len() - 6;
+            [Wire::own(inputs[at]), Wire::own(inputs[at + 1])]
+        }
+        None => [Wire::constant(0.0), Wire::constant(0.0)],
+    };
+    wiring.set_prop(at.extrapolateBackward, backward);
+    wiring.set_prop(at.extrapolateForward, forward);
+    wiring.set_prop(
+        at.periodic,
+        Wire::scalar(attrs.periodic, GivenId::Attr(attr::periodic, 0)),
+    );
     Ok(wiring)
 }
 
@@ -989,12 +1081,36 @@ pub(crate) fn plan_spline_extras(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     spline: Option<(Vec<Port>, bool)>,
+    ends: Option<(Vec<Port>, bool)>,
     [x, num_x, y, num_y, change, num_change, backward, forward]: [Port; 8],
 ) {
-    // How it is drawn past its ends: none, the current core's "".
-    for mode in [backward, forward] {
+    // How it is drawn past each end: where it is not, the current core's
+    // "", else the mode `SymKind::BezierEnds` gives, as its text, made
+    // only where read (ADR 0127).
+    for (forward_end, mode, name) in [
+        (false, backward, "extrapolateBackwardMode"),
+        (true, forward, "extrapolateForwardMode"),
+    ] {
         let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
-        wiring.set_prop(mode, Wire::from(none));
+        let wire = match &ends {
+            Some((inputs, uniform)) if ctx.reads_prop(name) => {
+                let code = wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::BezierEnds {
+                        forward: forward_end,
+                        uniform: *uniform,
+                    }),
+                    inputs.clone(),
+                ));
+                let mut args = vec![code, wiring.hidden(none)];
+                for text in ["line", "parabolaVertical", "parabolaHorizontal"] {
+                    let id = ctx.intern(text);
+                    args.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
+                }
+                Wire::computed(OpSpec::Vec(VecOp::Choose { n: 4 }), args)
+            }
+            _ => Wire::from(none),
+        };
+        wiring.set_prop(mode, wire);
     }
     // No point's controls hidden, as `hide` on a `<controlVectors>` is
     // refused.

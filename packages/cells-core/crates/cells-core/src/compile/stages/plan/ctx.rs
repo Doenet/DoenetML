@@ -1563,6 +1563,40 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.arena.is_numeric(id)
     }
 
+    /// Math text `id` that is one reference naming, whole, a component
+    /// with no value a math reads (`<math>$ion</math>`): a warning at it,
+    /// and it names nothing, the blank (VALUES-1.3, #4513), as a
+    /// `<number>` or a `<boolean>` reads one.
+    pub(crate) fn blank_valueless_leaf(&mut self, id: ExprId) {
+        let Expr::Cell(p) = *self.p.ar.arena.get(id) else {
+            return;
+        };
+        let what = self.component_type().tag();
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return;
+        }
+        let Some(ty) = self
+            .p
+            .rd
+            .ref_target_type(&self.p.ar, self.t, p)
+            .ok()
+            .flatten()
+            .filter(|&ty| crate::components::values::boolean::valueless_in_math(ty))
+        else {
+            return;
+        };
+        let shown = self.ref_shown(p);
+        let message = format!(
+            "{shown} is a <{}>, which has no value a <{what}> can read. To read one of its properties, name it, as {shown}.prop",
+            ty.tag()
+        );
+        self.type_mix(Some(p), &message);
+        let plan = self.p.ar.ref_mut(p);
+        plan.steps = vec![Step::Nothing];
+        plan.hops = 0;
+    }
+
     /// Whether math text `id` reads no cell: written alone, with no
     /// reference.
     pub(crate) fn expr_reads_nothing(&self, id: ExprId) -> bool {
