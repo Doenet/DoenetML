@@ -4859,8 +4859,8 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit isn't a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
@@ -4950,8 +4950,8 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit is not a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'

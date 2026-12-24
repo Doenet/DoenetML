@@ -2824,6 +2824,39 @@ impl<'a> PlanCtx<'_, 'a> {
         r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts())
     }
 
+    /// A reference per coordinate of the list of a point's coordinates
+    /// reference `p` names whole (`$v.xs`, `$v.head.xs`, #2989), as many
+    /// as the referent has dimensions, fixed at the load: each that
+    /// coordinate, as `$v.xs[k]` reads it. None for any other reference,
+    /// or when the count is not fixed.
+    pub(crate) fn list_part_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        if !self.ref_list_parts(p) {
+            return None;
+        }
+        let rp = self.p.ar.refs[p.index()].prop?;
+        let whole = self.ref_of_elem(p)?;
+        let ty = self.reference_type(whole).ok().flatten()?;
+        let dims = self.referent_dims(whole, ty)?;
+        let parts = rp.sel.parts().to_vec();
+        if dims == 0 || dims > parts.len() {
+            return None;
+        }
+        let plan = self.p.ar.refs[p.index()].clone();
+        Some(
+            parts[..dims]
+                .iter()
+                .map(|&k| {
+                    let mut one = plan.clone();
+                    one.prop = Some(RefProp::of(
+                        rp.of,
+                        PropSel::At(PropAt::Position(k as usize)),
+                    ));
+                    self.p.ar.push_ref(one)
+                })
+                .collect(),
+        )
+    }
+
     /// The entries reference `p` contributes when it names a static
     /// sequence (ADR 0041, decision 5): one reference per entry (`$p[k]`);
     /// None when it names one value.

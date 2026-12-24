@@ -807,7 +807,10 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             label_value(r, last)
         };
     }
-    if let Some(text) = doc.attr_text(c, "label") {
+    // Not a graphical object's, whose `label` is refused (#4060).
+    if !doc.component_type(c).is_graphical()
+        && let Some(text) = doc.attr_text(c, "label")
+    {
         return text;
     }
     // A `<label forObject>` written elsewhere naming it.
