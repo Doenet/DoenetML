@@ -9430,11 +9430,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4534, #4315"
-        reason: "a list holding a math whose value is a list in a point's brackets is an arity error"
+        reason: "a list holding a math whose value is a list in a point's brackets is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\">($l)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\">($l, 7)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"P\">($l)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"Q\">($l, 7)</point>"'
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 

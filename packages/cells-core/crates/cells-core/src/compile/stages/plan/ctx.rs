@@ -1326,6 +1326,44 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether the list reference `p` names holds, written as a child, a
+    /// component whose value is a list of its own and which the list
+    /// keeps as one entry (`<list>$k 3</list>` with `$k` a
+    /// `<convertSetToList>`).
+    fn holds_a_list_entry(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        let Some((lt, le)) = rd.static_target(&self.p.ar, self.t, p) else {
+            return false;
+        };
+        let listed = |ty: ComponentType| {
+            ty.def().flags.value_is_list
+                || (ty.lists_entries() && !crate::components::values::list::is_list(ty))
+        };
+        let d = rd.dast;
+        let Ok(el) = rd.outlined_elem(lt, le) else {
+            return false;
+        };
+        let node = el.node;
+        let by_ref = node != NodeId::NONE && d.children(node).iter().any(|&c| {
+            if d.kind(c) != NodeKind::Macro {
+                return false;
+            }
+            let &[name] = d.macro_path(c) else {
+                return false;
+            };
+            matches!(
+                rd.lookup(lt, le, name),
+                Ok(Some((hops, x)))
+                    if rd.outlined_elem(rd.template_up(lt, hops), x).is_ok_and(|el| listed(el.component_type))
+            )
+        });
+        by_ref
+            || rd.elem_children(lt, le).into_iter().any(|k| {
+                rd.outlined_elem(lt, k)
+                    .is_ok_and(|el| listed(el.component_type))
+            })
+    }
+
     /// [`Self::coords`] of a tuple an entry of which is a list whose
     /// entries the DoenetML fixes (`($l, 7)`, `($l)`): the list's entries
     /// spliced among the coordinates, as a math in brackets reads them
@@ -1359,6 +1397,15 @@ impl<'a> PlanCtx<'_, 'a> {
             let pieces: Vec<Vec<Token>> = match entry[..] {
                 [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
                     let listed = self.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+                    // An entry whose value is a list (a `<convertSetToList>`
+                    // in it) is no one coordinate: refused, rather than a
+                    // list read as a number (#4315).
+                    if self.holds_a_list_entry(p) {
+                        self.p.ar.truncate_refs(n_refs);
+                        return Err(Error::Unsupported(
+                            "a list holding a list among a point's coordinates".into(),
+                        ));
+                    }
                     let refs: Option<Vec<Vec<Token>>> = listed
                         .into_iter()
                         .map(|le| match le {
