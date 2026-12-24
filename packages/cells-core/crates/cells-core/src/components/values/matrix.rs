@@ -72,6 +72,11 @@ component! {
         simplify: On,
         // What a full simplify assumes (ADR 0102).
         assumptions: Math,
+        // How the text of its entries is read, a row's and a column's
+        // too (`PlanCtx::list_read_opts`), as a math list's items'.
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
     }
     children: List,
     planner: Plan(plan),
@@ -270,14 +275,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         entries.push(fill);
     }
     let id = ctx.operator_expr(&entries, |texts| texts.join(", "));
-    if !ref_functions.is_empty() {
-        ctx.read_as(
-            id,
-            crate::sym::ParseOpts {
-                ref_functions,
-                ..Default::default()
-            },
-        );
+    let opts = crate::sym::ParseOpts {
+        ref_functions,
+        ..ctx.list_read_opts().unwrap_or_default()
+    };
+    if !opts.is_default() {
+        ctx.read_as(id, opts);
     }
     let post = post(n_rows as u32, n_cols as u32);
     wiring.set_planned(Planned {

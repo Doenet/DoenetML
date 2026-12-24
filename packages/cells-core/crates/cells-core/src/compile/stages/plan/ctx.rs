@@ -2684,9 +2684,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// How this list reads the text of its items: its literal
-    /// `splitSymbols` and `functionSymbols` (#2986), read.
+    /// `splitSymbols`, `functionSymbols` and `parseScientificNotation`
+    /// (#2986), or for a matrix's row or column, its matrix's.
     pub(crate) fn list_read_opts(&self) -> Option<crate::sym::ParseOpts> {
-        self.p.rd.list_read_opts(self.node())
+        self.p.read_opts_of(self.t, self.e)
     }
 
     /// An entry of a list read as math: a piece of text as written
