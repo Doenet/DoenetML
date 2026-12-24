@@ -526,6 +526,18 @@ build of 2026-12-24, so that nobody retries them:
   name beside itself, a second URL and a second download; the standalone
   uses a hashed directory instead, `doenetml-worker/<hash>/`, where the
   two URLs are one.
+- MathJax served with the standalone (`mathjax@4.1.3` and its font
+  copied to `mathjax/<hash>/`, served `immutable`, with
+  `loader.paths.fonts` pointing there) in place of jsDelivr. Tried
+  three ways: no preload, the 2 fonts every typeset draws
+  (`mjx-ncm-n`, `zero`), and all 6 fonts preloaded. Over 4 rounds:
+  - Fast 4G cold: math1 0.1–0.2 s earlier, but TTI −0.09 to +0.08 s.
+  - Warm: −0.02 to +0.03 s.
+  - Slow 4G cold: TTI +0.09 to +0.39 s, and math1 up to +0.6 s with the
+    preloads. MathJax and its fonts then take the bandwidth and
+    connections of the bundle's origin, which the wasm needs.
+
+  `serve.mjs` is HTTP/1.1. A host on HTTP/2 hasn't been measured.
 
 ## Budgets
 
