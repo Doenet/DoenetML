@@ -10,7 +10,7 @@
 use super::Planning;
 use crate::compile::ir::record::{ListPiece, PieceFrag};
 use crate::compile::*;
-use crate::components::TypeDecl;
+use crate::components::{PropType, TypeDecl};
 
 /// What a reference among a list's children contributes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -528,7 +528,41 @@ impl<'a> Planning<'a> {
         // A repeat or a collect beside other items of a typed list: as many
         // entries as it makes, known only when built, among entries the
         // list fixes (#4176). Refused, not read as one entry.
+        let mut pieces = pieces;
         if converts && !capped && pieces.len() > 1 {
+            // A reference to a collect of texts or booleans, which are
+            // read as entries only as a capped list's last (#3847): its
+            // values are no list of maths to read in one. An error at the
+            // reference, which is one blank entry; not the list's, which a
+            // paragraph's text reads (a box would box it too).
+            for piece in pieces.iter_mut() {
+                if let ListPiece::Reference(p) = *piece {
+                    let plan = &self.ar.refs[p.index()];
+                    if plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                        && let Some(&Step::Elem(x)) = plan.steps.last()
+                        && let Body::Collect { component_type } = self
+                            .rd
+                            .referent_row(self.rd.template_up(t, plan.hops), x)
+                            .body
+                        && matches!(
+                            PropType::Is(component_type).value_kind(),
+                            Some(ValueKind::Text | ValueKind::Boolean)
+                        )
+                    {
+                        let node = plan.node;
+                        let error = Error::Unsupported(format!(
+                            "a collect of <{}>s before other items of a list: write it last in the list",
+                            component_type.tag()
+                        ));
+                        if node != NodeId::NONE {
+                            self.ar.error_at(node, &error);
+                        }
+                        *piece = ListPiece::Reference(self.nothing_ref(p));
+                    }
+                }
+            }
             for piece in &pieces {
                 if let ListPiece::Element(p) = piece {
                     let plan = &self.ar.refs[p.index()];
@@ -1065,6 +1099,14 @@ impl<'a> Planning<'a> {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
+                            // A collect's points, as many as it gathers
+                            // when built: no count a list of points fixes
+                            // (#3847). Refused, not read as one point.
+                            None if self.names_collect_whole(t, p) => {
+                                return Err(Error::Unsupported(
+                                    "a collect read as points (a polygon's vertices, a list of points): name each point, as `$c[1] $c[2]`".into(),
+                                ));
+                            }
                             None => out.push(GivenPoint::Ref(p)),
                         },
                     },
@@ -1073,6 +1115,20 @@ impl<'a> Planning<'a> {
         }
         out.truncate(cut_at(out.len(), max));
         Ok(out)
+    }
+
+    /// Whether reference `p` of template `t` names a `<collect>` whole, by
+    /// a path of names alone.
+    fn names_collect_whole(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            && plan.steps.last().is_some_and(|s| {
+                let &Step::Elem(x) = s else { return false };
+                let rt = self.rd.template_up(t, plan.hops);
+                matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. })
+            })
     }
 
     /// The points of the repeat reference `p` names by names alone, one

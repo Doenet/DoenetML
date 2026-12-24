@@ -922,10 +922,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3847"
-        reason: "a collect can't be read as the polygon's vertices"
+        reason: "a collect read as points is refused at load: its count is known only when built, and a polygon's vertices are counted at load"
         fails:
             - 'after the load: shows'
             - 'after the load: $poly.vertices[3] is'
+            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"poly\" vertices=\"$c\"/>"'
 ```
 
 ```yaml case
@@ -961,18 +962,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3847"
-        reason: "a bare reference to a collect where values are read has no value (cells-no-default-prop, cells-uncopyable-type)"
+        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry; a bare reference to a collect where a text or a math reads a value has no value"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$cm"'
+            - 'after the load: shows'
             - 'after the load: unexpected warning doenet-w0203 at "$ct"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no warning at "$cm"'
+            - 'after the load: unexpected error cells-unsupported at "$ct"'
+            - 'after the load: unexpected error cells-unsupported at "$cb"'
+            - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$ct"'
-            - "after the load: unexpected error cells-no-default-prop at \"<list>$ct kiwi</list>\""
-            - "after the load: unexpected error cells-no-default-prop at \"<list>$cb true</list>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list>$ct kiwi</list>\""
-            - "after step 1 (typeMath): unexpected error cells-no-default-prop at \"<list>$cb true</list>\""
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$ct"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cb"'
 ```
 
 ```yaml case
