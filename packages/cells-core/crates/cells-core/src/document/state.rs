@@ -12,7 +12,8 @@
 //! is the cell's scope, one level per repeat iteration (`[repeat, k]`),
 //! conditional branch (`[choice, branch]`) or select pick (`[select,
 //! option, m]`); `element` is the element's stable key and `prop` the
-//! prop's name. `kind` is `"n"` (a number; `null` is NaN), `"t"` (text) or
+//! prop's name. `kind` is `"n"` (a number; `null` is NaN, and an infinite
+//! one the text `"Infinity"` or `"-Infinity"`), `"t"` (text) or
 //! `"m"` (an expression as text), and a value is restored only into a cell
 //! of its kind.
 
@@ -128,13 +129,13 @@ impl Document {
                 ValueType::Number if let Some(&h) = self.sym.exact.get(&cell) => (
                     "x",
                     json!({
-                        "n": v,
+                        "n": number(v),
                         "m": self.math.engine.saved_form(crate::sym::Handle::new(h), &mut scratch),
                     }),
                 ),
                 // A string id in a number cell, as its text.
                 _ if as_text => ("t", json!(self.text_value(cell))),
-                ValueType::Number => ("n", json!(v)),
+                ValueType::Number => ("n", number(v)),
                 ValueType::Text => ("t", json!(self.text_value(cell))),
                 ValueType::Math => ("m", self.saved_math(cell, &mut scratch)),
             };
@@ -252,7 +253,7 @@ impl Document {
             let view_default = match e.get(5) {
                 None => None,
                 Some(d) if d.is_null() => Some(f64::NAN),
-                Some(d) => Some(d.as_f64().ok_or_else(bad)?),
+                Some(d) => Some(number_from(d).ok_or_else(bad)?),
             };
             let parked_kind = Parked {
                 value: f64::NAN,
@@ -309,7 +310,7 @@ impl Document {
                     if let Some(cell) = live {
                         exact.push((cell, crate::sym::Handle::from_value(h).get()));
                     }
-                    raw.get("n").and_then(Value::as_f64).unwrap_or(f64::NAN)
+                    raw.get("n").and_then(number_from).unwrap_or(f64::NAN)
                 }
                 _ if kind == "s" => {
                     let h = match raw.get("tree") {
@@ -326,7 +327,7 @@ impl Document {
                     crate::program::symbolic(h as u32)
                 }
                 _ if as_text => self.intern(raw.as_str().ok_or_else(bad)?),
-                ValueType::Number => raw.as_f64().unwrap_or(f64::NAN),
+                ValueType::Number => number_from(raw).unwrap_or(f64::NAN),
                 ValueType::Text => self.intern(raw.as_str().ok_or_else(bad)?),
                 // Its text, or its tree where text can't say it.
                 ValueType::Math => match raw.get("tree") {
@@ -436,7 +437,27 @@ fn kind_of(ty: ValueType) -> &'static str {
     }
 }
 
-/// A number as JSON, `null` for NaN.
+/// The infinite numbers as text: JSON has none, and `null` is NaN.
+const INFINITE: [(&str, f64); 2] = [
+    ("Infinity", f64::INFINITY),
+    ("-Infinity", f64::NEG_INFINITY),
+];
+
+/// A number as JSON: `null` for NaN, an infinite one its text.
 fn number(v: f64) -> Value {
-    if v.is_nan() { Value::Null } else { json!(v) }
+    if v.is_nan() {
+        return Value::Null;
+    }
+    match INFINITE.iter().find(|(_, x)| *x == v) {
+        Some((text, _)) => json!(text),
+        None => json!(v),
+    }
+}
+
+/// The number [`number`] wrote; None for `null` and what is no number.
+fn number_from(raw: &Value) -> Option<f64> {
+    raw.as_f64().or_else(|| {
+        let text = raw.as_str()?;
+        INFINITE.iter().find(|(t, _)| *t == text).map(|&(_, v)| v)
+    })
 }

@@ -706,3 +706,46 @@ fn an_entry_written_to_a_number_with_a_value_on_nan_comes_back() {
     fresh.restore_state(&doc.save_state()).unwrap();
     assert_eq!(common::text(&fresh, "p"), "0.75|0.75|0.75");
 }
+
+/// An infinite number, such as a vertical segment's slope, comes back as
+/// itself: JSON has none, and `null` is NaN (#4125).
+#[test]
+fn an_infinite_number_comes_back() {
+    let src = r#"<number name="m">1</number><number name="k">1</number>
+<numberInput name="w" value="3"/><numberInput name="q" value="3"/>
+<graph><lineSegment name="s" endpoints="(0,0)" slope="$m"/>
+<lineSegment name="t" endpoints="(1,1)" slope="-$k"/></graph>"#;
+    let mut doc = load(src).unwrap();
+    for (name, x, y) in [("s", 0.0, -3.0), ("t", 1.0, -2.0)] {
+        let requests = [("x2", x), ("y2", y)].map(|(prop, value)| Request {
+            cell: doc.cell(name, prop).unwrap(),
+            value,
+        });
+        doc.request(&requests);
+    }
+    set(&mut doc, "w", "value", 4.5);
+    set(&mut doc, "q", "value", f64::NAN);
+    let ends = |doc: &Document, name| ["x1", "y1", "x2", "y2"].map(|p| v(doc, name, p));
+    let was = [[0.0, 0.0, 0.0, -3.0], [1.0, 1.0, 1.0, -2.0]];
+    assert_eq!([ends(&doc, "s"), ends(&doc, "t")], was);
+
+    let state = doc.save_state();
+    let saved: serde_json::Value = serde_json::from_str(&state).unwrap();
+    let kept = |name: &str| {
+        let entries = saved["state"].as_array().unwrap();
+        let mut of = entries.iter().filter(|e| e[1] == name && e[2] == "value");
+        of.next().unwrap_or_else(|| panic!("{name} in {state}"))[4].clone()
+    };
+    assert_eq!(kept("m"), "Infinity");
+    assert_eq!(kept("k"), "-Infinity");
+    assert_eq!(kept("w"), 4.5);
+    assert_eq!(kept("q"), serde_json::Value::Null);
+
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&state).unwrap();
+    assert_eq!(v(&fresh, "m", "value"), f64::INFINITY);
+    assert_eq!(v(&fresh, "k", "value"), f64::NEG_INFINITY);
+    assert!(v(&fresh, "q", "value").is_nan());
+    assert_eq!([ends(&fresh, "s"), ends(&fresh, "t")], was);
+    assert_eq!(fresh.save_state(), state);
+}
