@@ -23,6 +23,10 @@ import {
 
 const config = (window as any).doenetGlobalConfig;
 
+/** A handshake budget for one that must not time out: on a busy runner a
+ * good handshake can take longer than the 50 ms a hung one is given. */
+const SLOW_RUNNER_BUDGET_MS = 60_000;
+
 /** A worker that loads an empty document. */
 function fakeWorker(overrides: Record<string, unknown> = {}) {
     return {
@@ -127,7 +131,13 @@ describe("the worker's handshake", () => {
         let store!: ReturnType<typeof createDoenetStore>;
         config.__doenetTestCoreInitHook = (phase: string, attempt: number) => {
             if (phase !== "handshake") return undefined;
-            if (attempt === 0) return new Promise(() => {});
+            if (attempt === 0) {
+                // This attempt's budget is already set, and it hangs past
+                // it. Each handshake reads its own budget, so the retry gets
+                // one a busy runner can't spend: only the hung one times out.
+                config.coreHandshakeWatchdogMs = SLOW_RUNNER_BUDGET_MS;
+                return new Promise(() => {});
+            }
             // The retry's worker, where a page would start a new one.
             store.instance.worker = fresh as any;
             return undefined;
@@ -155,6 +165,9 @@ describe("the worker's handshake", () => {
         let hangs = 1;
         config.__doenetTestCoreInitHook = (phase: string) => {
             if (phase !== "handshake" || hangs-- <= 0) return undefined;
+            // The hung load keeps its 50 ms budget; the second gets one a
+            // busy runner can't spend, so only the hung one can time out.
+            config.coreHandshakeWatchdogMs = SLOW_RUNNER_BUDGET_MS;
             entered();
             return new Promise(() => {});
         };
