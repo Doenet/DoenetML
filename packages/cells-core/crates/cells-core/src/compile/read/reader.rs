@@ -253,6 +253,18 @@ impl<'a> SourceReader<'a> {
     /// The `<repeat>`s written in a `<considerAsResponses>` of answer `e`
     /// of template `t` (#3680): each repeat, its body template, and the
     /// references its body makes, each with its response there.
+    /// The `<collect isResponse>`s in answer `e`'s whens (#3668).
+    pub(in crate::compile) fn collect_responses_of(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> &'a [ElemId] {
+        self.settled
+            .collect_responses
+            .get(&(t, e))
+            .map_or(&[], Vec::as_slice)
+    }
+
     pub(in crate::compile) fn considered_repeats_of(
         &self,
         t: TemplateId,
