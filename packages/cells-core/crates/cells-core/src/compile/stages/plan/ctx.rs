@@ -1185,6 +1185,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.elem().component_type
     }
 
+    /// Whether the element is a module's attribute, or a clone of one
+    /// (ADR 0117): content a copy of the module may give anew.
+    pub(crate) fn is_module_attr(&self) -> bool {
+        self.p.rd.declares_module_attr(&self.p.ar, self.t, self.e)
+    }
+
     /// The prop at `port` (`graph::Props::PORTS`) of the graph the
     /// element sits in directly, if it sits in one.
     pub(crate) fn enclosing_graph_prop(&self, port: Port) -> Option<Source> {

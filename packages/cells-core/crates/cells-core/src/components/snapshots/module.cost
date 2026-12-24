@@ -20,4 +20,4 @@ a declared number written empty keeps its default, with an error: cells 7 · ess
 a point and a boolean: cells 37 · essential 14 · constant 23 · instrs 0 · components 15
 the moduleAttributes are not shown, and a container among them takes no attribute: cells 20 · essential 12 · constant 8 · instrs 0 · components 11
 a copy in an iteration sets its attribute from the iteration's value: cells 33 · essential 0 · constant 33 · instrs 0 · components 27
-a module copy's list attribute replaces the default, and its list joins: cells 20 · essential 0 · constant 20 · instrs 0 · components 26
+a module copy's list attribute replaces the default, and its list joins: cells 20 · essential 0 · constant 20 · instrs 0 · components 84

@@ -1,7 +1,8 @@
 //! A text's `characters`, `words` and `list` (#2988): a `$ref` child of
 //! one shows its pieces, a structure whose count follows the text, so the
 //! document rebuilds when the count changes and only then (ADR 0032); an
-//! index takes one piece; read as one value, it is the text.
+//! index takes one piece; a text of one reads its pieces joined by `, `,
+//! as the current core's list of texts shows.
 
 mod common;
 use cells_core::testing::test_utils::load;
@@ -20,7 +21,7 @@ fn a_text_shows_its_pieces_and_an_index_takes_one() {
     assert!(text(&doc, "c").starts_with("H, e, l, l, o"));
     assert_eq!(text(&doc, "l"), "Hello there, friend!");
     assert_eq!(text(&doc, "i"), "there,| |friend!|＿");
-    assert_eq!(text(&doc, "v"), "Hello there, friend!");
+    assert_eq!(text(&doc, "v"), "Hello, there,, friend!");
 }
 
 /// What is typed in a text input changes its words; a rebuild comes only

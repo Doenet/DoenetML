@@ -11,6 +11,15 @@ use crate::spec;
 spec! {
     point;
 
+    // CORE-REQUESTS row 175: a graph's bounds hold each coordinate apart,
+    // so a coordinate may read the other.
+    case "a coordinate that reads the other, held in a graph" {
+        doenet r#"<graph><point name="Q">(1, <number fixed>$Q.x</number>)<constrainToGraph/></point></graph>"#;
+        expect { "Q.coords" = (1, 1), "Q.constraintUsed" = 1 }
+        request { "Q.x" = 30 }
+        expect { "Q.coords" = (9.8, 9.8) }
+    }
+
     // A point in a repeat is attracted to one outside it, named up the
     // template nesting.
     case "a point in a repeat attracted to a point outside it" {
