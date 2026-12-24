@@ -34,6 +34,7 @@ import { useT } from "../../i18n";
 import "./code-editor.css";
 import "./code-editor-help.css";
 import { useCoreAction } from "./_core-action";
+import { EmbeddedDocumentContext } from "./document";
 import { useElementId } from "../utils";
 
 // The editor is loaded when a document first draws one, so a document
@@ -507,16 +508,18 @@ export const CodeEditor: BasicComponent<CodeEditorData> = ({
             </div>
             <div className="viewer" id={`${htmlId}-viewer`} tabIndex={-1}>
                 <React.Suspense fallback={null}>
-                    <DoenetML
-                        key={viewerResetNum}
-                        doenetML={viewerSource}
-                        activityId={activityId}
-                        prefixForIds={`${elementId}::`}
-                        darkMode={theme}
-                        setDiagnosticsCallback={setDiagnostics}
-                        requestedVariantIndex={variants.index}
-                        generatedVariantCallback={onGeneratedVariant}
-                    />
+                    <EmbeddedDocumentContext.Provider value={true}>
+                        <DoenetML
+                            key={viewerResetNum}
+                            doenetML={viewerSource}
+                            activityId={activityId}
+                            prefixForIds={`${elementId}::`}
+                            darkMode={theme}
+                            setDiagnosticsCallback={setDiagnostics}
+                            requestedVariantIndex={variants.index}
+                            generatedVariantCallback={onGeneratedVariant}
+                        />
+                    </EmbeddedDocumentContext.Provider>
                 </React.Suspense>
             </div>
         </div>
