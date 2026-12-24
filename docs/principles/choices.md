@@ -1220,12 +1220,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '$b' }
         - { level: error, marks: 'to="$b + 2"' }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole tag, not the attribute, and there is no warning at the boolean"
-        fails:
-            - 'after the load: no warning at "$b"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
