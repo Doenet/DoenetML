@@ -827,7 +827,7 @@ fn a_best_fit_lines_data_is_a_list_of_points() {
 fn control_vectors_read_vectors_and_have_props_where_named() {
     let curve = |inside: &str| {
         format!(
-            r#"<number name="n">5</number><graph decorative>
+            r#"<number name="n">5</number><text name="way">None</text><graph decorative>
             <curve name="c" through="(7,1) (1,7) (0,0)">{inside}</curve></graph>"#
         )
     };
@@ -836,7 +836,7 @@ fn control_vectors_read_vectors_and_have_props_where_named() {
             <controlVectors name="a"><vector xs="$n 0"/></controlVectors>
             <controlVectors name="b" direction="Both">
               <vector displacement="(4,-2)"/><vector x="1" y="3"/></controlVectors>
-            <controlVectors name="d" direction="none" pointNumber="3"/>
+            <controlVectors name="d" direction="$way" pointNumber="3"/>
         </bezierControls>"#,
     );
     let doc = load(&format!(

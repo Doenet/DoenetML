@@ -666,12 +666,32 @@ impl RequestEngine<'_> {
             let Some(&value) = self.cells.get(cell.index()) else {
                 return false;
             };
+            // The missing index of none chosen names no choice to ask for
+            // back, but a place written there lands.
+            if let Op::ChoiceIndex(a, _) = op {
+                cell = a;
+                continue;
+            }
             match op.invert(self.cells, value) {
                 Some((c, _)) => cell = c,
                 None => return false,
             }
         }
         true
+    }
+
+    /// How many choices the place in `cell` is one of, where it is a place
+    /// chosen (`VecOp::ChosenPlaces`): a list input's entries written there
+    /// must each name one, or none is written (INTERACTION-1.7).
+    fn places(&self, cell: CellIdx) -> Option<f64> {
+        let p = self.program.producer_of(cell)?;
+        match self.program.instrs.get(p.index())?.op {
+            Op::Vec(_, _, v, _) => match self.program.vecs.get(v.index())? {
+                VecOp::ChosenPlaces { n } => Some(f64::from(*n)),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// The exact number asked of `from`, run back through the scalar
@@ -1304,7 +1324,9 @@ impl RequestEngine<'_> {
                 // values, #3892): a desired value of as many entries as are
                 // live writes each that changes, one live entry the whole
                 // value; an expression to a math cell, its value to a
-                // number. Any other value is dropped.
+                // number. Any other value is dropped. Of places chosen with
+                // none chosen, one entry is the first (#3695); an entry
+                // that names no place drops them all.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -1323,6 +1345,8 @@ impl RequestEngine<'_> {
                         0
                     };
                     let d = desired[0].expect("the first output is asked: checked above");
+                    let places = self.places(inputs[1]);
+                    let m = if places.is_some() { m.max(1) } else { m };
                     let engine = &mut *self.sym.engine;
                     let want: Option<Vec<Handle>> = match m {
                         _ if d.is_nan() => None,
@@ -1336,6 +1360,14 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, m as f64 + 1.0).is_none())
                         }
                     };
+                    let want = want.filter(|want| {
+                        places.is_none_or(|n| {
+                            want.iter().all(|&w| {
+                                let v = engine.evaluate(w, None);
+                                v.fract() == 0.0 && v >= 1.0 && v <= n
+                            })
+                        })
+                    });
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(&inputs[1..]).enumerate() {
@@ -1599,6 +1631,29 @@ impl RequestEngine<'_> {
                         }
                         None => false,
                     }
+                }
+                // A control direction's word to its code, and its code to
+                // its word (`$c.vectorControlDirections[2]`, `direction`).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::DirectionWord | SymKind::DirectionCode
+                    ) =>
+                {
+                    use crate::program::bezier_controls;
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let texts = self.sym.texts.as_mut();
+                    let value = match self.program.syms[s.index()].kind {
+                        SymKind::DirectionWord => {
+                            texts.and_then(|t| t.get(d)).and_then(bezier_controls::code)
+                        }
+                        _ => texts.map(|t| t.intern(bezier_controls::word(d))),
+                    };
+                    if let Some(v) = value {
+                        produced.write(input, v);
+                    }
+                    value.is_some()
                 }
                 // A boolean's word (a text input bound to a `<boolean>`,
                 // #3552): the word written, in any case, to its value; any

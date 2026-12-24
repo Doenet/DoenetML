@@ -43,9 +43,10 @@ component! {
         y2: by_planner { rendered },
         // The third point: the third `through` point, else the point a
         // unit from the vertex at the measure from the first ray, as the
-        // current core's `points` has it.
-        x3: by_planner,
-        y3: by_planner,
+        // current core's `points` has it. Drawn through by the PreFigure
+        // conversion (CORE-REQUESTS row 220).
+        x3: by_planner { rendered },
+        y3: by_planner { rendered },
         // The radius of its arc, as given: math, kept as written as a
         // measure is (`radiusExpr` its expression), else 1; and whether a
         // right angle is drawn as a square, 0/1, else 1 (ADR 0107). Each

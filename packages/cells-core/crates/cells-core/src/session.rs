@@ -220,6 +220,9 @@ impl Counts {
         for g in &built.structure.gates {
             counts.set(g.scope, NodeId::NONE, built.case_shown(g).into());
         }
+        for l in &built.structure.lengths {
+            counts.set(l.key.0, l.key.1, built.live_length(l));
+        }
         counts
     }
 

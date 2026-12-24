@@ -46,7 +46,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         flipFunction: echo("false"),
         numDiscretizationPoints: echo("1000"),
         periodic: echo("false"),
@@ -163,8 +163,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // A symbol or another math that is no point (`center="A"`) keeps its
         // math, and isn't drawn (#4070).
         Some(PointAttr::OtherDims(ref coords, Error::BadMath { .. }))
-            if let [x @ Source::Flow(Flow::Math(id))] = &coords[..]
-                && !ctx.expr_is_numeric(*id) =>
+            if let [x @ Source::Flow(Flow::Symbol(_))] = &coords[..] =>
         {
             Some(GivenPoint::Tuple([
                 x.clone(),

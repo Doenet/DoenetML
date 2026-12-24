@@ -837,7 +837,7 @@ impl<'a> SourceReader<'a> {
             ar.sym_text
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
-            ar.coord_exprs.insert(id);
+            return Source::Flow(Flow::Symbol(id));
         }
         // Math with references, `2$m`: its number, or its math where what it
         // reads is math that gives none.
@@ -1211,7 +1211,7 @@ pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
 /// is a text, as its type declares (ADR 0076 §7).
 pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) -> bool {
     let sel = match prop {
-        Some(name) => component_type.resolve_prop(component_type.canonical_prop(name)),
+        Some(name) => component_type.named_prop(name),
         None => component_type.default_sel(),
     };
     sel.and_then(|sel| component_type.sel_type(sel))

@@ -502,7 +502,8 @@ impl<'c> Stamp<'c> {
             return (vec![Some(self.constant(0.0))], Label::new());
         }
         // A generated entry's function symbols, the default's.
-        if let Some((_, text)) = then.words {
+        if let Some(k) = then.words {
+            let text = self.c.plans.entry_words[usize::from(k)].expect("kept with the plan");
             return (vec![Some(self.constant(text.index() as f64))], Label::new());
         }
         // An ordered entry's own hide or hidden: its cell of the list's
