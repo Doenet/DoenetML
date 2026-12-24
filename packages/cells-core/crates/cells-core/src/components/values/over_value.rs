@@ -45,6 +45,7 @@ macro_rules! over_value {
                 alternate_names {
                     numPoints: numComponents,
                     numItems: numComponents,
+                    numVectors: numComponents,
                 }
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
