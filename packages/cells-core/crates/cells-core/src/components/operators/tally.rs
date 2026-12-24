@@ -88,6 +88,23 @@ fn one_each(_: &Record, n: usize) -> usize {
     n
 }
 
+/// What a piece of text written among maths is compared by: its number,
+/// else the math as the engine prints it, as the tick compares it; None
+/// for text that is no math.
+fn math_key(text: &str) -> Option<Written> {
+    let mut engine = crate::sym::Engine::new();
+    let h = engine.parse(text.trim()).ok()?;
+    if engine.is_blank(h) {
+        return None;
+    }
+    let v = engine.evaluate(h, None);
+    Some(if v.is_nan() {
+        Written::Text(engine.text(h))
+    } else {
+        Written::Number(v)
+    })
+}
+
 /// An item equal to no declared category (`doenet-i0050`).
 const OUTSIDE: &str = "doenet-i0050";
 
@@ -172,6 +189,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let text = text.trim().to_string();
                 let id = GivenId::Attr(attr::categories, j as u32);
                 let s = wiring.hidden_wire(Wire::given_text(id, ctx.intern(&text)));
+                // Among maths, the math it writes (TYPES-2.6, #4180): a
+                // number when it is one, else compared as a math.
+                if mode == Mode::Math && real_number(&text).is_none() {
+                    let parsed = crate::sym::Engine::new().parse_tree(&text).ok();
+                    let m = wiring.hidden_wire(Wire::given_math(
+                        GivenId::Attr(attr::categories, (k + j) as u32),
+                        parsed,
+                    ));
+                    keys.push(m);
+                    written.push(math_key(&text));
+                    shown.push(Wire::own(s));
+                    continue;
+                }
                 let by = match mode {
                     Mode::Number | Mode::Math => real_number(&text).map(Written::Number),
                     Mode::Boolean if text.eq_ignore_ascii_case("true") => {
@@ -217,7 +247,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
     if let Some(items) = &literal {
         let key = |text: &str| match mode {
-            Mode::Number | Mode::Math => real_number(text).map(Written::Number),
+            Mode::Number => real_number(text).map(Written::Number),
+            Mode::Math => math_key(text),
             Mode::Text => Some(Written::Text(text.to_string())),
             _ => None,
         };
