@@ -2356,6 +2356,14 @@ impl<'a> SourceReader<'a> {
                 if let At::Elem(e) = at
                     && !after_iface
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    // A group made from a choice reads names in its
+                    // branches alone (CHOICES-1.5, NAMES-1.3).
+                    && {
+                        let node = self.outlined(cur_t).elems[e.index()].node;
+                        node == NodeId::NONE
+                            || d.kind(node) != NodeKind::Element
+                            || d.str(node) != "group"
+                    }
                     && self.outlined(cur_t).elems[e.index()]
                         .component_type
                         .prop_index(name)
