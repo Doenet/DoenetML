@@ -1384,8 +1384,9 @@ impl SymKind {
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
-                1 + crate::sym::interpolate::PIECE_OUT
-                    * crate::sym::interpolate::max_pieces(n as usize)
+                crate::sym::interpolate::HEAD_OUT
+                    + crate::sym::interpolate::PIECE_OUT
+                        * crate::sym::interpolate::max_pieces(n as usize)
             }
             _ => 1,
         }
