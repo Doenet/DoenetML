@@ -308,8 +308,11 @@ fn census() {
     // (INHERITANCE-1.4): `sir.doenet`'s four repeats, 4 more, dead. A
     // circle given more through points than it can use is made from those
     // it can (#4167): `circles.doenet`'s `over`, a center, a radius and a
-    // point, is that circle, not a blank one: 5 more, dead.
-    assert!(golden[0] <= 250 && golden[1] == 533, "{golden:?}");
+    // point, is that circle, not a blank one: 5 more, dead. A
+    // repeatForSequence's `lengthLess1`, which gives its step from `to` and
+    // `length` when no step is written (#3793, d47c1ff15): 1 more, dead
+    // where a step is.
+    assert!(golden[0] <= 250 && golden[1] == 534, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

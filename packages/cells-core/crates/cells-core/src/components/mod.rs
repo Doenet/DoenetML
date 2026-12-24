@@ -2670,7 +2670,11 @@ mod tests {
         // joined (#2988).
         // `child_attr_references`: an annotation's `ref` PreFigure reads
         // (CORE-REQUESTS row 187).
-        const PLAN_CTX_METHODS: usize = 176;
+        // `blank_valueless_leaf`: a reference that is a math to a component
+        // with no value a math reads is a warning and the blank (#4513).
+        // `is_module_attr`: a module's list attribute is a capped list
+        // (ADR 0117, amended).
+        const PLAN_CTX_METHODS: usize = 178;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

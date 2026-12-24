@@ -24,7 +24,11 @@ const store = {
     dispatch: () => {},
 } as any;
 
-function render(props: Record<string, unknown>, doenetViewerUrl?: string) {
+function render(
+    props: Record<string, unknown>,
+    doenetViewerUrl?: string,
+    content: React.ReactNode = "x",
+) {
     const node = {
         type: "element",
         name: "ref",
@@ -34,7 +38,7 @@ function render(props: Record<string, unknown>, doenetViewerUrl?: string) {
     } as any;
     const ref = (
         <Ref node={node} htmlId="r" ancestors="" annotation="original">
-            x
+            {content}
         </Ref>
     );
     return renderToString(
@@ -72,6 +76,22 @@ describe("a ref to another activity", () => {
         const html = render({ url: "https://doenet.org", activityId: "" });
         expect(html).toContain('href="https://doenet.org"');
         expect(html).not.toContain("target=");
+    });
+
+    it("with no content, shows its link text, else its address", () => {
+        expect(
+            render({ url: "https://doenet.org", linkText: "" }, undefined, []),
+        ).toMatch(/>https:\/\/doenet\.org<\/a>/);
+        expect(
+            render(
+                { url: "https://doenet.org", linkText: "Doenet" },
+                undefined,
+                [],
+            ),
+        ).toMatch(/>Doenet<\/a>/);
+        expect(render({ url: "https://doenet.org", linkText: "" })).toMatch(
+            />x<\/a>/,
+        );
     });
 });
 

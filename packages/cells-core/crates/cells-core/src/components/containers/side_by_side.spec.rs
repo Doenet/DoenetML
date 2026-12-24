@@ -82,4 +82,19 @@ spec! {
         dropped(1)
         expect { "v.value" = "top", "w.value" = 30 }
     }
+
+    // A value written that can't be read is an error at it, read as not
+    // written, whole; `margins="auto"` is not written, with no error
+    // (`sideBySide.widths`, DIAGNOSTICS-2.8, #3072).
+    case "a width, widths, margins or alignment that can't be read is an error, read as not written" {
+        doenet r#"<sideBySide name="s" width="banana"><p>a</p><p>b</p></sideBySide>
+                  <sideBySide name="t" widths="30% 50%" margins="hello"><p>c</p><p>d</p></sideBySide>
+                  <sideBySide name="u" vAlign="up"><p>e</p><p>f</p></sideBySide>
+                  <sideBySide name="v" widths="30% abc 40%"><p>a</p><p>b</p><p>c</p></sideBySide>
+                  <sideBySide name="w" widths="20%" margins="auto"><p>b</p><p>c</p></sideBySide>
+                  <number name="sw">$s.widths[1]</number><number name="tm">$t.margins[1]</number>
+                  <text name="uv">$u.vAligns[1]</text><number name="vw">$v.widths[2]</number>"#;
+        expect { "sw.value" = 50, "tm.value" = 5, "uv.value" = "top", "vw.value" = 33.333333333333336 }
+        diagnostics["cells-bad-size", "cells-bad-size", "cells-bad-keyword", "cells-bad-size"]
+    }
 }
