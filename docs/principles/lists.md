@@ -6408,19 +6408,15 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(2 3) (3 2\""'
     cells:
         ref: "#3072, #4691"
-        reason: "no diagnostic for unbalanced brackets in an attribute; an unusable grid is a warning at the whole graph, minima an error at the whole function, and excludeCombinations an error that doesn't name its tag"
+        reason: "no diagnostic for unbalanced brackets in an attribute; minima an error at the whole function, and excludeCombinations an error that doesn't name its tag"
         fails:
             - 'after the load: no info at "variantNames=\"(a b\""'
-            - 'after the load: no error at "grid=\"(1 2\""'
-            - 'after the load: no error at "grid=\"1, (2\""'
             - 'after the load: no error at "minima=\"(1, 2) (3, 4\""'
             - 'after the load: no error at "excludeCombinations=\"(1 2) (2 1\""'
             - 'after the load: no error at "excludeCombinations=\"(2 3) (3 2\""'
             - 'after the load: unexpected error cells-bad-math at "<function minima=\"(1, 2) (3, 4\" />"'
             - 'after the load: unexpected error cells-bad-attribute-value at "excludeCombinations=\"(1 2) (2 1\""'
             - 'after the load: unexpected error cells-bad-attribute-value at "excludeCombinations=\"(2 3) (3 2\""'
-            - 'after the load: unexpected error cells-bad-keyword at "grid=\"(1 2\""'
-            - 'after the load: unexpected error cells-bad-keyword at "grid=\"1, (2\""'
 ```
 
 ```yaml case
