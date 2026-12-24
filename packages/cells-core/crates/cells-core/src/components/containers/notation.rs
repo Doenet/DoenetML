@@ -28,6 +28,12 @@ pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) 
     {
         return Ok(Wire::absent());
     }
+    if let Some(latex) = wiring.given_port(GivenId::Children(0)) {
+        return Ok(Wire::computed(
+            OpSpec::Sym(SymKind::LatexAsMath),
+            vec![latex],
+        ));
+    }
     match ctx.notation_latex(wiring, None)? {
         Some((latex, _)) => {
             let latex = wiring.hidden(latex);
@@ -40,6 +46,19 @@ pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) 
     }
 }
 
+/// An `<m>` of one literal text, where its `latex` is read (a label of
+/// one `<m>` reads it): that LaTeX a given text, which a change written
+/// to the label sets (#4375), and what its `latex`, `text` and `math`
+/// read.
+pub(crate) fn given_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
+    if !ctx.reads_prop("latex") {
+        return;
+    }
+    if let Some(id) = ctx.sole_literal_trimmed() {
+        wiring.hidden_wire(Wire::given_text(GivenId::Children(0), id));
+    }
+}
+
 pub(crate) fn latex_and_text(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
@@ -48,6 +67,18 @@ pub(crate) fn latex_and_text(
     // A bare reference to an `<me>` reads its text (#4267).
     if !ctx.reads_prop("latex") && !ctx.reads_prop("text") && !ctx.named_by_bare_reference() {
         return Ok((Wire::absent(), Wire::absent()));
+    }
+    if rows.is_none()
+        && let Some(latex) = wiring.given_port(GivenId::Children(0))
+    {
+        let text = Source::computed(
+            OpSpec::Sym(SymKind::NotationText { rows: false }),
+            vec![latex],
+        );
+        return Ok((
+            Wire::from(Source::Flow(Flow::Alias(Arg::Own(latex)))),
+            Wire::from(text),
+        ));
     }
     let rows = rows.map(|numbered| (ComponentType::MathRow, numbered));
     let Some((latex, rows)) = ctx.notation_latex(wiring, rows)? else {
