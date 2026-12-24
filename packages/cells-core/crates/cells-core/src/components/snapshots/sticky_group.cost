@@ -1,4 +1,4 @@
-polygons and a point attract when translated, through every copy: cells 68 · essential 28 · constant 26 · instrs 5 · components 21
+polygons and a point attract when translated, through every copy: cells 80 · essential 28 · constant 38 · instrs 5 · components 21
 nothing within the threshold: no snap: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
 a threshold of its own: cells 27 · essential 8 · constant 19 · instrs 0 · components 5
 a threshold relative to the graph's scales: cells 28 · essential 8 · constant 20 · instrs 0 · components 5
