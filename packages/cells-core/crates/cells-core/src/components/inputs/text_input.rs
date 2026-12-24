@@ -102,6 +102,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut literal_prefill = None;
     let value: Wire = match (attrs.children.value, attrs.bindValueTo) {
         _ if element => {
+            if let Some(error) = ctx.input_as_content() {
+                return Err(error);
+            }
             return Err(Error::Unsupported(
                 "<textInput> with content other than one reference".into(),
             ));

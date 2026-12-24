@@ -79,7 +79,7 @@ inputs of several types, each read by a when, grade: cells 114 · essential 35 �
 an answer's responses are a record reached by name: cells 99 · essential 32 · constant 22 · instrs 43 · components 15
 refused: the singular response of an answer with several: cells 62 · essential 20 · constant 15 · instrs 26 · components 9
 refused: a field of the responses naming no input: cells 63 · essential 20 · constant 16 · instrs 26 · components 10
-refused: an index after the responses: cells 62 · essential 20 · constant 15 · instrs 26 · components 9
+refused: an index after the responses: cells 65 · essential 20 · constant 17 · instrs 27 · components 9
 every input written in the answer is a response: cells 59 · essential 20 · constant 16 · instrs 22 · components 9
 a field may pass through a named element outside the answer: cells 49 · essential 13 · constant 20 · instrs 15 · components 8
 inputs inside composites in an answer are its responses: cells 127 · essential 45 · constant 30 · instrs 50 · components 24
