@@ -71,7 +71,7 @@ component! {
     }
     // Read by the current core's drawing, which the cells core has no
     // renderer for (#2866).
-    presentation { closed, layout, showBorder, displayMode, horizontalAlign }
+    presentation { closed, layout, legend, legendPosition, displayValues, markers, showBorder, displayMode, horizontalAlign }
     attributes {
         r#type: Text,
         decorative: Flag(false),

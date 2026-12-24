@@ -28,15 +28,11 @@
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@angleThreshold                   #2866
-*@displayValues                    #2866
 *@dz                               #2866
 *@extrapolateBackward              #2866
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@hideOffGraphIndicators           #2866
-*@legend                           #2866
-*@legendPosition                   #2866
-*@markers                          #2866
 *@nearestPointAsCurve              #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@periodic                         #2866

@@ -67,7 +67,13 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 /// start with a newline (CORE-REQUESTS 46).
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
-    let text = match children_of_type(doc, c, "shortDescription").last() {
+    // A chart's list holds no element child: its `<shortDescription>` is
+    // found as a component whose parent it is, as its `<series>` are.
+    let last = children_of_type(doc, c, "shortDescription")
+        .last()
+        .copied()
+        .or_else(|| held_of_type(doc, c, "shortDescription").last().copied());
+    let text = match last.as_ref() {
         // Its value: its children as text, as the current core writes
         // them (`x²`, CORE-REQUESTS row 181).
         Some(&k)

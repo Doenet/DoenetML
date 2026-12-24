@@ -5328,6 +5328,29 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert!(!d.contains_key("legend"));
 }
 
+/// A chart's `<shortDescription>` child is its short description, as a
+/// graph's: the chart's list holds no element child, so it is found as a
+/// component whose parent the chart is.
+#[test]
+fn a_chart_sends_its_short_description_child() {
+    let doc = load(
+        r#"<chart name="c" type="pie" categories="N S"><shortDescription>
+  Population by region
+</shortDescription>41 63</chart>
+<chart name="d" type="bar" shortDescription="Written as an attribute">1 2</chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let c = props(element(&root, &view, &doc, "c"));
+    assert_eq!(c["shortDescription"], Value::from("Population by region"));
+    assert_eq!(c["values"], serde_json::json!([41.0, 63.0]));
+    let d = props(element(&root, &view, &doc, "d"));
+    assert_eq!(
+        d["shortDescription"],
+        Value::from("Written as an attribute")
+    );
+}
+
 /// A vector outside a graph whose coordinate is held as math (a
 /// sequence's entry) shows that math, not the handle as a number.
 #[test]
