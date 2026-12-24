@@ -8341,13 +8341,6 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 name: a line in a list of maths is its equation, as in a `<math>`
 doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>
 expect: { shows: "0 = -x + y, 2" }
-expectedFailures:
-    cells:
-        ref: "#4166"
-        reason: "a bare reference to a `<line>`, in a `<math>` too: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$k 2</list>"'
 ```
 
 ```yaml case
