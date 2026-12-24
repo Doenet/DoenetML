@@ -215,6 +215,24 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
+    it("leaves out an empty text silently", () => {
+        const { xml, warnings } = graphToPrefigure(
+            viewOf([
+                el("text", {
+                    numericalAnchor: [
+                        { math_object: "1" },
+                        { math_object: "1" },
+                    ],
+                    positionFromAnchor: "center",
+                    selectedStyle: STYLE,
+                    value: "",
+                }),
+            ]),
+        );
+        expect(xml).not.toContain("<label");
+        expect(warnings).toEqual([]);
+    });
+
     it("draws nothing for a graph inside a graph", () => {
         const inner = el("graph", GRAPH_PROPS);
         const view = viewOf([inner]);

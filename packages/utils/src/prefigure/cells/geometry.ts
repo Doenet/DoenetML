@@ -9,6 +9,7 @@ import type { Descendant, PrefigureStateValues } from "../types";
 import type { CellsAdapter, CellsAdapterTable } from "./adapters";
 import type { CellsFlatDastElement } from "./view";
 import { GRAPH_TEXT_TYPES } from "./jsTypes";
+import { graphTextMarkup } from "../components/text";
 
 /** A number prop of the view: JSON has no NaN, so null reads as NaN. */
 export function viewNumber(value: unknown): number {
@@ -333,6 +334,9 @@ function graphText(textType: string): CellsAdapter {
         } else {
             sv.latex = p.latex;
         }
+        // One with nothing to draw (an empty text, an empty `<m>`) is left
+        // out silently, as the JS core collects graph texts.
+        if (graphTextMarkup(textType, sv) === null) return null;
         return { ...descendant(el, el.name, sv), textType };
     };
 }
