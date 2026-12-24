@@ -86,6 +86,9 @@ macro_rules! choice_input_component {
                 // Its choices' feedbacks, of the one submitted (#2993), joined by
                 // spaces, and how many.
                 feedbacks: by_planner { text },
+                // The same, as an index takes one (`$x.feedbacks[2]`):
+                // joined by U+001E, planned where the document reads them.
+                feedbackEntries: by_planner { text, private },
                 numFeedbacks: by_planner,
                 // Attributes read back as the current core shows them (ADR 0124).
                 labelIsName: echo("false"),
@@ -433,6 +436,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (Some(text), _) | (None, Some(text)) => written(text),
         (None, None) => ctx.extend_shown().is_none() && ctx.parent_flag("inline"),
     };
+    // `labelPosition` places a dropdown's label; a list of buttons has its
+    // label above it, so there it changes nothing (choiceInput.label-position,
+    // #3728). An `inline` that is no literal decides neither at load.
+    if !inline
+        && ctx.written_attr_nodes("labelPosition").is_some()
+        && (ctx.written_attr_nodes("inline").is_none() || ctx.written_attr_text("inline").is_some())
+    {
+        ctx.warn_at_attribute(
+            "labelPosition",
+            "doenet-w0012",
+            "labelPosition is ignored for non-inline choiceInput",
+            &[],
+        );
+    }
     // A dropdown shows its choices as text: an inline extend of a source
     // with an input in a choice can't (REFERENCES-1.11).
     if inline
@@ -1143,7 +1160,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Its choices' feedbacks: each empty, and none counted, but the
     // submitted one's (#2993). A copy whose choices are its referent's
     // has none to read; past what a join reads, none either.
-    let (feedbacks, num_feedbacks) = if own_choices && n <= 64 {
+    let (feedbacks, feedback_entries, num_feedbacks) = if own_choices && n <= 64 {
         let each: Vec<Port> = choices
             .iter()
             .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbacks)))
@@ -1152,11 +1169,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.numFeedbacks)))
             .collect();
+        let entries = if crate::compile::reads_name("feedbacks") {
+            let each: Vec<Port> = choices
+                .iter()
+                .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.feedbackEntries)))
+                .collect();
+            Wire::from(Source::computed(
+                crate::program::texts::entries_joined(n),
+                each,
+            ))
+        } else {
+            Wire::absent()
+        };
         (
             Wire::from(Source::computed(
                 crate::program::texts::words_joined(n),
                 each,
             )),
+            entries,
             Wire::from(Source::vector(
                 VecOp::Reduce {
                     op: crate::program::Reduction::Sum,
@@ -1168,11 +1198,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         (
             Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))),
+            Wire::absent(),
             Wire::constant(0.0),
         )
     };
     wiring.set_planned(Planned {
         feedbacks,
+        feedbackEntries: feedback_entries,
         numFeedbacks: num_feedbacks,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),

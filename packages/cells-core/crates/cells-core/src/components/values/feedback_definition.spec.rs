@@ -163,4 +163,39 @@ spec! {
         // The second award credited gives none: only the first's shows.
         expect { "b.feedbacks" = "A", "b.numFeedbacks" = 1 }
     }
+
+    case "an index takes one feedback, missing while there is none" {
+        doenet r#"<answer name="ans">
+                    <choiceInput name="ci">
+                      <choice name="c1" credit="1" feedbackCodes="goodJob" feedbackText="Nice.">yes</choice>
+                      <choice name="c2" feedbackText="eek">no</choice>
+                    </choiceInput>
+                  </answer>
+                  <answer name="b" numAwardsCredited="2">
+                    <mathInput name="mi" />
+                    <award name="aw" credit="0.4" feedbackText="A 1"><when>$mi > 1</when></award>
+                    <award credit="0.6"><when>$mi > 2</when></award>
+                    <award credit="0" feedbackText="C"><when>$mi > 0</when></award>
+                  </answer>
+                  <mathInput name="k" prefill="2"/>
+                  <text name="own">$c1.feedbacks[1]|$c1.feedbacks[2]|$c1.feedbacks[3]|$c2.feedbacks[1]</text>
+                  <text name="up">$ci.feedbacks[2]|$ans.feedbacks[1]|$ans.feedbacks[$k]</text>
+                  <text name="aws">$aw.feedbacks[1]|$b.feedbacks[1]|$b.feedbacks[2]</text>"#;
+        diagnostics["doenet-i0054"]
+        expect { "own.value" = "＿|＿|＿|＿", "up.value" = "＿|＿|＿", "aws.value" = "＿|＿|＿" }
+        request { "ci.selectedIndex" = 1 }
+        act("ans", "submitAnswer")
+        expect { "own.value" = "Good job!|Nice.|＿|＿", "up.value" = "Nice.|Good job!|Nice." }
+        request { "k.expr" = "1" }
+        expect { "up.value" = "Nice.|Good job!|Good job!" }
+        request { "ci.selectedIndex" = 2 }
+        act("ans", "submitAnswer")
+        expect { "own.value" = "＿|＿|＿|eek", "up.value" = "＿|eek|eek" }
+        request { "mi.expr" = "5" }
+        act("b", "submitAnswer")
+        expect { "aws.value" = "A 1|A 1|＿" }
+        request { "mi.expr" = "0.5" }
+        act("b", "submitAnswer")
+        expect { "aws.value" = "＿|C|＿" }
+    }
 }

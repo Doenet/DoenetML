@@ -226,6 +226,12 @@ pub(in crate::build) struct Builder<'c> {
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
+    /// Per scope of a body shown again (a pick, a case, an iteration of an
+    /// extend, ADR 0140): the element it is of and the reference to the one
+    /// shown. What is drawn in it is drawn there ([`Builder::draw_site`]).
+    pub(in crate::build) shown: HashMap<ScopeId, (TemplateId, ElemId, RefId)>,
+    /// Which pick, from 1, each pick scope of a select is.
+    pub(in crate::build) pick_ordinal: HashMap<ScopeId, u32>,
     pub(in crate::build) missing: Option<SlotId>,
     /// The slots of the operators derived props are, made where a
     /// reference is resolved, by what they hold (ADR 0127).
@@ -734,6 +740,8 @@ impl<'c> Builder<'c> {
             coord_maths: HashMap::default(),
             stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
+            shown: HashMap::default(),
+            pick_ordinal: HashMap::default(),
             missing: None,
             derived: HashMap::default(),
             style_texts: Vec::new(),
@@ -1185,6 +1193,7 @@ impl<'c> Builder<'c> {
                             self.scope_repeat.resize(s.index() + 1, CompIdx::NONE);
                         }
                         self.scope_repeat[s.index()] = comp;
+                        self.shown_again((t, ElemId::from_index(e)), s);
                         self.enter_scope(s, template);
                         let mut these = self.expand(template, s, comp)?;
                         kids.append(&mut these);
@@ -2702,14 +2711,11 @@ impl<'c> Builder<'c> {
                 // What the document's variant picks, when it decides them
                 // (ADR 0085).
                 Leaf::Scope(ScopeConst::Draw) => {
-                    match self.forced_draw(inst.scope, inst.template, inst.elem) {
+                    let (scope, t, e) = self.draw_site(inst.scope, inst.template, inst.elem)?;
+                    match self.forced_draw(scope, t, e) {
                         Some(v) => BuiltSource::Const(v),
                         None => {
-                            let h = choice::splitmix(self.seeded_stream(
-                                inst.scope,
-                                inst.template,
-                                inst.elem,
-                            ));
+                            let h = choice::splitmix(self.seeded_stream(scope, t, e));
                             BuiltSource::Const((h >> 11) as f64 / (1u64 << 53) as f64)
                         }
                     }

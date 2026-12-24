@@ -347,6 +347,14 @@ impl Built {
             .map(|slots| slots.into_iter().map(|i| cells[i]).collect())
     }
 
+    /// Whether point `c`, its coordinates at props `x` and `y`, was
+    /// written as one math that is no point, which `x` holds (#4070).
+    fn whole_point(&self, c: CompIdx, x: usize, y: usize) -> bool {
+        let cells = self.comp_cells(c);
+        let at = |pi: usize| cells.get(pi).map_or(0.0, |cell| self.cells[cell.index()]);
+        crate::program::is_whole(at(x), at(y))
+    }
+
     /// Where a prop's cells are among `comp_cells(comp)`, as
     /// [`prop_cells`](Self::prop_cells) finds them.
     pub fn prop_slots(&self, comp: CompIdx, prop: &str) -> Option<Vec<usize>> {
@@ -354,6 +362,9 @@ impl Built {
         if let Some(parts) = component_type.combined_prop(prop) {
             // A point's coordinates are as many as it has (#2989).
             let parts = match component_type.text_kind() {
+                // One written as a math that is no point is that math
+                // alone (#4070).
+                Some(TextKind::Coords(_, x, y, _)) if self.whole_point(comp, x, y) => &parts[..1],
                 Some(TextKind::Coords(n, ..)) => {
                     // A made point (a list's row) has two.
                     let n = self.cells[self.comp_cells(comp)[n].index()];
@@ -752,6 +763,14 @@ impl Document {
                     EntryKind::Text => out.push_str(&self.text_value(cell)),
                     EntryKind::Boolean => out.push_str(boolean_text(v)),
                     // A sort's point, each coordinate as its cell holds it.
+                    // A point that is one math (#4070) is that math.
+                    EntryKind::Point
+                        if entry.get(1).is_some_and(|y| {
+                            crate::program::is_whole(v, self.cells[y.index()])
+                        }) =>
+                    {
+                        out.push_str(&self.held_text(entry[0]));
+                    }
                     EntryKind::Point if shape.own.is_some() && entry.len() == 2 => {
                         out.push_str(&format!(
                             "({}, {})",
@@ -869,6 +888,12 @@ impl Document {
                     }
                 }
             },
+            // A point written as one math that is no point: that math (#4070).
+            Some(TextKind::Pair(x, y) | TextKind::Coords(_, x, y, _))
+                if self.whole_point(c, x, y) =>
+            {
+                out.push_str(&self.held_display_text(cells[x], &self.display_settings(c).0));
+            }
             // Rounded by its settings, as a math value (ADR 0071): a
             // point's or a vector's coordinates (ADR 0107).
             Some(TextKind::Pair(x, y)) => {

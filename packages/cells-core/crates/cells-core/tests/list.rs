@@ -421,3 +421,81 @@ fn a_write_that_would_change_an_entry_s_dimension_is_an_error_at_load() {
         .collect();
     assert_eq!(never.len(), 3, "{:?}", doc.diagnostics());
 }
+
+#[test]
+fn an_entry_of_a_list_of_vectors_over_a_value_has_its_value() {
+    // LISTS-2.3, #4378, #2989: `value` after an entry of a list of vectors
+    // is the entry, its displacement, with an index after it or none, in a
+    // list of its own pairs and in one over a value.
+    let doc = cells_core::testing::test_utils::load(
+        r#"<list name="vl" type="vector">(1) (2)</list><list name="ml" type="vector">(1,2) (3,4,5)</list><list name="pl" type="vector">(1,2) (3,4)</list>
+        <p name="p">$vl[2][1]|$vl[2].value[1]|$ml[2].value|$ml[2].value[3]|$ml[1].displacement[2]|$pl[2].value|$pl[2].value[1]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2|2|(3, 4, 5)|5|2|(3, 4)|3");
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+#[test]
+fn a_point_whose_dimension_a_value_gives_is_read_and_written_whole() {
+    // #2989: the coordinates of a point whose dimension follows a value (an
+    // entry of a list over one, a math input's) read in math are as many as
+    // it has, not the first two, and a write of as many lands on each.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<list name="pl" type="point">(1,2) (3,4,5)</list><list name="vl" type="vector">(1,2) (3,4,5)</list>
+        <number name="n">2</number><mathInput name="mi" prefill="(1,2,3)"/><point name="B">$mi</point>
+        <p name="p"><math>$pl[2].coords</math>|<math>$pl[2]</math>|<math>$pl[$n]</math>|<math>$pl[1]</math>|<math>$vl[2]</math></p>
+        <p name="b"><math>$B</math>|$mi</p>
+        <updateValue name="u1" target="$pl[2]" newValue="(5,6,7)"/>
+        <updateValue name="u2" target="$vl[2].displacement" newValue="(5,6,7)"/>
+        <updateValue name="u3" target="$B" newValue="(4,5,6)"/>
+        <updateValue name="u4" target="$B" newValue="(7,8)"/>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(3, 4, 5)|(3, 4, 5)|(3, 4, 5)|(1, 2)|(3, 4, 5)"
+    );
+    assert_eq!(common::text(&doc, "b"), "(1, 2, 3)|(1, 2, 3)");
+    // `u4` would change the dimension: it changes nothing (ACTIONS-1.3).
+    for u in ["u1", "u2", "u3", "u4"] {
+        let c = doc.resolve_path(u).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(5, 6, 7)|(5, 6, 7)|(5, 6, 7)|(1, 2)|(5, 6, 7)"
+    );
+    assert_eq!(common::text(&doc, "b"), "(4, 5, 6)|(4, 5, 6)");
+}
+
+#[test]
+fn an_extend_of_an_entry_of_any_dimension_is_that_entry() {
+    // #2989: a list with an entry of three coordinates is a list over a
+    // value, settled after the extends are planned. An extend of an entry
+    // past the first reads it whole, drags and writes as it does, and is
+    // fixed where the list is.
+    let mut doc = load(
+        r#"<list name="pl" type="point">(1,2) (3,4,5)</list><list name="vl" type="vector">(1,2) (3,4,5)</list>
+        <point name="A" extend="$pl[2]"/><vector name="V" extend="$vl[2]"/><number name="z" extend="$pl[2].z"/>
+        <p name="p">$A|$A.numDimensions|$z|$V|<point extend="$pl[1]"/>|<point extend="$pl[7]"/></p>
+        <p name="l">$pl|$vl</p>
+        <updateValue name="u1" target="$A.x" type="number" newValue="9"/>
+        <updateValue name="u2" target="$V.y" type="number" newValue="8"/>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "(3, 4, 5)|3|5|(3, 4, 5)|(1, 2)|\u{ff3f}");
+    for u in ["u1", "u2"] {
+        let c = doc.resolve_path(u).unwrap();
+        doc.act(c, "updateValue", &[]);
+    }
+    assert_eq!(text(&doc, "l"), "(1, 2), (9, 4, 5)|(1, 2), (3, 8, 5)");
+    assert_eq!(text(&doc, "p"), "(9, 4, 5)|3|5|(3, 8, 5)|(1, 2)|\u{ff3f}");
+
+    let doc = load(
+        r#"<mathInput name="mi" prefill="((1,2),(3,4))"/><list name="pl" type="point" fixed>$mi</list>
+        <point name="A" extend="$pl[1]"/><p name="p">$A.fixed</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "true");
+}

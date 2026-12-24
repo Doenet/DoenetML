@@ -139,3 +139,20 @@ operator. The cells are roots of reclamation like every other cell (ADR
 0142), and a touched one saves as kind `"s"` (decision 7).
 `tests/symbolic_entry.rs` pins the single input, the list and the point
 lists.
+
+## Amendment (2026-12-24): a point that is one math, whole (#4070)
+
+A vertex, an endpoint, a through point or a center written as a symbol
+(`through="A B"`, `center="A"`) is no pair, and the spec keeps its math:
+`$l.points[1]` is `A`, not `(A, ＿)`, with no diagnostic. Its x cell holds the
+symbolic number of `A`, as decision 1 has it, and its y cell holds `WHOLE`, a
+second payload beside the missing one (ADR 0046): `is_missing` answers true
+for it, so whatever computes, draws or tests a coordinate sees a blank, and
+only what shows the point as math asks `is_whole(x, y)` and shows x's math
+alone (`rendered_text`, `point_latex`, `coords`, a tuple made of the pair, a
+template that reads both). A point whose x is no symbolic number is never
+whole, so a write to either coordinate makes it an ordinary point again.
+
+A number written where a point goes stays an error (`vertices="(1,2) 3"`),
+and its point is blank. `cells-point-not-numerical` is gone.
+`tests/whole_math_point.rs` pins it.

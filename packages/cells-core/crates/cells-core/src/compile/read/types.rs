@@ -391,6 +391,10 @@ impl SourceReader<'_> {
                         Some(Some(ResponseKind::Math(_))) => {
                             Some(PropType::Is(Role::MathValue.ty()))
                         }
+                        // A line it records, a line (TYPES-2.2, #4481).
+                        None if let Some((_, ty)) = self.object_response(ar, t, c) => {
+                            Some(PropType::Is(ty))
+                        }
                         // A value it records (ADR 0098), of its value's
                         // kind: a text a text, as it holds it (#3680).
                         None => match self.value_response_kind(ar, t, c) {
