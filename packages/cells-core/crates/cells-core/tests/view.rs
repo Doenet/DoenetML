@@ -6008,3 +6008,54 @@ fn math_notation_shows_a_list_s_live_entries() {
     doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
     assert_eq!(latex(&doc), ["31+1", "cat, monkey", "cat, monkey"]);
 }
+
+/// A property holding points, or a math's vector, referenced in a graph is
+/// drawn there as points or a vector (CORE-REQUESTS row 221), in a copy of
+/// the graph and in a group too; a coordinate of one stays a value.
+#[test]
+fn a_property_holding_points_is_drawn_as_points() {
+    let drawn = |content: &str| {
+        let doc = load(&format!(
+            r#"<function name="f">x^4/4-x^2</function><math name="m">(3,4)</math>
+            <number name="n">2</number><math name="two">3,4</math>
+            <curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
+            <group name="g">$f.minima</group><graph name="h">$f.maxima $m.vector</graph>
+            <section name="s">{content}</section>"#
+        ))
+        .unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let mut out = Vec::new();
+        let mut stack = vec![element_id(&root, &view, &doc, "s")];
+        while let Some(id) = stack.pop() {
+            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+                if name != "division" && name != "graph" {
+                    out.push(name.clone());
+                }
+                stack.extend(children.iter().filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                }));
+            }
+        }
+        out.join(" ")
+    };
+    for (content, expected) in [
+        ("<graph>$f.maxima</graph>", "point"),
+        ("<graph>$f.extrema</graph>", "point point point"),
+        ("<graph>$f.globalMinimum</graph>", "point"),
+        ("<graph>$f.minima[$n]</graph>", "point"),
+        ("<graph>$f.minima[2][1]</graph>", "math"),
+        ("<graph>$f.maxima[5]</graph>", ""),
+        ("<graph>$c.curvatureChangePoints</graph>", "point point"),
+        ("<graph>$m.vector</graph>", "vector"),
+        // Two values are no vector.
+        ("<graph>$two.vector</graph>", ""),
+        ("<graph><group>$f.maxima</group></graph>", "point"),
+        ("<graph>$g</graph>", "point point"),
+        (r#"<graph extend="$h"/>"#, "vector point"),
+        ("<graph><label>$f.maxima</label></graph>", "label math"),
+        ("<p>$f.maxima</p>", "p math"),
+    ] {
+        assert_eq!(drawn(content), expected, "{content}");
+    }
+}

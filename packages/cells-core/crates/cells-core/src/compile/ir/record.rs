@@ -1095,7 +1095,7 @@ impl Reader<'_> {
     /// `component_type`, reads its content as, one math value (LISTS-1.7):
     /// `doenet-e0098`, saying what to write instead
     /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
-    /// keeps its commas. An attribute's is [`Self::attr_commas`].
+    /// keeps its commas. An attribute's is `Reader::attr_commas`.
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
         let d = self.dast;
         if let Some(fix) = component_type.content_one_value()

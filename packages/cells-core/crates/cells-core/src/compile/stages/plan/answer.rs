@@ -105,7 +105,13 @@ impl<'a> Planning<'a> {
                     Some(crate::components::Needs::Label)
                 )
         });
-        if makes_input {
+        if makes_input
+            && !self
+                .ar
+                .never_shown
+                .get_or_insert_with(|| crate::compile::stages::lint::never_shown(d))
+                .contains(&el)
+        {
             let labeled = self
                 .ar
                 .labeled_for

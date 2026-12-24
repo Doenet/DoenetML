@@ -2756,15 +2756,20 @@ impl<'a> PlanCtx<'_, 'a> {
             c.ar.arena.push(Expr::Sub(lhs, rhs))
         };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
-        Ok(
-            super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy).map(|[a, b, k]| {
-                [
-                    c.rd.plan_from_expr(&c.ar, a),
-                    c.rd.plan_from_expr(&c.ar, b),
-                    c.rd.plan_from_expr(&c.ar, k),
-                ]
-            }),
-        )
+        let Some([a, b, k]) = super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy) else {
+            return Ok(None);
+        };
+        // One written with neither variable left (`1 = 2`, `x = x`) holds
+        // nowhere or everywhere: no line (DIAGNOSTICS-2.2, #4164).
+        let zero = |id| super::display::constant_expr(&c.ar.arena, id) == Some(0.0);
+        if zero(a) && zero(b) {
+            return Ok(None);
+        }
+        Ok(Some([
+            c.rd.plan_from_expr(&c.ar, a),
+            c.rd.plan_from_expr(&c.ar, b),
+            c.rd.plan_from_expr(&c.ar, k),
+        ]))
     }
 
     /// An equation whose math text is one reference and nothing else
@@ -5810,7 +5815,7 @@ pub(crate) struct Correctness {
 
 /// The LaTeX of the math in port `math`, written as a math with no
 /// display settings writes it.
-fn math_latex(math: Port) -> Source {
+pub(crate) fn math_latex(math: Port) -> Source {
     let mut args = vec![Arg::Own(math), Arg::Own(math)];
     args.extend(std::iter::repeat_n(Arg::Const(f64::NAN), 6));
     Source::op(
