@@ -605,6 +605,7 @@ component_types! {
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
     TextPieces => operators::split::pieces::DEFINITION,
+    Iterates => structure::function_iterates::shown::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.

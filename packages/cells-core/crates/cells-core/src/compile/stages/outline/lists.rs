@@ -1116,7 +1116,7 @@ impl Outlining<'_> {
 
     /// The `<group>` children of list `e` of template `t` that are lists
     /// (LISTS-2.11): one holding text that splits into several pieces, or
-    /// one reference to a repeat or a collect.
+    /// one reference to a repeat, a collect or a list of values.
     fn groups_that_are_lists(&mut self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         let d = self.dast;
         let kids: Vec<ElemId> = self.rd().elem_children(t, e);
@@ -1160,10 +1160,11 @@ impl Outlining<'_> {
                         })
                         .and_then(|p| self.rd().static_target(&self.ar, t, p))
                         .is_some_and(|(rt, x)| {
-                            matches!(
-                                self.outlined(rt).elems[x.index()].body,
-                                Body::Repeat { .. } | Body::Collect { .. }
-                            )
+                            let el = &self.outlined(rt).elems[x.index()];
+                            matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
+                                || el.component_type.list_entry().is_some()
+                                || el.component_type.tag() == "list"
+                                || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
                         })
                 }
                 // A copy of a repeat or a collect, rebuilt where it is
