@@ -963,7 +963,7 @@ impl<'c> Stamp<'c> {
                         .into_iter()
                         .map(|node| self.or_missing(node))
                         .collect();
-                    Some(self.choose_over(index, &index_label, &column, &label, t))
+                    Some(self.choose_over(index, &index_label, &column, &label, j == 1, t))
                 })
                 .collect();
             return (out, Label::new());
@@ -1010,6 +1010,7 @@ impl<'c> Stamp<'c> {
                     &index_label,
                     &[node],
                     &label,
+                    false,
                     t,
                 ))],
                 Label::new(),
@@ -1210,7 +1211,7 @@ impl<'c> Stamp<'c> {
                     .into_iter()
                     .map(|n| self.or_missing(n))
                     .collect();
-                Some(self.choose_over(index, &index_label, &nodes, &walk_label, t))
+                Some(self.choose_over(index, &index_label, &nodes, &walk_label, false, t))
             })
             .collect()
     }
@@ -1219,12 +1220,14 @@ impl<'c> Stamp<'c> {
     /// `index_label`, each item with `item_label`. More items than one
     /// choose reads are read in chunks, a choose over the chunks by the
     /// index's chunk number.
+    /// `second` for the second coordinates of points (`VecOp::ChooseY`).
     fn choose_over(
         &mut self,
         index: GraphNode,
         index_label: &[Coord],
         items: &[GraphNode],
         item_label: &[Coord],
+        second: bool,
         t: TemplateId,
     ) -> GraphNode {
         const CAP: usize = crate::limits::MAX_VEC_IN - 1;
@@ -1233,7 +1236,11 @@ impl<'c> Stamp<'c> {
             let inputs = std::iter::once(index)
                 .chain(items.iter().copied())
                 .collect();
-            let s = self.op(t, OpSpec::Vec(VecOp::Choose { n }), inputs);
+            let op = match second {
+                true => VecOp::ChooseY { n },
+                false => VecOp::Choose { n },
+            };
+            let s = self.op(t, OpSpec::Vec(op), inputs);
             self.label(s, index, index_label);
             for &item in items {
                 self.label(s, item, item_label);
@@ -1250,7 +1257,7 @@ impl<'c> Stamp<'c> {
                 self.label(s, index, index_label);
                 s
             };
-            chunks.push(self.choose_over(local, index_label, chunk, item_label, t));
+            chunks.push(self.choose_over(local, index_label, chunk, item_label, second, t));
         }
         // The chunk the index falls in: floor((index - 1) / CAP) + 1.
         let (one, cap) = (self.constant(1.0), self.constant(CAP as f64));
@@ -1259,7 +1266,7 @@ impl<'c> Stamp<'c> {
         let q = self.op(t, OpSpec::Div, vec![less, cap]);
         let f = self.op(t, OpSpec::Floor, vec![q]);
         let which = self.op(t, OpSpec::Add, vec![f, one]);
-        self.choose_over(which, &[], &chunks, &[], t)
+        self.choose_over(which, &[], &chunks, &[], second, t)
     }
 
     /// The coordinate nodes of each item of a list prop plan `p` names

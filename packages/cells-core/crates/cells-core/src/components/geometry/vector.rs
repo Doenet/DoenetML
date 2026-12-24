@@ -417,6 +417,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         None => (tail, displacement, head),
     };
+    // A displacement written from the vector's own head, or tail, the one
+    // of them written: that end as written, which doesn't depend on the
+    // displacement, so no cycle (#4387).
+    let from_own = whole[0].and_then(|p| ctx.own_prop_named(p));
+    let (tail, displacement, head) = match (from_own.as_deref(), tail, head) {
+        (Some("head"), None, Some(head)) => {
+            let [head, displacement] = twice(&mut wiring, head);
+            (None, Some(displacement), Some(head))
+        }
+        (Some("tail"), Some(tail), None) => {
+            let [tail, displacement] = twice(&mut wiring, tail);
+            (Some(tail), Some(displacement), None)
+        }
+        (_, tail, head) => (tail, displacement, head),
+    };
     let own_draggable = ctx.draggable(attrs.draggable.clone())?;
     let draggable_flags = |wiring: &mut ElemWiring| {
         let [draggable, head_draggable] = super::drag::flags(
@@ -767,6 +782,12 @@ fn num_dimensions(wiring: &mut ElemWiring, n: usize, blank: Option<[Port; 2]>) -
         }
         None => Wire::constant(n as f64),
     }
+}
+
+/// Coordinates `wires` held at ports of their own, read twice.
+fn twice(wiring: &mut ElemWiring, wires: Vec<Wire>) -> [Vec<Wire>; 2] {
+    let ports: Vec<Port> = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+    [0, 1].map(|_| ports.iter().map(|&p| Wire::own(p)).collect())
 }
 
 /// The one reference content `nodes` is, if it is one.

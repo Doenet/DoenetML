@@ -524,7 +524,7 @@ impl<'c> Builder<'c> {
         let mut out = Vec::with_capacity(n);
         for j in 0..n {
             let slots: Vec<SlotId> = columns.iter().map(|col| col[j]).collect();
-            out.push(self.choose_over(index, &slots, scope));
+            out.push(self.choose_over(index, &slots, false, scope));
         }
         Ok(out)
     }
@@ -532,19 +532,25 @@ impl<'c> Builder<'c> {
     /// A slot choosing among `items` by the 1-based value of `index`, in
     /// `scope`: NaN past them. More items than one choose reads are read
     /// in chunks, a choose over the chunks by the index's chunk number.
-    fn choose_over(&mut self, index: SlotId, items: &[SlotId], scope: ScopeId) -> SlotId {
+    /// `second` for the second coordinates of points (`VecOp::ChooseY`).
+    fn choose_over(
+        &mut self,
+        index: SlotId,
+        items: &[SlotId],
+        second: bool,
+        scope: ScopeId,
+    ) -> SlotId {
         const CAP: usize = crate::limits::MAX_VEC_IN - 1;
         if items.len() <= CAP {
             let mut inputs = Vec::with_capacity(items.len() + 1);
             inputs.push(index);
             inputs.extend_from_slice(items);
-            let s = self.op_slot(
-                OpSpec::Vec(VecOp::Choose {
-                    n: byte(items.len()),
-                }),
-                &inputs,
-                scope,
-            );
+            let n = byte(items.len());
+            let op = match second {
+                true => VecOp::ChooseY { n },
+                false => VecOp::Choose { n },
+            };
+            let s = self.op_slot(OpSpec::Vec(op), &inputs, scope);
             // What it holds, as `value_type` reads it, for emit.
             match self.value_type(s) {
                 ValueType::Number => {}
@@ -560,7 +566,7 @@ impl<'c> Builder<'c> {
                 let offset = self.const_slot((ci * CAP) as f64);
                 self.op_slot(OpSpec::Sub, &[index, offset], scope)
             };
-            chunks.push(self.choose_over(local, chunk, scope));
+            chunks.push(self.choose_over(local, chunk, second, scope));
         }
         // The chunk the index falls in: floor((index - 1) / CAP) + 1.
         let one = self.const_slot(1.0);
@@ -569,7 +575,7 @@ impl<'c> Builder<'c> {
         let q = self.op_slot(OpSpec::Div, &[less, cap], scope);
         let f = self.op_slot(OpSpec::Floor, &[q], scope);
         let which = self.op_slot(OpSpec::Add, &[f, one], scope);
-        self.choose_over(which, &chunks, scope)
+        self.choose_over(which, &chunks, second, scope)
     }
 
     /// The slots reference `plan` names from `scope` (`targets_of`).
@@ -940,7 +946,7 @@ impl<'c> Builder<'c> {
                 let column: Vec<SlotId> = (0..n).map(|k| slots[k * width + j]).collect();
                 out.push(match column[..] {
                     [] => self.missing_slot(),
-                    _ => self.choose_over(index, &column, scope),
+                    _ => self.choose_over(index, &column, j == 1, scope),
                 });
             }
             return Ok(out);
@@ -988,7 +994,7 @@ impl<'c> Builder<'c> {
             return Ok(vec![s]);
         }
         Ok(vec![match cell {
-            Some(index) => self.choose_over(index, &[slot], scope),
+            Some(index) => self.choose_over(index, &[slot], false, scope),
             None => match self.index_value(&entry.index, scope) {
                 1 => slot,
                 _ => self.missing_slot(),
