@@ -448,6 +448,8 @@ component_types! {
     OverValueBooleanList => values::over_text::boolean_list::DEFINITION,
     /// A `<pointList>` over a math value (ADR 0063).
     OverValuePointList => values::over_value::point_list::DEFINITION,
+    /// A `<vectorList>` over a math value (ADR 0063, ADR 0137 amended).
+    OverValueVectorList => values::over_value::vector_list::DEFINITION,
     /// `<summaryStatistics>`: statistics of the finite values of its
     /// operands.
     SummaryStatistics => operators::summary_statistics::DEFINITION,
