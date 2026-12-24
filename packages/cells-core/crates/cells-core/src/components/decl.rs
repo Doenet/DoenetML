@@ -270,6 +270,10 @@ pub enum AttrKind {
         /// one of two beside it is given a third of 0, with a warning at
         /// the attribute (ADR 0137, #4072).
         spatial: bool,
+        /// A collect whose count follows the build is given whole, one
+        /// reference, which the planner reads live (a best-fit line's
+        /// data, #3847); else such a collect is refused.
+        live: bool,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source

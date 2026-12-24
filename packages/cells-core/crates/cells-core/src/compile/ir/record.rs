@@ -1862,6 +1862,12 @@ impl Reader<'_> {
                 }
                 AttrValue::Scalar(v)
             }
+            // A checkbox's first value written bare is true, as a flag is
+            // (`<booleanInput prefill/>`); `prefill=""` is not bare. Only
+            // a checkbox's `prefill` is one value.
+            AttrKind::Value if decl.name == "prefill" && d.attr_children(a).is_empty() => {
+                AttrValue::Scalar(Source::given(1.0))
+            }
             AttrKind::Value => {
                 let r = self.plan_value(ar, t, scope, decl.name, d.attr_children(a), None);
                 match r {
@@ -1928,7 +1934,10 @@ impl Reader<'_> {
                 Err(e) => return Err(e),
             }),
             AttrKind::Points {
-                planar, spatial, ..
+                planar,
+                spatial,
+                live,
+                ..
             } => {
                 use crate::compile::read::PointDims;
                 let dims = match (planar, spatial) {
@@ -1936,7 +1945,7 @@ impl Reader<'_> {
                     (true, false) => PointDims::Planar,
                     (false, false) => PointDims::Any,
                 };
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live)?)
             }
             AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
             AttrKind::Entries => {

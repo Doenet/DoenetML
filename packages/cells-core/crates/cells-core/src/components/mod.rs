@@ -1916,9 +1916,11 @@ impl ComponentType {
     }
 
     /// Whether a `<collect>` gathers from inside an element of this type:
-    /// not from a `<setup>`, whose content is defined, not shown (#3873).
+    /// not from a `<setup>`, whose content is defined, not shown (#3873),
+    /// nor the vertices of a shape over a repeat's or a collect's points,
+    /// which are the shape's own (#3847).
     pub fn collected_through(self) -> bool {
-        self != ComponentType::Setup
+        self != ComponentType::Setup && self.def().machinery != Some(Machinery::OverIterations)
     }
 
     /// The structural cell of a type built like a repeat (one scope per
@@ -2850,9 +2852,11 @@ mod tests {
         // `names_several`: an action's target that is a wrapper of several
         // is refused, saying what to write (ACTIONS-1.6, #4120).
         // `expr_is_complex`: a `<number>` reads `i` as the imaginary unit.
+        // `live_points`: a best-fit line reads a collect of points whose
+        // count changes as a capped list of them (#3847).
         // `own_one_number`: whether a `<mathInput>`'s own formula is one
         // number, so an entry solves it for its number (#3601).
-        const PLAN_CTX_METHODS: usize = 192;
+        const PLAN_CTX_METHODS: usize = 193;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
