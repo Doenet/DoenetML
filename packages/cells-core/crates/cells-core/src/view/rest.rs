@@ -852,6 +852,9 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     ("chartType", chart_type),
                     ("categories", categories.into()),
                     ("shortDescription", short_description(r, c).into()),
+                    // Whether it describes nothing (DIAGNOSTICS-1.3), as an
+                    // image's and a graph's.
+                    ("decorative", r.bool(c, "decorative").into()),
                 ])
             }),
         ),

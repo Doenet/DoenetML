@@ -406,6 +406,9 @@ pub(crate) fn shown(
         // The expression, as a math list's entry reads one, not the number
         // a math is lowered to: a math with a free symbol holds no number
         // (`x + 1`, not `NaN`).
+        // A math with a display setting written is shown with it, its
+        // text (INHERITANCE-1.8).
+        ValueKind::Math if let Some(q) = ctx.referent_display_text(p) => Some(Source::reference(q)),
         ValueKind::Math => {
             let id = ctx.entry_math(&ListEntry::Ref(p))?;
             let math = wiring.hidden(Source::sym_expr(id, Post::None));

@@ -822,6 +822,14 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                 v if crate::program::symbolic_handle(v).is_some() => {
                     r.number_shown_latex(v, &crate::sym::Display::default())
                 }
+                // A coordinate held as math (a sequence's entry read
+                // into it): its LaTeX, not the handle as a number.
+                v if !v.is_nan()
+                    && r.doc.value_types.get(cell.index())
+                        == Some(&crate::program::ValueType::Math) =>
+                {
+                    r.doc.math_latex(cell)
+                }
                 v => math_number(v),
             })
             .collect();

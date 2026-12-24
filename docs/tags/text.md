@@ -165,7 +165,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3582"
-        reason: "written at full precision and in plain notation: a 0.3333333333, c x^2/3 x_2 0.12345"
+        reason: "written at full precision where no display setting is written, and in plain notation: a 0.3333333333, c x^2/3 x_2"
         fails:
             - "after the load: $a is"
             - "after the load: $c is"

@@ -369,15 +369,6 @@ steps:
       value: Goodbye
       expect:
           { shows: "[3] Name? [Goodbye] Hello, Goodbye! Name? [Goodbye] Hello, Goodbye! Again: Goodbye" }
-expectedFailures:
-    cells:
-        ref: "#3881"
-        reason: "an extend of a <conditionalContent> is refused, so its input can't be found"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeText): shows"
 ```
 
 ```yaml case

@@ -26,12 +26,6 @@ expect:
     references:
         - { ref: $d, value: 0.25 }
         - { ref: $d.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a wrapNumberPeriodic has no isNumber"
-        fails:
-            - "after the load: $d.isNumber is"
 ```
 
 ```yaml case
@@ -39,12 +33,6 @@ principle: number.display
 name: shown as a number is, with the default rounding
 doenetML: <p><wrapNumberPeriodic>55.3</wrapNumberPeriodic> <wrapNumberPeriodic lowerValue="10" upperValue="40">55.3</wrapNumberPeriodic></p>
 expect: { shows: "0.3 25.3" }
-expectedFailures:
-    cells:
-        ref: "#4233"
-        reason: "the result shows every digit"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -67,17 +55,6 @@ expect:
         - { ref: $w5.isNumber, value: true }
         - { ref: $e1.isNumber, value: true }
         - { ref: $e9.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a wrapNumberPeriodic has no isNumber"
-        fails:
-            - "after the load: $w1.isNumber is"
-            - "after the load: $w9.isNumber is"
-            - "after the load: $w4.isNumber is"
-            - "after the load: $w5.isNumber is"
-            - "after the load: $e1.isNumber is"
-            - "after the load: $e9.isNumber is"
 ```
 
 ```yaml case
@@ -88,12 +65,4 @@ expect:
     references:
         - { ref: $x1.isNumber, value: false }
         - { ref: $x2.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and a wrapNumberPeriodic has no isNumber"
-        fails:
-            - "after the load: shows"
-            - "after the load: $x1.isNumber is"
-            - "after the load: $x2.isNumber is"
 ```
