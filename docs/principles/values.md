@@ -1630,14 +1630,6 @@ expectedFailures:
             - "after step 2 (reload): q shows"
             - "after step 3 (typeMath): p shows"
             - "after step 3 (typeMath): q shows"
-    cells:
-        ref: "#4555"
-        reason: "math typed into an input bound to a number (1/2) is not written to it"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): b shows"
-            - "after step 2 (reload): p shows"
-            - "after step 2 (reload): b shows"
 ```
 
 ```yaml case
@@ -1778,7 +1770,7 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
     cells:
         ref: "#4555"
-        reason: "an aspectRatio cleared is NaN, not a blank"
+        reason: "an aspectRatio written, then cleared, is NaN, not a blank: an emptied entry is the blank only where the value starts as one"
         fails:
             - "after step 1 (typeMath): p shows"
             - "after step 1 (typeMath): q shows"

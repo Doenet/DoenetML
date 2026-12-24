@@ -7,9 +7,9 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   103 | 6198 |    2% |
+| properties missing                                  |   102 | 6198 |    2% |
 | … attribute echo                                    |    19 |      |       |
-| … computed                                          |    72 |      |       |
+| … computed                                          |    71 |      |       |
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
@@ -290,7 +290,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `vector`                         |          0/40 |    0 |     0 |    0 |        0 |          1/32 |
 | `vectorField`                    |          0/17 |    0 |     0 |    0 |        0 |          1/17 |
 | `video`                          |          0/20 |    0 |     0 |    0 |        0 |          1/13 |
-| `when`                           |          1/24 |    0 |     0 |    0 |        1 |          2/19 |
+| `when`                           |          0/24 |    0 |     0 |    0 |        0 |          2/19 |
 | `wrapFunctionPeriodic`           |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
 | `wrapNumberPeriodic`             |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
 | `xLabel`                         |          2/19 |    1 |     0 |    0 |        1 |          3/13 |
