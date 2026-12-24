@@ -63,7 +63,14 @@ export function readProperty(
             core.cell_holds(expr) === "math" &&
             !Number.isNaN(table.value(expr))
         ) {
-            return core.expr_text(expr);
+            // A math that is one number is that number, as the JS core
+            // sends it (a math input bound to `<math>1</math>`).
+            const text = core.expr_text(expr);
+            const [valueCell] = Array.from(
+                core.prop_cells(c, "value") as Uint32Array,
+            );
+            const v = valueCell === undefined ? NaN : table.value(valueCell);
+            return Number.isFinite(v) && text === String(v) ? v : text;
         }
     }
     // A value's anchor in a graph, a point the core holds as its two

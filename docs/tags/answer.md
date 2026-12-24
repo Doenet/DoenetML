@@ -5147,12 +5147,6 @@ doenetML: |
 expect: {}
 steps:
     - { do: submit, name: a2, expect: { showsOf: [{ name: p, shows: "2 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a collect inside a when is refused, as one in an answer is"
-        fails:
-            - 'after step 1 (submit): p shows "1 1", expected "2 1"'
 ```
 
 ```yaml case

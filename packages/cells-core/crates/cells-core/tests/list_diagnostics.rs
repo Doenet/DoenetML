@@ -75,3 +75,34 @@ fn a_valueless_entry_in_a_list_of_points_is_a_blank_with_a_warning() {
         );
     }
 }
+
+/// A sort or a shuffle named whole in a list gives items of the kind its
+/// entries are, as its record tells it (#3855): a sort of numbers beside a
+/// text, or a shuffle of texts beside a math, is items of more than one
+/// type (`doenet-e0076`); a shuffle of texts beside a text is no error.
+#[test]
+fn a_sort_or_shuffle_in_a_list_gives_items_of_its_entries_kind() {
+    for (src, mixed) in [
+        (
+            r#"<sort name="so">3 1 2</sort><p><list>$so <text>hi</text></list></p>"#,
+            true,
+        ),
+        (
+            r#"<shuffle name="sh" type="text">b a</shuffle><p><list>$sh <math>1</math></list></p>"#,
+            true,
+        ),
+        (
+            r#"<shuffle name="sh" type="text">b a</shuffle><p><list>$sh <text>c</text></list></p>"#,
+            false,
+        ),
+        (
+            r#"<sort name="so">3 1 2</sort><p><list>$so 4</list></p>"#,
+            false,
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        let want: &[&str] = if mixed { &["doenet-e0076"] } else { &[] };
+        assert_eq!(codes, want, "{src}");
+    }
+}

@@ -12,8 +12,7 @@ import React from "react";
 // editor, or on a page with MathJax of its own, shares the page's MathJax
 // rather than loading a second. It provides `better-react-mathjax`'s
 // context, which the renderers' `MathJax` reads.
-import { LazyMathJaxContext } from "./lazy-mathjax";
-import { mayTypesetMath } from "./renderers/renderers";
+import { LazyMathJaxContext, mayTypesetMath } from "./lazy-mathjax";
 import { mathjaxConfig } from "@doenet/utils";
 import type {
     DiagnosticRecord,

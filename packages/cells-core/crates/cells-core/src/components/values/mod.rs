@@ -244,7 +244,13 @@ pub(crate) fn plan_list_as(
 ) -> crate::error::Result<(ElemWiring, usize)> {
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
-    let entries = ctx.list_entries(pieces.clone(), max)?;
+    // A list whose whole content is a point's coordinates as a list
+    // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
+    // the list passes to the point whole.
+    let entries = match pieces[..] {
+        [ListPiece::Reference(p)] if ctx.ref_list_parts(p) => vec![ListEntry::Ref(p)],
+        _ => ctx.list_entries(pieces.clone(), max)?,
+    };
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).
@@ -528,7 +534,7 @@ fn fit_entry(
         // (REFERENCES-2.2; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
-            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber);
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber { nan: false });
             Some(Source::computed(op, vec![held]))
         }
         // A text in a math list is the expression it writes, which the
@@ -764,10 +770,25 @@ pub(crate) mod evaluate {
     /// The inputs `input` writes (ADR 0081), as a list's entries are
     /// read (`2 3`, `$a $b`, `$l`), text split at its commas too (`$$f(2,
     /// 3)` is written `input="2, 3"`), each a math cell.
-    fn inputs(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Wire>> {
+    fn inputs(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<(Vec<Wire>, Count)> {
         let mut out = Vec::new();
-        for entry in ctx.list_entries(pieces, f64::INFINITY)? {
+        let mut count = Count {
+            fixed: true,
+            by_value: false,
+            tuple: false,
+        };
+        let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+        count.tuple = entries.len() == 1 && ctx.attr_written_tuple("input");
+        for entry in entries {
+            // A point's coordinates read whole (`$v.xs`): each one an
+            // input, as many as it has (#2989).
+            let parts = match &entry {
+                ListEntry::Ref(p) => ctx.list_part_refs(*p),
+                _ => None,
+            };
+            let coordinates = parts.is_some();
             let entries = match &entry {
+                _ if let Some(parts) = parts => parts.into_iter().map(ListEntry::Ref).collect(),
                 ListEntry::Text(k, text) => split_top_commas(text)
                     .into_iter()
                     .map(|t| ListEntry::Text(*k, t))
@@ -775,12 +796,90 @@ pub(crate) mod evaluate {
                 _ => vec![entry],
             };
             for entry in entries {
+                match &entry {
+                    // A coordinate of those: one input each, which the
+                    // current core says nothing of.
+                    ListEntry::Ref(_) if coordinates => count.fixed = false,
+                    // What a reader enters in an input (`$t` of a math
+                    // input): one input, its value deciding whether that
+                    // is the count.
+                    ListEntry::Ref(p)
+                        if ctx.ref_prop_name(*p).is_none()
+                            && ctx
+                                .reference_type(*p)
+                                .ok()
+                                .flatten()
+                                .is_some_and(|ty| ty.is_input()) =>
+                    {
+                        count.by_value = true
+                    }
+                    // A math written with references is one input as a
+                    // tuple.
+                    ListEntry::Math(_) if count.tuple => count.by_value = true,
+                    // Any other reference (a point, a list, a collect) or a
+                    // math written with references (`$$f($a, $b)`) may give
+                    // any count.
+                    ListEntry::Ref(_) | ListEntry::Math(_) => count.fixed = false,
+                    ListEntry::Text(..) => {}
+                }
                 if let Some(id) = ctx.entry_math(&entry) {
                     out.push(Source::sym_expr(id, Post::None).into());
                 }
             }
         }
-        Ok(out)
+        Ok((out, count))
+    }
+
+    /// How the count of an `<evaluate>`'s inputs is decided: `fixed` where
+    /// no list among them may give any count, `by_value` where a value
+    /// (a reference) decides one, and `tuple` where it is one written
+    /// tuple.
+    struct Count {
+        fixed: bool,
+        by_value: bool,
+        tuple: bool,
+    }
+
+    /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
+    /// inputs where its function takes `takes`, a blank: a warning where
+    /// the DoenetML decides both counts, an info where a value decides one
+    /// (DIAGNOSTICS-2.2), at compile.
+    fn argument_count(ctx: &mut PlanCtx<'_, '_>, given: usize, takes: usize, count: &Count) {
+        let plural =
+            |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
+        let advice = if count.tuple {
+            "A tuple is one input. To give its entries, write them separately in `input`, or give a list of them.".to_string()
+        } else if takes == 0 {
+            "Give `input` no values.".to_string()
+        } else {
+            format!(
+                "Give `input` {}{}.",
+                plural(takes, "value", "values"),
+                if takes > 1 {
+                    format!(", or a list of {takes} items")
+                } else {
+                    String::new()
+                }
+            )
+        };
+        let message = format!(
+            "This `<evaluate>` gives the function {}, and it takes {takes}, so it is a blank. {advice}",
+            plural(given, "input", "inputs")
+        );
+        let args = [
+            ("form", "tag".to_string()),
+            ("given", given.to_string()),
+            ("count", takes.to_string()),
+            (
+                "kind",
+                if count.tuple { "tuple" } else { "other" }.to_string(),
+            ),
+        ];
+        if count.by_value {
+            ctx.info_at_attribute(None, "doenet-w0249", &message);
+        } else {
+            ctx.warn_decided("doenet-w0249", &message, &args);
+        }
     }
 
     /// The inputs as math cells, and the evaluation two ways (ADR 0081):
@@ -793,7 +892,7 @@ pub(crate) mod evaluate {
         let attrs = Attrs::of(ctx.record());
         let at = Props::PORTS;
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let mut given = inputs(ctx, attrs.input)?;
+        let (mut given, count) = inputs(ctx, attrs.input)?;
         let k = given.len();
         let input = if k == 1 {
             given.remove(0)
@@ -814,6 +913,15 @@ pub(crate) mod evaluate {
         };
         if k == 1 {
             rest = vec![at.input];
+        }
+        // Given more or fewer inputs than its function takes, both fixed:
+        // a blank, said at compile.
+        if count.fixed
+            && k > 0
+            && let Some(takes) = ctx.referent_num_inputs(p)
+            && takes != k
+        {
+            argument_count(ctx, k, takes, &count);
         }
         if k > u8::MAX as usize - 8 {
             return Err(crate::error::Error::Unsupported(

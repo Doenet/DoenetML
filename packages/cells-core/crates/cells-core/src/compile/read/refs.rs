@@ -453,6 +453,25 @@ impl<'a> SourceReader<'a> {
     /// The type of the one component template `t` holds at its top, when
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
+    /// How many components group element `e` of template `t` holds,
+    /// written or made by an extend (`<group extend="$r[1]"/>`), where
+    /// it holds several; None otherwise.
+    fn group_components(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let elem = &self.outlined(t).elems[e.index()];
+        if !elem.component_type.plays(crate::components::Role::Group) {
+            return None;
+        }
+        let n = elem
+            .children
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                _ => true,
+            })
+            .count();
+        (n > 1).then_some(n)
+    }
+
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
         let mut comps = self
             .outlined(t)
@@ -1386,7 +1405,14 @@ impl<'a> SourceReader<'a> {
         fn unhidden(d: &crate::dast::Dast, n: NodeId) -> bool {
             d.children(n).iter().all(|&c| match d.kind(c) {
                 NodeKind::Text => true,
-                NodeKind::Element => d.attr_peek(c, "hide").is_none() && unhidden(d, c),
+                // A collection or an extend brings components from
+                // elsewhere, with their own hides.
+                NodeKind::Element => {
+                    d.attr_peek(c, "hide").is_none()
+                        && d.attr_peek(c, "extend").is_none()
+                        && !d.str(c).eq_ignore_ascii_case("collect")
+                        && unhidden(d, c)
+                }
                 _ => false,
             })
         }
@@ -1396,6 +1422,153 @@ impl<'a> SourceReader<'a> {
             && el.node != NodeId::NONE
             && el.source == NodeId::NONE
             && unhidden(d, el.node)
+    }
+
+    /// Whether ordered list `e` of template `t` reads the own `hide` of
+    /// every entry (#2982, #4502). Each operand is one of:
+    /// - an element whose `hide`, and whatever hides it there, the list
+    ///   reads: no list, repeat, collection or choice, alone or in
+    ///   `<group>`s;
+    /// - a typed list whose entries are its element children, or its text;
+    /// - a bare reference by names to either, which takes its source's own
+    ///   `hide` (INHERITANCE-2.4); not to an input or an answer, whose
+    ///   reference is its value.
+    ///
+    /// Elsewhere (a repeat's items, a collection's, an indexed reference)
+    /// an entry's `hide` after an index stays refused, not read as false.
+    fn hides_known(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let children = el.children.clone();
+        if !children.is_empty() {
+            return children.iter().all(|c| match c {
+                Child::Text(_) => true,
+                Child::Elem(k) => self.plain_operand(t, *k, 0) || self.typed_list_known(t, *k),
+                Child::Macro(_) => false,
+            });
+        }
+        // References alone: the outline keeps none of a sort's children,
+        // its written ones are read where they are.
+        let d = self.dast;
+        let (node, scope) = (el.node, el.name_scope);
+        if node == NodeId::NONE || el.source != NodeId::NONE || el.extend.is_some() || el.cloned {
+            return false;
+        }
+        let mut any = false;
+        for &c in d.children(node) {
+            match d.kind(c) {
+                NodeKind::Text => {}
+                NodeKind::Macro if self.ref_operand_known(ar, t, scope, c) => any = true,
+                _ => return false,
+            }
+        }
+        any
+    }
+
+    /// Whether element `k` of template `t` hides by its own `hide` alone,
+    /// or in `<group>`s that do: no typed or capped list, repeat,
+    /// collection or choice ([`Self::hides_known`]).
+    fn plain_operand(&self, t: TemplateId, k: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        if !matches!(el.body, Body::Plain)
+            || crate::components::values::list::holds_sources(el.component_type)
+            || el.component_type.live_len().is_some()
+            || el.extend.is_some()
+            || el.cloned
+        {
+            return false;
+        }
+        if !el.component_type.plays(crate::components::Role::Group) {
+            return true;
+        }
+        depth < 8
+            && el.children.iter().all(|c| match c {
+                Child::Elem(x) => self.plain_operand(t, *x, depth + 1),
+                Child::Text(s) => self.dast.strings.get(*s).trim().is_empty(),
+                Child::Macro(_) => false,
+            })
+    }
+
+    /// Whether element `k` of template `t` is a typed list whose entries'
+    /// own hides are known (#4502): its children all text, which hides
+    /// by nothing, or all elements with no group, list, repeat or choice
+    /// of their own, its `k`-th entry its `k`-th child.
+    fn typed_list_known(&self, t: TemplateId, k: ElemId) -> bool {
+        let el = &self.outlined(t).elems[k.index()];
+        if !matches!(el.body, Body::Plain)
+            || !crate::components::values::list::holds_sources(el.component_type)
+            || el.component_type.live_len().is_some()
+            || el.extend.is_some()
+            || el.cloned
+        {
+            return false;
+        }
+        let elems = el
+            .children
+            .iter()
+            .filter(|c| matches!(c, Child::Elem(_)))
+            .count();
+        // Its written children: the outline keeps no text beside elements.
+        let d = self.dast;
+        if el.node != NodeId::NONE
+            && !d.children(el.node).iter().all(|&c| match d.kind(c) {
+                NodeKind::Text => elems == 0 || d.str(c).trim().is_empty(),
+                NodeKind::Element => true,
+                _ => false,
+            })
+        {
+            return false;
+        }
+        el.children.iter().all(|c| match c {
+            Child::Text(s) => elems == 0 || self.dast.strings.get(*s).trim().is_empty(),
+            Child::Elem(x) => {
+                self.plain_operand(t, *x, 0)
+                    && !self.outlined(t).elems[x.index()]
+                        .component_type
+                        .plays(crate::components::Role::Group)
+            }
+            Child::Macro(_) => false,
+        })
+    }
+
+    /// Whether `$ref` child `id` of ordered list `e` names, by a path of
+    /// names alone, a component whose own `hide` is its entry's (#4502),
+    /// or a typed list whose entries' are known.
+    fn ref_operand_known(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+    ) -> bool {
+        let d = self.dast;
+        if d.macro_parts(node)
+            .any(|p| d.part_indices(p).next().is_some())
+        {
+            return false;
+        }
+        let Ok(r) = self.plan_ref_naming(ar, t, scope, node) else {
+            return false;
+        };
+        let plan = &ar.refs[r.index()];
+        let Some(&Step::Elem(target)) = plan.steps.last() else {
+            return false;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let rt = self.template_up(t, plan.hops);
+        let ty = self.outlined(rt).elems[target.index()].component_type;
+        // A bare reference to an input, an answer, an award or a choice is its value
+        // (REFERENCES-1.3), which the sort doesn't hide.
+        if ty.bare_reference_is_value() {
+            return false;
+        }
+        let group = ty.plays(crate::components::Role::Group);
+        (self.plain_operand(rt, target, 0) && !group) || self.typed_list_known(rt, target)
     }
 
     /// A path too deep that ends on `hide` or `hidden` after an entry of a
@@ -1426,7 +1599,7 @@ impl<'a> SourceReader<'a> {
         let r = self
             .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
             .ok()?;
-        let plan = &ar.refs[r.index()];
+        let plan = &ar.refs[r.index()].clone();
         // An entry of a list of values: an entry that is a component has
         // its own path, no list prop.
         if plan.entries.is_empty()
@@ -1457,6 +1630,30 @@ impl<'a> SourceReader<'a> {
             && !crate::components::values::list::holds_sources(list_ty)
             && row.extend.is_none()
             && !row.cloned;
+        // An entry of a list that orders components as the run decides (a
+        // `<sort>`'s, a `<shuffle>`'s): its own hide and its hidden are
+        // the list's cells for that entry (#2982).
+        if !self.sorts_unhidden(row)
+            && crate::components::ListShape::new(list_ty, None).own_hides()
+            && plan.entries.len() == 1
+            && plan.entries[0].index.constant_value().is_some()
+            && self.hides_known(ar, rt, e)
+        {
+            let plan = &mut ar.refs[r.index()];
+            plan.node = m;
+            plan.then = Some(ValueText {
+                latex: false,
+                boolean: false,
+                number: false,
+                hide: false,
+                entry_hide: Some(if name == "hidden" {
+                    EntryHide::Hidden
+                } else {
+                    EntryHide::Own
+                }),
+            });
+            return Some(r);
+        }
         if !self.written_text_only(row) && !self.sorts_unhidden(row) && !computed {
             // A typed list of references each to one component: entry
             // `k` is the `k`-th one's, its own hide and hidden.
@@ -1486,6 +1683,7 @@ impl<'a> SourceReader<'a> {
                 boolean: false,
                 number: false,
                 hide: true,
+                entry_hide: None,
             });
         }
         Some(r)
@@ -1562,6 +1760,7 @@ impl<'a> SourceReader<'a> {
                 boolean,
                 number: false,
                 hide: false,
+                entry_hide: None,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -1578,6 +1777,7 @@ impl<'a> SourceReader<'a> {
                             boolean: false,
                             number: true,
                             hide: false,
+                            entry_hide: None,
                         })
                     }
                     // A boolean has no LaTeX (#4378).
@@ -2767,6 +2967,17 @@ impl<'a> SourceReader<'a> {
                                 && i + 2 == parts.len()
                             {
                                 let whole_list = d.strings.get(names[i + 1]).trim() == "xs";
+                                // `$P.xs.numItems`: how many coordinates
+                                // the point has, its `numDimensions`
+                                // (#3852).
+                                if d.strings.get(names[i + 1]).trim() == "numItems"
+                                    && d.part_indices(parts[i + 1]).next().is_none()
+                                    && let Some(rp) =
+                                        RefProp::named(component_type, "numDimensions")
+                                {
+                                    prop = Some(rp);
+                                    break;
+                                }
                                 let pick = self.point_part(
                                     ar,
                                     t,
@@ -3020,17 +3231,25 @@ impl<'a> SourceReader<'a> {
                     let k = index
                         .constant_value()
                         .ok_or_else(|| Error::NotIndexable(display.to_string()))?;
+                    let held = || {
+                        self.outlined(cur_t)
+                            .children
+                            .iter()
+                            .filter(|c| !matches!(c, Child::Text(_)))
+                    };
                     let place = usize::try_from(k)
                         .ok()
                         .and_then(|k| k.checked_sub(1))
-                        .and_then(|k| {
-                            self.outlined(cur_t)
-                                .children
-                                .iter()
-                                .filter(|c| !matches!(c, Child::Text(_)))
-                                .nth(k)
-                        });
+                        .and_then(|k| held().nth(k));
                     let Some(&Child::Elem(x)) = place else {
+                        // Past them all: say how many it holds.
+                        let n = held().count();
+                        if place.is_none() && k >= 1 {
+                            return Err(Error::PastIteration(
+                                display.to_string(),
+                                format!("{n} component{}", if n == 1 { "" } else { "s" }),
+                            ));
+                        }
                         return Err(Error::NotIndexable(display.to_string()));
                     };
                     steps.push(Step::Elem(x));
@@ -3136,6 +3355,30 @@ impl<'a> SourceReader<'a> {
                     cur_t = b;
                     at = At::Elem(x);
                     after_iface = true;
+                }
+                // `$cc[2]` of a conditional each case of which shows a
+                // repeat or a select of several, of items that join: the
+                // index is each case's, copied case by case (ADR 0143,
+                // #4584).
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
+                    && self.choice(cid).reactive
+                    && i + 1 == parts.len()
+                    && d.part_indices(part).count() == 1
+                    && self.iface_indexable(cid, &[])
+                {
+                    steps.push(Step::Iface(cid, Box::new([])));
+                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    return Ok(ar.push_ref(RefPlan {
+                        then: None,
+                        hops,
+                        steps,
+                        prop: None,
+                        entries: vec![EntryIndex { index, width: 1 }],
+                        display: RefDisplay::Written,
+                        node: m,
+                    }));
                 }
                 // `$cc[2]` of a conditional whose cases don't each hold one
                 // component of one type: an error at the reference, decided
@@ -3247,10 +3490,15 @@ impl<'a> SourceReader<'a> {
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
                     // A literal index past the entries it is written
                     // with (DIAGNOSTICS-2.7, ADR 0105 §3).
+                    // After an interface name, the first branch's entries
+                    // are not every branch's: an error only where no
+                    // branch has the entry.
                     if prop.is_none()
                         && let Some(n) = self.written_entries(cur_t, e)
+                        && let Err(error) = self.entry_written(&index, n, cur_t, e, display)
+                        && !(after_iface && self.some_branch_has_entry(&steps, &index))
                     {
-                        self.entry_written(&index, n, cur_t, e, display)?;
+                        return Err(error);
                     }
                     // An entry inside one (`$tt[1][3]`), each index before
                     // it a literal (#3075).
@@ -3517,6 +3765,31 @@ impl<'a> SourceReader<'a> {
                                 "'${display}' reads into the pick of a select of one, so every option must hold one component, all of one type: name the content and use $s.name"
                             )));
                         }
+                        // A literal index past the picks a written count
+                        // makes names nothing in any state: an error at the
+                        // reference (DIAGNOSTICS-2.7, #3075). Written as
+                        // content, it is boxed; in a tag's attribute, the
+                        // tag is still made, reading the blank.
+                        if let Some(n) = def.num_to_select
+                            && def.follows.is_none()
+                            && let Some(k) = ip.constant_value()
+                            && k > i64::from(n)
+                        {
+                            let label = self.elem_label(cur_t, e);
+                            let error = Error::NoEntry {
+                                display: label.to_string(),
+                                entry: k,
+                                referent: format!("${label}"),
+                                has: match n {
+                                    1 => "makes 1 pick".into(),
+                                    n => format!("makes {n} picks"),
+                                },
+                            };
+                            if !self.settled.attr_owner.contains_key(&m) {
+                                return Err(error);
+                            }
+                            ar.error_at(m, &error);
+                        }
                         steps.push(Step::Item(Collection::Picks, ip));
                         at = At::SelectPick(cid);
                     }
@@ -3562,6 +3835,14 @@ impl<'a> SourceReader<'a> {
                                 .to_string(),
                             prop.into(),
                             base,
+                        ));
+                    }
+                    // A group of several, written or made from an
+                    // iteration: say what it holds.
+                    _ if let Some(n) = self.group_components(cur_t, e) => {
+                        return Err(Error::IndexIntoGroup(
+                            display.to_string(),
+                            format!("{n} component{}", if n == 1 { "" } else { "s" }),
                         ));
                     }
                     _ => return Err(Error::NotIndexable(display.to_string())),
@@ -4593,6 +4874,24 @@ impl<'a> SourceReader<'a> {
         any
     }
 
+    /// Whether, after the interface step `steps` ends with, some branch's
+    /// element is written with the entry literal `index` names, or with
+    /// entries no text tells (what the shown branch decides).
+    fn some_branch_has_entry(&self, steps: &[Step], index: &IndexPlan) -> bool {
+        let Some(Step::Iface(cid, path)) = steps.last() else {
+            return false;
+        };
+        self.choice(*cid)
+            .branches
+            .iter()
+            .any(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => self
+                    .written_entries(b, x)
+                    .is_none_or(|n| index.entry_in(n).is_some()),
+                _ => false,
+            })
+    }
+
     /// An entry of the entries element `e` of template `t` holds, by
     /// `index`: the prop that is the named sequence `entries`, its index an
     /// entry step on it (as `$s.means[2]`, ADR 0086). A literal past them is
@@ -4801,7 +5100,8 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !(plan.entries.is_empty() || indexed) {
             return None;
         }
-        if path.is_empty() || !self.choice(*cid).reactive {
+        // The conditional itself (`$cc[2]`) only by an index (#4584).
+        if (path.is_empty() && !indexed) || !self.choice(*cid).reactive {
             return None;
         }
         // Every case's stands as one type that is no value (a paragraph,
@@ -5013,9 +5313,6 @@ impl<'a> SourceReader<'a> {
         cid: ChoiceId,
         id: &[NameId],
     ) -> Option<ComponentType> {
-        if id.is_empty() {
-            return None;
-        }
         let types: Vec<ComponentType> = self
             .choice(cid)
             .branches
@@ -5296,6 +5593,8 @@ fn is_names_nothing(e: &Error) -> bool {
             | Error::UnknownProp { .. }
             | Error::CollectionHasNoProp { .. }
             | Error::NotIndexable(_)
+            | Error::PastIteration(..)
+            | Error::IndexIntoGroup(..)
             | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }

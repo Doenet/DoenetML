@@ -110,15 +110,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
             .operand_expr(source)
             .map(|id| Wire::from(Source::Flow(Flow::MathHandle(id, Post::None)))),
-        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) => match ctx.reference_entries(*p) {
-            Some(entries) => Some(crate::components::values::list::entries_op(
-                ctx,
-                &mut wiring,
-                &entries,
-                false,
-            )?),
-            None => None,
-        },
+        // A point's coordinates as a list (`$P.xs`) take a new value as
+        // the point does, below (#2989).
+        Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if !ctx.ref_list_parts(*p) => {
+            match ctx.reference_entries(*p) {
+                // A list, so a write takes all of the new value or none of
+                // it (ACTIONS-1.4, #4106).
+                Some(entries) => Some(crate::components::values::list::entries_op(
+                    ctx,
+                    &mut wiring,
+                    &entries,
+                    true,
+                )?),
+                None => None,
+            }
+        }
         _ => None,
     };
     if let Some(target_expr) = list_target {

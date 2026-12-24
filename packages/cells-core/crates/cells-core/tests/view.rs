@@ -5136,12 +5136,23 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         shown.ends_with("|true") && codes.is_empty(),
         "{shown} {codes:?}"
     );
-    // An entry of a sort of references keeps its source's hide, which
-    // this doesn't read: refused, not read as false.
-    let (_, codes) = text(
+    // An entry of a sort of references has its source's own hide
+    // (INHERITANCE-2.4, #4502); one of a collection's is refused, not read
+    // as false.
+    let (shown, codes) = text(
         r#"<math name="a" hide>1</math><math name="b">2</math><sort name="s">$a $b</sort>|$s[1].hide"#,
     );
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(
+        shown.ends_with("|true") && codes.is_empty(),
+        "{shown} {codes:?}"
+    );
+    let (_, codes) = text(
+        r#"<section name="c"><math hide>1</math><math>2</math></section><sort name="s"><collect from="$c" componentType="math"/></sort>|$s[1].hide"#,
+    );
+    assert!(
+        codes.iter().any(|c| c == "cells-path-too-deep"),
+        "{codes:?}"
+    );
     // An entry of a sort or shuffle of bare literals is a math (a number
     // where each piece is one): its text, LaTeX, value and number
     // (#4378).
@@ -5314,8 +5325,10 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "false false");
+    // A child writes its hide: an entry's hide is the child the run puts
+    // there, its own, and its hidden whether it is hidden (#2982).
     let doc = load(
-        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[1].hide $s[1].hidden $s[2].hide $s[2].hidden</p>"#,
     )
     .unwrap();
     let codes: Vec<_> = doc
@@ -5324,7 +5337,29 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
         .filter(|d| d.code != "doenet-a0003")
         .map(|d| d.code.to_string())
         .collect();
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(codes.is_empty(), "{codes:?}");
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true true false false");
+    // An entry of a list written in it has the entry's own hide (#4502);
+    // of a list of elements and text, whose entries it can't tell apart,
+    // refused, not read as false.
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math></mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true");
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math> 3</mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-path-too-deep"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
 
 /// A value in a graph that a reference made, not written, says so: its
@@ -5787,4 +5822,39 @@ fn an_item_naming_several_values_says_so_not_that_math_fails_to_parse() {
             "{found:?}"
         );
     }
+}
+
+#[test]
+fn a_hidden_list_written_or_named_in_a_list_keeps_its_entries_hidden() {
+    // #4278: a hidden list's reference, and a hidden list written in a
+    // list, keep their entries' places but aren't drawn; an extend with
+    // hide false is; a copy of the list keeps them hidden.
+    let doc = load(
+        r#"<list name="h" type="boolean" hide>true true false</list>
+        <p name="b"><list name="l" type="boolean"><boolean>false</boolean> $h <boolean hide>true</boolean> <list extend="$h" hide="false"/></list></p>
+        <p name="c"><list extend="$l" maxNumber="6"/></p>
+        <mathList name="m"><mathList hide>1</mathList> 2</mathList>
+        <p name="d"><mathList copy="$m"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let count = |name: &str, tag: &str| {
+        let id = element_id(&root, &view, &doc, name);
+        let mut n = 0;
+        let mut stack = vec![id];
+        while let Some(id) = stack.pop() {
+            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+                n += usize::from(name == tag);
+                stack.extend(children.iter().filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                }));
+            }
+        }
+        n
+    };
+    assert_eq!(count("b", "boolean"), 4);
+    assert_eq!(count("c", "boolean"), 2);
+    assert_eq!(count("m", "math"), 1);
+    assert_eq!(count("d", "math"), 1);
 }
