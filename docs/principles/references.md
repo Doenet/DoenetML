@@ -2641,13 +2641,6 @@ expect:
     shows: 1 ⟦e0056⟧ ＿
     diagnostics:
         - { level: error, marks: type="math", code: doenet-e0056 }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "type=\"math\""'
 ```
 
 ```yaml case
@@ -3996,13 +3989,6 @@ doenetML: |
     <setup><line name="l" through="(0,0) (1,1)"/><m name="e">x</m><label name="lb">hi</label><angle name="a" radians="1"/><point name="P">(1,2)</point></setup>
     <p><math>$l</math>|<math>$e</math>|<text>$e</text>|<text>$lb</text>|<number>$a</number>|<text>$P</text></p>
 expect: { shows: "0 = -x + y|x|x|hi|1|(1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#4166"
-        reason: "a line where a math is read is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
 
 ```yaml case
