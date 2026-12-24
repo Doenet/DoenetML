@@ -1173,3 +1173,25 @@ fn a_point_s_xs_is_a_list_of_as_many_coordinates_as_it_has() {
     // The copy holds the values it was made with (COPIES-1.5).
     assert_eq!(common::text(&doc, "c"), "1, 2");
 }
+
+/// An index after a conditional each case of which shows a repeat or a
+/// select of several is read in the shown case, and a repeat made from
+/// what a choice shows is `doenet-e0071` (ADR 0143, #4584, #3840).
+#[test]
+fn an_index_after_a_conditional_of_collections_is_read_in_the_shown_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat for="5 6" valueName="v"><math>$v</math></repeat></case><else><select numToSelect="2"><option><math>7</math></option><option><math>7</math></option></select></else></conditionalContent><p name="p">$cc[2]</p><repeat extend="$cc[1]"/>"#,
+    )
+    .unwrap();
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(text(&doc), "6");
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(text(&doc), "7");
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(codes, ["doenet-e0071"]);
+}

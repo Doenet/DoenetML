@@ -7322,16 +7322,6 @@ expect:
         - { level: warning, marks: <sequence length="0"/>, code: doenet-w0203 }
         - { level: warning, marks: <sequence length="0"/>, code: doenet-w0203 }
         - { level: warning, marks: <list>3 4</list>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a sequence of one in a math is its value and an empty one gives no warning; a list tag written in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'no warning at "<sequence length=\"1\"/>"'
-            - 'no warning at "<sequence length=\"0\"/>"'
-            - 'no warning at "<list>3 4</list>"'
-            - 'unexpected error cells-unsupported at "<math><list>3 4</list> + 1</math>"'
 ```
 
 ```yaml case
@@ -7546,19 +7536,6 @@ expect:
         - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
         - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
         - { level: warning, marks: <list>1 2</list>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a list tag written in a math is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<list>1 2</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<math><list>1 2</list></math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math>( <list>1 2</list> )</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math>3 <list>1 2</list></math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math><number>3</number> <list>1 2</list></math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math><list>1 2</list> <number>3</number></math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math>3 + <list>1 2</list> + 4</math>"'
 ```
 
 ### LISTS-1.8: `<list>` is the tag for every list, and its type is decided at load
@@ -9456,13 +9433,6 @@ expectedFailures:
 name: lists written in braces beside other items join them
 doenetML: <math>{<list>a b c</list>, d, <list>e f</list>}</math>
 expect: { shows: '\{a, b, c, d, e, f\}' }
-expectedFailures:
-    cells:
-        ref: "#4315"
-        reason: "a list written inside a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math>{<list>a b c</list>, d, <list>e f</list>}</math>"'
 ```
 
 ```yaml case

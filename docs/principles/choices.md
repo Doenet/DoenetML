@@ -6541,15 +6541,6 @@ expect:
     shows: "5, 6 6 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: '<repeat name="e" extend="$cc[1]"/>', quotes: ["$cc[1]", "<repeat>"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#4584, #3045"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box; the repeat made from $cc[1] is its own error, cells-banned, whose message doesn't quote the reference or the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
