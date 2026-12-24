@@ -6,6 +6,12 @@ use crate::spec;
 spec! {
     electron_configuration;
 
+    // It is ordered, as the current core's.
+    case "its unordered" {
+        doenet r#"<electronConfiguration name="e">1s^2</electronConfiguration><text name="o">$e.unordered</text>"#;
+        expect { "o.value" = "false" }
+    }
+
     case "its text and its LaTeX" {
         doenet r#"<electronConfiguration name="e">1s^2 2s^2 2p^3</electronConfiguration>"#;
         expect {

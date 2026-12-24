@@ -92,12 +92,6 @@ doenetML: |
 expect:
     renders:
         t: { vertices: [[1, 2], [3, 4], [5, 0]] }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points as vertices gives only its first point; the rest are the defaults"
-        fails:
-            - "after the load: renders t: vertices"
 ```
 
 ### triangle.overspecified: vertices past the third are ignored, with a warning

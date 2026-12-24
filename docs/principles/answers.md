@@ -315,13 +315,11 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (setBoolean): p shows"
     cells:
-        ref: "#2992"
-        reason: "a <when> in an award of a boolean answer is refused, and a <boolean> made from the answer is e0065 (#4016)"
+        ref: "#4016"
+        reason: "a <boolean> made from a bare reference to an answer is refused (e0065)"
         fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><booleanInput name=\"bi\"/>'
+            - "p shows"
             - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
-            - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -681,10 +679,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3706"
-        reason: "an index past the end of a list field is cells-not-indexable"
+        reason: "an index that is no position is no e0101 error"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[3]'
 ```
 
 ```yaml case
@@ -702,12 +699,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4416"
-        reason: "an index that is no whole number into a choice field is cells-not-indexable, not e0101; past the end too (#3706)"
+        reason: "an index that is no whole number is no error"
         fails:
             - 'no error at "<text extend=\"$a.currentResponses.ci[1.5]\"/>"'
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[1.5]"'
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[3]"'
-            - "after step 1 (choose): p3 shows"
 ```
 
 ```yaml case
@@ -1529,13 +1523,6 @@ steps:
     - { do: typeMath, name: mf, value: x, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [x] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "an answer whose <when> reads a forAnswer input gives no credit at its submission, and a w0203 at that when"
-        fails:
-            - 'unexpected warning doenet-w0203 at "<when>$mf = x</when>"'
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -1600,18 +1587,6 @@ steps:
               - { ref: $a6.creditAchieved, value: 0 }
           diagnostics:
               - { level: warning, marks: <award><group><math>x</math></group></award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> or <conditionalContent> in an award, and a <when> outside one, are cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group><math>x</math></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
-            - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - 'after the load: unexpected warning doenet-w0206 at "<award>$g</award>"'
 ```
 
 ```yaml case
@@ -4662,18 +4637,6 @@ steps:
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: sec2.t, expect: { showsOf: [{ name: p, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4337"
-        reason: "$s.x of a select of a point is an unknown reference (w0104); a copy of an award with a <when> is refused (#3705), an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numResponses and numSubmittedResponses are unknown (#2991)"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-w0104 at "$s.x"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award copy=\"$aw\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"es\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"t\"><award referencesAreResponses=\"$s.x\">'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

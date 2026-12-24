@@ -6,15 +6,15 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 115,
+            "computed": 113,
             "meta": 4,
             "style": 9
         },
-        "missing_properties": 144,
+        "missing_properties": 142,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
-        "refused_attributes": 463,
+        "refused_attributes": 460,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -222,7 +222,7 @@
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["hide", "disabled"],
+            "refused": ["disabled"],
             "unnamed": true
         },
         "binCounts": {
@@ -321,7 +321,7 @@
                 "fixLocation: doenet-w0104",
                 "conditionSatisfied: doenet-w0104"
             ],
-            "refused": ["hide"]
+            "refused": []
         },
         "ceil": {
             "attributes": 28,
@@ -559,7 +559,7 @@
             "attributes": 16,
             "missing": {},
             "properties": 20,
-            "refused": ["hide", "disabled", "asList", "maxNumber", "unordered"],
+            "refused": ["disabled", "asList", "maxNumber", "unordered"],
             "unnamed": true
         },
         "convertSetToList": {
@@ -705,8 +705,7 @@
         "electronConfiguration": {
             "attributes": 28,
             "missing": {
-                "attribute echo": ["assumptions"],
-                "computed": ["unordered"]
+                "attribute echo": ["assumptions"]
             },
             "properties": 50,
             "refused": [
@@ -1227,9 +1226,7 @@
         },
         "me": {
             "attributes": 10,
-            "missing": {
-                "computed": ["math"]
-            },
+            "missing": {},
             "properties": 17,
             "refused": []
         },

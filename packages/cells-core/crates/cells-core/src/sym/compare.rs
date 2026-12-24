@@ -228,6 +228,8 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             me::equal_specified_sign_errors(y, x, eq, u32::from(opts.sign_errors))
         } else if opts.syntactic {
             me::equals_syntactic(x, y, eq)
+        } else if let Some(equal) = by_counterparts(x, y, eq) {
+            equal
         } else if past_exact_powers(x) || past_exact_powers(y) {
             // A power no cell can hold exactly is compared by its value:
             // the engine's exact equality multiplies it out, which takes
@@ -436,6 +438,84 @@ fn past_exact_powers(e: &Expr) -> bool {
         };
         k * bits > limit
     })
+}
+
+/// With an allowed error in numbers, `x` and `y` whose canonical forms
+/// differ only in their numbers: each number compared with its
+/// counterpart, an exponent's exactly unless
+/// `includeErrorInNumberExponents` (`boolean.allowed-error`). Sampling
+/// would let a number's error spread into the others (`10.002x^2` against
+/// `10x^2` within `0.0001`, #3744). None where there is no allowed error
+/// or the forms differ in more than their numbers.
+fn by_counterparts(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
+    if eq.allowed_error_in_numbers <= 0.0 {
+        return None;
+    }
+    let (cx, cy) = (me::canonicalize(x), me::canonicalize(y));
+    if shape(&cx) != shape(&cy) {
+        return None;
+    }
+    // Counterparts of opposite sign are no number and its approximation:
+    // the forms line up by accident (`(1-x)(x+2)` against `(x-1)(-x-2)`,
+    // their factors sorted), so they are compared by value.
+    let (mut nx, mut ny) = (Vec::new(), Vec::new());
+    if !numbers(&cx, &mut nx) || !numbers(&cy, &mut ny) || nx.len() != ny.len() {
+        return None;
+    }
+    if nx
+        .iter()
+        .zip(&ny)
+        .any(|(a, b)| a.is_negative() != b.is_negative())
+    {
+        return None;
+    }
+    Some(me::equals_syntactic(&cx, &cy, eq))
+}
+
+/// `e`'s numbers in order, where it is built of sums, products,
+/// quotients, powers and negations of numbers, variables and constants;
+/// false for anything else.
+fn numbers<'a>(e: &'a Expr, out: &mut Vec<&'a me::Number>) -> bool {
+    match e {
+        Expr::Num(n) => {
+            out.push(n);
+            true
+        }
+        Expr::Sym(_) | Expr::Const(_) => true,
+        Expr::Add(xs) | Expr::Mul(xs) => xs.iter().all(|x| numbers(x, out)),
+        Expr::Div(a, b) | Expr::Pow(a, b) => numbers(a, out) && numbers(b, out),
+        Expr::Neg(a) => numbers(a, out),
+        _ => false,
+    }
+}
+
+/// `e`'s tree with each number left out: its shape.
+fn shape(e: &Expr) -> String {
+    let full = format!("{e:?}");
+    let mut out = String::with_capacity(full.len());
+    let mut rest = full.as_str();
+    while let Some(i) = rest.find("Num(") {
+        out.push_str(&rest[..i]);
+        out.push('#');
+        let mut depth = 0usize;
+        let mut end = rest.len();
+        for (k, c) in rest[i + 3..].char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = i + 3 + k + 1;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// `x` and `y`, one holding a power past exact folding

@@ -2945,6 +2945,12 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether reference `p` names an answer's response record, missing
+    /// before the first submission (ANSWERS-1.2).
+    pub(crate) fn reads_response(&self, p: RefId) -> bool {
+        self.p.reads_response(self.t, p)
+    }
+
     /// What reference `p` reads, where the templates tell (a boolean, a
     /// number, a text, ...).
     pub(crate) fn ref_kind(&self, p: RefId) -> Option<ValueKind> {

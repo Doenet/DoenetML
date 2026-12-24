@@ -420,7 +420,10 @@ on):
   - an `it.each(table)(name, …)` (or `test.each`, `it.skip.each`, `test.for`, or with a tagged
     template table): one row for the whole `each`, whose name is `name` as written, a string with
     its `%s` or `$var` placeholders, or a template as above;
-  - an `it.skipIf(condition)(name, …)` or `it.runIf`: `name`, as for an `it(`.
+  - an `it.skipIf(condition)(name, …)` or `it.runIf`: `name`, as for an `it(`;
+  - a conditional whose two branches are each one of these, as in
+    `` it(gap ? `${title} [gap: ${gap}]` : title, …) ``: the conditional as written, so the row's
+    Test is `` gap ? `${title} [gap: ${gap}]` : title ``.
 
   A line break in the source, with the indentation around it, is written as one space, and a `|`
   as `\|`, so the row stays one row. The loop at `answer.test.ts:5647`, whose name is
