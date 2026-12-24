@@ -590,12 +590,6 @@ expect:
     shows: And here.
     diagnostics:
         - { level: warning, marks: "<p>And <shortDescription>stray</shortDescription> here.</p>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4093"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p>And <shortDescription>stray</shortDescription> here.</p>"'
 ```
 
 ```yaml case

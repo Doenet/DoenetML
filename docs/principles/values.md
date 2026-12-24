@@ -247,12 +247,6 @@ doenetML: |
     <p>K <collect componentType="cumulativeSum" from="$cum"/>|L <collect componentType="sortIndices" from="$si"/>|M <collect componentType="sort" from="$st"/>|N <collect componentType="shuffle" from="$sh"/></p>
 expect:
     shows: "3, 1, 2 3, 4, 6 9 2, 3, 1 10, 30 5 A 3, 4, 6|B 9|C |D 2, 3, 1|E 10, 30|F 5 G 3, 4, 6|H |I 2, 3, 1|J 10, 30 K |L |M |N"
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths finds nothing in a cumulativeSum, a sort or a shuffle, nor from the cumulativeSum or the sort"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1631,12 +1625,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿|＿+1" }, { name: q, shows: "false|true|true" }] }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "true|true|false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4455, #4475"
-        reason: "a boolean that holds a missing one is a blank, and a function that holds a blank is a blank"
-        fails:
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -3878,16 +3866,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
             - 'after step 1 (setBoolean): no warning at "$g0"'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "<boolean>$g0</boolean>"'
-    cells:
-        ref: "#3015"
-        reason: "a reference to a group or a conditionalContent is refused, or read as a blank"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no warning at "$g0"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no warning at "$g0"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"g0\"'
 ```
 
 ```yaml case

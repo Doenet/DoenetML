@@ -785,6 +785,22 @@ impl<'a> SourceReader<'a> {
                     if !ar.arena.is_numeric(id) {
                         return Err(bad(self));
                     }
+                    if exact && !ar.arena.no_cells(id) {
+                        // The item's text, each reference its plan.
+                        if let Some(SymText::Nodes { plans, .. }) = ar.sym_text.get(&id) {
+                            let mut plans = plans.iter();
+                            let mut toks = mt.toks.clone();
+                            for tok in &mut toks {
+                                if let Token::Cell(p) = tok {
+                                    *p = *plans.next().expect("a plan for each reference");
+                                }
+                            }
+                            ar.sym_text
+                                .insert(id, SymText::Spelled(expr::spelled(&toks)));
+                        }
+                        out.push(self.plan_coord(ar, t, id, &[]));
+                        continue;
+                    }
                     let source = self.plan_from_expr(ar, id);
                     if exact {
                         self.exact_literal(ar, source, &mt.toks)
@@ -822,6 +838,21 @@ impl<'a> SourceReader<'a> {
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
             ar.coord_exprs.insert(id);
+        }
+        // Math with references, `2$m`: its number, or its math where what it
+        // reads is math that gives none.
+        if !ar.arena.no_cells(id)
+            && !matches!(ar.arena.get(id), Expr::Cell(_))
+            && !ar.arena.has_call(id)
+        {
+            if !toks.is_empty() {
+                ar.sym_text
+                    .entry(id)
+                    .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
+            }
+            if ar.sym_text.contains_key(&id) {
+                ar.coord_maths.insert(id);
+            }
         }
         // A reference to a math, `($x, 2)`: its number, or the math when it
         // gives none, as a written one is.
@@ -1180,7 +1211,7 @@ pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
 /// is a text, as its type declares (ADR 0076 §7).
 pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) -> bool {
     let sel = match prop {
-        Some(name) => component_type.resolve_prop(component_type.canonical_prop(name)),
+        Some(name) => component_type.named_prop(name),
         None => component_type.default_sel(),
     };
     sel.and_then(|sel| component_type.sel_type(sel))

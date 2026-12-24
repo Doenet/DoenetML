@@ -3,7 +3,7 @@
 //! each in the scope it was written in. A planner reads the record, never
 //! the source; an extend's record is its own merged over the referent's.
 
-use crate::compile::read::Rebaser;
+use crate::compile::read::Rewriter;
 use crate::compile::*;
 use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
@@ -579,7 +579,7 @@ impl Record {
 
     /// Every reference and math text the record holds rewritten, for a
     /// record read from another template.
-    pub(in crate::compile) fn rebase(&mut self, rw: &mut Rebaser<'_, '_>) {
+    pub(in crate::compile) fn rebase(&mut self, rw: &mut dyn Rewriter) {
         for v in &mut self.values {
             match v {
                 AttrValue::Scalar(s) => rebase_source(s, rw),
@@ -614,11 +614,14 @@ impl Record {
                     ChildValue::Reference(p) => rw.reference(p),
                     // Math text names nodes planned where the referent
                     // sits: through a path, the copy takes none.
-                    ChildValue::Math => *v = ValueChildren::blank(),
+                    ChildValue::Math if !rw.same_template() => *v = ValueChildren::blank(),
                     _ => {}
                 },
                 _ => {}
             }
+        }
+        if rw.same_template() {
+            return;
         }
         // Children name nodes planned where the referent sits, which a
         // path cannot rewrite: a copy through a path takes none of them,
@@ -639,7 +642,7 @@ impl Record {
     }
 }
 
-pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>) {
+pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut dyn Rewriter) {
     match s {
         Source::Flow(Flow::Alias(Arg::Ref(p, _))) => rw.reference(p),
         Source::Flow(Flow::Op(_, args)) => {
@@ -666,7 +669,7 @@ pub(in crate::compile) fn rebase_source(s: &mut Source, rw: &mut Rebaser<'_, '_>
     }
 }
 
-fn rebase_point(p: &mut GivenPoint, rw: &mut Rebaser<'_, '_>) {
+fn rebase_point(p: &mut GivenPoint, rw: &mut dyn Rewriter) {
     match p {
         GivenPoint::Ref(p) | GivenPoint::Item(p, _) => rw.reference(p),
         GivenPoint::Tuple(xy) => {
@@ -1092,7 +1095,7 @@ impl Reader<'_> {
     /// `component_type`, reads its content as, one math value (LISTS-1.7):
     /// `doenet-e0098`, saying what to write instead
     /// ([`one_value`](crate::components::one_value)). A `<mathInput list>`
-    /// keeps its commas. An attribute's is [`Self::attr_commas`].
+    /// keeps its commas. An attribute's is `Reader::attr_commas`.
     fn one_value_commas(&self, node: NodeId, component_type: ComponentType) -> Result<()> {
         let d = self.dast;
         if let Some(fix) = component_type.content_one_value()
@@ -1638,7 +1641,8 @@ impl Reader<'_> {
             // Blank text beside one reference (kept between pieces of
             // content) is no text of its own.
             (1, _) if texts.iter().all(|&n| d.str(n).trim().is_empty()) => {
-                ChildValue::Reference(self.plan_value_ref(ar, t, scope, macro_node, "a value")?)
+                let p = self.plan_value_ref(ar, t, scope, macro_node, "a value")?;
+                ChildValue::Reference(self.shown_by_choice(ar, t, p).unwrap_or(p))
             }
             (0, 1..) => ChildValue::Text {
                 text: texts.iter().map(|&n| d.str(n)).collect(),
@@ -1827,6 +1831,10 @@ impl Reader<'_> {
                     match v {
                         Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
                             v = self.plan_coord(ar, t, id, &toks()?);
+                        }
+                        // Its text, references and all, is kept already.
+                        Source::Flow(Flow::Math(id)) => {
+                            v = self.plan_coord(ar, t, id, &[]);
                         }
                         // A math named: the math where it gives no number,
                         // as in the content (`($m, 2)`).
@@ -2071,7 +2079,11 @@ impl Reader<'_> {
                     attr: decl.name.into(),
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
-                AttrValue::Ref(self.plan_ref(ar, t, scope, m)?)
+                let p = self.plan_ref(ar, t, scope, m)?;
+                if decl.name == "bindValueTo" {
+                    self.name_chosen(ar, t, p);
+                }
+                AttrValue::Ref(p)
             }
             // A component, not a prop of one; the compile records it on the
             // plan as well (`Planning::plan_links`).

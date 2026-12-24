@@ -649,7 +649,7 @@ impl Program {
             Op::RSub(a, b) => Some(('-', b, Some(a))),
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
             Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
-            Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
+            Op::Copy(a) | Op::Shown(a) | Op::NumberOrMath(a, _) => Some(('=', a, None)),
             _ => None,
         };
         let out = ins.out;
@@ -994,6 +994,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::Entry => {
             out[0] = handle(v(0))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::EntryInside => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.has_entries(h))
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
@@ -1429,7 +1435,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
         | SymKind::BooleanWord
+        | SymKind::DirectionWord
+        | SymKind::DirectionCode
         | SymKind::ShownTextAsMath
+        | SymKind::EntryAsMath { .. }
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
@@ -2103,6 +2112,18 @@ fn run_text(
             };
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
+        SymKind::DirectionWord => {
+            let word = bezier_controls::word(v(0));
+            out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
+        }
+        SymKind::DirectionCode => {
+            let text = if is_missing(v(0)) {
+                ""
+            } else {
+                texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("")
+            };
+            out[0] = bezier_controls::code(text).unwrap_or(bezier_controls::SYMMETRIC);
+        }
         SymKind::TextAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
@@ -2119,6 +2140,40 @@ fn run_text(
                 engine
                     .math_of_text(&crate::sym::display::unicode_to_super_subscripts(text))
                     .to_value()
+            };
+        }
+        SymKind::EntryAsMath {
+            split,
+            scientific,
+            union_from_u,
+        } => {
+            let text = |k: usize| {
+                texts
+                    .as_deref()
+                    .and_then(|t| t.get(v(k)))
+                    .filter(|_| !is_missing(v(k)))
+            };
+            let latex = text(1).unwrap_or("");
+            let words = |t: &str| t.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+            let remove_strings = words(text(2).unwrap_or(""));
+            let removed = crate::sym::latex_input::remove_strings(latex, &remove_strings);
+            out[0] = if is_missing(v(0)) || removed == latex {
+                v(0)
+            } else {
+                let opts = crate::sym::ParseOpts {
+                    latex: true,
+                    no_split: !split,
+                    scientific,
+                    function_symbols: text(3).map(words),
+                    input_latex: Some(crate::sym::InputLatex {
+                        remove_strings,
+                        union_from_u,
+                    }),
+                    ..Default::default()
+                };
+                engine
+                    .parse_as(latex, Some(&opts))
+                    .map_or(v(0), |h| h.to_value())
             };
         }
         SymKind::LatexAsMath => {
@@ -2555,6 +2610,26 @@ pub mod bezier_controls {
     /// alone, which [`SymKind::SampleBezier`](crate::program::SymKind::SampleBezier)
     /// reads as both given).
     pub const SYMMETRIC: f64 = 4.0;
+
+    /// Each direction's word, at its code.
+    pub const WORDS: [&str; 5] = ["none", "both", "previous", "next", "symmetric"];
+
+    /// The word of `code`, `none` for one that is no direction's.
+    pub fn word(code: f64) -> &'static str {
+        (0..WORDS.len())
+            .find(|&i| i as f64 == code)
+            .map_or(WORDS[0], |i| WORDS[i])
+    }
+
+    /// The code of the direction `text` names, in any case and with the
+    /// spaces around it left out; none for any other text.
+    pub fn code(text: &str) -> Option<f64> {
+        let text = text.trim();
+        WORDS
+            .iter()
+            .position(|w| w.eq_ignore_ascii_case(text))
+            .map(|i| i as f64)
+    }
 }
 
 /// The control vector toward the previous point of a spline through `p1`,

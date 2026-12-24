@@ -1026,7 +1026,7 @@ impl Outlining<'_> {
                     None,
                     RefDisplay::Spelled(format!("(the <{tag}> it considers a response)").into()),
                 ));
-                if let Some(key) = self.value_key(t, p) {
+                if let Some(key) = self.rd().considered_key(&self.ar, t, p) {
                     named.push((key, p, true));
                 }
             }
@@ -1050,7 +1050,12 @@ impl Outlining<'_> {
             } else {
                 p
             };
-            if let Some(key) = self.value_key(t, p) {
+            let key = if considered.contains(&scope) {
+                self.rd().considered_key(&self.ar, t, p)
+            } else {
+                self.value_key(t, p)
+            };
+            if let Some(key) = key {
                 named.push((key, p, considered.contains(&scope)));
             }
         }

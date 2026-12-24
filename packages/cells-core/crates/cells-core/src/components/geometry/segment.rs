@@ -190,7 +190,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     ignored_attributes(ctx, &attrs);
     let ends = attrs.endpoints;
-    let zs: Vec<Option<Source>> = ends.iter().take(2).map(GivenPoint::z).collect();
+    let mut zs: Vec<Option<Source>> = ends.iter().take(2).map(GivenPoint::z).collect();
     let mut wiring = ElemWiring::of(ComponentType::LineSegment);
     let midpoint = attrs.midpoint.map(PointAttr::point).transpose()?;
     let placed = midpoint.is_some() || attrs.slope.is_some() || attrs.length.is_some();
@@ -207,6 +207,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.hidden(Source::computed_k(OpSpec::Mul, shifted, 0.5))
     };
     let placed = placed && ends.len() < 2;
+    let mut in_space = !placed && zs.iter().any(Option::is_some);
     let [x1, y1, x2, y2] = match (ends.as_slice(), &midpoint) {
         (ends, _) if !placed => {
             let first = ([param::ESS1X, param::ESS1Y], DEFAULT_FIRST_POINT);
@@ -218,7 +219,41 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ([e1], Some(m)) => {
             let mut args = wiring.hidden_point_of(e1, attr::endpoints, 0).to_vec();
             args.extend(wiring.hidden_point_of(m, attr::midpoint, 0));
-            args.push(along(&mut wiring));
+            let t = along(&mut wiring);
+            args.push(t);
+            // In space, the second end's third coordinate is where the
+            // midpoint's sits along it too; one of two coordinates is
+            // padded with 0, as an endpoint is (#2989).
+            let mid_z = match m {
+                GivenPoint::Ref(p) if ctx.names_three(*p) => Some(Source::coord(*p, 2)),
+                _ => None,
+            };
+            if zs[0].is_some() || mid_z.is_some() {
+                let (name, padded) = match &zs[0] {
+                    None => ("endpoints", true),
+                    Some(_) => ("midpoint", mid_z.is_none()),
+                };
+                if padded {
+                    ctx.warn_at_attribute(
+                        name,
+                        "cells-padded-coordinate",
+                        &format!(
+                            "a point of `{name}` has two coordinates beside one of three: its third is 0"
+                        ),
+                        &[],
+                    );
+                }
+                let mut z =
+                    |z: Option<Source>| wiring.hidden(z.unwrap_or_else(|| Source::constant(0.0)));
+                let (z1, mz) = (z(zs[0].take()), z(mid_z));
+                let rise = wiring.hidden(Source::computed(OpSpec::Sub, vec![mz, z1]));
+                let rise = wiring.hidden(Source::computed(OpSpec::Div, vec![rise, t]));
+                zs = vec![
+                    Some(Source::own(z1)),
+                    Some(Source::computed(OpSpec::Add, vec![z1, rise])),
+                ];
+                in_space = true;
+            }
             ends_of(VecOp::SegmentMirror, args)
         }
         (ends, m) => {
@@ -231,6 +266,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     (p.map(|w| wiring.hidden_wire(w)), None)
                 }
             };
+            // A slope and a length place it in the plane.
+            let third = |p: &GivenPoint| {
+                p.z().is_some() || matches!(p, GivenPoint::Ref(p) if ctx.names_three(*p))
+            };
+            let name = if ends.is_empty() {
+                "midpoint"
+            } else {
+                "endpoints"
+            };
+            if ends.first().or(m.as_ref()).is_some_and(third) {
+                ctx.warn_at_attribute(
+                    name,
+                    "cells-dropped-coordinate",
+                    &format!(
+                        "a point of `{name}` has a third coordinate, which is dropped: a slope and a length place the segment in the plane"
+                    ),
+                    &[],
+                );
+            }
             let slope_written = attrs.slope.is_some();
             let slope = Wire::attr(attr::slope, attrs.slope.clone())
                 .unwrap_or_else(|| Wire::param(param::SLOPE, 0.0));
@@ -249,7 +303,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ends_of(VecOp::SegmentPolar { slope_written }, args)
         }
     };
-    let spatial = !placed && zs.iter().any(Option::is_some);
+    let spatial = in_space;
     let ends = vec![at.x1, at.y1, at.x2, at.y2];
     let [mx, my] = ElemWiring::vector([at.mx, at.my], VecOp::Centroid { n: 2 }, ends.clone());
     let [slope, mut length] =

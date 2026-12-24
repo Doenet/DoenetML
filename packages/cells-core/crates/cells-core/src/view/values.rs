@@ -360,7 +360,7 @@ impl Reader<'_> {
         }
         // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
         // a math, a number or a text.
-        if tag == "mathValue"
+        if matches!(tag, "mathValue" | "tuple")
             && let Some(cell) = prop_cell(doc, c, "value")
         {
             if doc.value_types.get(cell.index()) == Some(&ValueType::Text)
@@ -455,8 +455,16 @@ impl Reader<'_> {
             }
             return out.trim().to_string();
         }
+        // A capped list's rows past its live length are none of its items
+        // (ADR 0041 decision 2, ADR 0129): `<m>$l</m>`, `<m>$ci</m>`.
+        let live = doc
+            .component_type(c)
+            .live_len()
+            .and_then(|pi| doc.comp_cells(c).get(pi).copied())
+            .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
         let pieces: Vec<String> = doc
             .children(c)
+            .take(live)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),
                 Child::Component(k) => self.child_latex(k).trim().to_string(),

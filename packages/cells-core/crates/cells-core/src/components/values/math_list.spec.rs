@@ -57,7 +57,9 @@ spec! {
                   <number name="a">$l[1][1]</number>
                   <number name="b">$l[3][2]</number>
                   <number name="c">$l[2][1]</number>"#;
-        expect { "a.value" = 1, "b.value" = 4, "c.value" = 5 }
+        // One number has no entries (NAMES-1.3, #3816).
+        diagnostics["cells-no-entry"]
+        expect { "a.value" = 1, "b.value" = 4 }
     }
 
     // LISTS-1.7: `mergeMathLists` is gone.

@@ -285,6 +285,9 @@ pub(crate) struct ElemWiring {
     given: HashMap<GivenId, Port>,
     /// What the element's draw depends on, when it draws one.
     draw_on: Option<DrawOn>,
+    /// Which ports hold the count of a collection read up to a cap
+    /// (`ElemPlan::capped`).
+    capped: Vec<Port>,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -369,6 +372,7 @@ impl ElemWiring {
             own_entry: None,
             given: HashMap::default(),
             draw_on: None,
+            capped: Vec::new(),
         }
     }
 
@@ -565,6 +569,17 @@ impl ElemWiring {
     /// list's rows hide with.
     pub(crate) fn own_hide(&self) -> Option<Port> {
         self.component_type.prop_index("hide").map(Port::table)
+    }
+
+    /// Port `count` holds the count of a collection whose first
+    /// `MAX_LIVE_ITEMS` items alone are read.
+    pub(crate) fn caps(&mut self, count: Port) {
+        self.capped.push(count);
+    }
+
+    /// The ports [`caps`](Self::caps) was given.
+    pub(in crate::compile) fn capped(&self) -> &[Port] {
+        &self.capped
     }
 
     pub(crate) fn set_live(&mut self, live: Port) {

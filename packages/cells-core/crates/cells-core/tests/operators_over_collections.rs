@@ -143,3 +143,38 @@ fn an_untyped_list_types_what_a_collection_in_it_makes() {
         1
     );
 }
+
+/// What reads only the first 32 items of a collection is an error where the
+/// DoenetML fixes more, and no part of them where a reader's count makes
+/// more.
+#[test]
+fn more_items_than_a_reader_takes_is_an_error() {
+    let of = |length: &str, body: &str| {
+        load(&format!(
+            r#"<mathInput name="n" prefill="40"/><setup><group name="g"><repeatForSequence name="r" length="{length}" valueName="v"><number>$v</number><text>t$v</text></repeatForSequence></group><repeatForSequence name="s" length="{length}" valueName="v"><number>$v</number></repeatForSequence><collect name="ct" componentType="text" from="$g"/></setup><p name="q">{body}</p>"#
+        ))
+        .unwrap()
+    };
+    for body in [
+        "<sort>$s</sort>",
+        "<shuffle>$s</shuffle>",
+        "<cumulativeSum>$s</cumulativeSum>",
+        "<text>$ct</text>",
+        "<list>$ct</list>",
+    ] {
+        let found = errors(&of("40", body));
+        assert_eq!(found.len(), 1, "{body}: {found:?}");
+        assert!(found[0].contains("40 items"), "{body}: {found:?}");
+        assert!(errors(&of("32", body)).is_empty(), "{body}");
+    }
+    assert_eq!(shown(&of("$n", "<text>$ct</text>")), "\u{ff3f}");
+}
+
+#[test]
+fn a_repeat_of_a_component_and_text_is_an_error_in_a_typed_list() {
+    let doc = load(
+        r#"<list type="text">x <repeat for="u v" valueName="w"><text>$w</text> q</repeat> y</list>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc).len(), 1, "{:?}", errors(&doc));
+}

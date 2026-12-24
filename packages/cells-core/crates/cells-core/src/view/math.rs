@@ -9,7 +9,7 @@ use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
-use super::graph::{insert_text_style, math_number};
+use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
 use super::values::{embedded_input, format_number_decimals, number_latex};
 
@@ -373,34 +373,6 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // A number shown as math notation.
         ("clampNumber", with(math_props)),
         ("evaluate", with(math_props)),
-        (
-            "tuple",
-            with(|r, c| {
-                let n = r.num(c, "n");
-                let count = if n.fract() == 0.0 && n.is_finite() {
-                    n.clamp(0.0, 8.0) as usize
-                } else {
-                    0
-                };
-                let entries: Vec<String> = (1..=count)
-                    .map(|i| {
-                        let name = format!("x{i}");
-                        if r.missing(c, &name) {
-                            BLANK.to_string()
-                        } else {
-                            math_number(r.num(c, &name))
-                        }
-                    })
-                    .collect();
-                props([
-                    (
-                        "latex",
-                        format!("\\left( {} \\right)", entries.join(", ")).into(),
-                    ),
-                    ("renderMode", "inline".into()),
-                ])
-            }),
-        ),
         // A part of a math, and its top operator as text (ADR 0104).
         (
             "extractMathOperator",
@@ -523,6 +495,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("subsetOfReals", as_math(false)),
         ("matrix", as_math(true)),
         ("coords", as_math(false)),
+        // An iterate of a `<functionIterates>`: its number, or the tuple of
+        // its entries (#3436).
+        (
+            "tuple",
+            Contract {
+                name: Some("math"),
+                props: Some(|r, c| {
+                    let latex = match prop_cell(r.doc, c, "value") {
+                        Some(cell) => displayed_held_latex(r, c, cell),
+                        None => BLANK.into(),
+                    };
+                    props([("latex", latex.into()), ("renderMode", "inline".into())])
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
         // Summary statistics (ADR 0067): the statistics `statisticsShown`
         // masks in, each as text rounded by its number-display settings
         // (ADR 0071); its operands are never drawn.
@@ -597,7 +586,7 @@ const BOOLEAN_OPERATORS: [&str; 12] = [
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::super::graph::math_number;
 
     #[test]
     fn a_tuple_entry_has_six_significant_digits() {

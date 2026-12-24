@@ -826,9 +826,8 @@ impl Outlining<'_> {
             let bt = self.push_template(Some((sub, it)));
             // The item, from two levels down: the repeat's iteration, then
             // this branch.
-            let mut through = self.ar.refs[q.index()].clone();
-            through.hops += 2;
-            through.steps = through.steps.iter().map(|s| s.shifted(2)).collect();
+            let item = self.ar.refs[q.index()].clone();
+            let through = self.ar.plan_down(&item, 2);
             let rp = self.ar.push_ref(through);
             let ty = self
                 .rd()

@@ -219,11 +219,20 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             None
         }
     };
+    // So does one followed, while the input holds what it is read as.
+    let followed_latex = |r: &mut Reader<'_>| {
+        r.doc.attr_text(c, "removeStrings")?;
+        let mut cell = |name| prop_cell(r.doc, c, name).map(|k| r.cell(k));
+        let (prefill, held) = (cell("prefill")?, cell("expr")?);
+        r.doc.followed_prefill_latex(c, prefill, held)
+    };
     // A literal prefill holding a string `removeStrings` takes out shows
     // as written too, its value that LaTeX read as an entry (#2996).
     let prefill_latex = match r.doc.attr_text(c, "prefillLatex") {
         Some(text) => Some(text),
-        None => named_latex(r).or_else(|| r.doc.prefill_shown_latex(c)),
+        None => named_latex(r)
+            .or_else(|| r.doc.prefill_shown_latex(c))
+            .or_else(|| followed_latex(r)),
     }
     .filter(|_| untouched && typing.is_none());
     // Its value shows rounded by its display settings, 10 significant

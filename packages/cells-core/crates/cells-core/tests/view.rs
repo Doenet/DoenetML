@@ -6027,3 +6027,116 @@ fn a_repeat_over_a_component_in_error_makes_no_iterations() {
     assert_eq!(codes, ["cells-bad-collect"]);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
 }
+
+/// A list whose length changes shows its live entries in math notation, and
+/// no blank for the rows past them (#3691).
+#[test]
+fn math_notation_shows_a_list_s_live_entries() {
+    let mut doc = load(
+        r#"<number name="n">1</number>
+<list type="number" name="l"><repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence></list>
+<choiceInput name="ci" selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
+<m name="m1">3$l+1</m><m name="m2">$ci</m><m name="m3">$ci.selectedValues</m>"#,
+    )
+    .unwrap();
+    let latex = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        ["m1", "m2", "m3"].map(|name| props(element(&root, &view, doc, name))["latex"].clone())
+    };
+    assert_eq!(latex(&doc), ["31+1", "＿", ""]);
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(latex(&doc), ["31+1", "cat, monkey", "cat, monkey"]);
+}
+
+/// A property holding points, or a math's vector, referenced in a graph is
+/// drawn there as points or a vector (CORE-REQUESTS row 221), in a copy of
+/// the graph and in a group too; a coordinate of one stays a value.
+#[test]
+fn a_property_holding_points_is_drawn_as_points() {
+    let drawn = |content: &str| {
+        let doc = load(&format!(
+            r#"<function name="f">x^4/4-x^2</function><math name="m">(3,4)</math>
+            <number name="n">2</number><math name="two">3,4</math>
+            <curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
+            <group name="g">$f.minima</group><graph name="h">$f.maxima $m.vector</graph>
+            <section name="s">{content}</section>"#
+        ))
+        .unwrap();
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let mut out = Vec::new();
+        let mut stack = vec![element_id(&root, &view, &doc, "s")];
+        while let Some(id) = stack.pop() {
+            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+                if name != "division" && name != "graph" {
+                    out.push(name.clone());
+                }
+                stack.extend(children.iter().filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                }));
+            }
+        }
+        out.join(" ")
+    };
+    for (content, expected) in [
+        ("<graph>$f.maxima</graph>", "point"),
+        ("<graph>$f.extrema</graph>", "point point point"),
+        ("<graph>$f.globalMinimum</graph>", "point"),
+        ("<graph>$f.minima[$n]</graph>", "point"),
+        ("<graph>$f.minima[2][1]</graph>", "math"),
+        ("<graph>$f.maxima[5]</graph>", ""),
+        ("<graph>$c.curvatureChangePoints</graph>", "point point"),
+        ("<graph>$m.vector</graph>", "vector"),
+        // Two values are no vector.
+        ("<graph>$two.vector</graph>", ""),
+        ("<graph><group>$f.maxima</group></graph>", "point"),
+        ("<graph>$g</graph>", "point point"),
+        (r#"<graph extend="$h"/>"#, "vector point"),
+        ("<graph><label>$f.maxima</label></graph>", "label math"),
+        ("<p>$f.maxima</p>", "p math"),
+    ] {
+        assert_eq!(drawn(content), expected, "{content}");
+    }
+}
+
+/// CORE-REQUESTS row 238: a graph sends its last `<annotations>` alone; an
+/// annotation whose `ref` is text is one with no `ref`, and one whose `ref`
+/// names several sends each, in order.
+#[test]
+fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
+    let doc = load(
+        r#"<graph name="g" renderer="prefigure" decorative>
+        <point name="P">(1,2)</point><point name="Q">(3,4)</point>
+        <annotations><annotation ref="$g" text="first"/></annotations>
+        <annotations>
+          <annotation ref="hello" text="a"/>
+          <annotation ref="$P $Q" text="b"/>
+        </annotations></graph>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let id = |name| element_id(&root, &v, &doc, name);
+    let sent = props(&root.elements[&id("g")])["annotations"].clone();
+    assert_eq!(sent.as_array().unwrap().len(), 2);
+    assert_eq!(sent[0]["text"], "a");
+    assert_eq!(sent[0]["hasRefAttribute"], false);
+    assert_eq!(sent[0]["refResolutions"], serde_json::json!([]));
+    assert_eq!(sent[1]["hasRefAttribute"], true);
+    assert_eq!(
+        sent[1]["refResolutions"],
+        serde_json::json!([
+            { "componentIdx": id("P"), "unresolvedPath": null },
+            { "componentIdx": id("Q"), "unresolvedPath": null },
+        ])
+    );
+    let mut codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    codes.sort_unstable();
+    assert_eq!(codes, ["doenet-i0020", "doenet-w0077", "doenet-w0096"]);
+    let info = doc
+        .diagnostics()
+        .iter()
+        .find(|d| d.code == "doenet-i0020")
+        .unwrap();
+    assert_eq!(info.kind, cells_core::DiagnosticKind::Info);
+}

@@ -148,7 +148,7 @@ fn a_cycle_without_repeats_is_found_by_the_compile() {
 fn a_list_whose_item_names_its_own_item_is_a_cycle() {
     for src in [
         r#"<repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
-        <p><list name="l">3 $l[1] $r[1].inner[1].a</list></p>"#,
+        <p><list name="l">$l[1] $r[1].inner[1].a</list></p>"#,
         r#"<atom name="a" atomicNumber="1"/><p><list name="l">$l[1] $a</list></p>"#,
     ] {
         let doc = cells_core::testing::test_utils::load_unpruned(src).unwrap();
@@ -160,15 +160,15 @@ fn a_list_whose_item_names_its_own_item_is_a_cycle() {
     }
 }
 
-/// A list extending an `<atom>`, of another type, is refused at the list
-/// (doenet-e0065) and aliases none of the atom's ports, whose types are the
-/// atom's (#4579): a debug build loads it too.
+/// A `<group>` or a `<p>` extending an `<atom>`, of another type, is refused
+/// at it (doenet-e0065) and aliases none of the atom's ports, whose types are
+/// the atom's (#4579): a debug build loads it too.
 #[test]
 fn an_extend_of_another_type_aliases_none_of_its_ports() {
     for src in [
-        r#"<atom name="a" atomicNumber="1"/><p><list name="w" extend="$a"/></p>"#,
+        r#"<atom name="a" atomicNumber="1"/><p name="w" extend="$a"/>"#,
         r#"<repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>
-        <p><list name="w" extend="$r[1].inner[1].a"/></p>"#,
+        <group name="w" extend="$r[1].inner[1].a"/>"#,
     ] {
         let doc = cells_core::testing::test_utils::load_unpruned(src).unwrap();
         assert!(

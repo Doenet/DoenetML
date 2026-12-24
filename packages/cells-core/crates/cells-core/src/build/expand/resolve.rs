@@ -357,7 +357,7 @@ impl<'c> Builder<'c> {
                     let mut one = one;
                     if self.comp_choice.contains_key(&repeat) {
                         while self.components.component_type[one.index()].stands_for_its_one()
-                            && let [held] = self.child_comps(one)[..]
+                            && let [held] = self.shown_child_comps(one)[..]
                         {
                             one = held;
                         }
@@ -403,14 +403,14 @@ impl<'c> Builder<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut comp = comp;
         while prop.is_none() && self.components.component_type[comp.index()].stands_for_its_one() {
-            match self.child_comps(comp)[..] {
+            match self.shown_child_comps(comp)[..] {
                 [one] => comp = one,
                 _ => break,
             }
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let comp = match self.child_comps(comp)[..] {
+        let comp = match self.shown_child_comps(comp)[..] {
             [one]
                 if prop.is_none()
                     && self.components.component_type[comp.index()]
@@ -610,7 +610,8 @@ impl<'c> Builder<'c> {
             return Ok(vec![self.const_slot(0.0)]);
         }
         // A generated entry's function symbols, the default's.
-        if let Some((_, text)) = then.words {
+        if let Some(k) = then.words {
+            let text = self.compiled.plans.entry_words[usize::from(k)].expect("kept with the plan");
             let s = self.const_slot(text.index() as f64);
             self.derived.insert(s, ValueType::Text);
             self.typed_slots.push((s, ValueType::Text));
@@ -991,9 +992,13 @@ impl<'c> Builder<'c> {
                     self.const_slot(k as f64)
                 }
             };
-            let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, index], scope);
+            let s = self.op_slot(OpSpec::Sym(entry.projection()), &[expr, index], scope);
             self.typed_slots.push((s, ValueType::Math));
             return Ok(vec![s]);
+        }
+        // A number, a text or a boolean an author indexes has no entries.
+        if entry.width == EntryIndex::INSIDE {
+            return Ok(vec![self.missing_slot()]);
         }
         Ok(vec![match cell {
             Some(index) => self.choose_over(index, &[slot], false, scope),

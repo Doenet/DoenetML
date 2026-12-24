@@ -280,7 +280,8 @@ impl Outlining<'_> {
             let plan = &self.ar.refs[p.index()];
             // A `<functionIterates>`' iterates whose count is a cell
             // (CORE-REQUESTS row 176).
-            if self.names_live_iterates(t, p) {
+            // So is a choice input's values chosen, of several (#3691).
+            if self.names_live_iterates(t, p) || self.rd().live_sequence(&self.ar, t, p).is_some() {
                 capped = true;
                 continue;
             }
@@ -895,6 +896,28 @@ impl Outlining<'_> {
                 items.push(entry(math).unwrap_or(math));
             }
         }
+        // Text written among components is a math, of no type they share
+        // (LISTS-2.5, #4579): counted, as the list of them holds no text.
+        // One still holding a collection counts by itself, a cycle; and an
+        // item in error has its own error, and no type.
+        let text = el.node != NodeId::NONE
+            && self.dast.children(el.node).iter().any(|&n| {
+                self.dast.kind(n) == NodeKind::Text
+                    && self
+                        .dast
+                        .str(n)
+                        .contains(|c: char| c != ',' && !c.is_whitespace())
+            });
+        if text
+            && written.is_none()
+            && !items
+                .iter()
+                .any(|&i| composite(i) || i.plays(Role::Refused))
+            && settle(None, &items).is_ok_and(|s| s.ty.plays(Role::ItemList))
+        {
+            let math = settle(None, &[]).map(|s| s.ty)?;
+            items.push(entry(math).unwrap_or(math));
+        }
         settle(written.as_deref(), &items)
     }
 
@@ -1029,8 +1052,13 @@ impl Outlining<'_> {
     /// A repeat written in list `e` of template `t` whose iterations each
     /// hold a repeat or a collect would make the list's items lists: an
     /// error at the repeat, boxed (LISTS-2.11), as a reference to one is.
+    /// So is one whose iterations each hold a component and text beside it,
+    /// in a list of values: several items, of which the text would be left
+    /// out.
     fn repeats_of_collections(&mut self, t: TemplateId, e: ElemId) {
         let kids: Vec<ElemId> = self.rd().elem_children(t, e);
+        let own = self.outlined(t).elems[e.index()].component_type;
+        let values = !own.plays(Role::ItemList) && own.list_entry().is_some();
         for k in kids {
             let row = &self.outlined(t).elems[k.index()];
             let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
@@ -1041,14 +1069,26 @@ impl Outlining<'_> {
                 .elems
                 .iter()
                 .any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }));
-            if nested && node != NodeId::NONE {
+            let held = &self.outlined(template).children;
+            let mixed = values
+                && held.iter().any(|c| matches!(c, Child::Elem(_)))
+                && held.iter().any(
+                    |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
+                );
+            if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
                 self.boxes.box_in_place(
                     &self.settled.templates,
                     &mut self.tables,
                     t,
                     k,
-                    Error::RepeatOfLists(shown),
+                    if nested {
+                        Error::RepeatOfLists(shown)
+                    } else {
+                        Error::Unsupported(format!(
+                            "{shown} in a list of values, each of its iterations a component and text beside it: write one of them, or each in a tag"
+                        ))
+                    },
                 );
             }
         }
@@ -1076,7 +1116,7 @@ impl Outlining<'_> {
 
     /// The `<group>` children of list `e` of template `t` that are lists
     /// (LISTS-2.11): one holding text that splits into several pieces, or
-    /// one reference to a repeat or a collect.
+    /// one reference to a repeat, a collect or a list of values.
     fn groups_that_are_lists(&mut self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         let d = self.dast;
         let kids: Vec<ElemId> = self.rd().elem_children(t, e);
@@ -1120,10 +1160,11 @@ impl Outlining<'_> {
                         })
                         .and_then(|p| self.rd().static_target(&self.ar, t, p))
                         .is_some_and(|(rt, x)| {
-                            matches!(
-                                self.outlined(rt).elems[x.index()].body,
-                                Body::Repeat { .. } | Body::Collect { .. }
-                            )
+                            let el = &self.outlined(rt).elems[x.index()];
+                            matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
+                                || el.component_type.list_entry().is_some()
+                                || el.component_type.tag() == "list"
+                                || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
                         })
                 }
                 // A copy of a repeat or a collect, rebuilt where it is
