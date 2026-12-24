@@ -6,11 +6,11 @@
         "deferred_properties": 269,
         "missing_by_kind": {
             "attribute echo": 16,
-            "computed": 131,
-            "meta": 4,
+            "computed": 120,
+            "meta": 5,
             "style": 9
         },
-        "missing_properties": 160,
+        "missing_properties": 150,
         "probed_tags": 269,
         "properties": 6164,
         "property_errors": 21,
@@ -208,7 +208,8 @@
         "bestFitLine": {
             "attributes": 22,
             "missing": {
-                "computed": ["latex", "text", "data"]
+                "computed": ["variables", "equation", "latex", "text", "data"],
+                "meta": ["draggable"]
             },
             "properties": 37,
             "refused": [
@@ -410,7 +411,7 @@
         "clampFunction": {
             "attributes": 35,
             "missing": {
-                "computed": ["expandSpecified", "expand", "latex", "text"],
+                "computed": ["expand", "latex", "text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
@@ -655,7 +656,6 @@
         "derivative": {
             "attributes": 35,
             "missing": {
-                "computed": ["expandSpecified"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
@@ -722,9 +722,7 @@
         },
         "ellipsis": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -737,7 +735,12 @@
         "endpoint": {
             "attributes": 30,
             "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
+                "computed": [
+                    "numDimensions",
+                    "xs",
+                    "numDimensionsForConstraints",
+                    "z"
+                ]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -788,7 +791,12 @@
         "equilibriumPoint": {
             "attributes": 30,
             "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
+                "computed": [
+                    "numDimensions",
+                    "xs",
+                    "numDimensionsForConstraints",
+                    "z"
+                ]
             },
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
@@ -892,9 +900,7 @@
         },
         "function": {
             "attributes": 33,
-            "missing": {
-                "computed": ["expandSpecified"]
-            },
+            "missing": {},
             "properties": 52,
             "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
         },
@@ -1132,17 +1138,13 @@
         },
         "lq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
         "lsq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -1224,9 +1226,7 @@
         },
         "mdash": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -1258,9 +1258,7 @@
         },
         "men": {
             "attributes": 10,
-            "missing": {
-                "computed": ["math"]
-            },
+            "missing": {},
             "properties": 18,
             "refused": []
         },
@@ -1295,7 +1293,7 @@
         "mrow": {
             "attributes": 11,
             "missing": {
-                "computed": ["anchor", "math"],
+                "computed": ["anchor"],
                 "meta": ["draggable"]
             },
             "properties": 18,
@@ -1303,17 +1301,13 @@
         },
         "nbsp": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
         "ndash": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -1472,7 +1466,7 @@
         "piecewiseFunction": {
             "attributes": 27,
             "missing": {
-                "computed": ["expandSpecified", "text"],
+                "computed": ["text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 51,
@@ -1687,17 +1681,13 @@
         },
         "rq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
         "rsq": {
             "attributes": 6,
-            "missing": {
-                "computed": ["text"]
-            },
+            "missing": {},
             "properties": 8,
             "refused": ["disabled"]
         },
@@ -2177,7 +2167,7 @@
         "wrapFunctionPeriodic": {
             "attributes": 35,
             "missing": {
-                "computed": ["expandSpecified", "expand", "latex", "text"],
+                "computed": ["expand", "latex", "text"],
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
