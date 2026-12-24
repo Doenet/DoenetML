@@ -93,6 +93,12 @@ component! {
         radius: Scalar,
         through: Points(3),
         draggable: Flag(true),
+        // Read back as written (their echoes); a circle is drawn as one
+        // whatever they say.
+        flipFunction: Text,
+        numDiscretizationPoints: Text,
+        splineTension: Text,
+        splineForm: Text,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
