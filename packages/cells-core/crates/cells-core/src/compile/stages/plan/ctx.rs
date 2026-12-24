@@ -1265,6 +1265,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (#2989).
     pub(crate) fn coords(&mut self, nodes: &[NodeId]) -> Result<Vec<Source>> {
         let scope = self.scope_for(nodes);
+        if let Some(coords) = self.coords_with_lists(scope, nodes)? {
+            return Ok(coords);
+        }
         match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
             Ok(xy) => Ok(xy.into()),
             Err(e @ Error::BadMath { .. }) => {
@@ -1279,6 +1282,79 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// [`Self::coords`] of a tuple an entry of which is a list whose
+    /// entries the DoenetML fixes (`($l, 7)`, `($l)`): the list's entries
+    /// spliced among the coordinates, as a math in brackets reads them
+    /// (LISTS-2.9, #4315). None when no entry is such a list; the plans
+    /// made to look are dropped then.
+    fn coords_with_lists(
+        &mut self,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Result<Option<Vec<Source>>> {
+        let d = self.p.rd.dast;
+        if !nodes
+            .iter()
+            .any(|&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element))
+        {
+            return Ok(None);
+        }
+        let n_refs = self.p.ar.refs.len();
+        let Ok((toks, src)) = self.p.rd.math_tokens(&mut self.p.ar, self.t, scope, nodes) else {
+            self.p.ar.truncate_refs(n_refs);
+            return Ok(None);
+        };
+        let Some(entries) = expr::tuple_entries(&toks) else {
+            self.p.ar.truncate_refs(n_refs);
+            return Ok(None);
+        };
+        let mut spliced = false;
+        let mut out = vec![Token::LParen];
+        let mut first = true;
+        for entry in entries {
+            let pieces: Vec<Vec<Token>> = match entry[..] {
+                [Token::Cell(p)] if self.p.rd.names_a_list(&self.p.ar, self.t, p) => {
+                    let listed = self.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)?;
+                    let refs: Option<Vec<Vec<Token>>> = listed
+                        .into_iter()
+                        .map(|le| match le {
+                            ListEntry::Ref(q) if q != p => Some(vec![Token::Cell(q)]),
+                            _ => None,
+                        })
+                        .collect();
+                    match refs {
+                        Some(refs) => {
+                            spliced = true;
+                            refs
+                        }
+                        // One whose length follows a value: none is spliced,
+                        // rather than some, which would shift the others.
+                        None => {
+                            self.p.ar.truncate_refs(n_refs);
+                            return Ok(None);
+                        }
+                    }
+                }
+                _ => vec![entry.clone()],
+            };
+            for piece in pieces {
+                if !first {
+                    out.push(Token::Comma);
+                }
+                first = false;
+                out.extend(piece);
+            }
+        }
+        out.push(Token::RParen);
+        if !spliced {
+            self.p.ar.truncate_refs(n_refs);
+            return Ok(None);
+        }
+        self.p
+            .rd
+            .coords_from_tokens(&mut self.p.ar, self.t, &out, src)
     }
 
     /// Children or an attribute read as a value, not blank: a reference,
@@ -1745,6 +1821,43 @@ impl<'a> PlanCtx<'_, 'a> {
             .then_some(nodes)
     }
 
+    /// Whether attribute `name` is written as one tuple of several entries,
+    /// `(2, 3)` or `($a, $b)`, a reference or an element in it standing
+    /// for one value (LISTS-1.7: a tuple is one input, #4759).
+    pub(crate) fn attr_written_tuple(&self, name: &str) -> bool {
+        let Some(nodes) = self.written_attr_nodes(name) else {
+            return false;
+        };
+        let d = self.p.rd.dast;
+        let mut text = String::new();
+        for &n in &nodes {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                NodeKind::Macro | NodeKind::Element => text.push('$'),
+                NodeKind::Other => {}
+            }
+        }
+        let text = text.trim();
+        let Some(inner) = text.strip_prefix('(').and_then(|t| t.strip_suffix(')')) else {
+            return false;
+        };
+        // One bracket pair around it all, with a comma at its top level.
+        let mut depth = 0i32;
+        let mut comma = false;
+        for c in inner.chars() {
+            match c {
+                '(' | '[' | '{' => depth += 1,
+                ')' | ']' | '}' => depth -= 1,
+                ',' if depth == 0 => comma = true,
+                _ => {}
+            }
+            if depth < 0 {
+                return false;
+            }
+        }
+        depth == 0 && comma
+    }
+
     pub(crate) fn written_attr_nodes(&self, name: &str) -> Option<Vec<NodeId>> {
         let node = self.node();
         if node == NodeId::NONE {
@@ -1752,6 +1865,63 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let d = self.p.rd.dast;
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
+    }
+
+    /// How many inputs the function reference `p` names takes, where its
+    /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
+    /// `<derivative>` written with no extend, copy or `derivVariables` and
+    /// its content as text, its `variables` (or
+    /// `variable`) written as literal names, else its literal `numInputs`,
+    /// else one. None where a reference or a value may decide it.
+    pub(crate) fn referent_num_inputs(&self, p: RefId) -> Option<usize> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let rd = &self.p.rd;
+        let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
+        let row = rd.referent_row(rt, re);
+        let node = row.node;
+        if node == NodeId::NONE || !row.component_type.plays(crate::components::Role::Function) {
+            return None;
+        }
+        let d = rd.dast;
+        let written = |name: &str| d.attr_peek(node, name);
+        // A derivative's `derivVariables` decide its inputs too.
+        if ["extend", "copy", "derivVariables", "derivVariable"]
+            .iter()
+            .any(|a| written(a).is_some())
+        {
+            return None;
+        }
+        // Its content written as text alone: a reference or an element
+        // there may bring its variables.
+        if d.children(node)
+            .iter()
+            .any(|&c| d.kind(c) != NodeKind::Text)
+        {
+            return None;
+        }
+        let names = |a| {
+            rd.attr_text(a).map(|t| {
+                t.split(|c: char| c.is_whitespace() || c == ',')
+                    .filter(|s| !s.is_empty())
+                    .count()
+            })
+        };
+        match (
+            written("variables").or(written("variable")),
+            written("numInputs"),
+        ) {
+            (Some(a), _) => names(a).filter(|&n| n > 0),
+            (None, Some(a)) => rd
+                .attr_text(a)?
+                .trim()
+                .parse::<usize>()
+                .ok()
+                .filter(|&n| n > 0),
+            (None, None) => Some(1),
+        }
     }
 
     /// How the number reference `p` names shows its digits, when the
@@ -2100,6 +2270,15 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .own_math_text(nodes, crate::compile::ir::MathRead::default())?;
         self.sym_math(nodes, &mt)
+    }
+
+    /// `f`, the math it plans read as one value, where a list outside
+    /// brackets is a type mismatch (LISTS-1.7): an operator's on one.
+    pub(crate) fn reading_one_value<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let was = std::mem::replace(&mut self.p.ar.one_value_math, true);
+        let r = f(self);
+        self.p.ar.one_value_math = was;
+        r
     }
 
     /// Math text `nodes` read with `opts`, as a `<math>`'s own text is

@@ -111,12 +111,15 @@ impl<'a> Planning<'a> {
                     let bind = def.bind.unwrap();
                     let site = &sites[si];
                     let source = match self.rd.single_macro(a) {
-                        Some(m) => Source::reference(self.rd.plan_ref(
-                            &mut self.ar,
-                            site.t,
-                            site.scope,
-                            m,
-                        )?),
+                        Some(m) => {
+                            let p = self.rd.plan_ref(&mut self.ar, site.t, site.scope, m)?;
+                            // Past an end the DoenetML fixes
+                            // (`bindValueTo="$l[5]"` of a list of three): an
+                            // error where it is written (DIAGNOSTICS-2.7,
+                            // #3075).
+                            self.error_past_fixed_end(site.t, p);
+                            Source::reference(p)
+                        }
                         // An expression is a math recomputed from its
                         // references, which takes a write as a `<math>`
                         // does (ATTRIBUTES-1.3, INTERACTION-1.3, ADR 0113).
@@ -304,7 +307,7 @@ impl<'a> Planning<'a> {
                             )?,
                         };
                         let source = self.read_at_site(site, source);
-                        self.read_as_number(t, component_type, pi, source, &mut hidden)
+                        self.read_as_number(t, component_type, pi, source, &mut hidden, true)
                     }
                 },
                 // Wired by the build from the tree (ADR 0032, decision 4).
@@ -430,7 +433,9 @@ impl<'a> Planning<'a> {
     /// `hidden` after the table; a reference to a text, the number its
     /// text is (`SymKind::TextAsNumber`); otherwise `source` itself. A
     /// reference the records show is a number, a boolean, a point or a
-    /// list is read as it is.
+    /// list is read as it is. With `content`, the reference is what the
+    /// element holds, which reads a text math reads as no number as NaN
+    /// (VALUES-2.8, #4335); an extend reads it as missing (REFERENCES-1.1).
     pub(super) fn read_as_number(
         &self,
         t: TemplateId,
@@ -438,6 +443,7 @@ impl<'a> Planning<'a> {
         pi: usize,
         source: Source,
         hidden: &mut Vec<Source>,
+        content: bool,
     ) -> Source {
         use crate::components::TextKind;
         let shows_number = matches!(
@@ -461,7 +467,9 @@ impl<'a> Planning<'a> {
             // missing (REFERENCES-2.2; ADR 0064 §3).
             Some(ValueKind::Text) if shows_number || declared_number => {
                 hidden.push(source);
-                let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber);
+                let op = crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber {
+                    nan: content,
+                });
                 Source::computed(op, vec![held])
             }
             // A math is the number it is, its handle no number (an
@@ -733,7 +741,7 @@ impl<'a> Planning<'a> {
                 .rd
                 .value_children(&mut self.ar, t, scope, nodes.clone())?;
             let source = self.plan_value_children(t, e, scope, &value, false)?;
-            let source = self.read_as_number(t, component_type, pi, source, hidden);
+            let source = self.read_as_number(t, component_type, pi, source, hidden, true);
             args.push(port(hidden, source));
         }
         let n = crate::limits::byte(args.len() - 1);

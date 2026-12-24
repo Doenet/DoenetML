@@ -70,7 +70,11 @@ impl<'c> Stamp<'c> {
     fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
         if self.value_type(target) == PortType::Text {
-            let number = self.op(t, OpSpec::Sym(SymKind::TextAsNumber), vec![target]);
+            let number = self.op(
+                t,
+                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                vec![target],
+            );
             self.label(number, target, &label);
             return (number, Label::new());
         }
@@ -100,7 +104,7 @@ impl<'c> Stamp<'c> {
                     format!("${shown}")
                 };
                 self.fail(Error::Unsupported(format!(
-                    "`{shown}` names several values where one is read (a value in math, or an item of a list): a list, or a choice or a select showing one, is not passed through as items"
+                    "`{shown}` names several values (a point's coordinates, or the items of a list, or of a choice or a select showing one) where one is read: a value in math, or an item of a list"
                 )));
                 self.or_missing(None)
             }

@@ -117,25 +117,6 @@ steps:
               - { level: info, marks: "$$f(($a, $b))", code: doenet-w0249 }
               - { level: warning, marks: '<evaluate function="$f" input="(2, 3)"/>', code: doenet-w0249 }
               - { level: warning, marks: "$$f((2, 3))", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4759, #4295"
-        reason: "a tuple given to a function of two variables is its two inputs, one of one variable at a tuple is a blank, and no count of inputs gives a diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no info at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'after the load: no info at "$$f($t)"'
-            - 'after the load: no info at "<evaluate function=\"$f\" input=\"($a, $b)\"/>"'
-            - 'after the load: no info at "$$f(($a, $b))"'
-            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
-            - 'after the load: no warning at "$$f((2, 3))"'
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): no info at "<evaluate function=\"$f\" input=\"$t\"/>"'
-            - 'after step 1 (typeMath): no info at "$$f($t)"'
-            - 'after step 1 (typeMath): no info at "<evaluate function=\"$f\" input=\"($a, $b)\"/>"'
-            - 'after step 1 (typeMath): no info at "$$f(($a, $b))"'
-            - 'after step 1 (typeMath): no warning at "<evaluate function=\"$f\" input=\"(2, 3)\"/>"'
-            - 'after step 1 (typeMath): no warning at "$$f((2, 3))"'
 ```
 
 ```yaml case
@@ -166,15 +147,6 @@ expect:
         - { level: warning, marks: "$$f(pi, pi/2)", code: doenet-w0249 }
         - { level: warning, marks: '<evaluate function="$f" input="pi pi/2 3 3"/>', code: doenet-w0249 }
         - { level: warning, marks: "$$f(pi, pi/2, 3, 3)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4295"
-        reason: "no count of inputs gives a diagnostic"
-        fails:
-            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"pi pi/2\"/>"'
-            - 'after the load: no warning at "$$f(pi, pi/2)"'
-            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"pi pi/2 3 3\"/>"'
-            - 'after the load: no warning at "$$f(pi, pi/2, 3, 3)"'
 ```
 
 ```yaml case

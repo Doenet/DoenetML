@@ -873,14 +873,9 @@ steps:
     - { do: reload, expect: { shows: "[b] b, q, s [q][s] b, q, s b, q, s [graph: point, polygon] 7, 8 (1, 1), (2, 2), (0, 4) [true] b, q, s | b, q, s | b, q, s | 5, 6 | (1, 1), (3, 0), (0, 4)" } }
 expectedFailures:
     cells:
-        ref: "#4439, #2989, #3462, #4467"
-        reason: "the copyWithState of the lists of maths shows nothing; a point has no xs property; a copyWithState of an extend of a polygon's vertices follows a later drag; the piece typed into is lost on reload"
+        ref: "#4439, #3462, #4467"
+        reason: "a copyWithState of an extend of a polygon's vertices follows a later drag, and the lists made after the change show nothing"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (drag): shows"
-            - "after step 4 (drag): shows"
             - "after step 5 (setBoolean): shows"
             - "after step 6 (typeMath): shows"
             - "after step 7 (drag): shows"
@@ -1697,16 +1692,6 @@ doenetML: |
     <point name="P" displayDigits="2">(1.23456, 2.34567)</point>
     <p><list type="math" copy="$P.xs" displayDigits="3"/> | <list extend="$P.xs" displayDigits="3"/> | <list type="math" copy="$P.xs" displayDecimals="3"/> | <list type="number" copy="$P.xs" displayDigits="3"/> | <list type="math" copy="$P.xs"/></p>
 expect: { shows: "(1.2, 2.3) 1.23, 2.35 | 1.23, 2.35 | 1.235, 2.346 | 1.23, 2.35 | 1.2, 2.3" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point has no xs property: each list is an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\" displayDecimals=\"3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"number\" copy=\"$P.xs\" displayDigits=\"3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" copy=\"$P.xs\"/>"'
 ```
 ```yaml case
 name: a copy of a tag made from a property keeps the display settings the tag showed, taken from the source or its default, as the source changes

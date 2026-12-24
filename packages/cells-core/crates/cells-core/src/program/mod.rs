@@ -1293,7 +1293,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SizeText { .. }
         | SymKind::TextOnBlank
         | SymKind::TextNumber
-        | SymKind::TextAsNumber
+        | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
         | SymKind::ShownTextAsMath
         | SymKind::LatexAsMath
@@ -1881,12 +1881,23 @@ fn run_text(
                 _ => MISSING,
             };
         }
-        SymKind::TextAsNumber => {
+        SymKind::TextAsNumber { nan } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                engine.number_of_text(text)
+                let x = engine.number_of_text(text);
+                // A text math reads as a math that is no number (`hello`)
+                // is NaN; one it reads as the blank, or as one holding
+                // it, is the blank (VALUES-2.8, #4335).
+                if nan && is_missing(x) && {
+                    let h = engine.math_of_text(text);
+                    !engine.is_blank(h)
+                } {
+                    f64::NAN
+                } else {
+                    x
+                }
             };
         }
         SymKind::TextAsMath => {
@@ -2261,9 +2272,12 @@ pub fn eval_function_at(
     else {
         return blank;
     };
-    // One input with entries is spread over the variables, as the current
-    // core spreads a vector: for a function of one variable, too many.
+    // One input that is a list is spread over the variables, as the
+    // current core gives a list's items; a tuple or a vector is one input
+    // (LISTS-1.7, #4759), so a function of two variables given one is the
+    // blank, and one of one variable is at the tuple.
     if let [x] = xs[..]
+        && engine.is_list(x.to_value())
         && let Some(entries) = engine.entries(x)
     {
         xs = entries;
