@@ -45,6 +45,8 @@ export interface OracleOutcome {
         | "no-js-graph";
     /** Whether the XML is the same once normalized, and the warnings. */
     xmlSame?: boolean;
+    /** The XML the same once handles are renamed by order of appearance. */
+    xmlSameButHandles?: boolean;
     warningsSame?: boolean;
     /** What differs, one cause per entry, for sorting. */
     causes?: string[];
@@ -63,8 +65,39 @@ export function normalizeXml(xml: string): string {
         .replace(/>\s+</g, "><")
         .replace(/-?\d+\.\d+(?:e[-+]?\d+)?/gi, (n) => {
             const v = Number(n);
-            return Number.isFinite(v) ? String(Number(v.toPrecision(10))) : n;
+            if (!Number.isFinite(v)) return n;
+            // Rounding noise about zero (7.4e-17 for 0) is zero.
+            if (Math.abs(v) < 1e-12) return "0";
+            return String(Number(v.toPrecision(10)));
         });
+}
+
+/**
+ * The XML with each handle (`at="…"`) renamed by its order of appearance,
+ * in every place it is used (`ref`, a function's name): two drawings that
+ * differ only in how their handles are numbered are then the same. The
+ * cores number handles by component index, which the cells core does not
+ * share for what it leaves out of its view (a hidden point).
+ */
+export function canonicalHandles(xml: string): string {
+    const handles: string[] = [];
+    for (const m of xml.matchAll(/\bat="([^"]+)"/g)) {
+        if (!handles.includes(m[1])) handles.push(m[1]);
+    }
+    // Longest first, so that `curve_0` is not replaced inside `curve_0_1`;
+    // each into a placeholder no handle can match.
+    const order = handles
+        .map((h, i) => ({ h, i }))
+        .sort((a, b) => b.h.length - a.h.length);
+    let out = xml;
+    for (const { h, i } of order) {
+        const escaped = h.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        out = out.replace(
+            new RegExp(`(?<![A-Za-z0-9_\u0001])${escaped}(?![A-Za-z0-9])`, "g"),
+            `\u0001${i}\u0001`,
+        );
+    }
+    return out.replace(/\u0001(\d+)\u0001/g, "h$1");
 }
 
 /** A warning as compared: its code and arguments (positions aside). */
@@ -149,6 +182,13 @@ export function compareCase(
         xmlSame = false;
         causes.push("hasAuthorAnnotations differs");
     }
+    const handlesOnly =
+        !xmlSame &&
+        jsXmls.length === cellsXmls.length &&
+        jsXmls.every(
+            (x, i) => canonicalHandles(x) === canonicalHandles(cellsXmls[i]),
+        );
+    if (handlesOnly) causes.push("xml: handle numbering only");
     const jsWarnings = js.warnings.map(warningKey).sort();
     const cellsWarnings = cells.warnings.map(warningKey).sort();
     const warningsSame =
@@ -172,6 +212,7 @@ export function compareCase(
         case: c,
         status: xmlSame && warningsSame ? "identical" : "different",
         xmlSame,
+        xmlSameButHandles: xmlSame || handlesOnly,
         warningsSame,
         causes: [...new Set(causes)],
         js: { xmls: js.xmls, warnings: jsWarnings },
@@ -200,6 +241,7 @@ function counts(of: OracleOutcome[]) {
     return {
         identical: of.filter((o) => o.status === "identical").length,
         xmlIdentical: of.filter((o) => o.xmlSame).length,
+        xmlIdenticalButHandles: of.filter((o) => o.xmlSameButHandles).length,
         warningsIdentical: of.filter((o) => o.warningsSame).length,
         of: of.length,
     };

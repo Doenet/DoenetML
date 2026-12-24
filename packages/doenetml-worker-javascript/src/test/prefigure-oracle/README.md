@@ -40,7 +40,12 @@ The cells side reads `packages/cells-core/pkg/cells_wasm_bg.wasm`, and
 ## Comparison (`compare.ts`)
 
 - Both sides get the same normalization: whitespace between tags is dropped,
-  and each decimal is written to 10 significant digits.
+  and each decimal is written to 10 significant digits (and one under 1e-12
+  as 0, rounding noise).
+- `xmlIdenticalButHandles` also counts drawings that differ only in how their
+  handles are numbered (`canonicalHandles`, cause "xml: handle numbering
+  only"): the cores number them by component index, which the cells view
+  does not share for what it leaves out (a hidden point).
 - A document's graphs (those not inside a graph) and charts are compared in
   document order, with `hasAuthorAnnotations`. The cells side calls
   `graphToPrefigure`, which sends a chart to `chartToPrefigure`.
