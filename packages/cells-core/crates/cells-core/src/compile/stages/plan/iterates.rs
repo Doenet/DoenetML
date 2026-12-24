@@ -779,6 +779,21 @@ impl<'a> Planning<'a> {
         Source::constant(0.0)
     }
 
+    /// The item of iterations `sub`, entry `q` of the list `base` names,
+    /// shows by that entry's display settings, then by the list's
+    /// (LISTS-1.4, #3810).
+    fn item_shows_by_entry(&mut self, sub: TemplateId, base: &RefPlan, q: RefId) {
+        let mut of = base.clone();
+        of.hops += 1;
+        of.prop = None;
+        of.entries.clear();
+        of.node = NodeId::NONE;
+        let of = self.ar.push_ref(of);
+        let item = &mut self.tables[sub.index()].plans[0];
+        item.settings_entry = Some(q);
+        item.settings_from = Some(of);
+    }
+
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
@@ -853,6 +868,7 @@ impl<'a> Planning<'a> {
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
                 let q = self.ar.push_ref(plan);
+                self.item_shows_by_entry(sub, &base, q);
                 let n_table = it.prop_defs().len();
                 let (entry, hidden) = self.typed_entry(t, e, it, q, EntriesOf::Handle)?;
                 Some(
@@ -908,7 +924,8 @@ impl<'a> Planning<'a> {
         // Over a list of points, one iteration per point, as many as it
         // has now; the item a point whose coordinates are those of entry
         // `i`, as `$pl[$i]` reads them (ADR 0041, #3825).
-        if ty.lists_points()
+        // Over a sort of points, likewise.
+        if (ty.lists_points() || self.rd.orders_only_points(rt, re))
             && base.prop.is_none()
             && base.entries.is_empty()
             && let Some(it) = item
@@ -917,6 +934,7 @@ impl<'a> Planning<'a> {
                 .prop_defs()
                 .iter()
                 .position(|d| d.from == PropFrom::ListLen)
+                .or_else(|| ty.live_len())
         {
             let index = self.iteration_index(body)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
@@ -1029,6 +1047,7 @@ impl<'a> Planning<'a> {
             self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Some(());
         }
+        let mut settings_from = None;
         let (count, props) = if let (Some(declared), Some(count)) = (ty.def().item, ty.count_prop())
         {
             // A structural sequence: its count's cell, and iteration `i`'s
@@ -1146,6 +1165,18 @@ impl<'a> Planning<'a> {
                     display: RefDisplay::Spelled("(iteration index)".into()),
                     node: NodeId::NONE,
                 });
+                // It shows by its entry's display settings, the list's row
+                // at the iteration's place (LISTS-2.3).
+                let mut shows = plan.clone();
+                shows.entries.push(EntryIndex {
+                    index: IndexPlan {
+                        terms: vec![IndexTerm::Iter(0)],
+                    },
+                    width: 1,
+                });
+                shows.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+                shows.node = NodeId::NONE;
+                settings_from = Some(self.ar.push_ref(shows));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
                         terms: vec![IndexTerm::Cell(index, false)],
@@ -1155,6 +1186,7 @@ impl<'a> Planning<'a> {
                 plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                 plan.node = NodeId::NONE;
                 let q = self.ar.push_ref(plan);
+                self.item_shows_by_entry(sub, &base, q);
                 let n_table = it.prop_defs().len();
                 let (entry, hidden) = {
                     let have = self
@@ -1188,6 +1220,7 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
+            self.tables[sub.index()].plans[0].settings_from = settings_from;
         }
         Some(())
     }

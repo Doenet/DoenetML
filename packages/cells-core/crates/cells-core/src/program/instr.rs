@@ -2213,6 +2213,7 @@ mod arity {
             OpSpec::Vec(VecOp::ProjectLine),
             OpSpec::Vec(VecOp::First { n: 3 }),
             OpSpec::Vec(VecOp::Choose { n: 3 }),
+            OpSpec::Vec(VecOp::ChooseY { n: 3 }),
             OpSpec::Vec(VecOp::Follow),
             OpSpec::Vec(VecOp::WeightedMean { n: 3 }),
             OpSpec::Vec(VecOp::Clamp),
@@ -2546,6 +2547,7 @@ mod arity {
                 VecOp::ProjectLine => 8,
                 VecOp::First { .. } => 9,
                 VecOp::Choose { .. } => 10,
+                VecOp::ChooseY { .. } => 171,
                 VecOp::Follow => 150,
                 VecOp::WeightedMean { .. } => 11,
                 VecOp::Clamp => 12,
@@ -2732,7 +2734,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 171;
+    const N_TAGS: usize = 172;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

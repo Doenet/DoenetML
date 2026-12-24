@@ -5074,12 +5074,6 @@ expect:
               marks: <sort><text>b</text><number>3</number></sort>,
               code: doenet-e0076,
           }
-expectedFailures:
-    cells:
-        ref: "#3857"
-        reason: "a sorted entry loses its source's displayDigits: 1.23"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10734,11 +10728,6 @@ expectedFailures:
             - "after the load: s shows"
             - "after the load: h shows"
             - 'after the load: unexpected error doenet-e0004 at "displayDigits=\"3\""'
-    cells:
-        ref: "#4658"
-        reason: "the sort's displayDigits wins over the one written on the number in it: 2.72"
-        fails:
-            - "after the load: s shows"
 ```
 
 ```yaml case

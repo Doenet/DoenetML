@@ -358,6 +358,8 @@ impl<'c> Stamp<'c> {
                         .map(|digits| self.slot(*c, digits)),
                     _ => None,
                 };
+                // Or an entry of a list that decides its entries are
+                // booleans (a sort's), as the build has it.
                 let boolean = match &at {
                     At::Comp(Comp::Elem(rt_t, re)) => {
                         prop.of.prop_by_element(prop.sel)
@@ -365,7 +367,10 @@ impl<'c> Stamp<'c> {
                                 == Some(Role::BooleanValue.ty())
                     }
                     _ => false,
-                };
+                } || matches!(&at, At::Comp(c)
+                    if prop.sel == PropSel::At(PropAt::List)
+                        && !self.c.plans.refs[p.index()].entries.is_empty()
+                        && self.shape(*c).own == Some(crate::components::EntryKind::Boolean));
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
                 // where it holds one, as the build places it.

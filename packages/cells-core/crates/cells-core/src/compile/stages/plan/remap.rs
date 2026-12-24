@@ -336,7 +336,10 @@ impl<'a> Remap<'a> {
         for s in &mut plan.props {
             self.source(ar, s);
         }
-        for p in [&mut plan.from, &mut plan.extend].into_iter().flatten() {
+        for p in [&mut plan.from, &mut plan.extend, &mut plan.settings_entry]
+            .into_iter()
+            .flatten()
+        {
             *p = self.reference(ar, *p);
         }
         for (_, p) in &mut plan.links {
@@ -349,6 +352,7 @@ impl<'a> Remap<'a> {
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
                 EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
+                EntryOf::Operand(p) => Some((k, EntryOf::Operand(self.reference(ar, p)))),
             })
             .collect();
         for by in &mut plan.hold.0 {
@@ -388,7 +392,7 @@ impl Planning<'_> {
                 Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
-            if super::attrs::is_seeded_leaf(source) {
+            if super::attrs::is_seeded_leaf(source, &self.ar.coord_exprs) {
                 *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
             } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                 *source = Source::alias(arg);
@@ -555,6 +559,13 @@ impl Planning<'_> {
                 if let Err(error) = self.plan_style_number(t, to) {
                     self.box_in_place(t, to, error);
                 }
+            }
+        }
+        for &x in &under {
+            if let Some(&to) = clone_of.get(&x).filter(|&&to| (wt, x) != (t, to))
+                && let Err(error) = self.hold_where_it_sits(t, to, (wt, x))
+            {
+                self.box_in_place(t, to, error);
             }
         }
         for mut share in shares {

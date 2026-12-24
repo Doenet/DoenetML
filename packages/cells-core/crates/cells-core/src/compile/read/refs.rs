@@ -121,6 +121,14 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The template and element that hold template `t`, if any does.
+    pub(in crate::compile) fn outlined_parent(
+        &self,
+        t: TemplateId,
+    ) -> Option<(TemplateId, ElemId)> {
+        self.outlined(t).parent
+    }
+
     /// The template `hops` levels up from `t`: the one a plan's names are
     /// looked up in.
     pub(in crate::compile) fn template_up(&self, mut t: TemplateId, hops: u32) -> TemplateId {
@@ -1546,6 +1554,7 @@ impl<'a> SourceReader<'a> {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
                 .walk_value_text(ar, t, scope, m)
                 .or_else(|| self.walk_entry_hide(ar, t, scope, m))
+                .or_else(|| self.walk_entry_words(ar, t, scope, m))
                 .ok_or(e),
             other => other,
         }
@@ -1951,6 +1960,7 @@ impl<'a> SourceReader<'a> {
                 } else {
                     EntryHide::Own
                 }),
+                words: None,
             });
             return Some(r);
         }
@@ -1979,6 +1989,7 @@ impl<'a> SourceReader<'a> {
                     number: false,
                     hide: true,
                     entry_hide: None,
+                    words: None,
                 });
             }
             return Some(r);
@@ -2010,6 +2021,7 @@ impl<'a> SourceReader<'a> {
                 } else {
                     EntryHide::Own
                 }),
+                words: None,
             });
             return Some(r);
         }
@@ -2043,8 +2055,75 @@ impl<'a> SourceReader<'a> {
                 number: false,
                 hide: true,
                 entry_hide: None,
+                words: None,
             });
         }
+        Some(r)
+    }
+
+    /// A path too deep that ends on `functionSymbols`, or on an index into
+    /// it, after an entry a list made from its own text
+    /// (`$l[1].functionSymbols[1]`, #2987): a math that writes none, so the
+    /// default's, `f, g`. None for a list that writes its own, an entry
+    /// that isn't known to be a math, or an index that names neither.
+    fn walk_entry_words(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<RefId> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        let last = d.macro_parts(m).last()?;
+        if names.len() < 2 || d.strings.get(*names.last()?).trim() != "functionSymbols" {
+            return None;
+        }
+        let r = self
+            .walk_ref_upto(ar, t, scope, m, Some(names.len() - 1))
+            .ok()?;
+        let kind = self
+            .ref_value_kind(ar, t, r)
+            .or_else(|| self.literal_entry_kind(ar, t, r));
+        let plan = &ar.refs[r.index()];
+        let of_list = plan
+            .prop
+            .is_some_and(|p| p.sel == PropSel::At(PropAt::List));
+        if kind != Some(ValueKind::Math) || !of_list || plan.entries.len() != 1 {
+            return None;
+        }
+        let &Step::Elem(e) = plan.steps.last()? else {
+            return None;
+        };
+        let el = &self.outlined(self.template_up(t, plan.hops)).elems[e.index()];
+        if !self.written_text_only(el) || d.attr_peek(el.node, "functionSymbols").is_some() {
+            return None;
+        }
+        let mut indices = d.part_indices(last);
+        let (k, text) = match (indices.next(), indices.next()) {
+            (None, _) => (0, "f, g"),
+            (Some(i), None) => {
+                let display = Written(d, m);
+                let index = self.plan_entry_index(ar, t, scope, i, display).ok()?;
+                match index.constant_value()? {
+                    1 => (1, "f"),
+                    2 => (2, "g"),
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        };
+        let text = ar.intern_literal(d, text);
+        let plan = &mut ar.refs[r.index()];
+        plan.node = m;
+        plan.then = Some(ValueText {
+            latex: false,
+            boolean: false,
+            number: false,
+            hide: false,
+            entry_hide: None,
+            words: Some((k, text)),
+        });
         Some(r)
     }
 
@@ -2185,7 +2264,7 @@ impl<'a> SourceReader<'a> {
                 d.part_indices(part).next().is_none()
                     && matches!(
                         d.strings.get(n).trim(),
-                        "latex" | "text" | "value" | "number"
+                        "latex" | "text" | "value" | "number" | "math"
                     )
             })
             .count();
@@ -2202,10 +2281,9 @@ impl<'a> SourceReader<'a> {
                 .ref_value_kind(ar, t, r)
                 .or_else(|| self.literal_entry_kind(ar, t, r))?;
             if bare {
-                // A point named directly: its default prop, its coordinates.
-                if kind != ValueKind::Point {
-                    return None;
-                }
+                // A point named directly: its default prop, its
+                // coordinates; or an item of a repeat over a list of
+                // values, the value it is (#4378).
                 let plan = &ar.refs[r.index()];
                 let Some(Step::Elem(e)) = plan.steps.last() else {
                     return None;
@@ -2214,6 +2292,15 @@ impl<'a> SourceReader<'a> {
                     return None;
                 }
                 let ty = self.elem(self.template_up(t, plan.hops), *e).component_type;
+                let item = [Role::Value, Role::MathValue].iter().any(|&r| ty.plays(r));
+                // Its text and LaTeX would round by none of its entry's
+                // display settings, so they stay refused.
+                let rounds = names[names.len() - k..]
+                    .iter()
+                    .any(|&n| matches!(d.strings.get(n).trim(), "text" | "latex"));
+                if kind != ValueKind::Point && (!item || rounds) {
+                    return None;
+                }
                 let prop = RefProp::named(ty, ty.def().default_prop?)?;
                 ar.refs[r.index()].prop = Some(prop);
             }
@@ -2232,6 +2319,7 @@ impl<'a> SourceReader<'a> {
                 number: false,
                 hide: false,
                 entry_hide: None,
+                words: None,
             };
             let mut text = of_text.then_some(as_text(false));
             for &n in &names[names.len() - k..] {
@@ -2240,7 +2328,8 @@ impl<'a> SourceReader<'a> {
                     // value or text is itself.
                     ("value", _) | ("text", Some(_)) => {}
                     // A number's number is itself (#4378).
-                    ("number", None) if kind == ValueKind::Number => {}
+                    // So is its math, which shows it as it does.
+                    ("number" | "math", None) if kind == ValueKind::Number => {}
                     // A math's number, as a math.
                     ("number", None) if kind == ValueKind::Math => {
                         text = Some(ValueText {
@@ -2249,6 +2338,7 @@ impl<'a> SourceReader<'a> {
                             number: true,
                             hide: false,
                             entry_hide: None,
+                            words: None,
                         })
                     }
                     // A boolean has no LaTeX (#4378).
@@ -3927,28 +4017,35 @@ impl<'a> SourceReader<'a> {
                                 // of a point (`$P.x`). An index into one names
                                 // nothing in any state, an error at load
                                 // (DIAGNOSTICS-2.7, #4547).
-                                let scalar = matches!(one, PropSel::At(PropAt::Position(_)))
-                                    && component_type
-                                        .prop_type(name)
-                                        .filter(|pt| {
-                                            matches!(pt, crate::components::PropType::Is(_))
-                                        })
-                                        .and_then(|pt| pt.value_kind())
-                                        .is_some_and(|k| {
-                                            matches!(
-                                                k,
-                                                ValueKind::Number
-                                                    | ValueKind::Boolean
-                                                    | ValueKind::Text
-                                            )
-                                        })
-                                    || (point_coord(name).is_some()
-                                        && matches!(
-                                            component_type.default_sel(),
-                                            Some(PropSel::Parts { .. })
-                                        ))
-                                    || (component_type.holds_a_set()
-                                        && component_type.default_sel() == Some(one));
+                                // The words an element writes are entries, one each.
+                                let pieces = component_type.canonical_prop(name)
+                                    == "functionSymbols"
+                                    || one.derived().is_some_and(|(op, _)| {
+                                        crate::components::derived::pieces_split(op).is_some()
+                                    });
+                                let scalar = !pieces
+                                    && (matches!(one, PropSel::At(PropAt::Position(_)))
+                                        && component_type
+                                            .prop_type(name)
+                                            .filter(|pt| {
+                                                matches!(pt, crate::components::PropType::Is(_))
+                                            })
+                                            .and_then(|pt| pt.value_kind())
+                                            .is_some_and(|k| {
+                                                matches!(
+                                                    k,
+                                                    ValueKind::Number
+                                                        | ValueKind::Boolean
+                                                        | ValueKind::Text
+                                                )
+                                            })
+                                        || (point_coord(name).is_some()
+                                            && matches!(
+                                                component_type.default_sel(),
+                                                Some(PropSel::Parts { .. })
+                                            ))
+                                        || (component_type.holds_a_set()
+                                            && component_type.default_sel() == Some(one)));
                                 // How many indices its value takes: a
                                 // matrix's two (a row, then an entry), a list
                                 // of points' two (a point, then a coordinate), a
@@ -3960,9 +4057,7 @@ impl<'a> SourceReader<'a> {
                                         .contains(&component_type.canonical_prop(name))
                                 {
                                     Some(2)
-                                } else if one.derived().is_some_and(|(op, _)| {
-                                    crate::components::derived::pieces_split(op).is_some()
-                                }) {
+                                } else if pieces {
                                     // A piece of a text is a text.
                                     Some(1)
                                 } else {
@@ -6184,9 +6279,26 @@ impl<'a> SourceReader<'a> {
                     let Ok(p) = self.plan_ref(ar, t, e, n) else {
                         return false;
                     };
-                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) {
+                    // A vector is ordered as its displacement, a point.
+                    let vector = || {
+                        self.ref_target_type(ar, t, p)
+                            .ok()
+                            .flatten()
+                            .is_some_and(|ty| ty.resolve_prop("displacement").is_some())
+                            && ar.refs[p.index()].prop.is_none()
+                    };
+                    if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) && !vector() {
                         return false;
                     }
+                    any = true;
+                }
+                NodeKind::Element
+                    if ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+                        ty.resolve_prop("displacement").is_some()
+                            || crate::components::PropType::Is(ty).value_kind()
+                                == Some(ValueKind::Point)
+                    }) =>
+                {
                     any = true;
                 }
                 _ => return false,

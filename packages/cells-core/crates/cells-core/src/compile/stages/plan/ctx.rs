@@ -260,6 +260,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     number: false,
                     hide: false,
                     entry_hide: None,
+                    words: None,
                 }),
             ),
             None => {
@@ -279,6 +280,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 number: false,
                                 hide: false,
                                 entry_hide: None,
+                                words: None,
                             }),
                         ),
                         None => return,
@@ -1862,6 +1864,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// The prop of this very element that `p` names whole
+    /// (`$(v.head)` on `v`).
+    pub(crate) fn own_prop_named(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
+        let plan = &self.p.ar.refs[p.index()];
+        let own = plan.hops == 0
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && self.p.rd.static_target(&self.p.ar, self.t, p) == Some((self.t, self.e));
+        self.ref_prop_name(p).filter(|_| own)
+    }
+
     /// How a reference breaks its text when it names a text's
     /// `characters`, `words` or `list` whole, no index (#2988).
     pub(crate) fn ref_pieces(&self, p: RefId) -> Option<crate::program::text_ops::SplitBy> {
@@ -2942,6 +2955,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.element_rows(self.t, self.e, pieces, n, wide);
     }
 
+    /// Record the operands of a list that orders them itself, whose
+    /// display settings the rows that show them take (#3857).
+    pub(crate) fn operand_rows(&mut self, operands: impl Iterator<Item = Option<RefId>>) {
+        let rows = (0..).zip(operands);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, p)| p.map(|p| (k, EntryOf::Operand(p))))
+            .collect();
+    }
+
     /// A list of components' rows: its children as they stand, the
     /// components written in it and the copies its references make (LISTS-2.5).
     pub(crate) fn component_rows(&mut self) {
@@ -3583,6 +3605,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             number: false,
                             hide: false,
                             entry_hide: Some(EntryHide::Own),
+                            words: None,
                         });
                         self.p.ar.push_ref(one)
                     })

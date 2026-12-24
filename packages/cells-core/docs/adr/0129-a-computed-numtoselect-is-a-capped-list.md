@@ -177,3 +177,14 @@ count and what it reads, so it is the same for the same count, and a
 save and reload, which restores the count, gives the same values. A
 selection (`<selectRandomNumbers>`, `<selectFromSequence>`), which has
 no `resample`, keeps its draw as before.
+
+2026-12-24 (#3847): one collection of a computed count may stand before
+other items of a typed `<list>`: each entry from it on is the collection's
+item while there is one, else the other item as far past them
+(`packed_entries`). An untyped `<list>` types what a sequence, a repeat or
+a collect written among other items makes, one value each; text beside a
+`<group>` of several is `doenet-e0076`, not left out. `<argMin>`,
+`<argMax>`, `<indexOf>` and `<searchSorted>` find their position in the
+list of every item, wherever the collection is written and however many it
+holds. A `<sort>`, a `<shuffle>` and the cumulative operators keep the cap
+of 32 items, showing none past it.
