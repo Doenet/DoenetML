@@ -9210,14 +9210,6 @@ steps:
               sec: { checkWork: { state: unsubmitted } }
               mi1: { correctness: none }
               mi2: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit and submission, not the section's"
-        fails:
-            - "after step 3 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi2: correctness"
-            - "after step 4 (typeMath): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9271,13 +9263,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9317,13 +9302,6 @@ steps:
               sec: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the section's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9363,13 +9341,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9502,16 +9473,6 @@ steps:
               p: { checkWork: { state: correct } }
               m1: { correctness: correct }
               m2: { correctness: correct }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted, and each input is colored by its own answer's credit (#3877)"
-        fails:
-            - "after step 3 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.percent"
-            - "after step 5 (submit): renders m1: correctness"
-            - "after step 5 (submit): renders m2: correctness"
 ```
 
 ```yaml case
@@ -9530,11 +9491,4 @@ steps:
           renders: { d: { checkWork: { state: partial, percent: 50 } } }
           references:
               - { ref: $d.creditAchieved, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted"
-        fails:
-            - "after step 3 (submit): renders d: checkWork.state"
-            - "after step 3 (submit): renders d: checkWork.percent"
 ```

@@ -1006,8 +1006,12 @@ impl Engine {
         desired: Handle,
         value_of: &dyn Fn(u32, bool) -> Option<f64>,
     ) -> Option<Vec<(u32, bool, Handle)>> {
-        let Expr::Add(terms) = self.exprs[template.index()].clone() else {
-            return None;
+        let (terms, product) = match self.exprs[template.index()].clone() {
+            Expr::Add(terms) => (terms, false),
+            // A product's one changeable factor takes the value over the
+            // others (`2$a` set to 5 gives `a` 5/2, ADR 0141).
+            Expr::Mul(terms) => (terms, true),
+            _ => return None,
         };
         let d = self.exprs.get(desired.index())?.clone();
         fn leaves(e: &Expr, out: &mut Vec<String>) {
@@ -1047,10 +1051,24 @@ impl Engine {
                 .filter(|&(j, _)| j != i)
                 .map(|(_, e)| me::substitute(e, &subs))
                 .collect();
-            let w = me::simplify(&Expr::Add(vec![
-                d.clone(),
-                Expr::Neg(Box::new(Expr::Add(others))),
-            ]));
+            let w = if product {
+                let rest = Expr::Mul(others);
+                // A factor of zero, or of no number, takes nothing.
+                let k = self.push(rest.clone());
+                let kv = self.evaluate(k, None);
+                if !(kv.is_finite() && kv != 0.0) {
+                    continue;
+                }
+                me::simplify(&Expr::Mul(vec![
+                    d.clone(),
+                    Expr::Pow(Box::new(rest), Box::new(Expr::Num(Number::Int(-1)))),
+                ]))
+            } else {
+                me::simplify(&Expr::Add(vec![
+                    d.clone(),
+                    Expr::Neg(Box::new(Expr::Add(others))),
+                ]))
+            };
             // A number only, unless it is the sum's one term (a unary plus,
             // `+$a` set to `y`): an expression of another shape (`x + y`
             // set to `x*3`) writes nothing (CORE-REQUESTS row 77).
@@ -2588,7 +2606,7 @@ fn cell_leaves(e: &Expr) -> Vec<(u32, bool)> {
 }
 
 /// `f(x)` for a named function of one argument.
-fn apply(f: &str, x: Expr) -> Expr {
+pub(crate) fn apply(f: &str, x: Expr) -> Expr {
     Expr::Apply(Box::new(Expr::sym(f)), vec![x])
 }
 

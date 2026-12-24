@@ -937,6 +937,28 @@ fn an_error_is_one_box_where_it_is_shown() {
     assert_eq!(drawn_boxes(&doc), 2);
 }
 
+/// An error at a reference names the reference as written, so an author
+/// finds it (#3045): an index after a conditional, which names only the
+/// conditional in its own words.
+#[test]
+fn an_error_at_a_reference_quotes_it_as_written() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean>
+<conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><text>a</text></else></conditionalContent>
+<p>$cc.nope $cc.x.y[2]</p>"#,
+    )
+    .unwrap();
+    let errors = errors(doc.diagnostics());
+    assert!(!errors.is_empty(), "{:?}", doc.diagnostics());
+    for e in errors {
+        assert!(
+            e.message.contains("$cc.nope") || e.message.contains("$cc.x.y[2]"),
+            "{}",
+            e.message
+        );
+    }
+}
+
 /// A style's contrast diagnostic marks the attribute that sets the color
 /// judged: of a text color and a background color, the one written later,
 /// in one element as across elements (#4611).

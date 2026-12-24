@@ -2392,16 +2392,42 @@ impl<'a> PlanCtx<'_, 'a> {
         if row.node == NodeId::NONE {
             return false;
         }
-        let nodes = self.p.rd.dast.children(row.node).to_vec();
-        self.math_text(&nodes).ok().is_some_and(|mt| {
-            let toks = mt.tokens();
-            toks.iter().enumerate().all(|(i, t)| match t {
-                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
-                Token::Ident(name) => {
-                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
-                }
-                _ => true,
-            })
+        let rd = &self.p.rd;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(scope)) = r.steps.last() else {
+            return false;
+        };
+        let rt = rd.template_up(self.t, r.hops);
+        let nodes = rd.dast.children(row.node).to_vec();
+        let Ok(mt) = self.math_text(&nodes) else {
+            return false;
+        };
+        // An input's value is the expression entered: a math, not a number.
+        let reads_input = |m: NodeId| {
+            let d = rd.dast;
+            if d.kind(m) != NodeKind::Macro {
+                return true;
+            }
+            let names = d.macro_path(m);
+            let Some(&first) = names.first() else {
+                return true;
+            };
+            let Ok(Some((hops, e))) = rd.lookup(rt, scope, first) else {
+                return true;
+            };
+            let t = rd.template_up(rt, hops);
+            rd.referent_row(t, e).component_type.def().flags.worked
+        };
+        if mt.macros.iter().any(|&m| reads_input(m)) {
+            return false;
+        }
+        let toks = mt.tokens().to_vec();
+        toks.iter().enumerate().all(|(i, t)| match t {
+            Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+            Token::Ident(name) => {
+                named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+            }
+            _ => true,
         })
     }
 
