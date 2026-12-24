@@ -99,8 +99,6 @@ tagSpecific/addChildren.test.ts
 tagSpecific/afterBooleansAndCycles.test.ts
 tagSpecific/angle.test.ts
 tagSpecific/bestfitline.test.ts
-tagSpecific/booleanoperators.test.ts
-tagSpecific/booleanoperatorsonmath.test.ts
 tagSpecific/cardSort.test.ts
 tagSpecific/clickTarget.test.ts
 tagSpecific/codeEditor.test.ts
@@ -117,7 +115,6 @@ tagSpecific/dragWholeObjectWritesDisagree.test.ts
 tagSpecific/dragWritesOneValueTwice.test.ts
 tagSpecific/editKeepsDimension.test.ts
 tagSpecific/endpoint.test.ts
-tagSpecific/evaluate.test.ts
 tagSpecific/expressionAttributes.test.ts
 tagSpecific/fixedFalseDrags.test.ts
 tagSpecific/fractioninput.test.ts
