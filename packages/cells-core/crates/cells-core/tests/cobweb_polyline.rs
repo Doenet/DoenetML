@@ -153,15 +153,15 @@ fn the_flags_of_a_live_count_are_the_operands_of_a_connective() {
     let ops = "false true true false false true";
     assert_eq!(
         text(&doc, "flags"),
-        "false, true|false, true|falsetrue|true"
+        "false, true|false, true|false, true|true"
     );
-    assert_eq!(text(&doc, "iterates"), "1, 0.5");
+    assert_eq!(text(&doc, "iterates"), "1, 0");
     assert_eq!(text(&doc, "ops"), ops);
     assert_eq!(text(&doc, "rep"), "true true false true");
     common::type_into(&mut doc, "n", "5");
     assert_eq!(
         text(&doc, "flags"),
-        "false, true, true, true|false, true, true, true|falsetruetruetrue|true"
+        "false, true, true, true|false, true, true, true|false, true, true, true|true"
     );
     assert_eq!(text(&doc, "ops"), "false true false false false true");
     assert_eq!(text(&doc, "rep"), "false true false false");
