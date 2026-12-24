@@ -10,6 +10,46 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::error::Result;
 
+/// The point `given` for attribute `name` of a shape drawn in the plane:
+/// one of three coordinates, written or named by a reference, loses its
+/// third, with a warning at the attribute (#2989, #4072).
+fn in_plane(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    given: Option<PointAttr>,
+) -> Result<Option<GivenPoint>> {
+    let point = match given {
+        Some(PointAttr::OtherDims(coords, _)) if coords.len() == 3 => {
+            let mut coords = coords.into_iter();
+            GivenPoint::Tuple([(); 2].map(|()| coords.next().expect("three coordinates")))
+        }
+        Some(PointAttr::Point(GivenPoint::Ref(p))) if ctx.names_three(p) => GivenPoint::Ref(p),
+        given => return given.map(PointAttr::point).transpose(),
+    };
+    let message = format!(
+        "the third coordinate of `{name}` is dropped: a {} is in the plane",
+        ctx.component_type().tag()
+    );
+    let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &[]);
+    Ok(Some(point))
+}
+
+/// Warns, at a list of points or vectors of two coordinates each, that it
+/// drops the third of those of three among `pieces`, elements written in
+/// it or references (#2989): a list of literals and references of any
+/// dimension keeps each its own (`settle_spatial_point_lists`).
+fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
+    let three = pieces.iter().any(
+        |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),
+    );
+    if three {
+        ctx.warn(
+            "cells-dropped-coordinate",
+            "a point of this list has a third coordinate, which is dropped: this list reads two",
+        );
+    }
+}
+
 pub(crate) mod angle;
 pub mod circle;
 mod drag;

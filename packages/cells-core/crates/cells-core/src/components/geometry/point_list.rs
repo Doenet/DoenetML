@@ -76,6 +76,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let pieces = attrs.children;
     let points = ctx.point_entries(pieces.clone(), attrs.maxNumber?)?;
     let n = points.len();
+    super::warn_of_dropped_entries(ctx, &pieces);
     ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::PointList, n);
     let mut list = Vec::with_capacity(n);
