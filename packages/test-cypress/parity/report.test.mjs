@@ -7,6 +7,7 @@ import {
     maskedDiffs,
     asideDepthOnly,
     aggregate,
+    coreCrash,
 } from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
@@ -262,4 +263,22 @@ test("a document with no visible difference isn't ranked, though its DOM differs
     const image = a.ranked.find((c) => c.name === "image");
     assert.equal(image.docs, 1);
     assert.equal(image.example, "shown");
+});
+
+test("a core panic in the console is a crash, with its location and message", () => {
+    const errors = [
+        "Failed to load resource: net::ERR_FAILED",
+        "panicked at crates/cells-core/src/compile/graph/define.rs:114:27:\ninternal error: entered unreachable code",
+        "the cells core trapped: The cells core stopped: panicked at crates/cells-core/src/compile/graph/defi",
+    ];
+    assert.equal(
+        coreCrash(errors),
+        "the cells core crashed: panicked at crates/cells-core/src/compile/graph/define.rs:114:27: internal error: entered unreachable code",
+    );
+    assert.match(
+        coreCrash(["the cells core trapped: x"]),
+        /^the cells core crashed: the cells core trapped/,
+    );
+    assert.equal(coreCrash(["Failed to load resource: net::ERR_FAILED"]), null);
+    assert.equal(coreCrash([]), null);
 });

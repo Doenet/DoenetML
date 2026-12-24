@@ -2831,15 +2831,11 @@ expectedFailures:
         reason: "numItems after a property of several values is refused (cells-path-too-deep)"
         fails:
             - 'after the load: q3 shows'
-            - 'after the load: no error at "$P.xs[2].numItems" quoting ["$P.xs[2].numItems"]'
-            - 'after the load: no error at "$poly.vertices[2].numItems" quoting ["$poly.vertices[2].numItems"]'
             - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$Q.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs[2].numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices[2].numItems"'
 ```
 
 ```yaml case
@@ -2898,7 +2894,7 @@ expectedFailures:
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$s.x"'
     cells:
         ref: "#3852, #4714, #3853"
-        reason: "a property after a select of several is refused (cells-banned), at the text holding it too; after a repeat or a group holding one the error doesn't suggest an index; an index after a group holding a repeat is refused"
+        reason: "a property after a select of several is refused (cells-banned), at the text holding it too; after a group holding one the error doesn't suggest an index; an index after a group holding a repeat is refused"
         fails:
             - 'after the load: t shows'
             - 'after the load: no error at "$s.x" quoting ["$s.x","$s[1].x"]'
@@ -2909,10 +2905,8 @@ expectedFailures:
             - 'after step 1 (reload): unexpected error cells-banned at "$s.x"'
             - 'after step 1 (reload): unexpected error cells-banned at "<text name=\"t\">$s.x</text>"'
             - 'after step 2 (load): q2 shows'
-            - 'after step 2 (load): no error at "$r.x" quoting ["$r.x","$r[1].x"]'
             - 'after step 2 (load): no error at "$g.x" quoting ["$g.x","$g[1].x"]'
             - 'after step 2 (load): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$r.x"'
             - 'after step 2 (load): unexpected error cells-unknown-prop at "$g.x"'
             - 'after step 2 (load): unexpected error cells-banned at "$s.x"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$g[2].P.x"'
@@ -3558,7 +3552,6 @@ expectedFailures:
         reason: "a property after a conditional or a one-pick select is an unknown reference (w0104), an error box"
         fails:
             - 'after the load: p shows'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.value"'
             - 'after the load: unexpected error doenet-w0104 at "$cc.x"'
             - 'after the load: unexpected error doenet-w0104 at "$s.x"'
 ```
@@ -3754,14 +3747,10 @@ expectedFailures:
             - 'after the load: no error at "$s[1].x" quoting ["$s[1].x","$s[1].P.x","options 2 and 3"]'
             - 'after the load: unexpected error cells-banned at "$s[1][2]"'
             - 'after the load: unexpected error doenet-w0104 at "$s[1].x"'
-            - 'after step 1 (load): p shows'
             - 'after step 1 (load): no error at "$s[1].x" quoting ["$s[1].x","$s[1].P.x","options 1 and 2"]'
             - 'after step 1 (load): unexpected error doenet-w0104 at "$s[1].x"'
-            - 'after step 1 (load): unexpected error doenet-w0104 at "$t[1].x"'
-            - 'after step 2 (reload): p shows'
             - 'after step 2 (reload): no error at "$s[1].x" quoting ["$s[1].x","$s[1].P.x","options 1 and 2"]'
             - 'after step 2 (reload): unexpected error doenet-w0104 at "$s[1].x"'
-            - 'after step 2 (reload): unexpected error doenet-w0104 at "$t[1].x"'
 ```
 
 ```yaml case
@@ -3855,22 +3844,16 @@ expectedFailures:
             - 'after step 5 (load): unexpected warning doenet-w0193 at "$g2.x"'
     cells:
         ref: "#4714, #4715, #4514"
-        reason: "the errors don't say what to write, a group's rendered is unknown, and a property after a group of one is unknown"
+        reason: "the errors after a group of several don't say what to write"
         fails:
-            - 'after the load: p3 shows'
             - 'after the load: no error at "$g.x" quoting ["$g.x","$g.A.x","<group>","2 components"]'
             - 'after the load: no error at "$k.x" quoting ["$k.x","$k.P.x","<group>","2 components"]'
             - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
             - 'after the load: unexpected error cells-unknown-prop at "$k.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.rendered"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
-            - 'after step 1 (reload): p3 shows'
             - 'after step 1 (reload): no error at "$g.x" quoting ["$g.x","$g.A.x"]'
             - 'after step 1 (reload): no error at "$k.x" quoting ["$k.x","$k.P.x"]'
             - 'after step 1 (reload): unexpected error cells-unknown-prop at "$g.x"'
             - 'after step 1 (reload): unexpected error cells-unknown-prop at "$k.x"'
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$g.rendered"'
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$h.x"'
             - 'after step 2 (load): no error at "$g.x" quoting ["$g.x","$g.A.x","<group>","2 components"]'
             - 'after step 2 (load): unexpected error cells-unknown-prop at "$g.x"'
             - 'after step 3 (reload): no error at "$g.x" quoting ["$g.x","$g.A.x"]'
@@ -3942,14 +3925,12 @@ expectedFailures:
             - 'after step 1 (load): unexpected warning doenet-w0193 at "$e.x"'
     cells:
         ref: "#4514, #3811"
-        reason: "a property after an index into a repeat is an unknown reference to $r.x, its hide too, and a group made from an iteration is refused"
+        reason: "a property after an index into a repeat is an unknown reference to $r.x, its hide too"
         fails:
             - 'after the load: p2 shows'
             - 'after the load: no error at "$r[1].x" quoting ["$r[1].x","$r[1].P.x","<repeat>","2 components"]'
             - 'after the load: unexpected error doenet-w0104 at "$r[1].x"'
             - 'after the load: unexpected error doenet-w0104 at "$r[1].hide"'
-            - 'after the load: unexpected error doenet-w0104 at "$r1[1].x"'
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "<group name=\"e\" extend=\"$r[1]\"/>"'
 ```
 
 ```yaml case
@@ -4142,10 +4123,6 @@ expectedFailures:
             - 'after step 2 (load): no error at "$r[2][2]" quoting ["$r[2][2]","$r[2].x","<repeatForSequence>","2 components"]'
             - 'after step 3 (load): p shows'
             - 'after step 3 (load): no error at "$r[1][2]" quoting ["$r[1][2]","$r[1].w","<repeat>","2 components"]'
-            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]"]'
-            - 'after step 4 (load): unexpected error cells-unsupported at "$s[2]"'
-            - 'after step 5 (load): no error at "$cc[2]" quoting ["$cc[2]"]'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 6 (load): no error at "$s[1]" quoting ["$s[1]","option 1"]'
             - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 1"]'
             - 'after step 6 (load): no error at "$s[3]" quoting ["$s[3]","option 1"]'
@@ -4164,7 +4141,7 @@ expectedFailures:
             - 'after step 9 (load): no error at "$h[1]" quoting ["$h[1]","3 components"]'
             - 'after step 9 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 9 (load): unexpected error cells-not-indexable at "$h[1]"'
-            - 'after step 10 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
+            - 'after step 10 (load): unexpected error cells-banned at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
 ```
 
 ```yaml case
@@ -4341,10 +4318,8 @@ expectedFailures:
             - 'after step 9 (load): unexpected warning doenet-w0188 at "$g[$i]"'
     cells:
         ref: "#3811, #4716, #4714"
-        reason: "a group made from an iteration and a collect of groups are refused, and the errors don't say what to write"
+        reason: "a collect of groups is refused, and an index into an iteration of several is refused without saying what it holds"
         fails:
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group name=\"gi\" extend=\"$r[1]\"/>"'
-            - 'after step 3 (load): unexpected error cells-bad-collect-type at "<collect name=\"c\" componentType=\"group\" from=\"$sec\"/>"'
             - 'after step 7 (load): no error at "$r[1][3]" quoting ["$r[1][3]","2 components"]'
             - 'after step 7 (load): no error at "$r2[1][3]" quoting ["$r2[1][3]","2 components"]'
             - 'after step 7 (load): no error at "$r[1][3].v" quoting ["$r[1][3]","2 components"]'
@@ -4353,9 +4328,9 @@ expectedFailures:
             - 'after step 7 (load): unexpected error cells-not-indexable at "$r[1][3].v"'
             - 'after step 8 (load): no error at "$g[3]" quoting ["$g[3]","2 components"]'
             - 'after step 8 (load): no error at "$g[3].v" quoting ["$g[3]","2 components"]'
-            - 'after step 8 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$r[1]\" />"'
             - 'after step 8 (load): unexpected error cells-not-indexable at "$g[3]"'
             - 'after step 8 (load): unexpected error cells-not-indexable at "$g[3].v"'
+            - 'after step 3 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4527,12 +4502,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-not-indexable at "$g9[2]"'
             - 'after the load: unexpected error cells-not-indexable at "$g1[$i]"'
             - 'after step 2 (load): p shows'
-            - 'after step 2 (load): unexpected error cells-banned at "$cc"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h1[1]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h1[2]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h2[1]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h2[3]"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$h3[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h4[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h5[1]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h5[2]"'
@@ -4540,13 +4509,11 @@ expectedFailures:
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h6[2]"'
             - 'after step 2 (load): unexpected error cells-not-indexable at "$h7[2]"'
             - 'after step 4 (load): p shows'
-            - 'after step 4 (load): unexpected error cells-bad-collect-type at "<collect name=\"c\" from=\"$a\" componentType=\"group\"/>"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$g2[2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$g3[1]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
             - 'after step 5 (load): p shows'
-            - 'after step 5 (load): unexpected error cells-banned at "$cc"'
             - 'after step 5 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 5 (load): unexpected error cells-not-indexable at "$g[2]"'
             - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[2]"'
@@ -4554,14 +4521,14 @@ expectedFailures:
             - 'after step 5 (load): unexpected error cells-not-indexable at "$h[2][1]"'
             - 'after step 6 (load): no error at "$g[1]" quoting ["$g[1]","4 components"]'
             - 'after step 6 (load): no error at "$h[1]" quoting ["$h[1]","4 components"]'
-            - 'after step 6 (load): unexpected error cells-banned at "$s"'
             - 'after step 6 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 6 (load): unexpected error cells-not-indexable at "$h[1]"'
             - 'after step 8 (load): q shows'
             - 'after step 8 (load): no error at "$sh[1][2]"'
             - 'after step 9 (load): p shows'
-            - 'after step 9 (load): unexpected error cells-not-indexable at "$g[2]"'
             - 'after step 9 (load): unexpected error cells-not-indexable at "$h[2]"'
+            - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
+            - 'after step 9 (load): q shows'
 ```
 
 ```yaml case
@@ -4686,12 +4653,9 @@ expectedFailures:
             - 'after step 2 (load): unexpected error cells-not-indexable at "$cc2[1]"'
             - 'after step 3 (load): p shows'
             - 'after step 4 (load): p shows'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$x[2][1]"'
             - 'after step 4 (load): unexpected error cells-banned at "$s[2][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$y[2][1]"'
             - 'after step 5 (typeMath): p shows'
-            - 'after step 5 (typeMath): q shows'
-            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$x[2][1]"'
             - 'after step 5 (typeMath): unexpected error cells-banned at "$s[2][2]"'
             - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$y[2][1]"'
             - 'after step 6 (load): unexpected error cells-not-indexable at "$g[2]"'
@@ -4701,7 +4665,6 @@ expectedFailures:
             - 'after step 8 (load): unexpected error cells-ambiguous-iteration at "<math name=\"m\" extend=\"$r[1]\"/>"'
             - 'after step 9 (load): q shows'
             - 'after step 9 (load): p shows'
-            - 'after step 9 (load): no error at "$s[1].n"'
             - 'after step 9 (load): no error at "$r[1][2].n"'
             - 'after step 9 (load): unexpected error cells-unsupported at "$s[2]"'
             - 'after step 9 (load): unexpected error cells-uncopyable-type at "$r[1][2]"'
@@ -4797,16 +4760,16 @@ expectedFailures:
             - 'after step 8 (load): unexpected warning doenet-w0104 at "$g[1]"'
     cells:
         ref: "#4584"
-        reason: "an index after a group of one is refused (cells-not-indexable), an error box"
+        reason: "an index after a group of one holding a reference is refused (cells-not-indexable), an error box, and where the reference names nothing or a cycle, that error is reported at the index too"
         fails:
             - 'after step 3 (load): p shows'
-            - 'after step 3 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$g[1]"'
             - 'after step 6 (load): p shows'
-            - 'after step 6 (load): unexpected error cells-not-indexable at "$a[1]"'
             - 'after step 8 (load): p shows'
-            - 'after step 8 (load): unexpected error cells-not-indexable at "$g[1]"'
+            - 'after step 3 (load): unexpected error doenet-w0104 at "$g[1]"'
+            - 'after step 6 (load): unexpected error doenet-e0005 at "$a[1]"'
+            - 'after step 8 (load): unexpected error doenet-e0005 at "$g[1]"'
 ```
 ### LISTS-2.5: a list, `<sort>` and `<shuffle>` take items of one type, decided at load
 
@@ -6144,9 +6107,10 @@ expect: { shows: "0 0" }
 expectedFailures:
     cells:
         ref: "#4577"
-        reason: "a repeat over an empty list stops the load (of maths here, of texts in the issue)"
+        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
         fails:
-            - 'does not load: Error: prop ''value'' of <mathValue> expects 1 cell(s) but the reference'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
