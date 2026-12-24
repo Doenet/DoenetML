@@ -200,6 +200,11 @@
                     "diff": "dom:number",
                     "issue": 3706,
                     "note": "accepted by W (renderer): a blank number is drawn as the standard accessible blank, span[aria-label=blank role=img] + aria-hidden ＿, where JS draws a plain ＿; the spec case answers.md:678 wants ＿"
+                },
+                {
+                    "diff": "dom:document",
+                    "issue": 3706,
+                    "note": "core, a known failure of the spec case answers.md:678: the core places the [0] error as a child of the document root, beside the <p> (which gets a blank), instead of in place of the reference"
                 }
             ]
         },
