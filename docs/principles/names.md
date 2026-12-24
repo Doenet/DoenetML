@@ -644,10 +644,8 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: k shows'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
             - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\" type=\"point\">(1) (2)</list>"'
 ```
 
 ```yaml case
@@ -2403,12 +2401,6 @@ expect:
         viaM: { label: "\\(\\left( 2, 3 \\right)\\)" }
         viaMath: { label: "\\(\\left( 2, 3 \\right)\\)" }
         ref: { label: "\\(\\left( 2, 3 \\right)\\)" }
-expectedFailures:
-    cells:
-        ref: "#3320, #3372"
-        reason: "a label with the point in an <m> is empty, and a label written from coords shows (2, 3) as text, not as math"
-        fails:
-            - "after the load: renders viaM: label"
 ```
 
 ```yaml case

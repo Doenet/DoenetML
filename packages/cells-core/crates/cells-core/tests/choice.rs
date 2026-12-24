@@ -513,6 +513,20 @@ fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
     assert_eq!(text(&doc, "a"), "1 2 1");
 }
 
+/// An `<updateValue>` named in every case of a conditional is not one
+/// action a stand-in could be: what is chained to it (`triggerWith`) would
+/// never run, and its stand-in warned w0223 at no place. It is refused,
+/// an error at what reads it (actions.md, #3163).
+#[test]
+fn an_update_value_in_a_branch_interface_is_refused() {
+    let doc = load(
+        r#"<number name="n">0</number><number name="m">0</number><conditionalContent><case condition="$n=0"><updateValue name="a" target="$n" newValue="1"/></case><else><updateValue name="a" target="$n" newValue="0"/></else></conditionalContent><updateValue triggerWith="$a" target="$m" newValue="$m+1"/>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["cells-unsupported"], "{:?}", doc.diagnostics());
+}
+
 /// The codes of a document's diagnostics, its accessibility ones aside.
 fn codes_of(doc: &Document) -> Vec<&'static str> {
     doc.diagnostics()

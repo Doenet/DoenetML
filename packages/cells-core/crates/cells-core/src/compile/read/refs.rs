@@ -5227,7 +5227,7 @@ impl<'a> SourceReader<'a> {
             && !(case_copy && ty.container())
             && !(case_copy && self.iface_collection(*cid, id).is_some())
             && !self.iface_all_collections(*cid, id)
-            && (!ty.copyable() || ty.symbolic())
+            && (!ty.copyable() || ty.symbolic() || ty.def().flags.warns_when_dropped)
         {
             return Err(Error::Unsupported(format!(
                 "a <{}> in a branch interface ('{}')",

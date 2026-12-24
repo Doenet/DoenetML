@@ -4,7 +4,7 @@
   "instructions": 2002,
   "kept_bytes": 3553353,
   "load_allocs": 381334,
-  "load_bytes": 41006704,
+  "load_bytes": 41005392,
   "load_peak_bytes": 3379795,
   "tick_bytes": 47967050
 }
