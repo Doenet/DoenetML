@@ -396,15 +396,24 @@ impl SourceReader<'_> {
     }
 
     /// How math list `el` reads the text of its items (#2986): its
-    /// literal `splitSymbols` and `functionSymbols`, read; none when it
-    /// writes neither (or neither literally).
-    pub(in crate::compile) fn list_read_opts(&self, el: NodeId) -> Option<crate::sym::ParseOpts> {
-        // A list with no node (one a module's attribute made) writes none.
-        if el == NodeId::NONE {
-            return None;
-        }
+    /// literal `splitSymbols`, `functionSymbols` and
+    /// `parseScientificNotation`, read; none when it writes none (or none
+    /// literally).
+    /// `around` is what gives it the settings it writes none of (a
+    /// matrix, its rows and columns), else none.
+    pub(in crate::compile) fn list_read_opts(
+        &self,
+        el: NodeId,
+        around: NodeId,
+    ) -> Option<crate::sym::ParseOpts> {
         let d = self.dast;
-        let text = |name: &str| d.attr(el, name).and_then(|a| self.attr_text(a));
+        // A list with no node (one a module's attribute made) writes none.
+        let written = |el: NodeId, name: &str| (el != NodeId::NONE).then(|| d.attr(el, name))?;
+        let text = |name: &str| {
+            // Both read, so neither is told unread.
+            let (own, given) = (written(el, name), written(around, name));
+            own.or(given).and_then(|a| self.attr_text(a))
+        };
         let opts = crate::sym::ParseOpts {
             no_split: text("splitSymbols").is_some_and(|s| s.trim().eq_ignore_ascii_case("false")),
             function_symbols: text("functionSymbols").map(|s| {
@@ -413,6 +422,8 @@ impl SourceReader<'_> {
                     .map(str::to_string)
                     .collect()
             }),
+            scientific: text("parseScientificNotation")
+                .is_some_and(|s| !s.trim().eq_ignore_ascii_case("false")),
             ..Default::default()
         };
         (!opts.is_default()).then_some(opts)

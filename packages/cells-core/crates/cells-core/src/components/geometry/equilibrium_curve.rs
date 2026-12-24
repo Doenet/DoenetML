@@ -112,6 +112,8 @@ component! {
         flipFunction: LiteralFlag,
         stable: Flag(true),
         draggable: Flag(true),
+        // Read back as written (its echo), as a curve's.
+        numDiscretizationPoints: Text,
     }
     children: Math { functions: [Function], controls: [BezierControls] },
     planner: Plan(plan),
