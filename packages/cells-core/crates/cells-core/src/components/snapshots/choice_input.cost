@@ -11,7 +11,7 @@ shuffled, a choice is chosen where it is shown: cells 28 · essential 5 · const
 a bare reference is the text of its choice: cells 32 · essential 5 · constant 19 · instrs 8 · components 8
 one chosen: the lists of what is chosen have one live entry: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 selectMultiple: each choice holds whether it is chosen: cells 41 · essential 11 · constant 20 · instrs 8 · components 6
-selectMultiple shuffled: the places chosen are as shown: cells 75 · essential 11 · constant 32 · instrs 30 · components 8
+selectMultiple shuffled: the places chosen are as shown: cells 80 · essential 11 · constant 31 · instrs 36 · components 11
 the selection action of an input that selects one: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 choices written inside an extend are an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
