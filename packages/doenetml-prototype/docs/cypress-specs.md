@@ -893,7 +893,7 @@ The prototype's box translates its heading and "Found on line", and, since the c
 | holds saves for state in an older format answered to `SPLICE.getState` | covered | `E/docViewerFailedRestoreHold.cy.js:198`. |
 | does not hold on an LTI platform code, even one carrying a message | covered | `P/splice-get-state.test.tsx:335` (`{code:"unauthorized", message}`). |
 | ends the hold on a rebuild that is not answered with an error | covered | `P/splice-get-state.test.tsx:363`. |
-| holds every viewer with a request open on an unaddressed error | port | `P/splice-get-state.test.tsx:324` holds *one* viewer on an unaddressed error. The multi-viewer broadcast (`S/splice-get-state.ts:131-135`) is untested. |
+| holds every viewer with a request open on an unaddressed error | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported): two viewers, one unaddressed error, both held until the reader replaces the saved work. |
 | offers no hold when the viewer saves no state | covered | `P/splice-get-state.test.tsx:353`. |
 
 ## DoenetViewer.fetchedCatalog.cy.tsx (3)

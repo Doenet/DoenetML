@@ -578,6 +578,42 @@ describe("the answers a getState request heeds", () => {
         }
     });
 
+    it("holds every viewer with a request open on an unaddressed error", async () => {
+        const first = await asked({ activityId: "A" });
+        const second = await asked({ activityId: "B" });
+        await answer({
+            message_id: null,
+            error: { code: 500, message: "storage unavailable" },
+        });
+        // The second mount's spy is the one that sees every post now.
+        const posted = second.posted;
+        for (const { worker, container } of [first, second]) {
+            expect(notice(container)).toContain("storage unavailable");
+            expect(
+                [...container.querySelectorAll("button")].filter(
+                    (b) => b.textContent === "Replace saved work with this",
+                ),
+            ).toHaveLength(1);
+            report(worker, "work");
+        }
+        expect(reports(posted)).toEqual([]);
+        // Saving is held, not broken: the reader's choice sends each.
+        for (const { container } of [first, second]) {
+            await act(async () =>
+                [...container.querySelectorAll("button")]
+                    .find(
+                        (b) => b.textContent === "Replace saved work with this",
+                    )!
+                    .click(),
+            );
+        }
+        expect(
+            reports(posted)
+                .map((m) => m.activity_id)
+                .sort(),
+        ).toEqual(["A", "B"]);
+    });
+
     it("leaves the request open after an error, so a second answerer's error is heard", async () => {
         const { container, id } = await asked();
         await answer({
