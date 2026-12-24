@@ -242,6 +242,19 @@ impl Outlining<'_> {
                             .is_some_and(|k| k.kind == crate::components::types::TypeKind::Content)
                 }
             };
+            // A list of content (a `<list>` holding groups of several, or
+            // paragraphs): each of its items one item, so shown.
+            let list_items = (whole && ty.plays(Role::ItemList))
+                .then(|| self.content_list_items(t, e, p, rt, re))
+                .flatten();
+            if let Some(items) = list_items.filter(|_| !self.tables[t.index()].is_box(e)) {
+                if let Err(error) = self.item_cases(sub, &items) {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
+                self.ar.forget_walks();
+                continue;
+            }
             if content
                 && !self.tables[t.index()].is_box(e)
                 && let Some(items) = self.content_items(t, e, name_scope, &[m])
@@ -662,6 +675,47 @@ impl Outlining<'_> {
             items.push(q);
         }
         (!items.is_empty()).then_some(items)
+    }
+
+    /// References to the items of list of components `re` of template
+    /// `rt`, which reference `p` from repeat `e` of template `t` names,
+    /// when every item is content: a `<group>` of several components, or a
+    /// component that is content (ADR 0144). None when any is else (a
+    /// list of circles is a list of objects), or it has none.
+    fn content_list_items(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        rt: TemplateId,
+        re: ElemId,
+    ) -> Option<Vec<RefId>> {
+        let mut out = Vec::new();
+        for item in self.rd().list_items(rt, re) {
+            let Child::Elem(x) = item else {
+                return None;
+            };
+            let el = &self.outlined(rt).elems[x.index()];
+            let content = if is_plain_group(el) {
+                matches!(self.group_shape(rt, x), GroupShape::Several)
+            } else {
+                matches!(el.body, Body::Plain)
+                    && !el.component_type.plays(Role::ItemList)
+                    && !el.component_type.lists_items()
+                    && el
+                        .component_type
+                        .typing()
+                        .is_some_and(|k| k.kind == crate::components::types::TypeKind::Content)
+            };
+            if !content {
+                return None;
+            }
+            let mut q = self.ar.refs[p.index()].clone();
+            q.steps.push(Step::Elem(x));
+            out.push(self.ar.push_ref(q));
+        }
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        (!out.is_empty()).then_some(out)
     }
 
     /// Make the item of a repeat, element 0 of its body `sub`, a choice whose case is its iteration (ADR 0144): branch `k`

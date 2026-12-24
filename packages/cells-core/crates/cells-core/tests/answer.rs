@@ -1860,3 +1860,46 @@ fn a_point_s_xs_is_a_list_an_answer_compares_entry_by_entry() {
         );
     }
 }
+
+/// A `<math>` made by `copy` or `extend` in an award, holding nothing of
+/// its own, is the award's content: its value, compared with the input
+/// (#3668). A copy of a math in error is missing, which earns nothing.
+#[test]
+fn a_copy_of_a_math_in_an_award_is_its_content() {
+    for (src, credits) in [
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math extend="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">1, 4</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [0.0, 0.0],
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-unsupported"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for (typed, credit) in ["x+1", "x"].into_iter().zip(credits) {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(credit),
+                "{src} {typed}"
+            );
+        }
+    }
+}
