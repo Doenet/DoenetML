@@ -61,6 +61,7 @@ impl Outlining<'_> {
         }
         if !settled.is_empty() {
             self.retype_extended_props();
+            self.restep_extended_entries();
         }
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
@@ -209,6 +210,60 @@ impl Outlining<'_> {
                 if let Some(now) = RefProp::named(ty, &rp.name()) {
                     self.ar.refs[p.index()].prop = Some(now);
                 }
+            }
+        }
+    }
+
+    /// An extend of an entry, planned before the lists were settled, steps
+    /// to one of its list's points (`<point extend="$l[2]"/>`): in a list
+    /// settled over a value since, whose entries are a repeat's iterations,
+    /// to that iteration's item, as a reference planned now steps. The
+    /// template graph makes one iteration for them all, so a step to a
+    /// second point there would find none.
+    fn restep_extended_entries(&mut self) {
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let Some(p) = self.outlined(t).elems[e.index()].extend else {
+                    continue;
+                };
+                let plan = &self.ar.refs[p.index()];
+                let listed = |s: &Step| matches!(s, Step::Item(Collection::ListPoints, _));
+                if !plan.steps.iter().any(listed) {
+                    continue;
+                }
+                let mut cur = Some(self.rd().template_up(t, plan.hops));
+                let mut at: Option<ElemId> = None;
+                let mut steps = Vec::with_capacity(plan.steps.len() + 1);
+                for step in &plan.steps {
+                    let body = cur
+                        .zip(at)
+                        .map(|(c, x)| &self.outlined(c).elems[x.index()].body);
+                    match (step, body) {
+                        (Step::Elem(x), _) => {
+                            at = Some(*x);
+                            steps.push(step.clone());
+                        }
+                        (Step::Iter(_), Some(&Body::Repeat { template })) => {
+                            (cur, at) = (Some(template), None);
+                            steps.push(step.clone());
+                        }
+                        (
+                            Step::Item(Collection::ListPoints, ip),
+                            Some(&Body::Repeat { template }),
+                        ) => {
+                            let item = ElemId::from_index(0);
+                            (cur, at) = (Some(template), Some(item));
+                            steps.extend([Step::Iter(ip.clone()), Step::Elem(item)]);
+                        }
+                        // Any other step ends what is followed here.
+                        _ => {
+                            (cur, at) = (None, None);
+                            steps.push(step.clone());
+                        }
+                    }
+                }
+                self.ar.refs[p.index()].steps = steps;
             }
         }
     }
