@@ -7,6 +7,19 @@ use crate::spec;
 spec! {
     number;
 
+    // A list is not one value, whatever its count (LISTS-1.7, #4458): the
+    // blank, with a warning at the reference; in brackets, a function's
+    // arguments.
+    case "a list of one where a number, an index or an attribute reads one value" {
+        doenet r#"<list name="one" type="number">2</list><list name="l" type="number">5 6 7</list>
+                  <number name="n">$one</number><number name="sum">$one + 1</number>
+                  <number name="ix">$l[$one]</number><number name="most">max($one, 1)</number>
+                  <number name="entry">$one[1] + 1</number><number name="ixe">$l[$one[1]]</number>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "most.value" = 2, "entry.value" = 3, "ixe.value" = 6 }
+    }
+
+
     // A number or an integer whose content is a conditional is the value
     // of the case shown, missing while none holds (unit-circle, venn).
     case "a conditional in a number is the case it shows" {
