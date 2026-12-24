@@ -2710,7 +2710,9 @@ mod tests {
         // tuple, one input, with references in it (#4759).
         // `reading_one_value`: an operator on one value reads a list in it
         // outside brackets as a blank with a warning (LISTS-1.7).
-        const PLAN_CTX_METHODS: usize = 185;
+        // `collect_value_items`: a `<text>` of a collect of texts or
+        // booleans joins its items, as a capped list's (#3847).
+        const PLAN_CTX_METHODS: usize = 186;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
