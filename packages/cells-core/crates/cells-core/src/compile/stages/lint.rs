@@ -55,6 +55,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_award_content(dast, &shown));
     list.extend(misplaced_tables_and_descriptions(dast, &shown));
     list.extend(comma_text_entries(dast, &shown));
+    list.extend(graph_settings(dast, &shown));
+    list.extend(positions_from_anchor(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -372,6 +374,152 @@ fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec
         );
         w.attribute = Some("aggregateScores".to_string());
         out.push(w);
+    }
+    out
+}
+
+/// What a `<graph>` writes that can't all be as written, each a warning,
+/// where literals alone say so:
+///
+/// - bounds that cross, a minimum that isn't less than its maximum, one not
+///   written being its default, at the graph, which keeps them (#4079);
+/// - an attribute ignored in deference to another (DIAGNOSTICS-2.8, #4080),
+///   at it: `width` beside `size`; `fixAxes="false"` beside `fixed`; and,
+///   with all four bounds, `identicalAxisScales` and an `aspectRatio`, the
+///   maximum of the range too short for the ratio, which is lengthened.
+///
+/// None of an attribute read from a value, nor of a graph made from
+/// another, whose attributes are its source's too.
+fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let literal = |n: NodeId, name: &str| -> Option<String> {
+        let a = d.attr_peek(n, name)?;
+        d.attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| attr_text(d, a).trim().to_ascii_lowercase())
+    };
+    let number = |n: NodeId, name: &str| -> Option<f64> {
+        let text = literal(n, name)?;
+        let v = match text.split_once('/') {
+            Some((a, b)) => a.trim().parse::<f64>().ok()? / b.trim().parse::<f64>().ok()?,
+            None => text.parse::<f64>().ok()?,
+        };
+        v.is_finite().then_some(v)
+    };
+    let on = |n: NodeId, name: &str| matches!(literal(n, name).as_deref(), Some("" | "true"));
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || d.str(n) != "graph"
+            || shown.contains(&n)
+            || d.copy_kind(n).is_some()
+        {
+            continue;
+        }
+        let mut ignored = |name: &str, message: String| {
+            let mut w = Diagnostic::warning("cells-attribute-ignored", Some(n), message);
+            w.attribute = Some(name.to_string());
+            out.push(w);
+        };
+        if d.attr_peek(n, "size").is_some() && d.attr_peek(n, "width").is_some() {
+            ignored(
+                "width",
+                "the `width` attribute is ignored, because `size` gives the graph's width: write one of them"
+                    .to_string(),
+            );
+        }
+        if on(n, "fixed") && literal(n, "fixAxes").as_deref() == Some("false") {
+            ignored(
+                "fixAxes",
+                "`fixAxes=\"false\"` is ignored, because the graph is `fixed`, which fixes its axes too"
+                    .to_string(),
+            );
+        }
+        // A bound written as a number, or its default where not written;
+        // None where a value gives it.
+        let bound = |name: &str, default: f64| match d.attr_peek(n, name) {
+            None => Some(default),
+            Some(_) => number(n, name),
+        };
+        let (x, y) = (
+            bound("xMin", -10.0).zip(bound("xMax", 10.0)),
+            bound("yMin", -10.0).zip(bound("yMax", 10.0)),
+        );
+        if let (Some((x0, x1)), Some((y0, y1))) = (x, y)
+            && x0 < x1
+            && y0 < y1
+            && on(n, "identicalAxisScales")
+            && ["xMin", "xMax", "yMin", "yMax"]
+                .iter()
+                .all(|b| d.attr_peek(n, b).is_some())
+            && let Some(ratio) = number(n, "aspectRatio").filter(|&r| r > 0.0)
+        {
+            let (wide, tall) = (x1 - x0, y1 - y0);
+            let far = (wide - ratio * tall).abs() > 1e-10 * wide.max(ratio * tall);
+            if far {
+                let name = if wide < ratio * tall { "xMax" } else { "yMax" };
+                ignored(
+                    name,
+                    format!(
+                        "the `{name}` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`"
+                    ),
+                );
+            }
+        }
+        let crossed: Vec<&str> = [("xMin` and `xMax", x), ("yMin` and `yMax", y)]
+            .into_iter()
+            .filter(|(_, range)| range.is_some_and(|(lo, hi)| lo >= hi))
+            .map(|(names, _)| names)
+            .collect();
+        if !crossed.is_empty() {
+            out.push(Diagnostic::warning(
+                "cells-graph-bounds-cross",
+                Some(n),
+                format!(
+                    "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
+                    crossed.join("`, `")
+                ),
+            ));
+        }
+    }
+    out
+}
+
+/// An error at each `positionFromAnchor` written as text that is no
+/// position (DIAGNOSTICS-2.8, #4238): it is read as not written, and what
+/// it places is centered.
+fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::components::LINE_LABEL_POSITIONS as POSITIONS;
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element
+            || shown.contains(&n)
+            || ComponentType::from_tag(d.str(n)).is_none()
+        {
+            continue;
+        }
+        let Some(a) = d.attr_peek(n, "positionFromAnchor") else {
+            continue;
+        };
+        if !d
+            .attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+        {
+            continue;
+        }
+        let text = attr_text(d, a).trim().to_string();
+        if text.is_empty() || POSITIONS.iter().any(|p| text.eq_ignore_ascii_case(p)) {
+            continue;
+        }
+        out.push(Diagnostic::error(
+            Some(n),
+            &crate::error::Error::BadKeyword {
+                attr: "positionFromAnchor".to_string(),
+                text,
+                allowed: POSITIONS.join(", "),
+            },
+        ));
     }
     out
 }
