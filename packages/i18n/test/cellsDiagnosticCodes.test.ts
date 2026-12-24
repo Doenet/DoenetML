@@ -67,6 +67,7 @@ const AWAITING_ARGS = [
     "cells-dynamic-index",
     "cells-entry-name",
     "cells-field-outputs",
+    "cells-graph-bounds-cross",
     "cells-ignored-attribute",
     "cells-internal",
     "cells-intersection-unsupported",
