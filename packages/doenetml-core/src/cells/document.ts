@@ -122,6 +122,13 @@ export type DocumentParsers = {
  * `render: false`, which builds none. A caller that needs the flat DAST
  * creates its document with `render: true`.
  */
+/** An error box with the code and args of the diagnostic it shows, as a
+ * parser's `DastError` has them (`_positionErrors`). */
+type CodedErrorBox = Extract<FlatDastElement, { type: "error" }> & {
+    code?: DiagnosticRecord["code"];
+    args?: DiagnosticRecord["args"];
+};
+
 export class NotRenderedError extends Error {
     readonly code = "notRendered";
     constructor() {
@@ -1596,8 +1603,10 @@ export class CellsDocument implements DoenetDocument {
 
     /** Give each error box among `elements` the `position` the document's
      * diagnostics give the diagnostic it shows (`getDiagnostics`), so a
-     * viewer can say where it was found though two share a message; the
-     * view's index of that diagnostic goes no further. */
+     * viewer can say where it was found though two share a message, and
+     * its `code` and `args`, as a parser's `DastError` has them, so a
+     * viewer can say it in the reader's language (#1568); the view's index
+     * of that diagnostic goes no further. */
     _positionErrors(
         bridge: CellsBridge,
         elements: Iterable<FlatDastElement | undefined>,
@@ -1610,8 +1619,15 @@ export class CellsDocument implements DoenetDocument {
             const d = i === undefined ? undefined : bridge.diagnostics[i];
             if (!d) continue;
             nodes ??= this._dast ? dastNodes(this._dast) : [];
-            const { position } = cellsDiagnosticRecord(d, nodes, this._source);
+            const { position, code, args } = cellsDiagnosticRecord(
+                d,
+                nodes,
+                this._source,
+            );
             if (position) e.data.position = position;
+            const coded: CodedErrorBox = e;
+            if (code) coded.code = code;
+            if (args) coded.args = args;
         }
     }
 
