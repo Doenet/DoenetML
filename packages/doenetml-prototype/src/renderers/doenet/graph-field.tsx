@@ -13,6 +13,7 @@ import {
     slopeFieldData,
     vectorFieldData,
 } from "./jsxgraph/field";
+import { asArray } from "./_view-values";
 
 type FieldData_ = {
     props: StyleProps & {
@@ -53,7 +54,12 @@ export const FieldInGraph: BasicComponent<FieldData_> = ({ node }) => {
     const { fDefinitions } = props;
     // Compiled again only when the function changes.
     const fns = React.useMemo(
-        () => (fDefinitions ?? []).map((d) => fieldFunction(d)),
+        () =>
+            asArray<
+                typeof fDefinitions extends (infer T)[] | null | undefined
+                    ? T
+                    : never
+            >(fDefinitions).map((d) => fieldFunction(d)),
         [JSON.stringify(fDefinitions)],
     );
     const vector = node.name === "vectorField";

@@ -5601,6 +5601,34 @@ fn a_region_with_fewer_than_two_functions_has_none() {
     }
 }
 
+/// An endpoint's and an equilibrium point's coordinates shown in text are
+/// their LaTeX: their count of coordinates, read by the view, is kept
+/// through pruning (PreTeXt reference/endpoint.mdx).
+#[test]
+fn an_endpoints_coordinates_in_text_show_as_latex() {
+    let doc = load(
+        r#"<graph><endpoint name="ep" x="-2" y="4"/><equilibriumPoint name="eq" x="1" y="3"/></graph>
+           <p name="a">$ep.coords</p><p name="b">$eq.coords</p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for (p, want) in [
+        ("a", "\\left( -2, 4 \\right)"),
+        ("b", "\\left( 1, 3 \\right)"),
+    ] {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, p) else {
+            panic!("{p} is an element");
+        };
+        let Some(FlatDastContent::Element(copy)) = children.first() else {
+            panic!("{p} shows its copy");
+        };
+        let FlatDastElement::Element { data, .. } = &root.elements[&copy.id] else {
+            panic!("{p}'s copy is an element");
+        };
+        assert_eq!(data.props["coordsLatex"], Value::from(want), "{p}");
+    }
+}
+
 /// A chart's `<title>` is no value, and its `<series>` are sent as series,
 /// each its values, its label and its style: its own number, else the
 /// chart's and one more for each series before it (CORE-REQUESTS row 199).

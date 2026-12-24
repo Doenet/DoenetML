@@ -6,6 +6,11 @@ a parametric curve of two functions, each in its own variable: cells 430 · esse
 a parametric curve of a function returning a tuple: cells 428 · essential 4 · constant 424 · instrs 0 · components 3
 a parameter range that follows an input: cells 428 · essential 5 · constant 23 · instrs 2 · components 4
 a spline through points, which a drag moves: cells 465 · essential 12 · constant 21 · instrs 22 · components 3
+a spline extrapolated past each end, as the current core's (#2999): cells 479 · essential 12 · constant 31 · instrs 26 · components 6
+extrapolated as a boolean input says, its parameter range with it: cells 481 · essential 15 · constant 31 · instrs 25 · components 6
+a spline extrapolated forward only, as a horizontal parabola: cells 469 · essential 10 · constant 31 · instrs 21 · components 6
+a straight spline extrapolated as lines, to the graph's edge: cells 469 · essential 10 · constant 31 · instrs 21 · components 6
+outside a graph, extrapolated at its own speed: cells 50 · essential 6 · constant 16 · instrs 19 · components 5
 its spline's tension, as written: cells 865 · essential 12 · constant 21 · instrs 24 · components 4
 its spline form, as written: cells 1079 · essential 12 · constant 25 · instrs 34 · components 5
 control vectors written as vectors: cells 884 · essential 32 · constant 20 · instrs 24 · components 4

@@ -1,3 +1,5 @@
+import { asText } from "./_view-values";
+
 /**
  * The marker a list draws its items with (#3350), as `DoenetViewer`'s
  * `list.tsx` picks it: its `marker` as written (a numbered list's by its
@@ -28,7 +30,7 @@ export function listStyleType(
     marker: string | undefined,
     level: number | undefined,
 ): string {
-    const m = (marker ?? "").trim();
+    const m = (asText(marker) ?? "").trim();
     const byLevel = numbered ? NUMBERED_BY_LEVEL : BULLETS;
     if (numbered && m !== "" && NUMBERED_BY_MARKER[m[0]]) {
         return NUMBERED_BY_MARKER[m[0]];
