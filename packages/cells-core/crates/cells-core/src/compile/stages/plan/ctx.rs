@@ -3333,12 +3333,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
     /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
-    /// code's blank `subject`.
+    /// code's blank `subject`, and `more` its others.
     pub(crate) fn warn_at_child(
         &mut self,
         child: &Inner,
         code: &'static str,
         message: impl Fn(&str) -> String,
+        more: &[(&'static str, String)],
     ) -> Warned {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
@@ -3354,7 +3355,10 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
         };
-        let args = [("subject", subject.clone())].into_iter().collect();
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
         self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 
