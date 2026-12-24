@@ -403,10 +403,7 @@ impl Planning<'_> {
                     lens_before.push(len);
                 }
             }
-            conditions.push(push(
-                &mut hidden,
-                Source::op(OpSpec::Le, vec![iter, end]),
-            ));
+            conditions.push(push(&mut hidden, Source::op(OpSpec::Le, vec![iter, end])));
         }
         let which = push(
             &mut hidden,
