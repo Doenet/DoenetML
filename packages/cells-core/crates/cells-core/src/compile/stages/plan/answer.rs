@@ -3836,6 +3836,12 @@ impl<'a> Planning<'a> {
                     if self.rd.names_a_list(&self.ar, t, p) {
                         return true;
                     }
+                    // A point's or a vector's coordinates as a list
+                    // (`$P.xs`, #2989, #3668).
+                    let r = &self.ar.refs[p.index()];
+                    if r.entries.is_empty() && r.prop.is_some_and(|rp| rp.sel.is_list_parts()) {
+                        return true;
+                    }
                     // A select's pick, every option holding one list of
                     // maths (#3668).
                     if let [

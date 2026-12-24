@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   118 | 6164 |    2% |
+| properties missing                                  |   113 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |    90 |      |       |
+| … computed                                          |    85 |      |       |
 | … meta                                              |     3 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   447 | 4863 |    9% |
+| attributes refused                                  |   444 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    57 |      |       |
 
@@ -71,7 +71,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `circle`                         |          2/43 |    0 |     0 |    0 |        2 |          8/38 |
 | `clampFunction`                  |          5/54 |    0 |     2 |    0 |        3 |         16/35 |
 | `clampNumber`                    |          4/52 |    0 |     0 |    1 |        3 |         10/30 |
-| `cobwebPolyline`                 |          5/46 |    0 |     0 |    0 |        5 |         14/40 |
+| `cobwebPolyline`                 |          0/46 |    0 |     0 |    0 |        0 |         14/40 |
 | `codeEditor`                     |          2/20 |    0 |     0 |    2 |        0 |          0/18 |
 | `collect`                        |           0/6 |    0 |     0 |    0 |        0 |           0/3 |
 | `column`                         |          0/12 |    0 |     0 |    0 |        0 |          0/11 |
@@ -91,7 +91,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `cumulativeMin`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeProduct`              |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
 | `cumulativeSum`                  |          0/13 |    0 |     0 |    0 |        0 |          1/14 |
-| `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          5/34 |
+| `curve`                          |          2/47 |    0 |     0 |    0 |        2 |          2/34 |
 | `definition`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `delete`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
 | `derivative`                     |          2/54 |    0 |     2 |    0 |        0 |          5/35 |

@@ -1324,6 +1324,16 @@ impl Engine {
         }
     }
 
+    /// Whether `v` is the handle of a list (`1, 2`): not a tuple, a
+    /// scalar, the blank or no handle.
+    pub fn is_list(&self, v: f64) -> bool {
+        !v.is_nan()
+            && v >= 0.0
+            && v.fract() == 0.0
+            && (v as usize) < self.exprs.len()
+            && Self::list_items(&self.exprs[v as usize]).is_some()
+    }
+
     /// The empty list: no entry, read as a list's (ACTIONS-1.4).
     pub fn empty_list(&mut self) -> Handle {
         self.push(Expr::Seq(me::expr::SeqKind::List, Vec::new()))

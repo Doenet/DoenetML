@@ -75,6 +75,9 @@ struct Outlining<'a> {
     /// copy of a reactive choice, #3767): its own written condition and
     /// children join its referent's.
     choice_own: Option<NodeId>,
+    /// The choice an extend being rebuilt names, where its path names
+    /// none by itself (a case copy's, ADR 0143 decision 3).
+    choice_extend_target: Option<(TemplateId, ElemId)>,
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
@@ -240,6 +243,7 @@ impl<'a> Outlining<'a> {
             choice_extends: Vec::new(),
             no_branch_names: false,
             choice_own: None,
+            choice_extend_target: None,
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
