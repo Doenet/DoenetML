@@ -19,3 +19,5 @@ a target on argMin is refused: cells 6 · essential 0 · constant 6 · instrs 0 
 argMax and argMin show their positions: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 plain text is maths, ordered as a sort orders them: cells 25 · essential 0 · constant 25 · instrs 0 · components 9
 a math's attributes that change no position: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
+the reading settings of an argMin and an argMax read their operands: cells 16 · essential 0 · constant 16 · instrs 0 · components 5
+one of numbers or of texts takes no setting that reads maths: cells 13 · essential 0 · constant 13 · instrs 0 · components 4

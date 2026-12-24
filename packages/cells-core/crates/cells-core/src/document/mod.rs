@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use crate::sym::Handle;
 
-use crate::build::{Repeat, ScopeId, Structure};
+use crate::build::{Gate, Repeat, ScopeId, Structure};
 use crate::session::{Counts, MathStore, Session};
 
 use crate::components::{ComponentType, Role, StructureKind, TextKind};

@@ -418,6 +418,10 @@ pub(crate) struct TemplateGraph {
     /// repeats and load-time choices before it in its sequence, which
     /// decide it: a count that reads it is a loop (#4346).
     pub(crate) number_counts: Vec<(GraphNode, Vec<GraphNode>)>,
+    /// Each case a collect gathers through, by the node that says whether
+    /// it is shown, with the nodes of what the collect makes: one that reads
+    /// them is a loop (#3848).
+    pub(crate) gates: Vec<(GraphNode, Vec<GraphNode>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -2110,7 +2114,9 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
-                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow)) => {
+                    GraphOp::Spec(OpSpec::Vec(
+                        VecOp::Choose { .. } | VecOp::ChooseY { .. } | VecOp::Follow,
+                    )) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {

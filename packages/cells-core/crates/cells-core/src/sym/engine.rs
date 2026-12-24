@@ -1659,6 +1659,16 @@ impl Engine {
         }
     }
 
+    /// The number each of `xs` evaluates to, NaN for one with none.
+    fn values_of(&mut self, xs: &[Expr]) -> Vec<f64> {
+        xs.iter()
+            .map(|x| {
+                let h = self.push(x.clone());
+                self.evaluate(h, None)
+            })
+            .collect()
+    }
+
     /// The reduction `op` of the entries of `h`, read as a list's (ADR
     /// 0063), as an operator over those entries spells it (ADR 0043): a
     /// sum, a product, the mean as the sum over the count, a call of the
@@ -1674,6 +1684,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
+        // A statistic passes over an item with no finite value.
+        if let Reduction::Statistic(_) = op {
+            let vs = self.values_of(&xs);
+            let v = op.eval(&vs);
+            return if v.is_nan() {
+                self.push(Expr::Blank)
+            } else {
+                self.num(v)
+            };
+        }
         // A sum of none is 0; another reduction of none the blank.
         if n == 0 {
             return if op == Reduction::Sum {
@@ -1681,6 +1701,11 @@ impl Engine {
             } else {
                 self.push(Expr::Blank)
             };
+        }
+        // One item has no sample variance (variance.md).
+        if n == 1 && !population && matches!(op, Reduction::Variance | Reduction::StandardDeviation)
+        {
+            return self.push(Expr::Blank);
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
@@ -1733,6 +1758,14 @@ impl Engine {
                 }
             };
             if !v.is_nan() {
+                return self.num(v);
+            }
+        }
+        // So is a gcd, an lcm or a mod of numbers it takes.
+        if matches!(op, Reduction::Gcd | Reduction::Lcm) || op == Reduction::Mod && n == 2 {
+            let vs = self.values_of(&xs);
+            let v = op.eval(&vs);
+            if xs.iter().all(is_number) && !v.is_nan() {
                 return self.num(v);
             }
         }

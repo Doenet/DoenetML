@@ -93,6 +93,10 @@ impl<'a> Planning<'a> {
         {
             return self.report_past_end(t, p);
         }
+        if let Some((node, error)) = self.past_gathered(t, p) {
+            self.ar.error_at(node, &error);
+            return true;
+        }
         let past = self.past_fixed_points(t, p);
         if past {
             let node = self.ar.refs[p.index()].node;
@@ -100,6 +104,45 @@ impl<'a> Planning<'a> {
             self.ar.error_at(node, &Error::IndexPastEnd(written));
         }
         past
+    }
+
+    /// The error of reference `p` of template `t`, with where it is written,
+    /// when it is a literal index past what a collect gathers, as many as
+    /// its source alone says (DIAGNOSTICS-2.7).
+    fn past_gathered(&mut self, t: TemplateId, p: RefId) -> Option<(NodeId, Error)> {
+        let plan = &self.ar.refs[p.index()];
+        let at = plan
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, _)))?;
+        let Step::Item(_, index) = &plan.steps[at] else {
+            return None;
+        };
+        let k = index.constant_value()?;
+        let node = plan.node;
+        if !plan.steps[..at].iter().all(|s| matches!(s, Step::Elem(_)))
+            || node == NodeId::NONE
+            || self.rd.dast.kind(node) != NodeKind::Macro
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps[..at].last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        if self.tables[rt.index()].is_box(x) {
+            return None;
+        }
+        let n = self.rd.gathered_count(&mut self.ar, rt, x)?;
+        if k <= n as i64 {
+            return None;
+        }
+        let has = match n {
+            0 => "has no items".to_string(),
+            1 => "has 1 item".to_string(),
+            n => format!("has {n} items"),
+        };
+        Some((node, self.rd.past_made(node, rt, x, k, has)))
     }
 
     /// Whether reference `p` of template `t` is a literal index past the

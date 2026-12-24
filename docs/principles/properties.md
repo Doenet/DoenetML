@@ -558,7 +558,7 @@ expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\f
 expectedFailures:
     cells:
         ref: "#4417, #2987"
-        reason: "a coordinate after a point's coords is refused as too deep, and a point's coordinates are numbers, so 1/2 shows as 0.5"
+        reason: "a coordinate after a vertex's coords, in an attribute, is refused as too deep"
         fails:
             - "after the load: renders R: coords is"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'

@@ -197,6 +197,8 @@ pub(in crate::build) struct Builder<'c> {
     /// NONE.
     pub(in crate::build) comp_repeat: Vec<RepeatIdx>,
     pub(in crate::build) repeats: Vec<Repeat>,
+    /// The cases a collect gathers through (#3848).
+    pub(in crate::build) gates: Vec<Gate>,
     /// The reference sites built: one per site and instance of where it
     /// stands (a core API `showReference`, ADR 0120).
     pub(in crate::build) sites: Vec<SiteComp>,
@@ -216,6 +218,8 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) entry_flags: Vec<(CompIdx, SlotId, Vec<u16>)>,
     /// Whether every collect has gathered.
     pub(in crate::build) collects_done: bool,
+    /// Per case component, the scope of what it holds.
+    pub(in crate::build) case_scopes: HashMap<CompIdx, ScopeId>,
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(in crate::build) waiting: Vec<Instance>,
@@ -353,6 +357,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) comp_instance: Vec<InstanceId>,
     pub(in crate::build) instances: Vec<Instance>,
     pub(in crate::build) repeats: Vec<Repeat>,
+    /// The cases a collect gathers through (#3848).
+    pub(in crate::build) gates: Vec<Gate>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -474,6 +480,7 @@ impl<'c> Builder<'c> {
             comp_instance,
             instances,
             repeats,
+            gates,
             sites,
             missing,
             consts,
@@ -510,6 +517,7 @@ impl<'c> Builder<'c> {
             comp_instance,
             instances,
             repeats,
+            gates,
             sites,
             missing,
             consts,
@@ -785,6 +793,8 @@ impl<'c> Builder<'c> {
             instances: Vec::with_capacity(guess),
             comp_repeat: Vec::with_capacity(guess),
             repeats: Vec::new(),
+            gates: Vec::new(),
+            case_scopes: HashMap::default(),
             sites: Vec::new(),
             deferred_sites: Vec::new(),
             pending: Vec::new(),
@@ -2479,25 +2489,51 @@ impl<'c> Builder<'c> {
     }
 
     /// Descendants of `c` of `component_type`, in document order, not
-    /// recursing into a match.
+    /// recursing into a match, nor into a case that is not shown (#3848),
+    /// each case that holds one kept in `gates`.
     pub(in crate::build) fn collect_descendants(
-        &self,
+        &mut self,
         c: CompIdx,
         component_type: ComponentType,
         out: &mut Vec<CompIdx>,
     ) {
-        let (s, n) = (
-            self.components.child_start[c.index()] as usize,
-            self.components.child_count[c.index()] as usize,
-        );
-        for i in s..s + n {
-            let Some(e) = self.components.child_list[i].as_comp() else {
-                continue;
-            };
-            if self.components.component_type[e.index()] == component_type {
+        for e in self.child_comps(c) {
+            let ty = self.components.component_type[e.index()];
+            if ty == component_type {
                 out.push(e);
-            } else if self.components.component_type[e.index()].collected_through() {
+            } else if ty.collected_through() {
+                let before = out.len();
                 self.collect_descendants(e, component_type, out);
+                if out.len() > before
+                    && let Some(scope) = self.case_scope(e)
+                {
+                    let open = self.counts.gathers_through(scope);
+                    if !self.gates.iter().any(|g| g.scope == scope) {
+                        self.gates.push(Gate {
+                            case: e,
+                            scope,
+                            open,
+                        });
+                    }
+                    if !open {
+                        out.truncate(before);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The scope of what case `c` holds, or what the case it copies does;
+    /// none for any other component.
+    fn case_scope(&self, mut c: CompIdx) -> Option<ScopeId> {
+        self.components.component_type[c.index()].gate_prop()?;
+        loop {
+            if let Some(&s) = self.case_scopes.get(&c) {
+                return Some(s);
+            }
+            match self.components.referent[c.index()] {
+                r if r == CompIdx::NONE || r == c => return None,
+                r => c = r,
             }
         }
     }
@@ -2738,6 +2774,29 @@ impl<'c> Builder<'c> {
         if let Some(p) = settings_from
             && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
         {
+            // An item of a repeat over a list: its entry's row, where the
+            // list has made them.
+            let row = match &self.compiled.plans.refs[p.index()].entries[..] {
+                [entry]
+                    if matches!(
+                        entry.index.terms[..],
+                        [crate::compile::ir::IndexTerm::Iter(_)]
+                    ) =>
+                {
+                    let k = self.index_value(&entry.index, inst.scope);
+                    let s = self.components.child_start[owner.index()] as usize;
+                    let n = self.components.child_count[owner.index()] as usize;
+                    (self.components.shape(owner).entry_row().is_some())
+                        .then(|| {
+                            let rows = &self.components.child_list[s..s + n];
+                            rows.get(usize::try_from(k).ok()?.checked_sub(1)?)?
+                                .as_comp()
+                        })
+                        .flatten()
+                }
+                _ => None,
+            };
+            let owner = row.unwrap_or(owner);
             self.components.settings_from.insert(comp, owner);
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);

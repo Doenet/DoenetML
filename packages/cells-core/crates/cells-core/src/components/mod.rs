@@ -2888,9 +2888,12 @@ mod tests {
         // such a tuple named by them (#4315).
         // `entry_written`: what the DoenetML writes for a list's entry, read to
         // warn of a search's items written out of order (#4352, #4179).
+        // `own_prop_named`: which of its element's own props a reference
+        // names, so a vector's displacement from its own end is no cycle
+        // (#4387).
         // `list_as_one_value`: a `<boolean>` of a list is false, with a
         // warning (LISTS-2.8, #4458).
-        const PLAN_CTX_METHODS: usize = 201;
+        const PLAN_CTX_METHODS: usize = 202;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

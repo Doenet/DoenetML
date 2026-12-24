@@ -62,3 +62,12 @@ small, clear causes:
   containers (`componentType="p"`), and a sampler or selection whose
   `numToSelect` comes from another selection (upstream CHOICES-1.1 allows it,
   departing from ADR 0009).
+
+2026-12-24 (#3848, CHOICES-1.3): a collect gathers what a case of a
+`<conditionalContent>` holds only while the case is shown. Each case it
+gathers through is a gate (`build::structure::Gate`): the build reads
+whether it is open as it reads a repeat's count, and a tick that changes
+one builds again. The template graph gathers from every case, and the
+collect's count reads each gate. A case whose condition reads what is
+gathered from it is a cycle at load. Tested by
+`tests/collect_through_cases.rs`.
