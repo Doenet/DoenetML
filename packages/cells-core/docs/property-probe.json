@@ -14,7 +14,7 @@
         "probed_tags": 269,
         "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 342,
+        "refused_attributes": 338,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
@@ -714,15 +714,7 @@
                 "attribute echo": ["assumptions"]
             },
             "properties": 53,
-            "refused": [
-                "disabled",
-                "format",
-                "unordered",
-                "functionSymbols",
-                "splitSymbols",
-                "parseScientificNotation",
-                "assumptions"
-            ]
+            "refused": ["disabled", "format", "assumptions"]
         },
         "example": {
             "attributes": 33,

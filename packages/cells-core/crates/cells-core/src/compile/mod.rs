@@ -1087,15 +1087,23 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 "center" | "centerX1" | "centerX2" => &["cx", "cy"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
                 // joined by row and by place (#2970).
-                p if p.len() > 9 && p[..9].eq_ignore_ascii_case("evaluated") => &[
-                    "evaluated",
-                    "evaluatedNumber",
-                    "packedTexts",
-                    "sheetTexts",
-                    "sheetRow",
-                ],
+                p if p.len() > 9
+                    && p.get(..9)
+                        .is_some_and(|h| h.eq_ignore_ascii_case("evaluated")) =>
+                {
+                    &[
+                        "evaluated",
+                        "evaluatedNumber",
+                        "packedTexts",
+                        "sheetTexts",
+                        "sheetRow",
+                    ]
+                }
                 // A spreadsheet's cell read as a point (#2970).
-                p if p.len() > 8 && p[..8].eq_ignore_ascii_case("pointsIn") => {
+                p if p.len() > 8
+                    && p.get(..8)
+                        .is_some_and(|h| h.eq_ignore_ascii_case("pointsIn")) =>
+                {
                     &["pointX", "pointY"]
                 }
                 _ => &[],

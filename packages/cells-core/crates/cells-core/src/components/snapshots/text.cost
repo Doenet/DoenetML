@@ -15,3 +15,4 @@ an element inside follows its value: cells 12 · essential 1 · constant 8 · in
 refused: an element inside that shows in no text: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 valueOnBlank: cells 28 · essential 6 · constant 18 · instrs 4 · components 6
 a label in a text is its content: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a text with isLatex is read as LaTeX by a math and a number: cells 39 · essential 6 · constant 27 · instrs 6 · components 15

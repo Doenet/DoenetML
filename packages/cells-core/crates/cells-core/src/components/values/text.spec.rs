@@ -178,4 +178,19 @@ spec! {
         doenet r#"<p><text name="t"><label>LAB</label> more</text></p>"#;
         expect { "t.value" = "LAB more" }
     }
+
+    // A text read as LaTeX (a `<text isLatex>`, a math's `latex`) is the
+    // math its LaTeX writes wherever a math or a number reads it: made
+    // from it, holding it, or written in it (VALUES-2.7, #4336).
+    case "a text with isLatex is read as LaTeX by a math and a number" {
+        doenet r#"<setup><text name="t" isLatex>\frac{1}{2}</text><math name="m">1/4</math></setup>
+                  <textInput name="ti" prefill="\frac{6}{2}"/>
+                  <number name="a" extend="$t"/><number name="b">$t</number><number name="c" extend="$m.latex"/>
+                  <math name="d" extend="$t"/><math name="e">1+<text isLatex>\frac{1}{2}</text></math>
+                  <number name="f"><text extend="$ti.value" isLatex/></number>
+                  <number name="g"><text extend="$ti.value"/></number>"#;
+        expect { "a.value" = 0.5, "b.value" = 0.5, "c.value" = 0.25, "d.expr" = "1/2", "e.expr" = "1 + 1/2", "f.value" = 3, "g.value" = crate::program::MISSING }
+        request { "ti.value" = "\\frac{1}{4}" }
+        expect { "f.value" = 0.25 }
+    }
 }
