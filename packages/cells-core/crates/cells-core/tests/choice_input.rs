@@ -341,3 +341,107 @@ fn value_to_record_on_submit_is_the_selected_indices() {
     doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
     assert_eq!(doc.rendered_text(p), "[1, 3] [1, 3]");
 }
+
+/// The places chosen, bound to a list input (#3695): an entry of as many as
+/// are chosen, or of one where none is, chooses them; one of another count,
+/// or holding a place that names no choice, changes nothing
+/// (INTERACTION-1.7, choiceInput.write).
+#[test]
+fn a_list_input_bound_to_the_places_chosen_chooses() {
+    for (several, entries) in [
+        (
+            "",
+            &[("3", "3"), ("2, 3", "3"), ("4", "3"), ("1", "1"), ("", "1")][..],
+        ),
+        (
+            "selectMultiple",
+            &[
+                ("2, 3", ""),
+                ("3", "3"),
+                ("1, 3", "3"),
+                ("0", "3"),
+                ("1", "1"),
+            ][..],
+        ),
+    ] {
+        for bound in [
+            r#"<mathInput name="d" list>$ci.selectedIndices</mathInput>"#,
+            r#"<mathInput name="d" list bindValueTo="$ci.selectedIndices"/>"#,
+        ] {
+            let mut doc = load(&format!(
+                r#"<choiceInput name="ci" {several}><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+{bound}<p name="p">$ci.selectedIndices</p>"#
+            ))
+            .unwrap();
+            let (d, p) = (
+                doc.resolve_path("d").unwrap(),
+                doc.resolve_path("p").unwrap(),
+            );
+            for (typed, shows) in entries {
+                let h = doc.parse_math_latex_for(d, typed).unwrap();
+                doc.act(d, "updateImmediateValue", &[h]);
+                doc.act(d, "updateValue", &[]);
+                assert_eq!(doc.rendered_text(p), *shows, "{several} {bound} {typed}");
+            }
+        }
+    }
+}
+
+/// Two chosen: an entry of two replaces them, whole or not at all.
+#[test]
+fn a_list_of_two_places_replaces_two() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" selectMultiple><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+<mathInput name="d" list>$ci.selectedIndices</mathInput><p name="p">$ci.selectedIndices</p>"#,
+    )
+    .unwrap();
+    let id = |doc: &cells_core::Document, n| doc.resolve_path(n).unwrap();
+    let (ci, d, p) = (id(&doc, "ci"), id(&doc, "d"), id(&doc, "p"));
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    for (typed, shows) in [("1, 4", "1, 2"), ("3", "1, 2"), ("2, 3", "2, 3")] {
+        let h = doc.parse_math_latex_for(d, typed).unwrap();
+        doc.act(d, "updateImmediateValue", &[h]);
+        doc.act(d, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(p), shows, "{typed}");
+    }
+}
+
+/// Shuffled, a place is of the choices as shown, and a text written names
+/// the choice wherever it is shown (#3695).
+#[test]
+fn places_and_texts_written_to_a_shuffled_input_of_several_choose() {
+    for seed in 0..6 {
+        let mut doc = load_with_seed(
+            r#"<choiceInput name="ci" selectMultiple shuffleOrder><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+<mathInput name="d" list>$ci.selectedIndices</mathInput><textInput name="t">$ci.selectedValues[1]</textInput>
+<p name="p">$ci.selectedIndices</p><p name="q">$ci.selectedValues</p><p name="r">$ci.choiceTexts</p>"#,
+            seed,
+        )
+        .unwrap();
+        let id = |doc: &cells_core::Document, n| doc.resolve_path(n).unwrap();
+        let (ci, d, t) = (id(&doc, "ci"), id(&doc, "d"), id(&doc, "t"));
+        let (p, q, r) = (id(&doc, "p"), id(&doc, "q"), id(&doc, "r"));
+        let shown: Vec<String> = doc
+            .rendered_text(r)
+            .split(", ")
+            .map(str::to_string)
+            .collect();
+        let enter = |doc: &mut cells_core::Document, typed: &str| {
+            let h = doc.parse_math_latex_for(d, typed).unwrap();
+            doc.act(d, "updateImmediateValue", &[h]);
+            doc.act(d, "updateValue", &[]);
+        };
+        enter(&mut doc, "3");
+        assert_eq!(doc.rendered_text(p), "3", "seed {seed}");
+        assert_eq!(doc.rendered_text(q), shown[2], "seed {seed}");
+        doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+        enter(&mut doc, "2, 3");
+        assert_eq!(doc.rendered_text(p), "2, 3", "seed {seed}");
+        assert_eq!(doc.rendered_text(q), shown[1..].join(", "), "seed {seed}");
+        doc.act(ci, "updateSelectedIndices", &[2.0]);
+        let typed = doc.typed_text(&shown[0]);
+        doc.act(t, "updateImmediateValue", &[typed]);
+        doc.act(t, "updateValue", &[]);
+        assert_eq!(doc.rendered_text(p), "1", "seed {seed}");
+    }
+}

@@ -229,6 +229,11 @@ pub(crate) struct RefPlan {
     pub(crate) then: Option<ValueText>,
 }
 
+// A document holds one plan per reference: what few plans need is kept
+// beside them, by id, not in them.
+#[cfg(target_pointer_width = "64")]
+const _: () = assert!(std::mem::size_of::<RefPlan>() <= 128);
+
 /// A math's or a number's text (`.text`) or LaTeX (`.latex`), or a
 /// boolean's text, read after the prop a reference reaches
 /// (PROPERTIES-1.3, #4417, #4378).
@@ -250,8 +255,10 @@ pub(crate) struct ValueText {
     pub(crate) entry_hide: Option<EntryHide>,
     /// Not its value: the function symbols of an entry the list made from
     /// its own text, a math that writes none (`$l[1].functionSymbols`,
-    /// #2987): the text of them all (0), or of the one at this place.
-    pub(crate) words: Option<(u8, StrId)>,
+    /// #2987): the text of them all (0), or of the one at this place. The
+    /// texts are the document's (`Plans::entry_words`), so a plan holds a
+    /// byte.
+    pub(crate) words: Option<u8>,
 }
 
 /// Which of an ordered list's per-entry hides a reference reads.

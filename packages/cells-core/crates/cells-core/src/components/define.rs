@@ -1240,6 +1240,7 @@ pub(crate) const fn sequence_only(
         groups: &[],
         live: None,
         quiet,
+        unnamed: &[],
         written,
         sequence_lives: &[],
         own_hides: false,
@@ -1664,6 +1665,7 @@ macro_rules! component {
                 $(, interactive: $lcinteractive:literal)?
                 $(, rendered: $lcrendered:literal)?
                 $(, sequences: [$($lcseq:ident),+ $(,)?])?
+                $(, unnamed: [$($lcunnamed:ident),+ $(,)?])?
                 $(, point_sequences: [$($lcpseq:ident),+ $(,)?])?
                 $(, groups: [$($lcgroup:ident : [$($lcgmember:ident),+ $(,)?]),+ $(,)?])? $(,)?)?
         })?
@@ -1799,7 +1801,9 @@ macro_rules! component {
                         $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
-                    quiet: &[],
+                    // An unnamed sequence is read by references alone.
+                    quiet: &[$($($(stringify!($lcunnamed)),+)?)?],
+                    unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
                     written: &[],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
                     sequence_lives: &[

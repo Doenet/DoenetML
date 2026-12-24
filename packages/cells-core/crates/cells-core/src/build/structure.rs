@@ -48,6 +48,19 @@ pub struct Gate {
     pub open: bool,
 }
 
+/// A list whose live length a value gives, whose entries a `<collect>`
+/// gathers: only the live ones, so a change of the length rebuilds.
+#[derive(Debug, Clone, Copy)]
+pub struct Length {
+    /// The list's component.
+    pub list: CompIdx,
+    /// The scope and the element that name it in every build: its own, or
+    /// for a copy those of the list it copies.
+    pub key: (ScopeId, NodeId),
+    /// How many entries the build gathered from.
+    pub gathered: u32,
+}
+
 /// A reference site as built (a core API `showReference`, ADR 0120): the
 /// site, by its place in the DAST's sites, the component it stands in as
 /// if its last child (in the iteration it is in), and the component the
@@ -138,6 +151,8 @@ pub struct Structure {
     pub repeats: Vec<Repeat>,
     /// Every case a collect gathers through.
     pub gates: Vec<Gate>,
+    /// Every list of a live length a collect gathers from.
+    pub lengths: Vec<Length>,
     /// Every reference site it built.
     pub sites: Vec<SiteComp>,
     /// Each seeded cell of a copy with state (ADR 0056), in component

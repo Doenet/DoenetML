@@ -109,9 +109,9 @@ impl Clones {
 pub(in crate::compile) struct BranchProp {
     /// The name the elements carry.
     pub(in crate::compile) id: NameId,
-    /// Whether some branch's component lacks the property: a warning at
-    /// each reference that reads it.
-    pub(in crate::compile) lacked: bool,
+    /// The tag of the first branch's component that lacks the property,
+    /// where one does: a warning at each reference that reads it.
+    pub(in crate::compile) lacked: Option<Box<str>>,
 }
 
 /// What an index after a name every case of a conditional declares reads

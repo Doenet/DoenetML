@@ -40,7 +40,7 @@ a curve that is a function's graph is ridden as the function's: cells 450 · ess
 riding a curve, a point stays in its function's domain: cells 241 · essential 5 · constant 24 · instrs 12 · components 4
 refused: constrained to a parametric curve: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
 refused: constrained to a parametric curve given by a function: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
-refused: constrained to a curve through points: cells 447 · essential 10 · constant 21 · instrs 12 · components 4
+refused: constrained to a curve through points: cells 449 · essential 10 · constant 23 · instrs 12 · components 4
 refused: four coordinates: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
 attracted to a line: projected onto it only when near it: cells 41 · essential 12 · constant 23 · instrs 2 · components 5
 a named attraction reads back its attributes, and still attracts (CORE-REQUESTS row 198): cells 72 · essential 21 · constant 31 · instrs 8 · components 12

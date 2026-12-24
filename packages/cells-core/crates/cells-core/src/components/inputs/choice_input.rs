@@ -38,7 +38,7 @@ macro_rules! choice_input_component {
             props {
                 // Shown or not, a display setting (ADR 0071).
                 hide: display,
-                preliminaryIndex: attr(0.0) { attribute: selectedIndex },
+                preliminaryIndex: attr(0.0) { attribute: selectedIndex, written_by_action },
                 // `ChoiceIndex` over `preliminaryIndex`, with the number of choices;
                 // with `selectMultiple` the first place chosen.
                 selectedIndex: by_planner { interactive, rendered },
@@ -136,9 +136,9 @@ choice_input_component! {
     /// `<choiceInput>`: `selectedIndex` is the 1-based position of the
     /// chosen `<choice>` as shown, the missing value for none (ADR 0046,
     /// ADR 0088). The input's own state is `preliminaryIndex`, and
-    /// `selectedIndex` is it when it names a choice, else missing, so a
-    /// request for another index (0, NaN, a fraction, out of range)
-    /// chooses none. The choices are shown in `choiceOrder`, a
+    /// `selectedIndex` is it when it names a choice, else missing; a
+    /// request for another index (0, NaN, a fraction, out of range) is
+    /// refused (choiceInput.write, #3721). The choices are shown in `choiceOrder`, a
     /// second public sequence over its own ports (ADR 0053), one cell a
     /// choice: entry `k` is the 1-based position among its `<choice>`
     /// children of the choice shown `k`-th. That is document order, or
@@ -227,7 +227,7 @@ pub(crate) mod math {
 /// (a place that names none, or one given before, is passed over), 0 when
 /// it is not among them, so the input reports them in the order given, as
 /// the current core keeps them; else `selectedIndex` is requested the
-/// first place, 0 (none) for none. A disabled choice's place is passed
+/// first place, or `preliminaryIndex` none for none. A disabled choice's place is passed
 /// over, as the current core passes it: choosing it alone changes
 /// nothing.
 fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
@@ -252,7 +252,14 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         if disabled(first) {
             return Vec::new();
         }
-        return vec![view.request(Props::AT.selectedIndex, first), changed];
+        // None chosen: `selectedIndex` refuses a place that names none.
+        let places = 1.0..=order.len() as f64;
+        let chosen = if first.fract() == 0.0 && places.contains(&first) {
+            view.request(Props::AT.selectedIndex, first)
+        } else {
+            view.request(Props::AT.preliminaryIndex, crate::program::MISSING)
+        };
+        return vec![chosen, changed];
     }
     let args: Vec<f64> = args.iter().copied().filter(|&p| !disabled(p)).collect();
     let args = &args[..];
@@ -650,17 +657,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .map(|c| wiring.hidden(c.port(super::choice::Props::PORTS.selected)))
                 .collect()
         };
-        // Its choices in written order, not bound: the places chosen
-        // from the ranks alone, so a place written to an entry chooses it
-        // there (#3695).
-        let indices: Vec<Port> = if !permuted && !bound_multiple {
-            wiring
-                .hidden_vector(VecOp::ChosenPlaces { n: byte(n) }, shown)
-                .into_iter()
-                .map(|place| {
-                    wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, place, n as f64))
-                })
-                .collect()
+        // Not bound: the places chosen from the ranks alone, so a place
+        // written to an entry chooses it there (#3695).
+        let written = !bound_multiple && n < usize::from(u8::MAX);
+        let mut listed = None;
+        let indices: Vec<Port> = if written {
+            let mut places = wiring.hidden_vector(VecOp::ChosenPlaces { n: byte(n) }, shown);
+            listed = places.pop();
+            places
         } else {
             // Each place chosen as its rank then its place in one number
             // (`rank * base + j`), else past every one (`j / 0`), sorted: the
@@ -705,14 +709,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 })
                 .collect()
         };
-        let count = Source::vector(
-            VecOp::Reduce {
-                op: crate::program::Reduction::Sum,
-                n: byte(n),
-            },
-            chosen,
-        );
-        (Wire::own(indices[0]), indices, count.into())
+        let count = match listed {
+            // Read with the places, the list they are is one value, which a
+            // list input bound to it writes (#3695).
+            Some(count) => Wire::own(count),
+            None => Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Sum,
+                    n: byte(n),
+                },
+                chosen,
+            )
+            .into(),
+        };
+        (Wire::own(indices[0]), indices, count)
     } else if multiple {
         // A copy whose choices are its referent's: nothing to read.
         let none: Vec<Port> = (0..n)
@@ -836,13 +846,32 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         (Source::absent(), Source::absent())
     };
+    // The choices' texts in the order shown (#2995): in written order,
+    // their own.
+    let shown_ports: Vec<Port> = if texts.is_empty() {
+        Vec::new()
+    } else if permuted {
+        order_ports
+            .iter()
+            .map(|&k| {
+                let mut args = vec![k];
+                args.extend(texts.iter().copied());
+                wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                    args,
+                ))
+            })
+            .collect()
+    } else {
+        texts.clone()
+    };
     // Where its places can be written (#3695): one place chosen, or of
-    // several, its choices in written order and not bound; its texts
-    // then the texts at its places, so a text written to one chooses the
+    // several, its choices its own and not bound; its texts then the texts
+    // shown at its places, so a text written to one chooses the
     // choice it names there.
-    let places_written = (!multiple || (own_choices && !permuted && attrs.bindValueTo.is_none()))
+    let places_written = (!multiple || (own_choices && attrs.bindValueTo.is_none()))
         && !texts.is_empty()
-        && n <= usize::from(u8::MAX);
+        && n < usize::from(u8::MAX);
     // An entry past those chosen is the missing value, a blank (#3691).
     let missing = (places_written && multiple)
         .then(|| wiring.hidden(Source::constant(crate::program::MISSING)));
@@ -909,7 +938,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 return Source::constant(crate::program::MISSING).into();
             }
             if places_written && multiple {
-                return Wire::own(text_at(&mut wiring, k, &texts));
+                return Wire::own(text_at(&mut wiring, k, &shown_ports));
             }
             let choice = if i == 0 {
                 first_choice
@@ -1003,25 +1032,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         indices.into_iter().map(Wire::own).collect(),
     );
     wiring.set_sequence("selectedValues", values);
-    // The choices' texts in the order shown (#2995): in written order,
-    // their own.
-    let shown_ports: Vec<Port> = if texts.is_empty() {
-        Vec::new()
-    } else if permuted {
-        order_ports
-            .iter()
-            .map(|&k| {
-                let mut args = vec![k];
-                args.extend(texts.iter().copied());
-                wiring.hidden(Source::computed(
-                    OpSpec::Vec(VecOp::Choose { n: byte(n) }),
-                    args,
-                ))
-            })
-            .collect()
-    } else {
-        texts.clone()
-    };
     // Its text is the text shown at its first place, so a text written to
     // it chooses the choice it names there, letter case and the spaces
     // around it ignored, and one naming none is refused (#3695).

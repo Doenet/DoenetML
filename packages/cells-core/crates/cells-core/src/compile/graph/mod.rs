@@ -422,6 +422,9 @@ pub(crate) struct TemplateGraph {
     /// it is shown, with the nodes of what the collect makes: one that reads
     /// them is a loop (#3848).
     pub(crate) gates: Vec<(GraphNode, Vec<GraphNode>)>,
+    /// Each collect whose count only its repeats' decide, by its count's
+    /// node: the collect, and the template of each thing it gathers.
+    pub(crate) gathered: Vec<(GraphNode, (TemplateId, ElemId), Vec<TemplateId>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -1594,14 +1597,12 @@ impl<'c> Stamp<'c> {
                     } else if self.c.plans.coord_maths.contains(written) {
                         // Math with a symbol of its own, `2$m+c`.
                         Def::Alias(self.coord_math(*written, t))
-                    } else if self.c.plans.coord_exprs.contains(written) {
-                        // A coordinate written as math of no reference is
-                        // the author's value, as a build gives it.
-                        Def::Given(Known::NONE)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }
                 }
+                // The author's value, as a build gives it.
+                Flow::Symbol(_) => Def::Given(Known::NONE),
                 Flow::MathHandle(id, post) => {
                     if self.port_type(t, e, pi) == PortType::Math {
                         // Math text with nothing to read is the author's

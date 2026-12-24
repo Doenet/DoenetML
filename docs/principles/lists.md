@@ -1267,16 +1267,6 @@ steps:
     - { do: typeMath, name: n, value: "4", expect: { shows: "[4] 1, 3, 6, 10 x 1:1, 2:3, 3:6, 4:10|2 1, 2 3, 2 6, 2 10|1, 3, 6, 10, x" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] x ||x" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 1, 3 x 1:1, 2:3|2 1, 2 3|1, 3, x" } }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a collect of maths from a list operator whose number of entries a value gives is refused, an error at the collect"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
-            - 'unexpected error cells-unsupported at "<collect componentType=\"math\" from=\"$sec\"/>"'
 ```
 
 ```yaml case
@@ -9236,13 +9226,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$l</group>"'
-    cells:
-        ref: "#3309"
-        reason: "an error at the list (e0076), not at the group, or joined with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>$l</group>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group>$l</group> 3</list>"'
 ```
 
 ```yaml case
@@ -10791,12 +10774,6 @@ doenetML: |
 expect: { shows: "[false] A B 1, 3|C |D |E |F A" }
 steps:
     - { do: setBoolean, name: show, value: true, expect: { shows: "[true] 1, 3 1, 3 A 1, 3 B 1, 3|C 1, 3|D 1, 3|E |F 1, 3 A 1, 3" } }
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of the operator (`componentType=\"cumulativeSum\"`) from the section finds none"
-        fails:
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case

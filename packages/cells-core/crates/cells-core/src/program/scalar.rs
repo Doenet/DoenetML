@@ -435,11 +435,11 @@ scalar_ops! {
     /// `a` when it is a whole number from 1 to `n`, else the missing
     /// value: a choice index, missing while none is chosen (ADR 0046, ADR
     /// 0088). A request outside that set (0, NaN, a fraction, out of
-    /// range) chooses none.
+    /// range) names no choice and is refused (choiceInput.write, #3721).
     ChoiceIndex(a, n) {
         missing: reads,
         eval: choice_index(a, n),
-        projection |d| Some((A, choice_index(d, n))),
+        exact |d| (!choice_index(d, n).is_nan()).then_some((A, d)),
     }
     /// `a` unless it is NaN, then `b`: `valueOnNaN`. A NaN ask has no
     /// inverse: it would be asking for the fallback.
