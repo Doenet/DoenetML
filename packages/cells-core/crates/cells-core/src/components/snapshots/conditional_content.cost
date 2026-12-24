@@ -13,6 +13,7 @@ a name is typed over every branch: a text of a number in each is its text: cells
 a name of another type in another branch is an error at the reference (CHOICES-1.5): cells 19 · essential 1 · constant 14 · instrs 4 · components 8
 a name missing from a branch is an error at the reference (CHOICES-1.5): cells 15 · essential 1 · constant 10 · instrs 4 · components 8
 a tag made from a name a branch lacks is built with the blank: cells 16 · essential 0 · constant 16 · instrs 0 · components 8
+a list of numbers in one case and of maths in another is a list of maths: cells 34 · essential 3 · constant 21 · instrs 10 · components 15
 a one-pick select stands for the component it picks in a branch: cells 17 · essential 0 · constant 14 · instrs 3 · components 10
 a conditional whose every case shows a number stands for the one it shows in a branch: cells 42 · essential 0 · constant 30 · instrs 12 · components 24
 a one-pick select of a text and one of a number differ: cells 18 · essential 0 · constant 18 · instrs 0 · components 11
