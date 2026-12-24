@@ -565,7 +565,9 @@ impl<'a> Planning<'a> {
     /// which an operator listing its operands lists as the live entries of
     /// a capped list.
     fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
-        if self.live_iterates(t, q) {
+        // The values a choice input that selects several has chosen likewise
+        // (#3691).
+        if self.live_iterates(t, q) || self.rd.live_sequence(&self.ar, t, q).is_some() {
             return true;
         }
         let plan = &self.ar.refs[q.index()];

@@ -2038,7 +2038,11 @@ impl Reader<'_> {
                     attr: decl.name.into(),
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
-                AttrValue::Ref(self.plan_ref(ar, t, scope, m)?)
+                let p = self.plan_ref(ar, t, scope, m)?;
+                if decl.name == "bindValueTo" {
+                    self.name_chosen(ar, t, p);
+                }
+                AttrValue::Ref(p)
             }
             // A component, not a prop of one; the compile records it on the
             // plan as well (`Planning::plan_links`).

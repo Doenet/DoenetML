@@ -5992,3 +5992,24 @@ fn a_repeat_over_a_component_in_error_makes_no_iterations() {
     assert_eq!(codes, ["cells-bad-collect"]);
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
 }
+
+/// A list whose length changes shows its live entries in math notation, and
+/// no blank for the rows past them (#3691).
+#[test]
+fn math_notation_shows_a_list_s_live_entries() {
+    let mut doc = load(
+        r#"<number name="n">1</number>
+<list type="number" name="l"><repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence></list>
+<choiceInput name="ci" selectMultiple><choice>cat</choice><choice>dog</choice><choice>monkey</choice></choiceInput>
+<m name="m1">3$l+1</m><m name="m2">$ci</m><m name="m3">$ci.selectedValues</m>"#,
+    )
+    .unwrap();
+    let latex = |doc: &Document| {
+        let (view, root) = view(doc, DisplayFlags::default());
+        ["m1", "m2", "m3"].map(|name| props(element(&root, &view, doc, name))["latex"].clone())
+    };
+    assert_eq!(latex(&doc), ["31+1", "＿", ""]);
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 3.0]);
+    assert_eq!(latex(&doc), ["31+1", "cat, monkey", "cat, monkey"]);
+}

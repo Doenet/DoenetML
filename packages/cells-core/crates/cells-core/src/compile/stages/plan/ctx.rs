@@ -102,6 +102,17 @@ pub(crate) enum Numbers {
     Lowered,
 }
 
+/// A capped list a reference names whole ([`PlanCtx::names_capped`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct NamesCapped {
+    /// The reference to it by its own name: `$ci.selectedValues` for `$ci`.
+    pub whole: RefId,
+    /// Whether it is a named sequence, not the component's own list.
+    pub sequence: bool,
+    /// How many entries it has, live or not, where the records tell.
+    pub entries: Option<usize>,
+}
+
 impl<'a> PlanCtx<'_, 'a> {
     fn elem(&self) -> &Elem {
         self.p.rd.own_row(self.t, self.e)
@@ -3584,6 +3595,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// The capped list `p` names whole, one [`Self::capped_items`] reads: a
+    /// list of a live length (ADR 0129), or a named sequence of one
+    /// (`$ci.selectedValues`, a bare `$ci` that selects several, #3691).
+    pub(crate) fn names_capped(&mut self, p: RefId) -> Option<NamesCapped> {
+        if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
+            let mut whole = self.p.ar.refs[p.index()].clone();
+            whole.prop = Some(seq.prop);
+            return Some(NamesCapped {
+                whole: self.p.ar.push_ref(whole),
+                sequence: true,
+                entries: seq.entries,
+            });
+        }
+        if self.ref_prop_name(p).is_some() {
+            return None;
+        }
+        self.reference_type(p).ok().flatten()?.live_len()?;
+        Some(NamesCapped {
+            whole: p,
+            sequence: false,
+            entries: None,
+        })
+    }
+
     /// The capped list `p` names whole by a path of names alone (a
     /// selection of a computed count, a list operator over a collection
     /// whose count is a cell; ADR 0129, amended): a reference to its live
@@ -3596,6 +3631,20 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         if let Some(found) = self.iterates_items(p, cap) {
             return Some(found);
+        }
+        if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
+            // More than are read is refused where it is one value.
+            if cap > 0 && seq.entries.is_some_and(|n| n > cap) {
+                return None;
+            }
+            let mut whole = self.p.ar.refs[p.index()].clone();
+            let mut count = whole.clone();
+            (whole.prop, count.prop) = (Some(seq.prop), Some(seq.live));
+            let (whole, count) = (self.p.ar.push_ref(whole), self.p.ar.push_ref(count));
+            let items = (1..=cap)
+                .map(|k| self.p.entry_ref(self.t, whole, k))
+                .collect();
+            return Some((count, items));
         }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;

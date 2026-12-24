@@ -1929,6 +1929,16 @@ fn sel_shape(sel: PropSel, width: usize, shape: ListShape) -> Option<LeafShape> 
             width: byte(width),
             bracket: Bracketed::None,
         }),
+        // So is a named sequence of a live length of its own
+        // (`$ci.selectedIndices`, #3691).
+        PropSel::At(PropAt::Sequence(s))
+            if matches!(shape.live_of(sel), Some(crate::components::Live::Prop(_))) =>
+        {
+            Some(LeafShape::Live {
+                width: byte(shape.sequence_width(s)),
+                bracket: Bracketed::None,
+            })
+        }
         PropSel::At(PropAt::Sequence(s)) => Some(LeafShape::List {
             width: byte(shape.sequence_width(s)),
             bracket: Bracketed::None,

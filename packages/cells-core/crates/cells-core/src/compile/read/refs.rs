@@ -211,6 +211,84 @@ impl<'a> SourceReader<'a> {
         last.map(|e| (self.template_up(t, plan.hops), e))
     }
 
+    /// Whether element `e` of template `t` is a choice input that selects
+    /// several: its own `selectMultiple`, or that of what it extends. Not
+    /// the input an answer makes of its `<choice>`s, which no name reaches.
+    fn chooses_several(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        let (mut t, mut e) = (t, e);
+        // Along the chain of its extends.
+        for _ in 0..64 {
+            let row = &self.outlined(t).elems[e.index()];
+            if !crate::components::is_choice_input(row.component_type) {
+                return false;
+            }
+            let node = row.node;
+            if node != NodeId::NONE && self.attr_on(node, "selectMultiple") {
+                return true;
+            }
+            match row.extend.and_then(|q| self.static_target(ar, t, q)) {
+                Some(at) => (t, e) = at,
+                None => return false,
+            }
+        }
+        false
+    }
+
+    /// The named sequence with a live length of its own (ADR 0041 decision
+    /// 2) that plan `p` of template `t` names whole, by a path of names
+    /// alone: `$ci.selectedValues`, and a bare `$ci` of a choice input that
+    /// selects several, which is that list (#3691). With it, the prop
+    /// holding its live length, and how many entries it has, where the
+    /// choices written tell. None for anything else.
+    pub(in crate::compile) fn live_sequence(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<LiveSequence> {
+        let plan = &ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let (rt, x) = self.static_target(ar, t, p)?;
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        let sel = match plan.prop {
+            None if self.chooses_several(ar, rt, x) => ty.resolve_prop("selectedValues")?,
+            Some(rp) if rp.of == ty => rp.sel,
+            _ => return None,
+        };
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) {
+            return None;
+        }
+        let shape = crate::components::ListShape::new(ty, None);
+        let crate::components::Live::Prop(live) = shape.live_of(sel)? else {
+            return None;
+        };
+        let kids = self.elem_children(rt, x);
+        let choices = kids
+            .iter()
+            .all(|&k| self.outlined(rt).elems[k.index()].component_type.tag() == "choice")
+            .then_some(kids.len())
+            .filter(|&n| n > 0 && crate::components::is_choice_input(ty));
+        Some(LiveSequence {
+            prop: RefProp::of(ty, sel),
+            live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
+            entries: choices,
+        })
+    }
+
+    /// Has reference `p` of template `t`, read as a value, name the list of
+    /// the values chosen where it is a bare one to a choice input that
+    /// selects several (choiceInput.select-multiple, #3691), so what takes
+    /// one value refuses it and reads no first choice alone.
+    pub(in crate::compile) fn name_chosen(&self, ar: &mut Arenas, t: TemplateId, p: RefId) {
+        if ar.refs[p.index()].prop.is_none()
+            && let Some(seq) = self.live_sequence(ar, t, p)
+        {
+            ar.ref_mut(p).prop = Some(seq.prop);
+        }
+    }
+
     /// Refuses `$i.shortDescription` of an input that writes no
     /// `<shortDescription>` when the current core gives it one that is not
     /// the empty text its derived prop holds (ADR 0075): an extend's or a
@@ -7064,6 +7142,18 @@ fn response_names(name: &str) -> Option<(bool, bool)> {
         "currentResponse" => Some((false, false)),
         _ => None,
     }
+}
+
+/// A named sequence read whole whose length changes
+/// ([`SourceReader::live_sequence`]).
+#[derive(Debug, Clone, Copy)]
+pub(in crate::compile) struct LiveSequence {
+    /// The sequence.
+    pub prop: RefProp,
+    /// The prop holding how many of its entries are live.
+    pub live: RefProp,
+    /// How many entries it has, live or not, where the records tell.
+    pub entries: Option<usize>,
 }
 
 impl SourceReader<'_> {

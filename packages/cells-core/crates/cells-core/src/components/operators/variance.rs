@@ -102,7 +102,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
-    let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
+    let mut pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     // Over math, a population written as a literal: the expression's
     // shape depends on it.
     let population = attrs.population.literal().map(|v| v != 0.0);
@@ -111,13 +111,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     // One reference to a capped list (ADR 0129): reduced inside its value
     // of its live entries, as a fold's is, not read as one cell.
     let capped = match pieces[..] {
-        [ListEntry::Ref(p)] => ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(|ty| ty.live_len().is_some()),
-        _ => false,
+        [ListEntry::Ref(p)] => ctx.names_capped(p).map(|c| c.whole),
+        _ => None,
     };
+    if let Some(whole) = capped {
+        pieces = vec![ListEntry::Ref(whole)];
+    }
+    let capped = capped.is_some();
     let symbolic = match population {
         Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {
             let args = over_math::operand_exprs(ctx, &pieces)?;
