@@ -2000,6 +2000,19 @@ pub(in crate::compile) fn list_in_math(display: &str) -> String {
     )
 }
 
+/// The warning for list `$display` read as one value outside math: an
+/// attribute's, an index, a `<boolean>`'s content (LISTS-1.7, #4458).
+pub(in crate::compile) fn list_as_one_value(display: &str) -> String {
+    let w = written(display);
+    if display.starts_with('<') {
+        format!("`{w}` is a list, not one value: name it, and read one of its items by its index")
+    } else {
+        format!(
+            "`{w}` is a list, not one value: to read one of its items, write its index, `{w}[1]`"
+        )
+    }
+}
+
 /// The warning for boolean `$display` read as a number (VALUES-1.4).
 pub(in crate::compile) fn boolean_as_number(display: &str) -> String {
     let w = written(display);

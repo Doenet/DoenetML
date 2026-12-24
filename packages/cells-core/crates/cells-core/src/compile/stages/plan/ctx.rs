@@ -4216,13 +4216,45 @@ impl<'a> PlanCtx<'_, 'a> {
             .any(|n| d.kind(n) == crate::dast::NodeKind::Element && d.str(n) == tag)
     }
 
+    /// Whether reference `p` is a boolean, or names a list of them whole.
+    fn names_booleans(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        if rd.ref_value_kind(&self.p.ar, self.t, p) == Some(ValueKind::Boolean) {
+            return true;
+        }
+        let plan = &self.p.ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && rd
+                .ref_target_type(&self.p.ar, self.t, p)
+                .ok()
+                .flatten()
+                .is_some_and(|ty| {
+                    matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(x) if x.tag() == "boolean")
+                })
+    }
+
     /// Reference `p`, given to a function as an argument, when it names
     /// what is no value a function takes (an object, content, a group of
     /// several, a list of those, a conditional that can show one): a
     /// warning at it, and the blank in its place (LISTS-1.7, #4581).
     pub(crate) fn argument_not_a_value(&mut self, p: RefId) -> Option<Source> {
-        let what = self.p.rd.argument_not_a_value(&self.p.ar, self.t, p)?;
         let node = self.p.ar.refs[p.index()].node;
+        // A boolean, or a list of them, is no number a function takes
+        // either (VALUES-1.4, #4581).
+        if node != NodeId::NONE && self.names_booleans(p) {
+            let message = match self.list_as_one_value(p) {
+                Some(_) => {
+                    let s = self.ref_shown(p);
+                    format!(
+                        "`{s}` holds values that are true or false, not numbers, so it is a blank here. To count one as 1 or 0, write it inside a `<number convertBoolean>`, such as `<number convertBoolean>{s}[1]</number>`"
+                    )
+                }
+                None => self.boolean_as_number(p),
+            };
+            return Some(self.type_mix(Some(p), &message));
+        }
+        let what = self.p.rd.argument_not_a_value(&self.p.ar, self.t, p)?;
         if node == NodeId::NONE {
             return None;
         }
@@ -4236,6 +4268,14 @@ impl<'a> PlanCtx<'_, 'a> {
         ]);
         self.p.ar.warn_with(node, "doenet-w0203", &message, args);
         Some(Source::constant(crate::program::MISSING))
+    }
+
+    /// Why reference `p`, read where one value is, is none: it names a list
+    /// (LISTS-1.7, #4458). None for anything else.
+    pub(crate) fn list_as_one_value(&self, p: RefId) -> Option<String> {
+        let rd = &self.p.rd;
+        rd.names_a_list_value(&self.p.ar, self.t, p)
+            .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.
