@@ -1777,10 +1777,11 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Reference `p` read as the text its referent shows, its `text`,
-    /// where it names a whole component of math with a display setting
-    /// written on it (`<math displayDigits="2">`, a `<round>`'s
-    /// `displayDecimals`): what a `<text>` of it shows, as the current
-    /// core's text reads a math's `text` (INHERITANCE-1.8); or names
+    /// where it names a whole component of math or a number, rounded as
+    /// its display settings, written or not, ask (`0.123` for
+    /// `0.123456789`, `<math displayDigits="2">`'s two digits): what a
+    /// `<text>` of it shows, as the current core's text reads a math's
+    /// `text` (INHERITANCE-1.8, #3582); or names
     /// notation read as its math, whose own text is shown (an `<m>`,
     /// #4267). None for any other reference, read as its value.
     pub(crate) fn referent_display_text(&mut self, p: RefId) -> Option<RefId> {
@@ -1807,6 +1808,12 @@ impl<'a> PlanCtx<'_, 'a> {
         if row.node == NodeId::NONE || ty.resolve_prop("text").is_none() {
             return None;
         }
+        // A math prop is its owner's text only where the owner has display
+        // settings (a number's): a text's math (`$pluralize.math`) is its
+        // own.
+        if !plan_prop_none && ty.prop_index("displayDigits").is_none() {
+            return None;
+        }
         // Notation read as its math (an `<m>`) shows its own text, the
         // text of its math (#4267).
         let notation = matches!(
@@ -1816,15 +1823,11 @@ impl<'a> PlanCtx<'_, 'a> {
         if notation && plan_prop_none {
             return self.with_prop(p, "text").ok();
         }
-        let written = [
-            "displayDigits",
-            "displayDecimals",
-            "displaySmallAsZero",
-            "padZeros",
-        ]
-        .iter()
-        .any(|name| rd.dast.attr_peek(row.node, name).is_some());
-        if !written {
+        // Its `text` is made only where read (ADR 0127): else its value.
+        if ty
+            .prop_index("text")
+            .is_some_and(|i| crate::compile::unread_derived(&ty.prop_defs()[i]))
+        {
             return None;
         }
         self.with_prop(p, "text").ok()
