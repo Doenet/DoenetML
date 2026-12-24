@@ -2583,7 +2583,7 @@ impl<'c> Builder<'c> {
     ) {
         for e in self.child_comps(c) {
             let ty = self.components.component_type[e.index()];
-            if ty == component_type {
+            if ty == component_type || ty.gathered_as_math(component_type) {
                 out.push(e);
             } else if ty.collected_through() {
                 let before = out.len();
