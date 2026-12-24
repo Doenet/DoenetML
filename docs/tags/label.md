@@ -47,12 +47,6 @@ expect:
     shows: "Speed v [answer]"
     diagnostics:
         - { level: warning, marks: "<label for=\"$a\">Speed <m>v</m></label>", code: doenet-w0024 }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
 ```yaml case
@@ -63,13 +57,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <label for="$t">A</label> }
         - { level: warning, marks: <label for="$i $j">B</label> }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$t\">A</label>"'
-            - 'after the load: no warning at "<label for=\"$i $j\">B</label>"'
 ```
 
 ```yaml case
@@ -84,12 +71,6 @@ expectedFailures:
         ref: "#4374"
         reason: "no warning at the point's label"
         fails:
-            - 'after the load: no warning at "<label for=\"$i\">D</label>"'
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$i\">C</label>"'
             - 'after the load: no warning at "<label for=\"$i\">D</label>"'
 ```
 

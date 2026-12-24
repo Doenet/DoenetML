@@ -68,6 +68,12 @@ component! {
 /// `Document::linked` reads.
 pub(crate) const FOR_OBJECT: u16 = attr::forObject.index() as u16;
 
+/// Whether attribute `name` of a component of type `ty` names the input it
+/// labels (a label's `for`), which planning checks names one (#4128).
+pub(crate) fn labels_by(ty: crate::components::ComponentType, name: &str) -> bool {
+    ty == crate::components::ComponentType::Label && name == "for"
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ctx.component_type());
     // One literal text is a given value, which a change written through
