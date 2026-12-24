@@ -98,6 +98,10 @@ pub(in crate::compile) struct Arenas {
     /// `<abs>`'s content), where a list outside brackets is a type
     /// mismatch, as in a `<math>`'s own text (LISTS-1.7).
     pub(in crate::compile) one_value_math: bool,
+    /// Whether the math text being read is a `<number>`'s content: one
+    /// value, so a list outside brackets is a type mismatch (LISTS-1.7,
+    /// #4458), as in a `<math>`; one holding only an input is built.
+    pub(in crate::compile) number_math: bool,
     /// Whether the math being planned is a copied award's `<when>`, read
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
@@ -416,7 +420,7 @@ impl Arenas {
     /// number or a condition counts it: a `hide` not given is false, not
     /// the missing value its cell holds. None for any other reference.
     pub(in crate::compile) fn own_hide_as_number(&mut self, p: RefId) -> Option<RefId> {
-        let mut plan = self.refs[p.index()].clone();
+        let plan = &self.refs[p.index()];
         let prop = plan.prop?;
         if plan.then.is_some()
             || !plan.entries.is_empty()
@@ -424,10 +428,10 @@ impl Arenas {
         {
             return None;
         }
-        plan.prop = Some(RefProp::named(
-            prop.of,
-            crate::components::derived::OWN_HIDE,
-        )?);
+        let own = RefProp::named(prop.of, crate::components::derived::OWN_HIDE)?;
+        // Copied only here: every number's references are asked.
+        let mut plan = plan.clone();
+        plan.prop = Some(own);
         Some(self.push_ref(plan))
     }
 

@@ -354,6 +354,14 @@ pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
     })
 }
 
+/// An error at a `simplify` written as a keyword it does not take
+/// (DIAGNOSTICS-2.8), for a type whose value it does not change.
+pub(crate) fn told_simplify(ctx: &mut PlanCtx<'_, '_>, simplify: Option<&str>) {
+    if let Err(error) = level_post(simplify, false) {
+        ctx.error_not_boxing(&error);
+    }
+}
+
 /// The type a `<math>` is, from its text: always a math (ADR 0064 §1),
 /// one written as a tuple holding its entries ([`holds_entries`]).
 pub(crate) fn settled_type(toks: &[Token]) -> ComponentType {

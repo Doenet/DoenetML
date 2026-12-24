@@ -10,8 +10,8 @@
 //! (`type="boolean"`) false before true.
 
 use super::sort::{
-    Mode, Operand, Pieces, converting, mode_of, one_type, operand_ports, operands_of, pieces_of,
-    real_number,
+    Mode, Operand, Pieces, converting, mode_of, one_type, operand_ports, operand_ports_read,
+    operands_of, pieces_of, real_number,
 };
 use super::{PieceKind, operands};
 use crate::compile::api::*;
@@ -69,6 +69,13 @@ component! {
         expand: On,
         createVectors: On,
         createIntervals: On,
+        // Of one number, nothing: taken, as the current core's.
+        unordered: On,
+        // How its operands' text is read as maths (`reading`), an
+        // `<argMin>`'s or an `<argMax>`'s.
+        format: Choice(&["text", "latex"]),
+        splitSymbols: Bool(true),
+        parseScientificNotation: Bool(false),
     }
     children: List,
     planner: Plan(plan),
@@ -183,6 +190,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             ("expand", attrs.expand),
             ("createVectors", attrs.createVectors),
             ("createIntervals", attrs.createIntervals),
+            ("unordered", attrs.unordered),
+            ("format", ctx.written_attr_text("format").is_some()),
+            (
+                "splitSymbols",
+                ctx.written_attr_text("splitSymbols").is_some(),
+            ),
+            (
+                "parseScientificNotation",
+                ctx.written_attr_text("parseScientificNotation").is_some(),
+            ),
         ] {
             if written {
                 ctx.error_not_boxing(&Error::UnsupportedAttribute {
@@ -226,6 +243,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     let as_text = compared == Mode::Text;
     let as_boolean = compared == Mode::Boolean;
     let as_math = compared == Mode::Math;
+    let opts = if takes_target {
+        None
+    } else {
+        reading(ctx, attrs.r#type.as_deref())
+    };
     if !counts.is_empty() && (as_text || as_boolean || as_math) {
         return Err(Error::Unsupported(format!(
             "<{}> of a collection whose count a value gives: only of numbers",
@@ -277,7 +299,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             if let Some(target) = target {
                 args.push(target_port(ctx, &mut wiring, target, sym_mode)?);
             }
-            args.extend(operand_ports(ctx, &mut wiring, &ops, sym_mode, false)?);
+            args.extend(operand_ports_read(
+                ctx,
+                &mut wiring,
+                &ops,
+                sym_mode,
+                false,
+                opts.as_ref(),
+            )?);
             let find = match find {
                 Find::Least => TextFind::Least,
                 Find::Greatest => TextFind::Greatest,
@@ -350,6 +379,36 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)
+}
+
+/// How an `<argMin>`'s or an `<argMax>`'s operands' text is read as
+/// maths: its `format`, `splitSymbols` and `parseScientificNotation`. One
+/// whose `type` is another than math doesn't take them, an error at each,
+/// as a `<list>` of that type doesn't (LISTS-2.8).
+fn reading(ctx: &mut PlanCtx<'_, '_>, ty: Option<&str>) -> Option<crate::sym::ParseOpts> {
+    let other = ty.is_some_and(|t| {
+        ["number", "text", "boolean"]
+            .iter()
+            .any(|o| t.trim().eq_ignore_ascii_case(o))
+    });
+    let mut read = |name: &str| {
+        let text = ctx.written_attr_text(name)?;
+        if other {
+            ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                tag: ctx.component_type().tag().into(),
+                attr: name.into(),
+            });
+            return None;
+        }
+        Some(text.trim().to_ascii_lowercase())
+    };
+    let opts = crate::sym::ParseOpts {
+        latex: read("format").is_some_and(|t| t == "latex"),
+        no_split: read("splitSymbols").is_some_and(|t| t == "false"),
+        scientific: read("parseScientificNotation").is_some_and(|t| t != "false"),
+        ..Default::default()
+    };
+    (!opts.is_default()).then_some(opts)
 }
 
 /// A `<searchSorted>`'s `side` (whether to the right of equal values)

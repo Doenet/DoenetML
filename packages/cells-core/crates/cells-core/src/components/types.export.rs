@@ -169,7 +169,16 @@ pub(crate) const ONE_TAGS_ATTRS: &[(&[ComponentType], &[&str])] = &[
     // `<searchSorted>` refuse.
     (
         &[ComponentType::ArgMax, ComponentType::ArgMin],
-        &["simplify", "expand", "createVectors", "createIntervals"],
+        &[
+            "simplify",
+            "expand",
+            "createVectors",
+            "createIntervals",
+            "unordered",
+            "format",
+            "splitSymbols",
+            "parseScientificNotation",
+        ],
     ),
 ];
 

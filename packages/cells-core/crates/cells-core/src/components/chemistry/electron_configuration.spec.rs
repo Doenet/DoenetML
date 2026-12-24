@@ -46,4 +46,10 @@ spec! {
         expect { "t.value" = "(1, 2) false left|true center" }
         diagnostics []
     }
+
+    case "a math's settings that change no configuration are read back" {
+        doenet r#"<electronConfiguration name="e" createVectors createIntervals unordered assumptions="x>0">1s^2 2s^2</electronConfiguration>
+                  <text name="t">$e.createVectors $e.unordered $e.assumptions</text>"#;
+        expect { "t.value" = "true true x > 0" }
+    }
 }
