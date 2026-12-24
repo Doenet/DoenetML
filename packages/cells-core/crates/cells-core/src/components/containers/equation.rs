@@ -33,6 +33,9 @@ pub(crate) mod numbered_equation {
             // Its LaTeX and that LaTeX's text, as an `<me>`'s (#4266).
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
+            // Its LaTeX read as math, as an `<me>`'s: what a choice of it
+            // reads (#3723).
+            math: by_planner,
             // Planned as a display setting is (ADR 0071).
             hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
@@ -48,7 +51,8 @@ pub(crate) mod numbered_equation {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let (latex, text) =
             crate::components::containers::notation::latex_and_text(ctx, &mut wiring, ROWS)?;
-        wiring.set_planned(Planned { latex, text });
+        let math = crate::components::containers::notation::math_of_latex(ctx, &mut wiring)?;
+        wiring.set_planned(Planned { latex, text, math });
         Ok(wiring)
     }
 }

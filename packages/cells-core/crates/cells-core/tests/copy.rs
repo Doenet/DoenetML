@@ -1126,3 +1126,30 @@ fn a_copy_of_a_math_in_error_is_missing() {
     let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
     assert_eq!(codes, ["doenet-e0098"]);
 }
+
+/// An index into a name every case declares as a collection of one item
+/// type is read in the shown case: an iteration of its repeat, a pick of
+/// its select (ADR 0143, decision 3, #3840).
+#[test]
+fn an_index_into_a_collection_every_case_declares_is_read_in_the_shown_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi" prefill="true"/><conditionalContent name="cc"><case condition="$bi"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><select name="x" numToSelect="2"><option><math>3</math></option><option><math>3</math></option></select></else></conditionalContent><p name="p">$cc.x[2]</p>"#,
+    )
+    .unwrap();
+    no_errors(&doc);
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(text(&doc), "2");
+    set(&mut doc, "bi", "value", 0.0);
+    assert_eq!(text(&doc), "3");
+}
+
+/// A name every case declares as a typed list of one type is read
+/// through its stand-in, not copied case by case: an extend of an
+/// iteration holding it loads (#3840, a panic cloning a case copy).
+#[test]
+fn an_extend_of_an_iteration_holding_a_typed_list_every_case_declares_loads() {
+    let doc = load(
+        r#"<boolean name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="math">1 2 3</list></case><else><list name="x" type="math">4 5</list></else></conditionalContent><repeat name="r" for="1" valueName="v">$cc.x</repeat><group name="e" extend="$r[1]"/>"#,
+    );
+    assert!(doc.is_ok());
+}

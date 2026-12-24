@@ -824,11 +824,28 @@ pub(crate) fn reads_name(name: &str) -> bool {
 pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
     def.derived
         && READ_NAMES.with(|r| {
-            r.borrow()
-                .as_ref()
-                .is_some_and(|read| !read.contains(&def.name))
+            r.borrow().as_ref().is_some_and(|read| {
+                !read.contains(&def.name)
+                    && !(def.name == "text"
+                        && matches!(
+                            def.from,
+                            crate::components::PropFrom::Computed {
+                                op: crate::program::OpSpec::Sym(
+                                    crate::program::SymKind::MathText { latex: false, .. }
+                                ),
+                                ..
+                            }
+                        )
+                        && read.contains(&SHOWN_TEXT))
+            })
         })
 }
+
+/// A read name that reads every value's `text` written by
+/// [`SymKind::MathText`](crate::program::SymKind::MathText) (a math's, a
+/// number's), not a container's planned one nor notation's: what a
+/// `<text>` of a value shows (#3582).
+const SHOWN_TEXT: &str = "text:shown";
 
 /// The names of the derived props of every type, once.
 fn derived_names() -> &'static [&'static str] {
@@ -956,36 +973,27 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
         read.push(name);
     }
-    // A `<text>` of a reference to a math with a display setting written
-    // shows the math's `text` (INHERITANCE-1.8): read where a `<text>`
-    // holds a reference and some element writes a display setting.
+    // A `<text>` or a `<textList>` of a math or a number, by reference or
+    // written in it, shows its `text`, rounded as its display settings
+    // ask (INHERITANCE-1.8, #3582): read where one holds a reference or
+    // an element. Only a value's computed `text` ([`SHOWN_TEXT`]): a
+    // container's, which warns where it can't be known, is read only by
+    // name.
     let element = |n: crate::dast::NodeId| dast.kind(n) == crate::dast::NodeKind::Element;
-    let text_of_ref = (0..dast.len())
+    let text_of_value = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
-                && dast.str(n) == "text"
-                && dast
-                    .children(n)
-                    .iter()
-                    .any(|&c| dast.kind(c) == crate::dast::NodeKind::Macro)
+                && matches!(dast.str(n), "text" | "textList")
+                && dast.children(n).iter().any(|&c| {
+                    matches!(
+                        dast.kind(c),
+                        crate::dast::NodeKind::Macro | crate::dast::NodeKind::Element
+                    )
+                })
         });
-    let display_written = text_of_ref
-        && (0..dast.len())
-            .map(crate::dast::NodeId::from_index)
-            .any(|n| {
-                element(n)
-                    && [
-                        "displayDigits",
-                        "displayDecimals",
-                        "displaySmallAsZero",
-                        "padZeros",
-                    ]
-                    .iter()
-                    .any(|a| dast.attr_peek(n, a).is_some())
-            });
-    if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
-        read.push(name);
+    if text_of_value {
+        read.push(SHOWN_TEXT);
     }
     // A label of one `<math>` or `<m>`, alone in it, is its LaTeX
     // (#4375).
@@ -1004,6 +1012,20 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 )
         });
     if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+        read.push(name);
+    }
+    // A choice's text writes math notation in it as its text (#3723).
+    let choice_of_notation = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "choice"
+                && dast.children(n).iter().any(|&c| {
+                    element(c)
+                        && ComponentType::from_tag(dast.str(c)).is_some_and(|ty| ty.is_notation())
+                })
+        });
+    if choice_of_notation && let Some(&name) = all.iter().find(|&&a| a == "text") {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {

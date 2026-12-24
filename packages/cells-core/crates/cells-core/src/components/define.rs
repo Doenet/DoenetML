@@ -543,6 +543,7 @@ pub(super) const fn definition(
             drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
+            hide_condition: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -981,6 +982,11 @@ impl ComponentDef {
     /// Its items are wired from its table alone ([`super::Flags::derived_items`]).
     pub(super) const fn derived_items(mut self) -> Self {
         self.flags.derived_items = true;
+        self
+    }
+    /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
+    pub(super) const fn hide_condition(mut self) -> Self {
+        self.flags.hide_condition = true;
         self
     }
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).

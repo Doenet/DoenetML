@@ -1,0 +1,10 @@
+{
+    "reference/iff.mdx#e4cc4f02bd": {
+        "first": "<image>",
+        "cause": "PreFigure: the JS core draws a constraint's target again (oracle reference/iff.mdx:81: JS extra shapes, a known JS difference)"
+    },
+    "reference/iff.mdx#fee85cf612": {
+        "first": "<image>",
+        "cause": "PreFigure: the JS core draws a constraint's target again (oracle reference/iff.mdx:43: JS extra shapes, a known JS difference)"
+    }
+}
