@@ -585,6 +585,14 @@ impl<'a> Planning<'a> {
         if self.ar.refs[fp.index()].names_nothing() {
             return self.plan_repeat_of_nothing(t, e);
         }
+        // One that names a component in error (a box): no iterations, the
+        // error reported once, at its cause (DIAGNOSTICS-2.5).
+        if self.ar.refs[fp.index()].prop.is_none()
+            && let Some((rt, x)) = self.rd.static_target(&self.ar, t, fp)
+            && self.tables[rt.index()].is_box(x)
+        {
+            return self.plan_repeat_of_nothing(t, e);
+        }
         // Over a list of components, its items, objects of one type
         // (LISTS-2.5, REPEATS-2.1): as over several references to them.
         if self.has_item(t, e)

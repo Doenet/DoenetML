@@ -5984,3 +5984,23 @@ fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
     found.sort();
     assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
 }
+
+/// A repeat whose `for` names a component in error (a collect with no
+/// componentType) makes no iterations: the error is the collect's alone,
+/// reported once at its cause (DIAGNOSTICS-2.5), not refused again at the
+/// repeat (#3825).
+#[test]
+fn a_repeat_over_a_component_in_error_makes_no_iterations() {
+    let doc = load(
+        r#"<group name="g"><boolean>true</boolean></group><collect name="c" from="$g"/><p name="p">[<repeat for="$c" type="boolean" valueName="v"><number>$v+1</number></repeat>]</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<&str> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .map(|d| d.code)
+        .collect();
+    assert_eq!(codes, ["cells-bad-collect"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
+}

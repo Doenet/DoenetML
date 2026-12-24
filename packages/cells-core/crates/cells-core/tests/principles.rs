@@ -1336,18 +1336,20 @@ fn choices_1_5_a_name_after_a_record_item_names_its_component() {
     );
     type_into(&mut doc, "mi", "3");
     assert_eq!(text(&doc, "a"), "1, 4, 9");
+    // Read whole, the item is its iteration's components (#3825).
     let doc = load(
-        r#"<repeat name="data" for="1 2" valueName="k"><point>($k, 0)</point><text>a</text></repeat>
-           <p><repeat for="$data" valueName="d">$d</repeat></p>"#,
+        r#"<repeat name="data" for="1 2" valueName="k"><math>$k</math><text>a</text></repeat>
+           <p name="a"><repeat for="$data" valueName="d">[$d]</repeat></p>"#,
     )
     .unwrap();
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.kind == DiagnosticKind::Error && d.code == "cells-unsupported"),
+            .all(|d| d.kind != DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
+    assert_eq!(text(&doc, "a"), "[1a], [2a]");
 }
 
 /// CHOICES-1.5: over several references whose items hold several
