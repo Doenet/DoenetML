@@ -3,10 +3,6 @@
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: '$curve1.controlVectors': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControls, nextControls)"
     },
-    "reference/curve.mdx#5865fc9a27": {
-        "ref": "#2982",
-        "reason": "cells-unsupported-attribute: attribute 'hide' is not supported on <controlVectors> in this core: nothing reads it, so the tag is made without it"
-    },
     "reference/curve.mdx#78401246ba": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: '$curve1.controlPoints': both of a curve's control vectors or points at a through point, or all of them: name a side's (previousControlPoints, nextControlPoints)"

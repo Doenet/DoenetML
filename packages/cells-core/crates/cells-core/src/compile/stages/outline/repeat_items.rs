@@ -69,6 +69,24 @@ impl Outlining<'_> {
             // each group's items in its place (REPEATS-2.1); items of
             // several types are an error at `for`.
             if let Some(macros) = crate::compile::stages::plan::refs_for(self.dast, node) {
+                // Items that are content (a `<p>`, a group of several):
+                // the item is the case of its iteration, item `k`'s
+                // components shown again (ADR 0144).
+                if !self.tables[t.index()].is_box(e)
+                    && let Some(items) = self.content_items(t, e, name_scope, &macros)
+                {
+                    if let Err(error) = self.item_cases(sub, &items) {
+                        self.boxes.box_in_place(
+                            &self.settled.templates,
+                            &mut self.tables,
+                            t,
+                            e,
+                            error,
+                        );
+                    }
+                    self.ar.forget_walks();
+                    continue;
+                }
                 if let Some(kind) = self.check_for_types(t, e, name_scope, node, &macros) {
                     let item = crate::compile::stages::plan::item_type(kind);
                     let it = &mut self.outlined_mut(sub).elems[0];
@@ -198,6 +216,43 @@ impl Outlining<'_> {
                 continue;
             };
             let ty = self.outlined(rt).elems[re.index()].component_type;
+            // One component that is content (a `<p>`), or a group of
+            // components that are no values of one type: one item, shown
+            // as the case of the iteration (ADR 0144).
+            let whole = self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty();
+            let content = whole && {
+                let el = &self.outlined(rt).elems[re.index()];
+                if is_plain_group(el) {
+                    let mut items = Vec::new();
+                    self.group_of_one_repeat(rt, re).is_none()
+                        && !matches!(
+                            self.group_shape(rt, re),
+                            GroupShape::Empty | GroupShape::One
+                        )
+                        && !(self.group_item_kinds(rt, re, &mut items)
+                            && value_kind(&items).is_some())
+                } else {
+                    matches!(el.body, Body::Plain)
+                        && ty.def().list.is_none()
+                        && !ty.plays(Role::ItemList)
+                        && !ty.lists_items()
+                        && ty
+                            .typing()
+                            .is_some_and(|k| k.kind == crate::components::types::TypeKind::Content)
+                }
+            };
+            if content
+                && !self.tables[t.index()].is_box(e)
+                && let Some(items) = self.content_items(t, e, name_scope, &[m])
+            {
+                if let Err(error) = self.item_cases(sub, &items) {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
+                self.ar.forget_walks();
+                continue;
+            }
             // One number, text or boolean: one item, of its kind
             // (REPEATS-2.1).
             if self.ar.refs[p.index()].prop.is_none()
@@ -563,6 +618,185 @@ impl Outlining<'_> {
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.settled.records.insert(sub, record);
         self.ar.forget_walks();
+    }
+
+    /// The references to the items of repeat `e` of template `t`, whose
+    /// `for` is the references `macros` planned in `scope`, when each
+    /// names, whole, content (ADR 0144): a `<group>` of components, or a
+    /// component that is content (a `<p>`); an empty group is no item.
+    /// None when any is else (a value, an object, a collection), or there
+    /// is no item.
+    fn content_items(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        macros: &[NodeId],
+    ) -> Option<Vec<RefId>> {
+        let mut items = Vec::new();
+        for &m in macros {
+            let rd = Reader::new(self.dast, &self.settled);
+            let q = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+            let plan = &self.ar.refs[q.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = rd.static_target(&self.ar, t, q)?;
+            let el = &self.outlined(rt).elems[re.index()];
+            if is_plain_group(el) {
+                if matches!(self.group_shape(rt, re), GroupShape::Empty) {
+                    continue;
+                }
+            } else if !matches!(el.body, Body::Plain)
+                || el.component_type.def().list.is_some()
+                || el.component_type.plays(Role::ItemList)
+                || el.component_type.lists_items()
+                || el
+                    .component_type
+                    .typing()
+                    .is_none_or(|k| k.kind != crate::components::types::TypeKind::Content)
+            {
+                return None;
+            }
+            crate::compile::read::record_read(&mut self.work.reads, t, e, q);
+            items.push(q);
+        }
+        (!items.is_empty()).then_some(items)
+    }
+
+    /// Make the item of a repeat, element 0 of its body `sub`, a choice whose case is its iteration (ADR 0144): branch `k`
+    /// holding an extend of what reference `items[k]` names, its names
+    /// the branch's, as a copied case's are.
+    fn item_cases(&mut self, sub: TemplateId, items: &[RefId]) -> Result<()> {
+        let it = ElemId::new(0);
+        let group = Role::Group.ty();
+        // A group shown as a choice made at run time: as `<group
+        // rendered>` is, a conditional.
+        let choice = group.rewritten(|a| a == "rendered");
+        {
+            let el = &mut self.outlined_mut(sub).elems[it.index()];
+            el.component_type = choice;
+            el.planned_as = choice;
+        }
+        let mut branches = Vec::with_capacity(items.len());
+        for &q in items {
+            let bt = self.push_template(Some((sub, it)));
+            // The item, from two levels down: the repeat's iteration, then
+            // this branch.
+            let mut through = self.ar.refs[q.index()].clone();
+            through.hops += 2;
+            through.steps = through.steps.iter().map(|s| s.shifted(2)).collect();
+            let rp = self.ar.push_ref(through);
+            let ty = self
+                .rd()
+                .ref_target_type(&self.ar, bt, rp)
+                .ok()
+                .flatten()
+                .unwrap_or(group);
+            let r = self.add_synthetic(bt, ty, StrId::NONE);
+            self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
+            self.expand_container_copy(bt, r)?;
+            self.work.to_plan.push((bt, r));
+            self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            // Its names are the item's: visible from the branch's root, as
+            // a choice's interface reads them.
+            let names = &mut self.settled.names;
+            let lifted: Vec<(NameId, ElemId)> = names
+                .by_scope
+                .iter()
+                .filter(|&(&(st, a, _), _)| st == bt && a == r)
+                .map(|(&(_, _, id), &x)| (id, x))
+                .collect();
+            for (id, x) in lifted {
+                names
+                    .by_scope
+                    .entry((bt, ROOT_SCOPE, id))
+                    .and_modify(|o| *o = AMBIGUOUS)
+                    .or_insert(x);
+            }
+            branches.push(bt);
+        }
+        let n = branches.len();
+        let id = self.settled.choices.len();
+        self.settled.choices.push(ChoiceDef {
+            at: (sub, it),
+            reactive: true,
+            branches: branches.clone(),
+            branch_keys: (1..=n).map(|k| format!("item#{k}").into()).collect(),
+            conditions: vec![None; n],
+            num_to_select: Some(1),
+            with_replacement: false,
+            weights: vec![1.0; n],
+            for_variants: Vec::new(),
+            iface: HashMap::default(),
+            used: Vec::new(),
+            used_at: HashMap::default(),
+            follows: None,
+            follow_pick: None,
+            follow_held: false,
+            by_iteration: true,
+        });
+        let cid = ChoiceId::from_index(id);
+        self.outlined_mut(sub).elems[it.index()].body = Body::Choice(cid);
+        // Built in each iteration, hidden: what is shown of it is what
+        // `$v` shows again (decision 3).
+        self.outlined_mut(sub).children.insert(0, Child::Elem(it));
+        self.register_branch_names(sub, it, &branches);
+        self.work.to_plan.push((sub, it));
+        // A bare `$v` in the body shows the item again: a conditional
+        // following it, case `k` linked to branch `k`'s component
+        // (`copy_cases`, ADR 0140).
+        let xs: Vec<ElemId> = branches
+            .iter()
+            .map(|&b| self.rd().one_elem(b).expect("a branch holds one"))
+            .collect();
+        let under = |this: &Self, mut x: TemplateId| loop {
+            if x == sub {
+                return true;
+            }
+            match this.outlined(x).parent {
+                Some((pt, _)) => x = pt,
+                None => return false,
+            }
+        };
+        for (mt, id) in std::mem::take(&mut self.work.macros) {
+            let RefChild {
+                node: m,
+                owner,
+                has_index,
+            } = self.outlined(mt).ref_children[id.index()];
+            let site = self
+                .outlined(mt)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id));
+            if !under(self, mt) || has_index || site {
+                self.work.macros.push((mt, id));
+                continue;
+            }
+            let scope = owner.map_or(ROOT_SCOPE, |o| self.rd().child_scope(mt, o));
+            let n = self.ar.refs.len();
+            let p = Reader::new(self.dast, &self.settled)
+                .plan_ref_naming(&mut self.ar, mt, scope, m)
+                .ok()
+                .filter(|&p| {
+                    let plan = &self.ar.refs[p.index()];
+                    plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && self.rd().static_target(&self.ar, mt, p) == Some((sub, it))
+                });
+            let Some(p) = p else {
+                self.ar.truncate_refs(n);
+                self.work.macros.push((mt, id));
+                continue;
+            };
+            let e = self.push_elem(mt, m, group, StrId::NONE, scope)?;
+            let ne = self.copy_cases(mt, e, p, cid, &xs, false)?;
+            self.outlined_mut(mt).elems[e.index()].children = vec![Child::Elem(ne)];
+            self.replace_ref_child(mt, id, e);
+            self.work.to_plan.push((mt, e));
+        }
+        Ok(())
     }
 
     /// The items of repeat `e` of template `t`, whose `for` is the

@@ -954,12 +954,6 @@ steps:
           shows: "x^{2} hello 5 true"
           renders:
               s: { kind: spreadsheet, rows: [["3(-", bye, ab, "1+q"], ["", "", "", ""]] }
-expectedFailures:
-    cells:
-        ref: "#4032"
-        reason: "a math prefill is written as its expression prints (x^2, REFERENCES-2.2), not as the math's text (x²)"
-        fails:
-            - "after the load: renders s: rows[1][1] is"
 ```
 
 ## What the reader types

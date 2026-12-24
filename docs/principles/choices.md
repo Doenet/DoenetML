@@ -3748,13 +3748,6 @@ expect:
     shows: "[false] «a», «b» ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $cc.x, quotes: ["$cc.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840, #3045"
-        reason: "the name is compared by tag, so its message names the <repeat> and the <select>, not the item types (<math>, <text>)"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -5186,18 +5179,6 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent><p><number extend="$x.value"/></p>
       expect: { shows: "[false] 2.5 2.5" }
-expectedFailures:
-    cells:
-        ref: "#4599"
-        reason: "a property after the name is NaN while the number is shown and a blank while the integer is"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (load): shows'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 6 (load): shows'
 ```
 
 ```yaml case

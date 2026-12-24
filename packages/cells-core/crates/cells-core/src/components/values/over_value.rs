@@ -64,8 +64,13 @@ macro_rules! over_value {
                 let at = Props::PORTS;
                 let mut wiring = ElemWiring::of(ctx.component_type());
                 let max = attrs.maxNumber?;
-                let (expr, count) =
-                    plan_over(ctx, &mut wiring, attrs.extend, &attrs.children, at.expr, max)?;
+                // A copy of a list of its own pieces: a list of its own, of
+                // those pieces (#4106), not the source's value.
+                let (extend, children) = match ctx.copied_list_pieces() {
+                    Some(pieces) => (None, pieces?),
+                    None => (attrs.extend, attrs.children.to_vec()),
+                };
+                let (expr, count) = plan_over(ctx, &mut wiring, extend, &children, at.expr, max)?;
                 wiring.set_planned(Planned {
                     expr,
                     numComponents: count,

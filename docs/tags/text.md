@@ -168,7 +168,6 @@ expectedFailures:
         reason: "written at full precision where no display setting is written, and in plain notation: a 0.3333333333, c x^2/3 x_2"
         fails:
             - "after the load: $a is"
-            - "after the load: $c is"
             - "after the load: $r is"
 ```
 

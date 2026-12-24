@@ -28,6 +28,7 @@ import {
     requestSolutionView,
     sendEvent,
 } from "../../../host";
+import { lazyRenderersSettled } from "../../../renderers/lazy-renderers";
 
 /** The attempt a document loads as, and the state saved from it. */
 export type Attempt = {
@@ -296,6 +297,10 @@ export const coreThunks = {
                 }
                 return;
             }
+            // The renderers in chunks of their own that the load started
+            // (`lazy-renderers.ts`), so that each draws on the first frame
+            // it is in. They arrive long before the worker answers.
+            await lazyRenderersSettled();
             if (isStaleLoad(instance, generation)) return;
             dispatch(_dastReducerActions._setFlatDastRoot(flatDast));
             await dispatch(

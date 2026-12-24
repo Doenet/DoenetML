@@ -303,8 +303,19 @@ impl Outlining<'_> {
                     .all(|&n| d.kind(n) == NodeKind::Text)
                 && d.attrs(el.node)
                     .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
-            if !own || self.tables[t.index()].is_box(x) {
+            // A bare copy of such a list has one of its own, of the same
+            // pieces (#4106): its extend dropped, the list it copies kept.
+            let copied = if own {
+                None
+            } else {
+                self.copied_own_pieces(t, x)
+            };
+            if !(own || copied.is_some()) || self.tables[t.index()].is_box(x) {
                 continue;
+            }
+            if let Some(node) = copied {
+                self.outlined_mut(t).elems[x.index()].extend = None;
+                self.settled.copied_lists.insert((t, x), node);
             }
             self.make_over_value(t, x, over);
             made.insert((t, x));
@@ -347,6 +358,43 @@ impl Outlining<'_> {
             .then_some(k)
     }
 
+    /// Whether `x` of template `t` is a bare `copy` of a list whose only
+    /// content is its own pieces of text, through lists that hold one list
+    /// (`<list copy="$w"/>`), which it then has as its own (#4106).
+    fn copied_own_pieces(&self, t: TemplateId, x: ElemId) -> Option<NodeId> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        let ep = el.extend?;
+        if el.copy != crate::dast::CopyKind::Copy
+            || el.node == NodeId::NONE
+            || !d
+                .children(el.node)
+                .iter()
+                .all(|&n| self.rd().is_not_content(n))
+        {
+            return None;
+        }
+        let plan = &self.ar.refs[ep.index()];
+        let [Step::Elem(mut src)] = plan.steps[..] else {
+            return None;
+        };
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        while let Some(k) = self.one_list_held(t, src) {
+            src = k;
+        }
+        let s = &self.outlined(t).elems[src.index()];
+        let own = s.extend.is_none()
+            && s.node != NodeId::NONE
+            && d.children(s.node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+            && d.attrs(s.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"));
+        own.then_some(s.node)
+    }
+
     fn bare_list_extend_source(&mut self, t: TemplateId, x: ElemId) -> Option<ElemId> {
         let d = self.dast;
         let mut at = x;
@@ -359,6 +407,9 @@ impl Outlining<'_> {
                     let n = d.attr_name(a);
                     matches!(n, "name" | "type") || crate::dast::is_extend_attr(n)
                 })
+                // A copy has a list of its own (#4106): only an extend passes
+                // the write to the list it extends.
+                || d.attrs(el.node).any(|a| d.attr_name(a).eq_ignore_ascii_case("copy"))
             {
                 break;
             }
