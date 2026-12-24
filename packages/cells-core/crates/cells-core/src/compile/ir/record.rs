@@ -1837,6 +1837,12 @@ impl Reader<'_> {
             AttrKind::Scalar => {
                 let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
                 let mut v = blank_on_bad_math(ar, r)?;
+                // A coordinate keeps the exact number it is written as
+                // (`x="1/2"`, ADR 0141).
+                if matches!(decl.name, "x" | "y" | "z") && v.literal().is_some() {
+                    let toks = self.math_text(d.attr_children(a))?.toks;
+                    v = self.exact_literal(ar, v, &toks);
+                }
                 // One an evaluation gives (`y="$$f(2)"`) is computed, not
                 // given: a drag doesn't write it (CORE-REQUESTS row 50).
                 if let Some(x) = v.literal()
@@ -1931,7 +1937,9 @@ impl Reader<'_> {
                 };
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims)?)
             }
-            AttrKind::Scalars => AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a)?),
+            AttrKind::Scalars => {
+                AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
+            }
             AttrKind::Entries => {
                 AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
             }

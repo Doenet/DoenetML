@@ -1471,7 +1471,7 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::Given(v, _) => Def::Given(Known::of(*v)),
                 Leaf::GivenText(id) => {
                     Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
                 }

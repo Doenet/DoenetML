@@ -452,7 +452,7 @@ impl<'s, 'a> Types<'s, 'a> {
                 {
                     PortType::Text
                 }
-                Leaf::Given(_) | Leaf::Const(_) => PortType::Num,
+                Leaf::Given(_, _) | Leaf::Const(_) => PortType::Num,
                 Leaf::GivenText(_) => PortType::Text,
                 Leaf::GivenMath(_) => PortType::Math,
                 Leaf::Scope(ScopeConst::IterIndex | ScopeConst::Draw) => PortType::Num,

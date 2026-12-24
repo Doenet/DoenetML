@@ -117,7 +117,7 @@ impl<'a> Planning<'a> {
                         .rd
                         .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))?
                     {
-                        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+                        Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
                         num => num,
                     }
                 }
@@ -187,7 +187,7 @@ impl<'a> Planning<'a> {
         // first, and kept through a reload.
         let updates_with = d.attr(node, "updateWith").is_some();
         let choice = if updates_with {
-            Source::Leaf(Leaf::Given(0.0))
+            Source::given(0.0)
         } else {
             Source::own(first)
         };

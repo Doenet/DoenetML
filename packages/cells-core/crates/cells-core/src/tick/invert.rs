@@ -617,6 +617,10 @@ impl RequestEngine<'_> {
         let Some(d) = self.exact.remove(&from) else {
             return;
         };
+        // A `<number>` asked for 1/3 asks its source for the number.
+        if self.sym.state.decimal.contains(&from) {
+            return;
+        }
         let num = |c: CellIdx| (None, self.cells.get(c.index()).copied().unwrap_or(f64::NAN));
         let d = (Some(d), f64::NAN);
         let engine = &mut *self.sym.engine;

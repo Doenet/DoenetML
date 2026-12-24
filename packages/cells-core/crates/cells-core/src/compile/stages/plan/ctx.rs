@@ -4203,7 +4203,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0074).
     pub(crate) fn source_text(&self, source: &Source) -> Option<String> {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => {
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
             Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
@@ -4224,7 +4224,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn operand_expr(&mut self, source: &Source) -> Option<ExprId> {
         let ar = &mut self.p.ar;
         Some(match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
             Source::Flow(Flow::Math(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));

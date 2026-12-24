@@ -587,7 +587,7 @@ impl Kept {
             plan,
             Some(Source::Leaf(
                 Leaf::Const(_)
-                    | Leaf::Given(_)
+                    | Leaf::Given(_, _)
                     | Leaf::GivenText(_)
                     | Leaf::GivenMath(None)
                     | Leaf::Scope(_)

@@ -399,7 +399,7 @@ fn preselect_warnings(
         return;
     }
     let n = attrs.choices.len() as f64;
-    if let Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = attrs.preselectChoice
+    if let Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = attrs.preselectChoice
         && !(v.fract() == 0.0 && v >= 1.0 && v <= n)
     {
         ctx.warn_at_attribute(

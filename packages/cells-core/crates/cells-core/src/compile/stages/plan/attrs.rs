@@ -402,7 +402,7 @@ impl<'a> Planning<'a> {
                 // (#2987).
                 if matches!(
                     source,
-                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                    Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_) | Leaf::GivenMath(_))
                 ) {
                     self.planned
                         .given
@@ -897,7 +897,7 @@ pub(super) fn is_seeded_leaf(source: &Source) -> bool {
     matches!(
         source,
         Source::Leaf(
-            Leaf::Given(_)
+            Leaf::Given(_, _)
                 | Leaf::GivenText(_)
                 | Leaf::GivenMath(_)
                 | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))

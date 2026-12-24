@@ -1624,6 +1624,21 @@ impl SymKind {
             )
     }
 
+    /// Whether it makes math of a number it reads, as the current core's
+    /// math holds it: of `1/2`, the fraction (ADR 0141).
+    pub(crate) fn makes_math_of_numbers(self) -> bool {
+        matches!(
+            self,
+            SymKind::Instantiate { .. }
+                | SymKind::InstantiateBlank { .. }
+                | SymKind::NumberAsMath { symbolic: true, .. }
+                | SymKind::Tuple { .. }
+                | SymKind::ListOf { .. }
+                | SymKind::ListJoin { .. }
+                | SymKind::MathText { number: false, .. }
+        )
+    }
+
     /// Whether it reads text inputs: a join, an order, a text equality.
     pub fn reads_text(self) -> bool {
         matches!(
