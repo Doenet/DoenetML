@@ -275,3 +275,67 @@ fn an_entry_at_no_known_place_is_refused() {
         );
     }
 }
+
+/// A point's coordinates are a value, drawn though the point is hidden
+/// (#3944); a reference to a hidden label's text is hidden with it, and a
+/// label of an empty `<m>` is empty (#4376).
+#[test]
+fn a_value_is_drawn_though_its_source_is_hidden_but_a_label_is_not() {
+    for (doenet, expect) in [
+        (
+            r#"<graph><point name="P" hide>(1,2)</point></graph><p>[$P.x][$P]</p>"#,
+            "[1][]",
+        ),
+        (
+            r#"<textInput name="ti" labelIsName><label name="l" hide>T</label></textInput><p>[$ti.label][$l][$l.value]</p>"#,
+            "[][][T]",
+        ),
+        (
+            r#"<graph><point name="P" labelIsName><label><m></m></label></point></graph><p>[$P.label]</p>"#,
+            "[]",
+        ),
+    ] {
+        assert!(
+            drawn(doenet).ends_with(expect),
+            "{doenet}: {}",
+            drawn(doenet)
+        );
+    }
+}
+
+/// ATTRIBUTES-1.1: a boolean attribute holding only a space is written
+/// empty, read as not written with a warning (#4588); with no value it is
+/// true.
+#[test]
+fn a_boolean_attribute_of_spaces_is_not_written() {
+    assert_eq!(
+        drawn(r#"<p hide=" ">a</p><p hide>b</p><p hide="">c</p>"#),
+        "a"
+    );
+    let doc = load(r#"<p hide=" ">a</p>"#).unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0072"));
+}
+
+/// A component `<moduleAttributes>` declares with one of `<module>`'s own
+/// names keeps its default, with a warning at it (#4226).
+#[test]
+fn a_modules_own_attribute_name_declares_nothing() {
+    for (name, written) in [("disabled", "false"), ("isResponse", "x"), ("asList", "x")] {
+        let doc = load(&format!(
+            r#"<setup><module name="m"><moduleAttributes><text name="{name}">d</text></moduleAttributes><p>[${name}]</p></module></setup><module name="c" copy="$m" {name}="{written}"/>"#
+        ))
+        .unwrap();
+        let warned: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-w0075")
+            .collect();
+        assert_eq!(warned.len(), 1, "{name}: {:?}", doc.diagnostics());
+    }
+    assert_eq!(
+        drawn(
+            r#"<setup><module name="m"><moduleAttributes><text name="disabled">d</text></moduleAttributes><p>[$disabled]</p></module></setup><module copy="$m" disabled="x"/>"#
+        ),
+        "[d]"
+    );
+}

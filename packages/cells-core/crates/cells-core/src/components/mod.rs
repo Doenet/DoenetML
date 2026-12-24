@@ -2269,13 +2269,26 @@ impl ComponentType {
 
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
-/// (DIAGNOSTICS-2.8, #3250). A boolean written empty is true, and a text,
-/// a list or a keyword written empty is a value of its own.
-pub(crate) fn attr_takes_one_value(tag: &str, attr: &str) -> bool {
+/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
+/// a text, a list or a keyword written empty is a value of its own. One
+/// holding only `spaces` is written empty, a boolean's too
+/// (ATTRIBUTES-1.1, #4588).
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
     use crate::compile::api::ValueKind as K;
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
+    if spaces
+        && (attr.eq_ignore_ascii_case("isResponse")
+            || ty
+                .prop_defs()
+                .iter()
+                .find(|d| d.attr_name().eq_ignore_ascii_case(attr))
+                .is_some_and(|d| boolean(ty.prop_type(d.name))))
+    {
+        return true;
+    }
     // The prop the attribute gives, or the props it combines (a circle's
     // `center`): one a display setting reads, or a style, has its own
     // reading of a bare attribute (a flag's on).
