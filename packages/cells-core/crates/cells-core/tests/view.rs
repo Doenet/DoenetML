@@ -5925,3 +5925,62 @@ fn a_text_reads_a_collect_of_texts_and_a_paragraph_a_texts_words() {
         .collect();
     assert!(found.is_empty(), "{found:?}");
 }
+
+/// A reference to an iteration that holds several components (`$s[2]`)
+/// shows them, as a group extending it does (#4586), and so does a
+/// repeat's item that stands for one (`$d` over a repeat, #3825). One past
+/// the iterations the DoenetML fixes is still an error, not a blank.
+#[test]
+fn a_reference_to_an_iteration_of_several_shows_its_components() {
+    let shown = |src: &str| {
+        let doc = load(src).unwrap();
+        let codes: Vec<&str> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-"))
+            .map(|d| d.code)
+            .collect();
+        (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)
+    };
+    let (text, codes) = shown(
+        r#"<setup><repeat name="s" for="1 2" valueName="k"><math>$k</math><text>z</text></repeat></setup><p name="p">[$s[2]] [$s[1]]</p>"#,
+    );
+    assert_eq!((text.as_str(), codes.len()), ("[2z] [1z]", 0), "{codes:?}");
+    let (text, codes) = shown(
+        r#"<setup><repeat name="s" for="1 2" valueName="k"><math name="P">$k</math><text>z</text></repeat></setup><p name="p"><repeat for="$s" valueName="d">[$d / $d.P]</repeat></p>"#,
+    );
+    assert_eq!(
+        (text.as_str(), codes.len()),
+        ("[1z / 1], [2z / 2]", 0),
+        "{codes:?}"
+    );
+    let (_, codes) = shown(
+        r#"<setup><repeat name="s" for="1 2" valueName="k"><math>$k</math><text>z</text></repeat></setup><p name="p">[$s[3]]</p>"#,
+    );
+    assert!(!codes.is_empty(), "past the end is loud");
+}
+
+#[test]
+fn a_text_entry_the_doenetml_fixes_holding_a_comma_is_an_info_at_its_list() {
+    // #4653: one `doenet-i0065` at the outermost list for each entry it
+    // fixes that holds a comma; none in a setup, in a list written
+    // `asList="false"`, or for text a list of maths converts.
+    let doc = load(
+        r#"<p><list type="text">f(a, b) g hello</list></p>
+        <p><list type="text"><text>red, green</text> blue <text>red, green</text></list></p>
+        <p><sort><text>b, c</text><text>a</text></sort></p>
+        <p><list><list type="text"><text>e, f</text></list> g</list></p>
+        <setup><list name="l" type="text"><text>a, b</text></list></setup>
+        <p><list asList="false"><text>q, r</text></list></p>
+        <p><list type="math"><text>1, 2</text></list></p>"#,
+    )
+    .unwrap();
+    let mut found: Vec<String> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-i0065")
+        .map(|d| d.message.split('`').nth(1).unwrap_or("").to_string())
+        .collect();
+    found.sort();
+    assert_eq!(found, ["b, c", "e, f", "f(a, b)", "red, green"]);
+}

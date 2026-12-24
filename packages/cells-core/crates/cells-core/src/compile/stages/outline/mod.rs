@@ -338,6 +338,7 @@ impl<'a> Outlining<'a> {
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).
         crate::trace::span("repeat items").run(|| self.settle_repeat_items());
+        self.make_record_item_refs();
         for (t, scope, m) in std::mem::take(&mut self.unnamed_refs) {
             let n = self.ar.refs.len();
             let _ = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, m);

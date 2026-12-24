@@ -89,6 +89,10 @@ component! {
     attributes {
         domain: Math,
         xscale: Scalar,
+        // The scale of its outputs, which the current core's reads only
+        // where it is made through points (none here): read back as its
+        // `yScale` (#2866).
+        yscale: Scalar,
         variables: Entries,
         variable: Entries,
         symbolic: Bool(true),

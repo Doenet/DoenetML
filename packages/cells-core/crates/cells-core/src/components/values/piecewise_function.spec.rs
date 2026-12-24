@@ -152,4 +152,12 @@ spec! {
                   <text name="o">$$h(-1.5) $$h(0.5) $$h(3) $$h(-2)|<evaluate function="$h" input="1.5"/>|$h.formula|$h.numMaxima</text>"#;
         expect { "o.value" = "-3 0.75 9 4|0.75|＿|0" }
     }
+
+    // Its yScale, which the current core's reads only where a function is
+    // made through points, is read back (#2866).
+    case "a yScale is read back" {
+        doenet r#"<piecewiseFunction name="c" yScale="3"><function>x^2</function></piecewiseFunction>
+                  <text name="p">$c.yScale $$c(2)</text>"#;
+        expect { "p.value" = "3 4" }
+    }
 }

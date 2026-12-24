@@ -1989,9 +1989,9 @@ impl<'a> SourceReader<'a> {
         if e0 == ElemId::new(0)
             && let Some(record) = self.settled.records.get(&cur_t)
         {
-            // Read whole it would be the iteration's components, which a
-            // reference doesn't copy yet.
-            if parts.len() == 1 || d.part_indices(parts[0]).next().is_some() {
+            // Read whole it is the iteration's components, as `$t[k]` is;
+            // an index into it isn't read yet.
+            if d.part_indices(parts[0]).next().is_some() {
                 return Err(Error::Unsupported(format!(
                     "'${display}' reads whole an item that holds several components; name one, as $d.P"
                 )));
@@ -3372,9 +3372,10 @@ impl<'a> SourceReader<'a> {
                                             if path.is_empty() {
                                                 self.entry_written(&index, n, cur_t, e, display)?;
                                             } else {
-                                                self.entry_written_at(
+                                                let r = self.entry_written_at(
                                                     &index, n, cur_t, e, display, &path,
-                                                )?;
+                                                );
+                                                self.at_reference(ar, m, r)?;
                                             }
                                         }
                                     }
@@ -3732,7 +3733,8 @@ impl<'a> SourceReader<'a> {
                         && !path.is_empty()
                         && let Some(n) = self.written_entries_at(cur_t, e, &path)
                     {
-                        self.entry_written_at(&index, n, cur_t, e, display, &path)?;
+                        let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
+                        self.at_reference(ar, m, r)?;
                     }
                     entries.push(EntryIndex {
                         index,
@@ -3799,7 +3801,8 @@ impl<'a> SourceReader<'a> {
                         && !path.is_empty()
                         && let Some(n) = self.written_entries_at(cur_t, e, &path)
                     {
-                        self.entry_written_at(&index, n, cur_t, e, display, &path)?;
+                        let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
+                        self.at_reference(ar, m, r)?;
                     }
                     entries.push(EntryIndex {
                         index,
@@ -3830,7 +3833,8 @@ impl<'a> SourceReader<'a> {
                         && let Some(k) = only.index.constant_value().filter(|&k| k >= 1)
                         && let Some(n) = self.written_list_piece_dims(cur_t, e, k as usize)
                     {
-                        self.entry_written_at(&index, n, cur_t, e, display, &[k as usize])?;
+                        let r = self.entry_written_at(&index, n, cur_t, e, display, &[k as usize]);
+                        self.at_reference(ar, m, r)?;
                     }
                     entries.push(EntryIndex {
                         index,
@@ -6634,6 +6638,20 @@ impl SourceReader<'_> {
     /// A literal index past the coordinates a point's DoenetML fixes
     /// (`$P.xs[3]` of `<point>(1,2)</point>`) names nothing in any state:
     /// an error where it is written (DIAGNOSTICS-2.7, #2989).
+    /// `r`, the check of reference `m` written past an end the DoenetML
+    /// fixes: an error that boxes what holds it where it is content, and
+    /// one at the reference alone in an attribute, which leaves its tag
+    /// made (`bindValueTo="$tt[1][3]"`, DIAGNOSTICS-2.7).
+    fn at_reference(&self, ar: &mut Arenas, m: NodeId, r: Result<()>) -> Result<()> {
+        match r {
+            Err(error) if self.settled.attr_owner.contains_key(&m) => {
+                ar.error_at(m, &error);
+                Ok(())
+            }
+            r => r,
+        }
+    }
+
     fn check_coord_index(&self, ar: &mut Arenas, t: TemplateId, p: RefId, m: NodeId) {
         let plan = &ar.refs[p.index()];
         // A literal index into `xs` is planned as that coordinate's place.
