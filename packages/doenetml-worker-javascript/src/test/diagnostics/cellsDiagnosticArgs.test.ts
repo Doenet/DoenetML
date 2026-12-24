@@ -98,22 +98,6 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-w0104": "sends no hasSuggestion (principles/actions.md)",
     "doenet-w0107":
         "sends no children, componentType, rowOfTabular (principles/answers.md)",
-    "doenet-w0126":
-        "sends no mean, standardDeviation (principles/diagnostics.md)",
-    "doenet-w0127":
-        "sends no numDraws, numSuccesses, numTotal (principles/choices.md)",
-    "doenet-w0128":
-        "sends no maxDraws, numDraws, numTotal (tags/sampleRandomNumbers.md)",
-    "doenet-w0129":
-        "sends no numTrials, probability (tags/sampleRandomNumbers.md)",
-    "doenet-w0130":
-        "sends no maxDraws, numTrials (tags/sampleRandomNumbers.md)",
-    "doenet-w0131": "sends no mean (tags/sampleRandomNumbers.md)",
-    "doenet-w0132": "sends no maxDraws, mean (tags/sampleRandomNumbers.md)",
-    "doenet-w0165":
-        "sends no logMean, logStandardDeviation (tags/sampleRandomNumbers.md)",
-    "doenet-w0166":
-        "sends no means, standardDeviations, weights (tags/sampleRandomNumbers.md)",
     "doenet-w0182":
         "sends no component, property, reference, suggestion (principles/lists.md)",
     "doenet-w0197":
