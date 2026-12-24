@@ -24,3 +24,5 @@ immediateValue of an input bound to a number is that number: cells 43 · essenti
 content mixing text and a reference is a formula written back through: cells 41 · essential 14 · constant 14 · instrs 13 · components 7
 content comes before bindValueTo: cells 46 · essential 21 · constant 14 · instrs 11 · components 9
 list written with a reference is an error, and the input is plain: cells 27 · essential 10 · constant 13 · instrs 4 · components 5
+a prefill of math with references is followed until an entry: cells 53 · essential 23 · constant 11 · instrs 19 · components 4
+bound to a symbolic coordinate, typing writes it: cells 26 · essential 8 · constant 14 · instrs 4 · components 3

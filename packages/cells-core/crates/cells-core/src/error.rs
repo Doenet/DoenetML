@@ -858,6 +858,15 @@ pub enum Error {
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
     },
+    /// A property after a `<group>` or an iteration that holds several
+    /// components, which stands for none of them (LISTS-2.4, #4514).
+    #[error("`{written}` names nothing: {reason}")]
+    PropertyAfterSeveral {
+        /// The reference, as written (`$g.x`).
+        written: String,
+        /// How many components it holds, and what to write.
+        reason: String,
+    },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.
     #[error("'{name}' is not in the branch interface of '{choice}': {reason}")]

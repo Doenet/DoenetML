@@ -1428,6 +1428,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
+        | SymKind::BooleanWord
         | SymKind::ShownTextAsMath
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
@@ -2093,6 +2094,14 @@ fn run_text(
                     x
                 }
             };
+        }
+        SymKind::BooleanWord => {
+            let word = if v(0) != 0.0 && !v(0).is_nan() {
+                "true"
+            } else {
+                "false"
+            };
+            out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
         SymKind::TextAsMath => {
             out[0] = if is_missing(v(0)) {
