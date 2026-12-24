@@ -228,3 +228,47 @@ fn a_size_from_a_reference_follows_it() {
         assert_eq!(size(&doc, "v", "width"), read, "{typed}");
     }
 }
+
+/// Bound to a number, an integer or a math, by its content or its
+/// `bindValueTo`, a text input is bound to its text: an entry is read as
+/// a number's content (`2/4` is 0.5, an integer's rounded) or as math in
+/// text notation, and one that is no number, or no math, is refused, the
+/// value kept (#3613).
+#[test]
+fn bound_to_a_number_or_a_math_it_is_bound_to_its_text() {
+    fn enter(doc: &mut cells_core::Document, name: &str, s: &str) {
+        let id = doc.typed_text(s);
+        let c = doc.resolve_path(name).unwrap();
+        doc.act(c, "updateImmediateValue", &[id]);
+        doc.act(c, "updateValue", &[]);
+    }
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<number name="n">3</number><textInput name="ti">$n</textInput><integer name="k">3</integer><textInput name="tk">$k</textInput><math name="m">x+1</math><textInput name="tm">$m</textInput><math name="b">a</math><textInput name="tb" bindValueTo="$b"/><p name="p">$n|$ti|$k|$m|$tm|$b</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind == cells_core::DiagnosticKind::Accessibility),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "3|3|3|x + 1|x + 1|a");
+    for (name, typed, shown) in [
+        ("ti", "5", "5|5|3|x + 1|x + 1|a"),
+        ("ti", "x", "5|5|3|x + 1|x + 1|a"),
+        ("ti", "", "5|5|3|x + 1|x + 1|a"),
+        ("tk", "5.5", "5|5|6|x + 1|x + 1|a"),
+        ("ti", "2/4", "0.5|0.5|6|x + 1|x + 1|a"),
+        ("ti", "(1", "0.5|0.5|6|x + 1|x + 1|a"),
+        ("ti", r"\frac{1}{4}", "0.5|0.5|6|x + 1|x + 1|a"),
+        ("tm", "y+2z", "0.5|0.5|6|y + 2 z|y + 2 z|a"),
+        ("tm", "(1,2", "0.5|0.5|6|y + 2 z|y + 2 z|a"),
+        ("tm", r"\frac{a}{b}", "0.5|0.5|6|y + 2 z|y + 2 z|a"),
+        ("tb", "c^2", "0.5|0.5|6|y + 2 z|y + 2 z|c²"),
+    ] {
+        enter(&mut doc, name, typed);
+        assert_eq!(doc.rendered_text(p), shown, "{name} {typed:?}");
+    }
+}

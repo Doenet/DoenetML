@@ -30,6 +30,19 @@ pub enum PropType {
 use ComponentType as C;
 use PropType::*;
 
+/// The expression props that hold a list of points as one math (a
+/// function's `extrema`, a curve's `xCriticalPoints`): a math, as held,
+/// but a list made of one has a point for each of its entries, as the
+/// current core's (CORE-REQUESTS row 192).
+pub const POINTS_AS_MATH: &[&str] = &[
+    "minima",
+    "maxima",
+    "extrema",
+    "xCriticalPoints",
+    "yCriticalPoints",
+    "curvatureChangePoints",
+];
+
 /// The names that mean the same on every type that has them. A type's own
 /// declaration of a name takes its place.
 pub const COMMON: &[(&str, PropType)] = &[

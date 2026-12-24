@@ -25,6 +25,7 @@ a function returning a tuple returns a vector: cells 17 · essential 0 · consta
 a function of two variables on a domain in each: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
 its text, latex, simplify and expand: cells 21 · essential 0 · constant 21 · instrs 0 · components 5
 its extrema's locations and values: cells 41 · essential 0 · constant 41 · instrs 0 · components 7
+a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192): cells 51 · essential 4 · constant 47 · instrs 0 · components 10
 a derivative's numDerivatives and derivVariables: cells 18 · essential 0 · constant 18 · instrs 0 · components 4
 its expandSpecified: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 its variables separated by commas: cells 27 · essential 0 · constant 27 · instrs 0 · components 6

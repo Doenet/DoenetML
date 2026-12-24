@@ -270,6 +270,14 @@ spec! {
     }
 
     // A derivative's one derivative and the variable it is by.
+    case "a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192)" {
+        doenet r#"<function name="f">x^3-3x</function>
+                  <graph decorative><list name="l" extend="$f.extrema" styleNumber="2"/></graph>
+                  <list name="m">$f.minima</list>
+                  <number name="x2" extend="$l[2].x"/><number name="y1" extend="$m[1].y"/>"#;
+        expect { "l.numComponents" = 2, "x2.value" = 1, "m.numComponents" = 1, "y1.value" = -2 }
+    }
+
     case "a derivative's numDerivatives and derivVariables" {
         doenet r#"<function name="g" variables="s t">s t</function><derivative name="e">$g</derivative>
                   <text name="o">$e.numDerivatives [$e.derivVariables] $e.derivVariables[1]</text>"#;
