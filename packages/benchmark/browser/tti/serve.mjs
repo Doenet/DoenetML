@@ -4,7 +4,8 @@
 // Usage: node browser/tti/serve.mjs   (TTI_PORT, default 4180)
 // PAGE_DIR replaces the viewer page's build (default browser/rust-viewer/dist);
 // WORKER_DIR the cells worker's (default packages/doenetml-worker/dist-cells),
-// to measure another build of the wasm. /tti/ serves this directory (the
+// to measure another build of the wasm; STANDALONE_DIR the prototype's
+// standalone build's (default packages/doenetml-prototype/dist-standalone). /tti/ serves this directory (the
 // embed pages), /doc/ the documents (common.mjs).
 import { createServer } from "node:http";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -37,7 +38,10 @@ const ROOTS = [
     ],
     [
         "/standalone/",
-        resolve(repo, "packages/doenetml-prototype/dist-standalone"),
+        resolve(
+            process.env.STANDALONE_DIR ??
+                resolve(repo, "packages/doenetml-prototype/dist-standalone"),
+        ),
     ],
     ["/tti/", resolve(packageRoot, "browser/tti")],
     ["/doc/", docDir],
