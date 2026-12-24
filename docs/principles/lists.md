@@ -2486,7 +2486,6 @@ expectedFailures:
         ref: "#2987"
         reason: "a math input holding a matrix or a row of one shows it as nested lists ([[[3, 4]]]), not a bmatrix; and a write to a math's matrix, a row of it or an entry is dropped (AsMatrix and MatrixLines have no inverse)"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath)'
             - 'after step 2 (typeMath)'
             - 'after step 3 (typeMath)'
@@ -5231,7 +5230,6 @@ expectedFailures:
         ref: "#3780, #3630"
         reason: "the entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"3\"/>"'
 ```
 
