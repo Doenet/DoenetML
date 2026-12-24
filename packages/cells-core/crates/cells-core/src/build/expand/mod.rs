@@ -164,6 +164,12 @@ pub(in crate::build) struct Builder<'c> {
     /// Slots defining a cell that is not a number, with its type. A cell's
     /// type is its defining slot's, so an alias never changes it.
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
+    /// The slots of given numbers written as exact ones, `1/2`, each with
+    /// the text its math is read from (ADR 0141).
+    pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
+    /// The value slots of written `<number>`s, where a coordinate is
+    /// written as an exact number (`SymState::decimal`).
+    pub(in crate::build) decimal_slots: Vec<SlotId>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
     /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
@@ -315,6 +321,12 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) sym_templates: Vec<Tree<SlotId>>,
     /// Slots defining a cell that is not a number, with its type.
     pub(in crate::build) typed_slots: Vec<(SlotId, ValueType)>,
+    /// The slots of given numbers written as exact ones, `1/2`, each with
+    /// the text its math is read from (ADR 0141).
+    pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
+    /// The value slots of written `<number>`s, where a coordinate is
+    /// written as an exact number (`SymState::decimal`).
+    pub(in crate::build) decimal_slots: Vec<SlotId>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
     /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
@@ -392,13 +404,44 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn stage(mut self) -> std::result::Result<Expanded<'c>, Failure> {
         let staged = (|| {
             crate::trace::span("expand").run(|| self.expand_all())?;
-            crate::trace::span("resolve").run(|| self.resolve_all())
+            crate::trace::span("resolve").run(|| self.resolve_all())?;
+            self.keep_numbers_decimal();
+            Ok(())
         })();
         staged.map_err(|error| Failure {
             error,
             node: self.failed_node,
         })?;
         Ok(self.finish())
+    }
+
+    /// Where a coordinate is written as an exact number (`1/2`, ADR 0141),
+    /// give each written `<number>` a value cell of its own, a copy of what
+    /// it aliases, for the exact number to stop at: `<number>$P.x</number>`
+    /// is 0.5, and so is a math that reads it, as on the current core.
+    fn keep_numbers_decimal(&mut self) {
+        if self.exact_texts.is_empty() {
+            return;
+        }
+        for c in CompIdx::below(self.components.component_type.len()) {
+            let Some(crate::components::TextKind::Number(pi)) =
+                self.components.component_type[c.index()].text_kind()
+            else {
+                continue;
+            };
+            if self.components.dast_node[c.index()] == NodeId::NONE {
+                continue;
+            }
+            let s = self.slot(c, pi);
+            if let BuiltSource::Alias(of) = self.sources[s.index()] {
+                let whole = self.components.referent(c).is_some();
+                if whole {
+                    continue;
+                }
+                self.sources[s.index()] = self.op_source(OpSpec::Copy, &[of]);
+            }
+            self.decimal_slots.push(s);
+        }
     }
 
     /// What expand made, for the stages after it; its working state is
@@ -411,6 +454,8 @@ impl<'c> Builder<'c> {
             engine,
             sym_templates,
             typed_slots,
+            exact_texts,
+            decimal_slots,
             components,
             slot_base,
             elided_ports,
@@ -445,6 +490,8 @@ impl<'c> Builder<'c> {
             engine,
             sym_templates,
             typed_slots,
+            exact_texts,
+            decimal_slots,
             components,
             slot_base,
             elided_ports,
@@ -692,6 +739,8 @@ impl<'c> Builder<'c> {
             math_constants: constants,
             sym_templates: Vec::new(),
             typed_slots: Vec::new(),
+            exact_texts: Vec::new(),
+            decimal_slots: Vec::new(),
             components: ComponentTable {
                 component_type: Vec::with_capacity(guess),
                 name: Vec::with_capacity(guess),
@@ -708,6 +757,7 @@ impl<'c> Builder<'c> {
                 own_entries: Default::default(),
                 settings_from: Default::default(),
                 hidden_with: Default::default(),
+                entry_of: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
@@ -1701,6 +1751,19 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Note that component `c` shows the entry of list `list` that
+    /// reference `plan`, ending on its port `sel`, names by a literal
+    /// index alone (`ComponentTable::entry_of`).
+    fn note_entry(&mut self, c: CompIdx, list: CompIdx, sel: PropSel, plan: RefId) {
+        let plan = &self.compiled.plans.refs[plan.index()];
+        if let ([entry], None, PropSel::At(PropAt::List)) = (&plan.entries[..], plan.then, sel)
+            && let Some(k) = entry.index.constant_value()
+            && let Ok(k) = u32::try_from(k - 1)
+        {
+            self.components.entry_of.insert(c, (list, k));
+        }
+    }
+
     /// Give a `$ref` child its type: a copy of a component, a number aliasing
     /// one prop, or a number holding the missing-referent cell.
     pub(in crate::build) fn place(
@@ -1734,6 +1797,7 @@ impl<'c> Builder<'c> {
                 self.components.settings_from.insert(idx, *owner);
             }
             self.note_response_copy(idx, *owner, rp.sel);
+            self.note_entry(idx, *owner, rp.sel, plan);
         }
         match (target, prop) {
             (Resolved::Missing, _) => {
@@ -2624,6 +2688,7 @@ impl<'c> Builder<'c> {
             self.components.settings_from.insert(comp, owner);
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);
+                self.note_entry(comp, owner, rp.sel, p);
             }
         }
         // A copy of a type with a list was made whole by `place_list_copy`:
@@ -2712,7 +2777,12 @@ impl<'c> Builder<'c> {
         Ok(match plan {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => BuiltSource::Given(*v),
+                Leaf::Given(v, exact) => {
+                    if *exact != StrId::NONE {
+                        self.exact_texts.push((s, *exact));
+                    }
+                    BuiltSource::Given(*v)
+                }
                 Leaf::GivenText(id) => {
                     BuiltSource::Given(crate::compile::ir::given_text_value(*id))
                 }
@@ -2844,7 +2914,8 @@ impl<'c> Builder<'c> {
                                 BuiltSource::Const(crate::program::MISSING)
                             }
                             Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
-                                BuiltSource::Const(crate::program::symbolic(h as u32))
+                                let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
+                                BuiltSource::Const(crate::program::symbolic(h.get()))
                             }
                             _ => BuiltSource::Const(f64::NAN),
                         }

@@ -149,6 +149,12 @@ impl<'c> Stamp<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // An entry shows hidden by its own hide.
+        if let (true, At::Comp(list), Some(rp)) = (entries, &at, &prop)
+            && rp.sel == PropSel::At(PropAt::List)
+        {
+            self.view_reads_hides(*list);
+        }
         match (at, prop) {
             (At::Missing, _) => {
                 let ty = Role::Value.ty();
@@ -613,6 +619,7 @@ impl<'c> Stamp<'c> {
             let ty = tpl.row(e).component_type;
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
+        self.check_gathered_count(t, e, &found);
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
@@ -654,6 +661,27 @@ impl<'c> Stamp<'c> {
         };
         self.set(count, def);
         self.collected.insert((t, e), (copies, follows));
+    }
+
+    /// Refuses each element that read collect `e` of template `t` as a
+    /// fixed count of points ([`GatheredCount`]) where it gathers other than
+    /// that many, or as many as a repeat not around it makes.
+    fn check_gathered_count(&mut self, t: TemplateId, e: ElemId, found: &[Comp]) {
+        let c = self.c;
+        let Some(read) = c.plans.gathered_counts.iter().find(|g| g.collect == (t, e)) else {
+            return;
+        };
+        let around = self.enclosing_repeats(t);
+        let varies = found.iter().any(|&f| {
+            self.enclosing_repeats(self.template_of(f))
+                .iter()
+                .any(|r| !around.contains(r))
+        });
+        if varies || found.len() != read.n {
+            let context = std::mem::replace(&mut self.context, read.reader);
+            self.fail(crate::compile::read::collect_as_points());
+            self.context = context;
+        }
     }
 
     /// The descendants of `c` of `component_type`, in document order, not

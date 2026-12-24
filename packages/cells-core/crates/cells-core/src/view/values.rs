@@ -221,7 +221,7 @@ impl Reader<'_> {
         let formula = prop_cell(self.doc, c, "written").is_some_and(|w| !self.cell(w).is_nan());
         if !formula
             && let Some(cell) = prop_cell(self.doc, c, "value")
-            && let Some(&h) = self.doc.exact.get(&cell)
+            && let Some(&h) = self.doc.sym.exact.get(&cell)
         {
             return self
                 .doc
@@ -272,6 +272,12 @@ impl Reader<'_> {
             })
     }
 
+    /// [`Document::shown_value`] of `cell`, the read recorded.
+    pub(crate) fn shown_value(&mut self, cell: CellIdx) -> f64 {
+        self.cell(cell);
+        self.doc.shown_value(cell)
+    }
+
     /// LaTeX of the number `v` as `display` writes it; a symbolic number
     /// (a point's coordinate `a`, #3441) as its math.
     pub(crate) fn number_shown_latex(&self, v: f64, display: &Display) -> String {
@@ -290,7 +296,7 @@ impl Reader<'_> {
     /// LaTeX of what a cell holds: text in `\text{}`, an expression, or a
     /// number (the bridge's `heldLatex`).
     pub(crate) fn held_latex(&mut self, cell: CellIdx) -> String {
-        let v = self.cell(cell);
+        let v = self.shown_value(cell);
         match self.doc.value_types.get(cell.index()) {
             Some(ValueType::Text) => {
                 if self.missing_cell(cell) {
@@ -345,6 +351,10 @@ impl Reader<'_> {
                 && doc.number_shown_math(c, value).is_none()
             {
                 return number_latex(f64::NAN);
+            }
+            let shown = prop_cell(doc, c, "value").map_or(value, |cell| self.shown_value(cell));
+            if doc.number_shown_math(c, shown).is_some() {
+                return self.number_shown_latex(shown, &display);
             }
             return self.number_shown_latex(value, &display);
         }

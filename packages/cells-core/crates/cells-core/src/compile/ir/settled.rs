@@ -134,6 +134,10 @@ pub(in crate::compile) struct Settled {
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
     pub(in crate::compile) copied_lists: HashMap<(TemplateId, ElemId), NodeId>,
+    /// How many each collect of points gathers, by (template, collect),
+    /// where its source alone says ([`SourceReader::gathered_count`],
+    /// #3847): counted once every element is outlined.
+    pub(in crate::compile) gathered: HashMap<(TemplateId, ElemId), usize>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the

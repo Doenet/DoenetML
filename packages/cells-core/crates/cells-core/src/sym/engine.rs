@@ -145,6 +145,17 @@ fn exp_below_floor(e: &Expr) -> bool {
 /// that one's value is the `f64` walk's, which reads it as 0 against
 /// anything else. Every constant the core folds goes through here.
 pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
+    // A unit is its value, as the current core evaluates one (math.notation):
+    // `50%` is 0.5, `180 deg` is π and `$5` is 5 (the dollar, which
+    // desugaring leaves a factor, only marks its value). A unit with no
+    // value (`circ`) stays.
+    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+        let plain = me::desugar_units(e);
+        if plain != *e {
+            let dollar = HashMap::from([("$".to_string(), number(1.0))]);
+            return evaluate_to_constant(&me::substitute(&plain, &dollar));
+        }
+    }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
     } else {
@@ -1600,6 +1611,24 @@ impl Engine {
             }
         }
         self.exprs.get(h.index()).is_some_and(exact)
+    }
+
+    /// The exact number `text` writes, simplified as the current core
+    /// simplifies a coordinate (`2/4` is 1/2, `sqrt(2)/2` stays): none for
+    /// text with a decimal in it, or that is no finite number (ADR 0141).
+    pub fn exact_of_text(&mut self, text: &str) -> Option<Handle> {
+        fn decimal(e: &Expr) -> bool {
+            matches!(
+                e,
+                Expr::Num(Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal))
+            ) || e.children().into_iter().any(decimal)
+        }
+        let e = me::simplify(&self.convert_text(text).ok()?);
+        if decimal(&e) || matches!(e, Expr::Blank) {
+            return None;
+        }
+        let h = self.push(e);
+        self.evaluate(h, None).is_finite().then_some(h)
     }
 
     /// Whether `h`, as parsed, is a decimal literal (`2.5`): a rational

@@ -177,7 +177,7 @@ impl Planning<'_> {
             };
             // A literal a write may change (`$ti.prefill`) is given: saved
             // state names its hidden port by the attribute (#3611).
-            let given = matches!(source, Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_)));
+            let given = matches!(source, Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_)));
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let port = Port::saturating(props.len());
             props.push(source);

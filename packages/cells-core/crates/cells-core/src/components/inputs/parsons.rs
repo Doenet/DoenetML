@@ -286,7 +286,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
     // The order the blocks start in.
     let shuffle = match attrs.shuffle {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => v != 0.0,
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => v != 0.0,
         _ => {
             return Err(Error::Unsupported(
                 "<parsons shuffle> must be a literal: it decides the order drawn at load".into(),
