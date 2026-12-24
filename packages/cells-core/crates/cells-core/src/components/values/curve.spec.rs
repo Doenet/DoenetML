@@ -284,6 +284,38 @@ spec! {
         expect { "o.value" = "1 [s] s" }
     }
 
+    // What it differentiates by, as the current core's: its formula by
+    // its first variable (`variables`), else by each of `derivVariables`
+    // in turn, in them when no variables are written; a function by its
+    // own variable, or by `derivVariables`, keeping its variables.
+    case "its variables and derivVariables" {
+        doenet r#"<derivative name="a" variables="t">x cos(t)</derivative>
+                  <function name="f" variables="x z">sec(z) + 3x^2</function>
+                  <derivative name="b2" derivVariables="z">$f</derivative>
+                  <derivative name="c" variables="x t" derivVariables="x x t">x^2 cos(t)</derivative>
+                  <derivative name="d" derivVariables="x x">x^2 cos(t)</derivative>
+                  <derivative name="e" derivVariables="t x">x^2 cos(t)</derivative>
+                  <function name="g" variable="s">s^3</function>
+                  <derivative name="h" derivVariables="s s">$g</derivative>
+                  <derivative name="l" derivVariable="t">x^2 cos(t)</derivative>
+                  <text name="o">[$a.formula][$b2.formula][$c.formula][$d.formula][$e.formula][$h.formula][$l.formula]</text>
+                  <text name="o2">[$a.numInputs $a.variables][$c.numInputs $c.variables $c.numDerivatives $c.derivVariables][$d.numInputs $d.variables $d.numDerivatives][$e.numInputs $e.variables][$h.numDerivatives $h.derivVariables $h.variables][$l.variables $l.derivVariables]</text>
+                  <text name="o3">[$$a(2)][$$e(1,2)][$$h(2)]</text>"#;
+        expect {
+            "o.value" = "[-x sin(t)][sec(z) tan(z)][-2 sin(t)][2 cos(t)][-2 x sin(t)][6 s][-x² sin(t)]",
+            "o2.value" = "[1 t][2 x, t 3 x, x, t][1 x 2][2 t, x][2 s, s s][t t]",
+            "o3.value" = "[-x sin(2)][-4 sin(1)][12]"
+        }
+        diagnostics []
+    }
+
+    // Written on a `<function>`, they are no attribute of its.
+    case "a function's derivVariables is refused" {
+        doenet r#"<function name="f" derivVariables="x">x^2</function>"#;
+        expect { "f.formula" = "x^2" }
+        diagnostics ["cells-unsupported-attribute"]
+    }
+
     // Whether it writes `expand`, its extend's too; a derivative's never.
     case "its expandSpecified" {
         doenet r#"<function name="f" expand>(x+1)^2</function><function name="g">x</function>

@@ -395,7 +395,7 @@ fn list_new_value(
                     ),
                 }
             }
-            return crate::components::values::list::joined_op(ctx, wiring, parts);
+            return crate::components::values::list::joined_op(ctx, wiring, parts, false);
         }
         ChildValue::Math => {
             let pieces = ctx.list_pieces(&v.nodes)?;

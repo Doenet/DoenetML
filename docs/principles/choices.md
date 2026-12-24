@@ -3175,17 +3175,6 @@ steps:
           diagnostics:
               - { level: warning, marks: "<mathList extend=\"$cc.x\"/>", code: doenet-w0267 }
               - { level: warning, marks: "<mathList>$cc.x</mathList>", code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "the branches' lists of numbers and of maths are compared as two tags: the every-branch error at each reference, and the lists are boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
 ```
 
 ```yaml case
@@ -3660,13 +3649,6 @@ principle: CHOICES-1.8
 name: a name inside cases of one type, and an index into one type, work
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">(1,2)</math></case><else><math name="x">(3,4)</math></else></conditionalContent><p>$cc.x $cc[1]</p>
 expect: { shows: "[false] ( 3, 4 ) ( 3, 4 ) 3" }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[1] is refused (cells-not-indexable): an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
@@ -3766,13 +3748,6 @@ expect:
     shows: "[false] «a», «b» ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $cc.x, quotes: ["$cc.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840, #3045"
-        reason: "the name is compared by tag, so its message names the <repeat> and the <select>, not the item types (<math>, <text>)"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -4514,30 +4489,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1, 2 [1, 2] [1, 2] [1, 2] [1] [2^{2}]" }
-expectedFailures:
-    cells:
-        ref: "#3840, #4603, #3894"
-        reason: "a list of numbers and one of maths named alike are compared by tag, so each reference to the name is e0094; of maths in both, a list made from $x or $cc.x, and $cc.x[1], show numbers in place of the entries; the index after $x is refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after the load: unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
 ```
 
 ```yaml case
@@ -6683,19 +6634,6 @@ expectedFailures:
             - 'after step 4 (setBoolean): no error at "$cc[3]"'
             - 'after step 5 (reload): shows'
             - 'after step 5 (reload): no error at "$cc[3]"'
-    cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is refused (cells-not-indexable): error boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case

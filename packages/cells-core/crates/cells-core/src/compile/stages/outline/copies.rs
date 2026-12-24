@@ -488,11 +488,26 @@ impl Outlining<'_> {
                 }
                 _ => {
                     let ty = x_el.component_type;
+                    let repeat = matches!(x_el.body, Body::Repeat { .. });
+                    let select = matches!(x_el.body, Body::Choice(_));
                     let r = self.add_synthetic(bt, ty, StrId::NONE);
                     let el = &mut self.outlined_mut(bt).elems[r.index()];
                     el.extend = Some(rp);
                     el.copy = copy;
-                    self.expand_container_copy(bt, r)?;
+                    // A repeat is rebuilt from its DoenetML, linked to the
+                    // case's (ADR 0128; ADR 0143, decision 3).
+                    if repeat {
+                        self.rebuild_repeat_of(bt, r, Some((b, x)))?;
+                    } else if select {
+                        // A select of several, made again following the
+                        // case's (ADR 0140).
+                        self.choice_extend_target = Some((b, x));
+                        let mut done = HashSet::default();
+                        self.rebuild_choice_extend(bt, r, Some(rp), &[], &mut done, 0);
+                        self.choice_extend_target = None;
+                    } else {
+                        self.expand_container_copy(bt, r)?;
+                    }
                     self.work.to_plan.push((bt, r));
                     r
                 }
@@ -1390,19 +1405,25 @@ impl Outlining<'_> {
                     ty.container() || ty.plays(Role::Root)
                 });
                 let def = &self.settled.choices[cid.index()];
-                let all = def.branches.iter().zip(&xs).all(|(&b, &x)| {
-                    let el = &self.outlined(b).elems[x.index()];
-                    let ty = el.component_type;
-                    match el.body {
-                        Body::Choice(c) => self.settled.choices[c.index()].reactive,
-                        _ => {
-                            ty.container()
-                                && !ty.copyable()
-                                && ty.def().machinery.is_none()
-                                && !self.tables[b.index()].is_box(x)
+                let path = match self.ar.refs[p.index()].steps.last() {
+                    Some(Step::Iface(_, path)) => path.clone(),
+                    _ => return None,
+                };
+                let collections = self.rd().iface_collection(cid, &path).is_some();
+                let all = collections
+                    || def.branches.iter().zip(&xs).all(|(&b, &x)| {
+                        let el = &self.outlined(b).elems[x.index()];
+                        let ty = el.component_type;
+                        match el.body {
+                            Body::Choice(c) => self.settled.choices[c.index()].reactive,
+                            _ => {
+                                ty.container()
+                                    && !ty.copyable()
+                                    && ty.def().machinery.is_none()
+                                    && !self.tables[b.index()].is_box(x)
+                            }
                         }
-                    }
-                });
+                    });
                 return (shown && all).then_some((p, Role::Group.ty()));
             }
             let (rt, r) = if through_iteration {

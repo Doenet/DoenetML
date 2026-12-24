@@ -96,6 +96,9 @@ impl Seal<'_> {
                         if types.iter().all(|&ty| ty == types[0]) {
                             return Some(types[0]);
                         }
+                        if let Some(ty) = self.collections_join(&def.branches, elems, &types) {
+                            return Some(ty);
+                        }
                         if types.iter().any(|ty| ty.plays(Role::Group)) {
                             return None;
                         }
@@ -174,6 +177,9 @@ impl Seal<'_> {
                                 .collect();
                             if types.iter().all(|&ty| ty == types[0]) {
                                 return Some(types[0]);
+                            }
+                            if let Some(ty) = self.collections_join(&def.branches, elems, &types) {
+                                return Some(ty);
                             }
                             if types.iter().any(|ty| ty.plays(Role::Group)) {
                                 return None;
@@ -317,6 +323,63 @@ impl Seal<'_> {
     /// interface (CHOICES-1.5, LISTS-2.4): a `<select>` that picks one,
     /// every option of which holds one component of one type, is that
     /// type; anything else its own.
+    /// Where every branch's element (`elems`, of types `types`) is a
+    /// collection whose item types join, whatever the tags: the type an
+    /// interface entry for them stands as, the first's, whose props a
+    /// stand-in reads in every branch by name (`$cc.x.numItems`; ADR 0143,
+    /// decision 2). None otherwise.
+    fn collections_join(
+        &self,
+        branches: &[TemplateId],
+        elems: &[ElemId],
+        types: &[ComponentType],
+    ) -> Option<ComponentType> {
+        let items: Vec<ComponentType> = branches
+            .iter()
+            .zip(elems)
+            .map(|(&b, &x)| self.collection_item(b, x))
+            .collect::<Option<_>>()?;
+        crate::components::types::join(&items)?;
+        types.first().copied()
+    }
+
+    /// The item type element `x` of template `t` is a collection of: a
+    /// typed list's, a repeat's iteration's one component's, a select of
+    /// several's options' one component's, joined. None for what is no
+    /// collection.
+    fn collection_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        let row = self.view(t).row(x);
+        if let Some(i) = row.component_type.list_item_type() {
+            return Some(i);
+        }
+        let one = |b: TemplateId| {
+            let mut comps = self.templates[b.index()]
+                .children
+                .iter()
+                .filter(|c| !matches!(c, Child::Text(_)));
+            match (comps.next(), comps.next()) {
+                (Some(&Child::Elem(y)), None) => Some(self.stand_type(b, y)),
+                _ => None,
+            }
+        };
+        match row.body {
+            Body::Repeat { template } => one(template),
+            Body::Choice(c) => {
+                let def = &self.choices[c.index()];
+                if def.reactive || def.num_to_select == Some(1) {
+                    return None;
+                }
+                let types: Vec<ComponentType> = def
+                    .branches
+                    .iter()
+                    .map(|&o| one(o))
+                    .collect::<Option<_>>()?;
+                crate::components::types::join(&types)
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn stand_type(&self, t: TemplateId, x: ElemId) -> ComponentType {
         let row = self.view(t).row(x);
         if let Body::Choice(cid) = row.body
@@ -514,6 +577,7 @@ impl Seal<'_> {
             "it has no <else>, so no branch is active when every condition fails".to_string()
         } else {
             let mut first: Option<ComponentType> = None;
+            let mut first_item: Option<Option<ComponentType>> = None;
             let mut reason = String::new();
             // The path a reference spelled the name by.
             let path = self.choice_seals[cid.index()]
@@ -534,6 +598,25 @@ impl Seal<'_> {
                     NameHit::One(x) => {
                         let (st, sx) = self.stands_for(tpl, x);
                         let component_type = self.stand_type(st, sx);
+                        // Collections are compared by their items, which
+                        // the message names (ADR 0143, decision 2).
+                        let item = self.collection_item(st, sx);
+                        match (first_item, item) {
+                            (None, _) if first.is_none() => first_item = Some(item),
+                            (Some(Some(i0)), Some(i))
+                                if crate::components::types::join(&[i0, i]).is_none() =>
+                            {
+                                reason = format!(
+                                    "`{name}` is a collection of `<{}>` in one {what} of {of} and of `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                                    i0.tag(),
+                                    i.tag(),
+                                );
+                                types_differ = true;
+                                break;
+                            }
+                            (Some(Some(_)), Some(_)) => continue,
+                            _ => {}
+                        }
                         match first {
                             None => first = Some(component_type),
                             Some(type0) if type0 != component_type => {

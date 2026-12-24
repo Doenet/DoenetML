@@ -1,6 +1,8 @@
 # A name every branch declares as a collection is a collection of its item type
 
-Status: proposed 2026-12-24 (#3840). Builds on CHOICES-1.5, ADR 0076 §5
+Status: proposed 2026-12-24 (#3840); decision 1 implemented
+(`compile/stages/outline/lists.rs` `branch_list_joins`,
+`components/types.rs` `join_lists`). Builds on CHOICES-1.5, ADR 0076 §5
 (a number beside a math is a math), the branch interface
 (`compile/stages/seal/choice.rs` `finish_choices`) and the case copies of
 an interface name read whole (`compile/stages/outline/copies.rs`
