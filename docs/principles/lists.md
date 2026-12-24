@@ -4013,11 +4013,6 @@ expectedFailures:
             - 'after step 10 (load): p shows'
             - 'after step 10 (load): no error at "$g[3]"'
             - 'after step 10 (load): unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3811"
-        reason: "a group made from an iteration holding a repeat is refused (cells-banned)"
-        fails:
-            - 'after step 10 (load): unexpected error cells-banned at "<group name=\"g\" extend=\"$r[1]\"><text>more</text></group>"'
 ```
 
 ```yaml case
@@ -4710,13 +4705,6 @@ expect:
         - { level: warning, marks: <searchSorted target="4">1 i 9</searchSorted> }
         - { level: warning, marks: <searchSorted target="4"><math>1</math><math>i</math><math>9</math></searchSorted> }
         - { level: warning, marks: <searchSorted target="4">$b</searchSorted> }
-expectedFailures:
-    cells:
-        ref: "#4352"
-        reason: "no warning that an i between numbers, as components or in a list referenced, is out of order"
-        fails:
-            - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>i</math><math>9</math></searchSorted>"'
-            - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
 ```
 
 ```yaml case

@@ -195,11 +195,49 @@ impl<'a> SourceReader<'a> {
         let el = &self.outlined(cur_t).elems[e.index()];
         crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
             && el.node != NodeId::NONE
-            && self.dast.attr_peek(el.node, "list").is_some_and(|a| {
-                !self
-                    .attr_text(a)
-                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-            })
+            && self.written_list(el.node) == Some(true)
+    }
+
+    /// Whether the input written at `node` says it holds a list (`list`),
+    /// where it says either way.
+    fn written_list(&self, node: NodeId) -> Option<bool> {
+        self.dast.attr_peek(node, "list").map(|a| {
+            !self
+                .attr_text(a)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        })
+    }
+
+    /// Whether element `e` of template `t` is an input that could hold a
+    /// list (`<mathInput list>`) and holds one value: neither it nor what
+    /// it extends says `list`. Its response has no entry (ANSWERS-1.2).
+    pub(in crate::compile) fn holds_one_entry(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> bool {
+        let (mut t, mut e) = (t, e);
+        // As many links as a chain of extends is followed elsewhere.
+        for _ in 0..16 {
+            let el = &self.outlined(t).elems[e.index()];
+            if !crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type) {
+                return false;
+            }
+            if el.node != NodeId::NONE
+                && let Some(list) = self.written_list(el.node)
+            {
+                return !list;
+            }
+            let Some(p) = el.extend else {
+                return true;
+            };
+            let Some(next) = self.static_target(ar, t, p) else {
+                return false;
+            };
+            (t, e) = next;
+        }
+        false
     }
 
     pub(in crate::compile) fn ref_value_kind(

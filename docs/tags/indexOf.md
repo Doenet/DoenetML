@@ -203,14 +203,6 @@ expectedFailures:
             - 'after the load: no warning at "<indexOf target=\"2\">$e</indexOf>"'
             - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\"/>"'
             - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\">$e</indexOf>"'
-    cells:
-        ref: "#4181"
-        reason: "no items written is an info, i0049, not a warning"
-        fails:
-            - 'after the load: no warning at "<indexOf target=\"2\"/>"'
-            - 'after the load: no warning at "<indexOf target=\"2\">$e</indexOf>"'
-            - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\"/>"'
-            - 'after the load: unexpected info doenet-i0049 at "<indexOf target=\"2\">$e</indexOf>"'
 ```
 
 ```yaml case
