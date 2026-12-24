@@ -2622,9 +2622,9 @@ expectedFailures:
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
     cells:
         ref: "#3811, #4596"
-        reason: "a group made from an iteration, or from a name in branches, is refused (cells-uncopyable-type), and an index after it is cells-not-indexable"
+        reason: "in a case, a group made from an iteration holding a repeat fails the whole document (cells-banned)"
         fails:
-            - 'does not load: Error: ''$cc.x'' names a component with an error of its own, so this cannot be planned from it'
+            - "does not load: Error: not allowed: a copy of a repeat must name one repeat written in the source"
 ```
 
 ```yaml case
@@ -3558,7 +3558,7 @@ expectedFailures:
             - 'after step 3 (load): no error at "$k"'
             - 'after step 3 (load): unexpected error doenet-e0005 at "<option copy=\"$k\"/>"'
     cells:
-        ref: "#3836, #3894"
+        ref: "#3894"
         reason: "a branch that copies the one it is in is an error (#4595), but the whole choice is drawn as error boxes, and an index after $outer.cc or an extend of $outer reads none of it"
         fails:
             - 'after the load: shows'
@@ -5068,6 +5068,13 @@ steps:
           shows: "[false] v 2 2 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $m.value, code: doenet-e0093 }
+expectedFailures:
+    cells:
+        ref: "#4796"
+        reason: "a property after a group holding one component is that component's (LISTS-2.4), so $m.value shows 2, with no error; the case expects an error"
+        fails:
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$m.value"'
 ```
 
 ```yaml case
@@ -5422,7 +5429,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$cc.x[1]"'
-            - "after the load: unexpected error cells-banned at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
+            - 'after the load: unexpected error cells-banned at "<math name=\"m\" extend=\"$cc.x[1]\"/>"'
 ```
 
 ```yaml case
@@ -6639,15 +6646,6 @@ expectedFailures:
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$s2[1]"'
             - 'after step 2 (load): unexpected error doenet-e0095 at "<math extend=\"$s2[1]\"/>"'
-    cells:
-        ref: "#3893, #4584"
-        reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: no error at "$s2[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s2[1]"'
-            - 'after the load: unexpected error cells-unsupported at "$s2[1]"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -7012,8 +7010,8 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
             - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
     cells:
-        ref: "#4594"
-        reason: "a point made from a reference that is an error shows one blank before its error box, not a blank for each coordinate"
+        ref: "#4799"
+        reason: "a point made from a reference in error shows one blank, as VALUES-1.2 says, not a blank for each coordinate"
         fails:
             - 'after step 3 (load): shows'
 ```

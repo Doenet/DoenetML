@@ -2344,21 +2344,6 @@ expectedFailures:
             - "after step 2 (load): shows"
             - 'after step 2 (load): no error at "<select name=\"s\"/>"'
             - 'after step 2 (load): unexpected error doenet-e0103 at "<math name=\"m\" extend=\"$s[1]\"/>"'
-    cells:
-        ref: "#3903"
-        reason: "no error at the select; $s and $s[1] are cells-unsupported, shown as their boxes, and so is an index after a group holding it"
-        fails:
-            - 'after the load: no error at "<select name=\"s\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$s[1]"'
-            - "after step 1 (load): p shows"
-            - 'after step 1 (load): no error at "<select name=\"s\"/>"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "$s[1]"'
-            - "after step 2 (load): shows"
-            - 'after step 2 (load): no error at "<select name=\"s\"/>"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<math name=\"m\" extend=\"$s[1]\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "$g[1]"'
-            - 'after the load: unexpected error cells-unsupported at "$h[1]"'
-            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$g[1]\"/>"'
 ```
 
 ```yaml case

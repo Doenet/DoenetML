@@ -191,28 +191,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // (DIAGNOSTICS-2.4).
     let mut not_coords = false;
     let mut wiring = ElemWiring::of(ComponentType::Vector);
-    // Coordinates with a list among them whose count follows a value
-    // (`($s, 7)`), or a math of them: refused, as a vector's tail and head
-    // take no such count (#4315).
-    if let Some(nodes) = &attrs.children
-        && !has_displacement
-        && !has_xs
-    {
-        let lone = match ctx.math_tokens(nodes).ok() {
-            Some((toks, _)) => match toks[..] {
-                [Token::Cell(p)] => Some(p),
-                _ => None,
-            },
-            None => None,
-        };
-        if lone.is_some_and(|p| ctx.names_a_listed_tuple(p))
-            || ctx.live_coords(nodes, &mut wiring)?.is_some()
-        {
-            return Err(Error::Unsupported(
-                "a list among a vector's coordinates whose count follows a value".into(),
-            ));
+    // Content whose count follows a value: a list among its coordinates
+    // (`($s, 7)`), a math of such, or a math input (#4315, #2989). A vector
+    // that is its displacement alone has as many coordinates.
+    let alone = attrs.tail.is_none() && attrs.head.is_none() && written.is_empty();
+    let live = match &attrs.children {
+        Some(nodes) if !has_displacement && !has_xs => {
+            live_content(ctx, &mut wiring, nodes, alone)?
         }
-    }
+        _ => None,
+    };
     // The one reference its content is.
     let mut content = None;
     let (base, base_named) = if let Some(d) = attrs.displacement {
@@ -253,6 +241,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && super::point::warn_valueless_content(ctx, ComponentType::Vector, nodes)?
     {
         (Some(vec![Wire::missing()]), Named::Content)
+    } else if let Some(Live {
+        coords: Some([x, y]),
+        ..
+    }) = &live
+    {
+        (
+            Some(vec![x.clone().into(), y.clone().into()]),
+            Named::Content,
+        )
     } else if let Some(nodes) = &attrs.children {
         content = lone_cell(ctx, nodes);
         let coords = match content {
@@ -503,11 +500,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // that one is planned (#2989).
     let [given, tail_ref, head_ref] = whole;
     let alone = displaced && last_given == 0;
-    for (p, displacement) in [
-        (given.or(content), true),
-        (tail_ref, false),
-        (head_ref, false),
-    ] {
+    // A head beside a tail and a displacement isn't used, and content whose
+    // `x` and `y` are both given gives neither: what either lacks, such as
+    // a blank point's count, is nothing to the vector (VALUES-2.6).
+    let head_ref = head_ref.filter(|_| tail.is_none() || displacement.is_none());
+    let given = given
+        .or(content)
+        .filter(|_| !coordinate_given[..2].iter().all(|&g| g));
+    for (p, displacement) in [(given, true), (tail_ref, false), (head_ref, false)] {
         if let Some(p) = p.filter(|&p| ctx.ref_kind(p) == Some(ValueKind::Point)) {
             ctx.follow_dims(
                 p,
@@ -542,13 +542,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ([param::DISPLACEMENTX, param::DISPLACEMENTY], [1.0, 0.0]),
         ),
     };
-    let [tx, ty, hx, hy, x, y] = plan_pair(
-        ctx,
-        &mut wiring,
-        [at.tailX, at.tailY, at.headX, at.headY, at.x, at.y],
-        given,
-        OVERPRESCRIBED,
-    );
+    let [tx, ty, hx, hy, x, y] = match &live {
+        // Each coordinate a pair of its own, so that one it lacks leaves
+        // the others: the tail the origin, the head the displacement.
+        Some(_) => {
+            let [x, y] = given.offset.expect("a live content's coordinates");
+            let [tx, ty] = given.start_default;
+            let [tx, hx] = axis_pair(&mut wiring, tx, at.x);
+            let [ty, hy] = axis_pair(&mut wiring, ty, at.y);
+            [tx, ty, hx, hy, x, y]
+        }
+        None => plan_pair(
+            ctx,
+            &mut wiring,
+            [at.tailX, at.tailY, at.headX, at.headY, at.x, at.y],
+            given,
+            OVERPRESCRIBED,
+        ),
+    };
     // The magnitude is a circle's radius about the tail through the head:
     // a request on it moves the head along the vector.
     let circle = wiring.hidden_vector(
@@ -556,7 +567,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         vec![at.tailX, at.tailY, at.headX, at.headY],
     );
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
-    let num_dims = num_dimensions(&mut wiring, 2, blank);
+    // A third coordinate, and a length, for the count the content has.
+    let (num_dims, [tail_z, head_z, z], magnitude) = match live {
+        Some(live) => {
+            let num_dims = num_dimensions(&mut wiring, MAX_POINT_DIMS, Some(live.blank));
+            let [tail_z, head_z] = axis_pair(&mut wiring, Wire::constant(0.0), at.z);
+            // The length of a vector of other than two coordinates is not
+            // computed yet.
+            let [none, two] = [
+                Source::constant(crate::program::MISSING),
+                Source::own(circle[2]),
+            ]
+            .map(|source| wiring.hidden(source));
+            let magnitude = Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 3 }),
+                vec![at.numDimensions, none, two, none],
+            );
+            (
+                num_dims,
+                [tail_z, head_z, live.third.into()],
+                magnitude.into(),
+            )
+        }
+        None => (
+            num_dimensions(&mut wiring, 2, blank),
+            [Wire::missing(), Wire::missing(), Wire::missing()],
+            Wire::own(circle[2]),
+        ),
+    };
     let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
         displayWithAngleBrackets: angle_brackets,
@@ -566,17 +604,95 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         headY: hy,
         x,
         y,
-        magnitude: Wire::own(circle[2]),
+        magnitude,
         draggable,
         headDraggable: head_draggable,
         tailDraggable: tail_draggable,
-        // A vector of two coordinates (#2989).
-        tailZ: Wire::missing(),
-        headZ: Wire::missing(),
-        z: Wire::missing(),
+        // Missing for a vector of two coordinates (#2989).
+        tailZ: tail_z,
+        headZ: head_z,
+        z,
         numDimensions: num_dims,
     });
     Ok(wiring)
+}
+
+/// One coordinate of a vector's tail and head: the tail as `start` gives
+/// it, the head the displacement `offset` from it. Both are missing where
+/// the displacement is.
+fn axis_pair(wiring: &mut ElemWiring, start: Wire, offset: Port) -> [Wire; 2] {
+    let start = wiring.hidden_wire(start);
+    let by = PairBy::Offset;
+    let ends = wiring.hidden_vector(VecOp::Pair { by, dim: 1 }, vec![start, offset]);
+    [Wire::own(ends[0]), Wire::own(ends[1])]
+}
+
+/// A vector's content whose count of coordinates follows a value.
+struct Live {
+    /// Its first two coordinates; none where `ctx.coords` reads them.
+    coords: Option<[Source; 2]>,
+    /// Its third, the blank while it has fewer.
+    third: Source,
+    /// Whether it is wholly blank, and its count ([`num_dimensions`]).
+    blank: [Port; 2],
+}
+
+/// The content `nodes` when its count follows a value and the vector has
+/// no other piece (`alone`). Beside another piece, whose count is fixed, a
+/// list among its coordinates is refused; a math input is read as the two
+/// coordinates it is taken to have.
+fn live_content(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    alone: bool,
+) -> Result<Option<Live>> {
+    use crate::program::SymKind;
+    let refused = || {
+        Err(Error::Unsupported(
+            "a list among a vector's coordinates whose count follows a value, beside its tail, head or another coordinate"
+                .into(),
+        ))
+    };
+    if let Some(([x, y, third], expr)) = ctx.live_coords(nodes, wiring)? {
+        if !alone {
+            return refused();
+        }
+        let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+        let dims = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Count), vec![expr]));
+        return Ok(Some(Live {
+            coords: Some([x, y]),
+            third,
+            blank: [blank, dims],
+        }));
+    }
+    let Some(p) = lone_cell(ctx, nodes) else {
+        return Ok(None);
+    };
+    let listed = ctx.names_a_listed_tuple(p);
+    if !listed
+        && (ctx.reference_type(p)? != Some(ComponentType::MathInput)
+            || ctx.ref_kind(p) != Some(ValueKind::Math))
+    {
+        return Ok(None);
+    }
+    if !alone {
+        return if listed { refused() } else { Ok(None) };
+    }
+    let Some(id) = ctx.operand_expr(&Source::reference(p)) else {
+        return Ok(None);
+    };
+    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(
+        id,
+        crate::program::Post::None,
+    )));
+    let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![expr]));
+    let dims = wiring.hidden(Source::dims(p));
+    Ok(Some(Live {
+        coords: listed.then(|| [Source::coord(p, 0), Source::coord(p, 1)]),
+        third: Source::coord(p, 2),
+        blank: [blank, dims],
+    }))
 }
 
 const OVERPRESCRIBED: (&str, &str, &str) = (

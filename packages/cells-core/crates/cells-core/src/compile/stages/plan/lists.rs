@@ -391,6 +391,7 @@ impl<'a> Planning<'a> {
                     // A pick of several options goes on by its interface.
                     let b = match def.branches[..] {
                         [b] => b,
+                        _ if let Some(Step::InOption(b)) = plan.steps.get(i + 1) => *b,
                         [b, ..] if matches!(plan.steps.get(i + 1), Some(Step::Iface(..))) => b,
                         _ => return None,
                     };
@@ -721,6 +722,12 @@ impl<'a> Planning<'a> {
             visiting.push((t, x));
             let n = match self.splice_within(t, q, visiting, points) {
                 Splice::Entries(n) => Some(n),
+                // A list of a pick or a case, copied with it: the original
+                // is that one, whether it shows or not.
+                Splice::Value if self.ar.refs[q.index()].prop.is_none() => self
+                    .fixed_target(t, q)
+                    .filter(|at| !at.named && self.ar.refs[q.index()].entries.is_empty())
+                    .and_then(|at| self.list_len(at.template, at.elem, visiting, points)),
                 Splice::Value | Splice::Nothing => None,
             };
             visiting.pop();
@@ -1037,6 +1044,18 @@ impl<'a> Planning<'a> {
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
+                    // A select of several whose picks hold lists likewise:
+                    // one error and one blank, at the first.
+                    None if let Some(first) = self.pick_of_a_collection(t, p) => {
+                        if first {
+                            let plan = &self.ar.refs[p.index()];
+                            let mut whole = plan.clone();
+                            whole.steps.pop();
+                            let shown = format!("`${}`", display_of(self.rd.dast, &whole));
+                            self.ar.error_at(whole.node, &Error::SelectOfLists(shown));
+                            entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                        }
+                    }
                     Some(GroupItem::Several { .. }) | None => {
                         self.push_spliced(t, e, p, &mut entries)
                     }
@@ -1233,6 +1252,35 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from template `t`, is one of the
+    /// picks a select named whole gives a list (`select_picks`), and it is
+    /// a collection: Some, whether it is the first (LISTS-2.11).
+    fn pick_of_a_collection(&self, t: TemplateId, p: RefId) -> Option<bool> {
+        let plan = &self.ar.refs[p.index()];
+        let [
+            ..,
+            Step::Elem(x),
+            Step::Item(crate::components::Collection::Picks, index),
+        ] = &plan.steps[..]
+        else {
+            return None;
+        };
+        // A select of one stands for its pick (LISTS-2.4).
+        let rt = self.rd.template_up(t, plan.hops);
+        let Body::Choice(cid) = self.rd.referent_row(rt, *x).body else {
+            return None;
+        };
+        if self.rd.choice(cid).num_to_select == Some(1) {
+            return None;
+        }
+        let ty = self.rd.ref_target_type(&self.ar, t, p).ok()??;
+        // Not one the author names by its index (`$s[1]`).
+        let named = plan.node != NodeId::NONE && self.rd.dast.macro_has_index(plan.node);
+        (!named && plan.prop.is_none() && plan.entries.is_empty())
+            .then_some(index.constant_value() == Some(1))
+            .filter(|_| ty.entry_row().is_some() || ty.lists_items())
+    }
+
     /// Whether reference `p`, planned from template `t`, names a repeat
     /// by its path alone whose iterations each hold a collection
     /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
@@ -1288,6 +1336,21 @@ impl<'a> Planning<'a> {
         let children = self.rd.elem_children(t, e);
         let capped = self.rd.own_row(t, e).component_type.live_len().is_some();
         let mut rows = Vec::new();
+        // A capped list with a piece of a live count: where each entry
+        // comes from is found by its pieces.
+        let points = row.entry_ports().len() == 2;
+        if capped
+            && !points
+            && pieces.iter().any(|piece| {
+                matches!(piece, ListPiece::Reference(q) | ListPiece::Element(q)
+                    if self.live_piece(t, *q, &mut Vec::new(), points, wide))
+            })
+        {
+            rows.extend((0..).zip(pieces).filter_map(|(at, piece)| match piece {
+                ListPiece::Reference(q) | ListPiece::Element(q) => Some((at, EntryOf::Piece(*q))),
+                ListPiece::Text(_) | ListPiece::Math(_) => None,
+            }));
+        }
         let mut k = 0;
         for piece in pieces {
             k += match piece {
@@ -1358,6 +1421,14 @@ impl<'a> Planning<'a> {
                                 if !capped && shown_as_itself {
                                     rows.push((k as u32, EntryOf::HiddenWith(*q)));
                                 }
+                            } else if plan
+                                .prop
+                                .is_none_or(|rp| rp.sel == PropSel::At(PropAt::List))
+                                && plan.entries.len() == 1
+                                && k < n
+                            {
+                                // An entry of a list (`$l[2]`).
+                                rows.push((k as u32, EntryOf::StyleOf(*q)));
                             }
                             1
                         }
@@ -1374,6 +1445,71 @@ impl<'a> Planning<'a> {
     /// they stand.
     pub(super) fn component_rows(&mut self, t: TemplateId, e: ElemId) {
         self.tables[t.index()].plans[e.index()].keeps_children = true;
+    }
+
+    /// The math the point or vector reference `p` of template `t` names is,
+    /// where that is all it is: `<point>$m</point>` with nothing but a name,
+    /// however many such lead to it, or an entry of a list over a value. A
+    /// list holding `$P` reads the math itself, so a write to a coordinate
+    /// reaches it once (#2989).
+    pub(super) fn point_math(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let mut p = p;
+        // No more than a chain of references a cycle would not end.
+        for _ in 0..32 {
+            let plan = self.ar.refs[p.index()].clone();
+            if plan.prop.is_some_and(|rp| !rp.is_own_parts())
+                || !plan.entries.is_empty()
+                || plan.then.is_some()
+            {
+                return None;
+            }
+            if let [Step::Elem(list), Step::Iter(_)]
+            | [Step::Elem(list), Step::Iter(_), Step::Elem(_)] = plan.steps[..]
+            {
+                let rt = self.rd.template_up(t, plan.hops);
+                let ty = self.rd.referent_row(rt, list).component_type;
+                let mut q = plan;
+                q.steps.truncate(2);
+                q.steps.push(Step::Elem(ElemId::from_index(0)));
+                q.prop = Some(crate::components::values::over_value::point_entry(ty)?);
+                return Some(self.ar.push_ref(q));
+            }
+            let (rt, e) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.referent_row(rt, e);
+            if !matches!(
+                row.component_type.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            ) {
+                return (self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
+                    .then_some(p);
+            }
+            let (node, d) = (row.node, self.rd.dast);
+            if node == NodeId::NONE
+                || !d
+                    .attrs(node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "styleNumber"))
+            {
+                return None;
+            }
+            let mut content = d
+                .children(node)
+                .iter()
+                .copied()
+                .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+            let (Some(m), None) = (content.next(), content.next()) else {
+                return None;
+            };
+            if d.kind(m) != NodeKind::Macro {
+                return None;
+            }
+            let scope = self.rd.child_scope(rt, e);
+            let q = self.rd.plan_ref(&mut self.ar, rt, scope, m).ok()?;
+            // Seen from `t`.
+            let mut q = self.ar.refs[q.index()].clone();
+            q.hops += plan.hops;
+            p = self.ar.push_ref(q);
+        }
+        None
     }
 
     /// The items of the list of components reference `p`, planned from
@@ -1867,13 +2003,11 @@ impl<'a> Planning<'a> {
     /// attributes say, and a matrix's row or column as its matrix's do.
     pub(super) fn read_opts_of(&self, t: TemplateId, e: ElemId) -> Option<crate::sym::ParseOpts> {
         let row = self.rd.own_row(t, e);
-        let around = if matches!(
-            row.component_type,
-            ComponentType::MatrixRow | ComponentType::MatrixColumn
-        ) {
+        // A line of a matrix is a list its matrix alone makes.
+        let around = if row.component_type.def().flags.internal {
             self.rd
                 .enclosing_row(t, e)
-                .filter(|(_, _, m)| m.component_type == ComponentType::Matrix)
+                .filter(|(_, _, m)| m.component_type.def().flags.matrix)
                 .map_or(NodeId::NONE, |(_, _, m)| m.node)
         } else {
             NodeId::NONE

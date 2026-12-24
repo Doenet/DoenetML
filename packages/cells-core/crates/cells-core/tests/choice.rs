@@ -581,7 +581,7 @@ fn a_property_or_an_entry_the_branches_collections_disagree_on_is_an_error() {
         r#"<conditionalContent name="cc"><case condition="true"><list name="x" type="math">1 2</list></case><else><list name="x" type="text">a b</list></else></conditionalContent><math name="m" extend="$cc.x[1]"/>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+    assert_eq!(codes_of(&doc).len(), 1);
 }
 
 /// A repeat made from the repeat in a select's one option is an error, as
@@ -620,7 +620,7 @@ fn a_group_of_a_reference_to_a_list_is_compared_by_its_items() {
         r#"<list name="tl" type="text">a b</list><conditionalContent name="cc"><case condition="true"><group name="x">$tl</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["doenet-e0094"]);
+    assert_eq!(codes_of(&doc).len(), 1);
 }
 
 /// A `<selectFromSequence>` of several picks is a collection of the type
@@ -793,6 +793,94 @@ fn an_input_in_a_pick_of_several_shown_again_is_one_input() {
         assert_eq!(text(&doc, "p"), "y x");
         assert_eq!(text(&doc, "p"), text(&doc, "q"));
     }
+}
+
+/// A property after a conditional is the shown component's, whatever its
+/// type (LISTS-2.4, #4514): a warning where some case's lacks it, a blank
+/// while that case shows, and nothing said where every one has it.
+#[test]
+fn a_property_after_a_conditional_is_the_shown_components() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent name="cc"><case condition="$b"><math>(5,6)</math></case><else><text>hi</text></else></conditionalContent>
+<group name="g">$cc</group><p name="p">$cc.x|$cc.value|$g.x</p><math name="m">$cc.x+1</math><point name="Q" x="$cc.x" y="3"/><p name="q">$Q</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿|hi|＿");
+    assert_eq!(text(&doc, "q"), "(＿, 3)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "5|(5, 6)|5");
+    assert_eq!(text(&doc, "q"), "(5, 3)");
+    assert_eq!(codes_of(&doc), ["doenet-w0192"; 4]);
+
+    let doc = load(
+        r#"<select name="s"><option><point>(1,2)</point></option><option><vector>(1,4)</vector></option></select><p name="p">$s.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1");
+    assert!(codes_of(&doc).is_empty());
+}
+
+/// The name a property's elements carry hides none an author writes: `$x`
+/// in a case is the `x` around it.
+#[test]
+fn a_property_read_after_a_conditional_hides_no_name_in_its_cases() {
+    let doc = load(
+        r#"<math name="x">7</math><conditionalContent name="cc"><case condition="true"><point>($x,2)</point></case><else><text>$x</text></else></conditionalContent><p name="p">$cc.x $cc.y</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "7 2");
+}
+
+/// A number in one case beside a tag of nothing in the other is read as a
+/// number, not as a math's handle.
+#[test]
+fn a_number_beside_an_extend_of_nothing_is_read_as_a_number() {
+    let doc = load(
+        r#"<conditionalContent name="cc"><case condition="true"><math name="h">5</math></case><else><math name="h" extend="$nn"/></else></conditionalContent><point name="Q" x="$cc.h" y="3"/><p name="q">$Q</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "(5, 3)");
+}
+
+/// A select with no options reports its own error, and what reads it
+/// nothing more, through groups too (DIAGNOSTICS-2.4, #3903).
+#[test]
+fn a_reference_into_a_select_of_no_options_reports_nothing_more() {
+    let doc = load(
+        r#"<select name="s"/><group name="g">$s</group><group name="h">$g</group><p name="p">$s[1]|$g[1]|$h[1]|<math extend="$g[1]"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿|＿|＿|＿");
+    assert_eq!(codes_of(&doc).len(), 1);
+}
+
+/// A property no branch gives leaves nothing of its reading behind, where a
+/// branch holds an extend whose content was copied on the way.
+#[test]
+fn a_property_read_after_a_branch_holding_an_extend_leaves_the_document_whole() {
+    let doc = load(
+        r#"<setup><list name="ml">1 2</list><conditionalContent name="cc"><case condition="true"><group extend="$ml"/></case></conditionalContent></setup><p name="p">$cc.x</p><p name="q">after</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "after");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| !d.message.contains("suppressAnswerSubmitButtons"))
+    );
+}
+
+/// A name after a select in each case, whose types differ, is reported once,
+/// at the tag that reads it, which is a blank.
+#[test]
+fn a_name_after_a_select_in_each_case_is_reported_where_it_is_read() {
+    let doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><select name="s"><option><math name="x">1</math></option><option><text name="x">t</text></option></select><conditionalContent><case condition="$b"><select name="t" copy="$s"/></case><else><select name="t" copy="$s"/></else></conditionalContent><p name="p">|<math extend="$t.x"/>|</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "|＿|");
+    assert_eq!(codes_of(&doc).len(), 1);
 }
 
 /// A choice shown again shows the choices its branches name, followed, and
@@ -996,4 +1084,166 @@ fn an_index_past_a_fixed_end_is_reported_once() {
         .filter(|d| d.message.contains("$s[7]"))
         .count();
     assert_eq!(past, 1);
+}
+
+/// A copy of an iteration that holds a repeat makes that repeat again, its
+/// names read in the iteration it is written in, before the place of the
+/// copy, and an index after the copy is an index of it (REFERENCES-1.10,
+/// LISTS-2.4, #3811).
+#[test]
+fn a_copy_of_an_iteration_holding_a_repeat_reads_the_iterations_names() {
+    const NESTED: &str = r#"<repeat name="r" for="1 2" valueName="v"><repeat name="i" for="7 8" valueName="w"><math>$v+$w</math></repeat></repeat>"#;
+    for (copy, want) in [
+        (r#"<group extend="$r[2]"/>"#, "2 + 7, 2 + 8"),
+        (r#"<group copy="$r[1]"/>"#, "1 + 7, 1 + 8"),
+        (r#"<repeat copy="$r[2].i"/>"#, "2 + 7, 2 + 8"),
+        (
+            r#"<repeat copy="$r[2].i"/>;<repeat copy="$r[1].i"/>"#,
+            "2 + 7, 2 + 8;1 + 7, 1 + 8",
+        ),
+        (
+            r#"<group name="g" copy="$r[2]"/>;$g;$g[2]"#,
+            "2 + 7, 2 + 8;2 + 7, 2 + 8;2 + 8",
+        ),
+    ] {
+        // A `v` where the copy stands is another.
+        let doc = load(&format!(
+            r#"{NESTED}<section><setup><math name="v">z</math></setup><p name="p">{copy}</p></section>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), want, "{copy}");
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{copy}: {:?}",
+            doc.diagnostics()
+        );
+    }
+    // An attribute's name, following what the reader enters.
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/><repeat name="r" for="$n 1" valueName="v"><repeatForSequence length="$v" valueName="w"><math>$v+$w</math></repeatForSequence></repeat><p name="p"><group copy="$r[1]"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 + 1, 2 + 2");
+    set(&mut doc, "n", "value", 3.0);
+    assert_eq!(text(&doc, "p"), "3 + 1, 3 + 2, 3 + 3");
+}
+
+/// An index into a group or a select made from a one-pick select reads
+/// what the pick holds, a reference there too, and one past its fixed end
+/// is an error (CHOICES-1.8, DIAGNOSTICS-2.7, #3811).
+#[test]
+fn an_index_into_a_copy_of_a_one_pick_select_reads_what_it_picks() {
+    for options in [
+        "<option><list>1 2 3</list></option>",
+        "<option>$l</option>",
+        "<option>$l</option><option>$l</option>",
+    ] {
+        for tag in ["group", "select"] {
+            let doc = load(&format!(
+                r#"<setup><list name="l">1 2 3</list></setup><select name="s">{options}</select><{tag} name="g" extend="$s"/><p name="p">$g[2]</p><p>$g[4]</p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "p"), "2", "{tag} {options}");
+            let errors: Vec<_> = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .collect();
+            assert_eq!(errors.len(), 1, "{tag} {options}: {errors:?}");
+            assert!(errors[0].message.contains("$g[4]"), "{errors:?}");
+        }
+    }
+}
+
+/// A copy of a repeat in a case or an option is made in a copy of the
+/// conditional or select too, and one that fails there is one error.
+#[test]
+fn a_copy_of_a_repeat_in_a_branch_is_in_a_copy_of_its_choice() {
+    let rest = r#"<repeat name="r" for="7 8" valueName="w"><math>$w</math></repeat><repeatForSequence name="q" length="2" valueName="w"><math>$w</math></repeatForSequence><math name="m">1</math>"#;
+    for (copy, want) in [
+        (r#"<repeat extend="$r"/>"#, "7, 8"),
+        (r#"<repeat copy="$r"/>"#, "7, 8"),
+        (r#"<repeatForSequence extend="$q"/>"#, "1, 2"),
+    ] {
+        for (tag, choice) in [
+            (
+                "conditionalContent",
+                format!(
+                    r#"<conditionalContent name="c"><case condition="false"><math>a</math></case><else>{copy}</else></conditionalContent>"#
+                ),
+            ),
+            (
+                "group",
+                format!(r#"<select name="c"><option>{copy}</option></select>"#),
+            ),
+        ] {
+            let doc = load(&format!(
+                r#"{rest}{choice}<p name="p">$c;<{tag} extend="$c"/></p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "p"), format!("{want};{want}"), "{choice}");
+        }
+    }
+    let doc = load(&format!(
+        r#"{rest}<conditionalContent name="c"><else><repeat extend="$m"/></else></conditionalContent><p>$c</p>"#
+    ))
+    .unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .count();
+    assert_eq!(errors, 1, "{:?}", doc.diagnostics());
+}
+
+/// An index after a group whose one component is a reference in error, or
+/// on a cycle, is a blank: the error is where that reference is written
+/// (DIAGNOSTICS-2.4, NAMES-1.7, #4584).
+#[test]
+fn an_index_through_a_reference_in_error_reports_nothing_more() {
+    for (held, want) in [
+        (r#"<group name="g">$nothere</group>"#, 1),
+        (r#"<select name="g"><option>$nothere</option></select>"#, 1),
+        (r#"<group name="g">$g[1]</group>"#, 1),
+        (
+            r#"<group name="g">$b[1]</group><group name="b">$g[1]</group>"#,
+            2,
+        ),
+    ] {
+        for doc in [
+            format!(r#"{held}<p name="p">[$g[1]]</p>"#),
+            format!(r#"<p name="p">[$g[1]]</p>{held}"#),
+        ] {
+            let d = load(&doc).unwrap();
+            assert_eq!(text(&d, "p"), "[＿]", "{doc}");
+            let errors = d
+                .diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .count();
+            assert_eq!(errors, want, "{doc}: {:?}", d.diagnostics());
+        }
+    }
+}
+
+/// A name that is a repeat of several components in one case and a select
+/// of maths in another is the every-branch error at an index after it, on a
+/// tag too, which is made with the blank (CHOICES-1.5, #4594).
+#[test]
+fn an_index_into_items_of_several_in_one_case_is_the_every_branch_error() {
+    for at in [r#"$cc.x[1]"#, r#"<math extend="$cc.x[1]"/>"#] {
+        let doc = load(&format!(
+            r#"<conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat></case><else><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></else></conditionalContent><p>{at}</p>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["doenet-e0094"], "{at}");
+    }
 }

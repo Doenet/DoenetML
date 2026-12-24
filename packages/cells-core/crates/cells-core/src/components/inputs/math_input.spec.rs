@@ -281,4 +281,27 @@ spec! {
         diagnostics["doenet-e0090"]
         expect { "mi.expr" = "x" }
     }
+
+    // Math with references in it is followed as one reference is, and never
+    // written through (INTERACTION-1.2, #3649).
+    case "a prefill of math with references is followed until an entry" {
+        doenet r#"<mathInput name="m" prefill="2"/><mathInput name="n" prefill="$m+x"/>
+                  <mathInput name="o" prefill="$m+1"/>"#;
+        expect { "n.expr" = "2 + x", "o.expr" = "2 + 1", "o.value" = 3 }
+        request { "m.expr" = "5" }
+        expect { "n.expr" = "5 + x", "o.expr" = "5 + 1" }
+        request { "o.expr" = "10" }
+        expect { "m.expr" = "5", "o.expr" = "10" }
+        request { "m.expr" = "y" }
+        expect { "n.expr" = "y + x", "o.expr" = "10" }
+    }
+
+    // A point's coordinate written as math of no reference is the author's
+    // value, which typing changes as it changes a number written there.
+    case "bound to a symbolic coordinate, typing writes it" {
+        doenet r#"<point name="Q">(2x,2)</point><mathInput name="mi" bindValueTo="$Q.x"/>"#;
+        expect { "mi.expr" = "2 x" }
+        request { "mi.expr" = "3y" }
+        expect { "mi.expr" = "3 y" }
+    }
 }

@@ -96,11 +96,24 @@ fn a_fit_follows_a_collect_whose_count_changes() {
     assert_eq!(shown(&doc), "2");
     type_into(&mut doc, "n", "0");
     assert_eq!(shown(&doc), "\u{ff3f}");
-    type_into(&mut doc, "n", "32");
-    assert_eq!(shown(&doc), "2");
-    // More than a fit reads: no fit, not one of the first ones.
-    type_into(&mut doc, "n", "33");
-    assert_eq!(shown(&doc), "\u{ff3f}");
+    // Past what one instruction reads, and past what one list does.
+    for n in ["33", "130", "300"] {
+        type_into(&mut doc, "n", n);
+        assert_eq!(shown(&doc), "2", "{n} points");
+    }
+}
+
+#[test]
+fn a_fit_reads_other_points_beside_a_collect_whose_count_changes() {
+    let mut doc = clean(&format!(
+        r#"{}<p name="q">$b.slope</p>"#,
+        COUNTED.replace("SHAPE", r#"<bestFitLine name="b" data="(0,1) $c (4,1)"/>"#)
+    ));
+    type_into(&mut doc, "n", "0");
+    assert_eq!(shown(&doc), "0");
+    // (0,1), (1,2), (2,4), (3,6), (4,1).
+    type_into(&mut doc, "n", "3");
+    assert_eq!(shown(&doc), "0.4");
 }
 
 #[test]

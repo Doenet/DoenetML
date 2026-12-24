@@ -100,6 +100,20 @@ impl Clones {
     }
 }
 
+/// A property read after a choice that each branch's one component gives in
+/// its own way, or that some lack (LISTS-2.4, #4514). Each branch has an
+/// element made for it, which extends the property of the branch's
+/// component, or nothing where that component lacks it. They carry one
+/// name, a `.` before the property's, which no author can write, so a
+/// reference reads them as an interface name the branches declare.
+pub(in crate::compile) struct BranchProp {
+    /// The name the elements carry.
+    pub(in crate::compile) id: NameId,
+    /// Whether some branch's component lacks the property: a warning at
+    /// each reference that reads it.
+    pub(in crate::compile) lacked: bool,
+}
+
 /// What outlining settles that the stages after it read and never change,
 /// beside what it settles of each element in the templates.
 /// A reference in a `<when>` where it is read: its template, the scope
@@ -118,6 +132,12 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
+    /// By (choice, property), a property references read after the choice
+    /// whose branches' components are of different types (`$cc.x`, #4514).
+    pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
+    /// The elements made for them, each planned as one written with
+    /// `extend` is.
+    pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one
     /// response can't yet tell whether it is the answer's own.
@@ -234,6 +254,17 @@ pub(in crate::compile) struct Settled {
     /// name after the copy that none of its clones has, its value or
     /// index, reads the iteration's.
     pub(in crate::compile) iteration_copies: crate::fx::HashMap<(TemplateId, ElemId), RefId>,
+    /// Each repeat a copy rebuilt from one written in another repeat's
+    /// iteration (`<group extend="$r[2]"/>` holding one, #3811), by its
+    /// body template: its extend, planned from the template it is in. A
+    /// name in the body is looked for in the iterations the extend goes
+    /// through, where it is written, before what is around the copy.
+    pub(in crate::compile) bodies_from_iterations: crate::fx::HashMap<TemplateId, RefId>,
+    /// The same extends for the names in the source's attributes
+    /// (`length="$v"`), by (template, name scope of the copy, the source's
+    /// node); None where two copies there go through different iterations.
+    pub(in crate::compile) attrs_from_iterations:
+        crate::fx::HashMap<(TemplateId, ElemId, NodeId), Option<RefId>>,
     /// Container copies of a pick of a select (`<p extend="$s"/>`), made of
     /// clones of what the option holds, by the reference to the pick: hidden
     /// with the select when it names the select whole (INHERITANCE-2.4).
