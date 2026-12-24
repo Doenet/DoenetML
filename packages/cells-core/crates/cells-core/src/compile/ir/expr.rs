@@ -921,6 +921,10 @@ pub(crate) fn tokenize_with(
                 // reference is read before the text is), the engine's to
                 // read, as text notation's units are (math.notation).
                 '%' | '$' => Token::Op(c),
+                // A prime after what it follows (`$f'`, `$(q)'`), the
+                // engine's to read, as it reads one in text with no
+                // reference (#4790).
+                '\'' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,
@@ -970,11 +974,13 @@ pub(crate) fn spell_into(
     use std::fmt::Write;
     for (k, tok) in toks.iter().enumerate() {
         let before = k.checked_sub(1).map(|j| &toks[j]);
-        // A call's parenthesis, and an operator of two characters (`**`,
-        // `<=`), stay glued.
+        // A call's parenthesis, an operator of two characters (`**`,
+        // `<=`) and a prime after what it follows (`f'`) stay glued.
         let glued = matches!(
             (before, tok),
-            (Some(Token::Ident(_)), Token::LParen) | (Some(Token::Op(_)), Token::Op(_))
+            (Some(Token::Ident(_)), Token::LParen)
+                | (Some(Token::Op(_)), Token::Op(_))
+                | (Some(_), Token::Op('\''))
         );
         if k > 0 && !glued {
             text.push(' ');

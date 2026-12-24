@@ -4129,13 +4129,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1] [1] [2]" }
-expectedFailures:
-    cells:
-        ref: "#4601"
-        reason: "the copy follows the case shown"
-        fails:
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 3 (setBoolean): shows'
 ```
 
 ```yaml case

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-    createDiagnosticFormatter,
-    createTranslator,
+    CORE_MESSAGE_ONLY_CODES,
     isDiagnosticCode,
+    missingDiagnosticArgs,
     type DiagnosticArgs,
 } from "@doenet/i18n";
 import { headlessFactory } from "../utils/headless-cores";
@@ -24,11 +24,20 @@ import { readCaseFiles } from "../principles/specCases";
  * codes still waiting for theirs, with why: a new one fails here, and so
  * does a listed one that now sends them all wherever it is seen (it comes
  * off the list) or is seen nowhere (the corpus no longer reaches it). The
+ * codes in `CORE_MESSAGE_ONLY_CODES`, whose entry describes another
+ * situation, show the core's message in every language, so they aren't
+ * checked, but each must be one a case reaches. The
  * `cells-` codes, which the catalog doesn't answer yet, are listed by
  * `@doenet/i18n`'s `cellsDiagnosticCodes.test.ts`; as each gains an entry
  * it is checked here.
  */
 const KNOWN_GAPS: Record<string, string> = {
+    "doenet-w0193":
+        "sends no child, container, count, reference, suggestion (principles/actions.md)",
+    "doenet-e0064":
+        "sends no componentType, count, holdsNothing, indexSelectsOne, itemsFit, mayHoldFewer, part, reason, source, sourceType (principles/lists.md)",
+    "doenet-w0192":
+        "sends no branch, container, hasName, lackingType, property, reference (principles/lists.md)",
     "doenet-e0002": "sends no hasSuggestion (principles/answers.md)",
     "doenet-e0004":
         "sends no attribute, componentType, hasSuggestion (principles/diagnostics.md)",
@@ -98,14 +107,11 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no component, property, reference, suggestion (principles/lists.md)",
     "doenet-w0197":
         "sends no attribute, componentType, kind, suggestion (principles/answers.md)",
-    "doenet-w0203":
-        "sends no form, reason, source, valueKind (principles/actions.md)",
     "doenet-w0204":
         "sends no isSectionNumber, operator, source (principles/properties.md)",
     "doenet-w0213": "sends no item, kind (principles/choices.md)",
     "doenet-w0217":
         "sends no componentType, mode, value, values, written (tags/slider.md)",
-    "doenet-w0223": "sends no reason, reference (principles/actions.md)",
     "doenet-w0249": "sends no count, form, given, kind (tags/evaluate.md)",
 };
 
@@ -116,33 +122,9 @@ type Reported = {
     args?: DiagnosticArgs;
 };
 
-/** The variables Fluent reports missing while it formats with the English
- * entries: the placeholders a diagnostic's args leave empty. */
-function missingPlaceholders() {
-    let missing: string[] = [];
-    const translate = createTranslator(
-        ["en"],
-        {},
-        {
-            useIsolating: false,
-            onError: (error) => {
-                const m = /Unknown variable: \$(\w+)/.exec(String(error));
-                if (m) missing.push(m[1]);
-            },
-        },
-    );
-    const format = createDiagnosticFormatter(translate, "en");
-    return (d: Reported): string[] => {
-        missing = [];
-        format({ code: d.code, args: d.args, message: d.message ?? "" });
-        return [...new Set(missing)].sort();
-    };
-}
-
 describe("the cells core's coded diagnostics", () => {
     it("send every placeholder their catalog entry reads", async () => {
         const made = await headlessFactory("cells");
-        const missing = missingPlaceholders();
         // Per code: whether it was seen, and the first place it leaves a
         // placeholder empty.
         const seen = new Set<string>();
@@ -164,7 +146,8 @@ describe("the cells core's coded diagnostics", () => {
                         const code = d.code;
                         if (!code || !isDiagnosticCode(code)) continue;
                         seen.add(code);
-                        const empty = missing(d);
+                        if (CORE_MESSAGE_ONLY_CODES.has(code)) continue;
+                        const empty = missingDiagnosticArgs(code, d.args);
                         if (empty.length > 0 && !gaps.has(code)) {
                             gaps.set(
                                 code,
@@ -192,5 +175,9 @@ describe("the cells core's coded diagnostics", () => {
             "listed codes that now send every placeholder: take them off",
         ).toEqual([]);
         expect(unseen, "listed codes no case reaches").toEqual([]);
+        expect(
+            [...CORE_MESSAGE_ONLY_CODES].filter((code) => !seen.has(code)),
+            "message-only codes no case reaches",
+        ).toEqual([]);
     }, 1_800_000);
 });

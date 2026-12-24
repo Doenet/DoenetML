@@ -480,11 +480,6 @@ expectedFailures:
         reason: "the slope of an equation that is no line is NaN, not blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4164"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -502,11 +497,6 @@ expectedFailures:
         reason: "the slope of an equation that is no line is NaN, not blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4164"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<line name=\"l\"'
 ```
 
 ```yaml case
