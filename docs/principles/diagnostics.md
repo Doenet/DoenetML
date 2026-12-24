@@ -3116,12 +3116,6 @@ expectedFailures:
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
             - 'after step 4 (load): unexpected warning doenet-w0181 at "$c[3]": `$c[3]`: the `<collect>` has only 2 items.'
-    cells:
-        ref: "#3075, #3846"
-        reason: "an index past a collect of two paragraphs is a silent blank"
-        fails:
-            - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
-            - "after step 4 (load): p shows"
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
