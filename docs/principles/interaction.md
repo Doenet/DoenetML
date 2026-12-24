@@ -1847,7 +1847,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a list holding a select of several, or a copy of one, is refused (cells-banned), an error box no input can type into"
+        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, is refused (cells-banned), an error box no input can type into"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
