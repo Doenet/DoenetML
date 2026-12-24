@@ -17,8 +17,8 @@ enum Given {
     Blank,
     /// The branch holds nothing, or an element in error.
     Nothing,
-    /// Its component has no such property.
-    Lacks,
+    /// Its component, of the tag, has no such property.
+    Lacks(Box<str>),
     /// One this core does not read this way yet.
     Unread,
 }
@@ -139,7 +139,10 @@ impl Outlining<'_> {
                 id
             }
         };
-        let lacked = given.iter().any(|g| matches!(g, Given::Lacks));
+        let lacked = given.iter().find_map(|g| match g {
+            Given::Lacks(tag) => Some(tag.clone()),
+            _ => None,
+        });
         for (&b, g) in branches.iter().zip(&given) {
             let (p, ty) = match *g {
                 Given::Is(p, ty) => (p, ty),
@@ -258,7 +261,17 @@ impl Outlining<'_> {
             {
                 Given::Unread
             }
-            Err(Error::UnknownProp { .. } | Error::CollectionHasNoProp { .. }) => Given::Lacks,
+            Err(Error::UnknownProp { .. } | Error::CollectionHasNoProp { .. }) => {
+                // The tag as written (`<list>`), where an author wrote it.
+                let node = self.outlined(b).elems[x.index()].node;
+                let written =
+                    node != NodeId::NONE && self.dast.kind(node) == crate::dast::NodeKind::Element;
+                Given::Lacks(if written {
+                    self.dast.str(node).into()
+                } else {
+                    ty.tag().into()
+                })
+            }
             Err(_) => Given::Unread,
         }
     }
