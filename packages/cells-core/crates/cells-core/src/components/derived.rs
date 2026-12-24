@@ -1118,8 +1118,8 @@ pub(crate) const DERIVED: &[Derived] = &[
             "none",
             "xonly=xOnly",
             "yonly=yOnly",
-            "true",
-            "false",
+            "true=both",
+            "false=none",
         ],
     ),
     echo(&[ComponentType::Point], "controlOrder", "0"),
@@ -1404,14 +1404,19 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo_words(&[ComponentType::MathInput], "additionalFunctionNames", ""),
     echo_words(&[ComponentType::MathInput], "removedFunctionNames", ""),
     echo_words(&[ComponentType::MathInput], "resetFunctionNames", ""),
-    // A derivative's one derivative, by its function's first variable
-    // (`derivVariables` written is refused).
-    echo(&[ComponentType::Derivative], "numDerivatives", "1"),
+    // A derivative's variables of differentiation, in order (its
+    // `derivVariables`, else its first variable), and how many.
+    shape_row(
+        &[ComponentType::Derivative],
+        "numDerivatives",
+        SymKind::Count,
+        &["derivVariablesExpr"],
+    ),
     shape_row(
         &[ComponentType::Derivative],
         "derivVariables",
         SymKind::EntriesList,
-        &["variable"],
+        &["derivVariablesExpr"],
     ),
     // How a function's formula is simplified and whether expanded (as
     // `curve::post_code` reads them): `full` unless written otherwise.

@@ -24,6 +24,9 @@ component! {
         draggable: by_planner { rendered, boolean },
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
+        // Its third coordinate: the blank, as it has two (a point's,
+        // #2989).
+        z: by_planner,
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
@@ -34,7 +37,7 @@ component! {
         labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         showCoordsWhenDragging: echo("true"),
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
+        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true=both", "false=none"]),
         controlOrder: echo("0"),
         switchable: echo("false"),
         // Its coordinates: two, as it has only `x` and `y`. Rendered: the
@@ -44,10 +47,16 @@ component! {
     }
     combined_props {
         coords: [x, y],
+        // The same, as a list (a point's, #2989).
+        xs: [x, y],
+    }
+    alternate_names {
+        // The current core's alias.
+        numDimensionsForConstraints: numDimensions,
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
-    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator }
+    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     sticky: Shape::Point,
     attributes {
         coords: Point,
@@ -97,7 +106,9 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Attrs::of(ctx.record()).stable;
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
-    super::point::plan_as(ctx, ComponentType::EquilibriumPoint, vec![stable])
+    let mut wiring = super::point::plan_as(ctx, ComponentType::EquilibriumPoint, vec![stable])?;
+    wiring.set_prop(Props::PORTS.z, Wire::missing());
+    Ok(wiring)
 }
 
 #[cfg(all(test, feature = "testing"))]
