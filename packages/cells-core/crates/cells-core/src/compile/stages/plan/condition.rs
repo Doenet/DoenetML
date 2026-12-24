@@ -2152,14 +2152,14 @@ fn split_connective(s: &str, word: &str, sym: &str) -> Vec<String> {
         match bytes[i] {
             b'(' | b'[' | b'{' => depth += 1,
             b')' | b']' | b'}' => depth -= 1,
-            _ if depth == 0 && s[i..].starts_with(sym) => {
+            _ if depth == 0 && bytes[i..].starts_with(sym.as_bytes()) => {
                 parts.push(s[start..i].to_string());
                 i += sym.len();
                 start = i;
                 continue;
             }
             _ if depth == 0
-                && s[i..].starts_with(word)
+                && bytes[i..].starts_with(word.as_bytes())
                 && apart(i.checked_sub(1).and_then(|j| bytes.get(j)))
                 && apart(bytes.get(i + word.len())) =>
             {
