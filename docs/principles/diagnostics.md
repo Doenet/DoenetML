@@ -2163,13 +2163,6 @@ expect:
           marks: $$f(2)
           quotes: [$$f(2)]
           code: doenet-e0104
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message quotes `$f`, not the reference `$$f(2)` as written"
-        fails:
-            - 'after the load: no error at "$$f(2)"'
-            - 'after the load: unexpected error doenet-w0104 at "$$f(2)"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once

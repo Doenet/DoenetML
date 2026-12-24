@@ -628,7 +628,11 @@ impl<'a> SourceReader<'a> {
     /// The components group element `e` of template `t` holds, a setup
     /// aside, written or made by an extend (`<group extend="$r[1]"/>`),
     /// where it holds several; None otherwise.
-    fn group_components(&self, t: TemplateId, e: ElemId) -> Option<Vec<&Child>> {
+    pub(in crate::compile) fn group_components(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<&Child>> {
         let elem = &self.outlined(t).elems[e.index()];
         if !elem.component_type.plays(crate::components::Role::Group) {
             return None;
@@ -2573,9 +2577,7 @@ impl<'a> SourceReader<'a> {
                 through = self.name_in_source_iteration(ar, t, scope, m, names[0], found)?;
                 match &through {
                     Some((hops, _, _, x)) => (*hops, *x),
-                    None => {
-                        found.ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
-                    }
+                    None => found.ok_or_else(|| self.unknown_name(m, names[0]))?,
                 }
             }
         };
@@ -5219,6 +5221,18 @@ impl<'a> SourceReader<'a> {
                         return Err(self.index_into_several(m, cur_t, &held, &index, |n| {
                             format!("the `<{tag}>` holds {n}")
                         }));
+                    }
+                    // A component with no value and no entries. A group of
+                    // one passes the index to it (NAMES-1.3).
+                    _ if {
+                        let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                        ty.default_sel().is_none() && !ty.plays(Role::Group)
+                    } =>
+                    {
+                        return Err(Error::IndexSelectsNothing {
+                            reference: self.dast.reference_written(m),
+                            tag: self.written_tag(cur_t, e),
+                        });
                     }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
@@ -8085,8 +8099,30 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The error of reference `m`, whose first name `name` finds nothing:
+    /// an index after a branch's own name (`$o[1]` of an `<option>`), which
+    /// makes no component, says what it indexes.
+    fn unknown_name(&self, m: NodeId, name: StrId) -> Error {
+        let d = self.dast;
+        let name = d.strings.get(name);
+        let indexed = d
+            .macro_parts(m)
+            .next()
+            .is_some_and(|p| d.part_indices(p).next().is_some());
+        if indexed
+            && let Some(n) = crate::compile::Names::default().only(d, name)
+            && matches!(d.str(n), "option" | "case" | "else")
+        {
+            return Error::IndexSelectsNothing {
+                reference: d.reference_written(m),
+                tag: d.str(n).to_string(),
+            };
+        }
+        Error::UnknownName(name.into())
+    }
+
     /// The tag element `e` of template `t` is written with.
-    fn written_tag(&self, t: TemplateId, e: ElemId) -> String {
+    pub(in crate::compile) fn written_tag(&self, t: TemplateId, e: ElemId) -> String {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
         [el.node, el.source]
@@ -8094,7 +8130,13 @@ impl<'a> SourceReader<'a> {
             .find(|&n| n != NodeId::NONE && d.kind(n) == NodeKind::Element)
             .map_or_else(
                 || el.component_type.tag().to_string(),
-                |n| d.str(n).to_string(),
+                // A `<section>` is loaded as a `<division>` of that type.
+                |n| {
+                    let tag = d.str(n);
+                    (d.attr_peek(n, "type").filter(|_| tag == "division"))
+                        .and_then(|a| self.attr_text(a))
+                        .map_or_else(|| tag.to_string(), |ty| ty.trim().to_string())
+                },
             )
     }
 
@@ -8208,6 +8250,7 @@ pub(in crate::compile) fn is_names_nothing(e: &Error) -> bool {
             | Error::NoEntry { .. }
             | Error::IndexBelowOne(_)
             | Error::IndexIntoSeveral { .. }
+            | Error::IndexSelectsNothing { .. }
             | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }

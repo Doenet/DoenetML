@@ -1554,18 +1554,6 @@ expectedFailures:
             - 'after step 4 (load): p shows'
             - 'after step 4 (load): no error at "$st[2]"'
             - 'after step 4 (load): unexpected warning doenet-w0104 at "$st[2]": No referent found for reference: `$st[2]`'
-    cells:
-        ref: "#3045"
-        reason: "each error's message names the component, not the reference as written and the tag; the option's is an unknown reference to $o"
-        fails:
-            - 'after the load: no error at "$sec[2]" quoting ["$sec[2]","<section>"]'
-            - 'after the load: unexpected error cells-not-indexable at "$sec[2]"'
-            - 'after step 1 (load): no error at "$q[1]" quoting ["$q[1]","<p>"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$q[1]"'
-            - 'after step 2 (load): no error at "$o[1]" quoting ["$o[1]","<option>"]'
-            - 'after step 2 (load): unexpected error doenet-w0104 at "$o[1]"'
-            - 'after step 3 (load): no error at "$sec[1]" quoting ["$sec[1]","<section>"]'
-            - 'after step 3 (load): unexpected error cells-not-indexable at "$sec[1]"'
 ```
 
 ```yaml case

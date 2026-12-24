@@ -1173,6 +1173,26 @@ impl<'a> Planning<'a> {
         )
     }
 
+    /// How many components the `<group>` of several that reference `p`
+    /// names holds, and the tag of the first; None where
+    /// [`Self::names_group_of_several`] is false.
+    pub(super) fn held_by_group(&self, t: TemplateId, p: RefId) -> Option<(usize, String)> {
+        if !self.names_group_of_several(t, p) {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let held = self.rd.group_components(rt, x)?;
+        let first = match held[0] {
+            Child::Elem(y) => self.rd.written_tag(rt, *y),
+            _ => "number".to_string(),
+        };
+        Some((held.len(), first))
+    }
+
     /// What the `<group>` reference `p`, planned from template `t`, names
     /// holds, when it names a group by its path alone (ADR 0076 §5,
     /// LISTS-2.11): `None` for anything else.

@@ -4816,15 +4816,6 @@ expect:
           marks: <sort><group><group><number>2</number><number>1</number></group><integer>5</integer></group></sort>
           quotes: [<group>]
           code: doenet-e0077
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the error at a sort of groups by reference doesn't name the `<group>`: 'g' has no default prop"
-        fails:
-            - 'after the load: no error at "<sort name=\"t\">$g $h</sort>" quoting'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"t\">$g $h</sort>"'
-            - 'after the load: no error at "<sort>$w</sort>" quoting'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$w</sort>"'
 ```
 
 ```yaml case

@@ -416,6 +416,20 @@ pub(crate) fn wire_order(
         .as_deref()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
+    // A group of several has nothing to be compared by (LISTS-2.5).
+    if out != Out::Shuffled {
+        for piece in &how.children {
+            if let ListPiece::Element(p) | ListPiece::Reference(p) = piece
+                && let Some((count, first)) = ctx.held_by_group(*p)
+            {
+                return Err(Error::SortOfGroup {
+                    component: ty.tag().to_string(),
+                    count,
+                    first,
+                });
+            }
+        }
+    }
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let (entries, counts, trailing) = live_operands(ctx, entries);
     let n = entries.len();

@@ -294,7 +294,7 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         else {
             continue;
         };
-        let written = format!("${}", dast.macro_written(node));
+        let written = dast.reference_written(node);
         if !d.message.contains(&written) {
             d.message = format!("{} (at `{written}`)", d.message.trim_end());
         }
