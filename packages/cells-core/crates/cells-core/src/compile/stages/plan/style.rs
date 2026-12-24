@@ -302,6 +302,86 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Element `e`'s style overrides written as a reference (`markerSize="$s"`,
+    /// ATTRIBUTES-1.3, #3010): each a hidden port holding the value, which
+    /// the document reads in place of the attribute's text, a value the
+    /// key can't take read as not written (DIAGNOSTICS-2.8). One read from
+    /// what a reader enters gives an info at the attribute, decided at
+    /// compile and there for good (DIAGNOSTICS-2.2, #3949), as a setting's.
+    /// One written as literal text the document reads as written.
+    pub(super) fn plan_style_overrides(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Elem {
+            node,
+            name_scope: scope,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, e);
+        if node == NodeId::NONE || component_type.def().presentation.is_empty() {
+            return Ok(());
+        }
+        let d = self.rd.dast;
+        for (k, key) in crate::style::OVERRIDES.into_iter().enumerate() {
+            let name = key.name();
+            if !component_type
+                .def()
+                .presentation
+                .iter()
+                .any(|p| p.eq_ignore_ascii_case(name))
+            {
+                continue;
+            }
+            let Some(a) = d.attr_peek(node, name) else {
+                continue;
+            };
+            if self.rd.attr_text(a).is_some() {
+                continue;
+            }
+            let kind = match key.kind() {
+                crate::style::table::Kind::Number => ValueKind::Number,
+                crate::style::table::Kind::Boolean => ValueKind::Boolean,
+                crate::style::table::Kind::Text => ValueKind::Text,
+            };
+            let source = self.echo_reference(t, e, a, name, Some(kind))?;
+            let from_input = kind != ValueKind::Boolean
+                && match self.rd.single_macro(a) {
+                    Some(m) => {
+                        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                        self.rd.plan_elem_target(&self.ar, t, p).is_some()
+                            && self
+                                .rd
+                                .referent_type(
+                                    &self.ar,
+                                    self.boxes.visible(&self.tables),
+                                    &mut self.planned.reads,
+                                    t,
+                                    e,
+                                    p,
+                                )?
+                                .is_some_and(|ty| ty.response().is_some())
+                    }
+                    None => false,
+                };
+            if from_input {
+                let attr = d.attr_name(a).to_string();
+                let mut info = crate::Diagnostic::info(
+                    "cells-setting-default",
+                    Some(node),
+                    format!(
+                        "`{attr}` is read from what a reader enters: while it is no value `{attr}` takes, the style's own is used"
+                    ),
+                );
+                info.attribute = Some(attr);
+                self.ar.report(info);
+            }
+            let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+            let mut wiring = ElemWiring::resume(component_type, ports);
+            let port = wiring.hidden(source);
+            self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+            self.planned.style_overrides.insert((node, k as u8), port);
+        }
+        Ok(())
+    }
+
     /// `source` as an operator's argument: a constant, else a hidden port
     /// of element `e` holding it.
     fn style_arg(

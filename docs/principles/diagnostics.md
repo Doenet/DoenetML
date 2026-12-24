@@ -3583,17 +3583,13 @@ expectedFailures:
             - "after step 3 (typeMath): renders P: style.markerStyle"
             - 'after step 3 (typeMath): no info at "markerStyle=\"$k\""'
     cells:
-        ref: "#3010"
-        reason: "a style value from a reference is ignored, with no diagnostic: the style's own is drawn throughout"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile: there from the load, at each attribute read from an input"
         fails:
-            - "after the load: renders P: style.markerSize"
-            - "after the load: renders P: style.markerStyle"
-            - "after step 1 (typeMath): renders P: style.markerStyle"
-            - 'after step 1 (typeMath): no info at "markerSize=\"$s\""'
-            - 'after step 2 (typeText): no info at "markerSize=\"$s\""'
-            - 'after step 2 (typeText): no info at "markerStyle=\"$k\""'
-            - "after step 3 (typeMath): renders P: style.markerSize"
-            - 'after step 3 (typeMath): no info at "markerStyle=\"$k\""'
+            - 'after the load: unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'after the load: unexpected info cells-setting-default at "markerStyle=\"$k\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "markerStyle=\"$k\""'
+            - 'after step 3 (typeMath): unexpected info cells-setting-default at "markerSize=\"$s\""'
 ```
 
 ```yaml case

@@ -23,7 +23,7 @@ mod headings;
 mod names;
 mod palettes;
 mod reader;
-mod table;
+pub(crate) mod table;
 
 pub(crate) use reader::ReaderOverrides;
 

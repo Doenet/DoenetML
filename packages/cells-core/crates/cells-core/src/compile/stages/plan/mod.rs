@@ -732,6 +732,7 @@ impl<'a> Planning<'a> {
         let hold = crate::trace::tally("hold").run(|| self.plan_hold(t, e))?;
         self.tables[t.index()].plans[e.index()].hold = hold;
         crate::trace::tally("style").run(|| self.plan_style_number(t, e))?;
+        self.plan_style_overrides(t, e)?;
         Ok(())
     }
 

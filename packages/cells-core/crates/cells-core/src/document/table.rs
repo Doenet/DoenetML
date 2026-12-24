@@ -67,6 +67,9 @@ pub struct ComponentTable {
     /// reads a `draggable` or a `positionFromAnchor` written as a
     /// reference.
     pub echo_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
+    /// The cells of the style overrides a component writes as a reference,
+    /// by the key's position in `style::OVERRIDES` (#3010).
+    pub style_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
 }
 
 impl ComponentTable {

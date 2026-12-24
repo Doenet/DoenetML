@@ -43,6 +43,9 @@ pub(crate) struct Plans {
     /// see [`crate::compile::ir::planned::Planned::echoes`].
     pub(crate) echoes: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) echo_defaults: HashMap<u8, f64>,
+    /// The style overrides elements write as a reference, by DAST node and
+    /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
+    pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
     pub(crate) refs: Vec<RefPlan>,
     /// Expression templates: cell leaves hold plan ids.
     pub(crate) arena: Arena<RefId>,
