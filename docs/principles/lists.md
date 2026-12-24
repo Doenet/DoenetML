@@ -963,12 +963,10 @@ expectedFailures:
         ref: "#3847"
         reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry"
         fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "$ct"'
-            - 'after the load: unexpected error cells-unsupported at "$cb"'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$ct"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cb"'
+            - "after the load: shows"
+            - 'unexpected error cells-unsupported at "$ct"'
+            - 'unexpected error cells-unsupported at "$cb"'
+            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -9417,11 +9415,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4534, #4315"
-        reason: "a list holding a math whose value is a list in a point's brackets is an arity error"
+        reason: "a list holding a math whose value is a list in a point's brackets is refused"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<point name=\"P\">($l)</point>"'
-            - 'unexpected error cells-arity-mismatch at "<point name=\"Q\">($l, 7)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"P\">($l)</point>"'
+            - 'unexpected error cells-unsupported at "<point name=\"Q\">($l, 7)</point>"'
             - "after step 1 (drag): Error: no drag for a <_error>"
 ```
 
