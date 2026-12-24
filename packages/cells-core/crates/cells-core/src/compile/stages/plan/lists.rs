@@ -138,6 +138,19 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The count of coordinates element `x` of template `rt`, of type
+    /// `ty`, has, fixed at the load (#2989): its planned `numDimensions`
+    /// when that is a constant, else what its DoenetML writes.
+    fn fixed_dims(&self, rt: TemplateId, x: ElemId, ty: ComponentType) -> Option<usize> {
+        let planned = ty.prop_index("numDimensions").and_then(|k| {
+            match self.tables[rt.index()].plans.get(x.index())?.props.get(k)? {
+                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                _ => None,
+            }
+        });
+        planned.or_else(|| self.rd.written_dims(rt, x))
+    }
+
     fn splice_within(
         &self,
         t: TemplateId,
@@ -206,6 +219,17 @@ impl<'a> Planning<'a> {
             } else {
                 Splice::Value
             };
+        }
+        // A point's or a vector's `xs`, read whole (`$P.xs`, #2989): one
+        // entry per coordinate, as many as it has, fixed at the load.
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && rp.sel.is_list_parts()
+            && let Some(n) = self.fixed_dims(rt, x, ty)
+            && (1..=rp.sel.parts().len()).contains(&n)
+        {
+            return Splice::Entries(n);
         }
         // A math's `list`, its entries: as many as it holds, when it holds
         // them in cells of its own (`$g[1].list`, #3163).
@@ -1357,6 +1381,20 @@ impl<'a> Planning<'a> {
     }
 
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
+        // Entry `k` of a point's `xs` (#2989) is its coordinate `k`, by
+        // position, which a write reaches as the point's own.
+        if let Some(rp) = self.ar.refs[p.index()].prop
+            && rp.sel.is_list_parts()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some(&part) = rp.sel.parts().get(k.wrapping_sub(1))
+        {
+            let mut one = self.ar.refs[p.index()].clone();
+            one.prop = Some(RefProp::of(
+                rp.of,
+                PropSel::At(PropAt::Position(part as usize)),
+            ));
+            return self.ar.push_ref(one);
+        }
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);
         // An entry of a math's `list` is that entry of what it holds.
