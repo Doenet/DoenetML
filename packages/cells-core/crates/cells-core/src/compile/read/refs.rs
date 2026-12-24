@@ -2757,8 +2757,24 @@ impl<'a> SourceReader<'a> {
                             let e = self
                                 .child_named(cur_t, ROOT_SCOPE, names[i])?
                                 .ok_or_else(|| Error::UnknownName(display.to_string()))?;
-                            steps.push(Step::Elem(e));
-                            at = At::Elem(e);
+                            // `$r[2].d`: an item that is a record is the
+                            // iteration it stands for, as `$d` is inside
+                            // the repeat (CHOICES-1.5, #3825).
+                            if matches!(at, At::Iteration)
+                                && e == ElemId::new(0)
+                                && let Some(record) = self.settled.records.get(&cur_t)
+                            {
+                                hops = record.seen_through(&mut steps, hops).ok_or_else(|| {
+                                    Error::Unsupported(format!(
+                                        "'${display}' reads an item that holds several components through a choice or a collection"
+                                    ))
+                                })?;
+                                cur_t = record.body;
+                                at = At::Iteration;
+                            } else {
+                                steps.push(Step::Elem(e));
+                                at = At::Elem(e);
+                            }
                         }
                         // `$rp.vertices`, `$rp.vertices[2]`, `$rp.vertex2`: a
                         // repeat-like type's items by the names it gives them
@@ -4169,6 +4185,19 @@ impl<'a> SourceReader<'a> {
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
             }
+        }
+        // The item of a repeat over objects is chosen among them cell by
+        // cell, which a list of the object's (its vertices) is not: refused,
+        // not a blank (#3825).
+        if matches!(steps.last(), Some(&Step::Elem(x)) if x == ElemId::new(0))
+            && self.settled.chosen_items.contains(&cur_t)
+            && (!entries.is_empty()
+                || matches!(prop, Some(RefProp { sel: PropSel::At(at), .. })
+                    if !matches!(at, PropAt::Position(_))))
+        {
+            return Err(Error::Unsupported(format!(
+                "'${display}' reads a list of the item of a <repeat> over several components"
+            )));
         }
         // The input a field with an index reaches: its response, the one
         // that iteration holds, or the answer's own (ANSWERS-1.2).
