@@ -27,6 +27,12 @@ pub(super) struct Compare {
     pub(super) unordered: bool,
     /// Entries match only where they stand (`matchByExactPositions`).
     pub(super) exact_positions: bool,
+    /// `unorderedCompare="false"` written nearest: ordered, a value
+    /// written `unordered` included (#3710).
+    pub(super) ordered: bool,
+    /// The answer, award or when whose `matchByExactPositions` this is,
+    /// where it is written on one ([`Planning::warn_exact_unneeded`]).
+    pub(super) exact_at: Option<NodeId>,
     /// How far numbers may differ (`allowedErrorInNumbers`, ADR 0077),
     /// relative unless `error_is_absolute`, in exponents too with
     /// `error_in_exponents`: 0 for exact.
@@ -53,6 +59,8 @@ impl Default for Compare {
             partial: false,
             unordered: false,
             exact_positions: false,
+            ordered: false,
+            exact_at: None,
             allowed_error: 0.0,
             error_is_absolute: false,
             error_in_exponents: false,
@@ -316,7 +324,8 @@ impl<'a> Planning<'a> {
             if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
                 return Ok(None);
             }
-            unordered |= row.node != NodeId::NONE
+            unordered |= !compare.ordered
+                && row.node != NodeId::NONE
                 && self.rd.dast.attr_peek(row.node, "unordered").is_some()
                 && self.rd.attr_on(row.node, "unordered");
             lists.push(p);
@@ -469,7 +478,8 @@ impl<'a> Planning<'a> {
                         .static_target(&self.ar, t, *p)
                         .expect("a list read above");
                     let node = self.rd.own_row(rt, x).node;
-                    unordered |= node != NodeId::NONE
+                    unordered |= !compare.ordered
+                        && node != NodeId::NONE
                         && self.rd.dast.attr_peek(node, "unordered").is_some()
                         && self.rd.attr_on(node, "unordered");
                     (1..=counts[k])
@@ -630,7 +640,10 @@ impl<'a> Planning<'a> {
         let resolved = self.rd.resolve_math(&mut self.ar, c.t, c.scope, &mt);
         self.ar.booleans_in_math = was;
         let (toks, _) = resolved?;
-        let (unordered, unordered_by_value) = self.unordered_refs(c.t, &toks);
+        let (unordered, unordered_by_value) = match c.compare.ordered {
+            true => Default::default(),
+            false => self.unordered_refs(c.t, &toks),
+        };
         let kinds = self.ref_kinds(c.t, &toks);
         let mut p = CondParser {
             t: c.t,
@@ -783,7 +796,13 @@ impl<'a> Planning<'a> {
         }
         match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
-                let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
+                let (unordered, unordered_by_value) = match compare.ordered {
+                    true => Default::default(),
+                    false => self.unordered_refs(t, &toks),
+                };
+                let mut c = compare;
+                c.unordered |= !unordered.is_empty() || !unordered_by_value.is_empty();
+                self.warn_exact_unneeded(&c, false);
                 let kinds = self.ref_kinds(t, &toks);
                 let mut p = CondParser {
                     t,
@@ -820,10 +839,102 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// `simplifyOnCompare` and `expandOnCompare` act only under
+    /// `symbolicEquality`: one written on an answer, an award or a when
+    /// whose comparison isn't symbolic changes nothing, a warning at it
+    /// (`answer.compare-settings`, DIAGNOSTICS-2.8; `doenet-w0071`, which
+    /// the current core gives at the answer). Warned once per attribute.
+    fn warn_needs_symbolic(&mut self, els: &[NodeId]) {
+        let d = self.rd.dast;
+        // An `unorderedCompare` beside a `matchByExactPositions` is
+        // ignored: a warning at it (`answer.compare-settings`).
+        let first = |name: &str| {
+            els.iter()
+                .copied()
+                .find(|&el| d.attr(el, name).is_some())
+                .filter(|&el| {
+                    self.rd.attr_on(el, name) && matches!(d.str(el), "answer" | "award" | "when")
+                })
+        };
+        if first("matchByExactPositions").is_some()
+            && let Some(el) = first("unorderedCompare")
+        {
+            self.ar.warn_at_attribute(
+                el,
+                "unorderedCompare",
+                "cells-attribute-ignored",
+                "unorderedCompare is ignored beside matchByExactPositions: entries match only where they stand",
+                Default::default(),
+            );
+        }
+        let symbolic = els
+            .iter()
+            .find(|&&el| d.attr(el, "symbolicEquality").is_some())
+            .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"));
+        if symbolic {
+            return;
+        }
+        for &el in els {
+            if !matches!(d.str(el), "answer" | "award" | "when") {
+                continue;
+            }
+            for name in ["simplifyOnCompare", "expandOnCompare"] {
+                if d.attr(el, name).is_some() {
+                    let message = format!(
+                        "The {name} attribute will have no effect without symbolicEquality set."
+                    );
+                    let args = std::iter::once((
+                        "attributes",
+                        crate::diagnostics::Arg::List(vec![name.to_string()]),
+                    ))
+                    .collect();
+                    self.ar
+                        .warn_at_attribute_args(el, name, "doenet-w0071", &message, args);
+                }
+            }
+        }
+    }
+
+    /// A `matchByExactPositions` that changes nothing: without
+    /// `matchPartial` and with nothing unordered to compare, or where the
+    /// written value is a set, whose elements have no positions
+    /// (`sets`): a warning at it (`answer.compare-settings`,
+    /// DIAGNOSTICS-2.8).
+    pub(super) fn warn_exact_unneeded(&mut self, c: &Compare, sets: bool) {
+        let Some(el) = c.exact_at else { return };
+        if (!c.partial && !c.unordered) || sets {
+            self.ar.warn_at_attribute(
+                el,
+                "matchByExactPositions",
+                "cells-attribute-ignored",
+                match sets {
+                    true => "matchByExactPositions changes nothing here: a set's elements have no positions",
+                    false => "matchByExactPositions changes nothing here: without matchPartial, nothing compared is unordered",
+                },
+                Default::default(),
+            );
+        }
+    }
+
+    /// Whether content `nodes` is a set written as text (`{1,2,3}`).
+    pub(super) fn content_is_set(&self, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let mut text = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                _ => return false,
+            }
+        }
+        let text = text.trim();
+        text.starts_with('{') && text.ends_with('}')
+    }
+
     /// How `=` compares, from the first of `els` that gives each attribute
     /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
     /// award's say, then its answer's.
-    pub(super) fn compare_attrs(&self, els: &[NodeId]) -> Result<Compare> {
+    pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
+        self.warn_needs_symbolic(els);
         let on = |name: &str| {
             els.iter()
                 .find(|&&el| self.rd.dast.attr(el, name).is_some())
@@ -908,6 +1019,18 @@ impl<'a> Planning<'a> {
             partial: on("matchPartial"),
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
+            ordered: els
+                .iter()
+                .find(|&&el| self.rd.dast.attr(el, "unorderedCompare").is_some())
+                .is_some_and(|&el| !self.rd.attr_on(el, "unorderedCompare")),
+            exact_at: els
+                .iter()
+                .copied()
+                .find(|&el| self.rd.dast.attr(el, "matchByExactPositions").is_some())
+                .filter(|&el| {
+                    self.rd.attr_on(el, "matchByExactPositions")
+                        && matches!(self.rd.dast.str(el), "answer" | "award" | "when")
+                }),
             match_blanks: on("matchBlanks"),
             case_insensitive: on("caseInsensitiveMatch"),
             simplify_literal,

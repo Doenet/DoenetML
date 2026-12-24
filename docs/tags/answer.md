@@ -105,17 +105,6 @@ steps:
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: {} }
     - { do: submit, name: g, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an <m> or <me> in an answer, or a bare reference to an <m>, is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -1975,12 +1964,6 @@ expectedFailures:
             - 'no warning at "expandOnCompare'
             - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare=\"true\">'
             - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
-    cells:
-        ref: "#3753"
-        reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
-        fails:
-            - 'no warning at "simplifyOnCompare'
-            - 'no warning at "expandOnCompare'
 ```
 
 ```yaml case
@@ -2064,12 +2047,6 @@ expectedFailures:
         fails:
             - 'no warning at "unorderedCompare"'
             - 'no warning at "matchByExactPositions=\"true\""'
-    cells:
-        ref: "#3751"
-        reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
-        fails:
-            - 'no warning at "unorderedCompare"'
-            - 'no warning at "matchByExactPositions=\"true\""'
 ```
 
 ```yaml case
@@ -2109,16 +2086,6 @@ steps:
               - { level: warning, marks: matchByExactPositions="true" }
 expectedFailures:
     js:
-        ref: "#3757"
-        reason: "a set is compared in order under matchByExactPositions, with no warning"
-        fails:
-            - 'after the load: no warning at "matchByExactPositions=\"true\"'
-            - 'after step 1 (submit): no warning at "matchByExactPositions=\"true\"'
-            - 'after step 2 (submit): no warning at "matchByExactPositions=\"true\"'
-            - "after step 3 (submit): $a.creditAchieved is"
-            - "after step 3 (submit): $b.creditAchieved is"
-            - 'after step 3 (submit): no warning at "matchByExactPositions=\"true\"'
-    cells:
         ref: "#3757"
         reason: "a set is compared in order under matchByExactPositions, with no warning"
         fails:
@@ -2755,12 +2722,6 @@ expectedFailures:
         fails:
             - "after step 12 (submit): shows"
             - "after step 16 (submit): shows"
-    cells:
-        ref: "#3744"
-        reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
-        fails:
-            - "after step 12 (submit): shows"
-            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -3117,13 +3078,6 @@ steps:
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3710"
-        reason: "unorderedCompare isn't read on a <when>, so the comparison stays as the math says"
-        fails:
-            - "after step 16 (submit): cr shows"
-            - "after step 20 (submit): cr shows"
 ```
 
 ```yaml case
@@ -4388,19 +4342,6 @@ steps:
               - { level: warning, marks: unorderedCompare }
 expectedFailures:
     js:
-        ref: "#3751"
-        reason: "no warning at unorderedCompare"
-        fails:
-            - 'after the load: no warning at "unorderedCompare'
-            - 'after step 1 (typeMath): no warning at "unorderedCompare'
-            - 'after step 2 (submit): no warning at "unorderedCompare'
-            - 'after step 3 (submit): no warning at "unorderedCompare'
-            - 'after step 4 (submit): no warning at "unorderedCompare'
-            - 'after step 5 (typeMath): no warning at "unorderedCompare'
-            - 'after step 6 (submit): no warning at "unorderedCompare'
-            - 'after step 7 (submit): no warning at "unorderedCompare'
-            - 'after step 8 (submit): no warning at "unorderedCompare'
-    cells:
         ref: "#3751"
         reason: "no warning at unorderedCompare"
         fails:
@@ -7516,11 +7457,6 @@ expectedFailures:
         reason: "the input read through immediateValue is colored by the answer's credit, partial"
         fails:
             - "after step 3 (submit): renders mi2: correctness"
-    cells:
-        ref: "#4453"
-        reason: "the input read through immediateValue is colored by the answer's credit, partial"
-        fails:
-            - "after step 3 (submit): renders mi2: correctness"
 ```
 
 ### answer.resubmit: a check-work button submits what is entered, even when it is the last submission
@@ -8005,20 +7941,6 @@ steps:
     - { do: typeText, name: a, value: hi, expect: { shows: "[answer] [answer]" } }
     - { do: submit, name: a, expect: { shows: "[answer] Next. [answer]" } }
     - { do: submit, name: b, expect: { shows: "[answer] Next. [answer] Then." } }
-expectedFailures:
-    cells:
-        ref: "#3716"
-        reason: "a hand-graded boolean answer with no content is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 1 (submit): shows"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -9282,17 +9204,6 @@ doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer
 expect:
     showsOf: [{ name: p, shows: "true" }]
     diagnostics: [{ level: warning, marks: aggregateScores="false" }]
-expectedFailures:
-    js:
-        ref: "#4373"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
-    cells:
-        ref: "#4373, #4347"
-        reason: "no warning, and aggregateScores is 1"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it

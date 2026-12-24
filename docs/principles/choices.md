@@ -1095,10 +1095,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#4348"
-        reason: "a sequence of a few hundred values or more stops the core"
+        reason: "a sequence of more than 1000 numbers is refused (cells-unsupported), so $f has no entries; past the end of $h is an error"
         fails:
             - "after the load: shows"
-            - "after the load: $f.numItems is [null], expected 9994"
+            - "after the load: $f.numItems is"
+            - "after the load: $f[1] is"
+            - 'after the load: unexpected error cells-unsupported at "<sequence name=\"f\" to=\"1000+0.3\" step=\"0.1\" hide/>"'
             - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
 ```
 
@@ -1861,7 +1863,8 @@ with one type. "Every branch" is each `<case>` and the `<else>` if there is one,
 - **Branches declaring `x` with different types** make `$x` an error at the reference, bare or on
   a tag (REFERENCES-1.2), decided at load. A `<number>` and a `<math>` are one type, the math; a
   `<group>` of one component is that component; a collection's type is "a collection of T", not
-  its tag, so a `<repeat>` of maths and a `<select>` of several maths match. So a reference's type,
+  its tag, so a `<repeat>` of maths and a `<select>` of several maths match. A `<group>` of
+  several components is content, which differs from a collection. So a reference's type,
   and whether a parent takes it as a child, never change with the branch shown.
 - **An index after the choice** (`$cc[2]`) reaches into what is shown only if every branch holds at
   most one component, all of one type; otherwise it is an error at the reference, decided at load.
@@ -1904,7 +1907,8 @@ branch holds a text.
 
 **Status.** Known violations: #2686 (a container reached through a case, `$cc[1].r`), #2851 (a
 `<repeat>` of lists compared by tag), #2796 (an index into branches of different shapes), #3886 (the
-JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag).
+JavaScript core marks the error of a name on a tag, `<math extend="$x"/>`, at the tag), #4709 (the JavaScript core takes a group of several and a group made from an iteration holding a
+repeat as one type).
 
 **Cases.**
 
@@ -2547,6 +2551,183 @@ expectedFailures:
     reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
     fails:
       - 'after step 1 (load): shows'
+```
+
+```yaml case
+name: "a group of several in one case and a repeat in another differ: the name and an index after it are the every-branch error, whatever is shown; with a repeat in both they work"
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x"><math>1</math><math>2</math></group></case><else><repeat name="x" for="3 4" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p1">$cc.x</p><p name="p2">$cc.x[2]</p>
+expect:
+    showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+        - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+              - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p1, shows: "⟦e0094⟧" }, { name: p2, shows: "⟦e0094⟧" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+              - { level: error, marks: "$cc.x[2]", code: doenet-e0094 }
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><repeat name="x" for="3 4" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p1">$cc.x</p><p name="p2">$cc.x[2]</p>
+      expect:
+          showsOf: [{ name: p1, shows: "3, 4" }, { name: p2, shows: "4" }]
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p1, shows: "1, 2" }, { name: p2, shows: "2" }]
+expectedFailures:
+    cells:
+        ref: "#3901, #4584"
+        reason: "a repeat named in a branch is refused (cells-unsupported, \"a <repeat> in a branch interface\"), and an index after the name is refused (cells-banned), so with a repeat in both branches the name and the index are error boxes"
+        fails:
+            - 'after step 3 (load): p1 shows'
+            - 'after step 3 (load): p2 shows'
+            - "after step 3 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
+            - "after step 3 (load): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
+            - 'after step 4 (setBoolean): p1 shows'
+            - 'after step 4 (setBoolean): p2 shows'
+            - "after step 4 (setBoolean): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
+            - "after step 4 (setBoolean): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
+```
+
+```yaml case
+principle: LISTS-2.4
+name: "a group of several in one case and a group made from an iteration holding one repeat in another differ: a group made from the name holds nothing, and an index after it is a blank, whatever is shown and however long the iteration"
+doenetML: |
+    <booleanInput name="b"/>
+    <repeat name="r" for="1 2" valueName="v"><repeat for="7 8 9" valueName="w"><math>$w</math></repeat></repeat>
+    <conditionalContent name="cc">
+      <case condition="$b"><group name="x"><math>a</math><math>b</math></group></case>
+      <else><group name="x" extend="$r[1]"/></else>
+    </conditionalContent>
+    <group name="g" extend="$cc.x"/>
+    <p name="p">[$g[2]]</p>
+expect:
+    showsOf: [{ name: p, shows: "[＿]" }]
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <booleanInput name="b" />
+          <mathInput name="n" prefill="2" />
+          <repeat name="r" for="1 2" valueName="v"><repeatForSequence length="$n" valueName="w"><math>$w</math></repeatForSequence></repeat>
+          <conditionalContent name="cc">
+            <case condition="$b"><group name="x"><math>a</math><math>b</math><math>c</math></group></case>
+            <else><group name="x" extend="$r[1]"/></else>
+          </conditionalContent>
+          <group name="g" extend="$cc.x"/>
+          <p name="p">[$g[3]]</p>
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: typeMath
+      name: n
+      value: "3"
+      expect:
+          showsOf: [{ name: p, shows: "[＿]" }]
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#4709"
+        reason: "no error: the index follows the branch shown, 8 or a blank with a warning (w0188)"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$cc.x"'
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0188 at "$g[2]"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): no error at "$cc.x"'
+            - 'after step 2 (setBoolean): unexpected warning doenet-w0188 at "$g[2]"'
+            - 'after step 3 (load): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 5 (setBoolean): no error at "$cc.x"'
+            - 'after step 5 (setBoolean): unexpected warning doenet-w0188 at "$g[3]"'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 6 (typeMath): no error at "$cc.x"'
+            - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
+    cells:
+        ref: "#3811, #4596"
+        reason: "a group made from an iteration, or from a name in branches, is refused (cells-uncopyable-type), and an index after it is cells-not-indexable"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "$cc.x"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): no error at "$cc.x"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): no error at "$cc.x"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): no error at "$cc.x"'
+            - 'after step 3 (load): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 3 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 4 (setBoolean): p shows'
+            - 'after step 4 (setBoolean): no error at "$cc.x"'
+            - 'after step 4 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 5 (setBoolean): p shows'
+            - 'after step 5 (setBoolean): no error at "$cc.x"'
+            - 'after step 5 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 5 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
+            - 'after step 6 (typeMath): p shows'
+            - 'after step 6 (typeMath): no error at "$cc.x"'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"x\" extend=\"$r[1]\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-uncopyable-type at "<group name=\"g\" extend=\"$cc.x\"/>"'
+            - 'after step 6 (typeMath): unexpected error cells-not-indexable at "$g[3]"'
 ```
 
 ```yaml case
@@ -3332,22 +3513,44 @@ steps:
           shows: "[false] hi ＿ ⟦⟧"
           diagnostics:
               - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] ( 1, 2 ) ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
+    - do: reload
+      expect:
+          shows: "[true] ( 1, 2 ) ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: "$cc[2]", quotes: ["$cc[2]", "<math>", "<text>"], code: doenet-e0095 }
 expectedFailures:
     js:
         ref: "#3886, #2674"
         reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
         fails:
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 2 (setBoolean): shows'
+            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
+            - 'after step 3 (reload): shows'
+            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 3 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
     cells:
         ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message doesn't quote the reference"
+        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
         fails:
-            - 'after the load: no error at "$cc[2]"'
+            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (load): no error at "$cc[2]"'
+            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
+            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
+            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -4150,21 +4353,33 @@ expectedFailures:
             - 'after step 4 (load): shows'
             - 'after step 6 (setBoolean): shows'
     cells:
-        ref: "#4600, #4017"
-        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes"
+        ref: "#4600, #4017, #4776"
+        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes; and the case lists no info for a tag made from a name in a conditionalContent with no else, which the cells core gives (doenet-i0055, VALUES-1.2)"
         fails:
-            - 'after step 4 (load): shows'
+            - "after step 4 (load): shows"
             - 'after step 4 (load): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 4 (load): unexpected error doenet-w0104 at "$x"'
-            - 'after step 5 (setBoolean): shows'
+            - "after step 5 (setBoolean): shows"
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 6 (setBoolean): shows'
+            - "after step 6 (setBoolean): shows"
             - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 7 (setBoolean): shows'
+            - "after step 7 (setBoolean): shows"
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 7 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -4724,12 +4939,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$cc.notThere"'
             - 'after step 1 (load): unexpected warning doenet-w0104 at "$cc.notThere"'
-    cells:
-        ref: "#4514"
-        reason: "$cc.value is an unknown reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-w0104 at "$cc.value"'
 ```
 
 ```yaml case
@@ -5190,6 +5399,877 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "$x"'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: on a repeat, an index past what a select of several picks, a name the component in the branches doesn't hold, a name after a collection, and a name a branch lacks are each an error at the reference, before and after a reload
+doenetML: |
+    <setup>
+        <text name="y">t</text>
+        <select name="s" numToSelect="2"><option><repeat name="r" for="1 2" valueName="v"><text>a$v</text></repeat></option><option><repeat name="r" for="4 5" valueName="v"><text>b$v</text></repeat></option></select>
+        <section name="sec"><select name="ss" numToSelect="2"><option><repeat name="rq" for="1 2" valueName="v"><text>a$v</text></repeat></option><option><repeat name="rq" for="4 5" valueName="v"><text>b$v</text></repeat></option></select></section><section name="sec2" copy="$sec"/>
+        <conditionalContent name="cx"><case condition="false"><section name="x"><repeat name="rx" for="1 2" valueName="v"><text>a$v</text></repeat></section></case><else><section name="x"><repeat name="rx" for="4 5" valueName="v"><text>b$v</text></repeat></section></else></conditionalContent>
+        <conditionalContent name="cl"><case condition="false"><repeat name="rl" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><math>1</math></else></conditionalContent>
+        <conditionalContent name="cr"><case condition="false"><repeat name="rr" for="1 2" valueName="v"><text>a$v</text></repeat></case><else><repeat name="rr" for="4 5" valueName="v"><text>b$v</text></repeat></else></conditionalContent>
+        <option name="o"><text>w</text></option>
+        <select name="su"><option copy="$o"><text>y</text></option><option><text>z</text></option></select>
+    </setup>
+    <p name="q"><repeat extend="$s[3].r"/>|<repeat extend="$sec2.ss[3].rq"/>|<repeat extend="$cx.x.y"/>|<repeat extend="$cr.rr.x.y"/>|<repeat extend="$cl.rl"/>|<repeat extend="$su.rr"/></p>
+    <p name="z">after</p>
+expect:
+    showsOf: [{ name: z, shows: after }]
+    diagnostics: &c7
+        - { level: error, marks: '$s[3].r' }
+        - { level: error, marks: '$sec2.ss[3].rq' }
+        - { level: error, marks: $cx.x.y }
+        - { level: error, marks: $cr.rr.x.y }
+        - { level: error, marks: $cl.rl }
+        - { level: error, marks: $su.rr }
+steps:
+    - { do: reload, expect: { showsOf: [{ name: z, shows: after }], diagnostics: *c7 } }
+expectedFailures:
+    js:
+        ref: "#3906, #2674, #3886, #4744"
+        reason: "an index past the picks and a name or property after a collection are warnings (w0181, w0104, w0200); a name a branch lacks is marked at the repeat; a name no option holds, where an option is a copy with children of its own, is no diagnostic"
+        fails:
+            - 'after the load: no error at "$s[3].r"'
+            - 'after the load: no error at "$sec2.ss[3].rq"'
+            - 'after the load: no error at "$cx.x.y"'
+            - 'after the load: no error at "$cr.rr.x.y"'
+            - 'after the load: no error at "$cl.rl"'
+            - 'after the load: no error at "$su.rr"'
+            - 'after the load: unexpected warning doenet-w0200 at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after the load: unexpected error doenet-e0093 at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after the load: unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after the load: unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after step 1 (reload): no error at "$s[3].r"'
+            - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
+            - 'after step 1 (reload): no error at "$cx.x.y"'
+            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
+            - 'after step 1 (reload): no error at "$cl.rl"'
+            - 'after step 1 (reload): no error at "$su.rr"'
+            - 'after step 1 (reload): unexpected warning doenet-w0200 at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error doenet-e0093 at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0181 at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
+    cells:
+        ref: "#3075, #4742, #4745"
+        reason: "each repeat is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
+        fails:
+            - 'after the load: no error at "$s[3].r"'
+            - 'after the load: no error at "$sec2.ss[3].rq"'
+            - 'after the load: no error at "$cx.x.y"'
+            - 'after the load: no error at "$cr.rr.x.y"'
+            - 'after the load: no error at "$cl.rl"'
+            - 'after the load: no error at "$su.rr"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
+            - 'after step 1 (reload): no error at "$s[3].r"'
+            - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
+            - 'after step 1 (reload): no error at "$cx.x.y"'
+            - 'after step 1 (reload): no error at "$cr.rr.x.y"'
+            - 'after step 1 (reload): no error at "$cl.rl"'
+            - 'after step 1 (reload): no error at "$su.rr"'
+            - 'after step 1 (reload): unexpected error cells-uncopyable-type at "<section name=\"sec2\" copy=\"$sec\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$s[3].r\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$sec2.ss[3].rq\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cx.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
+            - 'after step 1 (reload): unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.7]
+name: 'beside a collect with no componentType, a branch whose items are of another type is still the every-branch error'
+doenetML: |
+    <group name="g"><math>1</math><math>2</math></group><conditionalContent name="cc"><case condition="true"><collect name="x" from="$g"/></case><else><math name="x">1</math></else></conditionalContent><p name="p">$cc.x</p>
+expect:
+    showsOf:
+        - { name: p, shows: "⟦⟧" }
+    diagnostics:
+        - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+steps:
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><conditionalContent><case condition="true"><repeat name="x" for="$q" valueName="v">$v</repeat></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent></case><else><list name="x" type="text">a</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "⟦⟧" }
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <group name="g"><math>1</math><math>2</math></group><collect name="q" from="$g"/><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$q" valueName="v" type="math">$v</repeat></case><else><list name="x" type="text">a b</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "⟦⟧" }
+          diagnostics:
+              - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#3872"
+        reason: "a collect with no componentType is a warning (w0252), not an error"
+        fails:
+            - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 1 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 1 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+            - 'after step 2 (load): no error at "<collect name=\"q\" from=\"$g\"/>"'
+            - 'after step 2 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
+    cells:
+        ref: "#3847"
+        reason: "a repeat whose for is a collect is refused (cells-unsupported)"
+        fails:
+            - "after step 1 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
+            - "after step 2 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
+```
+
+```yaml case
+name: 'collections named in branches are compared by their items: a group holding a list or a sort, a wrapper of one, a sort or shuffle of a property, a repeat and a one-pick select of maths are one type with a list of maths'
+doenetML: |
+    <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><conditionalContent name="cc"><case condition="true"><group name="x">$ml</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>
+expect:
+    shows: "1, 2 1, 2 1, 2 1, 2"
+steps:
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><conditionalContent name="cc"><case condition="true"><group name="x">$s</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2"
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$g</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p><p name="p1"><math extend="$cc.x[1]"/></p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1"
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$g2</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p><p name="p1"><math extend="$cc.x[1]"/></p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1"
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$s1</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p><p name="p1"><math extend="$cc.x[1]"/></p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1"
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$c1</group></case><else><list name="x" type="math">3</list></else></conditionalContent><p name="p">$cc.x</p><p name="p1"><math extend="$cc.x[1]"/></p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1"
+    - do: load
+      doenetML: |
+          <group name="g"><math>4</math></group><conditionalContent name="cc"><case condition="true"><group name="x">$g</group></case><else><math name="x">3</math></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "4 4 4"
+    - do: load
+      doenetML: |
+          <point name="P">(1,2)</point><conditionalContent name="cc"><case condition="true"><sort name="x">$P.xs</sort></case><else><list name="x" type="math">3 4</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "(1, 2) 1, 2 1, 2"
+    - do: load
+      doenetML: |
+          <point name="P">(1,1)</point><conditionalContent name="cc"><case condition="true"><shuffle name="x">$P.xs</shuffle></case><else><list name="x" type="math">3 4</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "(1, 1) 1, 1 1, 1"
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="y"><math>$y</math></repeat></case><else><repeat name="x" for="3 4" valueName="v"><math name="y">$v</math></repeat></else></conditionalContent><p name="p">$cc.x[1].y</p>
+      expect:
+          shows: "1, 2 1"
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><math name="x">2</math></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1 1"
+expectedFailures:
+    cells:
+        ref: "#3840, #3894, #3015, #4672"
+        reason: "names in branches are compared by tag (e0094 for a group, a sort or a repeat beside a list), an index after the name is refused, a reference to a whole conditional is refused, and a sort or shuffle of a list property is refused"
+        fails:
+            - 'after the load: shows'
+            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 1 (load): shows'
+            - "after step 1 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 2 (load): shows'
+            - "after step 2 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 2 (load): unexpected error cells-not-indexable at \"$cc.x[1]\": '$cc.x' is"
+            - 'after step 3 (load): shows'
+            - "after step 3 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 3 (load): unexpected error cells-not-indexable at \"$cc.x[1]\": '$cc.x' is"
+            - 'after step 4 (load): shows'
+            - "after step 4 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 4 (load): unexpected error cells-not-indexable at \"$cc.x[1]\": '$cc.x' is"
+            - 'after step 5 (load): shows'
+            - 'after step 5 (load): unexpected error cells-banned at "$c1": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
+            - "after step 5 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - "after step 5 (load): unexpected error cells-not-indexable at \"$cc.x[1]\": '$cc.x' is"
+            - 'after step 6 (load): shows'
+            - "after step 6 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 7 (load): shows'
+            - 'after step 7 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
+            - "after step 7 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 8 (load): shows'
+            - 'after step 8 (load): unexpected error cells-unsupported at "<shuffle name=\"x\">$P.xs</shuffle>": unsupported: a whole list as one operand of a <shuffle>: its entries are not spliced'
+            - "after step 8 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 9 (load): shows'
+            - "after step 9 (load): unexpected error cells-banned at \"$cc.x[1].y\": not allowed: '$cc.x.y': an index after an interface name"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: 'collections named in branches whose items differ in type, or a name or property inside them that differs, are the every-branch error at the reference'
+doenetML: |
+    <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><conditionalContent name="cc"><case condition="true"><group name="x">$ml</group></case><else><list name="x" type="text">a</list></else></conditionalContent><p name="p">$cc.x</p>
+expect:
+    shows: "1, 2 1, 2 1, 2 ⟦⟧"
+    diagnostics:
+        - { level: error, marks: $cc.x, code: doenet-e0094 }
+steps:
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$g</group></case><else><list name="x" type="text">a</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$g2</group></case><else><list name="x" type="text">a</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$s1</group></case><else><list name="x" type="text">a</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <list name="ml" type="math">1 2</list><sort name="s"><math>2</math><math>1</math></sort><group name="g">$ml</group><group name="g2">$g</group><select name="s1"><option><list type="math">1 2</list></option></select><conditionalContent name="c1"><case condition="true"><list type="math">1 2</list></case></conditionalContent><conditionalContent name="cc"><case condition="true"><group name="x">$c1</group></case><else><list name="x" type="text">a</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 1, 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <point name="P">(1,2)</point><conditionalContent name="cc"><case condition="true"><sort name="x">$P.xs</sort></case><else><list name="x" type="text">a b</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "(1, 2) 1, 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math name="y">$v</math></repeat></case><else><repeat name="x" for="1 2" valueName="v"><text name="y">a</text></repeat></else></conditionalContent><p name="p">$cc.x[1].y</p>
+      expect:
+          shows: "1, 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '$cc.x[1].y', code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><repeat name="r" for="1 2"><point name="P">(1,2)</point></repeat></case><else><group name="r"><point name="P">(3,4)</point></group></else></conditionalContent><p name="p">$cc.r.P</p>
+      expect:
+          shows: "(1, 2), (1, 2) ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.r.P, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math><math>2</math></repeat></case><else><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1 2, 2 2 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><select name="x"><option><text>a</text></option></select></case><else><select name="x"><option><number>1</number></option></select></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "a ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><sampleRandomNumbers name="x" numSamples="2" from="1" to="1"/></case><else><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></else></conditionalContent><p name="p">$cc.x.from</p>
+      expect:
+          shows: "1, 1 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x.from, code: doenet-e0093 }
+    - do: load
+      doenetML: |
+          <group name="mt"><math>1</math><text>a</text></group><conditionalContent name="cc"><case condition="true"><repeat name="x" for="$mt" valueName="v">$v</repeat></case><else><list name="x" type="math">1 2</list></else></conditionalContent><p name="p">$cc.x</p>
+      expect:
+          shows: "1 a 1 a ⟦⟧"
+          diagnostics:
+              - { level: error, marks: $cc.x, code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#4684"
+        reason: "a repeat over a group of a math and a text is a warning that its type can't be read (w0224), shown, not the every-branch error"
+        fails:
+            - 'after step 11 (load): shows'
+            - 'after step 11 (load): no error at "$cc.x"'
+            - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
+    cells:
+        ref: "#3015, #4672, #3825"
+        reason: "a reference to a whole conditional, a sort of a list property and a repeat over a group of a math and a text are refused, each an error box of its own"
+        fails:
+            - 'after step 4 (load): shows'
+            - 'after step 4 (load): unexpected error cells-banned at "$c1": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
+            - 'after step 5 (load): shows'
+            - 'after step 5 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
+            - 'after step 11 (load): shows'
+            - 'after step 11 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$mt\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> over a <group> whose items are no values of one type'
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: 'on a tag, an item of collections named in branches whose items differ in type is the every-branch error at the reference, the tag made with a blank and its error box after it'
+doenetML: |
+    <conditionalContent name="cc"><case condition="true"><repeat name="x" for="1 2" valueName="v"><math>$v</math><text>a</text></repeat></case><else><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></else></conditionalContent><math name="m" extend="$cc.x[1]"/>
+expect:
+    shows: "1 a, 2 a ＿ ⟦⟧"
+    diagnostics:
+        - { level: error, marks: '$cc.x[1]', code: doenet-e0094 }
+steps:
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><list name="x" type="math">1 2</list></case><else><list name="x" type="text">a b</list></else></conditionalContent><math name="m" extend="$cc.x[1]"/>
+      expect:
+          shows: "1, 2 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '$cc.x[1]', code: doenet-e0094 }
+    - do: load
+      doenetML: |
+          <conditionalContent name="cc"><case condition="true"><select name="x" numToSelect="2"><option><math>1</math></option><option><math>2</math></option></select></case><else><select name="x" numToSelect="2"><option><text>a</text></option><option><text>b</text></option></select></else></conditionalContent><text name="t" extend="$cc.x[1]"/>
+      expect:
+          shows: "1, 2 ＿ ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '$cc.x[1]', code: doenet-e0094 }
+expectedFailures:
+    js:
+        ref: "#3886, #2674"
+        reason: "the error of a reference on a tag is marked at the tag, and the tag is an error box, not a blank with the box after it"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$cc.x[1]"'
+            - "after the load: unexpected error doenet-e0094 at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": `$cc.x[1]` can't be used: `x` holds iterations that aren't one component in one case of `cc` and `<math>` items in another, so the type of its items would change with what is shown. Use the same type, or different names."
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): no error at "$cc.x[1]"'
+            - "after step 1 (load): unexpected error doenet-e0094 at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": `$cc.x[1]` can't be used: `x` holds `<math>` items in one case of `cc` and `<text>` items in another, so the type of its items would change with what is shown. Use the same type, or different names."
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$cc.x[1]"'
+            - "after step 2 (load): unexpected error doenet-e0094 at \"<text name=\\\"t\\\" extend=\\\"$cc.x[1]\\\"/>\": `$cc.x[1]` can't be used: `x` holds `<math>` items in one case of `cc` and `<text>` items in another, so the type of its items would change with what is shown. Use the same type, or different names."
+    cells:
+        ref: "#3894, #4594"
+        reason: "an index after the name on a tag is refused (cells-banned at the tag), and a tag made from a reference in error is the box alone"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$cc.x[1]"'
+            - "after the load: unexpected error cells-banned at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
+            - 'after step 1 (load): shows'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): no error at "$cc.x[1]"'
+            - "after step 2 (load): unexpected error cells-banned at \"<text name=\\\"t\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.6, DIAGNOSTICS-1.1]
+name: 'an index after a conditional or a one-pick select whose branches hold several is one error at load, whatever is shown, in every variant and after a reload'
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><math>1</math><math>2</math></case><else><math>3</math><math>4</math></else></conditionalContent>
+    <p name="p">[$cc[2]]</p>
+expect:
+    shows: "[false] 3 4 [⟦⟧]"
+    diagnostics:
+        - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', 'case 1', '<else>'], code: doenet-e0095 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] 1 2 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', 'case 1', '<else>'], code: doenet-e0095 }
+    - do: reload
+      expect:
+          shows: "[true] 1 2 [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', 'case 1', '<else>'], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          diagnostics:
+              - { level: error, marks: '$s[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>1</math><math>2</math></option><option><math>3</math><math>4</math></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          diagnostics:
+              - { level: error, marks: '$s[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <select name="s"><option><group><math>1</math><math>2</math></group></option><option><group><math>3</math><math>4</math></group></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          diagnostics:
+              - { level: error, marks: '$s[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <select name="s"><option><group><math>1</math><math>2</math></group></option><option><group><math>3</math><math>4</math></group></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          diagnostics:
+              - { level: error, marks: '$s[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <booleanInput name="b"/>
+          <conditionalContent name="cc"><case condition="$b"><point>(1,2)</point></case><else><point>(3,4)</point><point>(5,6)</point></else></conditionalContent>
+          <p name="p">[$cc[2]]</p>
+      expect:
+          shows: "[false] (3, 4) (5, 6) [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] (1, 2) [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
+    - do: reload
+      expect:
+          shows: "[true] (1, 2) [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
+expectedFailures:
+    cells:
+        ref: "#4584"
+        reason: "an index after a conditional is cells-not-indexable, and one after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
+        fails:
+            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
+            - "after the load: unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
+            - 'after step 1 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
+            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
+            - 'after step 2 (reload): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
+            - "after step 2 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
+            - 'after step 7 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
+            - "after step 7 (load): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
+            - 'after step 8 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
+            - "after step 8 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
+            - 'after step 9 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
+            - "after step 9 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
+```
+
+```yaml case
+principle: DIAGNOSTICS-1.1
+name: 'an index after a branch holding several components, written as a group, an extend or a copy of a group of several, or a reference to one, is an error at load, in every variant and whatever is shown'
+doenetML: |
+    <select name="s"><option><math>(1,2)</math></option><option><math>3</math><math>4</math></option></select>
+    <p name="p">[$s[2]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧]" }
+    diagnostics:
+        - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
+steps:
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>(1,2)</math></option><option><math>3</math><math>4</math></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>(1,2)</math></option><option><group><math>3</math><math>4</math></group></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>(1,2)</math></option><option><group><math>3</math><math>4</math></group></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2'], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g2"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g2"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group copy="$g2"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group copy="$g2"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group><group extend="$g2"/></group></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group><group extend="$g2"/></group></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g1"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g1], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g1"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g1], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option>$g2</option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 1
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group><group name="g1" extend="$g2"/></setup><select name="s"><option><math>(1,2)</math></option><option>$g2</option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[2]', quotes: ['$s[2]', 'option 2', $g2], code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
+          <conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><group extend="$g2"/></else></conditionalContent>
+          <p name="p">[$cc[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
+          <conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><group copy="$g2"/></else></conditionalContent>
+          <p name="p">[$cc[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
+          <conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else><group><math>3</math><math>4</math></group></else></conditionalContent>
+          <p name="p">[$cc[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>3</math><math>4</math></group></setup><booleanInput name="b"/>
+          <conditionalContent name="cc"><case condition="$b"><math>(1,2)</math></case><else>$g2</else></conditionalContent>
+          <p name="p">[$cc[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+expectedFailures:
+    cells:
+        ref: "#4584"
+        reason: "an index after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
+        fails:
+            - 'after the load: no error at "$s[2]" quoting ["$s[2]","option 2"]'
+            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 1 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
+            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 2 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
+            - "after step 2 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 3 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
+            - "after step 3 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 4 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 5 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 5 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 7 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 8 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 8 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 9 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 9 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 10 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
+            - "after step 10 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 11 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
+            - "after step 11 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 12 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 12 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 13 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
+            - "after step 13 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.6
+name: 'an index after a conditional whose case holds several is an error, through a group holding it too, and a reference to the conditional shows the case'
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><math>(6,7)</math><math>(8,9)</math></case><else><math>(1,2)</math></else></conditionalContent>
+    <group name="e"><conditionalContent><case condition="$b"><math>(6,7)</math><math>(8,9)</math></case><else><math>(1,2)</math></else></conditionalContent></group>
+    <p name="p">[$cc[2]] [$e[2]]</p>
+    <p name="q">[$cc]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+        - { name: q, shows: "[(1, 2)]" }
+    diagnostics:
+        - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+        - { level: error, marks: '$e[2]', code: doenet-e0095 }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+              - { name: q, shows: "[(6, 7) (8, 9)]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+              - { level: error, marks: '$e[2]', code: doenet-e0095 }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+              - { name: q, shows: "[(1, 2)]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+              - { level: error, marks: '$e[2]', code: doenet-e0095 }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧] [⟦⟧]" }
+              - { name: q, shows: "[(1, 2)]" }
+          diagnostics:
+              - { level: error, marks: '$cc[2]', code: doenet-e0095 }
+              - { level: error, marks: '$e[2]', code: doenet-e0095 }
+expectedFailures:
+    cells:
+        ref: "#3015"
+        reason: "a reference to a whole conditional is refused (cells-banned)"
+        fails:
+            - 'after the load: q shows'
+            - 'after the load: unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
+            - 'after step 2 (setBoolean): q shows'
+            - 'after step 2 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
+            - 'after step 3 (reload): q shows'
+            - 'after step 3 (reload): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
+```
+
+```yaml case
+name: 'an extend of an iteration holding a name the branches declare indexes the list of the case shown, as the iteration does, both ways and after a reload'
+doenetML: |
+    <booleanInput name="b"/>
+    <conditionalContent name="cc"><case condition="$b"><list name="x" type="math">1 2 3</list></case><else><list name="x" type="math">4 5</list></else></conditionalContent>
+    <repeat name="r" for="1" valueName="v">$cc.x</repeat><group name="e" extend="$r[1]"/>
+    <p name="p">[$e[2]] [$r[1][2]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[5] [5]" }
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[2] [2]" }
+    - do: setBoolean
+      name: b
+      value: false
+      expect:
+          showsOf:
+              - { name: p, shows: "[5] [5]" }
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          showsOf:
+              - { name: p, shows: "[2] [2]" }
+    - do: reload
+      expect:
+          showsOf:
+              - { name: p, shows: "[2] [2]" }
+expectedFailures:
+    cells:
+        ref: "#3811, #3794"
+        reason: "an extend of an iteration is refused, and an index after an iteration holding a list is cells-not-indexable"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"e\" extend=\"$r[1]\"/>": cannot copy a <<group> from where its path cannot name one element>'
+            - "after the load: unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
+            - "after the load: unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
+            - 'after step 1 (setBoolean): p shows'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"e\" extend=\"$r[1]\"/>": cannot copy a <<group> from where its path cannot name one element>'
+            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
+            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"e\" extend=\"$r[1]\"/>": cannot copy a <<group> from where its path cannot name one element>'
+            - "after step 2 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
+            - "after step 2 (setBoolean): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
+            - 'after step 3 (setBoolean): p shows'
+            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group name=\"e\" extend=\"$r[1]\"/>": cannot copy a <<group> from where its path cannot name one element>'
+            - "after step 3 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
+            - "after step 3 (setBoolean): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
+            - 'after step 4 (reload): p shows'
+            - 'after step 4 (reload): unexpected error cells-uncopyable-type at "<group name=\"e\" extend=\"$r[1]\"/>": cannot copy a <<group> from where its path cannot name one element>'
+            - "after step 4 (reload): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
+            - "after step 4 (reload): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
+```
+
+```yaml case
+principle: CHOICES-1.8
+name: 'a property after an index into a one-pick select whose options hold a math and a text is an error at load, in every variant'
+doenetML: |
+    <select name="s"><option><math>x</math></option><option><text>hi</text></option></select>
+    <p name="p">[$s[1].x]</p>
+expect:
+    shows: "«a» [⟦⟧]"
+    diagnostics:
+        - { level: error, marks: '$s[1].x', code: doenet-e0095 }
+steps:
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>x</math></option><option><text>hi</text></option></select>
+          <p name="p">[$s[1].x]</p>
+      variant: 2
+      expect:
+          shows: "«b» [⟦⟧]"
+          diagnostics:
+              - { level: error, marks: '$s[1].x', code: doenet-e0095 }
 ```
 
 ### CHOICES-1.8: a `<conditionalContent>` and a selection that picks one stand for what they show
@@ -6326,7 +7406,266 @@ expectedFailures:
             - 'after step 2 (typeMath): no error at "$s6[1]"'
 ```
 
+```yaml case
+principle: REFERENCES-2.2
+name: 'a copy of a select with a count of its own picks as many: one pick of a select of several makes a math, and several picks, or a pick of several components, make none'
+doenetML: |
+    <select name="s" numToSelect="2"><option><math>1</math></option><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>
+expect:
+    shows: "1, 1 1 1"
+steps:
+    - do: load
+      doenetML: |
+          <select name="s"><option><math>1</math></option><option><math>1</math></option></select><select name="t" copy="$s" numToSelect="2"/><math name="m" extend="$t"/>
+      expect:
+          shows: "1 1, 1 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
+    - do: load
+      doenetML: |
+          <select name="s" numToSelect="2"><option><math>1</math><math>1</math></option><option><math>1</math><math>1</math></option></select><select name="t" copy="$s" numToSelect="1"/><math name="m" extend="$t"/>
+      expect:
+          shows: "1 1, 1 1 1 1 ⟦⟧"
+          diagnostics:
+              - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
+expectedFailures:
+    cells:
+        ref: "#3893"
+        reason: "a copy of a select is refused (cells-banned), and a math made from it cells-boxed-referent"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"1\"/>": not allowed: extend on a <select>: reference its interface names instead'
+            - "after the load: unexpected error cells-boxed-referent at \"<math name=\\\"m\\\" extend=\\\"$t\\\"/>\": '$t' names a component with an error of its own, so this cannot be planned from it"
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"2\"/>": not allowed: extend on a <select>: reference its interface names instead'
+            - 'after step 2 (load): shows'
+            - 'after step 2 (load): unexpected error cells-banned at "<select name=\"t\" copy=\"$s\" numToSelect=\"1\"/>": not allowed: extend on a <select>: reference its interface names instead'
+```
+
+```yaml case
+name: a tag made from a one-pick select or a conditional whose branch holds a setup and one component is made from that component
+doenetML: |
+    <select name="s"><option><setup><number name="n">3</number></setup><math>x+$n</math></option></select><math name="m" extend="$s"/>
+expect:
+    shows: "x + 3 x + 3"
+steps:
+    - do: load
+      doenetML: |
+          <conditionalContent name="s"><case condition="true"><setup><number name="n">3</number></setup><math>x+$n</math></case></conditionalContent><math name="m" extend="$s"/>
+      expect:
+          shows: "x + 3 x + 3"
+expectedFailures:
+    cells:
+        ref: "#3893, #4457"
+        reason: "a tag made from a whole select is cells-unsupported, and one made from a conditional is e0065"
+        fails:
+            - 'after the load: shows'
+            - "after the load: unexpected error cells-unsupported at \"<math name=\\\"m\\\" extend=\\\"$s\\\"/>\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error doenet-e0065 at "<math name=\"m\" extend=\"$s\"/>": cannot extend a <conditionalContent> (extend="$s") as a <math>: a <conditionalContent> is not a <math>, and this core cannot make one of it yet'
+```
+
+```yaml case
+name: 'an index after a one-pick select passes into an option that is an extend of a group holding one component; with unique variants, the two variants pick the two options'
+doenetML: |
+    <setup><group name="g2"><math>(3,4)</math></group></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g2"/></option></select>
+    <p name="p">[$s[2]]</p>
+expect:
+    shows: "(«a», «b») [«b»]"
+steps:
+    - do: load
+      doenetML: |
+          <setup><group name="g2"><math>(3,4)</math></group></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$g2"/></option></select>
+          <p name="p">[$s[2]]</p>
+      variant: 2
+      expect:
+          shows: "(«≠a», «c») [«c»]"
+expectedFailures:
+    cells:
+        ref: "#4584"
+        reason: "an index after a one-pick select is cells-unsupported"
+        fails:
+            - 'after the load: shows'
+            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 1 (load): shows'
+            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+```
+
+```yaml case
+principle: DIAGNOSTICS-2.7
+name: 'an index after a one-pick select or a conditional reaches into the one repeat or list its branch holds, written there, by reference, beside a setup or named through a composite; past an end the DoenetML fixes, an error'
+doenetML: |
+    <select name="s">
+      <option><repeatForSequence length="3" valueName="v"><number>2$v</number></repeatForSequence></option>
+    </select>
+    <p name="p">[$s[2]] [$s[3]]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[4] [6]" }
+steps:
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup><select name="s"><option><list extend="$nl"/></option></select><p name="p">[$s[1]] [$s[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[a] [b]" }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup><select name="s"><option>$nl</option></select><p name="p">[$s[1]] [$s[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[a] [b]" }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup><select name="s"><option>$rp</option></select><p name="p">[$s[1]] [$s[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[1] [2]" }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup><select name="s"><option>$nl</option></select><p name="p">[$s[4]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[4]' }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup><select name="s"><option>$rp</option></select><p name="p">[$s[3]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[3]', quotes: ['$s[3]', '<repeat>', '2 iterations'], code: doenet-w0181 }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list></setup><select name="s"><option><setup><number name="n">5</number></setup>$nl</option></select><p name="p">[$s[1]] [$s[2]] [$s[4]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[a] [b] [⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[4]' }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list></setup><select name="s"><option>$nl<setup><number name="n">5</number></setup></option></select><p name="p">[$s[2]] [$s[4]] [$s[4].n]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[b] [⟦⟧] [⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$s[4]' }
+              - { level: error, marks: '$s[4].n' }
+    - do: load
+      doenetML: |
+          <setup><list name="nl" type="math">a b c</list><repeat name="rp" for="1 2" valueName="w"><math>$w</math></repeat></setup><conditionalContent name="g"><case condition="true">$nl</case></conditionalContent><p name="p">[$g[2]] [$g[5]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[b] [⟦⟧]" }
+          diagnostics:
+              - { level: error, marks: '$g[5]' }
+    - do: load
+      doenetML: |
+          <repeatForSequence name="ls" length="2" valueName="v"><list name="m" type="math">$v 7</list></repeatForSequence><select name="s"><option>$ls[2].m</option></select><p name="p">[$s[1]] [$s[2]]</p>
+      expect:
+          showsOf:
+              - { name: p, shows: "[2] [7]" }
+expectedFailures:
+    js:
+        ref: "#2674"
+        reason: "a warning, or nothing, with a blank, where the DoenetML proves the reference names nothing: not an error"
+        fails:
+            - 'after step 4 (load): p shows'
+            - 'after step 4 (load): no error at "$s[4]"'
+            - 'after step 5 (load): p shows'
+            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
+            - 'after step 5 (load): unexpected warning doenet-w0181 at "$s[3]": `$s[3]`: the `<repeat>` made only 2 iterations.'
+            - 'after step 6 (load): p shows'
+            - 'after step 6 (load): no error at "$s[4]"'
+            - 'after step 7 (load): p shows'
+            - 'after step 7 (load): no error at "$s[4]"'
+            - 'after step 7 (load): no error at "$s[4].n"'
+            - 'after step 8 (load): p shows'
+            - 'after step 8 (load): no error at "$g[5]"'
+    cells:
+        ref: "#4584, #4728"
+        reason: "an index after a one-pick select gives the whole list, a blank, or an error (cells-uncopyable-type), a setup in an option counts as a component (cells-unsupported), and one after a conditional is cells-not-indexable"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeatForSequence>'
+            - 'after the load: unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeatForSequence>'
+            - 'after step 1 (load): p shows'
+            - 'after step 2 (load): p shows'
+            - 'after step 3 (load): p shows'
+            - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <repeat>'
+            - 'after step 3 (load): unexpected error cells-uncopyable-type at "$s[2]": cannot copy a <repeat>'
+            - 'after step 4 (load): p shows'
+            - 'after step 4 (load): no error at "$s[4]"'
+            - 'after step 5 (load): no error at "$s[3]" quoting ["$s[3]","<repeat>","2 iterations"]'
+            - 'after step 5 (load): unexpected error cells-uncopyable-type at "$s[3]": cannot copy a <repeat>'
+            - 'after step 6 (load): p shows'
+            - "after step 6 (load): unexpected error cells-unsupported at \"$s[1]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 7 (load): p shows'
+            - 'after step 7 (load): no error at "$s[4].n"'
+            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
+            - 'after step 8 (load): p shows'
+            - "after step 8 (load): unexpected error cells-not-indexable at \"$g[2]\": '$g' is"
+            - 'after step 9 (load): p shows'
+```
+
 ---
+
+```yaml case
+name: an index after a conditional whose cases hold texts is an error, bare and on a tag, through a change and a reload
+doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><p>$cc[1]</p>
+expect:
+    shows: "[false] bye ⟦⟧"
+    diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+steps:
+    - do: setBoolean
+      name: b
+      value: true
+      expect:
+          shows: "[true] hi ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+    - do: reload
+      expect:
+          shows: "[true] hi ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+    - do: load
+      doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>hi</text></case><else><text>bye</text></else></conditionalContent><point extend="$cc[1]"/>
+      expect:
+          shows: "[false] bye ( ＿, ＿ ) ⟦⟧"
+          diagnostics: [{ level: error, marks: "$cc[1]", quotes: ["$cc[1]"] }]
+expectedFailures:
+    js:
+        ref: "#2674, #3886"
+        reason: "an index into a text is a warning, not an error, a blank, not an error box; on a point it is marked at the tag, and the point is (0, 0)"
+        fails:
+            - 'after the load: shows'
+            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after the load: unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 1 (setBoolean): shows'
+            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 1 (setBoolean): unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 2 (reload): shows'
+            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 2 (reload): unexpected warning doenet-w0100 at "$cc[1]"'
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 3 (load): unexpected warning doenet-w0100 at "<point extend=\"$cc[1]\"/>"'
+    cells:
+        ref: "#4584"
+        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
+        fails:
+            - 'after the load: no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 1 (setBoolean): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 2 (reload): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
+            - 'after step 3 (load): no error at "$cc[1]" quoting ["$cc[1]"]'
+            - 'after step 3 (load): unexpected error cells-not-indexable at "$cc[1]"'
+```
 
 ## Variants
 

@@ -27,6 +27,7 @@ fn spellings(f: Func) -> &'static [&'static str] {
         Func::Min => &["min"],
         Func::Max => &["max"],
         Func::Clamp => &["clamp"],
+        Func::Mod => &["mod"],
         Func::Sqrt => &["sqrt"],
         Func::Cbrt => &["cbrt"],
         Func::Abs => &["abs"],
@@ -56,6 +57,18 @@ fn spellings(f: Func) -> &'static [&'static str] {
         Func::Asinh => &["asinh", "arcsinh"],
         Func::Acosh => &["acosh", "arccosh"],
         Func::Atanh => &["atanh", "arctanh"],
+        Func::Acoth => &["acoth", "arccoth"],
+        Func::Acsch => &["acsch", "arccsch"],
+        Func::Asech => &["asech", "arcsech"],
+        Func::Erf => &["erf"],
+        Func::Factorial => &["factorial"],
+        Func::Arg => &["arg"],
+        Func::Re => &["re"],
+        Func::Im => &["im"],
+        Func::Atan2 => &["atan2"],
+        Func::NPr => &["nPr"],
+        Func::NCr => &["nCr"],
+        Func::NthRoot => &["nthroot"],
     }
 }
 
@@ -95,6 +108,18 @@ const FUNCS: &[Func] = &[
     Func::Asinh,
     Func::Acosh,
     Func::Atanh,
+    Func::Acoth,
+    Func::Acsch,
+    Func::Asech,
+    Func::Erf,
+    Func::Factorial,
+    Func::Arg,
+    Func::Re,
+    Func::Im,
+    Func::Atan2,
+    Func::NPr,
+    Func::NCr,
+    Func::NthRoot,
 ];
 
 /// Arguments for a one-argument function: ordinary values, both signs,
@@ -172,7 +197,32 @@ const TEXTS: &[&str] = &[
 /// decision, not a tolerance. Where the engine is the one to change, the
 /// core works around it (`sym::workarounds`) and the request is listed in
 /// `docs/math-expressions-requests.md`, so nothing is listed here.
-const KNOWN: &[(&str, &str)] = &[];
+const KNOWN: &[(&str, &str)] = &[
+    (
+        "log(0)",
+        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
+    ),
+    (
+        "log($a), a = 0",
+        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
+    ),
+    (
+        "ln(0)",
+        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
+    ),
+    (
+        "ln($a), a = 0",
+        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
+    ),
+    (
+        "log10(0)",
+        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
+    ),
+    (
+        "log10($a), a = 0",
+        "a `<number>`'s logarithm at 0 is NaN, as the current core's (CORE-REQUESTS row 195), where the engine's value at the pole is -infinity (request 1)",
+    ),
+];
 
 /// The engine's value of `text`, as a `<math>` reads it.
 fn engine_value(text: &str) -> f64 {

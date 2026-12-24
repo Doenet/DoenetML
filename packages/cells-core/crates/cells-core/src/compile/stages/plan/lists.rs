@@ -926,8 +926,11 @@ impl<'a> Planning<'a> {
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::Elem(*x)));
-                            } else if let (ListPiece::Reference(_), None, true) =
-                                (piece, plan.prop, plan.entries.is_empty())
+                            } else if let (
+                                ListPiece::Reference(_) | ListPiece::Element(_),
+                                None,
+                                true,
+                            ) = (piece, plan.prop, plan.entries.is_empty())
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));

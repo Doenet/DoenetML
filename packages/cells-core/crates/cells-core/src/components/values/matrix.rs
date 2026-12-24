@@ -36,6 +36,8 @@ component! {
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
         createIntervals: echo("false"),
+        // Its entries are ordered, as the current core's matrix (#2866).
+        unordered: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),

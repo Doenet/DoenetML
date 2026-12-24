@@ -630,6 +630,114 @@ steps:
     - { do: reload, expect: { shows: "[worked] «a» «b»" } }
 ```
 
+```yaml case
+name: 'a math, a number or a text with no anchor written, dragged by its anchor, keeps it through a reload, and what reads the anchor reads it as a point'
+doenetML: |
+    <graph>
+        <math name="c">1</math>
+        <point name="P" extend="$c.anchor" />
+    </graph>
+    <p name="p">$c.anchor</p>
+    <math name="m">$c.anchor</math>
+expect:
+    shows: "[graph: math, point] (0, 0) (0, 0)"
+    renders:
+        c: { anchor: [0, 0] }
+        P: { coords: [0, 0] }
+steps:
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: math, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <number name="c">1</number>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: number, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: number, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: load
+      doenetML: |
+          <graph>
+              <text name="c">1</text>
+              <point name="P" extend="$c.anchor" />
+          </graph>
+          <p name="p">$c.anchor</p>
+          <math name="m">$c.anchor</math>
+      expect:
+          shows: "[graph: text, point] (0, 0) (0, 0)"
+          renders:
+              c: { anchor: [0, 0] }
+              P: { coords: [0, 0] }
+    - do: drag
+      name: c
+      to: [3, 4]
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+    - do: reload
+      expect:
+          shows: "[graph: text, point] (3, 4) (3, 4)"
+          renders:
+              c: { anchor: [3, 4] }
+              P: { coords: [3, 4] }
+expectedFailures:
+    cells:
+        ref: "#3508, #3579"
+        reason: "a number's and a text's anchor have no value (cells-unknown-prop)"
+        fails:
+            - 'after step 3 (load): shows'
+            - 'after step 3 (load): renders P: coords is'
+            - "after step 3 (load): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 4 (drag): shows'
+            - 'after step 4 (drag): renders P: coords is'
+            - "after step 4 (drag): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 5 (reload): shows'
+            - 'after step 5 (reload): renders P: coords is'
+            - "after step 5 (reload): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 6 (load): shows'
+            - 'after step 6 (load): renders P: coords is'
+            - "after step 6 (load): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 7 (drag): shows'
+            - 'after step 7 (drag): renders P: coords is'
+            - "after step 7 (drag): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+            - 'after step 8 (reload): shows'
+            - 'after step 8 (reload): renders P: coords is'
+            - "after step 8 (reload): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
+```
+
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
 
 **Rule.** An `extend` of an input, or any other reference that is the same component again, shares
