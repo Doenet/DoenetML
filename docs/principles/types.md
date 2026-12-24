@@ -201,14 +201,6 @@ steps:
       name: ci
       index: 1
       expect: { showsOf: [{ name: p, shows: "x + x|2 x" }] }
-expectedFailures:
-    cells:
-        ref: "#3723"
-        reason: "a choice holding an <m> or <me> has no value, and the math made from a choice input isn't simplified"
-        fails:
-            - "after step 1 (choose): p shows"
-            - "after step 2 (choose): p shows"
-            - "after step 3 (choose): p shows"
 ```
 
 ```yaml case
@@ -386,8 +378,8 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }] }
 expectedFailures:
     cells:
-        ref: "#3723"
-        reason: "a choice holding an <m> is a text"
+        ref: "#3731"
+        reason: "the input's value is its choice's text, read as math; its choice's math, a blank here, would be (a math-valued choice input)"
         fails:
             - "after the load: p shows"
 ```

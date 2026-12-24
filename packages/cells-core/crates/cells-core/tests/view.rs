@@ -5314,8 +5314,10 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "false false");
+    // A child writes its hide: an entry's hide is the child the run puts
+    // there, its own, and its hidden whether it is hidden (#2982).
     let doc = load(
-        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[2].hide</p>"#,
+        r#"<p><sort name="s"><math>3</math><math hide>1</math></sort></p><p name="p">$s[1].hide $s[1].hidden $s[2].hide $s[2].hidden</p>"#,
     )
     .unwrap();
     let codes: Vec<_> = doc
@@ -5324,7 +5326,22 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
         .filter(|d| d.code != "doenet-a0003")
         .map(|d| d.code.to_string())
         .collect();
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(codes.is_empty(), "{codes:?}");
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true true false false");
+    // An entry of a list written in it, whose own hide it doesn't read:
+    // refused, not read as false.
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math></mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-path-too-deep"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
 
 /// A value in a graph that a reference made, not written, says so: its

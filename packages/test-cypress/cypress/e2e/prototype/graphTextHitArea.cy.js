@@ -12,6 +12,8 @@
  * back until then.
  */
 
+import { loadPrototype } from "./prototype";
+
 const DOC = `
 <graph name="g" width="425px" height="425px">
     <point name="P">(1,0)</point>
@@ -76,6 +78,28 @@ function dragPoint(name, dx, dy) {
     });
 }
 
+/** Drag what is at user coordinates `from` in graph `#g` by (dx, dy) user
+ * units, with a real mouse. */
+function dragAt(from, [dx, dy]) {
+    cy.window().then((win) => {
+        const board = Object.values(win.JXG.boards).find(
+            (b) => b.containerObj.id === "g" || b.containerObj.closest?.("#g"),
+        );
+        const box = board.containerObj.getBoundingClientRect();
+        const [, ox, oy] = board.origin.scrCoords;
+        const x = box.left + ox + from[0] * board.unitX;
+        const y = box.top + oy - from[1] * board.unitY;
+        const to = (t) => [x + t * dx * board.unitX, y - t * dy * board.unitY];
+        realMouse("mouseMoved", x, y);
+        realMouse("mousePressed", x, y);
+        for (const t of [0.25, 0.5, 0.75, 1]) {
+            cy.wait(30, { log: false });
+            realMouse("mouseMoved", ...to(t));
+        }
+        realMouse("mouseReleased", ...to(1));
+    });
+}
+
 /** Turn the browser's HTTP cache off, or back on. */
 function setCacheDisabled(cacheDisabled) {
     cy.then(() =>
@@ -122,5 +146,42 @@ describe("Prototype graph text hit area", { tags: ["@group4"] }, function () {
         cy.wait(200);
         dragPoint("P", 42.5, -85);
         cy.get("#where").should("contain.text", "(3,4)");
+    });
+
+    it("a fixed or fixLocation label, text or math takes no press; a free label is dragged", () => {
+        // Each held one is drawn on a point: a press there drags the point.
+        const held = [
+            ["A", "label", "fixed", [1, 7]],
+            ["B", "label", "fixLocation", [4, 7]],
+            ["C", "text", "fixed", [7, 7]],
+            ["D", "text", "fixLocation", [1, 3]],
+            ["E", "math", "fixed", [4, 3]],
+            ["F", "math", "fixLocation", [7, 3]],
+        ];
+        const objects = held
+            .map(
+                ([p, tag, hold, [x, y]]) =>
+                    `<point name="${p}">(${x},${y})</point>` +
+                    `<${tag} ${hold} anchor="(${x},${y})">${tag === "math" ? "q" : "held"}</${tag}>`,
+            )
+            .join("\n");
+        cy.visit("/");
+        loadPrototype(`
+<graph name="g" width="425px" height="425px">
+${objects}
+<label name="L" anchor="(5,1)">free</label>
+</graph>
+${held.map(([p]) => `<p name="w${p}">$${p}</p>`).join("\n")}
+<p name="wL">$L.anchor</p>
+`);
+        cy.get("#wL").should("contain.text", "(5,1)");
+        for (const [p, , , [x, y]] of held) {
+            cy.get(`#w${p}`).should("contain.text", `(${x},${y})`);
+            dragAt([x, y], [1, 1]);
+            cy.get(`#w${p}`).should("contain.text", `(${x + 1},${y + 1})`);
+        }
+        // A label nobody holds is still dragged.
+        dragAt([5, 1], [2, 1]);
+        cy.get("#wL").should("contain.text", "(7,2)");
     });
 });
