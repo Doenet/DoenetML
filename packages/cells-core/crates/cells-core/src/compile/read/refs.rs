@@ -4973,7 +4973,8 @@ impl<'a> SourceReader<'a> {
                 // `$l[k]`: an entry of a value list (ADR 0041), whose
                 // count only the build knows.
                 // So is one of a list of points whose count is a cell.
-                let live_points = ek.lists_points() && ek.live_len().is_some();
+                let live_points =
+                    ek.lists_points() && ek.live_len().is_some() && !ek.holds_list_points();
                 if let Some(dsel @ PropSel::At(PropAt::List)) = ek.default_sel()
                     && (ek.list_width() == 1 || live_points)
                 {

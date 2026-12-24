@@ -2801,16 +2801,6 @@ doenetML: |
     <p><list name="l6">1 <list>5 <math simplify>$l6[1]+1</math></list> <math simplify>$l6[3]+10</math></list></p>
     <p><list name="ls"><sequence length="2"/><math>3</math><math simplify>$ls[3]+1</math></list></p>
 expect: { shows: "7, 8 1, 5, 6, 16 1, 5, 6, 16 1, 1, 2, 12 1, 4, 5, 6, 16 1, 4, 5, 15 1, 7, 8, 18 1, 7, 8, 18 1, 5, 2, 12 1, 2, 3, 4" }
-expectedFailures:
-    cells:
-        ref: "#4176, #3822"
-        reason: "an entry read past a repeat written before it is a cycle (e0005), and its list a type mix (e0076)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l3\">1 <repeat for=\"3 4\" '
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"l5\">1 <repeat for=\"$k\" '
-            - 'after the load: unexpected error doenet-e0005 at "$l3[3]"'
-            - 'after the load: unexpected error doenet-e0005 at "$l5[3]"'
 ```
 
 ```yaml case
