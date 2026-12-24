@@ -80,6 +80,7 @@ import {
 } from "./listInputsAtLoad";
 import { attributesIgnoredInModeDiagnostics } from "./attributesIgnoredInModeAtLoad";
 import { creditNotANumberDiagnostics } from "./creditNotANumberAtLoad";
+import { aggregateScoresFalseDiagnostics } from "./aggregateScoresFalseAtLoad";
 import { styleDefinitionStyleZeroDiagnostics } from "./styleDefinitionStyleZeroAtLoad";
 import { graphicalStyleNumberAtLoad } from "./graphicalStyleNumberAtLoad";
 import { readComponentSizesAtLoad } from "./componentSizesAtLoad";
@@ -2612,6 +2613,11 @@ export function expandAllUnflattenedAttributes({
             ...creditNotANumberDiagnostics({ unflattenedAttributes }),
         );
     }
+    // `aggregateScores="false"` beside section-wide check work does
+    // nothing: a warning at it (#4373).
+    diagnostics.push(
+        ...aggregateScoresFalseDiagnostics({ unflattenedAttributes }),
+    );
     // Style 0, the page's text, can't be redefined (INHERITANCE-1.5).
     diagnostics.push(
         ...styleDefinitionStyleZeroDiagnostics({
