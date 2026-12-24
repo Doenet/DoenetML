@@ -340,6 +340,7 @@ impl Planning<'_> {
             )));
         }
         let mut wiring = ElemWiring::of(own_type);
+        let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
         let ports: Vec<Port> = pieces
             .into_iter()
             .enumerate()
@@ -421,6 +422,51 @@ impl Planning<'_> {
         props.extend(hidden);
         self.tables[sub.index()].plans[0].props = props;
         Ok(())
+    }
+
+    /// `pieces` of a repeat over values of `kind`, each one that is a
+    /// reference to a value of another type read as `kind`, as a typed
+    /// `<list>` reads its entries (REPEATS-2.1, repeat.type, LISTS-2.8): a
+    /// text as the number it writes, a number or a math as the text it
+    /// shows, a math as its number; a type mix where a boolean meets
+    /// another type, with a warning (VALUES-1.4). Any conversion's hidden
+    /// ports are the repeat's, in `wiring`.
+    fn fit_pieces(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        kind: EntryKind,
+        mut pieces: Vec<Source>,
+        wiring: &mut ElemWiring,
+    ) -> Result<Vec<Source>> {
+        // A math piece is a math cell already (`piece_ref`), which reads a
+        // text as the expression it writes.
+        if kind == EntryKind::Math
+            || !pieces
+                .iter()
+                .any(|s| matches!(s, Source::Flow(Flow::Alias(Arg::Ref(_, Sel::Whole)))))
+        {
+            return Ok(pieces);
+        }
+        let record = self.parsed.record(t, e)?;
+        let mut ctx = super::ctx::PlanCtx::new(self, t, e, record, Vec::new(), None);
+        for piece in &mut pieces {
+            let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = *piece else {
+                continue;
+            };
+            if let Some(fit) = crate::components::values::fit_entry(&mut ctx, wiring, kind, p)? {
+                *piece = fit;
+            } else if kind == EntryKind::Number
+                && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Math)
+            {
+                // A math is its number, as `<number>$m</number>` reads it.
+                *piece = Source::op(
+                    OpSpec::Sym(SymKind::Evaluate),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                );
+            }
+        }
+        Ok(pieces)
     }
 
     /// A piece that is reference `p`: its value, as a math cell when the

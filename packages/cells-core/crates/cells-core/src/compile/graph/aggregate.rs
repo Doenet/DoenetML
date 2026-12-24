@@ -411,6 +411,12 @@ impl AggregateTree for Stamp<'_> {
             .collect()
     }
 
+    fn any_component(&self, pred: &dyn Fn(ComponentType) -> bool) -> bool {
+        self.instances
+            .iter()
+            .any(|&(t, e)| pred(self.component_type(Comp::Elem(t, e))))
+    }
+
     fn plan_props(&self, c: Comp) -> Option<&[Source]> {
         let Comp::Elem(t, e) = c else { return None };
         Some(&self.c.plans.templates[t.index()].plan(e).props)

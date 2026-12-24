@@ -204,6 +204,13 @@ pub(crate) trait AggregateTree {
     fn type_of(&self, c: Self::C) -> ComponentType;
     /// Every component an aggregate may sit on.
     fn all_components(&self) -> Vec<Self::C>;
+    /// Whether any component's type is one `pred` takes, without listing
+    /// them.
+    fn any_component(&self, pred: &dyn Fn(ComponentType) -> bool) -> bool {
+        self.all_components()
+            .into_iter()
+            .any(|c| pred(self.type_of(c)))
+    }
     /// The props of `c`'s own plan; None for a copy, which has none.
     fn plan_props(&self, c: Self::C) -> Option<&[Source]>;
     /// Whether `c` is an element's own component, not a copy.
@@ -978,6 +985,40 @@ pub(crate) trait AggregateTree {
         self.number_sections(root, None, &mut seq);
         let mut counters = [Counter::default(), Counter::default(), Counter::default()];
         self.number_equations(root, None, &mut counters);
+        self.unnumbered_off_the_tree(root);
+    }
+
+    /// An equation, figure or footnote the tree from `root` doesn't reach
+    /// (an `<md>`'s rows written as a value, in a `<number>` or a `<math>`):
+    /// no number, as one not numbered, where its view reads one.
+    fn unnumbered_off_the_tree(&mut self, root: Self::C) {
+        let counted = |ty: ComponentType| {
+            COUNTED
+                .iter()
+                .any(|&(over, _, _)| ty.aggregate_prop(AggOp::Count, over).is_some())
+        };
+        if !self.any_component(&counted) {
+            return;
+        }
+        let mut reached = std::collections::HashSet::new();
+        let mut stack = vec![root];
+        while let Some(c) = stack.pop() {
+            if reached.insert(c) {
+                stack.extend(self.children_of(c));
+            }
+        }
+        for c in self.all_components() {
+            if reached.contains(&c) || !self.is_own(c) {
+                continue;
+            }
+            let ty = self.type_of(c);
+            for (over, _, _) in COUNTED {
+                if let Some(number) = ty.aggregate_prop(AggOp::Count, over) {
+                    let s = self.port(c, number);
+                    self.fill(s, AggOp::Count, Fill::Const(f64::NAN));
+                }
+            }
+        }
     }
 
     /// The sequences `c` numbers its children in, from 1: the divisions',

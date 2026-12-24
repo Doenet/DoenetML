@@ -961,14 +961,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3847"
-        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry; a bare reference to a collect where a text or a math reads a value has no value"
+        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry; a bare reference to a collect of maths in a math is the blank without its warning"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected warning doenet-w0203 at "$ct"'
+            - 'after the load: no warning at "$cm"'
             - 'after the load: unexpected error cells-unsupported at "$ct"'
             - 'after the load: unexpected error cells-unsupported at "$cb"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected warning doenet-w0203 at "$ct"'
+            - 'after step 1 (typeMath): no warning at "$cm"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$ct"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cb"'
 ```
@@ -5846,15 +5846,13 @@ expectedFailures:
             - 'after the load: no warning at "$k3"'
     cells:
         ref: "#3826, #3539"
-        reason: "type on a repeat is refused, and a list or a math compared with true gives no warning"
+        reason: "a math's entries read as texts by a repeat's type are refused, and a list or a math compared with true gives no warning"
         fails:
-            - 'after the load: d1 shows'
             - 'after the load: d2 shows'
-            - 'after the load: d3 shows'
             - 'after the load: no warning at "$k1"'
             - 'after the load: no warning at "$k2"'
             - 'after the load: no warning at "$k3"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$k2\" type=\"text\" valueName=\"v\"><text>$v</text></repeat>"'
 ```
 
 
@@ -8341,13 +8339,6 @@ expect: { shows: "\\frac{\\pi}{2}, 2" }
 name: a line in a list of maths is its equation, as in a `<math>`
 doenetML: <setup><line name="k" through="(0,0) (1,1)"/></setup><list type="math">$k 2</list>
 expect: { shows: "0 = -x + y, 2" }
-expectedFailures:
-    cells:
-        ref: "#4166"
-        reason: "a bare reference to a `<line>`, in a `<math>` too: cells-no-default-prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list type=\"math\">$k 2</list>"'
 ```
 
 ```yaml case
@@ -10456,10 +10447,8 @@ expectedFailures:
         ref: "#3850"
         reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
         fails:
-            - "after the load: shows"
+            - 'after the load: shows'
             - 'after the load: no error at "$c.styleNumber"'
-            - "after the load: unexpected warning doenet-w0203 at \"$ct\""
-            - "after the load: unexpected warning doenet-w0203 at \"$ct2\""
 ```
 
 ```yaml case
@@ -11440,14 +11429,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015, #4278"
-        reason: "a reference to a collect has no value a text can show, and a list's text keeps an entry hidden by a hide that is a reference"
+        reason: "a list's text keeps an entry hidden by a hide that is a reference"
         fails:
-            - 'after the load: $c2.text is ["＿"], expected "y"'
-            - 'after the load: unexpected warning doenet-w0203 at "$cr"'
-            - 'after step 1 (setBoolean): $c1.text is ["a, b"], expected "b"'
-            - 'after step 1 (setBoolean): $c2.text is ["＿"], expected "y"'
-            - 'after step 1 (setBoolean): unexpected warning doenet-w0203 at "$cr"'
-            - 'after step 2 (setBoolean): unexpected warning doenet-w0203 at "$cr"'
+            - 'after step 1 (setBoolean): $c1.text is'
 ```
 
 ```yaml case
@@ -11548,7 +11532,6 @@ expectedFailures:
             - 'after the load: $ch22.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>4: $g r</p>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<choice name=\"ch18\"><pointList hide>(1,2)</pointList> r</choice>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$c"'
 ```
 
 ```yaml case
@@ -11614,8 +11597,7 @@ expectedFailures:
             - 'after the load: $ch14.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
-            - 'after the load: unexpected warning doenet-w0203 at "$m3[1]"'
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/> r</textList></choice></choiceInput>"'
+            - 'after the load: unexpected error cells-unsupported at "<choiceInput><choice name=\"ch3\"><textList><collect hide componentType=\"text\" from=\"$s\"/> r</textList>'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'

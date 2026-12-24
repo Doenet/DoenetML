@@ -1011,8 +1011,8 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 |---|---|---|
 | renders two viewers whose cores share a host worker | covered | `P/instances.test.tsx:321` "with useSharedCoreWorker, documents share a worker, up to its cap". |
 | a surviving core keeps responding after a sibling on the same host is torn down | covered | `W/hosted.test.ts:70` (destroying one leaves the others answering), plus `P/instances.test.tsx:321` (unmount ends the core, not the worker). |
-| recovers from a hung handshake: quarantine + retry on a fresh host | port (gap) | The retry is covered (`P/boot.test.ts:127`, fake workers), but the **quarantine is missing**. `killWedgedWorker` calls `terminate?.()` with no `suspectWedge` (`S/state/boot.ts:142-146`), so a shared host is not quarantined after a hung handshake (`S/state/core-worker-pool.ts:132` quarantines only on `suspectWedge`). The only quarantine test is via a graceful-terminate timeout (`P/instances.test.tsx:391`). |
-| a contended timeout leaves the shared host unquarantined and its healthy sibling running | port | Holds trivially today because of the gap above. It would need a test once quarantine-on-hang is added. |
+| recovers from a hung handshake: quarantine + retry on a fresh host | covered | `P/instances.test.tsx` "a hung handshake on a shared worker ends it as wedged, and the retry starts on a fresh one" (the gap, fixed in 3df1d9299: `killWedgedWorker` now ends the worker with `suspectWedge`). |
+| a contended timeout leaves the shared host unquarantined and its healthy sibling running | covered (partial) | `P/boot.test.ts` "on a page running more handshakes than cores, ends a hung one as busy, not wedged (#1711)": a timeout while the page runs more handshakes than cores ends the worker with `suspectWedge` false, so its shared host goes on taking cores. Not checked: the JS failure's busy-page wording ("Several documents were starting at once"), which the prototype has no counterpart for (it says `CORE_START_FAILED_MESSAGE` either way). The JS case counts handshakes across tabs (its census); the prototype counts its own page's. |
 
 ## DoenetViewer.stateFormatVersion.cy.tsx (5)
 
@@ -1112,7 +1112,7 @@ Decided since (the orchestrator, 2026-12-24):
   (`S/splice-get-state.ts:23-28`).
 - The shared-host quarantine gap is the prototype's to fix (a hung
   handshake ends the worker with `suspectWedge`), then sharedCoreWorker's
-  case is ported.
+  case is ported: done, both of its cases above.
 - The reader's "Try again" (#1712: the 8 coreStartRetry cases,
   lateStateError's "shows both failures", viewerRenderStall's retry) waits
   on whether the new viewer gets a retry button.

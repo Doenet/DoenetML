@@ -2018,3 +2018,37 @@ fn a_collect_marked_is_response_records_a_response_per_component() {
         assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
     }
 }
+
+/// A `<conditionalContent>` with no else in a `<considerAsResponses>`
+/// (#3680, row 211): its one case is a response, the blank while not shown.
+/// Beside a response of another type, their places are known only as the
+/// document runs, so a reference that reads them all is `doenet-e0091`
+/// at it (TYPES-2.3).
+#[test]
+fn a_conditional_with_no_else_considered_a_response() {
+    for (c, shows) in [("false", "＿"), ("true", "x")] {
+        let doc = load(&format!(
+            r#"<answer name="ans"><considerAsResponses><conditionalContent><case condition="{c}"><math>x</math></case></conditionalContent></considerAsResponses><award><when>true</when></award></answer><p name="p">$ans.numResponses $ans.currentResponse</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            format!("1 {shows}")
+        );
+    }
+    let doc = load(
+        r#"<answer name="ans"><considerAsResponses><conditionalContent><case condition="true"><math>x</math></case></conditionalContent><text>a</text></considerAsResponses><award><when>true</when></award></answer><p name="p">$ans</p><p name="q">$ans.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0091"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "0");
+    // Cases of two types: e0082 at the conditional, the answer the box.
+    let doc = load(
+        r#"<answer name="ans"><considerAsResponses><conditionalContent><case condition="true"><math>x</math></case><else><text>y</text></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0082"]);
+}
