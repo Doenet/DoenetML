@@ -103,7 +103,7 @@ impl SourceReader<'_> {
     }
 
     /// Whether `v`, the value planned for attribute `a` that takes one
-    /// value, is one reference alone to a group of several: no one value,
+    /// value, is one reference alone to a list or a group of several: no one value,
     /// so a type mismatch, warned at the reference (VALUES-1.4, #3015).
     pub(in crate::compile) fn several_in_one(
         &self,
@@ -118,6 +118,15 @@ impl SourceReader<'_> {
         let Some(m) = self.single_macro(a) else {
             return false;
         };
+        // A list is no one value either, whatever its count (LISTS-1.7,
+        // #4458); an `<updateValue>`'s `newValue` sets a list as a whole.
+        if !crate::dast::same_attr(self.dast.attr_name(a), "newValue")
+            && self.names_a_list_value(ar, t, p)
+        {
+            let message = super::maths::list_as_one_value(&self.dast.macro_display(m));
+            ar.type_mix(m, &message);
+            return true;
+        }
         if self.group_of_several(ar, t, p).is_none() {
             return false;
         }
