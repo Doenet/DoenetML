@@ -9595,7 +9595,7 @@ expectedFailures:
         reason: "a select of several written in a list is an error at it (cells-no-default-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\"><select numToSelect=\"2\"><option><math>1</math></option><option><math>1</math></option></sel'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\">'
 ```
 
 ```yaml case
