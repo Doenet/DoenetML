@@ -3,7 +3,7 @@ no comparison holds of NaN: the else: cells 15 · essential 1 · constant 10 · 
 a request through it lands on the active case, which keeps it: cells 37 · essential 10 · constant 16 · instrs 11 · components 11
 a request cannot choose a case: cells 28 · essential 7 · constant 14 · instrs 7 · components 8
 a condition on it is one case; none holding, nothing is chosen: cells 12 · essential 1 · constant 8 · instrs 3 · components 5
-a feedback shows while its condition holds: cells 30 · essential 7 · constant 16 · instrs 7 · components 5
+a feedback shows while its condition holds: cells 33 · essential 7 · constant 16 · instrs 10 · components 5
 conditions read connectives, parentheses and entities: cells 58 · essential 4 · constant 20 · instrs 34 · components 16
 a condition may read another choice's names: cells 30 · essential 1 · constant 15 · instrs 14 · components 15
 a condition reading its own names is a cycle: cells 6 · essential 0 · constant 6 · instrs 0 · components 2

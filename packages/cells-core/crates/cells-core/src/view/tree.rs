@@ -272,6 +272,13 @@ impl View {
             if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
                 continue;
             }
+            // A graph draws no slider, which keeps its value (a warning
+            // at the graph, graph.children, #4263).
+            if is_tag(doc, owner, "graph")
+                && matches!(child, Child::Component(k) if is_tag(doc, k, "slider"))
+            {
+                continue;
+            }
             self.child(r, child, out, owner);
         }
     }

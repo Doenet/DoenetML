@@ -2,9 +2,11 @@
  * `prefigure/chart.cy.js` ported to the prototype viewer on the cells core (#2934):
  * each load is sent to the prototype (`usePrototype`).
  *
- * The prototype has no PreFigure renderer yet (#2925), so a graph with
- * `renderer="prefigure"` asks for no build and each case that needs one
- * is a known failure.
+ * The prototype draws a graph with `renderer="prefigure"`, and a chart,
+ * through PreFigure (`doenet/prefigure.tsx`, #2925), its diagram XML made
+ * from the core's view by the shared converter (`@doenet/utils/prefigure`).
+ * A case whose XML the converter does not yet write as the JavaScript core
+ * does is a known failure.
  */
 import { knownFailure } from "./prototype";
 import { waitPastDebounceWindow } from "../../support/prefigure";
@@ -48,7 +50,7 @@ describe("Prototype Chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the converter places a bar chart's values from the cells view one category late, from 2, with no bar at North",
         "builds and mounts a bar chart, sized and navigable",
         () => {
             const requestBodies = [];
@@ -135,7 +137,7 @@ describe("Prototype Chart rendering", { tags: ["@group3"] }, () => {
 
     knownFailure(
         "#2925",
-        "the prototype has no PreFigure renderer",
+        "the converter draws a chart's series from the cells view as one series placed from 2, with no groups, title or legend",
         "groups the series and carries a title and legend into the diagram",
         () => {
             const requestBodies = [];

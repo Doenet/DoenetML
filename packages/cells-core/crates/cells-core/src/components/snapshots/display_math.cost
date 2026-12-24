@@ -1,3 +1,4 @@
+a numbered equation's and a row's math: cells 32 · essential 0 · constant 32 · instrs 0 · components 8
 hide is a flag, and follows a reference: cells 15 · essential 3 · constant 12 · instrs 0 · components 8
 in a graph, its anchor is given or the origin: cells 26 · essential 8 · constant 18 · instrs 0 · components 5
 an attribute nothing reads is an error, and the tag is made without it: cells 7 · essential 0 · constant 7 · instrs 0 · components 3

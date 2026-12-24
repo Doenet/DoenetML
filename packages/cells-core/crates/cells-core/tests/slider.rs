@@ -118,3 +118,47 @@ fn a_slider_bound_to_an_expression_writes_back_through_it() {
     common::set(&mut doc, "t2", "value", 4.0);
     assert_eq!((value(&doc, "t"), value(&doc, "t2")), (4.0, 4.0));
 }
+
+/// A slider in a graph is not drawn there, and keeps its value; one in a
+/// paragraph is drawn in it. Each is a warning at what holds it
+/// (graph.children, DIAGNOSTICS-2.1, #4263).
+#[test]
+fn a_slider_in_a_graph_or_a_paragraph_is_a_warning_at_it() {
+    let doc = load(
+        r#"<graph name="g"><slider name="s" initialValue="4"/><point name="P">($s,1)</point></graph><p name="p">a <slider name="t"/> b</p><slider name="u"/>"#,
+    )
+    .unwrap();
+    let warned: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code == "doenet-w0107")
+        .map(|d| d.message.clone())
+        .collect();
+    assert_eq!(warned.len(), 2, "{warned:?}");
+    let mut view = cells_core::view::View::new(
+        &doc,
+        cells_core::view::DisplayFlags::default(),
+        std::collections::HashMap::new(),
+    );
+    let json = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+    let elements = json["elements"].as_object().unwrap();
+    let id_of = |name: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        elements
+            .values()
+            .find(|e| e["data"]["id"] == serde_json::json!(c.index()))
+            .map(|e| e["data"]["id"].clone())
+    };
+    let children = |name: &str| {
+        let id = id_of(name).unwrap();
+        elements.values().find(|e| e["data"]["id"] == id).unwrap()["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|ch| ch.get("id").cloned())
+            .collect::<Vec<_>>()
+    };
+    assert!(!children("g").contains(&id_of("s").unwrap_or_default()));
+    assert!(children("p").contains(&id_of("t").unwrap()));
+    assert_eq!(value(&doc, "s"), 4.0);
+}
