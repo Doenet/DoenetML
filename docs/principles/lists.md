@@ -2465,12 +2465,6 @@ doenetML: |
     <p><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="$g[1].list" numDraws="9"/></p>
     <p><boolean>$s.numItems = 3 and $s[1] + $s[2] + $s[3] = 5</boolean></p>
 expect: { shows: "2, 3, 4 true" }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a numbers attribute read from a math's list (`numInCategories=\"$g[1].list\"`) takes one blank, not its entries, so the sampler has no population"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -11130,6 +11124,15 @@ expect:
         - { ref: "$l[3]", value: true }
         - { ref: "$l[4]", value: false }
         - { ref: "$l[5]", value: true }
+expectedFailures:
+    cells:
+        ref: "#2982"
+        reason: "an index into a list past a reference, where a component written after it has its own hide, is refused: which entry it is, and so whether it is hidden, isn't known at load"
+        fails:
+            - 'after the load: $l[2] is'
+            - 'after the load: $l[3] is'
+            - 'after the load: $l[4] is'
+            - 'after the load: $l[5] is'
 ```
 
 ```yaml case
