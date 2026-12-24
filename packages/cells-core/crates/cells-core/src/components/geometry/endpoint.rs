@@ -36,7 +36,7 @@ component! {
         labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         showCoordsWhenDragging: echo("true"),
         hideOffGraphIndicator: echo("false"),
-        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true", "false"]),
+        addControls: echo_choice(&["both", "none", "xonly=xOnly", "yonly=yOnly", "true=both", "false=none"]),
         controlOrder: echo("0"),
         // Its coordinates: two, as it has only `x` and `y`. Rendered: the
         // view reads it for its coordinates' LaTeX, which blanks a point
@@ -55,7 +55,7 @@ component! {
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
-    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator }
+    presentation { switchable, markerStyle, markerSize, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     sticky: Shape::Point,
     attributes {
         coords: Point,

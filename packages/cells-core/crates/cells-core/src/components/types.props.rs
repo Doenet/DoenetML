@@ -1308,6 +1308,7 @@ impl ComponentType {
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
                 ("variablesExpr", Code),
+                ("evalExpr", Code),
             ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
