@@ -601,6 +601,9 @@ impl Compiler {
         // From here on, every stage reads what outlining settled and none
         // changes it: the element set is outlining's (ADR 0030, ADR 0031),
         // and planning and linking make none.
+        // Outlining's are planned over templates it was still nesting; each
+        // reference it settled is planned again below.
+        ar.literal_indices.clear();
         boxes.enter(Stage::Parse);
         let parsed = stages::parse::parse(
             Reader::new(dast, &settled),

@@ -507,10 +507,11 @@ expectedFailures:
         fails:
             - "after step 1 (load): shows"
     cells:
-        ref: "#3075"
-        reason: "a box in place of the math, not the math as ＿ with its box after it"
+        ref: "#4797"
+        reason: "the error is at the reference, as DIAGNOSTICS-2.7 puts it, not at the <math>"
         fails:
-            - "after step 1 (load): shows"
+            - 'after step 1 (load): no error at "<math extend=\"$a.submittedResponses[1]\"/>"'
+            - 'after step 1 (load): unexpected error cells-banned at "$a.submittedResponses[1]"'
 ```
 
 ```yaml case

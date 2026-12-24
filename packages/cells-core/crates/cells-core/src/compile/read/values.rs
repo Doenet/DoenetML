@@ -390,6 +390,81 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The error of attribute `a` of element `node` when it reads one math
+    /// value and is written with a comma outside brackets (LISTS-1.7): at
+    /// the attribute, which is as if not written (DIAGNOSTICS-2.8).
+    pub(in crate::compile) fn attr_commas(&self, node: NodeId, a: AttrId) -> Option<Error> {
+        let d = self.dast;
+        if node.is_none() || d.kind(node) != NodeKind::Element {
+            return None;
+        }
+        let (tag, name) = (d.str(node), d.attr_name(a));
+        let items = self.several_written(d.attr_children(a))?;
+        let fix = ComponentType::from_tag(tag)?.attr_one_value(name)?;
+        if d.attr_peek(node, "list").is_some() {
+            return None;
+        }
+        let message = crate::components::one_value::comma_message(tag, Some(name), fix, &items);
+        Some(Error::MathCommas(message).at_attr(name))
+    }
+
+    /// `nodes` as written, when a comma in their text is outside brackets.
+    pub(in crate::compile) fn several_written(&self, nodes: &[NodeId]) -> Option<String> {
+        let d = self.dast;
+        // Only a text with a comma can have one outside brackets: most
+        // have none, and are not written out.
+        if !nodes
+            .iter()
+            .any(|&n| d.kind(n) == NodeKind::Text && d.str(n).contains(','))
+        {
+            return None;
+        }
+        // The text written, the references left out, and as written.
+        let (mut text, mut items) = (String::new(), String::new());
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    text.push_str(d.str(n));
+                    items.push_str(d.str(n));
+                }
+                NodeKind::Macro => {
+                    text.push(' ');
+                    items.push('$');
+                    items.push_str(&d.macro_display(n));
+                }
+                _ => {}
+            }
+        }
+        crate::components::one_value::comma_outside_brackets(&text)
+            .then(|| items.trim().to_string())
+    }
+
+    /// The value of number attribute `a` of element `node`
+    /// ([`Self::plan_value`]); None where it is text that is no number, an
+    /// error at the attribute, which is as if not written
+    /// (DIAGNOSTICS-2.8).
+    pub(in crate::compile) fn plan_number_attr(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        a: AttrId,
+    ) -> Result<Option<Source>> {
+        let d = self.dast;
+        let nodes = d.attr_children(a);
+        match self.plan_value(ar, t, scope, d.attr_name(a), nodes, None) {
+            Err(Error::BadValue { text, .. })
+                if !text.is_empty() && node != NodeId::NONE && !self.reads_values(nodes) =>
+            {
+                let attr = d.attr_name(a).to_string();
+                ar.error_at(node, &Error::BadNumber { attr, text });
+                Ok(None)
+            }
+            r => r.map(Some),
+        }
+    }
+
     /// A number attribute's value (ATTRIBUTES-1.1 to ATTRIBUTES-1.3, ADR 0113): a literal
     /// number or a single reference; an expression over references or
     /// elements, read as math and recomputed from them, which takes a
