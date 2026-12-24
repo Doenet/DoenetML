@@ -372,13 +372,18 @@ impl Outlining<'_> {
             // one, binds nothing of its interface.
             // Through what a choice shows: no repeat written in the source
             // (`doenet-e0071`).
-            // Through what a conditional shows: what a select's pick
-            // holds keeps the reference's own error (an index past its
-            // picks, DIAGNOSTICS-2.7).
-            let through_choice = self.ar.refs[p.index()].steps.iter().any(
-                |s| matches!(s, Step::Iface(c, _) if self.settled.choices[c.index()].reactive),
-            );
+            // A reference already in error (an index past a select's
+            // picks, DIAGNOSTICS-2.7) keeps that error alone.
             let node = self.ar.refs[p.index()].node;
+            let through_choice = self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iface(..)))
+                && !self
+                    .ar
+                    .warnings
+                    .iter()
+                    .any(|w| w.node == Some(node) && w.kind == crate::diagnostics::Kind::Error);
             let written = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
                 format!("${}", d.macro_written(node))
             } else {
