@@ -1820,6 +1820,21 @@ steps:
       expect: { shows: "[true] [graph: line] (6, 2)" }
     - do: reload
       expect: { shows: "[true] [graph: line] (6, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1"'
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1.x"'
 ```
 
 ```yaml case
@@ -3538,13 +3553,6 @@ expect:
         - { level: error, marks: "$r[1].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$t[2].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$outer2.cc[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3894, #3893"
-        reason: "$ok.s.cc[1], through a select's pick, is an unknown property; an extend of a <module> holding a select is refused (cells-uncopyable-type), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$ok.s.cc[1]"'
 ```
 
 ```yaml case

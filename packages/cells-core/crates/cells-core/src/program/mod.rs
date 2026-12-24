@@ -838,6 +838,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::Derivative => {
             out[0] = handle(v(0)).map_or(f64::NAN, |h| engine.derivative(h, "x").to_value())
         }
+        SymKind::PlaceMath { n } => {
+            let place = v(0);
+            out[0] = (place.fract() == 0.0 && place >= 1.0 && place <= f64::from(n))
+                .then(|| v(1 + place as usize))
+                .filter(|&x| !is_missing(x) && !x.is_nan())
+                .unwrap_or_else(|| v(1));
+        }
         SymKind::MathPlace { n } => {
             out[0] = match handle(v(0)) {
                 Some(h) if !engine.is_blank(h) => (0..n as usize)

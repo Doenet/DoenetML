@@ -115,6 +115,9 @@ describe("the worker's handshake", () => {
             docId: "doc",
         });
         expect(terminate).toHaveBeenCalledTimes(1);
+        // As wedged: a worker shared with other documents takes no more
+        // cores, so a retry doesn't land on it.
+        expect(terminate).toHaveBeenCalledWith(true);
         expect(store.instance.worker).toBeUndefined();
         expect(phases).toEqual(["stateLoad", "handshake"]);
         expect(worker.setSource).not.toHaveBeenCalled();
