@@ -414,8 +414,15 @@ impl Outlining<'_> {
             } else if let Some(kind) = written {
                 Some(crate::compile::stages::plan::item_type(kind))
             } else {
+                let rnode = self.outlined(rt).elems[re.index()].node;
                 match ty.def().item {
                     Some(item) => Some(item.ty),
+                    // A list whose `type` says its entries (a `<sequence
+                    // type="math">`, ADR 0074): an item of that type.
+                    None if ty.entries_by_type() => self
+                        .rd()
+                        .own_entry_kind(ty, rnode)
+                        .map(crate::compile::stages::plan::item_type),
                     None => ty
                         .entry_row()
                         .or_else(|| ty.handle_sel().map(|_| Role::MathValue.ty())),
