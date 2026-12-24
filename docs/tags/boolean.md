@@ -304,11 +304,12 @@ expectedFailures:
             - 'no info at "$l[$i]"'
             - 'no error at "$l[6]"'
     cells:
-        ref: "#3075"
-        reason: "no info at an index past an end that can change, and a literal index past a fixed end is silent"
+        ref: "#4797, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: the info that an index may name nothing is given at load, for every value; the errors at $l[6] show their boxes, as DIAGNOSTICS-1.2 says"
         fails:
-            - 'no error at "$l[6]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
+            - "after the load: shows"
+            - "after step 1 (typeMath): shows"
 ```
 
 ### boolean.chain: a chain of comparisons holds when each adjacent pair does

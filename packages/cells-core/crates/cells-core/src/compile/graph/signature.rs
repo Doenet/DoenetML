@@ -535,31 +535,34 @@ impl<'a, 'c> Signer<'a, 'c> {
                 let mut k = 0;
                 let mut occurrence = 0;
                 let tree: Tree<u32> = tree
-                    .try_expand_leaves(&mut |_, _| {
-                        let mut next = || {
-                            let pos = inputs
-                                .iter()
-                                .position(|&x| x == inputs[k])
-                                .map_or(u32::MAX, |p| p as u32);
-                            let leaf = Tree::Cell {
-                                cell: pos,
-                                math: math[k],
+                    .try_expand_leaves(
+                        &mut |_, _| {
+                            let mut next = || {
+                                let pos = inputs
+                                    .iter()
+                                    .position(|&x| x == inputs[k])
+                                    .map_or(u32::MAX, |p| p as u32);
+                                let leaf = Tree::Cell {
+                                    cell: pos,
+                                    math: math[k],
+                                };
+                                k += 1;
+                                leaf
                             };
-                            k += 1;
-                            leaf
-                        };
-                        let tree = match shaped.get(occurrence).copied().flatten() {
-                            None => next(),
-                            Some((shape, n)) => {
-                                let cells = (0..n).map(|_| next()).collect();
-                                shape
-                                    .tree(cells)
-                                    .unwrap_or_else(|| Tree::Sym("missing".into()))
-                            }
-                        };
-                        occurrence += 1;
-                        Ok::<_, std::convert::Infallible>(tree)
-                    })
+                            let tree = match shaped.get(occurrence).copied().flatten() {
+                                None => next(),
+                                Some((shape, n)) => {
+                                    let cells = (0..n).map(|_| next()).collect();
+                                    shape
+                                        .tree(cells)
+                                        .unwrap_or_else(|| Tree::Sym("missing".into()))
+                                }
+                            };
+                            occurrence += 1;
+                            Ok::<_, std::convert::Infallible>(tree)
+                        },
+                        &|_| false,
+                    )
                     .unwrap_or_else(|never| match never {});
                 hash_of((
                     if *blank {

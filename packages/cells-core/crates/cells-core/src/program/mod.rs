@@ -1,7 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
-use crate::sym::{Engine, Handle};
+use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
 pub mod card_sort;
@@ -1266,8 +1266,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let entries: Vec<f64> = inputs[2..].iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.grid(size(v(0)), size(v(1)), &entries).to_value();
         }
-        SymKind::MatrixSize { cols, .. } => {
-            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+        SymKind::MatrixSize { cols, remembers } => {
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| match remembers {
+                // A matrix input's own value.
+                true => engine.matrix_size(h),
+                false => engine.columned_size(h),
+            });
             out[0] = f64::from(if cols { c } else { r });
         }
         // The blank (a NaN math cell) has blank parts.
@@ -1330,7 +1334,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::MatrixSizeList => {
-            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
+            let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.columned_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
         SymKind::EmptyIfMissing { text: false } => {
@@ -1339,11 +1343,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 None => engine.empty_list().to_value(),
             };
         }
-        SymKind::ListAsTuple => {
-            out[0] = match handle(v(0)) {
-                Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
-                None => v(0),
-            };
+        SymKind::ListAmong { bracket } => {
+            out[0] = engine.list_among(handle(v(0)), bracket);
         }
         SymKind::SetToList => {
             out[0] = match handle(v(0)) {
@@ -1520,6 +1521,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[..3].copy_from_slice(&coeffs.unwrap_or([f64::NAN; 3]));
         }
+        SymKind::FitPoints => {
+            let coords = handle(v(0)).map_or_else(Vec::new, |h| engine.point_list(h));
+            let [m, k] = vector::best_fit_line(&coords);
+            out[..3].copy_from_slice(&if m.is_nan() {
+                [MISSING; 3]
+            } else {
+                [m, -1.0, k]
+            });
+        }
         SymKind::Pack { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = engine.pack(&vals).to_value();
@@ -1585,7 +1595,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::LiveList {
             n,
             width,
-            tuple,
+            bracket,
             kinds,
         } => {
             let live = cells[inputs[0].index()];
@@ -1611,11 +1621,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 }
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
-            out[0] = match entries.len() {
-                0 => MISSING,
-                1 => entries.pop().map_or(MISSING, Handle::to_value),
-                _ if tuple => engine.tuple(&entries).to_value(),
-                _ => engine.list(&entries).to_value(),
+            out[0] = match entries[..] {
+                [] if bracket != Bracketed::Entry => MISSING,
+                [one] if bracket != Bracketed::Entry => one.to_value(),
+                _ => {
+                    let list = engine.list(&entries);
+                    engine.list_among(Some(list), bracket)
+                }
             };
         }
         SymKind::ListOfMath | SymKind::ListOfProducts { .. } => {
@@ -2135,7 +2147,7 @@ fn run_text(
                 MISSING
             } else {
                 let latex = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let shown = format!("\\({}\\)", latex.trim());
+                let shown = text_ops::delimited_latex(latex);
                 match texts {
                     Some(t) => t.intern(&shown),
                     None => f64::NAN,

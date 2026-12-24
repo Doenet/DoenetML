@@ -91,11 +91,6 @@ pub(crate) enum Find {
 /// which no document can answer: the registry's
 /// index-operator-missing-target.
 const NO_TARGET: &str = "doenet-w0134";
-/// An info for an operator with no values at all to look through: the
-/// registry's index-operator-no-values. Only a fact of the source is
-/// reported, an operator with no operands written; a list that is empty
-/// for a while as it runs is not (ADR 0013).
-const NO_VALUES: &str = "doenet-i0049";
 /// A warning for a `<searchSorted>` whose values are not in increasing
 /// order, so it gives 0: the registry's index-operator-values-not-sorted.
 /// Only a fact of the source is reported, values written as literals out
@@ -266,16 +261,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             );
             Wire::constant(0.0)
         }
-        // Nothing to look through: no position.
+        // Nothing written to look through: no position, a warning (#4181).
         _ if pieces.is_empty() => {
-            ctx.warn_with(
-                NO_VALUES,
-                &format!(
-                    "`{}` has no values to look through, so it gives 0, which is not the index of any item.",
-                    ty.tag()
-                ),
-                &[("component", ty.tag().to_string())],
-            );
+            super::no_items_written(ctx);
             Wire::constant(0.0)
         }
         // Texts, compared as text in the tick (ADR 0053), the target read
@@ -379,16 +367,20 @@ fn side_and_unsorted(side: Option<&str>, allow: Option<Option<bool>>) -> Result<
     Ok((right, unsorted))
 }
 
-/// The warning of a `<searchSorted>` (written `tag`) whose values, written
-/// as text, are not in increasing order.
+/// The warning of a `<searchSorted>` (written `tag`) whose values the
+/// DoenetML writes, in it or in a list it names, not in increasing order
+/// (#4352, #4179).
 fn warn_unless_sorted(ctx: &mut PlanCtx<'_, '_>, tag: &str, pieces: &[ListEntry], as_text: bool) {
     // Judged by the comparison the search uses: `2 10` is out of
     // order as text.
-    let texts: Option<Vec<&str>> = pieces
+    let texts: Option<Vec<String>> = pieces
         .iter()
-        .map(|e| match e {
-            ListEntry::Text(_, text) => Some(text.trim()),
-            _ => None,
+        .map(|e| {
+            let text = ctx.entry_written(e)?;
+            // A number written as none is NaN, which the search skips.
+            let skipped =
+                ctx.entry_kind(e) == Some(ValueKind::Number) && real_number(&text).is_none();
+            (!skipped).then_some(text)
         })
         .collect();
     let out_of_order = texts.is_some_and(|t| {

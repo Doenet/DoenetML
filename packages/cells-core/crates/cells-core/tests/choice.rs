@@ -997,3 +997,74 @@ fn an_index_past_a_fixed_end_is_reported_once() {
         .count();
     assert_eq!(past, 1);
 }
+
+/// A copy of an iteration that holds a repeat makes that repeat again, its
+/// names read in the iteration it is written in, before the place of the
+/// copy, and an index after the copy is an index of it (REFERENCES-1.10,
+/// LISTS-2.4, #3811).
+#[test]
+fn a_copy_of_an_iteration_holding_a_repeat_reads_the_iterations_names() {
+    const NESTED: &str = r#"<repeat name="r" for="1 2" valueName="v"><repeat name="i" for="7 8" valueName="w"><math>$v+$w</math></repeat></repeat>"#;
+    for (copy, want) in [
+        (r#"<group extend="$r[2]"/>"#, "2 + 7, 2 + 8"),
+        (r#"<group copy="$r[1]"/>"#, "1 + 7, 1 + 8"),
+        (r#"<repeat copy="$r[2].i"/>"#, "2 + 7, 2 + 8"),
+        (
+            r#"<repeat copy="$r[2].i"/>;<repeat copy="$r[1].i"/>"#,
+            "2 + 7, 2 + 8;1 + 7, 1 + 8",
+        ),
+        (
+            r#"<group name="g" copy="$r[2]"/>;$g;$g[2]"#,
+            "2 + 7, 2 + 8;2 + 7, 2 + 8;2 + 8",
+        ),
+    ] {
+        // A `v` where the copy stands is another.
+        let doc = load(&format!(
+            r#"{NESTED}<section><setup><math name="v">z</math></setup><p name="p">{copy}</p></section>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), want, "{copy}");
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{copy}: {:?}",
+            doc.diagnostics()
+        );
+    }
+    // An attribute's name, following what the reader enters.
+    let mut doc = load(
+        r#"<numberInput name="n" value="2"/><repeat name="r" for="$n 1" valueName="v"><repeatForSequence length="$v" valueName="w"><math>$v+$w</math></repeatForSequence></repeat><p name="p"><group copy="$r[1]"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 + 1, 2 + 2");
+    set(&mut doc, "n", "value", 3.0);
+    assert_eq!(text(&doc, "p"), "3 + 1, 3 + 2, 3 + 3");
+}
+
+/// An index into a group or a select made from a one-pick select reads
+/// what the pick holds, a reference there too, and one past its fixed end
+/// is an error (CHOICES-1.8, DIAGNOSTICS-2.7, #3811).
+#[test]
+fn an_index_into_a_copy_of_a_one_pick_select_reads_what_it_picks() {
+    for options in [
+        "<option><list>1 2 3</list></option>",
+        "<option>$l</option>",
+        "<option>$l</option><option>$l</option>",
+    ] {
+        for tag in ["group", "select"] {
+            let doc = load(&format!(
+                r#"<setup><list name="l">1 2 3</list></setup><select name="s">{options}</select><{tag} name="g" extend="$s"/><p name="p">$g[2]</p><p>$g[4]</p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "p"), "2", "{tag} {options}");
+            let errors: Vec<_> = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .collect();
+            assert_eq!(errors.len(), 1, "{tag} {options}: {errors:?}");
+            assert!(errors[0].message.contains("$g[4]"), "{errors:?}");
+        }
+    }
+}

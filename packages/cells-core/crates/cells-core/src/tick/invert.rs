@@ -1348,50 +1348,42 @@ impl RequestEngine<'_> {
                         let exact = self.exact.remove(&ins.out).is_some();
                         let desired = if as_written {
                             desired
-                        } else if !exact && engine.is_decimal_literal(desired) {
-                            let v = engine.evaluate(desired, None);
-                            engine.num(v)
                         } else {
                             // As the template's post would show it (`1/3`).
-                            engine.simplify(desired)
+                            let d = if exact {
+                                desired
+                            } else {
+                                engine.decimals(desired)
+                            };
+                            engine.simplify(d)
                         };
-                        // A tuple that matches only entry by entry writes
-                        // the entries that run backward; a leaf two
-                        // entries bind takes the first (INTERACTION-2.4).
-                        let binds = if as_written {
-                            engine.template_binds(template, desired).or_else(|| {
-                                let entries = engine.template_entry_binds(template, desired)?;
-                                let mut seen = HashSet::default();
-                                let binds: Vec<_> = entries
-                                    .into_iter()
-                                    .flatten()
-                                    .flatten()
-                                    .filter(|&(cell, _, _)| seen.insert(cell))
-                                    .collect();
-                                (!binds.is_empty()).then_some(binds)
-                            })
-                        } else {
-                            None
-                        };
-                        // A sum of another shape than the value asked: its
-                        // one term that is a leaf whose write lands takes
-                        // what makes the sum the value, the others kept
-                        // (INTERACTION-1.3, CORE-REQUESTS row 168).
-                        let solved = match binds {
-                            Some(_) => None,
-                            None => {
-                                let cells = self.cells;
-                                let value_of = |c: u32, _math: bool| {
-                                    cells.get(c as usize).copied().filter(|v| !v.is_nan())
-                                };
-                                engine.sum_term_values(template, desired, &value_of)
-                            }
-                        };
+                        let binds = as_written
+                            .then(|| engine.template_binds(template, desired))
+                            .flatten();
+                        // A value of another shape than the template: its
+                        // one leaf whose write lands takes what makes it the
+                        // value, the others kept, each entry of a tuple on
+                        // its own (INTERACTION-1.3, INTERACTION-2.4,
+                        // CORE-REQUESTS row 168).
                         let binds = binds.or_else(|| {
-                            solved?
+                            let lands: HashSet<u32> = self
+                                .sym
+                                .engine
+                                .template_leaves(template)
                                 .into_iter()
-                                .find(|&(cell, _, _)| self.lands(CellIdx::new(cell)))
-                                .map(|b| vec![b])
+                                .map(|(cell, _)| cell)
+                                .filter(|&cell| self.lands(CellIdx::new(cell)))
+                                .collect();
+                            let cells = self.cells;
+                            let solved = self.sym.engine.solve_template(
+                                template,
+                                desired,
+                                as_written,
+                                exact || !as_written,
+                                &|c| lands.contains(&c),
+                                &|c| cells.get(c as usize).copied().filter(|v| !v.is_nan()),
+                            );
+                            (!solved.is_empty()).then_some(solved)
                         });
                         let engine = &mut *self.sym.engine;
                         match binds {

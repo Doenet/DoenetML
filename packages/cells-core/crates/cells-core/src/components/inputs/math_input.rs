@@ -218,6 +218,9 @@ pub const EXPR: usize = Props::AT.expr;
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    if let Some(error) = ctx.input_as_content() {
+        return Err(error);
+    }
     let defaults = Defaults {
         digits: ctx.written_attr_nodes("displayDigits").is_none()
             && ctx.written_attr_nodes("displayDecimals").is_none(),
