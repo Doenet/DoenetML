@@ -113,3 +113,25 @@ fn a_sampler_excluding_a_math_input_of_one_number_draws_and_has_its_mean() {
     assert_eq!(common::text(&doc, "p"), "2, 2, 2");
     assert_eq!(common::text(&doc, "q"), "2");
 }
+
+#[test]
+fn a_multivariate_sampler_reads_a_list_of_categories_by_reference_as_its_entries() {
+    // #2987: `numInCategories="$g[1].list"` is the math's entries, one
+    // category each, not one blank (and no core bug, #3011's exclude
+    // splice aside).
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><list name="g"><math>(2,3,4)</math></list><sampleMultivariateRandomNumber name="s" type="hypergeometric" numInCategories="$g[1].list" numDraws="5"/></setup>
+        <p name="a"><sampleMultivariateRandomNumber type="hypergeometric" numInCategories="$g[1].list" numDraws="9"/></p>
+        <p name="b"><boolean>$s.numItems = 3 and $s[1] + $s[2] + $s[3] = 5</boolean></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(common::text(&doc, "a"), "2, 3, 4");
+    assert_eq!(common::text(&doc, "b"), "true");
+}

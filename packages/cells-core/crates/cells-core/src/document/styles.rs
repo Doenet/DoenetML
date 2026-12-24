@@ -40,7 +40,7 @@ impl Document {
         let mut graphical = false;
         let mut at = Some(c);
         while let Some(p) = at {
-            graphical |= self.component_type(p).is_graphical();
+            graphical |= self.component_type(p).draws_in_style_colors();
             let mut k = Some(p);
             while let Some(r) = k {
                 if let Some(v) = self.own_style_number(r, &mut reads) {

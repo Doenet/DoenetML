@@ -119,11 +119,11 @@ impl<'a> Planning<'a> {
     /// The default style number of element `e`: 1 when it or what it is
     /// in is a graphical object, else 0.
     fn style_default(&self, mut t: TemplateId, mut e: ElemId) -> f64 {
-        if self.rd.own_row(t, e).component_type.is_graphical() {
+        if self.rd.own_row(t, e).component_type.draws_in_style_colors() {
             return 1.0;
         }
         while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
-            if row.component_type.is_graphical() {
+            if row.component_type.draws_in_style_colors() {
                 return 1.0;
             }
             (t, e) = (at, ae);
@@ -135,7 +135,7 @@ impl<'a> Planning<'a> {
     /// it starts from draws in a style's colors.
     fn style_walk(&mut self, t: TemplateId, e: ElemId, graphical: bool) -> Result<Found> {
         let row = self.rd.own_row(t, e);
-        let graphical = graphical || row.component_type.is_graphical();
+        let graphical = graphical || row.component_type.draws_in_style_colors();
         self.style_walk_at(t, e, 0, graphical, Some((t, e, row)), 0)
     }
 
@@ -174,7 +174,7 @@ impl<'a> Planning<'a> {
                         // A graphical object's own, which a 0 the DoenetML
                         // gives makes a warning (`warn_style_zero`).
                         if depth == 0
-                            && krow.component_type.is_graphical()
+                            && krow.component_type.draws_in_style_colors()
                             && krow.node != NodeId::NONE
                             && let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = source
                             && !self.ar.style_refs.iter().any(|&(n, ..)| n == krow.node)
@@ -204,7 +204,7 @@ impl<'a> Planning<'a> {
         }
         match self.rd.enclosing_row(t, e) {
             Some((pt, pe, prow)) => {
-                let graphical = graphical || prow.component_type.is_graphical();
+                let graphical = graphical || prow.component_type.draws_in_style_colors();
                 let hops = hops + u32::from(pt != t);
                 self.style_walk_at(pt, pe, hops, graphical, Some((pt, pe, prow)), 0)
             }
