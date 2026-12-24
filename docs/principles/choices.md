@@ -2926,17 +2926,12 @@ expectedFailures:
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
             - 'after the load: no error at "$s.y" quoting ["$s.y"]'
-            - 'after the load: no error at "$c3.w" quoting ["$c3.w"]'
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
             - 'after the load: no error at "$s.y" quoting ["$s.y"]'
-            - 'after the load: no error at "$c3.w" quoting ["$c3.w"]'
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
             - 'after the load: no error at "$cc.x" quoting ["$cc.x"]'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$s.y"'
-            - 'after the load: unexpected error doenet-e0094 at "$c3.w"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$cc.x\"/>"'
             - 'after the load: unexpected warning doenet-w0213 at "$cc.x"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$cc.x\"/>"'
@@ -3404,15 +3399,7 @@ expectedFailures:
         ref: "#3894, #4584"
         reason: "an index after a name in the branches is refused (cells-banned), and one after an iteration's name is cells-not-indexable, errors whose messages don't quote the reference; the math made from $s.cc[1] is refused too"
         fails:
-            - 'after the load: no error at "$s.cc[1]"'
-            - 'after the load: no error at "$s2[2].cc[1]"'
-            - 'after the load: no error at "$outer.cc[1]"'
-            - 'after the load: no error at "$r[1].cc[1]"'
             - 'after the load: no error at "$t.cc[1]"'
-            - 'after the load: unexpected error cells-banned at "$s.cc[1]"'
-            - 'after the load: unexpected error cells-banned at "$s2[2].cc[1]"'
-            - 'after the load: unexpected error cells-banned at "$outer.cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$r[1].cc[1]"'
             - 'after the load: unexpected error cells-banned at "$t.cc[1]"'
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s.cc[1]"'
@@ -3752,14 +3739,10 @@ expectedFailures:
             - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
             - 'after step 2 (load): shows'
             - 'after step 2 (load): no error at "$cc.x[1].value"'
-            - 'after step 2 (load): no error at "$cc.x.value"'
             - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$cc.x.value"'
             - 'after step 3 (load): shows'
             - 'after step 3 (load): no error at "$cc.x[1].value"'
-            - 'after step 3 (load): no error at "$cc.x.value"'
             - 'after step 3 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
-            - 'after step 3 (load): unexpected error cells-unknown-prop at "$cc.x.value"'
 ```
 
 ```yaml case

@@ -684,7 +684,6 @@ expectedFailures:
         reason: "an index past the end of a list field is cells-not-indexable"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[3]'
 ```
 
 ```yaml case
@@ -705,9 +704,6 @@ expectedFailures:
         reason: "an index that is no whole number into a choice field is cells-not-indexable, not e0101; past the end too (#3706)"
         fails:
             - 'no error at "<text extend=\"$a.currentResponses.ci[1.5]\"/>"'
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[1.5]"'
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[3]"'
-            - "after step 1 (choose): p3 shows"
 ```
 
 ```yaml case

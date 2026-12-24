@@ -839,22 +839,10 @@ expectedFailures:
         ref: "#4267, #4452, #4237"
         reason: "an m has no value where a math reads it, an entry back through a math to a text changes nothing, and a text with fixLocation is drawn as movable"
         fails:
-            - "after the load: hm shows"
-            - "after the load: hm2 shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 1 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 2 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 3 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
             - "after step 4 (typeMath): hm2 shows"
             - "after step 4 (typeMath): renders m2: text"
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm\">$m</math>"'
-            - 'after step 4 (typeMath): unexpected error cells-no-default-prop at "<math name=\"hm2\">$m2</math>"'
 ```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it

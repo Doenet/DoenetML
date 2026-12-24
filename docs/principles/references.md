@@ -3636,10 +3636,8 @@ expectedFailures:
         reason: "a math from a function, and a math or a text from an m, are refused"
         fails:
             - "after the load: f1 shows"
-            - "after the load: m1 shows"
             - "after the load: m2 shows"
             - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$f\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<math extend=\"$e\"/>"'
             - 'after the load: unexpected error doenet-e0063 at "<text extend=\"$e\"/>"'
 ```
 
