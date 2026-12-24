@@ -3997,15 +3997,6 @@ expectedFailures:
             - 'after the load: no warning at "lineStyle=\"\""'
             - 'after the load: no warning at "lineWidth=\"\""'
             - 'after the load: no warning at "fillOpacity=\"\""'
-    cells:
-        ref: "#4229"
-        reason: "silent: sizes of null are drawn"
-        fails:
-            - 'after the load: no warning at "markerStyle=\"\""'
-            - 'after the load: no warning at "markerSize=\"\""'
-            - 'after the load: no warning at "lineStyle=\"\""'
-            - 'after the load: no warning at "lineWidth=\"\""'
-            - 'after the load: no warning at "fillOpacity=\"\""'
 ```
 
 ```yaml case
@@ -4093,11 +4084,6 @@ expectedFailures:
             - "after the load: $P.styleNumber is"
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
-            - 'after the load: no warning at "styleNumber=\"\""'
-    cells:
-        ref: "#4229"
-        reason: "no warning"
-        fails:
             - 'after the load: no warning at "styleNumber=\"\""'
 ```
 
