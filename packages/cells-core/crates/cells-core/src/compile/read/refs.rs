@@ -307,6 +307,7 @@ impl<'a> SourceReader<'a> {
             prop: RefProp::of(ty, sel),
             live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
             entries: choices,
+            several: self.chooses_several(ar, rt, x),
         })
     }
 
@@ -8181,6 +8182,8 @@ pub(in crate::compile) struct LiveSequence {
     pub live: RefProp,
     /// How many entries it has, live or not, where the records tell.
     pub entries: Option<usize>,
+    /// Whether it is of a choice input that selects several.
+    pub several: bool,
 }
 
 impl SourceReader<'_> {

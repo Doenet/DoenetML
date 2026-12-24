@@ -68,9 +68,6 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) answer_naming: Option<crate::compile::stages::lint::AnswerNaming>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).

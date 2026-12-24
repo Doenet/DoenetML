@@ -65,3 +65,56 @@ fn a_group_of_a_copy_of_a_group_of_a_collect_names_what_it_gathers() {
     assert_eq!(shown(&doc, "r[2].mi"), "z");
     assert_eq!(shown(&doc, "p"), "＿, z");
 }
+
+/// A repeat's item over a collect of inputs is written nowhere of its own:
+/// a math of it takes a display setting an input it stands for writes, and
+/// none where none does (#3630).
+#[test]
+fn a_math_of_each_input_collected_takes_the_settings_it_writes() {
+    for (inputs, shows) in [
+        (
+            r#"<mathInput prefill="1"/><mathInput prefill="1.23456789"/>"#,
+            "1, 1.23",
+        ),
+        (
+            r#"<mathInput prefill="1.23456789" displayDigits="4"/><mathInput prefill="1.23456789" displayDigits="5"/>"#,
+            "1.235, 1.2346",
+        ),
+        // Each by its own, 10 digits written among them.
+        (
+            r#"<mathInput prefill="1.23456789"/><mathInput prefill="1.23456789" displayDigits="10"/><mathInput prefill="1.23456789" displayDecimals="3"/>"#,
+            "1.23, 1.23456789, 1.235",
+        ),
+        (
+            r#"<mathInput prefill="0.000000000000000001"/><mathInput prefill="0.000000000000000001" displaySmallAsZero="false"/>"#,
+            "0, 1 * 10⁻¹⁸",
+        ),
+    ] {
+        for body in [
+            r#"<list><repeat for="$c" valueName="v"><math>$v</math></repeat></list>"#,
+            r#"<repeat for="$c" valueName="v"><math>$v</math></repeat>"#,
+        ] {
+            let doc = cells_core::testing::test_utils::load(&format!(
+                r#"<group name="g">{inputs}</group><collect name="c" componentType="mathInput" from="$g"/><p name="p">{body}</p>"#
+            ))
+            .unwrap();
+            let p = doc.resolve_path("p").unwrap();
+            assert_eq!(doc.rendered_text(p), shows, "{inputs} {body}");
+            assert_eq!(cells_core::testing::reference::check(&doc), None);
+        }
+    }
+}
+
+/// A copy of an input's value has the input's own 10 digits, which are no
+/// setting to a math holding the input (mathInput.display).
+#[test]
+fn a_copy_of_an_input_keeps_its_ten_digits() {
+    let doc = load(
+        r#"<mathInput name="a" prefill="123.4567891234"/><p name="p">$a|<math extend="$a"/>|$a.value|<math>$a</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        shown(&doc, "p"),
+        "123.4567891|123.4567891|123.4567891|123.46"
+    );
+}
