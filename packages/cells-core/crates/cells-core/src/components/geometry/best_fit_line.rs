@@ -5,7 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{SymKind, VecOp};
 
@@ -81,7 +81,7 @@ component! {
     presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
-        data: Points,
+        data: LivePoints,
     }
     children: None,
     planner: Plan(plan),
@@ -92,7 +92,7 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::BestFitLine);
-    let data = Attrs::of(ctx.record()).data;
+    let (data, live) = live_data(ctx, Attrs::of(ctx.record()).data)?;
     let n = data.len();
     let [m, b, k] = if n == 0 {
         // No data: no line, as the current core's blank equation.
@@ -112,11 +112,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .enumerate()
             .flat_map(|(i, p)| wiring.hidden_point_of(p, attr::data, i))
             .collect();
-        ElemWiring::vector(
-            [at.coeffvar1, at.coeffvar2, at.coeff0],
-            VecOp::BestFitLine { n: byte(n) },
-            args,
-        )
+        let fit = VecOp::BestFitLine { n: byte(n) };
+        match live {
+            None => ElemWiring::vector([at.coeffvar1, at.coeffvar2, at.coeff0], fit, args),
+            // No points give no fit, as no data does, and more than are read
+            // give none either, not one of the first ones: 0 added while
+            // there are some and all are read, else a blank.
+            Some((count, room)) => {
+                let coefficients = wiring.hidden_vector(fit, args);
+                let zero = wiring.hidden(Source::constant(0.0));
+                let count = wiring.hidden(Source::reference(count));
+                let all_read = wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: byte(room) }),
+                    std::iter::once(count)
+                        .chain(std::iter::repeat_n(zero, room))
+                        .collect(),
+                ));
+                [0, 1, 2].map(|k| Wire::computed(OpSpec::Add, vec![coefficients[k], all_read]))
+            }
+        }
     };
     let [x1, y1, x2, y2] = ElemWiring::vector(
         [at.x1, at.y1, at.x2, at.y2],
@@ -152,6 +166,35 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         variables,
     });
     Ok(wiring)
+}
+
+/// The points of `data`, a collect whose count a build decides (points an
+/// action adds) in the place of the points it may gather, as many as are
+/// left of the most a fit reads; and then a reference to how many it
+/// gathers, and how many are read. The missing points are no numbers, which
+/// a fit leaves out.
+#[allow(clippy::type_complexity)]
+fn live_data(
+    ctx: &mut PlanCtx<'_, '_>,
+    data: Vec<GivenPoint>,
+) -> Result<(Vec<GivenPoint>, Option<(RefId, usize)>)> {
+    let room = (MAX_VEC_IN / 2 + 1).saturating_sub(data.len());
+    let mut points = Vec::with_capacity(data.len());
+    let mut live = None;
+    for p in data {
+        match p {
+            GivenPoint::Ref(r) if let Some((count, items)) = ctx.live_points(r, room) => {
+                if live.replace((count, room)).is_some() {
+                    return Err(Error::Unsupported(
+                        "a best-fit line through two collects of points whose counts change".into(),
+                    ));
+                }
+                points.extend(items.into_iter().map(GivenPoint::Ref));
+            }
+            p => points.push(p),
+        }
+    }
+    Ok((points, live))
 }
 
 #[cfg(all(test, feature = "testing"))]

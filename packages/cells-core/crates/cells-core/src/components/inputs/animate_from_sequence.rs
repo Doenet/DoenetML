@@ -254,7 +254,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         let length = match &attrs.length {
             None => None,
-            Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) => Some(*v),
+            Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(*v),
             Some(_) => {
                 return Err(Error::Unsupported(
                     "<animateFromSequence type=\"letters\"> whose `length` is no number".into(),

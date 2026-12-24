@@ -79,6 +79,7 @@ const FUNCS: &[Func] = &[
     Func::Min,
     Func::Max,
     Func::Clamp,
+    Func::Mod,
     Func::Sqrt,
     Func::Cbrt,
     Func::Abs,

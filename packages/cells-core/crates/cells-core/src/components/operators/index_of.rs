@@ -9,7 +9,10 @@
 //! looks like): texts compare as text ([`SymKind::TextFind`]), booleans
 //! (`type="boolean"`) false before true.
 
-use super::sort::{Mode, Operand, Pieces, operand_ports, operands_of, pieces_of};
+use super::sort::{
+    Mode, Operand, Pieces, converting, mode_of, one_type, operand_ports, operands_of, pieces_of,
+    real_number,
+};
 use super::{PieceKind, operands};
 use crate::compile::api::*;
 use crate::compile::ir::{Leaf, Sel};
@@ -100,6 +103,69 @@ const NO_VALUES: &str = "doenet-i0049";
 /// (ADR 0013).
 const NOT_SORTED: &str = "doenet-w0164";
 
+/// A warning for a `<searchSorted>` target written as no number, among
+/// numbers: it takes no part in their ordering, so it never has a place
+/// (LISTS-2.12, #1965).
+const NO_PLACE: &str = "cells-target-no-place";
+
+/// What the operands `ops` of an element of type `ty` are compared as
+/// (LISTS-2.5): the type `written` for them, which converts each, else the
+/// one they share, decided at load, a mix `doenet-e0076` (#4396).
+fn compared_as(
+    ty: crate::components::ComponentType,
+    written: Option<&str>,
+    read: Pieces,
+    ops: &mut [Operand],
+) -> Result<Mode> {
+    let Some(written) = written else {
+        one_type(ty, ops, false)?;
+        return mode_of(ty, ops);
+    };
+    if let Some(mode) = converting(written, ops) {
+        return Ok(mode);
+    }
+    let has = |k: ValueKind| ops.iter().any(|o| o.kind == k);
+    Ok(if has(ValueKind::Text) {
+        Mode::Text
+    } else if read == Pieces::Boolean {
+        Mode::Boolean
+    } else if has(ValueKind::Math) {
+        Mode::Math
+    } else {
+        Mode::Number
+    })
+}
+
+/// Whether the target written as `text` can have no place among `pieces`:
+/// an expression with no numerical value, where each of them is a number.
+/// One that doesn't parse has its own warning.
+fn never_placed(ctx: &PlanCtx<'_, '_>, text: &str, pieces: &[ListEntry]) -> bool {
+    let mut engine = crate::sym::Engine::new();
+    let symbol = engine
+        .parse(text.trim())
+        .is_ok_and(|h| engine.evaluate(h, None).is_nan());
+    symbol
+        && !pieces.is_empty()
+        && pieces.iter().all(|e| match e {
+            ListEntry::Text(_, t) => real_number(t).is_some(),
+            _ => ctx.entry_kind(e) == Some(ValueKind::Number),
+        })
+}
+
+/// The warning of a `<searchSorted>` target, written as `text`, that is
+/// [`never_placed`], at `target`.
+fn warn_no_place(ctx: &mut PlanCtx<'_, '_>, text: &str) {
+    ctx.warn_at_attribute(
+        "target",
+        NO_PLACE,
+        &format!(
+            "`{}` is not a number, so it has no place among the numbers of this `<searchSorted>`, which gives 0.",
+            text.trim()
+        ),
+        &[],
+    );
+}
+
 /// Its `value`: an instruction over the target, for the two that take
 /// one, and a hidden port per operand ([`operands`]).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
@@ -159,10 +225,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // a sort orders them, when any is one (plain text is maths, TYPES-2.6,
     // #4535), else as numbers.
     let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
-    let ops = operands_of(ctx, pieces.clone(), read)?;
-    let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
-    let as_boolean = !as_text && read == Pieces::Boolean;
-    let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
+    let mut ops = operands_of(ctx, pieces.clone(), read)?;
+    let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops)?;
+    let as_text = compared == Mode::Text;
+    let as_boolean = compared == Mode::Boolean;
+    let as_math = compared == Mode::Math;
     // A `<searchSorted>` of one places its operand among the live items:
     // the missing value past the count is before nothing, so it moves no
     // position, sorted or not (ADR 0129).
@@ -174,6 +241,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     }
     if find == Find::Place && !unsorted {
         warn_unless_sorted(ctx, ty.tag(), &pieces, as_text);
+    }
+    if find == Find::Place
+        && !as_text
+        && !as_boolean
+        && let Some(text) = attrs.target.as_ref().and_then(|t| ctx.source_text(t))
+        && never_placed(ctx, &text, &pieces)
+    {
+        warn_no_place(ctx, &text);
     }
     let sym_mode = if as_text { Mode::Text } else { Mode::Math };
     let pieces_len = pieces.len();
@@ -365,13 +440,13 @@ fn target_port(
     }
     let id = GivenId::Attr(attr::target, 0);
     // A boolean literal, which the attribute reads as a number.
-    if let (Mode::Boolean, Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = (mode, &target) {
+    if let (Mode::Boolean, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = (mode, &target) {
         let v = if *v != 0.0 && !v.is_nan() { 1.0 } else { 0.0 };
         return Ok(wiring.hidden_wire(Wire::given(id, v)));
     }
     let Some(text) = ctx.source_text(&target) else {
         // A number, among maths.
-        if let (Mode::Math, Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) = (mode, &target) {
+        if let (Mode::Math, Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) = (mode, &target) {
             let number = wiring.hidden_wire(Wire::given(id, *v));
             return Ok(wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::NumberAsMath {
@@ -505,10 +580,11 @@ pub(crate) mod list {
         // reads them (row 175).
         let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
         let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
-        let ops = operands_of(ctx, pieces.clone(), read)?;
-        let as_text = ops.iter().any(|o| o.kind == ValueKind::Text);
-        let as_boolean = !as_text && read == Pieces::Boolean;
-        let as_math = !as_text && !as_boolean && ops.iter().any(|o| o.kind == ValueKind::Math);
+        let mut ops = operands_of(ctx, pieces.clone(), read)?;
+        let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops)?;
+        let as_text = compared == Mode::Text;
+        let as_boolean = compared == Mode::Boolean;
+        let as_math = compared == Mode::Math;
         // A `<searchSorted>` of one places each target among its live
         // items, as above.
         if !piece_counts.is_empty() && (!piece_trailing || as_text || as_boolean || as_math) {
@@ -518,6 +594,15 @@ pub(crate) mod list {
         }
         if place && !unsorted {
             warn_unless_sorted(ctx, &tag, &pieces, as_text);
+        }
+        if place && !as_text && !as_boolean {
+            for target in &targets {
+                if let ListEntry::Text(_, text) = target
+                    && never_placed(ctx, text, &pieces)
+                {
+                    warn_no_place(ctx, text);
+                }
+            }
         }
         let mode = if as_text {
             Mode::Text
@@ -557,12 +642,7 @@ pub(crate) mod list {
                             id,
                             f64::from(u8::from(text.trim().eq_ignore_ascii_case("true"))),
                         ),
-                        _ => Wire::given(
-                            id,
-                            text.trim()
-                                .parse::<f64>()
-                                .unwrap_or(crate::program::MISSING),
-                        ),
+                        _ => Wire::given(id, real_number(&text).unwrap_or(crate::program::MISSING)),
                     };
                     let target = wiring.hidden_wire(wire);
                     entries.push(position(
