@@ -56,7 +56,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *@zOffset                          #2866
 *@zThreshold                       #2866
 *.absoluteMeasurements             #2866
-*.additionalFunctionNames          #2866
 *.allIterates                      #2866
 *.allowDilation                    #2866
 *.alwaysVisible                    #2866
@@ -75,7 +74,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.currentResponse                  #2866
 *.curvatureChangePoints            #2866
 *.data                             #2866
-*.derivVariables                   #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
@@ -105,7 +103,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.numCharacters                    #2866
 *.numComponents                    #2866
 *.numCurvatureChangePoints         #2866
-*.numDerivatives                   #2866
 *.numDimensionsForConstraints      #2866
 *.numListItems                     #2866
 *.numSubmittedResponses            #2866
@@ -118,8 +115,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.preserveSimilarity               #2866
-*.removedFunctionNames             #2866
-*.resetFunctionNames               #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
