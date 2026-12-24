@@ -998,3 +998,33 @@ fn a_contrast_diagnostic_marks_the_attribute_that_sets_the_color() {
         ["lineOpacity", "lineOpacity"]
     );
 }
+
+/// A tag made from a name a `<conditionalContent>` with no `<else>`
+/// declares is missing while no case is shown: an info at the tag, decided
+/// at load (VALUES-1.2, `doenet-i0055`); with an `<else>`, none.
+#[test]
+fn a_tag_from_a_name_in_a_conditional_with_no_else_is_an_info() {
+    let infos = |src: &str| -> Vec<String> {
+        load(src)
+            .unwrap()
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-i0055")
+            .map(|d| d.message.clone())
+            .collect()
+    };
+    let without = infos(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="m">x</math><number name="n">2</number></case></conditionalContent>
+<math extend="$cc.m"/><number extend="$cc.n.value"/>"#,
+    );
+    assert_eq!(without.len(), 2, "{without:?}");
+    assert!(
+        without[0].contains("$cc.m") && without[0].contains("<else>"),
+        "{without:?}"
+    );
+    let with = infos(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="m">x</math></case><else><math name="m">y</math></else></conditionalContent>
+<math extend="$cc.m"/>"#,
+    );
+    assert!(with.is_empty(), "{with:?}");
+}

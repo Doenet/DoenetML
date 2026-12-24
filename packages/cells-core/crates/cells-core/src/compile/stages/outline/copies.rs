@@ -140,6 +140,13 @@ impl Outlining<'_> {
             // that option's content, cloned and read through the path, so
             // the clones are the pick's own, its draws included (#3894).
             None if let Some(b) = self.one_option_pick(t, p) => (b, ROOT_SCOPE),
+            // An iteration of a repeat (`<group extend="$r[2]"/>`):
+            // its content, cloned and read through the path, as a pick's
+            // (REFERENCES-1.10, #3811).
+            None if let Some(it) = self.one_iteration(t, p) => {
+                self.settled.iteration_copies.insert((t, e), p);
+                (it, ROOT_SCOPE)
+            }
             // A pick of a select of several options, each holding one
             // element: the copy holds a select picking as that pick does,
             // each option a copy of its element read through the pick
@@ -208,6 +215,37 @@ impl Outlining<'_> {
 
     /// The one option's template of the select whose pick reference `p`
     /// ends at, by a literal index, with no prop: `$o[2]`, `$o[2].p[1]`.
+    /// The iteration template of the repeat reference `p` of template `t`
+    /// ends in, by a literal index, when the path before is elements
+    /// alone and reads no prop: `$r[2]`.
+    fn one_iteration(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
+        let plan = &self.ar.refs[p.index()];
+        let n = plan.steps.len();
+        if plan.prop.is_some() || !plan.entries.is_empty() || n < 2 {
+            return None;
+        }
+        // A literal index only: a whole component is not read through a
+        // cell (`$r[$k]` stays refused, #3811).
+        let Step::Iter(ip) = &plan.steps[n - 1] else {
+            return None;
+        };
+        ip.constant_value()?;
+        let Step::Elem(x) = plan.steps[n - 2] else {
+            return None;
+        };
+        if !plan.steps[..n - 2]
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let st = self.rd().template_up(t, plan.hops);
+        match self.outlined(st).elems[x.index()].body {
+            Body::Repeat { template } => Some(template),
+            _ => None,
+        }
+    }
+
     fn one_option_pick(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
         let plan = &self.ar.refs[p.index()];
         let n = plan.steps.len();
@@ -898,6 +936,28 @@ impl Outlining<'_> {
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
             return Ok(None);
+        }
+        // A tag made from a name a `<conditionalContent>` with no `<else>`
+        // declares is missing while no case is shown: an info at it, decided
+        // at load (VALUES-1.2, CHOICES-1.5, `doenet-i0055`).
+        if let Some(choice) = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
+            Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
+            _ => None,
+        }) && self.settled.choices[choice.index()].reactive
+            && !self.settled.choices[choice.index()]
+                .conditions
+                .iter()
+                .any(|c| c.is_none())
+        {
+            let written = self.dast.macro_written(m);
+            let tag = self.dast.str(node).to_string();
+            self.ar.warn(
+                node,
+                "doenet-i0055",
+                &format!(
+                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
+                ),
+            );
         }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what

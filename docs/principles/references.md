@@ -298,28 +298,19 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#3075, #4455, #4592"
-        reason: "a tag made from a name in a conditionalContent with no else has no info; a missing boolean is a blank, not false, and a missing point (＿, ＿)"
+        ref: "#4455, #4592, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a missing boolean is a blank, not false, and a missing point (＿, ＿); and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
             - "after the load: r shows"
-            - 'after the load: no info at "<math extend=\"$cc.m\"/>"'
-            - 'after the load: no info at "<number extend=\"$cc.n\"/>"'
-            - 'after the load: no info at "<text extend=\"$cc.t\"/>"'
-            - 'after the load: no info at "<math extend=\"$cc.n\"/>"'
-            - 'after the load: no info at "<text extend=\"$cc.n\"/>"'
-            - 'after the load: no info at "<number extend=\"$cc.n.value\"/>"'
-            - 'after the load: no info at "<math extend=\"$cc.P.x\"/>"'
-            - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
-            - 'after the load: no info at "<point extend=\"$cc.P\"/>"'
-            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.m\"/>"'
-            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n\"/>"'
-            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.t\"/>"'
-            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.n\"/>"'
-            - 'after step 2 (setBoolean): no info at "<text extend=\"$cc.n\"/>"'
-            - 'after step 2 (setBoolean): no info at "<number extend=\"$cc.n.value\"/>"'
-            - 'after step 2 (setBoolean): no info at "<math extend=\"$cc.P.x\"/>"'
-            - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
-            - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.m\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.n\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.n\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n.value\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.P.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<boolean extend=\"$cc.B\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<point extend=\"$cc.P\"/>"'
 ```
 
 ```yaml case

@@ -28,49 +28,33 @@
 
 # Every public property and attribute of the shared tags: a name no tag has,
 *@addControls                      #2866
-*@allowedErrorInNumbers            #2866
-*@allowedErrorIsAbsolute           #2866
 *@angleThreshold                   #2866
-*@caseInsensitiveMatch             #2866
 *@controlOrder                     #2866
 *@controlsPosition                 #2866
 *@derivVariable                    #2866
 *@derivVariables                   #2866
-*@disableAfterCorrect              #2866
-*@displayDigitsForResponses        #2866
 *@displayValues                    #2866
 *@dz                               #2866
-*@expandOnCompare                  #2866
 *@extrapolateBackward              #2866
 *@extrapolateForward               #2866
 *@feedbackCodes                    #2866
-*@feedbackText                     #2866
 *@hideOffGraphIndicators           #2866
-*@includeErrorInNumberExponents    #2866
 intComma@isLatex                   #2866  a number here, the current core's text (formatted.rs)
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
-*@matchBlanks                      #2866
-*@matchByExactPositions            #2866
 *@nearestPointAsCurve              #2866
-*@numAwardsCredited                #2866
 *@numPeriodicSetMatchesRequired    #2866
-*@numSignErrorsMatched             #2866
 *@periodic                         #2866
 *@referencesAreResponses           #2866
 *@rotationHandleVertices           #2866
 *@showCoordsWhenDragging           #2866
-*@simplifyOnCompare                #2866
-*@symbolicEquality                 #2866
-*@unorderedCompare                 #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@z                                #2866
 *@zOffset                          #2866
 *@zThreshold                       #2866
 *.absoluteMeasurements             #2866
-*.additionalFunctionNames          #2866
 *.allIterates                      #2866
 *.allowDilation                    #2866
 *.alwaysVisible                    #2866
@@ -89,7 +73,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.currentResponse                  #2866
 *.curvatureChangePoints            #2866
 *.data                             #2866
-*.derivVariables                   #2866
 *.domain                           #2866
 *.dz                               #2866
 *.effectiveRenderer                #2866
@@ -119,7 +102,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.numCharacters                    #2866
 *.numComponents                    #2866
 *.numCurvatureChangePoints         #2866
-*.numDerivatives                   #2866
 *.numDimensionsForConstraints      #2866
 *.numListItems                     #2866
 *.numSubmittedResponses            #2866
@@ -132,8 +114,6 @@ intComma@isLatex                   #2866  a number here, the current core's text
 *.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.preserveSimilarity               #2866
-*.removedFunctionNames             #2866
-*.resetFunctionNames               #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.simplify                         #2866
@@ -424,6 +404,8 @@ point.latex                        #2866
 pretzel@colorCorrectness           #2866
 pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
+pretzel@disableAfterCorrect        #2866
+pretzel@displayDigitsForResponses  #2866
 product@createIntervals            #2866
 product@createVectors              #2866
 ref.text                           #2866
@@ -505,3 +487,9 @@ yLabel@anchor                      #2866
 yLabel@draggable                   #2866
 yLabel@positionFromAnchor          #2866
 yLabel.draggable                   #2866
+
+cardSort@disableAfterCorrect       #2866
+cardSort@displayDigitsForResponses #2866
+matching@disableAfterCorrect       #2866
+matching@displayDigitsForResponses #2866
+hasSameFactoring@numSignErrorsMatched #2866  refused: the current core compares by it, not modelled in its factoring here (has_same_factoring.rs)
