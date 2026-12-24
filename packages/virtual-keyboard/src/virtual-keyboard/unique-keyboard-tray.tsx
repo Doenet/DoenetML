@@ -67,6 +67,12 @@ type VirtualKeyboardState = {
     lastRenderedTranslate?: Translator;
     /** Whether the tray last rendered with its keys deferred. */
     lastRenderedDeferKeys?: boolean;
+    /**
+     * Whether the tray's `MathJaxContext` wraps only its keys, so MathJax
+     * is loaded only once they are drawn: decided by the tray's first
+     * render, deferred or not, and kept for its life. `null` until then.
+     */
+    keysContextInside: boolean | null;
     lastActiveRegistrationId: number | null;
     nextRegistrationId: number;
     handleFocusChange?: () => void;
@@ -84,6 +90,7 @@ const virtualKeyboardState: VirtualKeyboardState =
         keyboardDomNode: null,
         keyboardReactRoot: null,
         keyboardMathJaxAbort: null,
+        keysContextInside: null,
         registrations: [],
         lastActiveRegistrationId: null,
         nextRegistrationId: 0,
@@ -315,8 +322,20 @@ function rerenderTray() {
     }
     virtualKeyboardState.lastRenderedTranslate = translate;
     virtualKeyboardState.lastRenderedDeferKeys = deferKeys;
+    if (
+        virtualKeyboardState.keyboardReactRoot &&
+        virtualKeyboardState.keysContextInside === null
+    ) {
+        virtualKeyboardState.keysContextInside = deferKeys;
+    }
     virtualKeyboardState.keyboardReactRoot?.render(
-        renderTray(theme, translate, direction, deferKeys),
+        renderTray(
+            theme,
+            translate,
+            direction,
+            deferKeys,
+            virtualKeyboardState.keysContextInside ?? false,
+        ),
     );
 }
 
@@ -330,11 +349,13 @@ function TrayWithSharedOpenState({
     translate,
     direction,
     deferKeys,
+    wrapKeys,
 }: {
     theme: "dark" | "light" | undefined;
     translate: Translator | undefined;
     direction: Direction | undefined;
     deferKeys: boolean;
+    wrapKeys?: (keys: React.ReactNode) => React.ReactNode;
 }) {
     const open = React.useSyncExternalStore(
         subscribeToTrayOpen,
@@ -348,6 +369,7 @@ function TrayWithSharedOpenState({
             translate={translate}
             direction={direction}
             deferKeys={deferKeys}
+            wrapKeys={wrapKeys}
             open={open}
             onOpenChange={(nextOpen) => setTrayOpen(nextOpen, { byUser: true })}
             onClick={(e) => {
@@ -363,20 +385,36 @@ function renderTray(
     translate: Translator | undefined,
     direction: Direction | undefined,
     deferKeys: boolean,
+    keysContextInside: boolean,
 ) {
-    return (
+    const withMathJax = (children: React.ReactNode) => (
         <MathJaxContext
             config={mathjaxConfig}
             version={4}
             signal={virtualKeyboardState.keyboardMathJaxAbort?.signal}
         >
+            {children}
+        </MathJaxContext>
+    );
+    if (keysContextInside) {
+        // A tray created with its keys deferred loads MathJax with them.
+        return (
             <TrayWithSharedOpenState
                 theme={theme}
                 translate={translate}
                 direction={direction}
                 deferKeys={deferKeys}
+                wrapKeys={withMathJax}
             />
-        </MathJaxContext>
+        );
+    }
+    return withMathJax(
+        <TrayWithSharedOpenState
+            theme={theme}
+            translate={translate}
+            direction={direction}
+            deferKeys={deferKeys}
+        />,
     );
 }
 
@@ -481,6 +519,7 @@ export function UniqueKeyboardTray({
                 // reach MathJax with a null element and reject unhandled.
                 virtualKeyboardState.keyboardMathJaxAbort?.abort();
                 virtualKeyboardState.keyboardMathJaxAbort = null;
+                virtualKeyboardState.keysContextInside = null;
                 if (virtualKeyboardState.keyboardReactRoot) {
                     // React insists we asynchronously unmount.
                     const root = virtualKeyboardState.keyboardReactRoot;

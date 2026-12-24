@@ -68,6 +68,7 @@ export function KeyboardTray({
     translate,
     direction,
     deferKeys = false,
+    wrapKeys,
 }: {
     onClick: OnClick;
     /**
@@ -101,6 +102,9 @@ export function KeyboardTray({
      * before its keys are typeset slides in once they are. Off by default.
      */
     deferKeys?: boolean;
+    /** Wraps the keys once drawn: the tray's `MathJaxContext`, when MathJax
+     * is to load only with them. */
+    wrapKeys?: (keys: React.ReactNode) => React.ReactNode;
 }) {
     const t = translate ?? untranslated;
     // Once drawn, the keys stay: closing the tray only slides it away.
@@ -244,7 +248,11 @@ export function KeyboardTray({
                 >
                     &times;
                 </button>
-                {keysWanted ? <ManagedKeyboard onClick={onClick} /> : null}
+                {keysWanted
+                    ? (wrapKeys ?? ((keys) => keys))(
+                          <ManagedKeyboard onClick={onClick} />,
+                      )
+                    : null}
             </div>
         </div>,
         document.body,
