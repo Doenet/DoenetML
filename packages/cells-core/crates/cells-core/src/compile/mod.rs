@@ -531,13 +531,28 @@ fn plan_and_check<T>(
                 errors.extend(warnings);
                 return Ok((plans, checked));
             }
-            Err(f) => restart(
-                &mut boxed,
-                &mut cycle_boxed,
-                &mut naming_nothing,
-                errors,
-                vec![f],
-            )?,
+            Err(f) => {
+                // A warning at a reference written in the attribute the
+                // error marks says why it fails (a boolean in a selection's
+                // `to`, VALUES-1.4): kept, as the element boxed next plans
+                // that attribute no more.
+                if let Error::AtAttr { attr, .. } = &f.error
+                    && let Some(n) = f.node
+                    && let Some(a) = dast.attr(n, attr)
+                {
+                    let inside = dast.attr_children(a);
+                    errors.extend(warnings.into_iter().filter(|d| {
+                        d.kind == Kind::Warning && d.node.is_some_and(|w| inside.contains(&w))
+                    }));
+                }
+                restart(
+                    &mut boxed,
+                    &mut cycle_boxed,
+                    &mut naming_nothing,
+                    errors,
+                    vec![f],
+                )?
+            }
         }
     }
 }
