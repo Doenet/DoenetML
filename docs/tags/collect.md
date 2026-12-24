@@ -344,11 +344,9 @@ expectedFailures:
         fails:
             - 'after step 2 (typeMath): no info at "$c[3]"'
     cells:
-        ref: "#3848, #3847, #3075"
-        reason: "the collect gathers the number in a case not shown, <sum>$c</sum> has no value, and the index past the end gives no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the index past the end gives no info: its count is known only as the document runs"
         fails:
-            - "after the load: shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$c[3]"'
 ```
 

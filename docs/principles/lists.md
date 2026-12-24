@@ -1248,12 +1248,10 @@ expectedFailures:
             - "after step 3 (typeMath): p3 shows"
             - 'after step 3 (typeMath): no info at "$which[2]"'
     cells:
-        ref: "#4235, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a sum of no results is a blank, not 0 (#4235); an index past an end that can change, or a list of none, has no info: diagnostics are of the compile stage only (#3949, decided 2026-12-21; ADR 0013)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index past an end that can change, or a list of none, has no info: diagnostics are of the compile stage only (#3949, decided 2026-12-21; ADR 0013)"
         fails:
             - 'after step 2 (typeMath): no info at "$which[2]"'
-            - 'after step 3 (typeMath): shows'
-            - 'after step 3 (typeMath): p3 shows'
             - 'after step 3 (typeMath): no info at "$which"'
             - 'after step 3 (typeMath): no info at "$which[2]"'
 ```
