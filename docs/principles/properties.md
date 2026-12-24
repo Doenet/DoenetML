@@ -301,6 +301,14 @@ steps:
           shows: "[graph: point] [3]"
           references:
               - { ref: $coords.text, value: "(3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$(P.x1)"'
+            - 'after step 1 (typeMath): unexpected warning cells-entry-name at "$(P.x1)"'
+            - 'after step 2 (reload): unexpected warning cells-entry-name at "$(P.x1)"'
 ```
 
 ```yaml case
@@ -324,6 +332,13 @@ steps:
           references:
               - { ref: $coords.text, value: "(3, 2)" }
               - { ref: $A1.text, value: "(3, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$(P.x1)"'
+            - 'after step 1 (typeMath): unexpected warning cells-entry-name at "$(P.x1)"'
 ```
 
 ```yaml case
@@ -384,13 +399,6 @@ steps:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "an entry name is read with no warning"
-        fails:
-            - 'after the load: no warning at "$m.x4"'
-            - 'after step 1 (typeMath): no warning at "$m.x4"'
-            - 'after step 2 (typeMath): no warning at "$m.x4"'
-    cells:
-        ref: "#3448"
         reason: "an entry name is read with no warning"
         fails:
             - 'after the load: no warning at "$m.x4"'
@@ -599,7 +607,7 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949, #4587"
+        ref: "#3949 (decided 2026-12-21; ADR 0013), #4587"
         reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013)), and a list of points read whole is several cells"
         fails:
             - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
@@ -673,7 +681,7 @@ steps:
     - { do: typeMath, name: n, value: "2", expect: { showsOf: [{ name: p, shows: "7|7|9|8, 10|7, 9|(8, 10) (7, 9)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info at an index a reader enters into what has a length fixed at the load, decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$v.xs[$n].latex"'
@@ -780,7 +788,6 @@ expectedFailures:
         reason: "a literal index past the end of a list of points is silent, a blank"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$pl[5].x.latex"'
 ```
 
 ```yaml case
@@ -888,12 +895,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$P.x1"'
             - 'after the load: no warning at "$P.x2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$P.x1"'
-            - 'after the load: no warning at "$P.x2"'
 ```
 
 ```yaml case
@@ -927,11 +928,11 @@ expectedFailures:
             - 'after the load: no warning at "$t.vertex1"'
             - 'after the load: no warning at "$t.vertexX1_2"'
     cells:
-        ref: "#3448"
-        reason: "read with no warning"
+        ref: "#3448, #4786"
+        reason: "the entry name's warning is compile-stage, so it stays through the steps, which don't list it (PROPERTIES-1.5)"
         fails:
-            - 'after the load: no warning at "$t.vertex1"'
-            - 'after the load: no warning at "$t.vertexX1_2"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$t.vertex1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$t.vertexX1_2"'
 ```
 
 ```yaml case
@@ -970,11 +971,13 @@ expectedFailures:
             - 'after the load: no warning at "$l.endpoint1"'
             - 'after the load: no warning at "$l.endpoint2"'
     cells:
-        ref: "#3448"
-        reason: "read with no warning"
+        ref: "#3448, #4786"
+        reason: "the entry name's warning is compile-stage, so it stays through the steps, which don't list it (PROPERTIES-1.5)"
         fails:
-            - 'after the load: no warning at "$l.endpoint1"'
-            - 'after the load: no warning at "$l.endpoint2"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.endpoint1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.endpoint2"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.endpoint1"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.endpoint2"'
 ```
 
 ```yaml case
@@ -996,14 +999,6 @@ expectedFailures:
             - 'after the load: no warning at "$v.x2"'
             - 'after the load: no warning at "$v.headX1"'
             - 'after the load: no warning at "$v.headX2"'
-    cells:
-        ref: "#3448"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$v.x1"'
-            - 'after the load: no warning at "$v.x2"'
-            - 'after the load: no warning at "$v.headX1"'
-            - 'after the load: no warning at "$v.headX2"'
 ```
 
 ```yaml case
@@ -1017,12 +1012,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3446"
-        reason: "read with no warning"
-        fails:
-            - 'after the load: no warning at "$m.x1"'
-            - 'after the load: no warning at "$m.x4"'
-    cells:
-        ref: "#3448"
         reason: "read with no warning"
         fails:
             - 'after the load: no warning at "$m.x1"'

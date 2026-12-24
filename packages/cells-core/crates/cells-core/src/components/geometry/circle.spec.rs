@@ -182,6 +182,8 @@ spec! {
                     <triangle name="t" vertices="(1,2) (3,5) (-5,2)"/>
                     <circle name="c" through="$t.vertex1 $t.vertex2 $t.vertex3"/>
                   </graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name", "cells-entry-name"]
         expect {
             "c.numericalCenter" = (-2.0, 37.0 / 6.0),
             "c.radius" = 949f64.sqrt() / 6.0,
@@ -195,6 +197,8 @@ spec! {
                     <circle name="c" through="$t.vertex1 $t.vertex2 $t.vertex3"/>
                     <point name="x">($c.center.x, $fixedZero)</point>
                   </graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name", "cells-entry-name"]
         request { "fixedZero.value" = 5 }
         dropped(1)
         // The y request lands on the fixed zero; x moves the circle.
@@ -226,6 +230,8 @@ spec! {
                   </graph>
                   <number name="alternate">$c.throughPointX2_1</number>
                   <number name="past">$c.throughX3</number>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name", "cells-entry-name"]
         expect {
             "c.throughPoint2" = (4, 0), "c.throughX1" = 0, "q.coords" = (4, 0),
             "alternate.value" = 4, "past.value" = crate::program::MISSING,
@@ -263,6 +269,8 @@ spec! {
                     </conditionalContent>
                   </graph>
                   <number name="x3">$cc.c.throughX3</number>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name"]
         expect { "x3.value" = 2 }
         request { "b.value" = 1 }
         expect { "x3.value" = crate::program::MISSING }

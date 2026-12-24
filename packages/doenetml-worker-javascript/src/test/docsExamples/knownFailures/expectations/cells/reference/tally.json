@@ -1,9 +1,4 @@
 {
-    "reference/tally.mdx#0b7e76c0cc": {
-        "ref": "#4180",
-        "reason": "2x and 2*x are two categories as maths, and the categories show only the first",
-        "fails": ["after the load: shows"]
-    },
     "reference/tally.mdx#7ab8f6d758": {
         "ref": "#4180",
         "reason": "no info that values matched none of the declared categories",

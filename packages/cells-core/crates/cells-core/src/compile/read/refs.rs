@@ -2435,7 +2435,9 @@ impl<'a> SourceReader<'a> {
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
-                            Body::Repeat { .. } => true,
+                            // In a select's one option, the same in every
+                            // pick: indexed as written (#3901).
+                            Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => false,
                         }
@@ -2507,7 +2509,9 @@ impl<'a> SourceReader<'a> {
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
-                            Body::Repeat { .. } => true,
+                            // In a select's one option, the same in every
+                            // pick: indexed as written (#3901).
+                            Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => false,
                         }
@@ -2774,6 +2778,20 @@ impl<'a> SourceReader<'a> {
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
+                            // A name made for an entry by rule is still read,
+                            // with a warning that suggests the index form
+                            // (PROPERTIES-1.5, #3448).
+                            if (sel.is_some() || named_entry(name).is_some())
+                                && component_type.is_entry_name(name)
+                            {
+                                ar.warn(
+                                    m,
+                                    "cells-entry-name",
+                                    &format!(
+                                        "`${display}` reads an entry by the name made for it, `{name}`, which is deprecated: read it by an index instead (as `$P[2]` or `$P.xs[2]` for a point's second coordinate, `$g.vertices[2]` for a polygon's second vertex)"
+                                    ),
+                                );
+                            }
                             let prop_of = |sel| RefProp::of(component_type, sel);
                             // `$c.nextControls[2]`, `$c.nextControls[2][1]`,
                             // `$c.nextControls[2].x`: a point of a named
@@ -5139,6 +5157,33 @@ impl<'a> SourceReader<'a> {
     /// What interface path `path` names in branch `b`: the empty path is
     /// the branch's one component (an extend of a reactive choice whose
     /// cases each hold one, ADR 0076 §5).
+    /// The element reference `p` names in the one option of a select,
+    /// read through a pick (`$o[2].r`): the same element in every pick,
+    /// so what is written there (#3901). None for any other path.
+    pub(in crate::compile) fn one_option_target(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        let (Some(Step::Iface(cid, path)), Some(Step::Item(Collection::Picks, _))) =
+            (plan.steps.last(), plan.steps.iter().rev().nth(1))
+        else {
+            return None;
+        };
+        let def = self.choice(*cid);
+        let [b] = def.branches[..] else {
+            return None;
+        };
+        if def.reactive || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        match self.iface_hit(b, path) {
+            NameHit::One(x) => Some((b, x)),
+            _ => None,
+        }
+    }
+
     pub(in crate::compile) fn iface_hit(&self, b: TemplateId, path: &[NameId]) -> NameHit {
         if path.is_empty() {
             return self.one_elem(b).map_or(NameHit::None, NameHit::One);

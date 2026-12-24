@@ -1167,7 +1167,6 @@ expectedFailures:
         reason: "a group in for is iterated child by child ([a], [b], [c]), and a name after an item of several references is not read yet (cells-unsupported at $d.R)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$d.R"'
 ```
 
 ```yaml case
@@ -1241,7 +1240,6 @@ expectedFailures:
         reason: "a group whose children are of two types in for is cells-unsupported, and a group holding a group is iterated child by child ([1], [2], [5])"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$h\" valueName=\"v\" indexName=\"i\">[$i: $v]</repeat>"'
 ```
 
 ```yaml case

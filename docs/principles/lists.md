@@ -6889,9 +6889,7 @@ expectedFailures:
         reason: "a collect, a repeat, a select of several and a group given to a function are refused"
         fails:
             - "after the load: shows"
-            - 'after the load: no warning at "$g"'
             - 'after the load: unexpected error cells-banned at "$$f($sel)": not allowed: ''$sel'' needs an '
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($g)": ''g'' has no default prop, so a bare '
 ```
 
 ```yaml case
@@ -6963,36 +6961,6 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a function given an object, content or a list of them is refused (cells-no-default-prop), not a blank with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$pp" quoting ["$pp"]'
-            - 'after the load: no warning at "$gg" quoting ["$gg"]'
-            - 'after the load: no warning at "$pg" quoting ["$pg"]'
-            - 'after the load: no warning at "$lb" quoting ["$lb"]'
-            - 'after the load: no warning at "$g1" quoting ["$g1"]'
-            - 'after the load: no warning at "$c" quoting ["$c"]'
-            - 'after the load: no warning at "$c" quoting ["$c"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: no warning at "$cl" quoting ["$cl"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cl)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cl, 3)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cl\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($pp)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($gg)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($pg)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($lb)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($g1)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($c)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$c\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g(($cl))"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"($cl)\"/>"'
 ```
 
 ```yaml case
@@ -7141,26 +7109,6 @@ expect:
         - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
         - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
         - { level: warning, marks: "$cc2", quotes: ["$cc2"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4534, #4581"
-        reason: "a function given a group, a conditionalContent or a collect is refused (cells-no-default-prop)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$g" quoting ["$g"]'
-            - 'after the load: no warning at "$g" quoting ["$g"]'
-            - 'after the load: no warning at "$g" quoting ["$g"]'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: no warning at "$cc2" quoting ["$cc2"]'
-            - 'after the load: no warning at "$cc2" quoting ["$cc2"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($g)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f1($g)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$g\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc2)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc2\"/>"'
 ```
 
 ```yaml case
@@ -9010,12 +8958,6 @@ expect:
     shows: ＿ 7 \{\}
     diagnostics:
         - { level: info, marks: $l, code: doenet-i0064 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "`($l, 7)` with `l` empty is a tuple of one, (7), not 7"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9082,11 +9024,6 @@ expectedFailures:
         reason: "an empty list among an interval's endpoints gives no info"
         fails:
             - 'after the load: no info at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an empty list in a tuple beside 7 keeps the brackets: (7), not 7"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9532,12 +9469,6 @@ doenetML: |
     <p name="p2" extend="$p"/>
     <repeat name="r" for="1"><math name="A" extend="$p.A"/></repeat>
 expect: { shows: "＿ + 1|x ＿ y|＿ ＿|7|＿ + 1|＿ ＿ + 1|x ＿ y|＿ ＿|7|＿ + 1|＿ ＿ + 1", diagnostics: [{ level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="0"/>' }, { level: warning, marks: '<sequence length="2"/>' }, { level: warning, marks: '$e' }, { level: info, marks: '<sequence length="0"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an empty sequence in a tuple beside 7 keeps the brackets: (7), not 7"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10627,7 +10558,7 @@ steps:
     - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
 expectedFailures:
     cells:
-        ref: "#4568, #3949"
+        ref: "#4568, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "a bare reference to an entry of a list of points at an index from an input is refused; and the info at an index from an input, decided at compile and kept (#3949)"
         fails:
             - "after the load: shows"
