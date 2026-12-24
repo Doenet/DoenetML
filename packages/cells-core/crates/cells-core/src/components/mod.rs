@@ -892,6 +892,48 @@ impl ComponentType {
         def.alternate_names.iter().copied().chain(num_values)
     }
 
+    /// Whether `name` is one of the names made for each entry by rule, a
+    /// word and the entry's number (`$P.x2`, `$g.vertex2`, `$t.vertexX1_2`,
+    /// `$v.headX1`), deprecated for the index form (PROPERTIES-1.5, #3448):
+    /// not a prop of the type's own, nor a name it defines on purpose
+    /// (`coeffVar1`, a spelling of its `coeffvar1`). A segment's
+    /// `endpoint1` is one.
+    pub fn is_entry_name(self, name: &str) -> bool {
+        if self.prop_defs().iter().any(|p| p.name == name) {
+            return false;
+        }
+        // `vertexX1_2`: the entry, then its coordinate.
+        let head = match name.rsplit_once('_') {
+            Some((head, tail)) if !tail.is_empty() && tail.bytes().all(|b| b.is_ascii_digit()) => {
+                head
+            }
+            _ => name,
+        };
+        let word = head.trim_end_matches(|c: char| c.is_ascii_digit());
+        if word.is_empty() || word.len() == head.len() {
+            return false;
+        }
+        // A segment's `endpoint1`, `endpoint2`: a family numbered by entry.
+        if self.def().combined_props.iter().any(|(n, _)| *n == name) {
+            return true;
+        }
+        if let Some((_, to)) = self.alternate_names().find(|(from, _)| *from == name) {
+            return !to.bytes().any(|b| b.is_ascii_digit());
+        }
+        if word == "x" && head.len() == name.len() {
+            return true;
+        }
+        let Some(list) = self.list() else {
+            return false;
+        };
+        let item_x = format!("{}X", list.item);
+        word == list.item
+            || word == item_x
+            || self
+                .given_list()
+                .is_some_and(|(_, coords, alt)| coords.contains(&word) || alt == Some(word))
+    }
+
     /// A prop made of several single-cell props: one of the type's combined
     /// props, or an array item by name (`vertex3`, `point1`).
     pub fn combined_prop(self, name: &str) -> Option<&'static [&'static str]> {
@@ -1717,6 +1759,13 @@ impl ComponentType {
             && ComponentType::ALL
                 .iter()
                 .any(|owner| owner.inner().iter().any(|i| i.ty == self))
+    }
+
+    /// Whether it draws in a style's colors (INHERITANCE-1.5): a graphical
+    /// object, or a button. Its default style is 1, and style 0, the
+    /// page's text, which draws no graphics, is read on it as not written.
+    pub fn draws_in_style_colors(self) -> bool {
+        self.is_graphical() || self.is_button()
     }
 
     /// Whether the type is a button: a reader presses it, and it acts.

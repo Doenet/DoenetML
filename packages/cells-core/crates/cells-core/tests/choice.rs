@@ -489,3 +489,26 @@ fn a_repeat_in_a_select_of_one_option_is_read_through_a_pick() {
     let (x, y) = c.split_once(' ').unwrap();
     assert!(["9", "27"].contains(&x) && ["4", "8"].contains(&y), "{c}");
 }
+
+/// An index after an interface name that stands for a conditional, each
+/// case one math, reads the shown case's entry, also through a select of
+/// one pick each branch holds and whose options each hold the conditional
+/// (`$ok.s.cc[1]`), and follows the case (#3894).
+#[test]
+fn an_index_after_a_name_standing_for_a_conditional_reads_the_shown_case() {
+    let cc = r#"<conditionalContent name="cc"><case condition="$bb"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>"#;
+    let src = format!(
+        r#"<booleanInput name="bb"/><conditionalContent name="ok"><case condition="$bb"><select name="s"><option>{cc}</option><option>{cc}</option></select></case><else><select name="s"><option>{cc}</option><option>{cc}</option></select></else></conditionalContent><conditionalContent name="ok2"><case condition="$bb">{cc}</case><else>{cc}</else></conditionalContent><p name="a">$ok.s.cc[1] <math extend="$ok.s.cc[2]"/> $ok2.cc[1]</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    let codes: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    assert!(codes.is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "a"), "3 4 3");
+    set(&mut doc, "bb", "value", 1.0);
+    assert_eq!(text(&doc, "a"), "1 2 1");
+}

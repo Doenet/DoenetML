@@ -1214,3 +1214,17 @@ fn an_index_after_a_conditional_is_checked_against_every_case() {
         .collect();
     assert_eq!(codes, ["cells-no-entry"], "{:?}", doc.diagnostics());
 }
+
+#[test]
+fn a_value_typed_into_an_entry_of_a_list_extending_xs_reaches_the_point() {
+    // #2989: an entry of a math list reading a point's coordinate is its
+    // number as math, which a write through the list lands on.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<point name="P">(1, 2)</point><p name="a"><list name="l" extend="$P.xs"/></p>
+        <mathInput name="mi" bindValueTo="$l[2]"/>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "mi", "7");
+    assert_eq!(common::v(&doc, "P", "y"), 7.0);
+    assert_eq!(common::text(&doc, "a"), "1, 7");
+}
