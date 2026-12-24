@@ -184,3 +184,51 @@ fn a_function_graphs_parameter_range_is_the_current_cores() {
         assert_eq!(got, want, "{src}");
     }
 }
+
+/// An equilibrium curve is a curve (the current core's `EquilibriumCurve`
+/// extends `Curve`): its analysis, extrapolate modes and hidden controls
+/// are a curve's through the same points.
+#[test]
+fn an_equilibrium_curves_analysis_is_a_curves() {
+    let props = [
+        "xCriticalPoints",
+        "numXCriticalPoints",
+        "yCriticalPoints",
+        "numYCriticalPoints",
+        "curvatureChangePoints",
+        "numCurvatureChangePoints",
+        "extrapolateBackwardMode",
+        "extrapolateForwardMode",
+        "hiddenControls",
+    ];
+    let read = |name: &str| -> String {
+        props
+            .iter()
+            .map(|p| format!("[${name}.{p}]"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let d = load(&format!(
+        r#"<graph><curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
+           <equilibriumCurve name="e" through="(-2,6) (0,0) (1,1) (-6,3)"/></graph>
+           <p name="pc">{}</p><p name="pe">{}</p>"#,
+        read("c"),
+        read("e")
+    ))
+    .unwrap();
+    let curve = common::text(&d, "pc");
+    // Not empty: the curve's own points.
+    assert!(curve.contains("[(1.01, 0.922)] [1]"), "{curve}");
+    assert_eq!(common::text(&d, "pe"), curve);
+    close_points(&d);
+}
+
+fn close_points(d: &Document) {
+    for prop in [
+        "xCriticalPoints",
+        "yCriticalPoints",
+        "curvatureChangePoints",
+    ] {
+        close(&points(d, "e", prop), &points(d, "c", prop));
+    }
+}

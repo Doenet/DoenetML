@@ -1734,17 +1734,17 @@ expectedFailures:
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
     cells:
         ref: "#3178, #3847"
-        reason: "no warning; a list of a collect is an error"
+        reason: "no warning; a list input bound to a list of a collect is refused (cells-arity-mismatch), an error box"
         fails:
             - "after the load: shows"
             - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"lc\">$c</list>"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 6 (reload): shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1814,26 +1814,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a conditional among a list's items is an error"
+        reason: "a conditional among a list's items is an error: one written in the list is read as math (cells-bad-math), an error box no input can type into"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"ww\"><conditionalContent><case condition=\"$n='
             - 'unexpected error doenet-w0104 at "$m2"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
-            - "after step 11 (reload): shows"
-            - "after step 12 (typeMath): shows"
-            - "after step 13 (typeMath): shows"
-            - "after step 14 (typeMath): shows"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list></case></conditionalContent></list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1854,10 +1841,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-no-default-prop at "<list name=\"sel\" type=\"math\"><select name=\"s\" '
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (reload): shows"
-            - "after step 4 (typeMath): shows"
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1888,26 +1872,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273, #4531"
-        reason: "a group, a conditional or a select written in a list is an error at the list"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional read as math, cells-bad-math)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
             - 'unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"cc\" type=\"math\"><conditionalContent><case '
             - 'unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
-            - "after step 11 (typeMath): shows"
-            - "after step 12 (typeMath): shows"
-            - "after step 13 (typeMath): shows"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list></case></conditionalContent></list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1927,16 +1899,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #3894, #4681"
-        reason: "a select made with copy is refused, so is an index after it, and an evaluation inside a math given it"
+        reason: "an evaluation inside a math given a select is refused, and a select made with copy written in a list is read as math (cells-bad-math)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<select name=\"c\" copy=\"$s\"/>"'
-            - 'unexpected error cells-not-indexable at "$c[2]"'
             - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
             - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - 'unexpected error cells-banned at "<select copy=\"$s\"/>"'
-            - 'unexpected error cells-no-default-prop at "<mathInput list name=\"iw\">$w</mathInput>"'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"w\"><select copy=\"$s\"/></list>"'
 ```
 
 ```yaml case
@@ -1961,20 +1930,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a select made with copy is refused, a list holding a select of several is refused, and no info"
+        reason: "a list holding a select of several, or a copy of one, is refused (cells-banned), an error box no input can type into"
         fails:
             - "after the load: shows"
-            - 'no info at "<select name=\"sel\" numToSelect=\"$n\"><option><list type='
             - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
-            - 'unexpected error cells-banned at "<select name=\"c\" copy=\"$sel\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"wc\">$c</list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case

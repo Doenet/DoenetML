@@ -5,12 +5,10 @@
 //!
 //! The current core's `<intComma>` is a text: it groups the decimal number
 //! its text begins with and keeps the rest as written, so `1000.50` shows
-//! `1,000.50` and `not a number` itself. Here it is a number, read from its
-//! children as a `<number>` is, so that a computed value can be grouped:
-//! the grouping is how it shows
-//! ([`TextKind::Grouped`](crate::components::TextKind::Grouped)), and text that is
-//! no number is NaN. The separator is English's comma; the current core
-//! takes the document's language's.
+//! `1,000.50` and `not a number` itself. Here it is the same: its
+//! children's text, as a `<text>`'s, grouped (`SymKind::GroupedText`). The
+//! separator is English's comma; the current core takes the document's
+//! language's (#3005).
 
 use crate::components::ComponentDef;
 
@@ -59,23 +57,67 @@ mod integer {
 
 /// The definition of `<intComma>`.
 mod int_comma {
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
     use crate::components::define::*;
+    use crate::error::Result;
+    use crate::program::SymKind;
 
     component! {
-        /// `<intComma>`: its children, a value as a `<number>`'s, shown
-        /// with its integer digits in groups of three.
+        /// `<intComma>`: its children's text, as a `<text>`'s, with the
+        /// decimal number it begins with grouped in threes by commas and
+        /// the rest as written (`SymKind::GroupedText`).
         tags: ["intComma"],
         flags: [copyable],
-        value: Grouped,
+        value: Text,
         props {
-            value: children { rendered },
+            value: by_planner { text, rendered },
+            // Its text read as math, and that math's number, as a
+            // `<text>`'s (#2866); made only where read (ADR 0127).
+            math: by_planner { derived, expr_of: math },
+            number: by_planner { derived },
             // Attributes read back as the current core shows them (ADR 0124).
             isLatex: echo("false"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             ..anchor
         }
+        alternate_names {
+            // `$t.text` is its value, as a `<text>`'s.
+            text: value,
+        }
+        attributes {
+            // Whether its text is LaTeX, as its `math` reads it, as a
+            // `<text>`'s.
+            isLatex: Bool(false),
+        }
         children: Value,
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    /// Its children's text, as a `<text>`'s, grouped.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let attrs = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::IntComma);
+        let text = crate::components::values::text::text_of_children(
+            ctx,
+            &mut wiring,
+            &attrs.children,
+            None,
+        )?;
+        let text = wiring.hidden_wire(text);
+        let value = Wire::computed(OpSpec::Sym(SymKind::GroupedText), vec![text]);
+        let (math, number) = crate::components::values::text::math_of_text(
+            ctx,
+            &mut wiring,
+            Props::PORTS.value,
+            attrs.isLatex,
+        );
+        wiring.set_planned(Planned {
+            value,
+            math,
+            number,
+        });
+        Ok(wiring)
     }
 }
 

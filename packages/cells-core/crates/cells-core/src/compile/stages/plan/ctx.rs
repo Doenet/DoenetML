@@ -1327,6 +1327,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// How a reference breaks its text when it names a text's
+    /// `characters`, `words` or `list` whole, no index (#2988).
+    pub(crate) fn ref_pieces(&self, p: RefId) -> Option<crate::program::text_ops::SplitBy> {
+        let plan = &self.p.ar.refs[p.index()];
+        let rp = plan.prop.filter(|_| plan.entries.is_empty())?;
+        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
+    }
+
     /// A prop of the element a reference names, as an operator's argument.
     pub(crate) fn reference_prop(&mut self, p: RefId, prop: &'static str) -> Result<Arg> {
         Ok(Arg::Ref(self.with_prop(p, prop)?, Sel::Whole))
@@ -2813,6 +2821,58 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.ar.push_ref(plan))
     }
 
+    /// The kind of value each iteration of the repeat reference `p` names
+    /// (by a path of names alone, read whole) holds, where an iteration is
+    /// one bare reference to what is outside it (`$ns[$j]`, row 175): what
+    /// that reference reads, planned in the repeat's template. None for
+    /// any other, one reading the iteration's own `valueName` (`$v.value`)
+    /// among them, which is read as an entry.
+    pub(crate) fn iteration_reference_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Repeat { template } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let d = self.p.rd.dast;
+        let mut kids = self
+            .p
+            .rd
+            .template_children(template)
+            .iter()
+            .filter(|c| match c {
+                Child::Text(s) => !d.strings.get(*s).trim().is_empty(),
+                _ => true,
+            });
+        let (Some(&Child::Macro(id)), None) = (kids.next(), kids.next()) else {
+            return None;
+        };
+        let rc = self.p.rd.ref_child(template, id);
+        if rc.owner.is_some() {
+            return None;
+        }
+        let node = rc.node;
+        let n = self.p.ar.refs.len();
+        let q = self
+            .p
+            .rd
+            .plan_ref_naming(&mut self.p.ar, template, ROOT_SCOPE, node)
+            .ok();
+        let kind = q
+            .filter(|q| self.p.ar.refs[q.index()].hops > 0)
+            .and_then(|q| self.p.rd.ref_value_kind(&self.p.ar, template, q));
+        self.p.ar.truncate_refs(n);
+        kind.filter(|k| !matches!(k, ValueKind::List))
+    }
+
     /// Reference `p` naming the element itself, without the prop it
     /// reads: `p` when it reads none; None when it names no element by a
     /// path of names alone, or takes an entry.
@@ -3253,16 +3313,33 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// How many references attribute `name` of the element's child
+    /// `child` writes (`ref="$P $Q"`: 2); 0 when it isn't written.
+    pub(crate) fn child_attr_references(&self, child: &Inner, name: &str) -> usize {
+        let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
+        if node == NodeId::NONE {
+            return 0;
+        }
+        let d = self.p.rd.dast;
+        d.attr_peek(node, name).map_or(0, |a| {
+            d.attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == crate::dast::NodeKind::Macro)
+                .count()
+        })
+    }
+
     /// A warning at the element's child `child`, which it is about, its
     /// message from the child's tag and written `name` (`<parabola>
     /// (p)`, `<legend>`): `message` given that subject (an element
     /// PreFigure doesn't draw, `doenet-w0084`). The subject fills the
-    /// code's blank `subject`.
+    /// code's blank `subject`, and `more` its others.
     pub(crate) fn warn_at_child(
         &mut self,
         child: &Inner,
         code: &'static str,
         message: impl Fn(&str) -> String,
+        more: &[(&'static str, String)],
     ) -> Warned {
         let row = self.p.rd.owned_row(self.t, self.e, child.0);
         let (node, ty) = (row.node, row.component_type);
@@ -3278,7 +3355,10 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(n) => format!("<{}> ({})", ty.tag(), n.trim()),
             None => format!("<{}>", ty.tag()),
         };
-        let args = [("subject", subject.clone())].into_iter().collect();
+        let args = [("subject", subject.clone())]
+            .into_iter()
+            .chain(more.iter().cloned())
+            .collect();
         self.p.ar.warn_with(node, code, &message(&subject), args)
     }
 

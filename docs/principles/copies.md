@@ -1410,8 +1410,8 @@ steps:
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
 expectedFailures:
     cells:
-        ref: "#4422, #4419"
-        reason: "a tag made from a collect's entry is refused, and the point's displayDigits from a reference is ignored"
+        ref: "#4419"
+        reason: "the point's displayDigits from a reference is ignored"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -1420,10 +1420,6 @@ expectedFailures:
             - "after step 2 (setBoolean): p shows"
             - "after step 2 (setBoolean): q shows"
             - "after step 3 (setBoolean): s shows"
-            - 'after the load: unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
 ```
 
 ```yaml case
@@ -2449,16 +2445,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "the extend holds the repeat's values, but simplified (2, 4), and an index into it or its copy reads the whole list or a blank, so neither input writes"
+        reason: "the extend and its copy are the list of the repeat's values, but simplified (2, 4), and an entry of either takes no write, since the iteration's 2$v is not inverted: both inputs snap back"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (reload): shows'
 ```
 
 ```yaml case

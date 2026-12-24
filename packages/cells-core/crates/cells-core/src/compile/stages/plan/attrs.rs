@@ -442,7 +442,7 @@ impl<'a> Planning<'a> {
         use crate::components::TextKind;
         let shows_number = matches!(
             component_type.text_kind(),
-            Some(TextKind::Number(v) | TextKind::Grouped(v)) if v == pi
+            Some(TextKind::Number(v)) if v == pi
         );
         let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
             return source;
@@ -557,7 +557,7 @@ impl<'a> Planning<'a> {
         let el = self.rd.own_row(t, e);
         let shows_number = matches!(
             el.component_type.text_kind(),
-            Some(crate::components::TextKind::Number(_) | crate::components::TextKind::Grouped(_))
+            Some(crate::components::TextKind::Number(_))
         );
         let convert_boolean = shows_number
             && el.node != NodeId::NONE

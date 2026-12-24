@@ -1,14 +1,41 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>embed</title>
-<link rel="stylesheet" href="/standalone/style.css">
-</head><body>
-<div id="viewer"></div>
-<script type="module">
-import { renderDoenetViewerToContainer } from "/standalone/doenet-standalone.js";
-const doc = new URLSearchParams(location.search).get("doc");
-const text = await fetch(`/doc/${doc}.doenet`).then((r) => r.text());
-window.__embedStart = performance.now();
-renderDoenetViewerToContainer(document.getElementById("viewer"), text, {
-  initializedCallback: () => { window.__initialized = performance.now(); },
-});
-</script></body></html>
+<!-- The prototype's standalone build on a host page, loaded as PreTeXt and
+     the iframe wrapper load it: a module script by URL, rendered from its
+     `load` event (?doc=name, from /doc/). tti.mjs's PAGE=embed and
+     coverage.mjs drive it: `__embedStart` when it renders, `__initialized`
+     at the document's first render. -->
+<html>
+    <head>
+        <meta charset="utf-8" />
+        <title>embed</title>
+        <link rel="stylesheet" href="/standalone/style.css" />
+        <script
+            type="module"
+            src="/standalone/doenet-standalone.js"
+            onload="window.__embedRender()"
+        ></script>
+        <script>
+            // tti.mjs fetches the source at navigation, as a host has it.
+            const doc = new URLSearchParams(location.search).get("doc");
+            const text =
+                window.__ttiDoc ??
+                fetch(`/doc/${doc}.doenet`).then((r) => r.text());
+            window.__embedRender = async () => {
+                const source = await text;
+                window.__embedStart = performance.now();
+                window.renderDoenetViewerToContainer(
+                    document.getElementById("viewer"),
+                    source,
+                    {
+                        initializedCallback: () => {
+                            window.__initialized = performance.now();
+                        },
+                    },
+                );
+            };
+        </script>
+    </head>
+    <body>
+        <div id="viewer"></div>
+    </body>
+</html>

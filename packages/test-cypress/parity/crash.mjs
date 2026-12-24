@@ -4,7 +4,7 @@
  * CI. See README.md ("Crash scan").
  *
  *   node parity/crash.mjs [--interact] [--harsh] [--roundtrip] [--unentered]
- *       [--local] [--sources docs,spec,cypress]
+ *       [--local] [--sources docs,spec,cypress] [--dir DIR]
  *       [--sample N] [--seed S] [--only TEXT] [--fixtures] [--jobs J]
  *       [--url URL] [--dist DIR] [--out FILE]
  *
@@ -52,6 +52,7 @@ function parseArgs(argv) {
         shard: null,
         harsh: false,
         sources: ["docs", "spec", "cypress"],
+        dirs: [],
         sample: 0,
         seed: 1,
         only: null,
@@ -75,6 +76,7 @@ function parseArgs(argv) {
             o.sources = v()
                 .split(",")
                 .filter((s) => s !== "none");
+        else if (a === "--dir") o.dirs.push(v());
         else if (a === "--sample") o.sample = Number(v());
         else if (a === "--seed") o.seed = Number(v());
         else if (a === "--only") o.only = v();
@@ -648,7 +650,7 @@ async function startPreview(dist) {
 
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
-    let docs = collectCorpus({ sources: opts.sources });
+    let docs = collectCorpus({ sources: opts.sources, dirs: opts.dirs });
     if (opts.interact && !opts.roundtrip) {
         docs = docs.filter((d) => INTERACTIVE.test(d.doenetML));
     }
