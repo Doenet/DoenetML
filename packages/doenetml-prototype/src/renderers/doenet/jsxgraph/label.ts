@@ -1,5 +1,6 @@
 import type * as JSG from "jsxgraph";
 import { asText } from "../_view-values";
+import { typesetBoardText } from "./typeset";
 
 /**
  * The label a graph object draws (#3344), as `DoenetViewer`'s objects draw
@@ -282,6 +283,9 @@ export function syncLabel(
     if (element.label) {
         element.label.needsUpdate = true;
         element.label.update();
+        if (props.labelHasLatex) {
+            typesetBoardText(element.label);
+        }
     }
     if (kind === "line") {
         keepLineLabelInGraph(element, props);
@@ -434,5 +438,8 @@ export function syncAxisLabel(
     if (axisElement.label) {
         axisElement.label.needsUpdate = true;
         axisElement.label.update();
+        if (attributes.useMathJax) {
+            typesetBoardText(axisElement.label);
+        }
     }
 }

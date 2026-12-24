@@ -96,16 +96,17 @@ impl Seal<'_> {
                             .zip(elems)
                             .map(|(&b, &x)| self.stand_type(b, x))
                             .collect();
-                        if let Some((ty, _)) = self.collections_join(&def.branches, elems) {
-                            return Some(ty);
-                        }
                         if types.iter().all(|&ty| ty == types[0]) {
                             return Some(types[0]);
                         }
-                        if types.iter().any(|ty| ty.plays(Role::Group)) {
-                            return None;
+                        if !types.iter().any(|ty| ty.plays(Role::Group))
+                            && let Some(ty) = crate::components::types::join(&types)
+                        {
+                            return Some(ty);
                         }
-                        crate::components::types::join(&types)
+                        // Collections, whatever their tags (ADR 0143).
+                        self.collections_join(&def.branches, elems)
+                            .map(|(ty, _)| ty)
                     });
                     if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
                         if matches!(
@@ -184,16 +185,17 @@ impl Seal<'_> {
                                 .zip(elems)
                                 .map(|(&b, &x)| self.stand_type(b, x))
                                 .collect();
-                            if let Some((ty, _)) = self.collections_join(&def.branches, elems) {
-                                return Some(ty);
-                            }
                             if types.iter().all(|&ty| ty == types[0]) {
                                 return Some(types[0]);
                             }
-                            if types.iter().any(|ty| ty.plays(Role::Group)) {
-                                return None;
+                            if !types.iter().any(|ty| ty.plays(Role::Group))
+                                && let Some(ty) = crate::components::types::join(&types)
+                            {
+                                return Some(ty);
                             }
-                            crate::components::types::join(&types)
+                            // Collections, whatever their tags (ADR 0143).
+                            self.collections_join(&def.branches, elems)
+                                .map(|(ty, _)| ty)
                         });
                         if let (Some(per_branch), Some(ty)) = (per_branch, joined) {
                             if matches!(
