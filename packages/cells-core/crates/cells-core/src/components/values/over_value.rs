@@ -253,7 +253,11 @@ pub(crate) fn drawn_as(
 ) -> Option<(crate::components::ComponentType, usize)> {
     use crate::components::ComponentType as C;
     match name {
-        "minima" | "maxima" | "extrema" | "xCriticalPoints" | "yCriticalPoints"
+        "minima"
+        | "maxima"
+        | "extrema"
+        | "xCriticalPoints"
+        | "yCriticalPoints"
         | "curvatureChangePoints" => Some((C::OverValuePointList, 1)),
         "globalMinimum" | "globalMaximum" | "globalInfimum" | "globalSupremum" => {
             Some((C::OverValuePointList, 0))
