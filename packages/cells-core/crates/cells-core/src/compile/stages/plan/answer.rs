@@ -3540,7 +3540,8 @@ impl<'a> Planning<'a> {
                         let row = self.rd.owned_row(t, answer_e, x);
                         row.written() == n
                             && row.component_type.structure_kind().is_none()
-                            && row.component_type.default_prop().is_some()
+                            && (row.component_type.default_prop().is_some()
+                                || row.component_type.shows_equation())
                     }) => {}
                 _ => return Err(refused()),
             }
@@ -3693,6 +3694,16 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items);
             return Ok(());
         }
+        // A line: its equation, as a math reads it (#4481).
+        let object = self.rd.object_read(&self.ar, t, p);
+        let p = match object.and_then(|(_, _, ty)| RefProp::named(ty, "equation")) {
+            Some(equation) => {
+                let mut plan = self.ar.refs[p.index()].clone();
+                plan.prop = Some(equation);
+                self.ar.push_ref(plan)
+            }
+            None => p,
+        };
         let at = response::Props::PORTS;
         // What a `<collect isResponse>` collects, read whole: the list of
         // their values (#3668).

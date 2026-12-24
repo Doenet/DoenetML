@@ -194,13 +194,23 @@ impl<'a> Planning<'a> {
             .filter_map(|p| {
                 Some(RefKind {
                     p,
-                    kind: self.rd.ref_value_kind(&self.ar, t, p)?,
+                    kind: self.kind_in_condition(t, p)?,
                     node: self.ar.refs[p.index()].node,
                     list: self.rd.names_a_list(&self.ar, t, p)
                         || self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::List),
                 })
             })
             .collect()
+    }
+
+    /// The kind of value `p` reads in a condition: a line response's its
+    /// equation, a math, as the line's is (#4481).
+    fn kind_in_condition(&self, t: TemplateId, p: RefId) -> Option<ValueKind> {
+        let line = |ty: crate::components::types::PropType| matches!(ty, crate::components::types::PropType::Is(ty) if ty.shows_equation());
+        match self.rd.ref_type(&self.ar, t, p) {
+            crate::compile::Typed::Is(ty) if line(ty) => Some(ValueKind::Math),
+            _ => self.rd.ref_value_kind(&self.ar, t, p),
+        }
     }
 
     /// Each bare reference in condition `toks` to a component with no value
@@ -218,10 +228,7 @@ impl<'a> Planning<'a> {
             let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, p) else {
                 continue;
             };
-            if ty.def().default_prop.is_none()
-                && let Some(crate::components::types::StandsIn::Shows {
-                    prop: "equation", ..
-                }) = ty.typing().and_then(|t| t.stands_in)
+            if ty.shows_equation()
                 && let Some(prop) = RefProp::named(ty, "equation")
             {
                 self.ar.ref_mut(p).prop = Some(prop);

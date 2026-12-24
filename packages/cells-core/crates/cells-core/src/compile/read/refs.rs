@@ -2355,6 +2355,19 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     let (x, sel) = self.response_at(ar, cur_t, e, record, field, display)?;
+                    // What a line response is now, the line itself, so a line
+                    // can be made from it (TYPES-2.1, #4481).
+                    if !record.1
+                        && x != e
+                        && let Some((p, _)) = self.object_response(ar, cur_t, x)
+                        && ar.refs[p.index()].hops == 0
+                        && steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                        && let Some(&Step::Elem(line)) = ar.refs[p.index()].steps.last()
+                    {
+                        steps = ar.refs[p.index()].steps.clone();
+                        at = At::Elem(line);
+                        break;
+                    }
                     if x != e {
                         steps.push(Step::Elem(x));
                     }
