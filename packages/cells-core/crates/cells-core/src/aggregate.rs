@@ -219,6 +219,11 @@ pub(crate) trait AggregateTree {
     /// Whether `c` is a load-time choice (a `<select>`) whose picks the
     /// walk does not see one by one: the template graph's.
     fn picks_at_load(&self, c: Self::C) -> bool;
+    /// Whether `c` is the item of a repeat over content, which is no
+    /// component of the current core's: it takes no number.
+    fn is_iteration_item(&self, _c: Self::C) -> bool {
+        false
+    }
     /// The node of what decides how many things structure `c` makes: a
     /// repeat's count, a load-time choice's `numToSelect`; None where the
     /// walk does not look for loops through the numbers (a build's).
@@ -1012,6 +1017,14 @@ pub(crate) trait AggregateTree {
     /// divisions are counted among.
     fn number_sections(&mut self, c: Self::C, gate: Option<Self::N>, seq: &mut Seq<Self::N>) {
         for k in self.children_of(c) {
+            // What `$v` shows of a repeat's item is numbered; the item,
+            // never drawn, takes no place among the sections: what it
+            // holds is numbered apart, as a sequence of its own (#4346).
+            if self.is_iteration_item(k) {
+                let mut apart = self.fresh_seq(k);
+                self.number_sections(k, gate, &mut apart);
+                continue;
+            }
             let ty = self.type_of(k);
             match ty.structure_kind() {
                 Some(StructureKind::Gate { .. }) => {

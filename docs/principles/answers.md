@@ -3460,15 +3460,14 @@ steps:
               - { level: info, marks: '<answer name="a8">$c</answer>' }
 expectedFailures:
     cells:
-        ref: "#3668, #4484"
-        reason: "a LaTeX math in an award is cells-bad-math (#4484), and a copy in an award is an empty award (#3668)"
+        ref: "#4484"
+        reason: "a LaTeX math in an award is cells-bad-math"
         fails:
             - "after the load: cr shows"
             - 'no error at "<math format=\"latex\">\\{1,2\\}, 3</math>"'
             - 'no error at "<math format=\"latex\">\\left(1,2\\right), 3</math>"'
             - 'unexpected error cells-bad-math at "<answer name=\"a4\">'
             - 'unexpected error cells-bad-math at "<answer name=\"a5\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"a6\">'
             - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
@@ -3582,12 +3581,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a copy of a math in error is missing from the response, a select in an answer cells-unsupported or bad math, and a copy in an award an empty award"
+        reason: "a copy of a math in error is missing from the response, and a select in an answer is cells-unsupported or bad math"
         fails:
             - "after the load: cr shows"
             - 'unexpected error cells-bad-math at "<answer name=\"b2\">$s2</answer>'
             - 'unexpected error cells-unsupported at "<answer name=\"b3\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"b4\">'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
