@@ -9,6 +9,7 @@ use crate::components::values::curve::{
     referenced_function, whole_line,
 };
 use crate::components::{ComponentType, ConstrainTarget};
+use crate::dast::NodeId;
 use crate::error::{Error, Result};
 use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
 
@@ -250,24 +251,26 @@ fn coordinates(
         domain: whole_line(),
         plain: false,
     };
-    let mut out = Vec::new();
+    // Each written function a coordinate, in the order written: a
+    // `<function>` member's, and a `<piecewiseFunction>`'s, which comes as
+    // math, as the current core's (`<curve><piecewiseFunction>..
+    // <piecewiseFunction>..</curve>` is parametric, CORE-REQUESTS row 197).
+    let mut written: Vec<(NodeId, Vec<Coordinate>)> = Vec::new();
     if let Some(nodes) = attrs.children.as_deref() {
-        // `$f`: the function it names.
-        if let Some(f) = referenced_function(ctx, nodes)? {
-            return Ok(vec![f]);
+        let pieces = piecewise_children(ctx, nodes);
+        if pieces.len() + attrs.functions.len() < 2 || pieces.is_empty() {
+            return children_coordinates(ctx, nodes, &variable, in_variable);
         }
-        let (toks, _) = ctx.math_tokens(nodes)?;
-        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
-        for entry in entries {
-            out.push((ctx.sym_tokens(&entry)?, in_variable(&variable)));
+        for n in pieces {
+            let (toks, _) = ctx.math_tokens(&[n])?;
+            written.push((n, vec![(ctx.sym_tokens(&toks)?, in_variable(&variable))]));
         }
-        return Ok(out);
     }
     for member in &attrs.functions {
         let f = function::Attrs::of(&member.record);
         let nodes = f.children.clone().unwrap_or_default();
         if let Some(f) = referenced_function(ctx, &nodes)? {
-            out.push(f);
+            written.push((member.node, vec![f]));
             continue;
         }
         let var: Wire = match first_variable(ctx, &f)? {
@@ -278,6 +281,7 @@ fn coordinates(
         let (toks, _) = ctx.math_tokens(&nodes)?;
         // A function returning a tuple gives both coordinates.
         let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        let mut out = Vec::new();
         for entry in entries {
             out.push((
                 ctx.sym_tokens(&entry)?,
@@ -287,6 +291,46 @@ fn coordinates(
                     plain: false,
                 },
             ));
+        }
+        written.push((member.node, out));
+    }
+    written.sort_by_key(|&(n, _)| n);
+    Ok(written.into_iter().flat_map(|(_, c)| c).collect())
+}
+
+/// The `<piecewiseFunction>` elements a curve's math children are, blank
+/// text aside: none when anything else is among them.
+fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    for &n in nodes {
+        match ctx.literal_text(&[n]) {
+            Some(t) if t.trim().is_empty() => {}
+            Some(_) => return Vec::new(),
+            None if ctx.lone_element(&[n]).as_deref() == Some("piecewiseFunction") => out.push(n),
+            None => return Vec::new(),
+        }
+    }
+    out
+}
+
+/// The coordinates a curve's math children give: the function `$f`
+/// names, or each entry of a tuple written as math in `variable`.
+fn children_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[NodeId],
+    variable: &Source,
+    in_variable: impl Fn(&Source) -> FunctionParts,
+) -> Result<Vec<Coordinate>> {
+    let mut out = Vec::new();
+    {
+        // `$f`: the function it names.
+        if let Some(f) = referenced_function(ctx, nodes)? {
+            return Ok(vec![f]);
+        }
+        let (toks, _) = ctx.math_tokens(nodes)?;
+        let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
+        for entry in entries {
+            out.push((ctx.sym_tokens(&entry)?, in_variable(variable)));
         }
     }
     Ok(out)
