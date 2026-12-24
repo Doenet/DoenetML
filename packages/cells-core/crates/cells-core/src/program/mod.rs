@@ -391,6 +391,13 @@ impl Program {
                 let inputs = &self.operands[ins.op.operand_range()];
                 symbolic_pair(sym.engine, by, dim as usize, cells, inputs, &mut buf[..n]);
             }
+            if let Op::Vec(_, _, v, _) = ins.op
+                && let op @ (VecOp::Centroid { .. } | VecOp::SegmentMeasures) = self.vecs[v.index()]
+                && buf[..n].iter().any(|x| x.is_nan())
+            {
+                let inputs = &self.operands[ins.op.operand_range()];
+                symbolic_measures(sym.engine, op, cells, inputs, &mut buf[..n]);
+            }
             match changed {
                 Some(changed) => {
                     for k in 0..n {
@@ -708,6 +715,61 @@ fn symbolic_pair(
         for (k, e) in [(j, a), (d + j, b)] {
             if v.passes(k).is_none() && out[k].is_nan() {
                 out[k] = engine.coordinate_value(&e);
+            }
+        }
+    }
+}
+
+/// A segment's or a polygon's midpoint, and a segment's length, over
+/// coordinates where one is a symbolic number, as math, in the place of
+/// NaN (ADR 0139): `(a + 3)/2`, `sqrt((3 - a)^2 + 4)`. A slope stays the
+/// blank (lineSegment.slope).
+#[cold]
+#[inline(never)]
+fn symbolic_measures(
+    engine: &mut Engine,
+    op: VecOp,
+    cells: &[f64],
+    inputs: &[CellIdx],
+    out: &mut [f64],
+) {
+    use crate::sym::engine::number;
+    use math_expressions::Expr;
+    let n = match op {
+        VecOp::Centroid { n } => n as usize,
+        _ => 2,
+    };
+    let v = |k: usize| cells[inputs[k].index()];
+    if !(0..2 * n).any(|k| symbolic_handle(v(k)).is_some()) {
+        return;
+    }
+    // Every coordinate as math, or nothing: a blank one is no number to
+    // compute with.
+    let Some(xs) = (0..2 * n)
+        .map(|k| engine.coordinate_expr(v(k)))
+        .collect::<Option<Vec<Expr>>>()
+    else {
+        return;
+    };
+    let pow2 = |e: Expr| Expr::Pow(Box::new(e), Box::new(number(2.0)));
+    let minus = |a: &Expr, b: &Expr| Expr::Add(vec![a.clone(), Expr::Neg(Box::new(b.clone()))]);
+    match op {
+        VecOp::Centroid { .. } => {
+            for j in 0..2 {
+                if out[j].is_nan() {
+                    let sum = Expr::Add((0..n).map(|i| xs[2 * i + j].clone()).collect());
+                    let mean = Expr::Div(Box::new(sum), Box::new(number(n as f64)));
+                    out[j] = engine.coordinate_value(&mean);
+                }
+            }
+        }
+        _ => {
+            if out[1].is_nan() && !is_missing(out[1]) {
+                let sum = Expr::Add(vec![
+                    pow2(minus(&xs[2], &xs[0])),
+                    pow2(minus(&xs[3], &xs[1])),
+                ]);
+                out[1] = engine.coordinate_value(&crate::sym::engine::apply("sqrt", sum));
             }
         }
     }

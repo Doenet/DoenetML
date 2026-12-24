@@ -348,12 +348,14 @@ impl<'c> Stamp<'c> {
                 );
                 let target = self.or_missing(target);
                 if as_math && component_type == Role::MathValue.ty() {
+                    // A number that is no number, a segment's length over a
+                    // coordinate `a`, is its math (ADR 0139).
                     self.set(
                         s,
                         Def::op(
                             GraphOp::Spec(OpSpec::Sym(SymKind::NumberAsMath {
                                 writes: false,
-                                symbolic: false,
+                                symbolic: true,
                             })),
                             vec![target],
                         ),
