@@ -137,11 +137,11 @@ export function cellsGraphToPrefigureInput(
         return null;
     }
 
-    const descendants: Descendant[] = [];
-    // A function is drawn by the JS core as the curve it adapts to, made
-    // after the document's components: sorted by index, those curves come
-    // after everything else, in document order.
-    const functionCurves: Descendant[] = [];
+    // The JS core draws its descendants in the order of their component
+    // indices: what is written, then what references made (numbered as
+    // they are expanded), then the curves functions adapt to (made later
+    // still), each in document order. The view sends `madeByReference`.
+    const ranked: { rank: number; descendant: Descendant }[] = [];
     const unsupported: Descendant[] = [];
     const allDescendants: Descendant[] = [];
 
@@ -179,15 +179,22 @@ export function cellsGraphToPrefigureInput(
                     unsupported.push({ componentType, componentIdx: id });
                 }
             } else if (adapted !== null) {
-                (FUNCTION_TYPES.has(componentType)
-                    ? functionCurves
-                    : descendants
-                ).push(...(Array.isArray(adapted) ? adapted : [adapted]));
+                const rank =
+                    (FUNCTION_TYPES.has(componentType) ? 2 : 0) +
+                    (child.data.props.madeByReference === true ? 1 : 0);
+                for (const descendant of Array.isArray(adapted)
+                    ? adapted
+                    : [adapted]) {
+                    ranked.push({ rank, descendant });
+                }
             }
         }
     };
     walk(graph);
-    descendants.push(...functionCurves);
+    // A stable sort: document order within each rank.
+    const descendants = ranked
+        .sort((a, b) => a.rank - b.rank)
+        .map((x) => x.descendant);
 
     return {
         dependencyValues: { ...graphDependencyValues(graph), allDescendants },
