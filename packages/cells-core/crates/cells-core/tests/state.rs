@@ -891,11 +891,52 @@ fn nested_and_changed_withheld_iterations_come_back_as_last_left() {
     set(&mut fresh, "k", "value", 2.0);
     assert_eq!(v(&fresh, "r[2].s[2].i", "value"), 7.0);
     assert_eq!(v(&fresh, "r[1].s[2].i", "value"), 0.0);
+    // Changed again, while there and withheld again, by the outer count,
+    // the inner one or both: one entry for its path, the last value.
     set(&mut fresh, "r[2].s[2].i", "value", 8.0);
-    set(&mut fresh, "n", "value", 1.0);
-    let mut later = reloaded(src, &fresh.save_state());
-    set(&mut later, "n", "value", 2.0);
-    assert_eq!(v(&later, "r[2].s[2].i", "value"), 8.0);
+    let entries_of_i = |doc: &Document| {
+        let saved: serde_json::Value = serde_json::from_str(&doc.save_state()).unwrap();
+        let entries = saved["state"].as_array().unwrap().clone();
+        let paths: std::collections::HashSet<String> = entries
+            .iter()
+            .map(|e| format!("{} {} {}", e[0], e[1], e[2]))
+            .collect();
+        assert_eq!(paths.len(), entries.len(), "a path saved twice: {saved}");
+        let of_i = entries
+            .into_iter()
+            .filter(|e| e[0] != serde_json::json!([]));
+        of_i.map(|e| e[4].clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(entries_of_i(&fresh), [8.0]);
+    let mut value = 8.0;
+    for counts in [&["n"][..], &["k"], &["n", "k"], &["k", "n"]] {
+        for name in counts {
+            set(&mut fresh, name, "value", 1.0);
+            assert_eq!(entries_of_i(&fresh), [value]);
+        }
+        let mut later = reloaded(src, &fresh.save_state());
+        for doc in [&mut fresh, &mut later] {
+            for name in counts {
+                set(doc, name, "value", 2.0);
+                assert_eq!(entries_of_i(doc), [value]);
+            }
+            assert_eq!(v(doc, "r[2].s[2].i", "value"), value);
+            set(doc, "r[2].s[2].i", "value", value + 1.0);
+            assert_eq!(entries_of_i(doc), [value + 1.0]);
+        }
+        value += 1.0;
+    }
+}
+
+/// A text that reads "Infinity" is a text still (#4125).
+#[test]
+fn a_text_infinity_stays_a_text() {
+    let src = r#"<textInput name="t"/><text name="x">$t</text>"#;
+    let mut doc = load(src).unwrap();
+    type_text(&mut doc, "t", "Infinity");
+    let fresh = reloaded(src, &doc.save_state());
+    let t = fresh.cell("t", "value").unwrap();
+    assert_eq!(fresh.text_value(t), "Infinity");
 }
 
 /// A copy with state made in an iteration keeps what it took, though the
