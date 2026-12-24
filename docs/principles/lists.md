@@ -11716,7 +11716,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding an entry's hide is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a collect, a repeat or a list are refused: the sort doesn't read their entries' own hides"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding an entry's hide is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
@@ -11733,8 +11733,6 @@ expectedFailures:
             - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m7[1]|$m7|$g7|$m7[1].hide $m7[1].hidden</p>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m7[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m7[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p>"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
@@ -11745,8 +11743,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m15[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$m15[1].hidden"'
 ```
 
 ```yaml case
@@ -11827,13 +11823,11 @@ expect:
         - { ref: $ch16.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178, #4502"
-        reason: "a paragraph's text holding an entry's hide is not known at load, the hidden entry lands elsewhere in this variant's order, and an entry's hide and hidden are refused: the shuffle doesn't read a list's entries' hides"
+        ref: "#4178"
+        reason: "a paragraph's text holding an entry's hide is not known at load, and the hidden entry lands elsewhere in this variant's order"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hide"'
-            - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m16[1].hidden"'
 ```
 
 ```yaml case
@@ -12034,14 +12028,10 @@ expect:
         - { level: warning, marks: '<mathList name="l18" extend="$k18" />', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#4378, #3015, #4278, #4502"
-        reason: "a reference to a sort or a copy of a list shows the hidden entry, and hide or hidden after an index into a sort of references or a copy or extend of a list is refused"
+        ref: "#4378, #3015, #4278"
+        reason: "a reference to a sort or a copy of a list shows the hidden entry, and hide or hidden after an index into a copy or extend of a list is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l14[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l14[2].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hide"'
@@ -12087,35 +12077,6 @@ steps:
               - { level: warning, marks: '<mathList hide="$h">1 3</mathList>', code: doenet-w0267 }
               - { level: warning, marks: '<mathList><math hide>2</math></mathList>', code: doenet-w0267 }
               - { level: warning, marks: '<mathList hide="$h">1</mathList>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4502, #4278"
-        reason: "an entry's hide and hidden in a sort or a shuffle of lists are refused (it doesn't read their entries' own hides), and so is an entry's hidden past the end; the hidden entry is drawn"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[2].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[3].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[3].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$s[4].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$sh[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$sh[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$sh[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$sh[2].hidden"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[1].hide"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[1].hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[2].hide"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[2].hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[3].hide"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[3].hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$s[4].hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[1].hide"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[2].hide"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[1].hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "$sh[2].hidden"'
 ```
 
 ## Tier 3
