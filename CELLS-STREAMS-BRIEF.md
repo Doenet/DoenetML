@@ -47,7 +47,9 @@ in `packages/cells-core/docs/exit-criteria.md`. Tracking issue #2862, long PR #4
    never symlink `node_modules` or builds from another checkout, and check that the sha you tested
    contains the fix you rely on.
 6. Clear the markers your change makes pass, in the same commit.
-7. Watch the disk. Delete your own old cargo targets before you run out.
+7. Watch the disk. A full cargo test build takes about 52 GB with debug info and 12 GB with
+   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, so set those. Delete
+   your own old cargo targets before you run out.
 8. If a wasm build fails while downloading `wasm-opt` (wasm-pack's downloader fails in these
    containers; curl works), install binaryen once and put it on the PATH of every build:
    `mkdir -p ~/binaryen && curl -sSfL https://github.com/WebAssembly/binaryen/releases/download/version_117/binaryen-version_117-x86_64-linux.tar.gz | tar xz -C ~/binaryen --strip-components=1`,
