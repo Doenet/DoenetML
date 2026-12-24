@@ -51,6 +51,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
+    list.extend(rejected_values(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
@@ -220,11 +221,52 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
             let mut w = Diagnostic::warning(
                 "doenet-e0072",
                 Some(n),
-                format!("the `{name}` attribute is empty, so it is read as not written"),
+                if d.attr_is_blank(a) {
+                    format!("the `{name}` attribute is empty, so it is read as not written")
+                } else {
+                    format!(
+                        "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
+                    )
+                },
             );
             w.args.insert("attribute", name.clone().into());
             w.attribute = Some(name);
             w
+        })
+        .collect()
+}
+
+/// An error at each attribute whose written value isn't one of its own,
+/// read as not written, as loading took it out ([`Dast::rejected`],
+/// DIAGNOSTICS-2.8, #3798).
+fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::dast::Rejected;
+    use crate::error::Error;
+    d.rejected()
+        .iter()
+        .filter(|(n, ..)| !shown.contains(n))
+        .map(|&(n, a, why)| {
+            let attr = d.attr_name(a).to_string();
+            let text = attr_text(d, a).trim().to_string();
+            let error = match why {
+                Rejected::Blank | Rejected::Number => Error::BadNumber { attr, text },
+                Rejected::Negative => Error::BadParameter {
+                    attr,
+                    text,
+                    wanted: "a number 0 or more",
+                },
+                Rejected::Letters => Error::BadParameter {
+                    attr,
+                    text,
+                    wanted: "letters, such as `a` or `AB`",
+                },
+                Rejected::Type => Error::BadKeyword {
+                    attr,
+                    text,
+                    allowed: crate::components::values::sequence_parameters::TYPES.into(),
+                },
+            };
+            Diagnostic::error(Some(n), &error)
         })
         .collect()
 }

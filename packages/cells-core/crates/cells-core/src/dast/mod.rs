@@ -61,6 +61,22 @@ pub fn is_extend_attr(name: &str) -> bool {
     EXTEND_ATTRS.iter().any(|x| x.eq_ignore_ascii_case(name))
 }
 
+/// Why an attribute's written value isn't one of its own
+/// ([`Dast::take_out`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Rejected {
+    /// A blank, written or read.
+    Blank,
+    /// No number, where it takes one.
+    Number,
+    /// A number below 0, where it takes a count.
+    Negative,
+    /// No letters, where it takes some.
+    Letters,
+    /// No type of a sequence.
+    Type,
+}
+
 /// What an element is made from its referent as (ADR 0056).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum CopyKind {
@@ -230,6 +246,10 @@ struct Rare {
     /// ([`Dast::hide_empty_values`]), each with its element, in node
     /// order: each stands just past its element's attributes.
     emptied: Vec<(NodeId, AttrId)>,
+    /// The attributes whose written value isn't one of theirs, read as not
+    /// written and standing as the emptied ones do ([`Dast::take_out`]),
+    /// each with its element and why.
+    rejected: Vec<(NodeId, AttrId, Rejected)>,
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
     /// with its element, in node order: taken out of what the element
@@ -688,7 +708,13 @@ impl Dast {
                     let tag = self.str(n);
                     out.push('<');
                     out.push_str(tag);
-                    for a in self.attrs(n) {
+                    // Those read as not written are written too, after the
+                    // others.
+                    let hidden = (self.emptied().iter().copied())
+                        .chain(self.rejected().iter().map(|&(m, a, _)| (m, a)))
+                        .filter(|&(m, _)| m == n)
+                        .map(|(_, a)| a);
+                    for a in self.attrs(n).chain(hidden) {
                         out.push(' ');
                         out.push_str(self.attr_name(a));
                         let value = self.attr_children(a);
@@ -769,6 +795,46 @@ impl Dast {
         self.rare.as_ref().map_or(&[], |r| &r.emptied)
     }
 
+    /// The attributes whose written value isn't one of theirs, which the
+    /// core reads as not written, each with its element and why
+    /// (DIAGNOSTICS-2.8): no reader sees them, and the lint gives an error
+    /// at each.
+    pub(crate) fn rejected(&self) -> &[(NodeId, AttrId, Rejected)] {
+        self.rare.as_ref().map_or(&[], |r| &r.rejected)
+    }
+
+    /// Takes attribute `a` out of what element `n` writes: it moves past
+    /// the element's others, which keep their order, and is listed in
+    /// [`Dast::rejected`], or in [`Dast::emptied`] for a blank. As the
+    /// document loads, before anything reads it.
+    pub(crate) fn take_out(&mut self, n: NodeId, a: AttrId, why: Rejected) {
+        let at = (n, self.move_past(n, a));
+        let rare = self.rare_mut();
+        match why {
+            Rejected::Blank => rare.emptied.push(at),
+            _ => rare.rejected.push((at.0, at.1, why)),
+        }
+    }
+
+    /// Moves attribute `a` of element `n` past the others it writes, no
+    /// longer one of them: where it stands now.
+    fn move_past(&mut self, n: NodeId, a: AttrId) -> AttrId {
+        let end = self.a_start[n.index()] as usize + self.a_count[n.index()] as usize;
+        let span = a.index()..end;
+        self.attr_name[span.clone()].rotate_left(1);
+        self.attr_c_start[span.clone()].rotate_left(1);
+        self.attr_c_count[span].rotate_left(1);
+        self.a_count[n.index()] -= 1;
+        AttrId::from_index(end - 1)
+    }
+
+    /// What every loader does once the tree is built: takes out the
+    /// attributes the core reads as not written.
+    pub(crate) fn settle_attributes(&mut self) {
+        self.hide_empty_values(crate::components::attr_takes_one_value);
+        crate::components::values::sequence_parameters::take_out_invalid(self);
+    }
+
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping, each with its element ([`Dast::hide_empty_values`]).
     pub fn bookkeeping(&self) -> &[(NodeId, AttrId)] {
@@ -816,12 +882,8 @@ impl Dast {
                     i += 1;
                     continue;
                 }
-                let span = start + i..start + count;
-                self.attr_name[span.clone()].rotate_left(1);
-                self.attr_c_start[span.clone()].rotate_left(1);
-                self.attr_c_count[span].rotate_left(1);
+                let at = (n, self.move_past(n, a));
                 count -= 1;
-                let at = (n, AttrId::from_index(start + count));
                 let rare = self.rare_mut();
                 if bookkeeping {
                     rare.bookkeeping.push(at);
@@ -829,7 +891,6 @@ impl Dast {
                     rare.emptied.push(at);
                 }
             }
-            self.a_count[n.index()] = count as u32;
         }
     }
 

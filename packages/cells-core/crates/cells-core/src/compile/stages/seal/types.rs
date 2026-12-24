@@ -1322,8 +1322,19 @@ impl<'s, 'a> Types<'s, 'a> {
                 _ => sel_len(sel, width, shape, n_points),
             };
             let Some(len) = sel_len(sel, shape.width(), shape, n_points) else {
-                // As many as the referent has: known only when built.
+                // As many as the referent has: known only when built. What
+                // its entries hold, each branch's list tells (a math
+                // list's hold expressions, not numbers).
                 cells.known = false;
+                if matches!(sel, PropSel::At(PropAt::List)) && shape.width() == 1 {
+                    let held = self.referent_entries(ct, ce, 0);
+                    if cells.types.len() < held.len() {
+                        cells.types.resize(held.len(), PortType::Num);
+                    }
+                    for (at, ty) in cells.types.iter_mut().zip(held) {
+                        *at = at.join(ty);
+                    }
+                }
                 continue;
             };
             if cells.types.len() < len {
@@ -1403,6 +1414,51 @@ impl<'s, 'a> Types<'s, 'a> {
             }
         }
         Ok(cells)
+    }
+
+    /// What each entry of value list `e` of template `t` holds, one whose
+    /// list is its referent's ([`ListLen::AsReferent`]): the join of the
+    /// entries at its place in every list its extend may name.
+    fn referent_entries(&mut self, t: TemplateId, e: ElemId, depth: usize) -> Vec<PortType> {
+        let Some(p) = self.row(t, e).extend.filter(|_| depth < 16) else {
+            return Vec::new();
+        };
+        let plan = &self.seal.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return Vec::new();
+        }
+        let cands = match self.walk(t, p).at {
+            Walk::Elems(cands) => cands,
+            Walk::Scope(templates) => self.single_components(&templates),
+            Walk::Points | Walk::Missing => return Vec::new(),
+        };
+        let mut out: Vec<PortType> = Vec::new();
+        for (ct, ce) in cands {
+            if self.seal.view(ct).is_box(ce) {
+                continue;
+            }
+            let ty = self.row(ct, ce).component_type;
+            let shape = self.seal.view(ct).plan(ce).shape(ty);
+            if shape.width() != 1 {
+                continue;
+            }
+            let held: Vec<PortType> = match self.seal.view(ct).plan(ce).n_public(ty) {
+                None => self.referent_entries(ct, ce, depth + 1),
+                Some(n) => (1..=shape.list_len(n))
+                    .map(|k| match shape.list_slot(n, k, 0) {
+                        Some(pi) => self.port(ct, ce, pi),
+                        None => PortType::Num,
+                    })
+                    .collect(),
+            };
+            if out.len() < held.len() {
+                out.resize(held.len(), PortType::Num);
+            }
+            for (at, ty) in out.iter_mut().zip(held) {
+                *at = at.join(ty);
+            }
+        }
+        out
     }
 
     /// The one component each of `templates` holds at its root: what
