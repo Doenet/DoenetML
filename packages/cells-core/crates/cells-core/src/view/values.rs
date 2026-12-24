@@ -161,28 +161,6 @@ fn to_fixed(v: f64, d: usize) -> String {
     format!("{sign}{}", String::from_utf8(digits).unwrap_or_default())
 }
 
-/// A number's digits grouped by commas (`1,234,567.5`), as an
-/// `<intComma>` writes them.
-pub(crate) fn group_digits(number: &str) -> String {
-    let (sign, rest) = match number.strip_prefix('-') {
-        Some(r) => ("-", r),
-        None => ("", number),
-    };
-    let int_len = rest.chars().take_while(char::is_ascii_digit).count();
-    if int_len == 0 {
-        return number.to_string();
-    }
-    let (int, tail) = rest.split_at(int_len);
-    let mut grouped = String::new();
-    for (i, ch) in int.chars().enumerate() {
-        if i > 0 && (int_len - i) % 3 == 0 {
-            grouped.push(',');
-        }
-        grouped.push(ch);
-    }
-    format!("{sign}{grouped}{tail}")
-}
-
 /// The types whose value is a number, written by their number-display
 /// settings (the bridge's `NUMBER_TYPES`).
 const NUMBER_TYPES: &[&str] = &[
@@ -367,9 +345,6 @@ impl Reader<'_> {
             }
             return self.number_shown_latex(value, &display);
         }
-        if tag == "intComma" {
-            return group_digits(&self.num_text(c, "value"));
-        }
         // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
         // a math, a number or a text.
         if tag == "mathValue"
@@ -402,7 +377,7 @@ impl Reader<'_> {
         }
         // A text goes into the LaTeX raw, as if its characters were
         // written there, nothing escaped (VALUES-2.7, #4048).
-        if matches!(tag, "pluralize" | "text" | "textInput") {
+        if matches!(tag, "pluralize" | "intComma" | "text" | "textInput") {
             return self.text(c, "value");
         }
         // A boolean goes in as its value, `true` or `false` (#4030).
@@ -603,21 +578,6 @@ impl Reader<'_> {
             .collect();
         parts.join("\\\\")
     }
-
-    /// A number prop as text, as the bridge's `numText` with no
-    /// `displayDecimals`; the blank when it is missing.
-    pub(crate) fn num_text(&mut self, c: CompIdx, name: &str) -> String {
-        match prop_cell(self.doc, c, name) {
-            None => format_number(f64::NAN),
-            Some(cell) => {
-                if self.missing_cell(cell) {
-                    BLANK.into()
-                } else {
-                    format_number(self.cell(cell))
-                }
-            }
-        }
-    }
 }
 
 /// Whether `c` is a math-display type whose LaTeX is its rows' (`<m>`).
@@ -678,8 +638,6 @@ mod tests {
             assert_eq!(js_number(v), s, "{v}");
         }
         assert_eq!(format_number(2.0 / 3.0), "0.6666666667");
-        assert_eq!(group_digits("-1234567.25"), "-1,234,567.25");
-        assert_eq!(group_digits("123"), "123");
         let fixed = |v, d: &str| format_number_decimals(v, Some(d.to_string()));
         assert_eq!(fixed(7.0, "1"), "7.0");
         assert_eq!(fixed(2.0 / 3.0, "3"), "0.667");

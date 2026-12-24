@@ -154,7 +154,7 @@ fn a_value_shows_in_text_as_its_type() {
             && typing.kind == TypeKind::Value
         {
             let agrees = match text {
-                Some(TextKind::Number(_) | TextKind::Grouped(_)) => is_a(t, C::Number),
+                Some(TextKind::Number(_)) => is_a(t, C::Number),
                 Some(TextKind::Text(_)) => is_a(t, C::Text),
                 Some(TextKind::Boolean(_)) => is_a(t, C::Boolean),
                 Some(TextKind::Math(..) | TextKind::Held(_)) => is_a(t, C::Math),
@@ -168,7 +168,6 @@ fn a_value_shows_in_text_as_its_type() {
         let shown = match text {
             Some(
                 TextKind::Number(v)
-                | TextKind::Grouped(v)
                 | TextKind::Text(v)
                 | TextKind::Boolean(v)
                 | TextKind::Held(v)
@@ -253,7 +252,7 @@ fn author_types_of_tags() {
 fn is_a_is_transitive_and_content_is_one_type() {
     assert!(is_a(C::Integer, C::Number));
     assert!(is_a(C::Integer, C::Math));
-    assert!(is_a(C::IntComma, C::Math));
+    assert!(is_a(C::IntComma, C::Text));
     assert!(is_a(C::Triangle, C::Polygon));
     assert!(is_a(C::P, C::Section));
     assert!(!is_a(C::Math, C::Number));
@@ -592,7 +591,7 @@ fn shown_and_read_props_are_their_kind() {
     for &t in ComponentType::ALL {
         let of = |pi: usize| t.prop_type(t.prop_defs()[pi].name);
         let shown: Vec<(usize, ComponentType)> = match t.text_kind() {
-            Some(TextKind::Number(v) | TextKind::Grouped(v)) => vec![(v, C::Number)],
+            Some(TextKind::Number(v)) => vec![(v, C::Number)],
             Some(TextKind::Text(v)) => vec![(v, C::Text)],
             Some(TextKind::Boolean(v)) => vec![(v, C::Boolean)],
             Some(TextKind::Math(e, v)) => vec![(e, C::Math), (v, C::Math)],
