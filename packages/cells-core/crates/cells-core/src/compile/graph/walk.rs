@@ -496,7 +496,7 @@ impl<'c> Stamp<'c> {
                 .first()
                 .and_then(|e| e.index.constant_value())
                 .and_then(|k| usize::try_from(k).ok());
-            let node = self.single_component(at).and_then(|c| {
+            let node = self.single_component(at.clone()).and_then(|c| {
                 let (shape, n) = (self.shape(c), self.n_public(c));
                 let pi = k.and_then(|k| match which {
                     EntryHide::Hidden => shape.row_hide_slot(n, k),
@@ -506,6 +506,20 @@ impl<'c> Stamp<'c> {
                 })?;
                 Some(self.slot(c, pi))
             });
+            // Hidden with what is around the list too (LISTS-2.7).
+            if matches!(which, EntryHide::Hidden)
+                && let (Some(own), At::Comp(c)) = (node, &at)
+                && let Some(hidden) = RefProp::named(self.component_type(*c), "hidden")
+                && let ([Some(list)], _) = {
+                    let (nodes, l) =
+                        self.value_targets(p, at.clone(), Some(hidden), Label::new(), t, None);
+                    (nodes.try_into().unwrap_or([None]), l)
+                }
+            {
+                let s = self.op(t, OpSpec::Max, vec![own, list]);
+                self.label(s, own, &label);
+                return (vec![Some(s)], Label::new());
+            }
             return (vec![node], label);
         }
         // A math's text or LaTeX after its prop (#4417): the text of the

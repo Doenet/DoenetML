@@ -600,10 +600,20 @@ impl<'c> Builder<'c> {
                     .checked_sub(1)
                     .and_then(|i| shape.own_hide_slots(n).nth(i)),
             });
-            return Ok(vec![match pi {
-                Some(pi) => self.slot(c, pi),
-                None => self.missing_slot(),
-            }]);
+            let Some(pi) = pi else {
+                return Ok(vec![self.missing_slot()]);
+            };
+            let own = self.slot(c, pi);
+            // Hidden with what is around the list too (LISTS-2.7).
+            if matches!(which, EntryHide::Hidden)
+                && let Some(hidden) =
+                    RefProp::named(self.components.component_type[c.index()], "hidden")
+                && let [list] =
+                    self.value_targets(Resolved::Comp(c), Some(hidden), plan, None, scope)?[..]
+            {
+                return Ok(vec![self.op_slot(OpSpec::Max, &[own, list], scope)]);
+            }
+            return Ok(vec![own]);
         }
         // A math's text or LaTeX after its prop (#4417), as the template
         // graph makes it.

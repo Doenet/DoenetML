@@ -708,6 +708,7 @@ impl<'c> Builder<'c> {
                 own_entries: Default::default(),
                 settings_from: Default::default(),
                 hidden_with: Default::default(),
+                entry_of: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
@@ -1701,6 +1702,19 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Note that component `c` shows the entry of list `list` that
+    /// reference `plan`, ending on its port `sel`, names by a literal
+    /// index alone (`ComponentTable::entry_of`).
+    fn note_entry(&mut self, c: CompIdx, list: CompIdx, sel: PropSel, plan: RefId) {
+        let plan = &self.compiled.plans.refs[plan.index()];
+        if let ([entry], None, PropSel::At(PropAt::List)) = (&plan.entries[..], plan.then, sel)
+            && let Some(k) = entry.index.constant_value()
+            && let Ok(k) = u32::try_from(k - 1)
+        {
+            self.components.entry_of.insert(c, (list, k));
+        }
+    }
+
     /// Give a `$ref` child its type: a copy of a component, a number aliasing
     /// one prop, or a number holding the missing-referent cell.
     pub(in crate::build) fn place(
@@ -1734,6 +1748,7 @@ impl<'c> Builder<'c> {
                 self.components.settings_from.insert(idx, *owner);
             }
             self.note_response_copy(idx, *owner, rp.sel);
+            self.note_entry(idx, *owner, rp.sel, plan);
         }
         match (target, prop) {
             (Resolved::Missing, _) => {
@@ -2616,6 +2631,7 @@ impl<'c> Builder<'c> {
             self.components.settings_from.insert(comp, owner);
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);
+                self.note_entry(comp, owner, rp.sel, p);
             }
         }
         // A copy of a type with a list was made whole by `place_list_copy`.

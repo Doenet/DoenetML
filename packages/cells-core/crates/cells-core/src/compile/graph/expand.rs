@@ -149,6 +149,12 @@ impl<'c> Stamp<'c> {
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         let prop = prop.filter(|rp| entries || !rp.is_own_parts());
+        // An entry shows hidden by its own hide.
+        if let (true, At::Comp(list), Some(rp)) = (entries, &at, &prop)
+            && rp.sel == PropSel::At(PropAt::List)
+        {
+            self.view_reads_hides(*list);
+        }
         match (at, prop) {
             (At::Missing, _) => {
                 let ty = Role::Value.ty();
