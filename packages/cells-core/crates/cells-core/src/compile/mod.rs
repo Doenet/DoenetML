@@ -987,16 +987,21 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
         read.push(name);
     }
-    // A label of one `<math>` or `<m>` is its LaTeX (#4375).
+    // A label of one `<math>` or `<m>`, alone in it, is its LaTeX
+    // (#4375).
     let label_of_math = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
                 && dast.str(n) == "label"
-                && dast
-                    .children(n)
-                    .iter()
-                    .any(|&c| element(c) && matches!(dast.str(c), "math" | "m"))
+                && matches!(
+                    dast.children(n)
+                        .iter()
+                        .filter(|&&c| !(dast.kind(c) == crate::dast::NodeKind::Text
+                            && dast.str(c).trim().is_empty()))
+                        .collect::<Vec<_>>()[..],
+                    [&c] if element(c) && matches!(dast.str(c), "math" | "m")
+                )
         });
     if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
         read.push(name);
