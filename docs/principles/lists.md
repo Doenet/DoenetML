@@ -961,14 +961,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3847"
-        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry; a bare reference to a collect of maths in a math is the blank without its warning"
+        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$cm"'
             - 'after the load: unexpected error cells-unsupported at "$ct"'
             - 'after the load: unexpected error cells-unsupported at "$cb"'
             - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): no warning at "$cm"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$ct"'
             - 'after step 1 (typeMath): unexpected error cells-unsupported at "$cb"'
 ```
