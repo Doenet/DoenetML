@@ -1218,6 +1218,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let (r, c) = handle(v(0)).map_or((1, 1), |h| engine.matrix_size(h));
             out[0] = engine.matrix_size_list(r, c).to_value();
         }
+        SymKind::EmptyIfMissing { text: false } => {
+            out[0] = match handle(v(0)) {
+                Some(_) => v(0),
+                None => engine.empty_list().to_value(),
+            };
+        }
         SymKind::ListAsTuple => {
             out[0] = match handle(v(0)) {
                 Some(h) => crate::sym::math_ops::list_as_tuple(engine, h).to_value(),
@@ -1291,6 +1297,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TallyDistinct { .. }
         | SymKind::TextFind { .. }
         | SymKind::TextEquals { .. }
+        | SymKind::EmptyIfMissing { text: true }
         | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
@@ -2093,6 +2100,12 @@ fn run_text(
                 });
             out[0] = match (text, texts) {
                 (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
+            };
+        }
+        SymKind::EmptyIfMissing { text: true } => {
+            out[0] = match texts.as_deref_mut() {
+                Some(t) if is_missing(v(0)) => t.intern(""),
                 _ => v(0),
             };
         }
