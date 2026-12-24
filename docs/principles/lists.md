@@ -9207,21 +9207,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4315"
-        reason: "a vector with a list among its coordinates whose count follows a value is refused, and a point of four coordinates is blank; no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
+        reason: "a point of four coordinates is blank; no info while the sequence is empty, which it becomes after the load (decided 2026-12-21; ADR 0013)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<vector>($l, 7)</vector>"'
-            - 'unexpected error cells-unsupported at "<vector>(<sequence length=\"$n\"/>, 7)</vector>"'
-            - "after step 1 (typeMath): shows"
             - 'no info at "$l"'
             - 'no info at "$e"'
             - 'no info at "<sequence length=\"$n\"/>"'
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
-            - "after step 7 (typeMath): shows"
 ```
 
 ```yaml case
