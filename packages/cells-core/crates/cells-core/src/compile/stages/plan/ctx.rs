@@ -2063,6 +2063,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.sym_math(nodes, &mt)
     }
 
+    /// `f`, the math it plans read as one value, where a list outside
+    /// brackets is a type mismatch (LISTS-1.7): an operator's on one.
+    pub(crate) fn reading_one_value<R>(&mut self, f: impl FnOnce(&mut Self) -> R) -> R {
+        let was = std::mem::replace(&mut self.p.ar.one_value_math, true);
+        let r = f(self);
+        self.p.ar.one_value_math = was;
+        r
+    }
+
     /// Math text `nodes` read with `opts`, as a `<math>`'s own text is
     /// read with them (a math input's prefill, #2996): what the build's
     /// parse can't hold is the engine's to read when the document loads.
