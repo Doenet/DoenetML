@@ -1007,6 +1007,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = crate::sym::piecewise::cases(engine, vals[0], &vals[1..]).to_value();
         }
+        SymKind::PiecewisePieces => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = crate::sym::piecewise::pieces(engine, vals[0], &vals[1..]).to_value();
+        }
         // The blank (a NaN math cell) has nothing to take out.
         SymKind::ExtractMath { what } => {
             out[0] = match handle(v(0)) {
@@ -1283,6 +1287,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextListEquals { .. }
         | SymKind::TextChoice { .. }
         | SymKind::TextPlace { .. }
+        | SymKind::PlaceText { .. }
         | SymKind::TextItemsNamed { .. }
         | SymKind::SheetEvaluated
         | SymKind::SizeText { .. }
@@ -1790,6 +1795,13 @@ fn run_text(
                 (Some(normal), Some(t)) => t.intern(&normal),
                 _ => v(1),
             };
+        }
+        SymKind::PlaceText { n } => {
+            let place = v(0);
+            out[0] = (place.fract() == 0.0 && place >= 1.0 && place <= f64::from(n))
+                .then(|| v(1 + place as usize))
+                .filter(|&x| !is_missing(x) && !x.is_nan())
+                .unwrap_or_else(|| v(1));
         }
         SymKind::TextPlace { n } => {
             let t = texts.as_deref();

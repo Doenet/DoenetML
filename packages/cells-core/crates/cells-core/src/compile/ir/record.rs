@@ -1703,6 +1703,25 @@ impl Reader<'_> {
         ar.error_at(node, &error);
     }
 
+    /// Whether attribute `a` of `node`, written as text, is a boolean:
+    /// blank (a bare attribute), `true` or `false` in any case. Other
+    /// text is an error at it, and the tag is made as if it were not
+    /// written (DIAGNOSTICS-2.8, #3072). Text with a reference in it is
+    /// not read here.
+    fn literal_boolean(&self, ar: &mut Arenas, node: NodeId, a: AttrId) -> bool {
+        let Some(text) = self.attr_text(a) else {
+            return true;
+        };
+        let text = text.trim();
+        let boolean = text.is_empty()
+            || text.eq_ignore_ascii_case("true")
+            || text.eq_ignore_ascii_case("false");
+        if !boolean {
+            self.invalid_value(ar, node, a, InvalidKind::Keyword(&["true", "false"]));
+        }
+        boolean
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -1871,13 +1890,17 @@ impl Reader<'_> {
                     let source = self.plan_scalar(ar, t, scope, d.attr_children(a))?;
                     self.fitted(ar, t, decl, source)
                 }
-                // A literal: a bare attribute is true.
+                // A literal: a bare attribute is true; text that is no
+                // boolean is an error at it, read as not written
+                // (DIAGNOSTICS-2.8, #3072).
+                None if !self.literal_boolean(ar, node, a) => return Ok(AttrValue::Absent),
                 None => Source::given(if self.attr_flag(node, decl.name) {
                     1.0
                 } else {
                     0.0
                 }),
             }),
+            AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
             AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),

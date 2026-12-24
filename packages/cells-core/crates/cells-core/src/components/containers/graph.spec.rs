@@ -195,5 +195,6 @@ spec! {
         request { "gx.value" = -1 }
         expect { "g.grid" = "none", "g.xGridSpacing" = crate::program::MISSING,
                  "g.yGridSpacing" = crate::program::MISSING }
+        diagnostics["cells-setting-default", "cells-setting-default"]
     }
 }

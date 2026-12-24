@@ -346,3 +346,27 @@ fn a_label_of_one_math_takes_a_change_in_the_math() {
     let _ = doc.trigger(uv);
     assert!(plain(&doc, "p").ends_with("|R/3|\\(\\frac{R}{3}\\)"));
 }
+
+/// A label of one `<m>` is its LaTeX in `\(` and `\)`; a change to it,
+/// typed or from an `<updateValue>`, with its delimiters or not, sets the
+/// `<m>`'s LaTeX, which it and a reference to it draw (#4375).
+#[test]
+fn a_label_of_one_m_takes_a_change_in_the_m() {
+    let mut doc = load(
+        r#"<textInput><label name="l"><m name="m">x^2</m></label></textInput><textInput name="v" bindValueTo="$l.value"/>
+           <graph><point name="Q">(3,4)<label><m name="k">\frac{P}{4}</m></label></point></graph><updateValue name="uw" target="$Q.label" newValue="\frac{R}{4}" type="text"/>
+           <p name="p">$m.latex|$l.value|$k.latex|$Q.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        plain(&doc, "p"),
+        "x^2|\\(x^2\\)|\\frac{P}{4}|\\(\\frac{P}{4}\\)"
+    );
+    type_text(&mut doc, "v", "y+1");
+    assert!(plain(&doc, "p").starts_with("y+1|\\(y+1\\)|"));
+    let uw = doc.resolve_path("uw").unwrap();
+    let _ = doc.trigger(uw);
+    assert!(plain(&doc, "p").ends_with("|\\frac{R}{4}|\\(\\frac{R}{4}\\)"));
+    type_text(&mut doc, "v", "\\(z\\)");
+    assert!(plain(&doc, "p").starts_with("z|\\(z\\)|"));
+}

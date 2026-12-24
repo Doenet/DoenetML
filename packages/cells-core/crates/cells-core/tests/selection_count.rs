@@ -77,3 +77,21 @@ fn a_sampler_draws_afresh_when_its_count_changes() {
     fresh.restore_state(&saved).unwrap();
     assert_eq!(shown(&fresh), five);
 }
+
+#[test]
+fn a_sampler_excludes_the_entries_of_a_list_static_or_live() {
+    // #3011: `exclude="$l"` excludes each entry of the list, one of a
+    // static length and one whose length can change (a list input's).
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput list prefill="2, 3, 5" name="ex"/>
+        <list type="math" name="ml">$ex.list</list>
+        <list type="math" name="sl">2 3 5</list>
+        <p name="r"><samplePrimeNumbers to="7" exclude="$ml" numSamples="3"/></p>
+        <p name="s"><samplePrimeNumbers to="7" exclude="$sl" numSamples="3"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "r"), "7, 7, 7");
+    assert_eq!(common::text(&doc, "s"), "7, 7, 7");
+    common::type_into(&mut doc, "ex", "2, 3, 7");
+    assert_eq!(common::text(&doc, "r"), "5, 5, 5");
+}
