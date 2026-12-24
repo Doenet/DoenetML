@@ -525,7 +525,7 @@ scored_container! {
 /// A `<p>`'s or an `<li>`'s `text`: its content as it shows in text
 /// (#3837), absent where only a build knows it (a choice or an input
 /// among its content, a `hide` that is a reference), with a warning where
-/// the document reads it.
+/// a reference's path names it (`$p.text`, a sort by `text`).
 fn rendered_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Wire> {
     // Not read: not made (ADR 0127), nor warned about.
     if !ctx.reads_prop("text") {
@@ -533,6 +533,12 @@ fn rendered_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<W
     }
     if let Some(text) = ctx.rendered_text(wiring)? {
         return Ok(Wire::from(text));
+    }
+    // Planned for what the document's tags imply alone (a `<text>` of a
+    // reference beside a display setting): nothing names it, so nothing
+    // reads what is missing.
+    if !crate::compile::name_in_path("text") {
+        return Ok(Wire::absent());
     }
     let tag = ctx.component_type().tag();
     ctx.warn(

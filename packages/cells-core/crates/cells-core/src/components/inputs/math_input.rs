@@ -218,8 +218,11 @@ pub const EXPR: usize = Props::AT.expr;
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let default_digits = ctx.written_attr_nodes("displayDigits").is_none()
-        && ctx.written_attr_nodes("displayDecimals").is_none();
+    let defaults = Defaults {
+        digits: ctx.written_attr_nodes("displayDigits").is_none()
+            && ctx.written_attr_nodes("displayDecimals").is_none(),
+        small_as_zero: ctx.written_attr_nodes("displaySmallAsZero").is_none(),
+    };
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
     let unbound = unbind_from_list(ctx, &mut attrs);
@@ -276,7 +279,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             min_width,
             evaluated().into(),
             Source::Flow(Flow::MathHandle(id, Post::None)).into(),
-            default_digits,
+            defaults,
         );
         return Ok(wiring);
     }
@@ -334,13 +337,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr,
-            default_digits,
-        );
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
     // Its content math with references in it (`$x, $y`): the list of its
@@ -355,13 +352,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let pieces = ctx.list_pieces(&nodes)?;
         let entries = ctx.list_entries(pieces, f64::INFINITY)?;
         let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr,
-            default_digits,
-        );
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
     if matches!(attrs.list, Some(Some(true)))
@@ -387,13 +378,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else {
             crate::components::values::list::entries_joined_op(ctx, &mut wiring, &entries)?
         };
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr,
-            default_digits,
-        );
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
     // A prefill naming a value is followed until a value is written to the
@@ -428,13 +413,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             None => number.into(),
         };
         let expr = following(&mut wiring);
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr,
-            default_digits,
-        );
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         wiring.set_planned([(at.prefill, source)]);
         return Ok(wiring);
     }
@@ -450,7 +429,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             min_width,
             evaluated().into(),
             Source::Flow(Flow::MathHandle(id, Post::None)).into(),
-            default_digits,
+            defaults,
         );
         return Ok(wiring);
     }
@@ -491,13 +470,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             .unwrap_or_else(|| Wire::given_math(given, None)),
         };
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr,
-            default_digits,
-        );
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
     // What gives the expression, which a copy then shares, and a copy
@@ -601,7 +574,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             },
             _ => Wire::absent(),
         };
-        planned(&mut wiring, min_width, value.into(), expr, default_digits);
+        planned(&mut wiring, min_width, value.into(), expr, defaults);
         return Ok(wiring);
     }
     let text = match &text_of.value {
@@ -649,13 +622,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     .then(|| read_at_load(ctx, &mut wiring, name, opts.clone(), given))
                     .flatten()
                 {
-                    planned(
-                        &mut wiring,
-                        min_width,
-                        evaluated().into(),
-                        expr,
-                        default_digits,
-                    );
+                    planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
                     return Ok(wiring);
                 }
                 return Err(Error::BadMath {
@@ -669,13 +636,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // write: followed until the reader enters a value (ADR 0012, amended).
     if matches!(given, GivenId::Attr(..)) && crate::compile::name_read("prefill") {
         let expr = following(&mut wiring);
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            expr,
-            default_digits,
-        );
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         wiring.set_planned([(at.prefill, Wire::given_math(given, tree))]);
         return Ok(wiring);
     }
@@ -684,7 +645,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         min_width,
         evaluated().into(),
         Wire::given_math(given, tree),
-        default_digits,
+        defaults,
     );
     Ok(wiring)
 }
@@ -937,17 +898,22 @@ pub(crate) struct Texts {
 
 pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
-    planned(&mut wiring, min_width, value, expr, true);
+    let defaults = Defaults {
+        digits: true,
+        small_as_zero: true,
+    };
+    planned(&mut wiring, min_width, value, expr, defaults);
     wiring
 }
 
 /// Sets the props a planner chose, `value` and `expr`, with the edit
 /// being typed beside them: `immediateValue` chooses the edit while
 /// `immediateBase` is `expr` (#3277).
-/// With `default_digits`, its text and LaTeX, and what a reference to its
+/// With `defaults`, its text and LaTeX, and what a reference to its
 /// value shows, round to 10 digits, as the current core's math input,
 /// where it writes no `displayDigits` or `displayDecimals` (#2996,
-/// #3630).
+/// #3630), and show no small number as zero where it writes no
+/// `displaySmallAsZero`.
 /// Whether `arg` reads a coordinate of a `<point>` (`$P.x`, `$P.y`,
 /// `$P.z`).
 fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
@@ -964,11 +930,26 @@ fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
             .is_some_and(|ty| ty == ComponentType::Point)
 }
 
-fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, default_digits: bool) {
+/// Which of a math input's display settings take its own defaults, not
+/// written (#3630).
+#[derive(Clone, Copy)]
+struct Defaults {
+    /// 10 significant digits: neither `displayDigits` nor
+    /// `displayDecimals` written.
+    digits: bool,
+    /// No small number as zero: `displaySmallAsZero` not written.
+    small_as_zero: bool,
+}
+
+fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defaults: Defaults) {
     let at = Props::PORTS;
     // What a reference to its value shows too (#3630).
-    if default_digits {
+    if defaults.digits {
         wiring.set_planned([(at.displayDigits, Wire::constant(10.0))]);
+    }
+    // No small number shown as zero, unlike a math's default (#3630).
+    if defaults.small_as_zero {
+        wiring.set_planned([(at.displaySmallAsZero, Wire::constant(0.0))]);
     }
     // 2 (the edit) while it was typed over the current expression, else 1:
     // a blank expression is NaN, the base an edit typed into it NaN too
