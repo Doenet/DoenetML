@@ -657,7 +657,7 @@ input kind). The rest:
 | `DocViewer/documentStopped.cy.js` | 2 | ported: `prototype/docViewerDocumentStopped.cy.js`; the first case checks the spec's outcome (e0005 at the cycle, the rest renders), a known failure on the cells core |
 | `events/submitEvents.cy.ts` | 1 | ported earlier: `prototype/submitEvents.cy.ts` |
 | `DocViewer/actionResults.cy.js` | 1 | covered: `callAction1` is the JS core's window API; the host's half, `SPLICE.submitAllAnswers.response` with `success` true and false, is checked in `test/host.test.ts` and `prototype/docViewerSubmitAllAnswers.cy.js` |
-| `prefigure/prefigureLiveAccessibility.cy.js` | 1 | stream PF1's |
+| `prefigure/prefigureLiveAccessibility.cy.js` | 1 | ported by stream PF1 (c0c253c0): `prototype/prefigureLiveAccessibility.cy.js`, under the original's `RUN_LIVE_PREFIGURE_ACCESSIBILITY` gate, a self-checking known failure on CORE-REQUESTS row 188 (the cells view gives the converter no authored annotations) |
 | `tagSpecific/vennMeasure.cy.js` | 1 | not a port: a memory-workstream measurement of the JS page (#1441) |
 | `tagSpecific/curve.bezier.cy.js` | 0 | nothing to port: every case is `it.skip` |
 | `tagSpecific/componentsize.cy.js` | 0 | nothing to port: every case is `it.skip` |
