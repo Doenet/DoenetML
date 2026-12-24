@@ -6,7 +6,7 @@ options all of weight 0 are refused: cells 6 · essential 0 · constant 6 · ins
 a numToSelect a student can change is refused: cells 7 · essential 1 · constant 6 · instrs 0 · components 3
 a numToSelect that differs between iterations is refused: cells 10 · essential 0 · constant 10 · instrs 0 · components 8
 an index into a pick holding one number indexes the number, which has no places: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
-a place inside a pick of several components is refused: cells 10 · essential 0 · constant 10 · instrs 0 · components 7
+a place inside a pick of several components is refused: cells 11 · essential 0 · constant 11 · instrs 0 · components 7
 a name through it needs one pick: cells 8 · essential 0 · constant 8 · instrs 0 · components 5
 with one pick, a name through it is the pick's: cells 9 · essential 0 · constant 8 · instrs 1 · components 4
 with one pick, a bare name is the pick's (CHOICES-1.5): cells 9 · essential 0 · constant 8 · instrs 1 · components 4

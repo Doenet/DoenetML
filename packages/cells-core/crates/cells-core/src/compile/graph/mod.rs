@@ -418,6 +418,10 @@ pub(crate) struct TemplateGraph {
     /// repeats and load-time choices before it in its sequence, which
     /// decide it: a count that reads it is a loop (#4346).
     pub(crate) number_counts: Vec<(GraphNode, Vec<GraphNode>)>,
+    /// Each case a collect gathers through, by the node that says whether
+    /// it is shown, with the nodes of what the collect makes: one that reads
+    /// them is a loop (#3848).
+    pub(crate) gates: Vec<(GraphNode, Vec<GraphNode>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -629,6 +633,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collects_done: false,
         waiting: Vec::new(),
         copy_origin: FxMap::default(),
+        entry_flags: Vec::new(),
         step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
         missing: None,
@@ -706,6 +711,9 @@ pub(super) struct Stamp<'c> {
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
+    /// Each flag a collect holds an entry it gathered by, with the
+    /// entry's ports it spares ([`Plans::collect_flags`]).
+    pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,
     /// Each step of a type with a step gate (ADR 0062): the component
     /// whose step it is, and its gate, as a build has them.
     pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
@@ -1570,13 +1578,17 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(**spec), inputs)
                 }
                 Flow::VecOut(head, k) => Def::VecOut(self.g.port(t, e, head.index()), *k),
-                Flow::Math(id) => {
-                    let id = self.instantiate(*id, t);
+                Flow::Math(written) => {
+                    let id = self.instantiate(*written, t);
                     if let Expr::Num(v) = *self.x.get(id) {
                         // Its own cell: lowering gives a shared constant.
                         Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
                         Def::Alias(self.lower(id, t))
+                    } else if self.c.plans.coord_exprs.contains(written) {
+                        // A coordinate written as math of no reference is
+                        // the author's value, as a build gives it.
+                        Def::Given(Known::NONE)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }

@@ -206,6 +206,12 @@ pub(crate) enum EntryOf {
     /// reference gives (#4278). A hidden list's entries are hidden in a
     /// list it is written in, as in a reference to it.
     HiddenWith(RefId),
+    /// Not a row but a piece, by its place among the list's pieces, of a
+    /// capped list with a piece whose count is a cell (`$r` of a repeat):
+    /// the reference naming what its entries come from. Which rows they
+    /// are is known as the document runs; each shows by the display
+    /// settings of its own (LISTS-1.5, #4658).
+    Piece(RefId),
 }
 
 /// What planning makes of one element, indexed by [`ElemId`] in its

@@ -67,7 +67,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
-    let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let mut pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    // Its values are its entries, as many as the DoenetML tells: with a
+    // collection among them it holds none, an error at it.
+    if super::over_math::refuse_live_items(ctx, &pieces) {
+        pieces.clear();
+    }
     let mut wiring = ElemWiring::with_list(ty, pieces.len());
     // A text is data when it reads as a number (LISTS-2.5).
     let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;

@@ -30,6 +30,18 @@ pub(crate) struct CompiledRef<'a> {
     pub(crate) plans: &'a Plans,
 }
 
+/// A flag an entry a collect gathered takes from the collect
+/// ([`Plans::collect_flags`]).
+#[derive(Debug, Clone)]
+pub(crate) struct CollectFlag {
+    /// The entry's port for it.
+    pub(crate) port: usize,
+    /// The collect's port for it; none when it is always set.
+    pub(crate) of: Option<usize>,
+    /// The entry's ports it does not hold; none when it holds nothing.
+    pub(crate) spares: Option<Vec<u16>>,
+}
+
 /// What the compile makes from a source: its templates and plans. A stage
 /// that reads the source is given it; the plans never hold it.
 #[derive(Debug)]
@@ -235,6 +247,50 @@ impl Plans {
         Some((pi, at))
     }
 
+    /// The flags (`fixed`, `fixLocation`) a collect's copy of element
+    /// `source` takes from the collect: those its source does not write
+    /// (INHERITANCE-1.5), unless the collect's is never set. A reference
+    /// also takes what its source inherits, so each is set while either is
+    /// (INHERITANCE-1.6). The template graph and the build ask the same.
+    pub(crate) fn collect_flags(
+        &self,
+        dast: &Dast,
+        (st, se): (TemplateId, ElemId),
+        (ct, ce): (TemplateId, ElemId),
+    ) -> Vec<CollectFlag> {
+        let (Some(from), Some(collect)) = (
+            self.templates.get(st.index()),
+            self.templates.get(ct.index()),
+        ) else {
+            return Vec::new();
+        };
+        let row = from.row(se);
+        (0..crate::components::DISABLED)
+            .filter_map(|k| {
+                let port = row.component_type.hold_prop(k)?;
+                let of = collect.row(ce).component_type.hold_prop(k)?;
+                let node = row.attr_node(dast, crate::components::HOLD_PROPS[k]);
+                if node != crate::dast::NodeId::NONE
+                    && dast
+                        .attr_peek(node, crate::components::HOLD_PROPS[k])
+                        .is_some()
+                {
+                    return None;
+                }
+                let always = match collect.plan(ce).props.get(of)? {
+                    Source::Leaf(Leaf::Const(v)) if *v == 1.0 => true,
+                    Source::Leaf(Leaf::Const(_)) => return None,
+                    _ => false,
+                };
+                Some(CollectFlag {
+                    port,
+                    of: (!always).then_some(of),
+                    spares: crate::compile::stages::plan::fix::entry_spares(row.component_type, k),
+                })
+            })
+            .collect()
+    }
+
     /// How plan `p` is shown in an error, spelled from `dast`.
     pub(crate) fn ref_display(&self, dast: &Dast, p: RefId) -> String {
         display_of(dast, &self.refs[p.index()])
@@ -292,14 +348,16 @@ impl Plans {
         (self.structural_depth as usize + 1).max(floor)
     }
 
-    /// Whether any template is a repeat body: without one the structure
-    /// never changes, the schedule's own check is complete, and no later
+    /// Whether any template is a repeat body, or a collect may gather from
+    /// a case (#3848): without either the structure never changes, the schedule's own check is complete, and no later
     /// build stamps the compile.
     pub(crate) fn has_repeats(&self) -> bool {
-        self.templates.iter().any(|t| {
-            t.elems
+        let any = |is: fn(&Body) -> bool| {
+            self.templates
                 .iter()
-                .any(|e| matches!(e.body, Body::Repeat { .. }))
-        })
+                .any(|t| t.elems.iter().any(|e| is(&e.body)))
+        };
+        any(|b| matches!(b, Body::Repeat { .. }))
+            || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
     }
 }
