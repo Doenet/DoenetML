@@ -249,7 +249,7 @@ impl<'a> Planning<'a> {
             // type with a list) has no port of its own for a literal to
             // set: it holds it as a constant (#4557).
             let own = match own {
-                Source::Leaf(Leaf::Given(v))
+                Source::Leaf(Leaf::Given(v, _))
                     if self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent =>
                 {
                     Source::constant(v)
@@ -274,7 +274,9 @@ impl<'a> Planning<'a> {
                 // port saved by the attribute's name, still under its
                 // source's (INHERITANCE-1.6).
                 let own = match own {
-                    Source::Leaf(Leaf::Given(_)) => Some(self.hidden_given_flag(t, e, name, own)),
+                    Source::Leaf(Leaf::Given(_, _)) => {
+                        Some(self.hidden_given_flag(t, e, name, own))
+                    }
                     _ => as_arg(&own),
                 };
                 return Ok(match (own, as_arg(&of_referent)) {

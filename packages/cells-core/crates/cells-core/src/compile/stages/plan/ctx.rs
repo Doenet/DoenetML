@@ -3822,24 +3822,44 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let (rt, re) = rd.static_target(&self.p.ar, self.t, p)?;
         let row = rd.referent_row(rt, re);
-        if row.component_type != ty {
+        // A vector's coordinates are a point's, and a point's a vector's.
+        let coords = |ty: ComponentType| {
+            matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        };
+        if row.component_type != ty && !(coords(row.component_type) && coords(ty)) {
             return None;
         }
-        let planned = ty.prop_index("numDimensions").and_then(|k| {
-            match self.p.tables[rt.index()]
-                .plans
-                .get(re.index())?
-                .props
-                .get(k)?
-            {
-                Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
-                _ => None,
-            }
-        });
+        let planned = row
+            .component_type
+            .prop_index("numDimensions")
+            .and_then(|k| {
+                match self.p.tables[rt.index()]
+                    .plans
+                    .get(re.index())?
+                    .props
+                    .get(k)?
+                {
+                    Source::Leaf(Leaf::Const(v)) => Some(*v as usize),
+                    _ => None,
+                }
+            });
         if planned.is_some() {
             return planned;
         }
         rd.written_dims(rt, re)
+    }
+
+    /// The element, a point or a vector, reads coordinates from what
+    /// reference `p` names whole. Where that is a point or a vector of
+    /// three, or of as many as a value gives, `how` says what the element
+    /// makes of it, told once every element is planned
+    /// (`Planning::followed_dimensions`), so in any order (#2989).
+    pub(crate) fn follow_dims(&mut self, p: RefId, how: super::Follow) {
+        let at = (self.t, self.e);
+        self.p.follow_dims.push(super::FollowDims { at, p, how });
     }
 
     /// The element of the element's own template that reference `p`
@@ -4281,7 +4301,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (ADR 0074).
     pub(crate) fn source_text(&self, source: &Source) -> Option<String> {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => {
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
             Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
@@ -4302,7 +4322,7 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn operand_expr(&mut self, source: &Source) -> Option<ExprId> {
         let ar = &mut self.p.ar;
         Some(match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
             Source::Flow(Flow::Math(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));

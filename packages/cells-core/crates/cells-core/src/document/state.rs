@@ -125,7 +125,7 @@ impl Document {
                 _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
                 // A number with the exact number a reader typed beside it
                 // (ADR 0141): both.
-                ValueType::Number if let Some(&h) = self.exact.get(&cell) => (
+                ValueType::Number if let Some(&h) = self.sym.exact.get(&cell) => (
                     "x",
                     json!({
                         "n": v,
@@ -344,6 +344,9 @@ impl Document {
             match live {
                 Some(cell) => {
                     self.built.cells[cell.index()] = value;
+                    // The exact number it was written as is no longer its
+                    // value; one saved with it is put back below (ADR 0141).
+                    self.built.sym.exact.remove(&cell);
                     // What was saved was touched, and stays so.
                     let at = self.structure.essential_slots[cell.index() - self.n_const];
                     Arc::make_mut(&mut self.session.touched).insert(at);
@@ -376,10 +379,9 @@ impl Document {
             }
         }
         for (cell, h) in exact {
-            self.built.exact.insert(cell, h);
+            self.built.sym.exact.insert(cell, h);
         }
         self.recompute();
-        let _ = self.carry_exact();
         if !self.structure_settled() {
             self.rebuild()?;
         }

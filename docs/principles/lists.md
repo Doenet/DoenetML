@@ -4806,13 +4806,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0076 at "<sort type=\"number\">3 2 <text>5</text></sort>"'
             - 'after the load: unexpected error doenet-e0076 at "<sort type=\"text\"><text>b</text> <number>1</number></sort>"'
-    cells:
-        ref: "#4392"
-        reason: "e0076 at each sort"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"number\">3 2 <text>5</text></sort>"'
-            - 'after the load: unexpected error doenet-e0076 at "<sort type=\"text\"><text>b</text> <number>1</number></sort>"'
 ```
 
 ```yaml case
@@ -4824,12 +4817,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4391"
-        reason: "e0076 at the shuffle"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<shuffle type=\"number\"><number>3</number> <text>3</text></shuffle>"'
-    cells:
-        ref: "#4392"
         reason: "e0076 at the shuffle"
         fails:
             - "after the load: shows"
@@ -4874,16 +4861,6 @@ expectedFailures:
             - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
             - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
             - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
-    cells:
-        ref: "#4396"
-        reason: "no error at any of them: the text is read as a number"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sortIndices><number>3</number> <text>1</text> <number>2</number></sortIndices>"'
-            - 'after the load: no error at "<indexOf target=\"5\"><number>3</number> <text>5</text></indexOf>"'
-            - 'after the load: no error at "<searchSorted target=\"4\"><number>3</number> <text>5</text></searchSorted>"'
-            - 'after the load: no error at "<argMin><number>3</number> <text>1</text></argMin>"'
-            - 'after the load: no error at "<argMax><number>3</number> <text>5</text></argMax>"'
 ```
 
 ```yaml case
@@ -4902,12 +4879,6 @@ expect:
     diagnostics:
         - { level: warning, marks: $b, code: doenet-w0203 }
         - { level: warning, marks: <boolean>true</boolean>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4234"
-        reason: "NaN, and the warning for the written boolean marks the sum"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4916,15 +4887,6 @@ doenetML: <p><sum>1 <point>(1,2)</point></sum> | <mean>1 <point>(1,2)</point></m
 expect:
     shows: "1 + ( 1, 2 ) | \\frac{1 + ( 1, 2 )}{2} | \\operatorname{max}( 1, ( 1, 2 ) )"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#4395"
-        reason: "cells-arity-mismatch at each tag: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<sum>1 <point>(1,2)</point></sum>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mean>1 <point>(1,2)</point></mean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<max>1 <point>(1,2)</point></max>"'
 ```
 
 ```yaml case
@@ -4933,12 +4895,6 @@ doenetML: <p><median><number>1</number> <text>2</text> <number>9</number></media
 expect:
     shows: "2"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#4392"
-        reason: "the text is misplaced: 8"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6139,12 +6095,6 @@ expectedFailures:
         reason: "type text doesn't convert the number, which sorts first: 5, (1 + 2), 10, 3"
         fails:
             - 'after the load: shows'
-    cells:
-        ref: "#4392"
-        reason: "type text doesn't convert the number: e0076"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0076 at "<sort copy=\"$r\" type=\"text\" />"'
 ```
 
 ```yaml case
@@ -7264,11 +7214,10 @@ steps:
               - { level: info, marks: <mathInput list="false" name="plain"/>, code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3625, #3780"
-        reason: "a literal attribute written with a reference is no error; no info at a list entered in a plain input"
+        ref: "#4773, #3780"
+        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has the ⟦⟧ alone; no info at a list entered in a plain input"
         fails:
             - "after the load: shows"
-            - 'no error at "list=\"$b\""'
             - "after step 1 (typeMath): shows"
             - 'no info at "<mathInput list=\"false\" name=\"plain\"/>"'
 ```
@@ -10191,12 +10140,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "target=\"x\""'
-    cells:
-        ref: "#1965"
-        reason: "shows 1, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "target=\"x\""'
 ```
 
 ```yaml case
@@ -11476,7 +11419,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch1.text is'
@@ -11502,6 +11445,10 @@ expectedFailures:
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hide"'
+            - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hidden"'
 ```
 
 ```yaml case
@@ -11729,12 +11676,6 @@ expect:
         - { level: warning, marks: '<tupleList name="l6"><math hide>(1,2)</math><math>(3,4)</math></tupleList>', code: doenet-w0267 }
         - { level: warning, marks: '<pointList name="l7"><point hide>(1,2)</point><point>(3,4)</point></pointList>', code: doenet-w0267 }
         - { level: warning, marks: '<vectorList name="l8"><vector hide>(1,2)</vector><vector>(3,4)</vector></vectorList>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#2982, #4278, #3445"
-        reason: "an entry has no hidden, an interval no hide, a list of vectors is unsupported, and a reference to the list, or an index into it, shows the hidden entry"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -11755,16 +11696,12 @@ expect:
         - { level: warning, marks: '<mathList><math hide>1</math></mathList>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#4378, #4278"
-        reason: "a property after an index into a typed list holding a sort or a group is refused, a group of several in a list is an error, and a reference to the list shows the hidden entry"
+        ref: "#4378"
+        reason: "a group of several in a list is an error"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l10[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l10[2].hidden"'
             - 'after the load: unexpected error cells-list-of-lists at "<group><number hide>1</number><number>2</number></group>"'
             - 'after the load: unexpected error cells-bad-index at "$l11[2]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l11[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l11[2].hidden"'
 ```
 
 ```yaml case
@@ -11785,20 +11722,6 @@ expect:
         - { level: warning, marks: '<mathList name="l17" copy="$k17" />', code: doenet-w0267 }
         - { level: warning, marks: '<mathList name="k18"><math hide>1</math><math>2</math></mathList>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList name="l18" extend="$k18" />', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4378, #3015, #4278"
-        reason: "a reference to a sort or a copy of a list shows the hidden entry, and hide or hidden after an index into a copy or extend of a list is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l17[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l17[2].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l18[1].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l18[1].hidden"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l18[2].hide"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l18[2].hidden"'
 ```
 
 ```yaml case
