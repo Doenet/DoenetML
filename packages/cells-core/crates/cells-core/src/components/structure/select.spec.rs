@@ -80,7 +80,7 @@ spec! {
                     <option><number name="v">2</number><number>4</number></option>
                   </select>
                   <number>$s[1][1]</number>"#;
-        diagnostics["cells-banned"]
+        diagnostics["doenet-e0095"]
     }
 
     case "a name through it needs one pick" {

@@ -859,6 +859,18 @@ fn as_arg(source: &Source) -> Option<Arg> {
     }
 }
 
+/// What flag `k` of [`HOLD_PROPS`] spares on an entry of type
+/// `component_type` a collect gathered, or `None` where it holds nothing.
+pub(in crate::compile) fn entry_spares(
+    component_type: ComponentType,
+    k: usize,
+) -> Option<Vec<u16>> {
+    HOLD_ATTRS
+        .iter()
+        .any(|row| row.prop == Some(k) && (row.holds)(component_type))
+        .then(|| spares(component_type, k))
+}
+
 /// The table ports flag `k` of [`HOLD_PROPS`] does not hold on a
 /// `component_type`: `fixed` spares a button's all but its anchor, and
 /// any other type's itself, as the current core's

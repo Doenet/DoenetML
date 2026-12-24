@@ -44,19 +44,17 @@ fn accepted(sources: &[&str]) {
     }
 }
 
-/// A text input bound to what is not a text: a boolean or a math input.
-/// One bound to a number, an integer or a math, or a group of one, is
-/// bound to its text (#3613).
+/// A text input bound to what is not a text: a math input. One bound to a
+/// number, an integer or a math, or a group of one, is bound to its text
+/// (#3613), and one bound to a boolean to its word (#3552).
 #[test]
 fn a_text_input_bound_to_a_value_that_is_not_a_text_is_refused() {
-    refused(&[
-        r#"<boolean name="g">true</boolean><textInput bindValueTo="$g"/>"#,
-        r#"<mathInput name="g"/><textInput bindValueTo="$g"/>"#,
-    ]);
+    refused(&[r#"<mathInput name="g"/><textInput bindValueTo="$g"/>"#]);
     accepted(&[
         r#"<number name="g">3</number><textInput bindValueTo="$g"/>"#,
         r#"<integer name="g">3</integer><textInput>$g</textInput>"#,
         r#"<math name="g">x</math><textInput bindValueTo="$g"/>"#,
+        r#"<boolean name="g">true</boolean><textInput bindValueTo="$g"/>"#,
         r#"<group name="g"><number>1</number></group><textInput bindValueTo="$g"/>"#,
         r#"<group name="g"><math>x</math></group><textInput bindValueTo="$g"/>"#,
     ]);

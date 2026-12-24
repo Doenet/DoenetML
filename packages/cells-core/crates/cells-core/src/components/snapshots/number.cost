@@ -1,3 +1,4 @@
+a list of one where a number, an index or an attribute reads one value: cells 22 · essential 0 · constant 20 · instrs 2 · components 13
 a conditional in a number is the case it shows: cells 43 · essential 7 · constant 17 · instrs 19 · components 13
 a number reading a text that is no number is NaN, a blank one blank: cells 24 · essential 6 · constant 13 · instrs 5 · components 7
 powers and products of i that are real are their number: cells 40 · essential 7 · constant 27 · instrs 6 · components 15

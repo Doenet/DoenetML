@@ -518,6 +518,10 @@ impl Planning<'_> {
         if d.macro_has_index(m) {
             return Ok(None);
         }
+        // A select of several named whole has no setting of one value.
+        if self.rd.several_picks(&mut self.ar, t, scope, m).is_some() {
+            return Ok(None);
+        }
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         // A number's math keeps its display settings (PROPERTIES-1.1):
         // `$n.math` reads `$n`'s.
