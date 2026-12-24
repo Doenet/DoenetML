@@ -1036,3 +1036,24 @@ fn a_bare_group_reference_across_a_repeat_shows_the_group() {
         );
     }
 }
+
+/// A copy of a math in error, and a copy of that copy, is missing: it
+/// shows the blank, and the error is reported once, at its cause
+/// (DIAGNOSTICS-2.5, VALUES-1.2, #3668).
+#[test]
+fn a_copy_of_a_math_in_error_is_missing() {
+    let doc =
+        load(r#"<math name="m">1, 2</math><math copy="$m" name="c"/><math copy="$c" name="c2"/>"#)
+            .unwrap();
+    for name in ["c", "c2"] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(
+            doc.component_type(c),
+            cells_core::components::ComponentType::Math,
+            "{name}"
+        );
+        assert_eq!(shows(&doc, name), "＿", "{name}");
+    }
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0098"]);
+}
