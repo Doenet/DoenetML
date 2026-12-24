@@ -1347,12 +1347,6 @@ principle: LISTS-2.5
 name: a sort keeps each point's dimension
 doenetML: <sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>
 expect: { shows: "(0, 1), (1, 2), (3, 4, 5)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a sort's entries are points of two coordinates: a point of three is cut to two"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
