@@ -248,9 +248,13 @@ impl Outlining<'_> {
                     continue;
                 }
                 let text: String = kids.iter().map(|&n| d.str(n)).collect();
-                let spatial = crate::components::values::list::split_pieces(&text)
-                    .iter()
-                    .any(|piece| crate::compile::tuple_dims(piece) != Some(2));
+                // An array or a set (`[5,6]`) is no coordinates, which the
+                // list's own planner reports, and an angle-bracket tuple
+                // (`⟨3,4⟩`) it reads itself: such a list is left to it.
+                let spatial = !text.contains(['[', ']', '{', '}', '⟨', '⟩'])
+                    && crate::components::values::list::split_pieces(&text)
+                        .iter()
+                        .any(|piece| crate::compile::tuple_dims(piece) != Some(2));
                 if spatial {
                     lists.push((t, x, over));
                 }

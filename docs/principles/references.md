@@ -2924,7 +2924,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3881, #3893, #4584, #4742, #4745"
-        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a name every branch declares is unsupported, and an index after the conditional is not indexable"
+        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a repeat named in the branches is refused (cells-unsupported) where read whole or by index"
         fails:
             - 'after the load: q shows'
             - 'after the load: q2 shows'
@@ -2934,8 +2934,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after the load: unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after step 1 (typeMath): q shows'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o2[1].go.r\"/>"'
@@ -2943,8 +2941,6 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
             - 'after step 2 (setBoolean): q shows'
             - 'after step 2 (setBoolean): q2 shows'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
@@ -2953,8 +2949,12 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$o4[1].r\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<text extend=\"$cc.rr[2]\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
 ```
 
 ```yaml case
@@ -3989,13 +3989,6 @@ doenetML: |
     <setup><line name="l" through="(0,0) (1,1)"/><m name="e">x</m><label name="lb">hi</label><angle name="a" radians="1"/><point name="P">(1,2)</point></setup>
     <p><math>$l</math>|<math>$e</math>|<text>$e</text>|<text>$lb</text>|<number>$a</number>|<text>$P</text></p>
 expect: { shows: "0 = -x + y|x|x|hi|1|(1, 2)" }
-expectedFailures:
-    cells:
-        ref: "#4166"
-        reason: "a line where a math is read is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$l</math>"'
 ```
 
 ```yaml case
@@ -4843,7 +4836,7 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
     cells:
         ref: "#3853, #4584, #4713, #3893, #4733"
-        reason: "an index into a group holding a list, into a list in an iteration and into a list a case holds is refused (cells-not-indexable); a math from a select is refused; an iteration holding a list and a math is cells-ambiguous-iteration; a list made from iterations holding a list is an error"
+        reason: "an index into a group holding a list, into a list in an iteration and into a list a case holds is refused (cells-not-indexable); a math from a select is refused; an iteration holding a list and a math is cells-ambiguous-iteration; a list made from iterations holding a list is an error; lists of different lengths named alike in the branches are refused (cells-unsupported) where read"
         fails:
             - 'after the load: q shows'
             - 'after the load: no error at "<math extend=\"$r6[1]\"/>" quoting ["$r6[1]","<math>"]'
@@ -4872,6 +4865,12 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$s\"/>"'
             - 'after step 2 (reload): unexpected error doenet-e0095 at "$s[1]"'
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
+            - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'
+            - 'after step 1 (setBoolean): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'
+            - 'after step 2 (reload): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'
 ```
 
 ```yaml case
@@ -5245,7 +5244,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3881, #4742, #4743"
-        reason: "a sort, a shuffle, a sequence or a chooser made from what a branch shows is no error and shows another list; a collect made so is cells-bad-collect, a conditional made so is refused, and a copy of a section holding a select is refused"
+        reason: "a sort, a shuffle or a sequence made from lists of different lengths in the branches is refused (cells-unsupported), and a chooser made from what a branch shows is no error; a collect made so is cells-bad-collect, a conditional made so is refused, and a copy of a section holding a select is refused"
         fails:
             - 'after the load: q shows'
             - 'after the load: no error at "<collect extend=\"$ca.c\"/>" quoting ["$ca.c","<collect>"]'
@@ -5286,6 +5285,15 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
             - 'after step 2 (reload): unexpected error cells-bad-collect at "<collect extend=\"$ca.c\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<conditionalContent extend=\"$ce.c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort extend=\"$cb.c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<shuffle extend=\"$cd.c\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<sequence extend=\"$cf.c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<sort extend=\"$cb.c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<shuffle extend=\"$cd.c\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<sequence extend=\"$cf.c\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<sort extend=\"$cb.c\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<shuffle extend=\"$cd.c\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<sequence extend=\"$cf.c\"/>"'
 ```
 
 ```yaml case

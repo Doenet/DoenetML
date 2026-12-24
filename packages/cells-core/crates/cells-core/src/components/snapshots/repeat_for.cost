@@ -17,6 +17,6 @@ over a collect, each component it gathers: cells 31 · essential 8 · constant 2
 over a select of several, each pick's component: cells 11 · essential 0 · constant 11 · instrs 0 · components 11
 over a select of options of two types is an error at for: cells 9 · essential 0 · constant 9 · instrs 0 · components 6
 one number is one item: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
-a written type every item must be of: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
+a written type converts every item to it: cells 21 · essential 0 · constant 21 · instrs 0 · components 8
 items of several types are an error at for: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 hide hides it: cells 9 · essential 0 · constant 9 · instrs 0 · components 7

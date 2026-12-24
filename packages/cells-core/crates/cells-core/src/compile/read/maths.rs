@@ -634,6 +634,11 @@ impl SourceReader<'_> {
         {
             return Err(not_plain("which is no <function> written with a formula"));
         }
+        // A module's attribute (ADR 0117): its formula as written is not
+        // its value where a copy gives it other content.
+        if self.declared_by_module(fnode) {
+            return Err(not_plain("a module's attribute"));
+        }
         for name in NOT_PLAIN_ATTRS {
             if d.attr_peek(fnode, name).is_some() {
                 return Err(not_plain(&format!("a function with '{name}'")));

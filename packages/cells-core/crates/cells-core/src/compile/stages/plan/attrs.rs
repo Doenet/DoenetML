@@ -579,8 +579,7 @@ impl<'a> Planning<'a> {
             return None;
         }
         let ty = self.rd.ref_target_type(&self.ar, t, p).ok().flatten()?;
-        (ty.def().default_prop.is_none() && crate::components::values::boolean::valueless(ty.tag()))
-            .then_some(ty)
+        crate::components::values::boolean::valueless_but_in_math(ty).then_some(ty)
     }
 
     pub(super) fn plan_value_children(
@@ -623,6 +622,16 @@ impl<'a> Planning<'a> {
                     ty.tag(),
                     el.component_type.tag(),
                 );
+                self.ar.type_mix(node, &message)
+            }
+            // A repeat, a select of several or a group holding a repeat is
+            // several components, not the one value a `<number>` reads: a
+            // type mismatch, the blank (LISTS-1.7, #3015), as in a math.
+            ChildValue::Reference(p)
+                if shows_number && self.rd.names_several_whole(&self.ar, t, *p) =>
+            {
+                let node = self.ar.refs[p.index()].node;
+                let message = list_in_math(&self.rd.dast.macro_display(node));
                 self.ar.type_mix(node, &message)
             }
             // A group of several is read as its content (PLACEMENT-1.1):

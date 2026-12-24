@@ -112,12 +112,24 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Where nodes are planned: a referent's scope for nodes under that
-    /// referent (its children), else the element's.
+    /// referent (its children); the scope a module attribute is read in
+    /// for the attribute that is the element's content (ADR 0117), so a
+    /// reference there is read where it is written, even past the edge of
+    /// content another document gave (NAMES-1.6); else the element's.
     fn scope_for(&self, nodes: &[NodeId]) -> ElemId {
-        nodes
-            .first()
-            .and_then(|n| self.referents.iter().find(|b| b.subtree.contains(n)))
-            .map_or_else(|| self.scope(), |b| b.scope)
+        let Some(&first) = nodes.first() else {
+            return self.scope();
+        };
+        if let Some(b) = self.referents.iter().find(|b| b.subtree.contains(&first)) {
+            return b.scope;
+        }
+        let d = self.p.rd.dast;
+        match self.p.rd.module_attr(&self.p.ar, self.t, self.e) {
+            Some((_, a)) if d.attr_children(a).contains(&first) => {
+                self.p.rd.module_attr_scope(&self.p.ar, self.t, self.e)
+            }
+            _ => self.scope(),
+        }
     }
 
     /// The string id of the element's children when they are one literal
@@ -625,15 +637,45 @@ impl<'a> PlanCtx<'_, 'a> {
         if let Body::Choice(cid) = row.body {
             return self.choice_shown(k, cid, wiring, show);
         }
+        // A list, or a text's pieces, a reference among this element's
+        // children makes (`$l`, `$t.words`): as that reference shows
+        // (#3847).
+        if row.node != NodeId::NONE
+            && self.p.rd.dast.kind(row.node) == NodeKind::Macro
+            && (matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+                || matches!(row.body, Body::Repeat { .. }))
+            && self
+                .elem()
+                .children
+                .iter()
+                .any(|c| matches!(c, Child::Elem(j) if *j == k))
+        {
+            let node = row.node;
+            let scope = self.p.rd.child_scope(self.t, self.e);
+            let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+            if matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+                || self.ref_pieces(p).is_some()
+            {
+                return Ok(Some(show(self, wiring, p)));
+            }
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
             Some(TextKind::Separated(_)) => return Ok(None),
             None if def.default_prop.is_none() => {
+                // A `<group>` written with its content shows that content
+                // (PLACEMENT-1.1), so its text is its children's; not one
+                // with `asList`, which puts commas between its items.
+                let group = ty.plays(crate::components::Role::Group)
+                    && matches!(row.body, Body::Plain)
+                    && !row.children.is_empty()
+                    && row.node != NodeId::NONE
+                    && self.p.rd.dast.attr_peek(row.node, "asList").is_none();
                 if !def.children.built()
                     || ty.lists_items()
                     || def.machinery.is_some()
-                    || def.structure_kind.is_some()
+                    || (def.structure_kind.is_some() && !group)
                 {
                     return Ok(None);
                 }
@@ -1710,10 +1752,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .ref_target_type(&self.p.ar, self.t, p)
             .ok()
             .flatten()
-            .filter(|&ty| crate::components::values::boolean::valueless_in_math(ty))
         else {
             return;
         };
+        // A `<line>` is its equation where a math reads it, as the current
+        // core's (REFERENCES-2.2, #4166): the prop it shows.
+        if ty.def().default_prop.is_none()
+            && let Some(crate::components::types::StandsIn::Shows {
+                prop: "equation", ..
+            }) = ty.typing().and_then(|t| t.stands_in)
+            && let Some(prop) = RefProp::named(ty, "equation")
+        {
+            self.p.ar.ref_mut(p).prop = Some(prop);
+            return;
+        }
+        if !crate::components::values::boolean::valueless_in_math(ty) {
+            return;
+        }
         let shown = self.ref_shown(p);
         let message = format!(
             "{shown} is a <{}>, which has no value a <{what}> can read. To read one of its properties, name it, as {shown}.prop",
@@ -2582,7 +2637,20 @@ impl<'a> PlanCtx<'_, 'a> {
     /// one cell or the expression that cell stands for.
     pub(crate) fn entry_math(&mut self, entry: &ListEntry) -> Option<ExprId> {
         match entry {
-            ListEntry::Text(_, text) => self.p.text_math(text),
+            // `()` alone is a blank, `＿` (there is no empty tuple): the
+            // blank expression, which no text spells.
+            ListEntry::Text(_, text) => self.p.text_math(text).or_else(|| {
+                let mut toks = Vec::new();
+                crate::compile::ir::expr::tokenize(text, &mut toks).ok()?;
+                matches!(
+                    toks[..],
+                    [
+                        crate::compile::ir::expr::Token::LParen,
+                        crate::compile::ir::expr::Token::RParen
+                    ]
+                )
+                .then(|| self.p.text_math(""))?
+            }),
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
@@ -3192,6 +3260,54 @@ impl<'a> PlanCtx<'_, 'a> {
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
         Some((count, items))
+    }
+
+    /// The `<collect>` of texts or booleans `p` names whole by a path of
+    /// names alone, as a capped list's items (#3847): a reference to how
+    /// many it gathers, one to each of its first `cap` (`$c[k]`), the
+    /// missing value past its end, and one to each one's `hide`. None for
+    /// anything else.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn collect_value_items(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some()
+            || !r.entries.is_empty()
+            || !r.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(self.t, r.hops);
+        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        if !matches!(
+            crate::components::PropType::Is(component_type).value_kind(),
+            Some(ValueKind::Text | ValueKind::Boolean)
+        ) {
+            return None;
+        }
+        let count = self.items_count(p)?;
+        let items = (1..=cap)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<Vec<_>>>()?;
+        // Each item's `hide`, read as the item's own prop.
+        let hide = component_type.resolve_prop("hide")?;
+        let hides = items
+            .iter()
+            .map(|&q| {
+                let mut plan = self.p.ar.refs[q.index()].clone();
+                plan.prop = Some(RefProp::of(component_type, hide));
+                self.p.ar.push_ref(plan)
+            })
+            .collect();
+        Some((count, items, hides))
     }
 
     /// The iterates of a `<functionIterates>` whose `numIterates` is not
