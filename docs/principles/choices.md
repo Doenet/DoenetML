@@ -204,10 +204,12 @@ expect: { shows: "|«a»||«b»| |«a»||«b»|" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "the extend shows the same picks, but a selection nested in a pick draws again: a follower's pick contents are not linked to the source's yet (ADR 0140, decision 3)"
+        reason: "an extend of a select of several whose options hold a selection is refused (cells-unsupported), as it would draw again: a follower's pick contents are not linked to the source's yet (ADR 0140, decision 3)"
         fails:
             - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<select extend=\"$o\"/>"'
             - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<select extend=\"$o\"/>"'
 ```
 
 ```yaml case
@@ -222,10 +224,12 @@ expect: { shows: "|«a»||«b»| |«a»||«b»|" }
 expectedFailures:
     cells:
         ref: "#3893"
-        reason: "an extend of a <select> is cells-banned"
+        reason: "an extend of a select whose options hold a repeat of selects is refused (cells-unsupported), as it would draw again (ADR 0140, decision 3)"
         fails:
             - "after the load (variant 1): shows"
+            - 'after the load (variant 1): unexpected error cells-unsupported at "<select extend=\"$o\"/>"'
             - "after the load (variant 2): shows"
+            - 'after the load (variant 2): unexpected error cells-unsupported at "<select extend=\"$o\"/>"'
 ```
 
 ```yaml case
@@ -6747,12 +6751,14 @@ expect:
         - { level: error, marks: $h.x, quotes: ["$h.x", "`s2`"], code: doenet-e0094 }
 expectedFailures:
     cells:
-        ref: "#3893, #3015"
-        reason: "an extend of a <select> is refused (cells-banned), $s in a group is refused, and names after the groups are unknown"
+        ref: "#3893"
+        reason: "a name of the pick after a group holding the select is an unknown property"
         fails:
-            - 'after the load: shows'
+            - 'after the load: no error at "$g.x"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
+            - 'after the load: no error at "$g.y"'
+            - 'after the load: unexpected error cells-unknown-prop at "$g.y"'
             - 'after the load: no error at "$h.x"'
-            - 'after the load: unexpected error cells-unsupported at "$s"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
 ```
 
@@ -6956,12 +6962,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4584"
-        reason: "an index after a one-pick select is cells-unsupported"
+        reason: "an index after a one-pick select is the missing value, not the entry of what it picks"
         fails:
             - 'after the load: shows'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
             - 'after step 1 (load): shows'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
