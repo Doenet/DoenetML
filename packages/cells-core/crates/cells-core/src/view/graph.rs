@@ -542,7 +542,6 @@ fn pole_breaks(ys: &[f64], height: f64) -> Vec<usize> {
 
 /// A Bézier control's direction, by the code the core holds it as (ADR
 /// 0091).
-const CONTROL_DIRECTIONS: &[&str] = &["none", "both", "previous", "next", "symmetric"];
 
 /// Pairs of a list of cells (`x1, y1, x2, y2, ...`) as points.
 fn pairs(r: &mut Reader<'_>, cells: &[CellIdx]) -> Vec<Value> {
@@ -578,16 +577,16 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .enumerate()
         .map(|(k, p)| json!([p, next.get(k).cloned().unwrap_or(Value::Null)]))
         .collect();
+    // Each the direction as a word.
     let directions: Vec<Value> = seq("vectorControlDirections")
         .into_iter()
         .map(|cell| {
-            let v = r.cell(cell);
-            let i = if v.fract() == 0.0 && v >= 0.0 {
-                v as usize
+            let id = r.cell(cell);
+            if id.is_nan() {
+                "none".into()
             } else {
-                usize::MAX
-            };
-            CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
+                super::read::string(doc, id).into()
+            }
         })
         .collect();
     let mut out = props([

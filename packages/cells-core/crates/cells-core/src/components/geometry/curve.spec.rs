@@ -13,7 +13,7 @@ spec! {
                     <curve name="c"><function domain="[-1, 5]">x^2</function></curve>
                   </graph>"#;
         expect {
-            "c.curveType" = 0, "c.xmin" = -1, "c.xmax" = 2, "c.parMin" = -1,
+            "c.curveType" = "function", "c.xmin" = -1, "c.xmax" = 2, "c.parMin" = -1,
             "c.samples" = 1, "c.parametric" = 0,
         }
     }
@@ -23,7 +23,7 @@ spec! {
                     <curve name="c" flipFunction><function>x^2</function></curve>
                   </graph>"#;
         expect {
-            "c.curveType" = 0, "c.flipFunction" = 1, "c.parametric" = 1,
+            "c.curveType" = "function", "c.flipFunction" = 1, "c.parametric" = 1,
             "c.parMin" = -2, "c.parMax" = 3, "c.samplesX" = 4, "c.samples" = -2,
         }
     }
@@ -43,7 +43,7 @@ spec! {
                     <curve name="c" variable="t" parMin="-1" parMax="0.5">(5t^3, 3t^5)</curve>
                   </graph>"#;
         expect {
-            "c.curveType" = 1, "c.parMin" = -1, "c.parMax" = 0.5,
+            "c.curveType" = "parameterization", "c.parMin" = -1, "c.parMax" = 0.5,
             "c.samplesX" = -5, "c.samples" = -3, "c.parametric" = 1,
         }
     }
@@ -55,7 +55,7 @@ spec! {
                       <function variables="u">3u^5</function>
                     </curve>
                   </graph>"#;
-        expect { "c.curveType" = 1, "c.parMin" = -10, "c.samplesX" = -5000, "c.samples" = -300000 }
+        expect { "c.curveType" = "parameterization", "c.parMin" = -10, "c.samplesX" = -5000, "c.samples" = -300000 }
     }
 
     case "a parametric curve of a function returning a tuple" {
@@ -80,7 +80,7 @@ spec! {
                     <curve name="c" through="(1, 2) (3, 4) (-5, 6) (2, 1)"/>
                   </graph>"#;
         expect {
-            "c.curveType" = 2, "c.parMin" = 0, "c.parMax" = 3,
+            "c.curveType" = "bezier", "c.parMin" = 0, "c.parMax" = 3,
             "c.samplesX" = 1, "c.samples" = 2,
             "c.throughPoints" = [1, 2, 3, 4, -5, 6, 2, 1],
         }
@@ -143,14 +143,13 @@ spec! {
                     <curve name="d" through="(1, 2) (3, 4)"/>
                   </graph>"#;
         expect {
-            "c.vectorControlDirections" = [4, 1, 0],
-            // The last, none, from the spline through its one neighbor.
+            // The directions are words (`tests/curve_analysis.rs`); the
+            // last, none, is from the spline through its one neighbor.
             // Each side a list of points, x then y (ADR 0091).
             "c.previousControls" = [3.0, 1.0, 1.0, 0.0, 32.0 / 15.0, -8.0 / 15.0],
             "c.nextControls" = [-3.0, -1.0, 0.0, 1.0, -32.0 / 15.0, 8.0 / 15.0],
             "c.previousControlPoints" = [4.0, 3.0, 4.0, 4.0, -43.0 / 15.0, 82.0 / 15.0],
             "c.nextControlPoints" = [-2.0, 1.0, 3.0, 5.0, -107.0 / 15.0, 98.0 / 15.0],
-            "d.vectorControlDirections" = [0, 0],
         }
     }
 

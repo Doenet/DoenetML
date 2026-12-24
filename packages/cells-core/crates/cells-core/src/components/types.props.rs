@@ -1243,9 +1243,9 @@ impl ComponentType {
                 ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
-                // 0, 1 or 2 for a function's graph, a parametric curve or a
-                // Bézier spline, which the current core reads as a text.
-                ("curveType", Code),
+                // `function`, `parameterization` or `bezier`, as the
+                // current core names a curve's kind.
+                ("curveType", Is(Text)),
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
                 ("parametric", Is(Boolean)),
@@ -1264,9 +1264,9 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
-                // Its points' control directions (a code, as `curveType`),
+                // Its points' control directions (each a word, `none`…),
                 // control vectors and control points (ADR 0091).
-                ("vectorControlDirections", Code),
+                ("vectorControlDirections", ListOf(Text)),
                 ("previousControls", ListOf(Point)),
                 ("nextControls", ListOf(Point)),
                 ("previousControlPoints", ListOf(Point)),
