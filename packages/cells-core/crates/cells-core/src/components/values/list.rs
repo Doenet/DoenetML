@@ -240,7 +240,10 @@ fn entry_ports(
                     // number, or a symbolic number (ADR 0139, amended).
                     Some(_)
                         if ctx.ref_written_tag(*q) == Some("math")
-                            && ctx.ref_content_one_number(*q, true) =>
+                            && ctx.ref_content_one_number(
+                                *q,
+                                crate::compile::api::Numbers::Literal,
+                            ) =>
                     {
                         Source::op(
                             OpSpec::Sym(SymKind::NumberAsMath {

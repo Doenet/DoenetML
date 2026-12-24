@@ -95,3 +95,21 @@ fn a_sampler_excludes_the_entries_of_a_list_static_or_live() {
     common::type_into(&mut doc, "ex", "2, 3, 7");
     assert_eq!(common::text(&doc, "r"), "5, 5, 5");
 }
+
+#[test]
+fn a_sampler_excluding_a_math_input_of_one_number_draws_and_has_its_mean() {
+    // #3011: an exclude of a math input holding one number is read as a
+    // math, not as a handle, and the missing entries past its end leave
+    // the sampler's mean.
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="e" prefill="2"/>
+        <p name="p"><sampleRandomNumbers name="b" type="discreteUniform" from="1" to="2" exclude="$e" numSamples="3"/></p>
+        <p name="q">$b.mean</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "1, 1, 1");
+    assert_eq!(common::text(&doc, "q"), "1");
+    common::type_into(&mut doc, "e", "1");
+    assert_eq!(common::text(&doc, "p"), "2, 2, 2");
+    assert_eq!(common::text(&doc, "q"), "2");
+}
