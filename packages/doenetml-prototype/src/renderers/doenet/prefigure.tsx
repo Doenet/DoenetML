@@ -7,8 +7,8 @@
  * the first build at once, a later one after a debounce; what comes back
  * sanitized; and diagcess run over the authored annotations.
  *
- * The runtime, the build race, the sanitizing and diagcess are
- * `DoenetViewer`'s own (`@doenet/doenetml/prefigure.js`), so both viewers
+ * The runtime, the build race, the sanitizing and diagcess are shared
+ * with `DoenetViewer` (`@doenet/utils/prefigure/runtime`), so both viewers
  * build alike. This module is a chunk of its own, loaded only by a page
  * that draws one (`renderers.ts`), so a page without PreFigure loads
  * none of it.
@@ -27,7 +27,7 @@ import {
     removeDiagcessMessages,
     sanitizeBuildResult,
     warmupPrefigureInBackground,
-} from "@doenet/doenetml/prefigure.js";
+} from "@doenet/utils/prefigure/runtime";
 import type { FlatDastElement } from "@doenet/doenetml-worker";
 import { BasicComponent } from "../types";
 import { useAppSelector, useAppStore } from "../../state/hooks";

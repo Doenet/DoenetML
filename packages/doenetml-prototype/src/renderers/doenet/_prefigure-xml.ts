@@ -2,6 +2,7 @@ import type {
     FlatDastElement,
     FlatDastRootWithErrors,
 } from "@doenet/doenetml-worker";
+import { graphToPrefigure } from "@doenet/utils/prefigure";
 
 /**
  * What the PreFigure renderer asks of the converter: the diagram XML of a
@@ -26,12 +27,40 @@ export type PrefigureXml = {
 };
 
 /**
- * The view-to-XML converter (#2925). Until it lands this gives the
- * smallest diagram PreFigure builds, so that everything after the XML
- * (the build, its debounce, sanitizing, diagcess, the frame) can be
- * exercised against a build endpoint that a spec intercepts.
+ * The view-to-XML converter (#2925), the one the PreTeXt export and the
+ * JavaScript core share (`@doenet/utils/prefigure`). Its warnings are the
+ * cells core's diagnostics to raise, so the renderer shows none of them.
  */
 export function prefigureXmlOf({
+    node,
+    elements,
+    darkMode,
+}: PrefigureXmlRequest): PrefigureXml {
+    const result: { xml: string | null; hasAuthorAnnotations?: boolean } =
+        graphToPrefigure({
+            elements: elements as Parameters<
+                typeof graphToPrefigure
+            >[0]["elements"],
+            graphId: node.id,
+            darkMode,
+        });
+    if (typeof result.hasAuthorAnnotations === "boolean") {
+        return {
+            xml: result.xml,
+            hasAuthorAnnotations: result.hasAuthorAnnotations,
+        };
+    }
+    return fallbackXmlOf({ node, elements, darkMode });
+}
+
+/**
+ * Until the converter tells a graph's and a chart's annotations apart
+ * (`hasAuthorAnnotations`, with the chart dispatch), it answers for no
+ * graph, so this gives the smallest diagram PreFigure builds: everything
+ * after the XML (the build, its debounce, sanitizing, diagcess, the frame)
+ * is then exercised against a build endpoint that a spec intercepts.
+ */
+function fallbackXmlOf({
     node,
     elements,
     darkMode,

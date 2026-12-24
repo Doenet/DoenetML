@@ -59,7 +59,7 @@ describe(
 
         knownFailure(
             "#2925",
-            "a save that leaves the graph's XML unchanged asks for no build on the prototype, which keeps the graph, so there is no refresh build to check",
+            "the diagram XML is a stub until the view-to-XML converter lands, so the save's changed coordinate makes no new XML and no build",
             "does not replay a stale light-theme action after Ctrl+S rebuilds a dark-mode viewer",
             () => {
                 const requestThemes = [];
@@ -103,8 +103,17 @@ describe(
 
                 cy.then(() => requestThemes.length).then(
                     (refreshStartIndex) => {
-                        cy.get(".cm-content")
+                        // The prototype keeps a graph whose XML a save leaves
+                        // unchanged, and builds nothing for it, so the save
+                        // also moves the line's second point, (3,4) to
+                        // (3,5): the refresh then makes new XML and a build.
+                        cy.contains(".cm-line", 'through="(1,2) (3,4)"')
                             .click()
+                            .type(
+                                "{end}{leftarrow}{leftarrow}{leftarrow}{leftarrow}{leftarrow}{backspace}5",
+                                { force: true },
+                            );
+                        cy.get(".cm-content")
                             .type("{ctrl}{end}", { force: true })
                             .type('\n<p name="after">after</p>', {
                                 force: true,
@@ -135,6 +144,28 @@ describe(
                         cy.get("#after").should("have.text", "after");
                     },
                 );
+
+                // A save that leaves the graph's XML unchanged sends no
+                // build, and the picture stays dark.
+                cy.then(() => requestThemes.length).then((savedCount) => {
+                    cy.get(".cm-content")
+                        .click()
+                        .type("{ctrl}{end}", { force: true })
+                        .type('\n<p name="after2">after2</p>', {
+                            force: true,
+                        });
+
+                    cy.get(".cm-activeLine").type("{ctrl+s}");
+
+                    cy.get("#after2").should("have.text", "after2");
+                    cy.wait(1300);
+
+                    cy.then(() => {
+                        expect(requestThemes.length).to.equal(savedCount);
+                    });
+                    cy.get("#prefig").should("contain.text", "dark");
+                    cy.get("#prefig").should("not.contain.text", "light");
+                });
             },
         );
     },
