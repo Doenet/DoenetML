@@ -6435,17 +6435,6 @@ steps:
           shows: "[true] ( 1, 2 ) ⟦e0065⟧"
           diagnostics:
               - { level: error, marks: '<boolean extend="$cc[1]"/>', quotes: ["$cc[1]", "<boolean>"], code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[1] is refused (cells-not-indexable), an error at the reference, not at the <boolean>"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): no error at "<boolean extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -6887,10 +6876,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4584"
-        reason: "an index after a one-pick select is the missing value, not the entry of what it picks"
+        reason: "an index after a one-pick select is refused where an option holds a <group> made with extend"
         fails:
             - 'after the load: shows'
             - 'after step 1 (load): shows'
+            - 'after the load: unexpected error cells-unsupported at "$s[2]"'
+            - 'after step 1 (load): unexpected error cells-unsupported at "$s[2]"'
 ```
 
 ```yaml case

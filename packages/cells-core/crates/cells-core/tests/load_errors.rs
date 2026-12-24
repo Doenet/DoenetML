@@ -213,7 +213,7 @@ fn a_prefill_naming_a_whole_pick_loads_in_every_option() {
     <option><number name="a">2$x</number></option>
   </select>
 </repeatForSequence>
-<mathInput name="mi" prefill="$r[2].s[1]"/>"#;
+<mathInput name="mi" prefill="$r[2].s"/>"#;
     for seed in 0..8 {
         let mut doc = load_with_seed(src, seed).unwrap();
         let at_load = errors(&doc);

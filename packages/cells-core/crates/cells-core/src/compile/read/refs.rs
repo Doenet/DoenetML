@@ -1194,12 +1194,13 @@ impl<'a> SourceReader<'a> {
                 _ => None,
             })
             .find(|&c| {
-                let index = &ar.refs[c.index()];
-                let Some(&Step::Elem(x)) = index.steps.last() else {
-                    return false;
-                };
-                let rt = self.template_up(t, index.hops);
-                self.elem(rt, x).component_type.is_input()
+                // Where the path ends, which may be inside an iteration
+                // or a branch it goes through (`$r[2][$r[1][1]]`).
+                matches!(ar.refs[c.index()].steps.last(), Some(Step::Elem(_)))
+                    && matches!(
+                        self.ref_target(ar, t, c),
+                        Ok((_, Some((rt, x)))) if self.elem(rt, x).component_type.is_input()
+                    )
             });
         let written = || self.dast.macro_written(m);
         let message = match from_input {
@@ -2082,6 +2083,8 @@ impl<'a> SourceReader<'a> {
         // Whether the prop is an entry a math holds (`$m[2]`), which a
         // further index reads inside.
         let mut held_entry = false;
+        // Whether an index took a coordinate of an entry of a list of points.
+        let mut point_entry = false;
         // Past an interface name only props follow, and names inside it,
         // which lengthen its path (`$cc.h.P`).
         let mut after_iface = false;
@@ -3760,18 +3763,31 @@ impl<'a> SourceReader<'a> {
                     // the missing value then (#4584).
                     && !def.branches.is_empty()
                     && def.branches.iter().all(|&b| self.one_elem(b).is_some())
-                    // A conditional's case of any type the cases join in
-                    // (#4584); points, whose coordinates the index reads,
-                    // of a select: a pick of a number or a math is still
-                    // `$s[1]`, the pick.
-                    // A select's points, or one list in each option
-                    // (#4584).
+                    // Of any type they join in (#4584, CHOICES-1.8): a
+                    // number or a text has no entries, an error below.
+                    // A name after the index names the pick itself or
+                    // what it holds (`$s[1].t.n`), below.
                     && self.branches_alike(&def.branches).is_some_and(|ty| {
                         def.reactive
+                            || i + 1 == parts.len()
                             || ty.plays(Role::ListPoint)
                             || crate::components::values::list::is_list(ty)
                     })
                 {
+                    // A case holding a `<group>`, or an option holding one
+                    // made by an extend: the interface does not pass into
+                    // it yet (#4584).
+                    if def.branches.iter().any(|&b| {
+                        self.one_elem(b).is_some_and(|x| {
+                            let el = self.elem(b, x);
+                            el.component_type.plays(Role::Group)
+                                && (def.reactive || el.extend.is_some())
+                        })
+                    }) {
+                        return Err(Error::Unsupported(format!(
+                            "'${display}' is indexed, and a branch of it holds a <group> an index can't pass into yet: hold the component itself in each branch"
+                        )));
+                    }
                     let b = def.branches[0];
                     let x = self.one_elem(b).expect("each branch holds one");
                     if !def.reactive {
@@ -3844,6 +3860,36 @@ impl<'a> SourceReader<'a> {
                 }
                 if ek.def().flags.matrix && entries.iter().filter(|x| x.in_handle()).count() >= 2 {
                     return Err(Error::NotIndexable(display.to_string()));
+                }
+                // `$pl[2][1]`: a coordinate of an entry of a list of points,
+                // as of the point alone (LISTS-2.3, #4546).
+                if point_entry {
+                    return Err(Error::PathTooDeep(display.to_string()));
+                }
+                if prop.is_none()
+                    && entries.is_empty()
+                    && matches!(steps.last(), Some(Step::Item(Collection::ListPoints, _)))
+                    && let row = list_row_type(ek)
+                    && let Some(dsel @ PropSel::Parts { .. }) = row.default_sel()
+                {
+                    if i + 1 != parts.len() {
+                        return Err(Error::PathTooDeep(display.to_string()));
+                    }
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    let parts_of = dsel.parts();
+                    self.entry_written(&index, parts_of.len(), cur_t, e, display)?;
+                    point_entry = true;
+                    prop = Some(RefProp::of(
+                        row,
+                        match index.entry_in(parts_of.len()) {
+                            Some(k) => PropSel::At(PropAt::Position(parts_of[k - 1] as usize)),
+                            None => {
+                                entries.push(EntryIndex { index, width: 1 });
+                                dsel
+                            }
+                        },
+                    ));
+                    continue;
                 }
                 // `$m[2]` of a math holding its entries: that entry's cell
                 // (ADR 0064 §1).

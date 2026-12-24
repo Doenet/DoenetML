@@ -637,12 +637,6 @@ doenetML: |
     <p name="p">$pl[2][1]|$pl[2].value[2]|$pl[$two].value[$two]|$r[2][2]</p><p name="k">$vl[2][1]|$vl[2].value[1]|$pk[1][1]</p>
     <p name="m">$tl[2][1]|$tl[2].value[1]|$tl[2].value[$one]|$tm[1][2]|$tm[1][2][1]|$tm[1].value[2][1]|$ml[1][1][2]|$ml[1][2][1]</p>
 expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' }, { name: m, shows: '3|3|3|(3, 4)|3|3|2|3' }] }
-expectedFailures:
-    cells:
-        ref: "#4544, #4546, #3445"
-        reason: "an index after an entry of a list of points is a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -948,8 +942,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0100 at "$pl[2].value[1][1]"'
             - 'after the load: unexpected warning doenet-w0100 at "$pl[2].xs[1][1]"'
     cells:
-        ref: "#3816, #4546"
-        reason: "an index into one number or text of a list gives it, and one into a coordinate is a silent blank"
+        ref: "#3816"
+        reason: "an index into one number or text of a list gives it"
         fails:
             - 'after the load: p1 shows'
             - 'after the load: p2 shows'
@@ -959,7 +953,6 @@ expectedFailures:
             - 'after the load: no error at "$ml[1][1]"'
             - 'after the load: no error at "$ml[2][2][1]"'
             - 'after the load: no error at "$nl[1].value[1]"'
-            - 'after the load: no error at "$pl[1][1][1]"'
 ```
 
 ```yaml case

@@ -55,3 +55,64 @@ fn an_index_into_what_has_entries_is_read() {
         assert_eq!(common::text(&doc, "p"), shows, "{written}");
     }
 }
+
+/// One component stands for its wrapper, an iteration or a one-pick
+/// select, and an index reads into it; an entry of a list of points is
+/// the point (LISTS-2.3, LISTS-2.4, CHOICES-1.8, #4546, #4584).
+#[test]
+fn an_index_reads_into_the_one_component_a_reference_stands_for() {
+    const L: &str = r#"<list name="l" type="point">(1,2) (3,4)</list><number name="i">2</number>"#;
+    const S: &str = r#"<select name="s"><option><math>(1,2,3)</math></option></select>"#;
+    const S2: &str = r#"<select name="s"><option><math>(1,2,3)</math></option><option><math>(4,2,6)</math></option></select>"#;
+    const R: &str = r#"<repeat name="r" for="1 2" valueName="v"><setup><number name="n">5</number></setup><math>($v,8)</math></repeat>"#;
+    const RR: &str = r#"<repeat name="r" for="1 2" valueName="v"><repeat for="7 8" valueName="w"><math>($v,$w)</math></repeat></repeat>"#;
+    for (setup, written, shows) in [
+        (L, "$l[2][1]", "3"),
+        (L, "$l[$i][$i]", "4"),
+        (L, r#"<text extend="$l[1][2]"/>"#, "2"),
+        (S, "$s[2]", "2"),
+        (S2, "$s[2]", "2"),
+        (S, r#"<text extend="$s[3]"/>"#, "3"),
+        (R, "$r[2][1]", "2"),
+        (R, "$r[2][2]", "8"),
+        // An index read through an iteration, a load crash before.
+        (R, "$r[2][$r[1][1]]", "2"),
+        (RR, "$r[2][1][2]", "7"),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{written}</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{written}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(common::text(&doc, "p"), shows, "{written}");
+    }
+    const TWO: &str = r#"<repeat name="r" for="1 2"><math>1</math><math>2</math></repeat>"#;
+    const T: &str = r#"<select name="s"><option><text>a</text></option></select>"#;
+    const T2: &str = r#"<select name="s"><option><text>a</text></option><option><text>b</text></option></select>"#;
+    const GB: &str = r#"<setup><group name="h"><math>(3,4)</math></group></setup><select name="s"><option><math>(1,2)</math></option><option><group extend="$h"/></option></select>"#;
+    const G: &str = r#"<group name="g"><math>(1,2)</math></group>"#;
+    const CC: &str = r#"<booleanInput name="b"/><conditionalContent name="c"><case condition="$b"><math>(1,2)</math></case><else><math>(3,4)</math></else></conditionalContent>"#;
+    for (setup, written) in [
+        (L, "$l[1][3]"),
+        (L, "$l[1][1][1]"),
+        (T, "$s[1]"),
+        (T2, "$s[1]"),
+        (TWO, "$r[1][2]"),
+        // Not read into yet: refused, not a silent blank.
+        (GB, "$s[2]"),
+        // A `<boolean>` is not made from an entry of a math.
+        (G, r#"<boolean extend="$g[1]"/>"#),
+        (CC, r#"<boolean extend="$c[1]"/>"#),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{written}</p>"#)).unwrap();
+        let errors = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .count();
+        assert_eq!(errors, 1, "{written}: {:?}", doc.diagnostics());
+    }
+}
