@@ -9473,16 +9473,6 @@ steps:
               p: { checkWork: { state: correct } }
               m1: { correctness: correct }
               m2: { correctness: correct }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted, and each input is colored by its own answer's credit (#3877)"
-        fails:
-            - "after step 3 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.percent"
-            - "after step 5 (submit): renders m1: correctness"
-            - "after step 5 (submit): renders m2: correctness"
 ```
 
 ```yaml case
@@ -9501,11 +9491,4 @@ steps:
           renders: { d: { checkWork: { state: partial, percent: 50 } } }
           references:
               - { ref: $d.creditAchieved, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted"
-        fails:
-            - "after step 3 (submit): renders d: checkWork.state"
-            - "after step 3 (submit): renders d: checkWork.percent"
 ```

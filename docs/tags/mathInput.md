@@ -408,7 +408,7 @@ principle: TYPES-2.5
 name: a reading setting written with a reference is read without it
 doenetML: <boolean name="t">true</boolean><mathInput name="mi" unionFromU="$t"/><p name="p">$mi</p>
 expect:
-    shows: "true [] ⟦⟧ ＿"
+    shows: "true [] ＿"
     diagnostics:
         - { level: error, marks: unionFromU="$t", code: doenet-e0090 }
 steps:
@@ -425,10 +425,14 @@ expectedFailures:
         ref: "#3629"
         reason: "no error: unionFromU follows the boolean, and A U B is a union"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "unionFromU=\"$t\""'
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
+    cells:
+        ref: "#4773"
+        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has none"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2220,8 +2224,8 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
             - 'after step 2 (typeText): unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
     cells:
-        ref: "#4210"
-        reason: "no info"
+        ref: "#4210 (decided 2026-12-21; ADR 0013)"
+        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
         fails:
             - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
 ```
