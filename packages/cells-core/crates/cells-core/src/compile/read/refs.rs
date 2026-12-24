@@ -4803,10 +4803,11 @@ impl<'a> SourceReader<'a> {
         // interface's stand-in, and cases that differ are refused there.
         // Collections of one item type, whatever their tags, are copied
         // case by case too (ADR 0143, decision 3).
-        if self.iface_collection(*cid, path).is_none()
-            && self.iface_stand_type(*cid, path)?.copyable()
-        {
-            return None;
+        match self.iface_stand_type(*cid, path) {
+            Some(ty) if ty.copyable() => return None,
+            Some(_) => {}
+            None if self.iface_collection(*cid, path).is_none() => return None,
+            None => {}
         }
         let xs: Option<Vec<ElemId>> = self
             .choice(*cid)
