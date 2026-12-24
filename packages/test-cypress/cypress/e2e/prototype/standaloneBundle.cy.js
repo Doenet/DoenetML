@@ -134,5 +134,29 @@ describe(
             );
             cy.get("#editor .doenet-viewer").should("have.length", 1);
         });
+
+        it("styles the keyboard tray, drawn outside the container", () => {
+            cy.window().then((win) => {
+                win.renderDoenetViewerToContainer(
+                    win.document.getElementById("viewer"),
+                    `<mathInput name="mi" />`,
+                );
+            });
+            cy.get("#viewer .doenet-viewer .mq-editable-field").should("exist");
+            // The tray is drawn into a root of its own in the page's body,
+            // which the bundle's stylesheet reaches as it reaches the
+            // container: closed, it is fixed to the bottom of the window
+            // and slid below it, not in the page's flow under the document.
+            cy.get("body > #virtual-keyboard-tray").should(($tray) => {
+                const style = getComputedStyle($tray[0]);
+                expect(style.position).to.eq("fixed");
+                // at the window's left edge, though the host's body has a
+                // margin
+                expect($tray[0].getBoundingClientRect().left).to.eq(0);
+                expect($tray[0].getBoundingClientRect().top).to.be.at.least(
+                    $tray[0].ownerDocument.defaultView.innerHeight - 60,
+                );
+            });
+        });
     },
 );

@@ -426,6 +426,20 @@ impl<'a> Planning<'a> {
                         // One linked to its counterpart in the repeat is
                         // that component (`link_rebuilt_iterations`).
                         let linked = row.cloned && row.copy == CopyKind::Extend;
+                        // A `<repeat for>`'s item stands for the entry `for`
+                        // names in its iteration, an input among them too
+                        // (`for="$col"` of a collect of inputs): no state of
+                        // its own (#3868).
+                        let item = x.index() == 0
+                            && row.node == NodeId::NONE
+                            && row.source == NodeId::NONE
+                            && self.rd.template_parent(b).is_some_and(|(pt, pe)| {
+                                let owner = self.rd.own_row(pt, pe);
+                                matches!(owner.body, Body::Repeat { template } if template == b)
+                                    && owner.component_type.def().machinery
+                                        == Some(crate::components::Machinery::RepeatFor)
+                            });
+                        let linked = linked || item;
                         // An action (a type that declares its triggers)
                         // holds no state of its own: it writes its target,
                         // and an extend's is its own (REFERENCES-2.3).
@@ -1161,9 +1175,20 @@ impl<'a> Planning<'a> {
             // A link to one component, as its record reads it; literal text
             // (`to="https://…"`) links to none.
             if link {
+                let label_for =
+                    crate::components::containers::label::labels_by(component_type, decl.name);
                 if let Some(m) = self.rd.single_macro(a) {
                     let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
                     links.push((i as u16, p));
+                    if label_for {
+                        self.check_label_for(t, node, p);
+                    }
+                } else if label_for {
+                    self.ar.warn(
+                        node,
+                        "doenet-w0022",
+                        "The `for` attribute on `<label>` must resolve to exactly one component.",
+                    );
                 }
                 continue;
             }
@@ -1183,6 +1208,49 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].links = links;
         Ok(())
+    }
+
+    /// A warning at `<label>` `node` whose `for` is `p` when what it names
+    /// takes no label from it (#4128): an answer whose inputs are written
+    /// in it (`doenet-w0024`: name the input), or anything that is neither
+    /// an input nor an answer (`doenet-w0026`). A `for` in a graph is
+    /// linted apart (`doenet-w0021`); one naming nothing is its
+    /// reference's error.
+    fn check_label_for(&mut self, t: TemplateId, node: NodeId, p: RefId) {
+        if self.ar.refs[p.index()].names_nothing() {
+            return;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        let row = self.rd.referent_row(rt, re);
+        let ty = row.component_type;
+        if ty.is_input() || ty.plays(Role::Refused) {
+            return;
+        }
+        if ty.def().machinery == Some(crate::components::Machinery::Answer) {
+            // An input written in it, not the one it makes itself.
+            let written = row.children.iter().any(|c| match *c {
+                Child::Elem(x) => {
+                    let child = self.rd.referent_row(rt, x);
+                    child.component_type.is_input() && child.node != NodeId::NONE
+                }
+                _ => false,
+            });
+            if written {
+                self.ar.warn(
+                    node,
+                    "doenet-w0024",
+                    "The `for` attribute on `<label>` references an `<answer>` with explicitly authored inputs; reference the input directly.",
+                );
+            }
+            return;
+        }
+        self.ar.warn(
+            node,
+            "doenet-w0026",
+            "The `for` attribute on `<label>` must reference an input or an answer.",
+        );
     }
 
     /// Which way an element is planned, decided from its `extend` attribute

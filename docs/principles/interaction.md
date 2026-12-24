@@ -1697,7 +1697,6 @@ expectedFailures:
             - "after step 2 (typeMath): shows"
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -2915,9 +2914,7 @@ INTERACTION-2.3.
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
-decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
-to a math input changes nothing), #4706 (the cells core: an entry back through a list's items in
+fraction in a math or a math input), #4706 (the cells core: an entry back through a list's items in
 brackets changes nothing).
 
 **Cases.**
@@ -3441,14 +3438,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4353"
-        reason: "an entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3486,12 +3475,6 @@ expectedFailures:
         reason: "a drag writes a fraction"
         fails:
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written, and a typed fraction changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3507,11 +3490,6 @@ expectedFailures:
         reason: "a drag writes a fraction"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3736,8 +3714,6 @@ expectedFailures:
             - "after step 7 (typeMath): shows"
             - "after step 8 (reload): shows"
             - "after step 9 (typeMath): shows"
-            - 'unexpected error cells-no-default-prop at "<math name=\"written\"'
-            - 'unexpected error cells-no-default-prop at "<math name=\"referenced\"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
@@ -4475,15 +4451,6 @@ steps:
           references:
               - { ref: "$pg.vertices[2][1]", value: 4 }
               - { ref: "$pg.vertices[3][2]", value: 2 }
-expectedFailures:
-    cells:
-        ref: "#4062"
-        reason: "a whole drag moves the vertices that are numbers"
-        fails:
-            - "after step 1 (drag): $pg.vertices[2][1] is"
-            - "after step 1 (drag): $pg.vertices[3][2] is"
-            - "after step 2 (drag): $c.vertices[2][1] is"
-            - "after step 3 (drag): $pg.vertices[3][2] is"
 ```
 
 ```yaml case
@@ -4507,13 +4474,6 @@ steps:
       expect:
           references:
               - { ref: "$s.endpoints[2]", value: "(4,4)" }
-expectedFailures:
-    cells:
-        ref: "#4062"
-        reason: "a whole drag moves the segment, the coordinates that are numbers"
-        fails:
-            - "after step 1 (drag): $s.endpoints[1][2] is"
-            - "after step 1 (drag): $s.endpoints[2] is"
 ```
 
 ```yaml case

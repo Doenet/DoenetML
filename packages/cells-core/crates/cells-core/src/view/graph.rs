@@ -456,6 +456,10 @@ fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if r.in_graph {
         let mut out = props([("numericalPoints", json!([p1, p2]))]);
         draggable_prop(r, c, &mut out);
+        // Its own type, since a best-fit line is named `line`: the
+        // PreFigure conversion names what it draws by it (#2925). View
+        // only.
+        out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         return out;
     }
     let variables = r.doc.attr_through(c, "variables");
@@ -515,7 +519,103 @@ pub(crate) fn curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             vertices.push(json!([f64::NAN, f64::NAN]));
         }
     }
-    props([("numericalVertices", vertices.into())])
+    let mut out = props([("numericalVertices", vertices.into())]);
+    function_definition_props(r, c, &mut out);
+    out
+}
+
+/// What the PreFigure conversion draws a `<curve>` by (#2925), view only,
+/// as the current core's curve gives it: its type (`function`,
+/// `parameterization`, `bezier`), its parameter's range, whether a
+/// function's graph is flipped, and its one or two formulas as
+/// `fDefinitions` (none for a spline).
+fn curve_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    // Its type, a word the core holds as written.
+    let ty = r.text(c, "curveType");
+    let curve_type =
+        matches!(ty.as_str(), "function" | "parameterization" | "bezier").then_some(ty.as_str());
+    out.insert("componentType".into(), r.doc.component_type(c).tag().into());
+    out.insert(
+        "curveType".into(),
+        curve_type.map_or(Value::Null, Value::from),
+    );
+    // JSON has no infinity: a bound with none is sent as text.
+    let bound = |v: f64| -> Value {
+        if v.is_finite() {
+            v.into()
+        } else if v.is_nan() {
+            Value::Null
+        } else if v > 0.0 {
+            "Infinity".into()
+        } else {
+            "-Infinity".into()
+        }
+    };
+    out.insert("parMin".into(), bound(r.num(c, "parMin")));
+    out.insert("parMax".into(), bound(r.num(c, "parMax")));
+    out.insert("flipFunction".into(), r.bool(c, "flipFunction").into());
+    let definitions: Vec<Value> = match curve_type {
+        Some("function") => [""].as_slice(),
+        Some("parameterization") => ["", "2"].as_slice(),
+        _ => [].as_slice(),
+    }
+    .iter()
+    .filter_map(|suffix| curve_formula(r, c, suffix))
+    .collect();
+    out.insert("fDefinitions".into(), definitions.into());
+}
+
+/// One of a curve's formulas (`functionExpr`, its variable and domain, with
+/// `suffix` on each name), as the current core's `fDefinition` of a formula.
+fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> {
+    let mut tree = |name: &str| -> Option<Value> {
+        let cell = prop_cell(r.doc, c, &format!("{name}{suffix}"))?;
+        if r.cell(cell).is_nan() {
+            return None;
+        }
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    };
+    let formula = tree("functionExpr")?;
+    let variable = tree("variable").unwrap_or_else(|| "x".into());
+    let (lo, hi) = (
+        r.num(c, &format!("domainMin{suffix}")),
+        r.num(c, &format!("domainMax{suffix}")),
+    );
+    let domain = if lo.is_finite() || hi.is_finite() {
+        json!([[
+            "interval",
+            ["tuple", lo, hi],
+            [
+                "tuple",
+                r.bool(c, &format!("domainMinClosed{suffix}")),
+                r.bool(c, &format!("domainMaxClosed{suffix}"))
+            ]
+        ]])
+    } else {
+        Value::Null
+    };
+    Some(json!({
+        "functionType": "formula",
+        "formula": formula,
+        "variables": [variable],
+        "numInputs": 1,
+        "numOutputs": 1,
+        "domain": domain,
+    }))
+}
+
+/// What the PreFigure conversion draws a function by (#2925), view only:
+/// its type, since in a graph it is named `polyline`, and its formula as
+/// the current core's `fDefinitions` (`formula_definitions`), with its
+/// domain.
+fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    out.insert("componentType".into(), r.doc.component_type(c).tag().into());
+    if prop_cell(r.doc, c, "expr").is_some() {
+        out.insert(
+            "fDefinitions".into(),
+            super::rest::formula_definitions(r, c, Some((1.0, 1.0))),
+        );
+    }
 }
 
 /// Where a curve's samples `ys` jump across a pole (CORE-REQUESTS row
@@ -559,7 +659,9 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         return Props::new();
     }
     if !r.bool(c, "parametric") {
-        return curve_props(r, c);
+        let mut out = curve_props(r, c);
+        curve_definition_props(r, c, &mut out);
+        return out;
     }
     let n = SAMPLES;
     let ys = run(r, c, "samples", n);
@@ -596,6 +698,7 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ("numericalControlPoints", controls.into()),
         ("vectorControlDirections", directions.into()),
     ]);
+    curve_definition_props(r, c, &mut out);
     // Its controls drawn whether or not it is selected, where its
     // `<bezierControls>` writes `alwaysVisible` (CORE-REQUESTS row 22).
     if prop_cell(doc, c, "bezierControlsAlwaysVisible").is_some()
@@ -619,6 +722,9 @@ fn curve_name(doc: &Document, c: CompIdx, in_graph: bool) -> Option<&'static str
 fn flagged_point(r: &mut Reader<'_>, c: CompIdx, open: bool) -> Props {
     let mut out = point_props(r, c);
     if r.in_graph {
+        // Its own type, since it is named `point`: the PreFigure
+        // conversion names what it draws by it (#2925). View only.
+        out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         out.insert("open".into(), open.into());
         out.insert(
             "switchable".into(),
@@ -639,6 +745,12 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                 json!([r.num(c, "x1"), r.num(c, "y1")]),
             ),
             ("numericalVertex", json!([r.num(c, "x2"), r.num(c, "y2")])),
+            // Its second ray's point, which the PreFigure conversion draws
+            // the angle through (#2925): view only.
+            (
+                "numericalThirdPoint",
+                json!([r.num(c, "x3"), r.num(c, "y3")]),
+            ),
             ("radians", r.num(c, "radians").into()),
             (
                 "radius",
