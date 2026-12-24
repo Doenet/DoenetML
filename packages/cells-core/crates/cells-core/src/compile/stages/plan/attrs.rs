@@ -696,7 +696,8 @@ impl<'a> Planning<'a> {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
                 // A `<number>` is one value: a list in it outside brackets
                 // is a type mismatch, as in a `<math>` (LISTS-1.7, #4458).
-                let was_number = std::mem::replace(&mut self.ar.number_math, shows_number);
+                let one_value = self.ar.one_value_math;
+                self.ar.one_value_math |= shows_number;
                 let r = if scientific {
                     self.rd
                         .scientific_math_text(&v.nodes)
@@ -705,7 +706,7 @@ impl<'a> Planning<'a> {
                     self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
                 };
                 self.ar.booleans_in_math = was;
-                self.ar.number_math = was_number;
+                self.ar.one_value_math = one_value;
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).

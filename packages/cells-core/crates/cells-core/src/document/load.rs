@@ -465,6 +465,7 @@ impl Document {
         // may have added to and leaves valid: it only grows.
         let (built, mut session, passes) =
             settle(&compiled, &self.session, &mut self.math, counts, false)?;
+        self.withhold(&built, &mut session);
         self.forget_dropped(&built, &mut session);
         // Replace what one build made; the session is the one the build
         // returned.
@@ -476,6 +477,24 @@ impl Document {
 }
 
 impl Document {
+    /// Keep in `session` what a student changed that `built` has no cell
+    /// for, as it is saved, and let go of what it has a cell for again
+    /// (#3795).
+    fn withhold(&self, built: &Built, session: &mut Session) {
+        let dropped = self.withheld_by(built);
+        if dropped.is_empty() && session.withheld.is_empty() {
+            return;
+        }
+        let withheld = Arc::make_mut(&mut session.withheld);
+        if !withheld.is_empty() {
+            let st = &built.structure;
+            for (&(scope, _), &(key, prop)) in st.essential_slots.iter().zip(&st.essential_keys) {
+                withheld.remove(&(scope, key, prop));
+            }
+        }
+        withheld.extend(dropped);
+    }
+
     /// The iterations `built` drops of a type that forgets them
     /// ([`ComponentType::forgets_dropped_iterations`]): what was written
     /// to them is forgotten in `session`, so one brought back is made
@@ -503,6 +522,7 @@ impl Document {
                 .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations());
             if forgets {
                 session.forget(scope);
+                Arc::make_mut(&mut session.withheld).retain(|&(s, ..), _| s != scope);
             }
         }
     }
