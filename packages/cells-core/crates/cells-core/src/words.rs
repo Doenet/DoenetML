@@ -92,7 +92,7 @@ impl Words {
                 words.refused.push(id);
             }
         }
-        words.refused.sort();
+        words.refused.sort_unstable();
         words
     }
 

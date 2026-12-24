@@ -429,11 +429,10 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no error at "unionFromU=\"$t\""'
     cells:
-        ref: "#2996"
-        reason: "a reading setting written with a reference makes the whole input an error box, where TYPES-2.5 makes the tag without it"
+        ref: "#4773"
+        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has none"
         fails:
             - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API's adapter translates"
 ```
 
 ```yaml case
@@ -2225,8 +2224,8 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
             - 'after step 2 (typeText): unexpected info doenet-i0048 at "<mathInput name=\"mi\"'
     cells:
-        ref: "#4210"
-        reason: "no info"
+        ref: "#4210 (decided 2026-12-21; ADR 0013)"
+        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
         fails:
             - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
 ```

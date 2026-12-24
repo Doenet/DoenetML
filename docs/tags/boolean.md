@@ -637,9 +637,10 @@ expectedFailures:
             - 'after the load: no warning at "<math>1+</math>"'
             - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and stays after the value changes; the case expects it to go"
+        ref: "#3949 (decided 2026-12-21; ADR 0013); #4774"
+        reason: "the info is decided at compile and stays after the value changes, where the case expects it to go; and the box shows the math's LaTeX \\operatorname{2+}, where the case expects 2+ (#4774)"
         fails:
+            - "after the load: shows"
             - 'after step 1 (typeMath): unexpected info cells-missing-operand at "<math name=\"m\">2+</math>'
 ```
 

@@ -171,6 +171,11 @@ fn unread_attributes(
             Some(_) => crate::components::COMPARE_ATTRS,
             None => &[],
         };
+        // A graphical object's label is a `<label>` child: `label` is no
+        // attribute of one, as in the current core (#4060).
+        if ty.is_some_and(ComponentType::is_graphical) && crate::dast::same_attr("label", name) {
+            return false;
+        }
         crate::components::PRESENTATION_ATTRS
             .iter()
             .chain(of_compare)
