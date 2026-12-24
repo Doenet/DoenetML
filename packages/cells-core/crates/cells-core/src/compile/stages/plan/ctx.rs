@@ -3008,8 +3008,14 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Reference `p`, naming a value list whose only content is one list
     /// (`<list><list>1 2</list></list>`), as one naming the list it holds,
-    /// as deep as they nest; None for any other (#4106).
-    pub(crate) fn through_one_list(&mut self, p: RefId) -> Option<RefId> {
+    /// as deep as they nest (#4106); then, where that list's only content is
+    /// one reference to an element of a type `follows` takes, as that
+    /// reference. None for any other.
+    pub(crate) fn through_one_list(
+        &mut self,
+        p: RefId,
+        follows: impl Fn(ComponentType) -> bool,
+    ) -> Option<RefId> {
         use crate::components::values::over_value::is_over_value;
         let mut plan = self.p.ar.refs[p.index()].clone();
         if plan.prop.is_some()
@@ -3056,9 +3062,8 @@ impl<'a> PlanCtx<'_, 'a> {
             x = *k;
             plan.steps.push(Step::Elem(x));
         }
-        // A list whose only content is one reference to a `<sequence>` or a
-        // `<collect>` (`<list>$s</list>`): what it names, a binding that can
-        // never write (INTERACTION-1.7, #3178).
+        // A list whose only content is one reference to what `follows` says
+        // (`<list>$s</list>` of a `<sequence>`): what it names (#3178).
         let row = rd.referent_row(rt, x);
         if row.node != NodeId::NONE
             && row.extend.is_none()
@@ -3081,7 +3086,7 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 self.p.ar.ref_mut(q).hops += plan.hops;
                 let ty = self.reference_type(q).ok().flatten();
-                if ty.is_some_and(|ty| ty == ComponentType::Sequence || ty.gathers()) {
+                if ty.is_some_and(&follows) {
                     return Some(q);
                 }
             }

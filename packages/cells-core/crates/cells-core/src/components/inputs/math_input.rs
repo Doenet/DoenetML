@@ -300,7 +300,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let bound_by = match bound_by {
         Some(p) if matches!(attrs.list, Some(Some(true))) => Some(
             ctx.through_one(p)
-                .or_else(|| ctx.through_one_list(p))
+                // A list of one sequence or collect: a binding that can never
+                // write (INTERACTION-1.7, #3178).
+                .or_else(|| {
+                    ctx.through_one_list(p, |ty| ty == ComponentType::Sequence || ty.gathers())
+                })
                 .unwrap_or(p),
         ),
         other => other,
