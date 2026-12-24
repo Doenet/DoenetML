@@ -532,7 +532,7 @@ impl<'a> SourceReader<'a> {
             .outlined(t)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)));
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(e)), None) => Some(self.outlined(t).elems[e.index()].component_type),
             _ => None,
@@ -785,7 +785,7 @@ impl<'a> SourceReader<'a> {
             };
             (t, e) = original;
         }
-        Ok(self.written_entries(t, e))
+        Ok(self.written_entries(ar, t, e))
     }
 
     /// What element `e` of template `t` extends (a clone, its original),
@@ -3668,7 +3668,7 @@ impl<'a> SourceReader<'a> {
                                             .collect();
                                         if let Some(path) = path
                                             && let Some(n) =
-                                                self.written_entries_at(cur_t, e, &path)
+                                                self.written_entries_at(ar, cur_t, e, &path)
                                         {
                                             if path.is_empty() {
                                                 self.entry_written(&index, n, cur_t, e, display)?;
@@ -3802,6 +3802,41 @@ impl<'a> SourceReader<'a> {
                 }
             }
             for expr in d.part_indices(part) {
+                // One component stands for the iteration, and a select's one
+                // option, the same in every pick, for the select: the index
+                // reads into what it holds, through any number of them and
+                // groups of one (LISTS-2.4, CHOICES-1.8, #4584).
+                for _ in 0..16 {
+                    match at {
+                        At::Iteration if let Some(x) = self.one_elem(cur_t) => {
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                        }
+                        // One holding a group of several is told below.
+                        At::Elem(e)
+                            if prop.is_none()
+                                && !after_iface
+                                && let Some((b, x)) = self.sole_option(cur_t, e)
+                                && self.group_components(b, x).is_none() =>
+                        {
+                            let picks = Step::Item(Collection::Picks, IndexPlan::constant(1));
+                            steps.extend([picks, Step::InOption(b), Step::Elem(x)]);
+                            cur_t = b;
+                            at = At::Elem(x);
+                        }
+                        At::Elem(e)
+                            if prop.is_none()
+                                && !after_iface
+                                && steps.iter().any(|s| !matches!(s, Step::Elem(_)))
+                                && let Some(x) = self.group_one_elem(cur_t, e)
+                                && self.entries_of_original(ar, cur_t, x)? != Some(0) =>
+                        {
+                            steps.push(Step::Elem(x));
+                            at = At::Elem(x);
+                        }
+                        _ => break,
+                    }
+                }
                 // `$r[2][1]`: an iteration holding one component, a setup
                 // aside, stands for it, and the index reads into it
                 // (LISTS-2.4, #4713, #4546, #3794).
@@ -3951,20 +3986,19 @@ impl<'a> SourceReader<'a> {
                     // the missing value then (#4584).
                     && !def.branches.is_empty()
                     && def.branches.iter().all(|&b| self.one_elem(b).is_some())
-                    // A conditional's case of any type the cases join in
-                    // (#4584); points, whose coordinates the index reads,
-                    // of a select: a pick of a number or a math is still
-                    // `$s[1]`, the pick.
-                    // A select's points, or one list in each option
-                    // (#4584).
-                    && self.branches_alike(&def.branches).is_some_and(|ty| {
-                        def.reactive
-                            || ty.plays(Role::ListPoint)
-                            || crate::components::values::list::is_list(ty)
-                    })
+                    // Of any type the branches join in: a scalar takes no
+                    // index, the error of any index into one (CHOICES-1.8,
+                    // #4584). A select's one option is the same in every
+                    // pick, whatever it holds.
+                    && self.branches_alike(&def.branches).is_some()
                 {
                     let b = def.branches[0];
-                    let x = self.one_elem(b).expect("each branch holds one");
+                    // A group of one there stands for its component, as
+                    // sealing takes it.
+                    let mut x = self.one_elem(b).expect("each branch holds one");
+                    while let Some(y) = self.group_one_elem(b, x) {
+                        x = y;
+                    }
                     if !def.reactive {
                         steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
                     }
@@ -4070,7 +4104,7 @@ impl<'a> SourceReader<'a> {
                         .collect();
                     if let Some(path) = path
                         && !path.is_empty()
-                        && let Some(n) = self.written_entries_at(cur_t, e, &path)
+                        && let Some(n) = self.written_entries_at(ar, cur_t, e, &path)
                     {
                         let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
@@ -4120,9 +4154,9 @@ impl<'a> SourceReader<'a> {
                     // are not every branch's: an error only where no
                     // branch has the entry.
                     if prop.is_none()
-                        && let Some(n) = self.written_entries(cur_t, e)
+                        && let Some(n) = self.written_entries(ar, cur_t, e)
                         && let Err(error) = self.entry_written(&index, n, cur_t, e, display)
-                        && !(after_iface && self.some_branch_has_entry(&steps, &index))
+                        && !(after_iface && self.some_branch_has_entry(ar, &steps, &index))
                     {
                         return Err(error);
                     }
@@ -4138,7 +4172,7 @@ impl<'a> SourceReader<'a> {
                     if prop == Some(RefProp::of(ek, hsel))
                         && let Some(path) = path
                         && !path.is_empty()
-                        && let Some(n) = self.written_entries_at(cur_t, e, &path)
+                        && let Some(n) = self.written_entries_at(ar, cur_t, e, &path)
                     {
                         let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
@@ -4284,7 +4318,7 @@ impl<'a> SourceReader<'a> {
                     // As many entries as its text has (a math held as a
                     // tuple), else its parts (a point's two): a literal
                     // past them can never give anything (DIAGNOSTICS-2.7).
-                    let n = self.written_entries(cur_t, e).unwrap_or(parts_of.len());
+                    let n = self.written_entries(ar, cur_t, e).unwrap_or(parts_of.len());
                     self.entry_written(&index, n, cur_t, e, display)?;
                     // A literal in range is that coordinate; any other
                     // index is an entry of them, the missing value when it
@@ -5483,6 +5517,18 @@ impl<'a> SourceReader<'a> {
         {
             return self.held_entries(ar, ot, oe);
         }
+        // A clone in an extend of a choice, following its branch's: its
+        // ports alias the original's, and an index reads inside its value
+        // (#4584).
+        if el.cloned
+            && let Some(p) = el.extend
+            && ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::InOption(_)))
+        {
+            return None;
+        }
         if el.node == NodeId::NONE
             || el.component_type != el.planned_as
             || el.component_type.resolve_prop("entries").is_none()
@@ -5491,9 +5537,74 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         let mt = self.math_text(self.dast.children(el.node)).ok()?;
-        expr::tuple_entries(mt.tokens())
-            .map(|entries| entries.len())
-            .filter(|&n| crate::components::values::math::holds_entries(n))
+        let entries = expr::tuple_entries(mt.tokens())?;
+        // A list among them is its items there (LISTS-2.9): one
+        // expression, as it is parsed.
+        if self.lists_an_entry(t, e, &mt) {
+            return None;
+        }
+        Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
+    }
+
+    /// Whether element `e` of template `t` is a `<math>` written as a tuple
+    /// with a list among its entries, `($l, 7)`: as many entries as the
+    /// list gives it.
+    pub(in crate::compile) fn holds_a_listed_tuple(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        el.node != NodeId::NONE
+            && !el.cloned
+            && el.component_type == el.planned_as
+            && el.component_type.resolve_prop("entries").is_some()
+            && self
+                .math_text(self.dast.children(el.node))
+                .is_ok_and(|mt| self.lists_an_entry(t, e, &mt))
+    }
+
+    /// Whether `mt`, element `e`'s, is a tuple with a list among its
+    /// entries.
+    fn lists_an_entry(&self, t: TemplateId, e: ElemId, mt: &MathText) -> bool {
+        let Some(entries) = expr::tuple_entries(mt.tokens()) else {
+            return false;
+        };
+        let mut macros = mt.macros.iter();
+        for entry in &entries {
+            let held = entry
+                .iter()
+                .filter(|tok| matches!(tok, Token::Cell(_)))
+                .count();
+            for m in macros.by_ref().take(held) {
+                if entry.len() == 1 && self.writes_a_list(t, e, *m) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// Whether node `m`, written in element `e` of template `t`, is a list
+    /// or a name of one, whole: a list, a sequence, a repeat or a collect.
+    fn writes_a_list(&self, t: TemplateId, e: ElemId, m: NodeId) -> bool {
+        let d = self.dast;
+        let at = match d.kind(m) {
+            NodeKind::Macro if !d.macro_has_index(m) => match d.macro_path(m) {
+                &[name] => match self.lookup(t, e, name) {
+                    Ok(Some((hops, x))) => Some((self.template_up(t, hops), x)),
+                    _ => None,
+                },
+                _ => None,
+            },
+            NodeKind::Element => self
+                .outlined(t)
+                .elems
+                .iter()
+                .position(|el| el.node == m)
+                .map(|x| (t, ElemId::from_index(x))),
+            _ => None,
+        };
+        at.is_some_and(|(xt, x)| {
+            self.outlined_elem(xt, x)
+                .is_ok_and(|el| super::values::is_a_list(el.component_type))
+        })
     }
 
     /// Whether element `e` of template `t` holds a scalar written as one:
@@ -5569,7 +5680,7 @@ impl<'a> SourceReader<'a> {
     /// Whether, after the interface step `steps` ends with, some branch's
     /// element is written with the entry literal `index` names, or with
     /// entries no text tells (what the shown branch decides).
-    fn some_branch_has_entry(&self, steps: &[Step], index: &IndexPlan) -> bool {
+    fn some_branch_has_entry(&self, ar: &Arenas, steps: &[Step], index: &IndexPlan) -> bool {
         let Some(Step::Iface(cid, path)) = steps.last() else {
             return false;
         };
@@ -5578,7 +5689,7 @@ impl<'a> SourceReader<'a> {
             .iter()
             .any(|&b| match self.iface_hit(b, path) {
                 NameHit::One(x) => self
-                    .written_entries(b, x)
+                    .written_entries(ar, b, x)
                     .is_none_or(|n| index.entry_in(n).is_some()),
                 _ => false,
             })
@@ -6104,6 +6215,13 @@ impl<'a> SourceReader<'a> {
         el.component_type
     }
 
+    /// Whether child `c` in template `t` is a container never drawn (a
+    /// setup), which is no component of a wrapper (LISTS-2.4).
+    pub(in crate::compile) fn never_shown(&self, t: TemplateId, c: &Child) -> bool {
+        matches!(c, Child::Elem(x)
+            if self.outlined(t).elems[x.index()].component_type.is_aside())
+    }
+
     /// The one component plain group `e` of template `t` holds, a setup
     /// (a container never drawn) aside: what an index after the group
     /// reads into (LISTS-2.4). None for anything else, or a group of
@@ -6115,11 +6233,7 @@ impl<'a> SourceReader<'a> {
         }
         let mut comps = el.children.iter().filter(|c| match c {
             Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-            Child::Elem(x) => {
-                let ty = self.outlined(t).elems[x.index()].component_type;
-                !(ty.container() && ty.renders() == crate::components::Renders::Never)
-            }
-            _ => true,
+            c => !self.never_shown(t, c),
         });
         match (comps.next(), comps.next()) {
             (Some(&Child::Elem(x)), None) => Some(x),
@@ -6508,10 +6622,7 @@ impl<'a> SourceReader<'a> {
             .iter()
             .filter(|c| match c {
                 Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                Child::Elem(x) => {
-                    let ty = self.outlined(t).elems[x.index()].component_type;
-                    !(ty.container() && ty.renders() == crate::components::Renders::Never)
-                }
+                Child::Elem(x) => !self.outlined(t).elems[x.index()].component_type.is_aside(),
                 _ => true,
             })
             .collect()
@@ -6690,12 +6801,13 @@ impl<'a> SourceReader<'a> {
             .entry_itself()
     }
 
+    /// The one element template `t` holds, a setup aside (LISTS-2.4).
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)));
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
             (Some(Child::Elem(e)), None) => Some(*e),
             _ => None,

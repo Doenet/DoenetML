@@ -72,4 +72,14 @@ spec! {
         expect { "s.numOffsets" = 64 }
         diagnostics["cells-unsupported"]
     }
+
+    // Its offsets and its period read as its reading settings say, beside
+    // a reference too.
+    case "its reading settings read its offsets and its period" {
+        doenet r#"<math name="r">z</math>
+                  <periodicSet name="s" offsets="xy h(x) h($r)" period="2E3" splitSymbols="false" functionSymbols="h" parseScientificNotation/>
+                  <periodicSet name="d" offsets="xy" period="2"/>
+                  <math name="o" extend="$s.offsets"/><math name="p" extend="$s.period"/><math name="q" extend="$d.offsets"/>"#;
+        expect { "o.expr" = "xy, h(x), h(z)", "p.expr" = "2000", "q.expr" = "x y" }
+    }
 }
