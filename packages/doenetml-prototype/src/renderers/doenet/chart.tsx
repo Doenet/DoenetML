@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import "./chart.css";
+import { asArray, asText } from "./_view-values";
 
 type ChartData = {
     props: {
@@ -26,7 +27,9 @@ export const Chart: BasicComponentWithPassthroughChildren<ChartData> = ({
     children,
     htmlId,
 }) => {
-    const { chartType, categories = [], shortDescription } = node.data.props;
+    const { shortDescription } = node.data.props;
+    const chartType = asText(node.data.props.chartType);
+    const categories = asArray<string>(node.data.props.categories);
     if (!chartType) {
         return null;
     }

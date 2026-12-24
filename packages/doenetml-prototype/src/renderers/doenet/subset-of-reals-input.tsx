@@ -10,6 +10,7 @@ import {
 import "./subset-of-reals-input.css";
 import { useT, type Translator } from "../../i18n";
 import { useCoreAction } from "./_core-action";
+import { asArray, asText } from "./_view-values";
 
 type PointDisplayed = { value: number; inSubset: boolean };
 type IntervalDisplayed = { left: number; right: number; inSubset: boolean };
@@ -71,13 +72,13 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
 }) => {
     const t = useT();
     const send = useCoreAction("subsetOfRealsInput", node.data.id);
-    const {
-        label,
-        labelHasLatex,
-        pointsDisplayed = [],
-        intervalsDisplayed = [],
-        fixed,
-    } = node.data.props;
+    const { label, labelHasLatex, fixed } = node.data.props;
+    const pointsDisplayed = asArray<PointDisplayed>(
+        node.data.props.pointsDisplayed,
+    );
+    const intervalsDisplayed = asArray<IntervalDisplayed>(
+        node.data.props.intervalsDisplayed,
+    );
     const xMin = Number.isFinite(node.data.props.xMin)
         ? node.data.props.xMin
         : -10;
@@ -89,7 +90,7 @@ export const SubsetOfRealsInput: BasicComponent<SubsetOfRealsInputData> = ({
     const grabbed = React.useRef<number | null>(null);
     const svgRef = React.useRef<SVGSVGElement | null>(null);
     const labelId = htmlId ? `${htmlId}-label` : undefined;
-    const hasLabel = !!label?.trim();
+    const hasLabel = !!asText(label)?.trim();
 
     const toPosition = (x: number) =>
         FIRST_TICK + ((x - xMin) / (xMax - xMin)) * (LAST_TICK - FIRST_TICK);
