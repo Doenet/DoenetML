@@ -3281,6 +3281,17 @@ impl<'a> SourceReader<'a> {
                             // inside the handle; a number is a sequence of one).
                             // A matrix's `rows[2]`, `columns[2][1]`, derived
                             // (CORE-REQUESTS row 73), the same.
+                            // One feedback (`$ans.feedbacks[2]`): an entry of
+                            // those given, not of their joined text.
+                            let sel = if component_type.canonical_prop(name) == "feedbacks"
+                                && d.part_indices(part).next().is_some()
+                            {
+                                component_type
+                                    .derived_sel(crate::components::derived::FEEDBACK_ENTRIES)
+                                    .or(sel)
+                            } else {
+                                sel
+                            };
                             let in_handle = |s: PropSel| match s {
                                 PropSel::At(PropAt::Position(_)) => true,
                                 PropSel::Derived { op, .. } => {
@@ -3347,7 +3358,8 @@ impl<'a> SourceReader<'a> {
                                         && component_type.default_sel() == Some(one));
                                 // How many indices its value takes: a
                                 // matrix's two (a row, then an entry), a list
-                                // of points' two (a point, then a coordinate).
+                                // of points' two (a point, then a coordinate), a
+                                // text's pieces' or feedbacks' one.
                                 let depth = if component_type.def().flags.matrix
                                     && component_type.handle_sel() == Some(one)
                                     || component_type.entries_name_coords(name)
@@ -3355,6 +3367,11 @@ impl<'a> SourceReader<'a> {
                                         .contains(&component_type.canonical_prop(name))
                                 {
                                     Some(2)
+                                } else if one.derived().is_some_and(|(op, _)| {
+                                    crate::components::derived::pieces_split(op).is_some()
+                                }) {
+                                    // A piece of a text is a text.
+                                    Some(1)
                                 } else {
                                     None
                                 };
