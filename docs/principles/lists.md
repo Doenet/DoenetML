@@ -1011,7 +1011,7 @@ steps:
           shows: "y 5 kiwi false z y, z [y] [z] [5] [kiwi] [false]"
 expectedFailures:
     cells:
-        ref: "#3178"
+        ref: "#4794"
         reason: "a warning at load at the input bound to the fixed entry"
         fails:
             - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"miFixed\" bindValueTo='
@@ -7206,11 +7206,10 @@ steps:
               - { level: info, marks: <mathInput list="false" name="plain"/>, code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3625, #3780"
-        reason: "a literal attribute written with a reference is no error; no info at a list entered in a plain input"
+        ref: "#4773, #3780"
+        reason: "the input is made, with the error's ⟦⟧ beside it, as every attribute error shows (DIAGNOSTICS-2.8), where the case's shows has the ⟦⟧ alone; no info at a list entered in a plain input"
         fails:
             - "after the load: shows"
-            - 'no error at "list=\"$b\""'
             - "after step 1 (typeMath): shows"
             - 'no info at "<mathInput list=\"false\" name=\"plain\"/>"'
 ```

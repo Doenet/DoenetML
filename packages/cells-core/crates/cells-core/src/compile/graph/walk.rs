@@ -538,7 +538,29 @@ impl<'c> Stamp<'c> {
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.
-        let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
+        // The coordinates of a point whose count follows a value: the tuple
+        // of those it has (#2989).
+        let coords = prop.and_then(|prop| self.live_coords(p, &at, prop, label.clone(), t));
+        let (nodes, label) = match coords {
+            Some((parts, live, label)) => {
+                let spec = OpSpec::Sym(SymKind::LiveList {
+                    n: crate::limits::byte(parts.len()),
+                    width: 1,
+                    tuple: true,
+                    kinds: 0,
+                });
+                let inputs: Vec<GraphNode> = std::iter::once(live)
+                    .chain(parts)
+                    .map(|n| self.or_missing(n))
+                    .collect();
+                let s = self.op(t, spec, inputs.clone());
+                for n in inputs {
+                    self.label(s, n, &label);
+                }
+                (vec![Some(s)], Label::new())
+            }
+            None => self.value_targets(p, at, prop, label, t, None),
+        };
         let missing = self.missing();
         // A boolean's text: `true` or `false` (#4378).
         if then.boolean {

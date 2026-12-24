@@ -308,23 +308,19 @@ impl<'c> Builder<'c> {
         };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
-        let entries = match sel {
+        let (entries, live) = match sel {
             Some(sel @ PropSel::Parts { .. }) => {
-                let mut parts = Vec::with_capacity(sel.parts().len());
-                for &pi in sel.parts() {
-                    let part = RefProp::of(of, PropSel::At(PropAt::Position(usize::from(pi))));
-                    let one =
-                        self.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
-                    parts.push(one.first().copied().unwrap_or_else(|| self.missing_slot()));
-                }
-                parts
+                self.coords_of(&target, of, sel, at, plan, scope)?
             }
-            _ => self.port_targets(target.clone(), prop, plan, None, scope)?,
-        };
-        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
-        let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
-        let Some(&live) = live.first() else {
-            return Ok(self.missing_slot());
+            _ => {
+                let entries = self.port_targets(target.clone(), prop, plan, None, scope)?;
+                let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(at)));
+                let live = self.port_targets(target, Some(live_prop), plan, Some(1), scope)?;
+                let Some(&live) = live.first() else {
+                    return Ok(self.missing_slot());
+                };
+                (entries, live)
+            }
         };
         let n = entries.len() / usize::from(width.max(1));
         let mut inputs = Vec::with_capacity(1 + entries.len());
@@ -342,22 +338,74 @@ impl<'c> Builder<'c> {
         Ok(slot)
     }
 
+    /// Every coordinate a point or a vector of type `of` can have, those of
+    /// combined prop `sel` of what `target` names, and the count of those it
+    /// has, at table position `at` (`ComponentType::live_value`, #2989).
+    pub(super) fn coords_of(
+        &mut self,
+        target: &Resolved,
+        of: crate::components::ComponentType,
+        sel: PropSel,
+        at: usize,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<(Vec<SlotId>, SlotId)> {
+        let one = |b: &mut Self, pi: usize| {
+            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+            let slots = b.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
+            Ok::<_, Error>(slots.first().copied().unwrap_or_else(|| b.missing_slot()))
+        };
+        let mut parts = Vec::with_capacity(sel.parts().len());
+        for &pi in sel.parts() {
+            parts.push(one(self, usize::from(pi))?);
+        }
+        let live = one(self, at)?;
+        Ok((parts, live))
+    }
+
+    /// What `prop` of `target` reads where it is the coordinates of a point
+    /// or a vector whose count follows a value: every one it can have, and
+    /// the count ([`coords_of`](Self::coords_of)). None for anything else.
+    pub(super) fn live_coords(
+        &mut self,
+        target: &Resolved,
+        prop: RefProp,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<(Vec<SlotId>, SlotId)>> {
+        let Some(c) = self.component_named(target) else {
+            return Ok(None);
+        };
+        let ty = self.components.component_type[c.index()];
+        let Some(sel @ PropSel::Parts { .. }) = prop.sel_on(ty) else {
+            return Ok(None);
+        };
+        let Some(at) = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))
+        else {
+            return Ok(None);
+        };
+        self.coords_of(target, ty, sel, at, plan, scope).map(Some)
+    }
+
     /// The type of the component `target` names: an iteration's, its one
     /// component's; one an index chooses, any of them (they are of one
     /// type). None for one that names no one component.
     fn type_named(&self, target: &Resolved) -> Option<crate::components::ComponentType> {
-        let c = match target {
-            Resolved::Comp(c) => *c,
+        self.component_named(target)
+            .map(|c| self.components.component_type[c.index()])
+    }
+
+    /// The component [`type_named`](Self::type_named) reads the type of.
+    fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
+        match target {
+            Resolved::Comp(c) => Some(*c),
             Resolved::Iter(repeat, s) => match self.iteration_components(*repeat, *s)[..] {
-                [one] => one,
-                _ => return None,
+                [one] => Some(one),
+                _ => None,
             },
-            Resolved::Chosen { items, .. } => {
-                return items.iter().find_map(|x| self.type_named(x));
-            }
-            Resolved::Missing => return None,
-        };
-        Some(self.components.component_type[c.index()])
+            Resolved::Chosen { items, .. } => items.iter().find_map(|x| self.component_named(x)),
+            Resolved::Missing => None,
+        }
     }
 
     fn math_refs(&mut self, plan: RefId, scope: ScopeId) -> Result<Vec<SlotId>> {

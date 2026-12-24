@@ -176,8 +176,17 @@ impl<'c> Stamp<'c> {
                     At::Comp(c) => Some(*c),
                     _ => None,
                 };
+                // A point's coordinates whose count follows a value (#2989):
+                // each it can have, live as many as it has.
+                let coords = self.live_coords(p, &at, prop, label.clone(), t);
                 let live = comp.and_then(|c| self.shape(c).live_of(prop.sel));
-                let (mut targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                let (mut targets, counted, label) = match coords {
+                    Some((parts, live, label)) => (parts, live, label),
+                    None => {
+                        let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
+                        (targets, None, label)
+                    }
+                };
                 // A counted list of none is one missing entry, as the build
                 // places it.
                 if targets.is_empty()
@@ -214,7 +223,7 @@ impl<'c> Stamp<'c> {
                             (count, _) => count,
                         }
                     }
-                    None => None,
+                    None => counted,
                 };
                 let held = targets
                     .first()
@@ -320,9 +329,22 @@ impl<'c> Stamp<'c> {
                 // A point's or a vector's coordinates are as many as it has
                 // (#2989); shown as a point of their first two.
                 let expected = (!prop.is_coords()).then_some(2);
-                let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
-                self.place_value(m, Role::ListPoint.ty());
+                // Or as many as a value gives, as the build places it.
+                let coords = self.live_coords(p, &at, prop, label.clone(), t);
+                let counted = coords.is_some();
+                let (targets, live, label) = coords.unwrap_or_else(|| {
+                    let (targets, label) = self.port_targets(p, at, Some(prop), label, t, expected);
+                    (targets, None, label)
+                });
+                let ty = Role::ListPoint.ty();
+                self.place_value(m, ty);
                 self.made_point(m, &targets, &label);
+                if let Some(n) = ty.prop_index("numDimensions").filter(|_| counted) {
+                    let s = self.slot(Comp::Made(m), n);
+                    let live = self.or_missing(live);
+                    self.set(s, Def::Alias(live));
+                    self.label(s, live, &label);
+                }
             }
             (at, Some(prop)) => {
                 // A prop its element types (an answer's `submitted`), of an

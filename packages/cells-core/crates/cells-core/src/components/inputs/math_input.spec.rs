@@ -259,4 +259,26 @@ spec! {
         request { "mj.expr" = "11" }
         expect { "n.value" = 5, "mj.value" = 11 }
     }
+
+    // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
+    case "content comes before bindValueTo" {
+        doenet r#"<math name="m">x</math><number name="n">3</number>
+                  <mathInput name="mi" bindValueTo="$m"><label>a</label>y</mathInput>
+                  <mathInput name="mj" bindValueTo="$m"><label>b</label>$n</mathInput>
+                  <mathInput name="mk" bindValueTo="$m"><label>c</label></mathInput>"#;
+        expect { "mi.expr" = "y", "mj.value" = 3, "mk.expr" = "x" }
+        request { "mi.expr" = "2z" }
+        expect { "mi.expr" = "2 z", "m.expr" = "x" }
+        request { "mj.value" = 5 }
+        expect { "n.value" = 5, "m.expr" = "x" }
+    }
+
+    // `list` is read at load: an error at a reference there, and the input
+    // a plain one (TYPES-2.5, #3625).
+    case "list written with a reference is an error, and the input is plain" {
+        doenet r#"<booleanInput name="b"><label>b</label></booleanInput>
+                  <mathInput name="mi" list="$b" prefill="x"><label>a</label></mathInput>"#;
+        diagnostics["doenet-e0090"]
+        expect { "mi.expr" = "x" }
+    }
 }
