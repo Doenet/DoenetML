@@ -1347,12 +1347,6 @@ principle: LISTS-2.5
 name: a sort keeps each point's dimension
 doenetML: <sort><point>(1,2)</point><point>(3,4,5)</point><point>(0,1)</point></sort>
 expect: { shows: "(0, 1), (1, 2), (3, 4, 5)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a sort's entries are points of two coordinates: a point of three is cut to two"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -11344,9 +11338,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#4278"
-        reason: "the hidden list's entries show through its reference, and the hidden boolean too"
+        reason: "an index into a list at an entry a reference gives, with an element written after it, reads the reference's whole list"
         fails:
-            - 'after the load: shows'
             - 'after the load: $l[3] is'
 ```
 
@@ -11955,12 +11948,6 @@ expect:
         - { level: warning, marks: '<mathList copy="$hl"/>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList copy="$l"/>', code: doenet-w0267 }
         - { level: warning, marks: '<mathList extend="$l"/>', code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4278"
-        reason: "a copy or extend of a list shows the hidden list nested in it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
