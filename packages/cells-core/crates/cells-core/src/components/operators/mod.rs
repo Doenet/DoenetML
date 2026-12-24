@@ -362,6 +362,9 @@ pub(crate) mod abs {
             // Whether its value is compared in any order, as a `<math>`'s: as
             // written, else a sole reference child's (ADR 0104).
             unordered: display,
+            // What a full simplify of its value assumes, as written, else
+            // the blank, as a `<math>`'s (ADR 0102); made only where read.
+            assumptions: by_planner { derived, expr_of: assumptions },
             ..anchor
         }
         attributes {
@@ -377,6 +380,8 @@ pub(crate) mod abs {
             // simplify one of its levels (ADR 0095).
             simplify: Text,
             expand: On,
+            // What a full simplify of its value assumes (ADR 0102).
+            assumptions: Math,
         }
         children: Value,
         planner: Plan(plan),
@@ -396,11 +401,17 @@ pub(crate) mod abs {
             [at.operand, at.expr],
             |x| Wire::computed(op, vec![x]),
             Some(post.then(simplify, attrs.expand)),
-            |w, [operand, expr, value]| {
+            over_math::Assume {
+                assumptions: attrs.assumptions.as_deref(),
+                full: simplify == crate::program::Simplify::Full,
+                expand: attrs.expand,
+            },
+            |w, [operand, expr, value, assumptions]| {
                 w.set_planned(Planned {
                     operand,
                     expr,
                     value,
+                    assumptions,
                 })
             },
         )
@@ -444,6 +455,9 @@ pub(crate) mod set_small_to_zero {
             // written, else a sole reference child's (ADR 0104).
             unordered: display,
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            // What a full simplify of its value assumes, as written, else
+            // the blank, as a `<math>`'s (ADR 0102); made only where read.
+            assumptions: by_planner { derived, expr_of: assumptions },
             ..anchor
         }
         attributes {
@@ -460,6 +474,8 @@ pub(crate) mod set_small_to_zero {
             simplify: Text,
             expand: On,
             threshold: Scalar,
+            // What a full simplify of its value assumes (ADR 0102).
+            assumptions: Math,
         }
         children: Value,
         planner: Plan(plan),
@@ -487,12 +503,18 @@ pub(crate) mod set_small_to_zero {
             [at.operand, at.expr],
             |x| Wire::computed(OpSpec::SmallToZero, vec![x, at.threshold]),
             post.map(|p| p.then(simplify, attrs.expand)),
-            |w, [operand, expr, value]| {
+            over_math::Assume {
+                assumptions: attrs.assumptions.as_deref(),
+                full: simplify == crate::program::Simplify::Full,
+                expand: attrs.expand,
+            },
+            |w, [operand, expr, value, assumptions]| {
                 w.set_planned(Planned {
                     operand,
                     expr,
                     threshold,
                     value,
+                    assumptions,
                 })
             },
         )

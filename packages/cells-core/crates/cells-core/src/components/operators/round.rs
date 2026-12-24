@@ -43,6 +43,9 @@ component! {
         // written, else a sole reference child's (ADR 0104).
         unordered: display,
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // What a full simplify of its value assumes, as written, else the
+        // blank, as a `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
@@ -60,6 +63,8 @@ component! {
             expand: On,
         numDecimals: Scalar,
         numDigits: Scalar,
+        // What a full simplify of its value assumes (ADR 0102).
+        assumptions: Math,
     }
     children: Value,
     planner: Plan(plan),
@@ -107,13 +112,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         [at.operand, at.expr],
         |x| Wire::computed(op, vec![x, by]),
         post.map(|p| p.then(simplify, attrs.expand)),
-        |w, [operand, expr, value]| {
+        over_math::Assume {
+            assumptions: attrs.assumptions.as_deref(),
+            full: simplify == crate::program::Simplify::Full,
+            expand: attrs.expand,
+        },
+        |w, [operand, expr, value, assumptions]| {
             w.set_planned(Planned {
                 operand,
                 expr,
                 numDecimals: num_decimals,
                 numDigits: num_digits,
                 value,
+                assumptions,
             })
         },
     )

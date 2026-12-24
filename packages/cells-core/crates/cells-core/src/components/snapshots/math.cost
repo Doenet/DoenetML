@@ -15,7 +15,7 @@ a text read as math in its own notation: cells 20 · essential 0 · constant 20 
 a math copy of a number prop: cells 29 · essential 7 · constant 22 · instrs 0 · components 5
 a list in a tuple is its items: cells 18 · essential 0 · constant 18 · instrs 0 · components 7
 format=latex reads LaTeX: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
-LaTeX holding a reference is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+LaTeX holding a reference or a math reads each as its value; a math inside takes the reading settings but the format: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 symbols split unless splitSymbols is false: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 functionSymbols are applied: cells 11 · essential 0 · constant 11 · instrs 0 · components 3
 a reading attribute bound to a reference is refused: cells 11 · essential 3 · constant 8 · instrs 0 · components 4

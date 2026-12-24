@@ -7079,13 +7079,10 @@ expectedFailures:
         fails:
             - 'no warning at "credit=\"1\"'
     cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused"
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "ci"'
 ```
 
 ```yaml case
@@ -7795,16 +7792,6 @@ steps:
     - { do: click, name: uv, expect: { shows: "[answer] [answer] 3 3 | 5 5" } }
     - { do: click, name: uvb, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
     - { do: reload, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - "after step 3 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -8014,13 +8001,6 @@ steps:
     - { do: click, name: uv, expect: { shows: "3 [answer] [answer] [answer] 2 2 | 2 2 3 | 2 2" } }
     - { do: click, name: uvb, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 2 2" } }
     - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (doenet-w0223)"
-        fails:
-            - "after step 3 (click): shows"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uvc\\\" target=\\\"$c.maxNumAttempts\\\" newValue=\\\"1\\\"/>\""
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -9150,14 +9130,6 @@ expect: { shows: "[answer] [answer] 3 3 ∞ ∞" }
 steps:
     - { do: click, name: uv1, expect: { shows: "[answer] [answer] 2 2 ∞ ∞" } }
     - { do: click, name: uv2, expect: { shows: "[answer] [answer] 2 2 3 3" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$noAttr.maxNumAttempts\\\" newValue=\\\"2.5\\\" type=\\\"number\\\"/>\""
 ```
 
 ```yaml case

@@ -28,6 +28,9 @@
         },
         "./mathjax": {
             "import": "./dist/mathjax.js"
+        },
+        "./prefigure": {
+            "import": "./dist/prefigure.js"
         }
     },
     "scripts": {

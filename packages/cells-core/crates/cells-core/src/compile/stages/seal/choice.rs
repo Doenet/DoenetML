@@ -242,6 +242,7 @@ impl Seal<'_> {
                                     reason,
                                     types_differ: true,
                                 } => Error::NameTypeChangesWithBranch {
+                                    written: self.written(mark),
                                     choice,
                                     name,
                                     reason,
@@ -253,6 +254,7 @@ impl Seal<'_> {
                                     reason,
                                     ..
                                 } => Error::NameMissingInBranch {
+                                    written: self.written(mark),
                                     choice,
                                     name,
                                     reason,
@@ -486,7 +488,19 @@ impl Seal<'_> {
         (mark, mark)
     }
 
-    /// Why `name` is not in a choice's branch interface.
+    /// A reference as written, for a message: `$cc.x[1].value`; an
+    /// element read as a value, its tag.
+    fn written(&self, mark: NodeId) -> String {
+        if self.dast.kind(mark) == NodeKind::Macro {
+            format!("${}", self.dast.macro_written(mark))
+        } else {
+            self.dast.macro_display(mark)
+        }
+    }
+
+    /// Why `name` is not in a choice's branch interface, as the current
+    /// core says it: the branch that lacks it (the `<else>`, or a case or
+    /// an option by number), or the two types it has.
     fn not_in_interface(&self, cid: ChoiceId, name: &str, empty_branch: bool) -> Error {
         let def = &self.choices[cid.index()];
         let choice = elem_label(
@@ -494,11 +508,12 @@ impl Seal<'_> {
             &self.templates[def.at.0.index()].elems[def.at.1.index()],
         );
         let what = if def.reactive { "case" } else { "option" };
+        let of = format!("`{choice}`");
         let mut types_differ = false;
         let reason = if empty_branch {
             "it has no <else>, so no branch is active when every condition fails".to_string()
         } else {
-            let mut first: Option<(usize, ComponentType)> = None;
+            let mut first: Option<ComponentType> = None;
             let mut reason = String::new();
             // The path a reference spelled the name by.
             let path = self.choice_seals[cid.index()]
@@ -510,19 +525,22 @@ impl Seal<'_> {
                     Some(path) => self.names.at_path(tpl, path),
                     None => self.names.at(tpl, ROOT_SCOPE, name),
                 };
+                let branch = if def.reactive && def.conditions.get(b).is_some_and(|c| c.is_none()) {
+                    format!("the `<else>` of {of}")
+                } else {
+                    format!("{what} {} of {of}", b + 1)
+                };
                 match hit {
                     NameHit::One(x) => {
                         let (st, sx) = self.stands_for(tpl, x);
                         let component_type = self.stand_type(st, sx);
                         match first {
-                            None => first = Some((b, component_type)),
-                            Some((b0, type0)) if type0 != component_type => {
+                            None => first = Some(component_type),
+                            Some(type0) if type0 != component_type => {
                                 reason = format!(
-                                    "'{name}' is a <{}> in {what} {} but a <{}> in {what} {}",
+                                    "`{name}` is a `<{}>` in one {what} of {of} and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                                     type0.tag(),
-                                    b0 + 1,
                                     component_type.tag(),
-                                    b + 1
                                 );
                                 types_differ = true;
                                 break;
@@ -531,11 +549,13 @@ impl Seal<'_> {
                         }
                     }
                     NameHit::Ambiguous => {
-                        reason = format!("{what} {} has several components named '{name}'", b + 1);
+                        reason = format!("{branch} has several components named `{name}`");
                         break;
                     }
                     NameHit::None => {
-                        reason = format!("{what} {} has no '{name}'", b + 1);
+                        reason = format!(
+                            "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+                        );
                         break;
                     }
                 }
