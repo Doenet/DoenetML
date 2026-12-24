@@ -557,6 +557,13 @@ impl Planning<'_> {
                 }
             }
         }
+        for &x in &under {
+            if let Some(&to) = clone_of.get(&x).filter(|&&to| (wt, x) != (t, to))
+                && let Err(error) = self.hold_where_it_sits(t, to, (wt, x))
+            {
+                self.box_in_place(t, to, error);
+            }
+        }
         for mut share in shares {
             let Some(&e) = clone_of.get(&share.e).filter(|_| share.t == wt) else {
                 continue;

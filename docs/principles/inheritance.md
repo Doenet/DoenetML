@@ -4519,12 +4519,6 @@ expectedFailures:
             - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
-    cells:
-        ref: "#3204"
-        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after the load: $g3.A.fixed is"
 ```
 
 ```yaml case
@@ -4640,13 +4634,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
-expectedFailures:
-    cells:
-        ref: "#4746"
-        reason: "an extend of a list is not fixed by the fixed paragraph, or the location-fixed group, it sits in"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -5300,14 +5287,6 @@ steps:
               g2.A: { coords: [3, 4] }
               g3.A: { coords: [1, 2] }
               g4.A: { coords: [9, 0] }
-expectedFailures:
-    cells:
-        ref: "#3843"
-        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after step 2 (drag): renders g3.A: coords"
-            - "after step 3 (drag): renders g3.A: coords"
 ```
 
 ```yaml case
