@@ -1027,17 +1027,11 @@ expectedFailures:
             - 'after the load: no error at "$pl[2].xs[3]"'
             - 'after the load: no error at "$pl[3].coords[1]"'
     cells:
-        ref: "#3075, #3496"
-        reason: "an index past the end of a matrix, a property or a list entry is a silent blank"
+        ref: "#3496"
+        reason: "an index past the end of a point's coordinates, a property or a list of points is an error at the reference, but shows a blank, not its error box"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p2 shows'
-            - 'after the load: no error at "$M[3]"'
-            - 'after the load: no error at "$M[1][3]"'
-            - 'after the load: no error at "$tl[2][3]"'
-            - 'after the load: no error at "$pl[3].coords[1]"'
-            - 'after the load: no error at "$pl[2].xs[3]"'
-            - 'after the load: no error at "$tt[1][3]'
+            - "after the load: p1 shows"
+            - "after the load: p2 shows"
 ```
 
 ```yaml case
@@ -1578,16 +1572,6 @@ expectedFailures:
             - 'after step 6 (load): shows'
             - 'after step 6 (load): no error at "$cc[1]"'
             - 'after step 6 (load): unexpected warning doenet-w0100 at "$cc[1]": Cannot reference index `$cc[1]`'
-    cells:
-        ref: "#4547, #4584"
-        reason: "an index into one value is ignored, and an index after a one-pick select holding a group of several is cells-uncopyable-type"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s[1]"'
-            - 'after step 2 (load): p shows'
-            - 'after step 2 (load): no error at "$s[1]"'
-            - 'after step 4 (load): no error at "$s[1]" quoting ["$s[1]","option 1","$g"]'
-            - 'after step 4 (load): unexpected error cells-uncopyable-type at "$s[1]": cannot copy a <group>'
 ```
 
 ```yaml case
