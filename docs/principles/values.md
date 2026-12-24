@@ -1715,7 +1715,6 @@ expectedFailures:
         ref: "#3444, #3075"
         reason: "the point whose number of coordinates is known only as the document runs is an error, and the warning about a head that is not used marks the whole vector"
         fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

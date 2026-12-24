@@ -3471,13 +3471,6 @@ expectedFailures:
 name: a list from a collection is its items
 doenetML: <p name="q"><math>1</math><math>x</math></p><p><collect name="c" from="$q" componentType="math"/></p><p><list name="l" extend="$c"/></p><p>$l.numItems</p>
 expect: { shows: "1x 1, x 1, x 2" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a <list> from a <collect> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"l\" extend=\"$c\"/>"'
 ```
 
 ```yaml case
