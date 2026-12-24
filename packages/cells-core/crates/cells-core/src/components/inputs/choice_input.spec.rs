@@ -291,4 +291,11 @@ spec! {
         request { "w.selectedIndex" = 2 }
         expect { "t.value" = "y" }
     }
+
+    // `labelPosition` places a dropdown's label alone (#3728).
+    case "labelPosition on a list of buttons is a warning" {
+        doenet r#"<choiceInput labelPosition="start"><label>P</label><choice>a</choice></choiceInput>
+                  <choiceInput inline labelPosition="end"><label>P</label><choice>a</choice></choiceInput>"#;
+        diagnostics["doenet-w0012"]
+    }
 }
