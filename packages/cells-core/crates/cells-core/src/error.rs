@@ -12,7 +12,7 @@ pub enum Error {
     #[error("invalid binary DAST: {0}")]
     WireFormat(String),
     /// The source uses a tag (or `<division type>`) this core has no component for.
-    #[error("Invalid component type: `<{0}>`.")]
+    #[error("Invalid component type: `<{0}>`")]
     UnsupportedTag(String),
     /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
     /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
