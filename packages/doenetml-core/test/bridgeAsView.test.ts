@@ -3761,12 +3761,22 @@ describe("values, chemistry, markup and math operators", () => {
         expect(
             (byName(root, "chart") as any[]).map((c) => c.data.props),
         ).toEqual([
+            // A chart sends its values for its PreFigure drawing (#2925),
+            // and its decorative flag, as a graph does (#4220).
             {
                 chartType: "bar",
                 categories: ["A", "B", "C"],
                 shortDescription: "Counts",
+                decorative: false,
+                values: [4, 9, 2],
             },
-            { chartType: null, categories: [], shortDescription: "" },
+            {
+                chartType: null,
+                categories: [],
+                shortDescription: "",
+                decorative: false,
+                values: [4, 9],
+            },
         ]);
         expect(shown(root)[0]).toEqual([
             "<chart>",
