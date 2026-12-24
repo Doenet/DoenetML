@@ -140,10 +140,10 @@ spec! {
                   <mathInput name="mj">$ml[2]<label>m</label></mathInput>"#;
         expect { "mi.expr" = "x", "mj.expr" = "y + 1" }
         request { "mi.expr" = "z^2" }
-        expect { "mi.expr" = "z^2", "ml.text" = "z^2, y + 1" }
+        expect { "mi.expr" = "z^2", "ml.text" = "z², y + 1" }
         // A number typed is an expression too.
         request { "mj.expr" = "5" }
-        expect { "mj.expr" = "5", "ml.text" = "z^2, 5" }
+        expect { "mj.expr" = "5", "ml.text" = "z², 5" }
     }
 
     case "bound to a symbolic math, it shows and writes its expression" {

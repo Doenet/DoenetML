@@ -23,6 +23,9 @@ component! {
         draggable: by_planner { rendered, boolean },
         // A boolean in the current core; here a 0/1 cell.
         open: by_planner { interactive, rendered },
+        // Its third coordinate: the blank, as it has two (a point's,
+        // #2989).
+        z: by_planner,
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
@@ -43,6 +46,12 @@ component! {
     }
     combined_props {
         coords: [x, y],
+        // The same, as a list (a point's, #2989).
+        xs: [x, y],
+    }
+    alternate_names {
+        // The current core's alias.
+        numDimensionsForConstraints: numDimensions,
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
@@ -96,7 +105,9 @@ const _: () = assert!(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let open = Attrs::of(ctx.record()).open;
     let open = Wire::scalar(open, GivenId::Attr(attr::open, 0));
-    super::point::plan_as(ctx, ComponentType::Endpoint, vec![open])
+    let mut wiring = super::point::plan_as(ctx, ComponentType::Endpoint, vec![open])?;
+    wiring.set_prop(Props::PORTS.z, Wire::missing());
+    Ok(wiring)
 }
 
 #[cfg(all(test, feature = "testing"))]

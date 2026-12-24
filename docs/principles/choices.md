@@ -3748,13 +3748,6 @@ expect:
     shows: "[false] «a», «b» ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $cc.x, quotes: ["$cc.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840, #3045"
-        reason: "the name is compared by tag, so its message names the <repeat> and the <select>, not the item types (<math>, <text>)"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case

@@ -85,6 +85,10 @@ component! {
         // and each segment's coefficients in `x - x_i`.
         splineKnots: by_planner { rendered, private },
         splineCoefficients: by_planner { rendered, private },
+        // A derivative's variables of differentiation, in order, as one
+        // math cell (a tuple of several): its `derivVariables`, else its
+        // first variable; none for a function.
+        derivVariablesExpr: by_planner { private },
         // How it evaluates (ADR 0081): 1 when an `<evaluate>` of it is
         // symbolic (`symbolic`, true unless written false; an
         // interpolated function never is), and its expression then, else
@@ -153,6 +157,10 @@ component! {
         maxima: Math,
         extrema: Math,
         throughSlopes: Scalars,
+        // A derivative's: what it differentiates by (a `<function>`
+        // reads neither, so it refuses them).
+        derivVariables: Entries,
+        derivVariable: Entries,
     }
     children: Math,
     planner: Plan(plan),
@@ -170,6 +178,7 @@ pub(crate) enum Differentiated {
 
 /// A function's variable as its planner reads it (ADR 0081): a math
 /// cell holding its symbol, and its name when it was written as text.
+#[derive(Clone)]
 pub(crate) struct Variable {
     /// The math cell.
     pub(crate) wire: Wire,
@@ -202,6 +211,50 @@ fn variables_expr(ctx: &mut PlanCtx<'_, '_>, vars: &[Variable], one: Port) -> Wi
     let ids: Vec<ExprId> = vars.iter().map(|v| v.id).collect();
     let id = ctx.operator_expr(&ids, |texts| format!("({})", texts.join(", ")));
     Source::sym_expr(id, Post::None).into()
+}
+
+/// The variables a derivative's `derivVariables`, else its
+/// `derivVariable`, writes, in order, as the current core's
+/// `derivVariables`: one it differentiates by twice is written twice.
+fn deriv_variables(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result<Vec<Variable>> {
+    let (name, pieces) = if attrs.derivVariables.is_empty() {
+        ("derivVariable", attrs.derivVariable.clone())
+    } else {
+        ("derivVariables", attrs.derivVariables.clone())
+    };
+    Ok(variables_of(ctx, name, pieces)?
+        .into_iter()
+        .flatten()
+        .collect())
+}
+
+/// `vars` each once, in the order first written: a symbol by its name,
+/// a reference by its expression.
+fn distinct(vars: &[Variable]) -> Vec<Variable> {
+    let mut out: Vec<Variable> = Vec::new();
+    for v in vars {
+        let seen = out.iter().any(|o| match (&o.name, &v.name) {
+            (Some(a), Some(b)) => a == b,
+            _ => o.id == v.id,
+        });
+        if !seen {
+            out.push(v.clone());
+        }
+    }
+    out
+}
+
+/// The derivative of the math at port `of` by each of `by` in turn.
+fn differentiate(wiring: &mut ElemWiring, of: Port, by: &[Variable]) -> Wire {
+    let mut at = of;
+    for v in by {
+        let var = wiring.hidden_wire(v.wire.clone());
+        at = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::DerivativeBy),
+            vec![at, var],
+        ));
+    }
+    Wire::own(at)
 }
 
 /// Whether `text` names a variable: a letter, then letters and digits,
@@ -695,7 +748,24 @@ fn num_outputs(attrs: &Attrs, mt: &MathText) -> Result<usize> {
 /// binds its variables: an evaluation inlined in it brings no free symbol
 /// they would capture (ADR 0088).
 fn plan(ctx: &mut PlanCtx<'_, '_>, &differentiated: &Differentiated) -> Result<ElemWiring> {
-    let binds = formula_binds(&Attrs::of(ctx.record()));
+    let attrs = Attrs::of(ctx.record());
+    // A derivative's attributes are no `<function>`'s: made without them,
+    // as ones nothing reads (`types::ONE_TAGS_ATTRS`, which keeps them
+    // out of its export).
+    if differentiated == Differentiated::No {
+        for (attr, written) in [
+            ("derivVariables", &attrs.derivVariables),
+            ("derivVariable", &attrs.derivVariable),
+        ] {
+            if !written.is_empty() {
+                ctx.error_not_boxing(&Error::UnsupportedAttribute {
+                    tag: ctx.component_type().tag().into(),
+                    attr: attr.into(),
+                });
+            }
+        }
+    }
+    let binds = formula_binds(&attrs);
     let was = ctx.set_formula_binds(Some(binds));
     let planned = plan_formula(ctx, differentiated);
     ctx.set_formula_binds(was);
@@ -759,18 +829,64 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     ];
     let f = one_piece(&mut wiring, at.expr, at.variable, domain_ports);
     let extrema = plan_extrema(&mut wiring, at.xscale, f, Pieces::One);
-    let written = if is_function {
-        written_variables(ctx, &attrs)?
-    } else {
+    let written = written_variables(ctx, &attrs)?;
+    // A derivative's variables of differentiation as written, and the
+    // function it is of, if any (else of its formula).
+    let deriv = if is_function {
         Vec::new()
+    } else {
+        deriv_variables(ctx, &attrs)?
     };
-    let n = num_inputs(&attrs, written.len())?;
+    let of_function = if is_function {
+        None
+    } else {
+        referenced_function(ctx, &nodes)?
+    };
+    let of_formula = !is_function && of_function.is_none();
+    // A formula's derivative with no variables written is in those it
+    // differentiates by, each once, as the current core's.
+    let n = if of_formula && written.is_empty() && !deriv.is_empty() {
+        num_inputs(&attrs, distinct(&deriv).len())?
+    } else {
+        num_inputs(&attrs, written.len())?
+    };
     let m = if is_function {
         num_outputs(&attrs, &mt)?
     } else {
         1
     };
-    if is_function && (n > 1 || m > 1) {
+    // What a derivative differentiates by, as its `derivVariables` reads.
+    let mut deriv_expr = if is_function {
+        Wire::absent()
+    } else if deriv.is_empty() {
+        Wire::own(at.variable)
+    } else {
+        variables_expr(ctx, &deriv, at.variable)
+    };
+    // A formula's derivative: by each variable of differentiation in
+    // turn (`derivVariables`), else by its first variable.
+    let formula_derivative = if of_formula {
+        let written = if written.is_empty() {
+            distinct(&deriv).into_iter().map(Some).collect()
+        } else {
+            written.clone()
+        };
+        let vars = n_variables(ctx, written, n);
+        let by = if deriv.is_empty() {
+            vec![vars[0].clone()]
+        } else {
+            deriv.clone()
+        };
+        let id = ctx.sym_math(&nodes, &mt)?;
+        let of = wiring.hidden(Source::sym_expr(id, Post::None));
+        if deriv.is_empty() {
+            deriv_expr = Wire::own(at.variable);
+        }
+        Some((differentiate(&mut wiring, of, &by), vars))
+    } else {
+        None
+    };
+    if (is_function || formula_derivative.is_some()) && (n > 1 || m > 1) {
         // Not a curve: a function of several variables, or one returning
         // a tuple, is its formula in its variables, evaluated symbolically
         // or numerically by the one instruction its evaluations read
@@ -794,11 +910,17 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         all.extend(ports);
         let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
         ev.symbolic_expr = Wire::own(at.expr);
-        let mut vars = n_variables(ctx, written, n);
+        let (expr, mut vars) = match formula_derivative {
+            Some((expr, vars)) => (expr, vars),
+            None => {
+                let id = ctx.sym_math(&nodes, &mt)?;
+                let vars = n_variables(ctx, written, n);
+                (Source::sym_expr(id, Post::None).into(), vars)
+            }
+        };
         let variables = variables_expr(ctx, &vars, at.variable);
-        let id = ctx.sym_math(&nodes, &mt)?;
         wiring.set_planned(Planned {
-            expr: Source::sym_expr(id, Post::None).into(),
+            expr,
             variable: vars.remove(0).wire,
             domainMin: d0,
             domainMax: d1,
@@ -819,6 +941,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             pieces: Wire::absent(),
             splineKnots: Wire::absent(),
             splineCoefficients: Wire::absent(),
+            derivVariablesExpr: deriv_expr.clone(),
             symbolic: ev.symbolic,
             symbolicExpr: ev.symbolic_expr,
             substitutePost: ev.substitute_post,
@@ -865,26 +988,38 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         };
         (expr, parts)
     } else {
-        match referenced_function(ctx, &nodes)? {
-            // A function's derivative: in its variable, on its domain.
-            Some((f, parts)) => {
+        match (of_function, formula_derivative) {
+            // A function's derivative: in its variable, or the one its
+            // `variables` writes, on its domain.
+            (Some((f, parts)), _) => {
                 let f = wiring.hidden(f);
-                (
-                    Wire::computed(OpSpec::Sym(SymKind::DerivativeBy), vec![f, at.variable]),
-                    parts,
-                )
+                let wrote = written.iter().any(Option::is_some);
+                let variable = if wrote {
+                    n_variables(ctx, written, 1).remove(0).wire
+                } else {
+                    parts.variable
+                };
+                let expr = if deriv.is_empty() {
+                    Wire::computed(OpSpec::Sym(SymKind::DerivativeBy), vec![f, at.variable])
+                } else {
+                    differentiate(&mut wiring, f, &deriv)
+                };
+                (expr, FunctionParts { variable, ..parts })
             }
-            None => {
-                let id = ctx.sym_math(&nodes, &mt)?;
-                let of = wiring.hidden(Source::sym_expr(id, Post::None));
+            // A formula's, in its one variable, on the whole line.
+            (None, Some((expr, mut vars))) => {
+                let var = vars.remove(0);
+                let plain = var.name.as_deref() == Some("x");
                 (
-                    Wire::computed(OpSpec::Sym(SymKind::Derivative), vec![of]),
+                    expr,
                     FunctionParts {
-                        variable: ctx.symbol("x").into(),
-                        ..FunctionParts::plain()
+                        variable: var.wire,
+                        domain: whole_line(),
+                        plain,
                     },
                 )
             }
+            (None, None) => unreachable!("a derivative is of a function or of its formula"),
         }
     };
     let [xmin, xmax, samples] = function_curve(
@@ -919,6 +1054,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         pieces: Wire::absent(),
         splineKnots: Wire::absent(),
         splineCoefficients: Wire::absent(),
+        derivVariablesExpr: deriv_expr,
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
         substitutePost: ev.substitute_post,
@@ -1115,6 +1251,7 @@ fn plan_interpolated(
         pieces: Wire::own(head),
         splineKnots: Wire::own(knots),
         splineCoefficients: Wire::own(coefficients),
+        derivVariablesExpr: Wire::absent(),
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
         substitutePost: ev.substitute_post,

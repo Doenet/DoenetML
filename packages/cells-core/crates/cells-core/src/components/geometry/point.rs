@@ -54,6 +54,8 @@ component! {
         x3: z,
         // Its value is its coordinates (#4544).
         value: coords,
+        // The current core's alias.
+        numDimensionsForConstraints: numDimensions,
     }
     // How the renderer draws it.
     presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
@@ -154,9 +156,10 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // A type planned as this one without a third coordinate of its own (an
-    // endpoint, an equilibrium point) has two (#2989).
-    let any_dims = component_type.prop_index("z").is_some();
+    // A type planned as this one but a point (an endpoint, an equilibrium
+    // point) has two coordinates (#2989), its `z` the blank its planner
+    // gives it.
+    let any_dims = component_type == ComponentType::Point;
     // What gives every coordinate, as the current core reads them:
     // `coords`, else `xs`, else the content, which a copy then shares;
     // `x`, `y` and `z` override each. A point has as many coordinates as

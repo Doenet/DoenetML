@@ -157,6 +157,13 @@ const COMPARE_SETTINGS: &[&str] = &[
     "matchBlanks",
 ];
 
+/// Attributes of a table that one of its tags alone takes, the others
+/// refusing them (`values::curve::plan`).
+pub(crate) const ONE_TAGS_ATTRS: &[(ComponentType, &[&str])] = &[(
+    ComponentType::Derivative,
+    &["derivVariables", "derivVariable"],
+)];
+
 const READ_BY_NAME: &[(&str, &[&str])] = &[
     // An answer's kind, its hand grading, how it reads the maths in it,
     // and the choices it is sugar for (compile/read/answer.rs, variants).
@@ -359,6 +366,15 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
         add(name, Some(kind));
     }
     for a in def.attributes {
+        // One that another tag of its table alone takes (a
+        // `<derivative>`'s `derivVariables`) is refused here.
+        if ONE_TAGS_ATTRS.iter().any(|(only, names)| {
+            *only != t
+                && std::ptr::eq(def.attributes, only.def().attributes)
+                && names.contains(&a.name)
+        }) {
+            continue;
+        }
         add(a.name, Some(a.kind));
     }
     for p in t.prop_defs() {

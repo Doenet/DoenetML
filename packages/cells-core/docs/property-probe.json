@@ -5,22 +5,19 @@
         "deferred": ["doenetML (#4057)"],
         "deferred_properties": 269,
         "missing_by_kind": {
-            "attribute echo": 16,
-            "computed": 85,
+            "attribute echo": 19,
+            "computed": 73,
             "meta": 3,
             "style": 9
         },
-        "missing_properties": 113,
+        "missing_properties": 104,
         "probed_tags": 269,
-        "properties": 6164,
+        "properties": 6198,
         "property_errors": 21,
-        "refused_attributes": 444,
+        "refused_attributes": 442,
         "schema_tags_not_in_cells": ["else", "asList", "response"],
         "shared_tags": 269,
         "unnamed_tags": [
-            "attractTo",
-            "attractToConstraint",
-            "attractToGrid",
             "bezierControls",
             "constrainTo",
             "constrainToGraph",
@@ -30,7 +27,7 @@
             "controlVectors"
         ],
         "unprobed_tags": [],
-        "unreachable_properties": 106
+        "unreachable_properties": 72
     },
     "tags": {
         "abs": {
@@ -171,22 +168,21 @@
             "attributes": 8,
             "missing": {},
             "properties": 9,
-            "refused": ["disabled"],
-            "unnamed": true
+            "refused": ["disabled"]
         },
         "attractToConstraint": {
             "attributes": 7,
             "missing": {},
             "properties": 8,
-            "refused": ["disabled"],
-            "unnamed": true
+            "refused": ["disabled"]
         },
         "attractToGrid": {
             "attributes": 16,
-            "missing": {},
+            "missing": {
+                "attribute echo": ["dz", "zOffset", "zThreshold"]
+            },
             "properties": 17,
-            "refused": ["disabled", "dz", "zOffset", "zThreshold"],
-            "unnamed": true
+            "refused": ["disabled", "dz", "zOffset", "zThreshold"]
         },
         "award": {
             "attributes": 25,
@@ -388,9 +384,7 @@
                 "fillPatternOpacity: cells-bad-style-value"
             ],
             "attributes": 38,
-            "missing": {
-                "computed": ["parMax", "parMin"]
-            },
+            "missing": {},
             "properties": 43,
             "refused": [
                 "disabled",
@@ -639,13 +633,7 @@
                 "style": ["styleDescription", "styleDescriptionWithNoun"]
             },
             "properties": 54,
-            "refused": [
-                "disabled",
-                "applyStyleToLabel",
-                "nearestPointAsCurve",
-                "derivVariables",
-                "derivVariable"
-            ]
+            "refused": ["disabled", "applyStyleToLabel", "nearestPointAsCurve"]
         },
         "description": {
             "attributes": 6,
@@ -713,9 +701,7 @@
         },
         "endpoint": {
             "attributes": 30,
-            "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
         },
@@ -744,17 +730,13 @@
         },
         "equilibriumLine": {
             "attributes": 26,
-            "missing": {
-                "computed": ["variables", "latex", "text"]
-            },
+            "missing": {},
             "properties": 38,
             "refused": ["disabled"]
         },
         "equilibriumPoint": {
             "attributes": 30,
-            "missing": {
-                "computed": ["xs", "numDimensionsForConstraints", "z"]
-            },
+            "missing": {},
             "properties": 40,
             "refused": ["disabled", "z", "addControls", "controlOrder"]
         },
@@ -1426,9 +1408,7 @@
         },
         "point": {
             "attributes": 29,
-            "missing": {
-                "computed": ["numDimensionsForConstraints"]
-            },
+            "missing": {},
             "properties": 38,
             "refused": ["disabled", "addControls", "controlOrder"]
         },
