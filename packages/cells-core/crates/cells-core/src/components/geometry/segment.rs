@@ -231,6 +231,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     (p.map(|w| wiring.hidden_wire(w)), None)
                 }
             };
+            let slope_written = attrs.slope.is_some();
             let slope = Wire::attr(attr::slope, attrs.slope.clone())
                 .unwrap_or_else(|| Wire::param(param::SLOPE, 0.0));
             let length = Wire::attr(attr::length, attrs.length.clone())
@@ -245,7 +246,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None => wiring.hidden(Source::constant(0.0)),
             };
             args.push(t);
-            ends_of(VecOp::SegmentPolar, args)
+            ends_of(VecOp::SegmentPolar { slope_written }, args)
         }
     };
     let spatial = !placed && zs.iter().any(Option::is_some);

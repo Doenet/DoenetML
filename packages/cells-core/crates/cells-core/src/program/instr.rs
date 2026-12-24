@@ -1993,7 +1993,9 @@ mod arity {
             OpSpec::Vec(VecOp::PolygonMeasures { n: 3 }),
             OpSpec::Vec(VecOp::Turn),
             OpSpec::Vec(VecOp::Attract),
-            OpSpec::Vec(VecOp::SegmentPolar),
+            OpSpec::Vec(VecOp::SegmentPolar {
+                slope_written: true,
+            }),
             OpSpec::Vec(VecOp::SegmentMirror),
             OpSpec::Vec(VecOp::SegmentMeasures),
             OpSpec::Vec(VecOp::RegularFrame {
@@ -2306,7 +2308,7 @@ mod arity {
                 // After the symbolic operators to 66.
                 VecOp::Turn => 67,
                 VecOp::Attract => 68,
-                VecOp::SegmentPolar => 69,
+                VecOp::SegmentPolar { .. } => 69,
                 VecOp::SegmentMirror => 70,
                 VecOp::SegmentMeasures => 71,
                 VecOp::BinCounts { .. } => 74,
