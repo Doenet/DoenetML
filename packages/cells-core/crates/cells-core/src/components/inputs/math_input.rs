@@ -294,22 +294,52 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (ChildValue::Reference(p), None) => Some(*p),
             _ => None,
         });
+    // Another list input: its value, a list, written whole (#4324). Read
+    // off what is written, as a type read is recorded.
+    let over_list = |ctx: &mut PlanCtx<'_, '_>, p: RefId| {
+        ctx.ref_written_tag(p) == Some("mathInput")
+            && ctx
+                .ref_written_text(p, "list")
+                .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
+            || ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                // A `<collect>`: the list of what it gathers, a value no
+                // write reaches, so typing snaps back with a warning (#3178).
+                .is_some_and(|ty| {
+                    crate::components::values::over_value::is_over_value(ty) || ty.gathers()
+                })
+    };
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
-        && ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            // A `<collect>`: the list of what it gathers, a value no write
-            // reaches, so typing snaps back with a warning (#3178).
-            .is_some_and(|ty| {
-                crate::components::values::over_value::is_over_value(ty) || ty.gathers()
-            })
+        && over_list(ctx, p)
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
             Source::Flow(Flow::MathHandle(id, Post::None)).into()
         });
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr,
+            default_digits,
+        );
+        return Ok(wiring);
+    }
+    // Its content math with references in it (`$x, $y`): the list of its
+    // entries, each written through what it reads (INTERACTION-1.7, #3610).
+    if matches!(attrs.list, Some(Some(true)))
+        && attrs.bindValueTo.is_none()
+        && attrs.prefill.is_none()
+        && attrs.children.references > 0
+        && matches!(attrs.children.value, ChildValue::Math)
+    {
+        let nodes = attrs.children.nodes.to_vec();
+        let pieces = ctx.list_pieces(&nodes)?;
+        let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+        let expr = crate::components::values::list::entries_op(ctx, &mut wiring, &entries, true)?;
         planned(
             &mut wiring,
             min_width,
@@ -502,7 +532,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                                 && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
                                 // One number, not a tuple of them or a math of
                                 // symbols.
-                                && ctx.ref_content_one_number(p)) =>
+                                && ctx.ref_content_one_number(p, false)) =>
                 {
                     Source::op(
                         OpSpec::Sym(SymKind::NumberAsMath {

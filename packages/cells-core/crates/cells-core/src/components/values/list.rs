@@ -174,8 +174,26 @@ fn entry_ports(
             // An entry that holds math: its expression, which a write
             // through it writes, as a bound math input's (a symbolic
             // `<math>`'s value is no number).
-            ListEntry::Ref(_) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
-                match ctx.entry_math(entry) {
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
+                // As a bound math input reads it: the referent's expression,
+                // a lowered math's number as math (#4324).
+                match ctx.operand_expr(&Source::reference(*q)) {
+                    // A math the build lowers to a number (ADR 0005), one
+                    // number written, whose expression is NaN: its number
+                    // as math, which a write through it writes as its
+                    // number.
+                    Some(_)
+                        if ctx.ref_written_tag(*q) == Some("math")
+                            && ctx.ref_content_one_number(*q, true) =>
+                    {
+                        Source::op(
+                            OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: true,
+                                symbolic: false,
+                            }),
+                            vec![Arg::Ref(*q, crate::compile::ir::Sel::Whole)],
+                        )
+                    }
                     Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
