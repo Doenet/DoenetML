@@ -1639,17 +1639,6 @@ steps:
     - { do: typeMath, name: mmix, value: "1", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
     - { do: typeMath, name: mxs, value: "1, 2, 3", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
     - { do: reload, expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4106"
-        reason: "a list input bound to an extend of a list is blank, one bound to a point's xs is an arity error, and a write of entries from elsewhere is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<mathInput list name=\"mxs\">$P.xs</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

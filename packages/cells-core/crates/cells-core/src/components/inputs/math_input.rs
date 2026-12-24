@@ -517,6 +517,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 vec![*arg],
             )
             .into(),
+            // A math the build lowers, one number written (`<math>1</math>`):
+            // its number as math, which takes an entry that is no number
+            // as a symbolic number (ADR 0139, amended), as JS takes `x`.
+            Source::Flow(Flow::Alias(arg))
+                if matches!(*arg, Arg::Ref(p, _)
+                    if ctx.ref_written_tag(p) == Some("math")
+                        && ctx.ref_content_one_number(p, true)) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true,
+                    }),
+                    vec![*arg],
+                )
+                .into()
+            }
             Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(&value) {
                 // A `<math simplify>` lowered to numbers (ADR 0005), whose
                 // expression is its number: that number as math, which an

@@ -369,6 +369,27 @@ fn entry_wire(
 ) -> Wire {
     {
         match entry {
+            // A math the build lowers, one number written: its number as
+            // math, which a write through the list lands on as a number,
+            // or as a symbolic number (ADR 0139, amended). A template of
+            // it would leave the math no writer (#3610).
+            ListEntry::Ref(p)
+                if kind == EntryKind::Math
+                    && ctx.ref_written_tag(p) == Some("math")
+                    && ctx.ref_content_one_number(p, true) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: true,
+                    }),
+                    vec![crate::compile::ir::Arg::Ref(
+                        p,
+                        crate::compile::ir::Sel::Whole,
+                    )],
+                )
+                .into()
+            }
             ListEntry::Ref(_) if kind == EntryKind::Math => {
                 let id = ctx.entry_math(&entry).expect("a reference is math");
                 Source::sym_expr(id, Post::None).into()

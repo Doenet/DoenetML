@@ -198,7 +198,7 @@ fn entry_ports(
                     // A math the build lowers to a number (ADR 0005), one
                     // number written, whose expression is NaN: its number
                     // as math, which a write through it writes as its
-                    // number.
+                    // number, or a symbolic number (ADR 0139, amended).
                     Some(_)
                         if ctx.ref_written_tag(*q) == Some("math")
                             && ctx.ref_content_one_number(*q, true) =>
@@ -206,7 +206,7 @@ fn entry_ports(
                         Source::op(
                             OpSpec::Sym(SymKind::NumberAsMath {
                                 writes: true,
-                                symbolic: false,
+                                symbolic: true,
                             }),
                             vec![Arg::Ref(*q, crate::compile::ir::Sel::Whole)],
                         )

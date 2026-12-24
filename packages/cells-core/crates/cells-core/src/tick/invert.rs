@@ -71,6 +71,11 @@ pub struct Inversion {
     /// an exact one and it ran back through exact arithmetic (ADR 0141):
     /// the handle of the math, beside the number in `writes`.
     pub exact: Vec<(CellIdx, u32)>,
+    /// Essential cells a number leaf of a template wrote a symbolic number
+    /// to, an entry that is no number (ADR 0139, amended). The document
+    /// keeps such a write only where the cell is a lowered math's value;
+    /// a `<number>` takes no math.
+    pub symbolic_leaves: Vec<CellIdx>,
 }
 
 /// Whether two values written to one essential cell are the same: equal
@@ -1047,6 +1052,18 @@ impl RequestEngine<'_> {
                                         }
                                         if v.is_finite() && (v != have || exact) {
                                             produced.write(cell, v);
+                                        } else if !v.is_finite()
+                                            && self.program.producer_of(cell).is_none()
+                                            && self.essentials.contains(&cell.index())
+                                            && !engine.is_blank(w)
+                                        {
+                                            // An entry that is no number,
+                                            // to a cell of its own: a
+                                            // symbolic number, which the
+                                            // document keeps only on a
+                                            // math's value (ADR 0139).
+                                            produced.write(cell, crate::program::symbolic(w.get()));
+                                            self.inversion.symbolic_leaves.push(cell);
                                         }
                                     }
                                 }

@@ -250,7 +250,7 @@ impl Holds {
 }
 
 #[inline(always)]
-fn differs(new: f64, old: f64) -> bool {
+pub(crate) fn differs(new: f64, old: f64) -> bool {
     new != old
         && !(new.is_nan()
             && old.is_nan()
