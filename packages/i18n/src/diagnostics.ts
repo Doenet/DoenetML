@@ -573,8 +573,9 @@ export function isDiagnosticCode(code: string): code is DiagnosticCode {
  * describe (#4042): a diagnostic with one of these shows the core's own
  * `message` in every language, as one whose args leave a placeholder of
  * its entry empty does, since the entry, translated, would say what isn't
- * so. Each is waiting for a code of its own; it comes off this list when
- * the core sends that code.
+ * so. Each keeps its code; its entry is to choose the sentence for the
+ * cells situation by an arg, today's sentence the default (#4800), and it
+ * comes off this list when the core sends that arg.
  */
 export const CORE_MESSAGE_ONLY_CODES: ReadonlySet<DiagnosticCode> =
     new Set<DiagnosticCode>([
