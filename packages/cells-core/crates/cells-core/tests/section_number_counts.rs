@@ -122,3 +122,20 @@ fn a_repeat_over_sections_numbers_each_iteration_once() {
     let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
     assert_eq!(shown.as_deref(), Some("1 2 6"));
 }
+
+/// The answers of a repeat over sections are scored once per iteration,
+/// as what `$v` shows; the hidden item adds no weight (ADR 0144, #4346).
+/// The current core gives 1/3 here: credit 1+1 of weight 1+3+1+1+3.
+#[test]
+fn a_repeat_over_sections_scores_each_iteration_once() {
+    let mut doc = load(
+        r#"<section name="a"><answer name="q"><mathInput prefill="x"/>x</answer></section>
+           <section name="c"><answer name="q2" weight="3"><mathInput prefill="y"/>x</answer></section>
+           <repeat for="$a $c $a" valueName="v">$v</repeat><p name="p">$_document1.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let q = doc.resolve_path("q").unwrap();
+    doc.act(q, "submitAnswer", &[]);
+    let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shown.as_deref(), Some("0.333"));
+}

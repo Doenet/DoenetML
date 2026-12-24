@@ -2669,9 +2669,9 @@ mod tests {
         // number takes an exact entry (ADR 0141).
         // `condition_attr_nodes`: an attribute written as a condition, a
         // choice's credit `$animal=cat` read as 1 or 0 (#3759).
-        // `referent_display_text`: a `<text>` of a math, or of a number's
-        // math, shows it with the display settings written on it, its
-        // `text` (INHERITANCE-1.8).
+        // `referent_display_text`: a `<text>` of a math, a number or a
+        // number's math shows it as its display settings, written or not,
+        // round it, its `text` (INHERITANCE-1.8, #3582).
         // `attempts_may_be_written`: a container's unwritten
         // `maxNumAttempts` is stored only where a reference may write it
         // (#3678).
