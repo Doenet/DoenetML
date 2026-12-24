@@ -1267,14 +1267,6 @@ steps:
     - { do: typeMath, name: n, value: "4", expect: { shows: "[4] 1, 3, 6, 10 x 1:1, 2:3, 3:6, 4:10|2 1, 2 3, 2 6, 2 10|1, 3, 6, 10, x" } }
     - { do: typeMath, name: n, value: "0", expect: { shows: "[0] x ||x" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] 1, 3 x 1:1, 2:3|2 1, 2 3|1, 3, x" } }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "a collect of maths in the section gathers the math but not the list operator's results"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 3 (typeMath): shows'
 ```
 
 ```yaml case
@@ -2172,9 +2164,8 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$si.sortVectorsBy"'
     cells:
         ref: "#3003, #4175, #4361"
-        reason: "a collect of a list's maths counts no items, the sort of points gives infos with no place, and forceSymbolic is refused"
+        reason: "the sort of points gives infos with no place, and forceSymbolic is refused"
         fails:
-            - "after the load: q2 shows"
             - 'after the load: unexpected error cells-unsupported-attribute at "forceSymbolic"'
 ```
 
@@ -9235,13 +9226,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<group>$l</group>"'
-    cells:
-        ref: "#3309"
-        reason: "an error at the list (e0076), not at the group, or joined with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<group>$l</group>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group>$l</group> 3</list>"'
 ```
 
 ```yaml case
@@ -9602,7 +9586,7 @@ expectedFailures:
         reason: "a select of several written in a list is an error at it (cells-no-default-prop)"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\"><select numToSelect=\"2\"><option><math>1</math></option><option><math>1</math></option></sel'
+            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"l4\">'
 ```
 
 ```yaml case
@@ -10790,13 +10774,6 @@ doenetML: |
 expect: { shows: "[false] A B 1, 3|C |D |E |F A" }
 steps:
     - { do: setBoolean, name: show, value: true, expect: { shows: "[true] 1, 3 1, 3 A 1, 3 B 1, 3|C 1, 3|D 1, 3|E |F 1, 3 A 1, 3" } }
-expectedFailures:
-    cells:
-        ref: "#3849"
-        reason: "a collect of maths, or of the operator, from the section leaves the operator out"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
 ```
 
 ```yaml case

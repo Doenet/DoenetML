@@ -68,7 +68,7 @@ use emit::Emit;
 use slot_cells::SlotCells;
 #[cfg(feature = "testing")]
 pub use structure::SlotClass;
-pub use structure::{Gate, Repeat, ScopeId, ScopeTable, Structure, TemplateSlot};
+pub use structure::{Gate, Length, Repeat, ScopeId, ScopeTable, Structure, TemplateSlot};
 
 crate::index::index_type! {
     /// A build's slot: one prop of one stamped element, before emit gives it

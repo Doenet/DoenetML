@@ -252,7 +252,8 @@ pub enum Error {
     ExtendsSeveral {
         /// The `extend` reference.
         referent: String,
-        /// The tag of the collection it names, or "property".
+        /// The tag of the collection it names, in code marks, or
+        /// "property".
         kind: String,
         /// The tag of the extending element.
         component_type: String,
@@ -892,6 +893,9 @@ pub enum Error {
         written: String,
         /// How many components it holds, and what to write.
         reason: String,
+        /// The values that fill the code's message, as the current core
+        /// sends them.
+        args: Vec<(&'static str, String)>,
     },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.

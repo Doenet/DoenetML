@@ -103,12 +103,6 @@ describe("the cells core's coded diagnostics", () => {
  * the placeholders and where a case reaches it (below the test, so that
  * its line, which the screening record names, stays put). */
 const KNOWN_GAPS: Record<string, string> = {
-    "doenet-w0193":
-        "sends no child, container, count, reference, suggestion (principles/actions.md)",
-    "doenet-e0064":
-        "sends no componentType, count, holdsNothing, indexSelectsOne, itemsFit, mayHoldFewer, part, reason, source, sourceType (principles/lists.md)",
-    "doenet-w0192":
-        "sends no branch, container, hasName, lackingType, property, reference (principles/lists.md)",
     "doenet-e0002": "sends no hasSuggestion (principles/answers.md)",
     "doenet-e0004":
         "sends no attribute, componentType, hasSuggestion (principles/diagnostics.md)",

@@ -226,9 +226,9 @@ impl Wire {
     /// anything else what it computes.
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
-            // Math text too: a coordinate written as a symbol, `(2x, 2)`,
-            // holds what is written to it.
-            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Math(_)) => Wire {
+            // A coordinate written as a symbol too, `(2x, 2)`, which holds
+            // what is written to it.
+            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Symbol(_)) => Wire {
                 source,
                 given: Some(id),
             },
@@ -285,6 +285,9 @@ pub(crate) struct ElemWiring {
     given: HashMap<GivenId, Port>,
     /// What the element's draw depends on, when it draws one.
     draw_on: Option<DrawOn>,
+    /// Which ports hold the count of a collection read up to a cap
+    /// (`ElemPlan::capped`).
+    capped: Vec<Port>,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -369,6 +372,7 @@ impl ElemWiring {
             own_entry: None,
             given: HashMap::default(),
             draw_on: None,
+            capped: Vec::new(),
         }
     }
 
@@ -565,6 +569,17 @@ impl ElemWiring {
     /// list's rows hide with.
     pub(crate) fn own_hide(&self) -> Option<Port> {
         self.component_type.prop_index("hide").map(Port::table)
+    }
+
+    /// Port `count` holds the count of a collection whose first
+    /// `MAX_LIVE_ITEMS` items alone are read.
+    pub(crate) fn caps(&mut self, count: Port) {
+        self.capped.push(count);
+    }
+
+    /// The ports [`caps`](Self::caps) was given.
+    pub(in crate::compile) fn capped(&self) -> &[Port] {
+        &self.capped
     }
 
     pub(crate) fn set_live(&mut self, live: Port) {
@@ -830,16 +845,13 @@ impl ElemWiring {
     /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
     /// not when a setting: a text setting a copy doesn't write (a
     /// `<video>`'s `size`) follows the copy's own settings. A coordinate
-    /// written as a symbol (`(2x, 2)`, one of `coords`) is as a number is.
-    pub(in crate::compile) fn is_given(
-        &self,
-        port: Port,
-        id: GivenId,
-        coords: &crate::fx::HashSet<ExprId>,
-    ) -> bool {
+    /// written as a symbol (`(2x, 2)`) is as a number is.
+    pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
         match self.props[port.index()] {
-            Some(Source::Flow(Flow::Math(x))) => coords.contains(&x),
-            Some(Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))) => true,
+            Some(
+                Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))
+                | Source::Flow(Flow::Symbol(_)),
+            ) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",

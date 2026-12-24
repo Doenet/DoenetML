@@ -5,6 +5,7 @@
 //! load-time draw among it unless it gives what the draw depends on (ADR
 //! 0059).
 
+use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
 use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
@@ -910,7 +911,7 @@ impl<'a> Planning<'a> {
                     // Shared below, by what it depends on.
                     GivenId::Draw => true,
                 };
-                if own || !wiring.is_given(port, id, &self.ar.coord_exprs) {
+                if own || !wiring.is_given(port, id) {
                     continue;
                 }
                 self.planned.shares.push(Share {
@@ -1013,9 +1014,12 @@ impl<'a> Planning<'a> {
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
+        let mut links = Vec::new();
+        let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
+            links.push(CopyLink::of(from, link));
             let (rt, re) = match link {
                 Referent::Here(re) => (link_t, re),
                 Referent::Path(path, rt, re) => {
@@ -1023,14 +1027,21 @@ impl<'a> Planning<'a> {
                     (rt, re)
                 }
             };
+            from = (rt, re);
             if !seen.insert((rt, re)) {
                 break;
             }
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
-            for &path in paths.iter().rev() {
-                theirs = self.rd.rebase_record(&mut self.ar, path, theirs);
+            for &l in links.iter().rev() {
+                theirs = match (self.copy_map(l.at), l.path) {
+                    (Some(map), _) => {
+                        Remap::new(*self.rd, vec![map], true).record(&mut self.ar, theirs)
+                    }
+                    (None, Some(path)) => self.rd.rebase_record(&mut self.ar, path, theirs),
+                    (None, None) => theirs,
+                };
             }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
@@ -1132,6 +1143,26 @@ pub(super) struct AttrSite {
     pub(super) scope: ElemId,
     /// The paths from the copy's template to this one, outermost first.
     paths: Vec<RefId>,
+    /// The steps from the copy to this element, the copy's first.
+    links: Vec<CopyLink>,
+}
+
+/// One step from an extend or a copy to what it names: the element, and
+/// the path to its referent where that is in another template.
+#[derive(Clone, Copy)]
+struct CopyLink {
+    at: (TemplateId, ElemId),
+    path: Option<RefId>,
+}
+
+impl CopyLink {
+    fn of(at: (TemplateId, ElemId), referent: Referent) -> Self {
+        let path = match referent {
+            Referent::Here(_) => None,
+            Referent::Path(p, ..) => Some(p),
+        };
+        CopyLink { at, path }
+    }
 }
 
 /// The first of `sites` that writes attribute `name`, and the attribute;
@@ -1163,7 +1194,20 @@ impl Planning<'_> {
             node,
             scope: row.name_scope,
             paths: Vec::new(),
+            links: Vec::new(),
         }
+    }
+
+    /// The map of the unlinked copy that made `(t, e)`, itself one or in
+    /// one: what is written on its source and names what was copied with
+    /// it names the copy's (COPIES-1.4).
+    fn copy_map(&self, (t, e): (TemplateId, ElemId)) -> Option<CopyMap> {
+        let root = self.clones.of.get(&(t, e)).map_or(e, |&(_, root)| root);
+        self.clones
+            .maps
+            .get(&(t, root))
+            .filter(|m| m.unlinked)
+            .cloned()
     }
 
     /// The sites copy `e` (extend `p`) reads, nearest first: itself, then
@@ -1182,9 +1226,12 @@ impl Planning<'_> {
         let mut sites = vec![self.own_site(t, e)];
         let first = self.extend_referent(t, p)?;
         let mut paths: Vec<RefId> = Vec::new();
+        let mut links = Vec::new();
+        let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
+            links.push(CopyLink::of(from, link));
             let (rt, re) = match link {
                 Referent::Here(re) => (link_t, re),
                 Referent::Path(path, rt, re) => {
@@ -1192,6 +1239,7 @@ impl Planning<'_> {
                     (rt, re)
                 }
             };
+            from = (rt, re);
             if !seen.insert((rt, re)) {
                 break;
             }
@@ -1202,6 +1250,7 @@ impl Planning<'_> {
                 node: row.node,
                 scope: row.name_scope,
                 paths: paths.clone(),
+                links: links.clone(),
             });
             let next = row
                 .extend
@@ -1232,8 +1281,16 @@ impl Planning<'_> {
 
     /// `source`, planned at `site`, as read from the copy's template.
     pub(super) fn read_at_site(&mut self, site: &AttrSite, mut source: Source) -> Source {
-        for &path in site.paths.iter().rev() {
-            source = self.rd.rebase_source(&mut self.ar, path, source);
+        for l in site.links.iter().rev() {
+            match (self.copy_map(l.at), l.path) {
+                (Some(map), _) => {
+                    Remap::new(*self.rd, vec![map], true).source(&mut self.ar, &mut source);
+                }
+                (None, Some(path)) => {
+                    source = self.rd.rebase_source(&mut self.ar, path, source);
+                }
+                (None, None) => {}
+            }
         }
         source
     }

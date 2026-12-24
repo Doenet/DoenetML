@@ -927,8 +927,10 @@ impl<'a> Planning<'a> {
         if !wiring.given().is_empty() {
             self.planned.given.insert((t, e), wiring.given().clone());
         }
+        let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
         let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.capped = capped;
         plan.props = props;
         plan.list = list;
     }
@@ -1556,6 +1558,18 @@ impl<'a> Planning<'a> {
                         "doenet-w0022",
                         "The `for` attribute on `<label>` must resolve to exactly one component.",
                     );
+                } else if crate::components::containers::annotation::links_several(
+                    component_type,
+                    decl.name,
+                ) {
+                    for &m in d.attr_children(a) {
+                        if d.kind(m) == NodeKind::Macro {
+                            let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                            if self.ar.refs[p.index()].prop.is_none() {
+                                links.push((i as u16, p));
+                            }
+                        }
+                    }
                 }
                 continue;
             }

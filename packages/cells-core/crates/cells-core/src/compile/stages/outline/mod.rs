@@ -336,7 +336,10 @@ impl<'a> Outlining<'a> {
         // by an index: the component it names, made there (#4584).
         self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
-        crate::trace::span("branch props").run(|| self.make_branch_props(0));
+        crate::trace::span("branch props").run(|| {
+            self.make_branch_props(0);
+            self.make_branch_items(0);
+        });
         let with_props = self.settled.choices.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
@@ -351,6 +354,7 @@ impl<'a> Outlining<'a> {
         self.wrap_indexed_refs();
         // And the choices those made.
         self.make_branch_props(with_props);
+        self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an
         // extend of one (`<math extend="$x">`) plans against the type its
         // sequence gives it, not the untyped item (#3413).

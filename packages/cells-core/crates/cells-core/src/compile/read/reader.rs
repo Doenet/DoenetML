@@ -63,21 +63,18 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
-    /// The names a `<label for>` written apart from its input names,
-    /// read once, when an answer first asks (`lint::labeled_for`).
-    pub(in crate::compile) labeled_for: Option<crate::fx::HashSet<String>>,
-    /// The elements a reader never meets, once an answer asks
-    /// (`lint::never_shown`).
-    pub(in crate::compile) never_shown: Option<crate::fx::HashSet<crate::dast::NodeId>>,
+    /// What says whether an answer's own input has a name, read once, when
+    /// an answer first asks.
+    pub(in crate::compile) answer_naming: Option<crate::compile::stages::lint::AnswerNaming>,
     /// The math text of expressions that may be symbolic.
     pub(in crate::compile) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(in crate::compile) coord_exprs: crate::fx::HashSet<ExprId>,
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
     pub(in crate::compile) coord_maths: crate::fx::HashSet<ExprId>,
+    /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
+    /// by place: a list entry's function symbols, them all and each.
+    pub(in crate::compile) entry_words: [Option<StrId>; 3],
     /// Text the build needs that is not a DAST string, appended after the
     /// DAST's table (`intern_literal`).
     pub(in crate::compile) extra_strings: Vec<String>,
@@ -124,6 +121,10 @@ pub(in crate::compile) struct Arenas {
     /// a bare reference as content, which outlining expands (#3840).
     /// Elsewhere (a collect's `from`) it is refused at the reference.
     pub(in crate::compile) case_copy: bool,
+    /// The index planned already, by the first node of its expression, of
+    /// a path walked from another place than where it is written (an index
+    /// each case of a conditional reads its own collection at, #4584).
+    pub(in crate::compile) index_given: Option<(NodeId, IndexPlan)>,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -381,6 +382,40 @@ impl Arenas {
         RefId::from_index(self.refs.len() - 1)
     }
 
+    /// `plan` as read from `by` templates further down, the cells its
+    /// indices read (`$k` of `$r[$k]`) included, each a plan of its own.
+    pub(in crate::compile) fn plan_down(&mut self, plan: &RefPlan, by: u32) -> RefPlan {
+        let mut out = plan.clone();
+        out.hops += by;
+        for step in &mut out.steps {
+            if let Step::Iter(ix) | Step::Item(_, ix) = step {
+                *ix = self.index_down(ix, by);
+            }
+        }
+        for entry in &mut out.entries {
+            entry.index = self.index_down(&entry.index, by);
+        }
+        out
+    }
+
+    /// Index `ix` as read from `by` templates further down.
+    pub(in crate::compile) fn index_down(&mut self, ix: &IndexPlan, by: u32) -> IndexPlan {
+        let terms = ix
+            .terms
+            .iter()
+            .map(|term| match *term {
+                IndexTerm::Const(k) => IndexTerm::Const(k),
+                IndexTerm::Iter(k) => IndexTerm::Iter(k + by),
+                IndexTerm::Cell(q, neg) => {
+                    let cell = self.refs[q.index()].clone();
+                    let cell = self.plan_down(&cell, by);
+                    IndexTerm::Cell(self.push_ref(cell), neg)
+                }
+            })
+            .collect();
+        IndexPlan { terms }
+    }
+
     /// Record `p` as the result of a walk [`walks`](Self::walks) holds.
     pub(in crate::compile) fn mark_walked(&mut self, p: RefId) {
         self.walk_source.resize(self.refs.len(), false);
@@ -493,7 +528,7 @@ impl Arenas {
         {
             return *sel;
         }
-        let sel = ty.resolve_prop(ty.canonical_prop(dast.strings.get(name)));
+        let sel = ty.named_prop(dast.strings.get(name));
         if self.prop_sels.len() <= i {
             self.prop_sels.resize(dast.strings.len().max(i + 1), None);
         }

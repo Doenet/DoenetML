@@ -422,6 +422,9 @@ pub(crate) struct TemplateGraph {
     /// it is shown, with the nodes of what the collect makes: one that reads
     /// them is a loop (#3848).
     pub(crate) gates: Vec<(GraphNode, Vec<GraphNode>)>,
+    /// Each collect whose count only its repeats' decide, by its count's
+    /// node: the collect, and the template of each thing it gathers.
+    pub(crate) gathered: Vec<(GraphNode, (TemplateId, ElemId), Vec<TemplateId>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -632,6 +635,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collected: FxMap::default(),
         collects_done: false,
         waiting: Vec::new(),
+        row_of: FxMap::default(),
         copy_origin: FxMap::default(),
         entry_flags: Vec::new(),
         step_gates: FxMap::default(),
@@ -709,6 +713,8 @@ pub(super) struct Stamp<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
+    /// The list each made row is an entry of, and which (1-based).
+    pub(super) row_of: FxMap<Comp, (Comp, usize)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
     /// Each flag a collect holds an entry it gathered by, with the
@@ -1222,21 +1228,17 @@ impl<'c> Stamp<'c> {
             let def = &self.c.plans.choices[cid.index()];
             let one_each = def.reactive || def.num_to_select == Some(1);
             if one_each {
-                let ones: Option<Vec<Comp>> = def
+                let ones: Option<Vec<ElemId>> = def
                     .branches
                     .iter()
-                    .map(|&o| match self.wrapped(o)[..] {
-                        [c @ Comp::Elem(..)] => Some(c),
-                        _ => None,
-                    })
+                    .map(|&o| self.c.plans.shown_in_branch(o))
                     .collect();
                 if let Some(ones) = ones {
-                    return ones
-                        .into_iter()
-                        .flat_map(|c| match c {
-                            Comp::Elem(t, x) => self.picked_members(t, x),
-                            other => vec![other],
-                        })
+                    return def
+                        .branches
+                        .iter()
+                        .zip(ones)
+                        .flat_map(|(&o, x)| self.picked_members(o, x))
                         .collect();
                 }
             }
@@ -1595,14 +1597,12 @@ impl<'c> Stamp<'c> {
                     } else if self.c.plans.coord_maths.contains(written) {
                         // Math with a symbol of its own, `2$m+c`.
                         Def::Alias(self.coord_math(*written, t))
-                    } else if self.c.plans.coord_exprs.contains(written) {
-                        // A coordinate written as math of no reference is
-                        // the author's value, as a build gives it.
-                        Def::Given(Known::NONE)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }
                 }
+                // The author's value, as a build gives it.
+                Flow::Symbol(_) => Def::Given(Known::NONE),
                 Flow::MathHandle(id, post) => {
                     if self.port_type(t, e, pi) == PortType::Math {
                         // Math text with nothing to read is the author's
@@ -2088,8 +2088,15 @@ impl<'c> Stamp<'c> {
         if depth == 0 {
             return PortType::Num;
         }
-        let alias = |s: &Self| match s.g.defs[n.index()] {
-            Def::Alias(one) => s.value_type_within(one, depth - 1),
+        let alias = |s: &Self| match &s.g.defs[n.index()] {
+            Def::Alias(one) => s.value_type_within(*one, depth - 1),
+            // What a made component computes: a number made a math (a row
+            // of a list of maths), a gathered entry's text.
+            Def::Op(op) => match **op {
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_text() => PortType::Text,
+                GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_math() => PortType::Math,
+                _ => PortType::Num,
+            },
             _ => PortType::Num,
         };
         match self.comp_of(n) {
@@ -2129,9 +2136,9 @@ impl<'c> Stamp<'c> {
             // inside a math handle is math.
             None => match &self.g.defs[n.index()] {
                 Def::Op(op) => match **op {
-                    GraphOp::Spec(OpSpec::Sym(SymKind::Entry | SymKind::EntryInside)) => {
-                        PortType::Math
-                    }
+                    GraphOp::Spec(OpSpec::Sym(
+                        SymKind::Entry | SymKind::EntryInside | SymKind::NumberAsMath { .. },
+                    )) => PortType::Math,
                     // A math's text or LaTeX (#4417).
                     GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
                     GraphOp::Spec(OpSpec::Vec(

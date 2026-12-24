@@ -8,7 +8,7 @@
 
 use super::walk::At;
 use super::*;
-use crate::components::MADE_POINT;
+use crate::components::{ArgFrom, MADE_POINT, PropFrom};
 use crate::error::Error;
 
 /// Stamping, after the templates: list copies, `$ref` children, collects and
@@ -626,6 +626,95 @@ impl<'c> Stamp<'c> {
         Comp::Made(m)
     }
 
+    /// The style number of collect `e` of template `t` on `copy`, what it
+    /// gathers for `row`, an entry of a list, which writes none of its own
+    /// (`collect.list-entries`), but where the entry takes one from what it
+    /// names. The build does the same.
+    fn row_collect_style(&mut self, copy: Comp, row: Comp, (t, e): (TemplateId, ElemId)) {
+        let style = |b: &Self, c: Comp| b.component_type(c).style_prop();
+        let (Some(pi), Some(at)) = (style(self, copy), style(self, Comp::Elem(t, e))) else {
+            return;
+        };
+        if let Some(own) = style(self, row) {
+            let own = self.slot(row, own);
+            let missing = self.missing();
+            if !matches!(self.g.defs[own.index()], Def::Alias(n) if n == missing) {
+                return;
+            }
+        }
+        let (s, from) = (self.slot(copy, pi), self.g.port(t, e, at));
+        self.set(s, Def::Alias(from));
+    }
+
+    /// The node of how many entries list `list` has, where a value gives
+    /// it: none for a list of a literal length.
+    fn live_length(&self, list: Comp) -> Option<GraphNode> {
+        let live = self.component_type(list).live_len()?;
+        let mut at = self.slot(list, live);
+        while let Def::Alias(n) = self.g.defs[at.index()] {
+            at = n;
+        }
+        let Some((Comp::Elem(t, e), pi)) = self.comp_of(at) else {
+            return None;
+        };
+        let literal = matches!(
+            self.c.plans.templates[t.index()].plan(e).props.get(pi),
+            Some(Source::Leaf(Leaf::Const(_)))
+        );
+        (!literal).then_some(at)
+    }
+
+    /// What a collect of maths gathers for `row`, an entry of a list of
+    /// maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of the
+    /// entry's value, hidden as the entry is, as the build makes it.
+    fn math_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
+        let (expr, value) = ty.math_ports().expect("a math's expression");
+        let scalar = self.component_type(row).scalar_prop().expect("a value");
+        let held = self.slot(row, scalar);
+        let m = Comp::Made(self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias));
+        let own_expr = self.slot(m, expr);
+        let missing = self.missing();
+        let hide = self.row_of.get(&row).copied().and_then(|(list, k)| {
+            let at = self.shape(list).row_own_hide_slot(self.n_public(list), k)?;
+            Some(self.slot(list, at))
+        });
+        let of = |kind, n| Def::op(GraphOp::Spec(OpSpec::Sym(kind)), vec![n]);
+        for pi in 0..ty.prop_defs().len() {
+            let def = if pi == expr {
+                match self.value_type(held) {
+                    PortType::Math => Def::Alias(held),
+                    _ => of(
+                        SymKind::NumberAsMath {
+                            writes: false,
+                            symbolic: false,
+                        },
+                        held,
+                    ),
+                }
+            } else if pi == value {
+                of(SymKind::Evaluate, own_expr)
+            } else if let PropFrom::Computed { op, args } = ty.prop_defs()[pi].from {
+                let inputs = args
+                    .iter()
+                    .map(|a| match *a {
+                        ArgFrom::Prop(p) => self.slot(m, usize::from(p)),
+                        ArgFrom::Const(k) => self.constant(k.value()),
+                    })
+                    .collect();
+                Def::op(GraphOp::Spec(op), inputs)
+            } else if let Some(h) = hide.filter(|_| Some(pi) == ty.prop_index("hide")) {
+                Def::Alias(h)
+            } else if Some(pi) == ty.prop_index("written") {
+                Def::Const(Known::of(f64::NAN))
+            } else {
+                Def::Alias(missing)
+            };
+            let s = self.slot(m, pi);
+            self.set(s, def);
+        }
+        m
+    }
+
     /// Expand collect `e` of template `t`: its children are
     /// copies of the components of its type under what it gathers from,
     /// and its count reads the counts of the repeats whose iterations
@@ -671,7 +760,21 @@ impl<'c> Stamp<'c> {
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
         self.check_gathered_count(t, e, &found, !gates.is_empty());
-        let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
+        let copies: Vec<Comp> = found
+            .iter()
+            .map(|&f| match self.component_type(f) == component_type {
+                true => {
+                    let copy = self.copy_of(f, t);
+                    // One of a list has rows of its own over its entries.
+                    let rows = self.rows_of(copy, t, &[]);
+                    if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
+                        self.g.made[m as usize].children = rows;
+                    }
+                    copy
+                }
+                false => self.math_of_row(f, t, component_type),
+            })
+            .collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
             // The collect's style, where its source writes none (#2983).
@@ -681,7 +784,10 @@ impl<'c> Stamp<'c> {
                 let (s, around) = (self.slot(copy, pi), self.g.port(t, e, at));
                 self.set(s, Def::Alias(around));
             }
-            let Comp::Elem(ft, fe) = f else { continue };
+            let Comp::Elem(ft, fe) = f else {
+                self.row_collect_style(copy, f, (t, e));
+                continue;
+            };
             for flag in c.plans.collect_flags(c.dast, (ft, fe), (t, e)) {
                 let s = self.slot(copy, flag.port);
                 let def = match flag.of {
@@ -721,6 +827,10 @@ impl<'c> Stamp<'c> {
         let count = self.g.port(t, e, count);
         let def = if follows {
             self.g.counted.push(count);
+            if gates.is_empty() {
+                let from = found.iter().map(|&f| self.template_of(f)).collect();
+                self.g.gathered.push((count, (t, e), from));
+            }
             self.reading(&counts, t)
         } else {
             Def::Const(Known::of(copies.len() as f64))
@@ -735,6 +845,8 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+        // Each is read once the collect is built (`Built::structure_settled`).
+        self.g.view_reads.extend(&gates);
         self.g
             .gates
             .extend(gates.into_iter().map(|g| (g, made.clone())));
@@ -765,7 +877,8 @@ impl<'c> Stamp<'c> {
 
     /// The descendants of `c` of `component_type`, in document order, not
     /// entering a match; and the cases one of them sits in, by the port that
-    /// says whether each is shown.
+    /// says whether each is shown, and the lists whose length a value gives,
+    /// by that length.
     fn descendants(
         &self,
         c: Comp,
@@ -773,9 +886,10 @@ impl<'c> Stamp<'c> {
         out: &mut Vec<Comp>,
         gates: &mut Vec<GraphNode>,
     ) {
+        let first = out.len();
         for k in self.children(c) {
             let ty = self.component_type(k);
-            if ty == component_type {
+            if ty == component_type || ty.gathered_as_math(component_type) {
                 out.push(k);
             } else if ty.collected_through() {
                 let before = out.len();
@@ -789,6 +903,14 @@ impl<'c> Stamp<'c> {
                     }
                 }
             }
+        }
+        // A list whose length a value gives has a row for each entry it
+        // might have: a build gathers those it has.
+        if out.len() > first
+            && let Some(live) = self.live_length(c)
+            && !gates.contains(&live)
+        {
+            gates.push(live);
         }
     }
 

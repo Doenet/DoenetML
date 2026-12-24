@@ -190,6 +190,16 @@ impl Outlining<'_> {
         {
             return self.copy_iface_cases(t, e, p, cid, &xs);
         }
+        // A group named after an index into each case's collection (`<group
+        // extend="$cc.r[1].g"/>`): the component each case's stands for,
+        // case by case (#4596).
+        if self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::Group)
+            && let Some((cid, xs)) = self.rd().group_items(&self.ar, p)
+        {
+            return self.copy_iface_cases(t, e, p, cid, &xs);
+        }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
         // The referent: an element of this template, or of another the
         // path reaches (a group copied into a case), whose children are
@@ -521,9 +531,7 @@ impl Outlining<'_> {
             let r = self.add_synthetic(bt, ty, StrId::NONE);
             self.outlined_mut(bt).children = vec![Child::Elem(r)];
             // The path, from one level down: the pick, as this option's.
-            let mut through = plan.clone();
-            through.hops += 1;
-            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut through = self.ar.plan_down(&plan, 1);
             through.steps.push(Step::InOption(b));
             through.steps.push(Step::Elem(x));
             let rp = self.ar.push_ref(through);
@@ -627,9 +635,7 @@ impl Outlining<'_> {
             let bt = self.push_template(Some((t, ne)));
             // The path, from one level down: case k of the conditional,
             // its element x.
-            let mut through = plan.clone();
-            through.hops += 1;
-            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut through = self.ar.plan_down(&plan, 1);
             through.steps.push(Step::Item(
                 Collection::Picks,
                 IndexPlan::constant(k as i64 + 1),
@@ -649,7 +655,7 @@ impl Outlining<'_> {
                             )
                         })?;
                         let ty = self.outlined(template).elems[y.index()].component_type;
-                        through.steps.push(Step::Iter(ix).shifted(1));
+                        through.steps.push(Step::Iter(self.ar.index_down(&ix, 1)));
                         through.steps.push(Step::Elem(y));
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, ty, StrId::NONE);
@@ -670,7 +676,7 @@ impl Outlining<'_> {
                             })?;
                         through
                             .steps
-                            .push(Step::Item(Collection::Picks, ix).shifted(1));
+                            .push(Step::Item(Collection::Picks, self.ar.index_down(&ix, 1)));
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
                         self.outlined_mut(bt).elems[r.index()].copy = copy;
@@ -950,7 +956,9 @@ impl Outlining<'_> {
                         self.outlined_mut(t).elems[ne.index()].cloned = false;
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.rebuild_repeat(t, ne)?;
+                        // Its original is the repeat it is, whatever the
+                        // path to it goes through (a case, #3811).
+                        self.rebuild_repeat_of(t, ne, Some((ft, c)))?;
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;

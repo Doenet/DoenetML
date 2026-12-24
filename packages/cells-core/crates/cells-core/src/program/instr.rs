@@ -606,6 +606,15 @@ pub enum SymKind {
     /// as the word, in any case and with the spaces around it left out
     /// (#3543), and refuses any other. Reads and makes strings.
     BooleanWord,
+    /// The word of a curve's control direction, input 0 a code
+    /// ([`bezier_controls`](crate::program::bezier_controls)): `none`,
+    /// `both`, `previous`, `next` or `symmetric`. Its inverse writes the
+    /// code of the word asked, in any case, and refuses any other text.
+    DirectionWord,
+    /// The code of the control direction the text of input 0 names, in any
+    /// case and with the spaces around it left out; `symmetric`'s, the
+    /// default, for any other text. Its inverse writes the code's word.
+    DirectionCode,
     /// The expression the text of input 0 (a string id) is, read as math
     /// reads text, as a handle; the blank expression for text that is no
     /// math, and the missing value for a missing text: a text inside math
@@ -1630,6 +1639,8 @@ impl SymKind {
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
             SymKind::BooleanWord => 1,
+            // A control direction's word and code, each to the other.
+            SymKind::DirectionWord | SymKind::DirectionCode => 1,
             // The text or the math at the place asked, to what it reads.
             SymKind::TextPlace { .. } | SymKind::MathPlace { .. } | SymKind::NumberPlace { .. } => {
                 1
@@ -1667,6 +1678,7 @@ impl SymKind {
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
                 | SymKind::BooleanWord
+                | SymKind::DirectionWord
                 | SymKind::Letters
                 | SymKind::MathOperator
                 | SymKind::TextChoice { .. }
@@ -1729,6 +1741,8 @@ impl SymKind {
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
                 | SymKind::BooleanWord
+                | SymKind::DirectionWord
+                | SymKind::DirectionCode
                 | SymKind::Order { .. }
                 | SymKind::Tally { .. }
                 | SymKind::TallyDistinct { .. }
@@ -2063,6 +2077,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::BooleanWord) => 1,
+            OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::EntryAsMath { .. }) => 4,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
@@ -2449,6 +2464,8 @@ mod arity {
             OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::BooleanWord),
+            OpSpec::Sym(SymKind::DirectionWord),
+            OpSpec::Sym(SymKind::DirectionCode),
             OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::EntryAsMath {
                 split: true,
@@ -2769,6 +2786,8 @@ mod arity {
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
                     SymKind::BooleanWord => 142,
+                    SymKind::DirectionWord => 146,
+                    SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
                 }
@@ -2777,7 +2796,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 174;
+    const N_TAGS: usize = 176;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
