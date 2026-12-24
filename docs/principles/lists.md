@@ -6472,13 +6472,10 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
     cells:
-        ref: "#3075"
-        reason: "the error marks the whole input, which is drawn as an error box and takes no entry"
+        ref: "#3780"
+        reason: "a typed entry with a comma is the blank, but with no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "prefill=\"1, 2\""'
-            - 'after the load: unexpected error doenet-e0098 at "<mathInput name=\"mi\" prefill=\"1, 2\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after step 2 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"1, 2\"/>"'
 ```
 
 ```yaml case
