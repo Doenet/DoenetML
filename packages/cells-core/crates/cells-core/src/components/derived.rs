@@ -112,6 +112,10 @@ const MATH_SHAPED: &[ComponentType] = &[
     ComponentType::PeriodicSet,
     ComponentType::MathInput,
     ComponentType::Math,
+    // A math's kin that hold one too, a point's coordinates and an
+    // equation's right-hand side, as the current core's (#2866).
+    ComponentType::Coords,
+    ComponentType::RightHandSide,
     ComponentType::Abs,
     ComponentType::Ceil,
     ComponentType::ConvertSetToList,
@@ -141,15 +145,13 @@ const MATH_SHAPED: &[ComponentType] = &[
 /// point's coordinates, an equation's right-hand side), and a matrix,
 /// one row or column of which is a vector (#2866).
 const VECTOR_SHAPED: &[ComponentType] = &{
-    let mut out = [ComponentType::Math; MATH_SHAPED.len() + 3];
+    let mut out = [ComponentType::Math; MATH_SHAPED.len() + 1];
     let mut i = 0;
     while i < MATH_SHAPED.len() {
         out[i] = MATH_SHAPED[i];
         i += 1;
     }
-    out[i] = ComponentType::Coords;
-    out[i + 1] = ComponentType::RightHandSide;
-    out[i + 2] = ComponentType::Matrix;
+    out[i] = ComponentType::Matrix;
     out
 };
 
