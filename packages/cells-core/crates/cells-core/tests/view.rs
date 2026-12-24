@@ -5788,3 +5788,38 @@ fn an_item_naming_several_values_says_so_not_that_math_fails_to_parse() {
         );
     }
 }
+
+#[test]
+fn a_hidden_list_written_or_named_in_a_list_keeps_its_entries_hidden() {
+    // #4278: a hidden list's reference, and a hidden list written in a
+    // list, keep their entries' places but aren't drawn; an extend with
+    // hide false is; a copy of the list keeps them hidden.
+    let doc = load(
+        r#"<list name="h" type="boolean" hide>true true false</list>
+        <p name="b"><list name="l" type="boolean"><boolean>false</boolean> $h <boolean hide>true</boolean> <list extend="$h" hide="false"/></list></p>
+        <p name="c"><list extend="$l" maxNumber="6"/></p>
+        <mathList name="m"><mathList hide>1</mathList> 2</mathList>
+        <p name="d"><mathList copy="$m"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let count = |name: &str, tag: &str| {
+        let id = element_id(&root, &view, &doc, name);
+        let mut n = 0;
+        let mut stack = vec![id];
+        while let Some(id) = stack.pop() {
+            if let FlatDastElement::Element { name, children, .. } = &root.elements[&id] {
+                n += usize::from(name == tag);
+                stack.extend(children.iter().filter_map(|c| match c {
+                    FlatDastContent::Element(e) => Some(e.id),
+                    FlatDastContent::Text(_) => None,
+                }));
+            }
+        }
+        n
+    };
+    assert_eq!(count("b", "boolean"), 4);
+    assert_eq!(count("c", "boolean"), 2);
+    assert_eq!(count("m", "math"), 1);
+    assert_eq!(count("d", "math"), 1);
+}
