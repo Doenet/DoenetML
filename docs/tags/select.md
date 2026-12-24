@@ -105,14 +105,6 @@ doenetML: |
     <select name="s" numToSelect="2"><option><p>1</p></option><option><p>2</p></option></select>
     <section>$s</section>
 expect: { shows: "«a» «b» «a» «b»" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare $s of a select of several is refused (cells-banned: it needs an index)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error cells-banned at "$s"'
 ```
 
 ```yaml case
@@ -362,10 +354,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - "after the load (variant 3): shows"
             - 'unexpected error cells-unsupported at "<select name=\"o\" numToSelect=\"2\">'
-            - 'unexpected error cells-boxed-referent at "<p extend=\"$o[1]\"/>"'
-            - 'unexpected error cells-boxed-referent at "<p extend=\"$o[2]\"/>"'
-            - 'unexpected error doenet-e0094 at "$o[1].r"'
-            - 'unexpected error doenet-e0094 at "$o[2].r"'
 ```
 
 ```yaml case
@@ -437,12 +425,10 @@ expectedFailures:
         ref: "#3894"
         reason: "an extend of a pick is cells-uncopyable-type, and an index after a name in a pick ($o[2].s[1]) is cells-banned"
         fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'unexpected error cells-uncopyable-type at "<group extend=\"$o[2]\" name=\"g\"/>"'
-            - 'unexpected error cells-banned at "$o[2].s[1]"'
-            - 'unexpected error cells-banned at "$o[2].s[2]"'
-            - 'unexpected error cells-unknown-prop at "$g.s"'
+            - 'after the load (variant 1): shows'
+            - 'after the load (variant 2): shows'
+            - 'after the load (variant 1): unexpected error cells-banned at "$g.s"'
+            - 'after the load (variant 2): unexpected error cells-banned at "$g.s"'
 ```
 
 ```yaml case
@@ -642,15 +628,6 @@ doenetML: |
     <p><select name="s"><option>horse</option><option>monkey</option></select></p>
     <p>|$s|</p>
 expect: { shows: "«a» |«a»|" }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a bare reference to a <select> whose options hold text is refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "$s"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "$s"'
 ```
 
 ```yaml case

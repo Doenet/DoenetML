@@ -131,13 +131,49 @@ them has a count that is a cell, so they listed NaN or one entry
 - Outlining settles an `<indexOf>` or `<searchSorted>` whose `target`
   names a repeat or a collect as the list of positions
   (`settle_index_of_lists`).
+- A typed `<list>` (and `<numberList>`, `<mathList>`, `<textList>`,
+  `<booleanList>`) holding one such collection, written last, beside
+  other items or alone, settles as its capped list
+  (`CappedNumberList`, ...; `list::capped_of`) and lists the
+  collection's items the same way (`plan_list_as`), its element rows
+  counted so (`element_rows`). A written `type` keeps the typed list
+  where its one child is a repeat or a collect: its entries are the
+  iterations' values, not one list of components (CORE-REQUESTS row
+  175, where sortIndices over such a list read one entry). A
+  collection before other items, or several, is not retyped: it reads
+  as it did before, one value each (`<list>$cn 7</list>`).
 - Such a list has no count its record tells (`list_len` is None), so a
   reference to it (`<sum>$s</sum>`, `<list>$s 7</list>`) is one value of
   its live entries, as a selection's of a computed count is.
 
-Not done: a capped list among such an operator's operands
-(`<sort>$s</sort>` of a capped `$s`) is refused for its arity, not
-read as its live entries. A tally with no categories and no such
-collection still splices at its operands' count.
+- A capped list read whole among such an operator's operands, or a
+  typed list's items, alone too (`<sort>$sh</sort>`, `<list
+  type="number">0 $s</list>`, `<list extend="$s"/>`), is read the same
+  way: its first [`MAX_LIVE_ITEMS`] entries (`capped_items`), its live
+  length its count. This replaces the "not done" above for these
+  operators and the typed lists.
+
+Not done: a tally with no categories and no such collection still
+splices at its operands' count, so `<sum>$t</sum>` of
+`<tally>1 4 1</tally>` reads its missing entry. Giving it no planned
+count makes it a capped list, which a list type with no live count
+(`<chart>$t</chart>`, `<list>$t 9</list>`) cannot take whole yet (an
+arity mismatch), so that waits for those readers. Its `categories`,
+read whole, is as long as its counts (`sequence_live`, CORE-REQUESTS
+row 178).
 
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
+
+## Amendment: a sampler draws afresh when its count changes (2026-12-24)
+
+A sampler (`<samplePrimeNumbers>`, `<sampleRandomNumbers>`, and the
+others with a `resample` action) whose count is read from a value draws
+every value afresh when that count changes, as it draws afresh when a
+parameter or an exclude it reads changes (#3011): the count is mixed
+into its draw (`OpSpec::Remix`), as those are. Before, a draw for a
+count of six kept the five values drawn for a count of five and added
+one. The draw is still a function of the document seed, the resample
+count and what it reads, so it is the same for the same count, and a
+save and reload, which restores the count, gives the same values. A
+selection (`<selectRandomNumbers>`, `<selectFromSequence>`), which has
+no `resample`, keeps its draw as before.

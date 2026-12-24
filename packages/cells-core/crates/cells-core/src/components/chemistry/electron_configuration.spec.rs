@@ -6,6 +6,12 @@ use crate::spec;
 spec! {
     electron_configuration;
 
+    // It is ordered, as the current core's.
+    case "its unordered" {
+        doenet r#"<electronConfiguration name="e">1s^2</electronConfiguration><text name="o">$e.unordered</text>"#;
+        expect { "o.value" = "false" }
+    }
+
     case "its text and its LaTeX" {
         doenet r#"<electronConfiguration name="e">1s^2 2s^2 2p^3</electronConfiguration>"#;
         expect {
@@ -28,6 +34,16 @@ spec! {
         doenet r#"<electronConfiguration name="e">1s^2 2s^2</electronConfiguration>
                   <text name="a">$e.isNumber|$e.numDimensions|$e.numRows</text>"#;
         expect { "a.value" = "false|1|1" }
+        diagnostics []
+    }
+
+    // Where it is drawn in a graph, as a `<math>` is (#2866): its anchor,
+    // whether it can be dragged and where it sits against its anchor.
+    case "its anchor, draggable and positionFromAnchor read back" {
+        doenet r#"<graph decorative><electronConfiguration name="e" anchor="(1,2)" draggable="false" positionFromAnchor="left">1s^2 2s^2</electronConfiguration></graph>
+                  <electronConfiguration name="f">1s^2</electronConfiguration>
+                  <text name="t">$e.anchor $e.draggable $e.positionFromAnchor|$f.draggable $f.positionFromAnchor</text>"#;
+        expect { "t.value" = "(1, 2) false left|true center" }
         diagnostics []
     }
 }

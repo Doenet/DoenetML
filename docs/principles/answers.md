@@ -134,14 +134,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[-0.8] [answer] 1" } }
     - { do: choose, name: ci, text: unstable, expect: {} }
     - { do: submit, name: a, expect: { shows: "[-0.8] [answer] 0" } }
-expectedFailures:
-    cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused, and choosing in it fails"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\"><'
-            - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -323,13 +315,11 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (setBoolean): p shows"
     cells:
-        ref: "#2992"
-        reason: "a <when> in an award of a boolean answer is refused, and a <boolean> made from the answer is e0065 (#4016)"
+        ref: "#4016"
+        reason: "a <boolean> made from a bare reference to an answer is refused (e0065)"
         fails:
-            - "after the load: p shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"b\"><booleanInput name=\"bi\"/>'
+            - "p shows"
             - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
-            - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
 ```
 
 ```yaml case
@@ -397,47 +387,6 @@ steps:
           showsOf: [{ name: n, shows: "1 2 2 2 2 1 2" }]
           diagnostics:
               - { level: warning, marks: forAnswer="$m" }
-expectedFailures:
-    js:
-        ref: "#3686"
-        reason: "no warning at a forAnswer naming what isn't an answer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
-            - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
-    cells:
-        ref: "#3686"
-        reason: "no warning at a forAnswer naming what isn't an answer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 4 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 5 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 6 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 7 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 8 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 9 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 10 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 11 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 12 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 13 (submit): no warning at "forAnswer=\"$m\"'
-            - 'after step 14 (setBoolean): no warning at "forAnswer=\"$m\"'
-            - 'after step 15 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -638,13 +587,6 @@ expectedFailures:
         reason: "the list response shows nothing before the first submission"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3706"
-        reason: "an entry of the list field is e0101"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.mi[2]'
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -676,12 +618,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[3,4] [answer] 3, 4 | 3, 4 | 3, 4" } }
     - { do: typeMath, name: mi, value: "", expect: {} }
     - { do: submit, name: a, expect: { shows: "[] [answer] | |" } }
-expectedFailures:
-    cells:
-        ref: "#3706"
-        reason: "an empty list response shows ＿"
-        fails:
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case
@@ -743,10 +679,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3706"
-        reason: "an index past the end of a list field is cells-not-indexable"
+        reason: "an index that is no position is no e0101 error"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[3]'
 ```
 
 ```yaml case
@@ -764,12 +699,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#4416"
-        reason: "an index that is no whole number into a choice field is cells-not-indexable, not e0101; past the end too (#3706)"
+        reason: "an index that is no whole number is no error"
         fails:
             - 'no error at "<text extend=\"$a.currentResponses.ci[1.5]\"/>"'
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[1.5]"'
-            - 'unexpected error cells-not-indexable at "$a.currentResponses.ci[3]"'
-            - "after step 1 (choose): p3 shows"
 ```
 
 ```yaml case
@@ -842,13 +774,6 @@ expectedFailures:
         reason: "the list response shows nothing before the first submission"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3706"
-        reason: "the submitted list shows 1, its entry is cells-not-indexable, and numResponses is unknown (#2991)"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-not-indexable at "$a.submittedResponses.ci[2]'
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -947,27 +872,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$t.currentResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.submittedResponse[1]"'
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$t.currentResponse[1]"'
-    cells:
-        ref: "#4551"
-        reason: "an index after the one response is refused"
-        fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (typeMath): c shows"
-            - "after step 1 (typeMath): s shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[2]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -1001,30 +905,6 @@ expectedFailures:
             - 'after step 2 (submit): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): no error at "$a.submittedResponse[2][1]"'
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$a.submittedResponse[2][1]"'
-    cells:
-        ref: "#4551"
-        reason: "an index after the one response is refused"
-        fails:
-            - "after the load: c shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after the load: unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after the load: unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 1 (choose): c shows"
-            - "after step 1 (choose): s shows"
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 1 (choose): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 1 (choose): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 2 (submit): c shows"
-            - "after step 2 (submit): s shows"
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 2 (submit): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 2 (submit): unexpected error cells-banned at "$a.submittedResponse[2]"'
-            - "after step 3 (reload): c shows"
-            - "after step 3 (reload): s shows"
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.currentResponse[1]"'
-            - 'after step 3 (reload): unexpected error cells-banned at "<text extend=\"$a.currentResponse[1]\"/>"'
-            - 'after step 3 (reload): unexpected error cells-banned at "$a.submittedResponse[2]"'
 ```
 
 ```yaml case
@@ -1643,13 +1523,6 @@ steps:
     - { do: typeMath, name: mf, value: x, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] [x] [answer] 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "an answer whose <when> reads a forAnswer input gives no credit at its submission, and a w0203 at that when"
-        fails:
-            - 'unexpected warning doenet-w0203 at "<when>$mf = x</when>"'
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case
@@ -1714,18 +1587,6 @@ steps:
               - { ref: $a6.creditAchieved, value: 0 }
           diagnostics:
               - { level: warning, marks: <award><group><math>x</math></group></award> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> or <conditionalContent> in an award, and a <when> outside one, are cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group><math>x</math></group></award>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a1\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a3\"><mathInput name=\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a5\"><award><group><when>'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a6\"><mathInput name=\"'
-            - 'after step 1 (typeMath): Error: "i1" does not resolve: notFound'
-            - 'after the load: unexpected warning doenet-w0206 at "<award>$g</award>"'
 ```
 
 ```yaml case
@@ -1743,16 +1604,6 @@ expect:
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <award><group><p><when>true</when></p></group></award> }
         - { level: warning, marks: <p><when>true</when></p> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> in an award is cells-unsupported"
-        fails:
-            - 'after the load: no warning at "<award><group copy=\"$g\"/></award>"'
-            - 'after the load: no warning at "<award><group><p><when>true</when></p></group></award>"'
-            - 'after the load: no warning at "<p><when>true</when></p>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput/><mathInput/><award><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><mathInput name=\"mi1\"/><'
 ```
 
 ```yaml case
@@ -1877,12 +1728,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: <math>x</math> }
-expectedFailures:
-    cells:
-        ref: "#3667"
-        reason: "a <group> in an answer is cells-unsupported, and no w0205"
-        fails:
-            - 'after the load: no warning at "<math>x</math>"'
 ```
 
 ```yaml case
@@ -2756,13 +2601,6 @@ expectedFailures:
             - "after the load: renders mi: shortDescription"
             - "after the load: renders a: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
-    cells:
-        ref: "#4249"
-        reason: "the short description goes nowhere: the input is named by nothing, and reported"
-        fails:
-            - "after the load: renders mi: shortDescription"
-            - "after the load: renders a: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
 ```
 
 ```yaml case
@@ -2778,17 +2616,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<mathInput", code: doenet-a0003 }
         - { level: 1, marks: "<mathInput", code: doenet-a0003 }
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
 ```yaml case
@@ -2801,17 +2628,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <shortDescription>Speed</shortDescription> }
     accessibility: []
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning; and the input's own short description is sent empty (#2927)"
-        fails:
-            - 'after the load: no warning at "<shortDescription>Speed</shortDescription>"'
 ```
 
 ```yaml case
@@ -2827,11 +2643,6 @@ expectedFailures:
         reason: "the description goes to no input: the math input has none"
         fails:
             - "after the load: renders mi: it is drawn as a mathInput, which has no description"
-    cells:
-        ref: "#4249"
-        reason: "the answer's description goes to no input"
-        fails:
-            - "after the load: renders mi: it is drawn as a mathInput, which has no description"
 ```
 
 ```yaml case
@@ -2841,17 +2652,6 @@ expect:
     shows: "[answer]"
     diagnostics:
         - { level: warning, marks: "<description><p>Use m/s.</p></description>" }
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
 ```
 
 ```yaml case
@@ -2863,17 +2663,6 @@ expect:
         mi: { description: In meters. }
     diagnostics:
         - { level: warning, marks: "<description><p>Use m/s.</p></description>" }
-expectedFailures:
-    js:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
-    cells:
-        ref: "#4249"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<description><p>Use m/s.</p></description>"'
 ```
 
 ### ANSWERS-1.8: a list answer compares in order, unless told otherwise
@@ -3311,13 +3100,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a collect or group in an answer is cells-unsupported, and a sequence in an answer isn't compared as a list"
+        reason: "a point's xs as an answer's content (q17) isn't compared as the list it is"
         fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"q25\">'
-            - "after step 70 (submit): $q13.creditAchieved is"
-            - "after step 74 (submit): $q14.creditAchieved is"
-            - "after step 84 (submit): $q17.creditAchieved is [0], expected 1"
-            - "after step 115 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that"
+            - 'after step 84 (submit): $q17.creditAchieved is [0], expected 1'
 ```
 
 ```yaml case
@@ -3424,12 +3209,6 @@ expect: {}
 steps:
     - { do: typeMath, name: a, value: "1, 2", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a chooser of several in an answer adds a plain input"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case
@@ -3496,12 +3275,6 @@ expect:
     diagnostics:
         - { level: error, marks: $h }
         - { level: error, marks: $g }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "groups that reference each other in a cycle aren't reported as a cycle"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3531,8 +3304,8 @@ steps:
     - { do: typeMath, name: b, value: "1, 2", expect: { diagnostics: [{ level: error, marks: '<math>1,2</math>' }, { level: error, marks: '<math name="m">1, 2</math>' }, { level: info, marks: '<answer name="a"><award><math>1,2</math></award></answer>' }, { level: info, marks: '<answer name="b"><award>$m</award></answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#3668"
-        reason: "a math with a comma in an award isn't e0098"
+        ref: "#4727"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 boxes the error in an answer's award after the answer and the setup's error at the setup"
         fails:
             - "after the load: shows"
             - "after step 4 (submit): shows"
@@ -4090,12 +3863,6 @@ steps:
     - { do: typeMath, name: mi2, value: "x+y", expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[z] [x + y] [answer] [answer] [false] [false] [answer] [answer] 0.5 0.5 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a list of booleans marked isResponse is its references' responses, not one response holding the list"
-        fails:
-            - 'after step 14 (submit): $c.submittedResponse[2] is ["<_error> with no value"], expected true'
 ```
 
 ```yaml case
@@ -4288,12 +4055,6 @@ steps:
     - { do: typeMath, name: m2, value: "(1,)", expect: {} }
     - { do: submit, name: n, expect: {} }
     - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4489"
-        reason: "with nothing entered, a condition read from a boolean outside the answer earns credit"
-        fails:
-            - "after step 2 (submit): p shows"
 ```
 
 ```yaml case
@@ -4371,15 +4132,6 @@ steps:
     - { do: submit, name: a1, expect: {} }
     - { do: submit, name: a2, expect: {} }
     - { do: submit, name: a3, expect: { showsOf: [{ name: p, shows: '1 1 1 1' }] } }
-expectedFailures:
-    cells:
-        ref: "#3754, #3759, #3009"
-        reason: "an answer holding a choice input and an award is refused, a comparison in credit is NaN, and credit shows before a submission"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a2\"'
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer name=\"a2\"'
-            - "after step 2 (submit): Error"
 ```
 
 ```yaml case
@@ -4789,15 +4541,6 @@ steps:
     - { do: submit, name: c6, expect: {} }
     - { do: submit, name: e6, expect: {} }
     - { do: submit, name: sec2.s6, expect: { showsOf: [{ name: p1, shows: "x 1 1 | x 1 1 | x 1 1 | x 1 1" }, { name: p2, shows: "3 1 1 | 3 1 1 | 3 1 1 | 3 1 1" }, { name: p3, shows: "3 1 1 | 3 1 1 | 3 1 1 | 3 1 1" }, { name: p4, shows: "(1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1" }, { name: p5, shows: "(1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1 | (1,2) 1 1" }, { name: p6, shows: "x 1 1 | x 1 1 | x 1 1 | x 1 1" }, { name: nr, shows: "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
-        fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - "after the load: nr shows"
-            - "after step 11 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -4848,30 +4591,10 @@ steps:
     - { do: submit, name: sec2.s2, expect: { showsOf: [{ name: p1, shows: "1 1 | 1 1 | 1 1 | 1 1" }, { name: p2, shows: "1 0 | 1 0 | 1 0 | 1 0" }, { name: nr, shows: "1 1 1 1 1 1 1 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 1 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 2 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 3 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 4 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 5 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 6 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 7 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 8 (submit): p1 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
-            - 'after step 8 (submit): p2 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
-            - 'after step 8 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 9 (typeMath): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 10 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 11 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 12 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 13 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 14 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 15 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 16 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
-            - 'after step 17 (submit): p1 shows "1 1 | 1 1 | 1 1 | 1 0", expected "1 1 | 1 1 | 1 1 | 1 1"'
-            - 'after step 17 (submit): unexpected info doenet-i0054 at "$r[$i].q.x"'
+            - 'unexpected info doenet-i0054 at "$r[$i].q.x'
 ```
 
 ```yaml case
@@ -4898,18 +4621,6 @@ steps:
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: sec2.t, expect: { showsOf: [{ name: p, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4337"
-        reason: "$s.x of a select of a point is an unknown reference (w0104); a copy of an award with a <when> is refused (#3705), an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numResponses and numSubmittedResponses are unknown (#2991)"
-        fails:
-            - "after the load: p shows"
-            - 'unexpected error doenet-w0104 at "$s.x"'
-            - 'unexpected error cells-unsupported at "<answer name=\"w\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"c\"><award copy=\"$aw\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"es\"><award referencesAreResponses=\"$s.x\">'
-            - 'unexpected error cells-unsupported at "<answer name=\"t\"><award referencesAreResponses=\"$s.x\">'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -5015,19 +4726,6 @@ steps:
     - { do: submit, name: d6, expect: {} }
     - { do: submit, name: e6, expect: {} }
     - { do: submit, name: sec2.s6, expect: { showsOf: [{ name: p1, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }, { name: p2, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p3, shows: "1 1 1 | 1 1 1 | 1 1 1 | 1 1 1 | 1 1 1" }, { name: p4, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p5, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: p6, shows: "1 1 | 1 1 | 1 1 | 1 1 | 1 1" }, { name: nr, shows: "1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#3705"
-        reason: "a copy of an award with a <when> is refused, an extend of an answer too (#3015), a referencesAreResponses naming other than an input (#3679), and numSubmittedResponses and numResponses are unknown (#2991)"
-        fails:
-            - 'unexpected error cells-unsupported at "<answer name=\"c3\"><award copy=\"$aw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d3\"><award copy=\"$bw3\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c5\"><award copy=\"$aw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d5\"><award copy=\"$bw5\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"c6\"><award copy=\"$aw6\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d6\"><award copy=\"$bw6\"'
-            - "after the load: nr shows"
-            - "after step 12 (submit): Error: the cells bridge has no renderer action _error.submitAnswer that the "
 ```
 
 ```yaml case
@@ -5064,21 +4762,10 @@ steps:
     - { do: submit, name: sec2.s1, expect: { showsOf: [{ name: p1, shows: "5 1 0 | 5 1 0 | 5 1 0 | 5 1 0" }, { name: nr, shows: "1 1 1 1" }] } }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer in the extend of a section shows no submitted response (`sec2.s1`), and an index a reader enters gives an info (i0054) at each `$l[$i]`"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays, inside an award too; the case expects none"
         fails:
-            - 'after the load: unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 1 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 2 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 3 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - "after step 4 (submit): p1 shows"
-            - 'after step 4 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 6 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 7 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - 'after step 8 (submit): unexpected info doenet-i0054 at "$l[$i]"'
-            - "after step 9 (submit): p1 shows"
-            - 'after step 9 (submit): unexpected info doenet-i0054 at "$l[$i]"'
+            - 'unexpected info doenet-i0054 at "$l[$i]'
 ```
 
 ```yaml case
@@ -5274,8 +4961,8 @@ expect:
         - { level: error, marks: <Award name="aw4" copyWithState="$aw"/>, code: doenet-e0002 }
 expectedFailures:
     cells:
-        ref: "#3705"
-        reason: "the answer, which has nothing to check, draws as an answer with its button, where an empty box is expected"
+        ref: "ADR 0130"
+        reason: "an answer whose awards are all unknown tags draws as an answer with its button, where the JavaScript core draws only its input"
         fails:
             - "after the load: shows"
 ```

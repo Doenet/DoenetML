@@ -149,13 +149,6 @@ steps:
           renders:
               mi: { correctness: incorrect }
               ans: { checkWork: { state: incorrect } }
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no correctness"
-        fails:
-            - "after step 2 (submit): renders mi: correctness"
-            - "after step 4 (submit): renders mi: correctness"
 ```
 
 ## Values
@@ -310,26 +303,12 @@ is the text of its math, as `$m.text` is (`x² + y`), not its LaTeX.
 name: an m read as a math is its math
 doenetML: <m name="m">x^2+y</m><math name="b">$m + 1</math>
 expect: { shows: "x^2+y x^{2} + y + 1" }
-expectedFailures:
-    cells:
-        ref: "#4267"
-        reason: "an m has no value a math can read: an error at the math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"b\">$m + 1</math>"'
 ```
 
 ```yaml case
 name: an m with an empty input read as a math has a blank in it
 doenetML: <m name="a">x = <mathInput/> + 3</m><math>$a</math>
 expect: { shows: "x = ＿ + 3 x = ＿ + 3" }
-expectedFailures:
-    cells:
-        ref: "#4267"
-        reason: "an m has no value a math can read: an error at the math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math>$a</math>"'
 ```
 
 ```yaml case
@@ -341,10 +320,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4267"
-        reason: "an m has no value an input can read: an error at the input, and typing fails"
+        reason: "a write to an m's math is dropped: its LaTeX read as math has no inverse"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<mathInput name=\"mi\">$m</mathInput>"'
             - "after step 1 (typeMath)"
 ```
 
@@ -352,15 +329,6 @@ expectedFailures:
 name: an m or an me read as a text is the text of its math, not its LaTeX
 doenetML: <m name="m">x^2+y</m><m name="n">\frac{1}{2}</m><me name="e">x^2</me><p><text>$m</text>; <text>$n</text>; <text>$e</text>; <text>a $m b</text></p>
 expect: { shows: "x^2+y\\frac{1}{2}x^2x² + y; 1/2; x²; a x² + y b" }
-expectedFailures:
-    cells:
-        ref: "#4267"
-        reason: "an m has no value a text can read: a blank, with a warning at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0203 at "$m"'
-            - 'after the load: unexpected warning doenet-w0203 at "$n"'
-            - 'after the load: unexpected warning doenet-w0203 at "$e"'
 ```
 
 ## Open

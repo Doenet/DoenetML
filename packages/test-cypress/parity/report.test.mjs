@@ -6,6 +6,8 @@ import {
     footnoteAriaOnly,
     maskedDiffs,
     asideDepthOnly,
+    aggregate,
+    coreCrash,
 } from "./report.mjs";
 
 const doc = (dom, extra = {}) => ({
@@ -235,4 +237,48 @@ test("an aside heading's caret offset follows its font size; another element's d
         ),
         false,
     );
+});
+
+test("a document with no visible difference isn't ranked, though its DOM differs", () => {
+    const page = {
+        bodyFont: "f",
+        mathCount: 0,
+        unrenderedMath: false,
+        height: 100,
+    };
+    const full = (origin, visible) => ({
+        key: origin,
+        origin,
+        random: false,
+        visible,
+        visibleAligned: visible,
+        textSame: true,
+        dom: [line("old", "img[src=a.png]", "image")],
+        styles: [],
+        pixel: { comps: {} },
+        errors: { js: [], prototype: [] },
+        page: { js: page, prototype: page },
+    });
+    const a = aggregate([full("hidden", false), full("shown", true)]);
+    const image = a.ranked.find((c) => c.name === "image");
+    assert.equal(image.docs, 1);
+    assert.equal(image.example, "shown");
+});
+
+test("a core panic in the console is a crash, with its location and message", () => {
+    const errors = [
+        "Failed to load resource: net::ERR_FAILED",
+        "panicked at crates/cells-core/src/compile/graph/define.rs:114:27:\ninternal error: entered unreachable code",
+        "the cells core trapped: The cells core stopped: panicked at crates/cells-core/src/compile/graph/defi",
+    ];
+    assert.equal(
+        coreCrash(errors),
+        "the cells core crashed: panicked at crates/cells-core/src/compile/graph/define.rs:114:27: internal error: entered unreachable code",
+    );
+    assert.match(
+        coreCrash(["the cells core trapped: x"]),
+        /^the cells core crashed: the cells core trapped/,
+    );
+    assert.equal(coreCrash(["Failed to load resource: net::ERR_FAILED"]), null);
+    assert.equal(coreCrash([]), null);
 });

@@ -4,3 +4,4 @@ parameters that describe no population: a blank (#3938): cells 42 · essential 3
 each category's mean and variance, its named sequences: cells 49 · essential 3 · constant 36 · instrs 6 · components 12
 no moments where the parameters describe no population: cells 25 · essential 2 · constant 20 · instrs 2 · components 7
 no categories, and a reference to their moments: cells 14 · essential 1 · constant 13 · instrs 0 · components 7
+its categories read back: cells 30 · essential 2 · constant 25 · instrs 2 · components 8

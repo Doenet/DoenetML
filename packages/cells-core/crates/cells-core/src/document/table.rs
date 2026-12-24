@@ -61,6 +61,12 @@ pub struct ComponentTable {
     /// where its own `dast_node` is NONE: the source a reader goes to
     /// from it (CORE-REQUESTS row 85).
     pub ref_node: crate::fx::HashMap<CompIdx, NodeId>,
+    /// The cell of each attribute echoed where a reference or the view
+    /// reads it, in a port of no table (ADR 0124, 0127), by component and
+    /// its echo's place among the derived props: where a graph's view
+    /// reads a `draggable` or a `positionFromAnchor` written as a
+    /// reference.
+    pub echo_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
 }
 
 impl ComponentTable {
@@ -311,6 +317,17 @@ impl Built {
         self.components.comp_cells(c)
     }
 
+    /// The cell of `c`'s echo `name` planned in a port of no table, where
+    /// the document reads it (ADR 0124, 0127); none where it was not.
+    pub fn echo_cell(&self, c: CompIdx, name: &str) -> Option<CellIdx> {
+        if self.components.echo_cells.is_empty() {
+            return None;
+        }
+        let (op, _) = crate::components::derived::echoes_of(self.component_type(c))
+            .find(|(_, d)| d.name == name)?;
+        self.components.echo_cells.get(&(c, op)).copied()
+    }
+
     /// Cells of a prop, including combined props such as a point's `coords`
     /// and list props such as a line's `points` (items flattened, live
     /// items only).
@@ -511,10 +528,18 @@ impl Built {
     /// Whether `comp`'s drag flag for a request on its prop `prop`
     /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
     /// refuses the request (ADR 0120, #3369).
+    /// A value drawn at its anchor has its `draggable` as an echo, planned
+    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        self.drag_flag(comp, prop, item, alone)
+        match self
+            .drag_flag(comp, prop, item, alone)
             .and_then(|flag| self.prop_cells(comp, flag))
-            .is_some_and(|cells| cells.iter().any(|c| self.cells[c.index()] == 0.0))
+        {
+            Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
+            None => self
+                .echo_cell(comp, "draggable")
+                .is_some_and(|c| self.cells[c.index()] == 0.0),
+        }
     }
 
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
@@ -731,7 +756,13 @@ impl Document {
                         if crate::program::is_missing(v) && crate::program::is_missing(y) {
                             out.push_str(BLANK);
                         } else {
-                            out.push_str(&format!("({}, {})", format_number(v), format_number(y)));
+                            // A coordinate that is no number shows its math
+                            // (ADR 0139), as the point itself does.
+                            let shown = |x: f64| match crate::program::symbolic_handle(x) {
+                                Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
+                                None => format_number(x),
+                            };
+                            out.push_str(&format!("({}, {})", shown(v), shown(y)));
                         }
                     }
                 }
@@ -755,12 +786,34 @@ impl Document {
                 let v = value(pi).unwrap_or(f64::NAN);
                 if crate::program::is_missing(v) {
                     out.push_str(BLANK);
+                } else if let Some(h) = self.number_shown_math(c, v) {
+                    // A coordinate that is no number, `$P.x` of `(a, 2)`,
+                    // which the current core holds as math (#3441).
+                    let display = self.display_settings(c).0;
+                    out.push_str(&self.math.engine.display_text(h, &display));
                 } else {
                     out.push_str(&self.display_settings(c).0.number_text(v));
                 }
             }
             Some(TextKind::Number(pi)) => {
-                out.push_str(&format_number(value(pi).unwrap_or(f64::NAN)))
+                let v = value(pi).unwrap_or(f64::NAN);
+                match self.number_shown_math(c, v) {
+                    // A coordinate that is no number (#3441).
+                    Some(h) => out.push_str(&self.math.engine.text(h)),
+                    None => out.push_str(&format_number(v)),
+                }
+            }
+            // The exact number a reader typed, beside its number (ADR 0141).
+            Some(TextKind::Math(_, pi))
+                if let Some(&h) = cells.get(pi).and_then(|cell| self.exact.get(cell)) =>
+            {
+                let (display, _) = self.display_settings(c);
+                out.push_str(
+                    &self
+                        .math
+                        .engine
+                        .display_text(crate::sym::Handle::new(h), &display),
+                );
             }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
@@ -770,14 +823,19 @@ impl Document {
                         let v = value(pi).unwrap_or(f64::NAN);
                         if crate::program::is_missing(v) {
                             out.push_str(BLANK);
+                        } else if let Some(h) = crate::program::symbolic_handle(v) {
+                            // A math that is no number, `$P.x` of `(a, 2)` (#3441).
+                            out.push_str(
+                                &self
+                                    .math
+                                    .engine
+                                    .display_text(crate::sym::Handle::new(h), &display),
+                            );
                         } else {
                             out.push_str(&display.number_text(v));
                         }
                     }
                 }
-            }
-            Some(TextKind::Grouped(pi)) => {
-                out.push_str(&group_digits(&format_number(value(pi).unwrap_or(f64::NAN))))
             }
             Some(TextKind::Boolean(pi)) => out.push_str(boolean_text(value(pi).unwrap_or(0.0))),
             // A math value shows rounded by its settings as the bridge
@@ -790,7 +848,14 @@ impl Document {
             }
             Some(TextKind::Math(expr, pi)) => match self.shown_expr(c, expr) {
                 Some(e) => out.push_str(&self.math_text(e)),
-                None => out.push_str(&format_number(value(pi).unwrap_or(f64::NAN))),
+                None => {
+                    let v = value(pi).unwrap_or(f64::NAN);
+                    match crate::program::symbolic_handle(v) {
+                        // A math that is no number (#3441).
+                        Some(h) => out.push_str(&self.math.engine.text(crate::sym::Handle::new(h))),
+                        None => out.push_str(&format_number(v)),
+                    }
+                }
             },
             // Rounded by its settings, as a math value (ADR 0071): a
             // point's or a vector's coordinates (ADR 0107).
@@ -891,6 +956,14 @@ impl Document {
             crate::program::ValueType::Math => self.display_text(cell, display),
             crate::program::ValueType::Number if crate::program::is_missing(v) => BLANK.into(),
             crate::program::ValueType::Number if v.is_finite() => display.number_text(v),
+            // A math that is no number, a point's `a` (#3441).
+            crate::program::ValueType::Number
+                if let Some(h) = crate::program::symbolic_handle(v) =>
+            {
+                self.math
+                    .engine
+                    .display_text(crate::sym::Handle::new(h), display)
+            }
             _ => self.held_text(cell),
         }
     }
@@ -904,7 +977,13 @@ impl Document {
             }
             crate::program::ValueType::Math => self.math_text(cell),
             crate::program::ValueType::Text => self.text_value(cell),
-            crate::program::ValueType::Number => format_number(self.cells[cell.index()]),
+            crate::program::ValueType::Number => {
+                match crate::program::symbolic_handle(self.cells[cell.index()]) {
+                    // A math that is no number, a point's `a` (#3441).
+                    Some(h) => self.math.engine.text(crate::sym::Handle::new(h)),
+                    None => format_number(self.cells[cell.index()]),
+                }
+            }
         }
     }
 
@@ -1114,31 +1193,6 @@ impl Document {
             attrs: self.loaded.literal_attrs.heap_bytes(),
         }
     }
-}
-
-/// A formatted number with its integer digits in groups of three, separated
-/// by commas, as the current core's `<intComma>` groups one in English:
-/// `25236501.35` is `25,236,501.35`. Text that does not begin with a digit
-/// (after a minus sign), `NaN` or `∞`, is unchanged.
-fn group_digits(number: &str) -> String {
-    let (sign, rest) = match number.strip_prefix('-') {
-        Some(rest) => ("-", rest),
-        None => ("", number),
-    };
-    let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-    if digits == 0 {
-        return number.to_string();
-    }
-    let (int, tail) = rest.split_at(digits);
-    let mut out = String::from(sign);
-    for (k, ch) in int.chars().enumerate() {
-        if k > 0 && (digits - k) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out.push_str(tail);
-    out
 }
 
 /// A number as text the way the current core shows one: integers without a

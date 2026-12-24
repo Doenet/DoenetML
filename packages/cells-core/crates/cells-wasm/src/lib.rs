@@ -262,6 +262,15 @@ impl Core {
         self.doc.parse_math(text).map_err(|e| JsError::new(&e))
     }
 
+    /// The number typed text `text` is, as the current core evaluates a
+    /// math to a number (`3/4` is 0.75, `pi` is π; VALUES-2.8): what to
+    /// write to a math input bound to a number, in place of JS
+    /// `Number(text)`. NaN for text that is no real number, blank included
+    /// (CORE-REQUESTS row 173).
+    pub fn number_of_text(&mut self, text: &str) -> f64 {
+        self.doc.number_of_text(text)
+    }
+
     /// Parse math text typed into math input `input`: a list where it is a
     /// `<mathInput list>` (LISTS-1.7), else one value.
     pub fn parse_math_for(&mut self, input: u32, text: &str) -> Result<f64, JsError> {
@@ -1190,6 +1199,12 @@ impl Core {
             return None;
         }
         self.doc.function_numeric(CompIdx::new(idx), xs)
+    }
+
+    /// The text of the math a number cell's symbolic number stands for
+    /// (#3441); none for any other value.
+    pub fn symbolic_text(&self, cell: u32) -> Option<String> {
+        self.doc.symbolic_text(CellIdx::new(cell))
     }
 
     /// Text of the expression a math cell holds, for display.

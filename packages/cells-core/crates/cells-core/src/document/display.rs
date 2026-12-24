@@ -36,10 +36,15 @@ impl Document {
     pub fn display_settings(&self, c: CompIdx) -> (Display, Vec<CellIdx>) {
         let mut reads = Vec::new();
         let mut d = Display::default();
-        if self.component_type(c).def().flags.shows_rounded_digits {
+        let chain = self.settings_chain(c);
+        // A `<round>`'s 14 digits, its own or its value's source's in a
+        // list (LISTS-1.5, #4658), where no setting says otherwise.
+        if chain
+            .iter()
+            .any(|&k| self.component_type(k).def().flags.shows_rounded_digits)
+        {
             d.digits = 14.0;
         }
-        let chain = self.settings_chain(c);
         for &at in &chain {
             let digits = self.own_setting(at, SETTINGS[0], 1.0, &mut reads);
             let decimals = self.own_setting(at, SETTINGS[1], 1.0, &mut reads);
@@ -101,20 +106,16 @@ impl Document {
     }
 
     /// Where `c`'s display settings are looked for, nearest first: `c`
-    /// and its referents, then, for an entry of a list (a row, ADR 0041
-    /// decision 4), the list and its referents, so a list's settings fill
-    /// in what its entry does not write (as the current core's list
-    /// passes its settings to its entries); then, for a copy of a prop
-    /// (`<number extend="$c.radius"/>`), the prop's owner and its
-    /// referents, as the current core's prop copies shadow their owner's
-    /// settings (ADR 0107).
+    /// and its referents; for an entry of a list (a row, ADR 0041
+    /// decision 4), `c`, then the list and its referents, then `c`'s
+    /// referents, so what is written on the item wins, then what is
+    /// written on the list, then what its value brings (LISTS-1.5,
+    /// #4658); then, for a copy of a prop (`<number extend="$c.radius"/>`)
+    /// or a row made for a reference or element in a list, the component
+    /// it shows and its referents, as the current core's prop copies
+    /// shadow their owner's settings (ADR 0107).
     fn settings_chain(&self, c: CompIdx) -> Vec<CompIdx> {
         let mut chain = Vec::new();
-        let mut k = Some(c);
-        while let Some(at) = k {
-            chain.push(at);
-            k = self.components.referent(at);
-        }
         let from_each = |start: Option<CompIdx>, chain: &mut Vec<CompIdx>| {
             let mut k = start;
             while let Some(at) = k {
@@ -122,7 +123,17 @@ impl Document {
                 k = self.components.referent(at);
             }
         };
-        from_each(self.entry_list(c), &mut chain);
+        match self.entry_list(c) {
+            // An entry of a list: what is written on it, then on the list,
+            // then what its value brings, its referents' (LISTS-1.5,
+            // decided on #3250, #4658).
+            Some(list) => {
+                chain.push(c);
+                from_each(Some(list), &mut chain);
+                from_each(self.components.referent(c), &mut chain);
+            }
+            None => from_each(Some(c), &mut chain),
+        }
         // A copy of a prop, after its own and its referents', its owner's
         // (ADR 0107).
         let owner = chain
@@ -309,5 +320,26 @@ mod tests {
     fn a_missing_value_still_shows_the_blank() {
         let src = r#"<number name="n">$nothing</number>"#;
         assert_eq!(text(src, "n"), "\u{ff3f}");
+    }
+
+    #[test]
+    fn in_a_list_the_item_then_the_list_then_the_value_s_source_decide() {
+        // #4658, LISTS-1.5: what the value brings beats the list's usual
+        // default; the list's setting beats it; the item's own beats both.
+        let src = r#"<math name="a" displayDigits="5">1.41421356</math>
+<number displayDigits="5" name="n">3.14159265</number>
+<mathInput name="mi" prefill="3.14159265"/>
+<p name="p1"><list type="math">$a</list></p>
+<p name="p2"><list type="math" displayDigits="2">$a</list></p>
+<p name="p3"><list displayDigits="3"><number extend="$n"/></list></p>
+<p name="p4"><list displayDigits="3"><number extend="$n" displayDigits="4"/></list></p>
+<p name="p5"><list><round numDecimals="4">3.14159265</round> $mi</list></p>
+<p name="p6"><list displayDigits="2"><round numDecimals="4">3.14159265</round> $mi</list></p>"#;
+        assert_eq!(text(src, "p1"), "1.4142");
+        assert_eq!(text(src, "p2"), "1.4");
+        assert_eq!(text(src, "p3"), "3.14");
+        assert_eq!(text(src, "p4"), "3.142");
+        assert_eq!(text(src, "p5"), "3.1416, 3.14159265");
+        assert_eq!(text(src, "p6"), "3.1, 3.1");
     }
 }

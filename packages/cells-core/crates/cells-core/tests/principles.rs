@@ -633,23 +633,23 @@ fn lists_2_5_a_sort_or_shuffle_takes_one_type() {
     for (src, kinds) in [
         (
             r#"<sort><text>b</text><number>1</number></sort>"#,
-            "text, number",
+            "<text>, <number>",
         ),
         (
             r#"<shuffle><text>b</text><boolean>true</boolean></shuffle>"#,
-            "text, boolean",
+            "<text>, <boolean>",
         ),
         (
             r#"<number name="n">2</number><boolean name="b">true</boolean><sort>$n $b</sort>"#,
-            "number, boolean",
+            "<number>, <boolean>",
         ),
         (
             r#"<point name="P">(1,2)</point><sort>$P <number>1</number></sort>"#,
-            "point, number",
+            "<point>, <number>",
         ),
         (
             r#"<sort type="number">3 <text>b</text></sort>"#,
-            "number, text",
+            "<number>, <text>",
         ),
     ] {
         let (code, message) = load_error(src);
@@ -1356,8 +1356,9 @@ fn copies_1_4_a_conditional_in_a_copied_section_reads_its_own_input() {
 }
 
 /// REFERENCES-1.9 (#3839): an extend of what holds a conditional shows
-/// the case its original shows; one whose cases hold an input is refused,
-/// since its cases would be made anew.
+/// the case its original shows; one whose cases hold an input shows that
+/// input again, linked to its original's (ADR 0140 decision 3, #3868):
+/// what is typed in either is in both.
 #[test]
 fn references_1_9_an_extend_of_what_holds_a_conditional() {
     let mut doc = load(
@@ -1368,18 +1369,22 @@ fn references_1_9_an_extend_of_what_holds_a_conditional() {
     assert_eq!(text(&doc, "q"), "G: bye");
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "q"), "G: hi");
-    let doc = load(
-        r#"<booleanInput name="b"/><group name="g"><conditionalContent condition="$b"><mathInput/></conditionalContent></group>
-           <p>$g</p>"#,
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/><group name="g"><conditionalContent condition="$b"><mathInput name="mi"/></conditionalContent></group>
+           <p name="q">$g</p>"#,
     )
     .unwrap();
     assert!(
-        doc.diagnostics()
+        !doc.diagnostics()
             .iter()
             .any(|d| d.code == "cells-unsupported" && d.message.contains("conditional")),
         "{:?}",
         doc.diagnostics()
     );
+    type_into(&mut doc, "q.mi", "5");
+    assert_eq!((text(&doc, "g"), text(&doc, "q")), ("5".into(), "5".into()));
+    type_into(&mut doc, "g.mi", "7");
+    assert_eq!((text(&doc, "g"), text(&doc, "q")), ("7".into(), "7".into()));
 }
 
 /// REFERENCES-1.2 (#3868): a bare `$g` written in a case shows the group

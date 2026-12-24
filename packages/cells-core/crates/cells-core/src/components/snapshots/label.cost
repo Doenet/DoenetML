@@ -1,1 +1,10 @@
 a label holds its children, as a group does: cells 9 · essential 1 · constant 7 · instrs 1 · components 5
+its text writes its math as text, its latex as LaTeX: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
+a label of text takes a change to its text or latex: cells 28 · essential 11 · constant 11 · instrs 6 · components 5
+a label of one math reads its text and latex: cells 13 · essential 0 · constant 13 · instrs 0 · components 4
+whether it holds latex: cells 40 · essential 6 · constant 34 · instrs 0 · components 9
+an axis label's latex: cells 32 · essential 6 · constant 26 · instrs 0 · components 8
+a label for an answer with its inputs written in it is a warning: cells 46 · essential 12 · constant 20 · instrs 13 · components 6
+a label for what is no input or answer, or for two, is a warning: cells 38 · essential 12 · constant 20 · instrs 6 · components 8
+a label with for in a graph is a warning: cells 42 · essential 16 · constant 23 · instrs 3 · components 6
+a label for an answer making its input, or for an input, is no warning: cells 59 · essential 19 · constant 23 · instrs 16 · components 8

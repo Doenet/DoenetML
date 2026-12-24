@@ -175,6 +175,20 @@ pub(crate) fn prop_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellId
     doc.comp_cells(c).get(i).copied()
 }
 
+/// The cell of the echo `name` of `c` (ADR 0124): its type table's, or
+/// one planned in a port of no table where the document reads it.
+pub(crate) fn echo_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellIdx> {
+    let ty = doc.component_type(c);
+    match ty
+        .prop_defs()
+        .iter()
+        .position(|p| p.name == name && p.echo.is_some())
+    {
+        Some(i) => doc.comp_cells(c).get(i).copied(),
+        None => doc.echo_cell(c, name),
+    }
+}
+
 /// The cells of `c` after its type table's props (a polygon's vertices, a
 /// sort's order): what the bridge's `table.listCells` reads.
 pub(crate) fn list_cells(doc: &Document, c: CompIdx) -> &[CellIdx] {
@@ -312,6 +326,24 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         && let Some(source) = copied_row(doc, c)
     {
         return hidden_by_hide(r, source);
+    }
+    // A reference to an entry of a sort or a shuffle (`$s[k]`, a capped
+    // list's row) shows it, though the row is hidden while its operand is
+    // (LISTS-2.4, #2982).
+    let mut x = doc.components.referent(c);
+    let mut seen = 0;
+    while let Some(at) = x {
+        if doc
+            .parent(at)
+            .is_some_and(|p| doc.component_type(p).live_len().is_some())
+        {
+            return false;
+        }
+        seen += 1;
+        if seen > doc.n_components() {
+            break;
+        }
+        x = doc.components.referent(at);
     }
     let mut k = Some(c);
     while let Some(at) = k {

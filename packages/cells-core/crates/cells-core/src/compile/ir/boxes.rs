@@ -37,6 +37,11 @@ pub(in crate::compile) struct Boxes<'a> {
     restart: Option<Failure>,
     /// The stage running now, which boxes what it boxes (`enter`).
     stage: Stage,
+    /// References an earlier compile found an error on a tag (a name a
+    /// branch lacks, or gives another type, CHOICES-1.5): each names
+    /// nothing now, and the tag is made with the blank (DIAGNOSTICS-2.7,
+    /// #4594). Outlining hands them to the arenas.
+    pub(in crate::compile) naming_nothing: Option<&'a HashSet<NodeId>>,
 }
 
 /// What boxing records: the boxes' errors, and the failure to compile again
@@ -49,7 +54,15 @@ impl<'a> Boxes<'a> {
             here: HashSet::default(),
             restart: None,
             stage: Stage::Outline,
+            naming_nothing: None,
         }
+    }
+
+    /// The same record, with the references an earlier compile found name
+    /// nothing ([`Boxes::naming_nothing`]).
+    pub(in crate::compile) fn naming_nothing(mut self, refs: &'a HashSet<NodeId>) -> Self {
+        self.naming_nothing = Some(refs);
+        self
     }
 
     /// The same record, reading `prior` again: what a stage returns, its
@@ -62,6 +75,7 @@ impl<'a> Boxes<'a> {
             here: self.here,
             restart: self.restart,
             stage: self.stage,
+            naming_nothing: None,
         }
     }
 
@@ -267,7 +281,13 @@ impl Boxes<'_> {
             return;
         }
         self.drop_errors_on(&dead);
-        warnings.retain(|d| !d.node.is_some_and(|n| boxes.contains(&n)));
+        // A variants info is the document's, not the element's: kept here,
+        // and dropped by the compile's loop from a box no cycle made
+        // (`plan_and_check`, #4346).
+        warnings.retain(|d| {
+            d.node.is_none_or(|n| !boxes.contains(&n))
+                || crate::compile::variants::is_variant_stop(d.code)
+        });
     }
 
     /// Makes `e` a box in boxing's table: an `_error` element with no

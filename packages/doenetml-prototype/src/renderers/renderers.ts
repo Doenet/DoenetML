@@ -2,6 +2,10 @@ import React from "react";
 import { Label } from "./doenet/label";
 import type { GraphRenderers } from "./graph-renderers";
 import { graphRenderers, loadGraphRenderers } from "./load-graph-renderers";
+import {
+    loadPrefigureRenderers,
+    prefigureRenderers,
+} from "./load-prefigure-renderers";
 import { BasicComponent, BasicComponentWithPassthroughChildren } from "./types";
 import {
     Answer,
@@ -79,7 +83,6 @@ import {
     AnimateFromSequence,
     // graph-regions viewer group
     // values viewer group
-    Chart,
     OrbitalDiagramInput,
 } from "./doenet";
 
@@ -106,6 +109,38 @@ function LazyGraph(props: React.ComponentProps<BasicComponent<any>>) {
         React.createElement(GraphRenderer, props),
     );
 }
+/** The PreFigure renderer `name` (`doenet/prefigure.tsx`), a chunk of its
+ * own loaded only by a page that draws a PreFigure graph or a chart,
+ * behind a boundary of its own while it loads. */
+function fromPrefigureRenderers(
+    name: "PrefigureGraph" | "PrefigureChart",
+): BasicComponent<any> {
+    function FromPrefigureRenderers(
+        props: React.ComponentProps<BasicComponent<any>>,
+    ) {
+        const Component = (prefigureRenderers() ??
+            React.use(loadPrefigureRenderers()))[name];
+        return React.createElement(Component, props);
+    }
+    FromPrefigureRenderers.displayName = name;
+    return function Lazy(props: React.ComponentProps<BasicComponent<any>>) {
+        return React.createElement(
+            React.Suspense,
+            { fallback: null },
+            React.createElement(FromPrefigureRenderers, props),
+        );
+    };
+}
+const PrefigureGraph = fromPrefigureRenderers("PrefigureGraph");
+/** A graph: drawn by PreFigure with `renderer="prefigure"`, as
+ * `DoenetViewer` draws it, else on a JSXGraph board. */
+function GraphOrPrefigure(props: React.ComponentProps<BasicComponent<any>>) {
+    return props.node.data.props.renderer === "prefigure"
+        ? PrefigureGraph(props)
+        : LazyGraph(props);
+}
+/** A chart, drawn by PreFigure, as `DoenetViewer` draws it. */
+const LazyChart = fromPrefigureRenderers("PrefigureChart");
 const GraphInGraph = fromGraphRenderers("GraphInGraph");
 const BooleanInputInGraph = fromGraphRenderers("BooleanInputInGraph");
 const ButtonInGraph = fromGraphRenderers("ButtonInGraph");
@@ -119,6 +154,7 @@ const AngleInGraph = fromGraphRenderers("AngleInGraph");
 const CircleInGraph = fromGraphRenderers("CircleInGraph");
 const CobwebPolylineInGraph = fromGraphRenderers("CobwebPolylineInGraph");
 const FieldInGraph = fromGraphRenderers("FieldInGraph");
+const ImageInGraph = fromGraphRenderers("ImageInGraph");
 const LegendInGraph = fromGraphRenderers("LegendInGraph");
 const LineInGraph = fromGraphRenderers("LineInGraph");
 const LineSegmentInGraph = fromGraphRenderers("LineSegmentInGraph");
@@ -287,7 +323,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     fractionInput: { component: FractionInput, passthroughChildren: true },
     function: { component: M },
     gcd: { component: M },
-    graph: { component: LazyGraph },
+    graph: { component: GraphOrPrefigure },
     hasSameFactoring: { component: Boolean },
     hint: { component: Hint, passthroughChildren: true },
     hr: { component: _PassThroughWithTag },
@@ -459,7 +495,7 @@ export const TEXT_MODE_COMPONENTS: RendererObject = {
     regionBetweenCurves: GraphOnly,
     regionBetweenCurveXAxis: GraphOnly,
     // values viewer group
-    chart: { component: Chart, passthroughChildren: true },
+    chart: { component: LazyChart },
     orbitalDiagramInput: { component: OrbitalDiagramInput },
     // A substitute over math (one over text is sent as a text).
     substitute: { component: M },
@@ -556,6 +592,8 @@ export const GRAPH_MODE_COMPONENTS: RendererObject = {
     triggerSet: { component: ButtonInGraph },
     updateValue: { component: ButtonInGraph },
     circle: { component: CircleInGraph },
+    // An image at its anchor (#2920).
+    image: { component: ImageInGraph },
     legend: { component: LegendInGraph },
     line: { component: LineInGraph },
     lineSegment: { component: LineSegmentInGraph },

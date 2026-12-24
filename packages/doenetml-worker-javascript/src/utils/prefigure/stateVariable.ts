@@ -22,7 +22,7 @@ interface DescendantDependency {
 const LIST_ENTRY_TYPES = new Set(["point", "vector"]);
 
 // PreFigure conversion architecture and extension guide:
-// see src/utils/prefigure/README.md
+// see packages/utils/src/prefigure/README.md
 
 // Curve descendants are pulled into a dedicated shared state variable so the
 // descendant traversal happens once and its results are reused by both

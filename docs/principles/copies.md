@@ -174,14 +174,6 @@ steps:
       expect: { shows: "[false] t: [hi] m: [7]" }
     - do: reload
       expect: { shows: "[false] t: [hi] m: [7]" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after step 1 (typeMath): Error: "cp.a" does not resolve'
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -214,16 +206,16 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3840, #3881"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
+        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load); an extend of a <conditionalContent> is refused"
         fails:
             - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (reload): shows"
             - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
+            - "after step 1 (setBoolean): shows"
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
+            - "after step 2 (reload): shows"
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
             - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
@@ -250,13 +242,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>, and the copies of it are boxed"
+        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load), so cc2 shows nothing"
         fails:
             - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (reload): shows"
             - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
+            - "after step 2 (reload): shows"
             - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
@@ -340,19 +332,6 @@ steps:
               - { ref: "$sec4.r[2].ans.creditAchieved", value: 0 }
               - { ref: "$sec4.r[2].ans.submittedResponse", value: 14 }
               - { ref: "$sec2.r[1].ans.submittedResponse", value: 12 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a section copy holding a sequence, or a repeat, is uncopyable: typing into sec3's answer throws"
-        fails:
-            - "after the load: shows"
-            - "after step 2 (submit): shows"
-            - "after step 4 (submit): shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec3\"'
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\"'
-            - 'unexpected error cells-unknown-prop at "$sec3.r[1].ans.creditAchieved"'
-            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
-            - 'after step 5 (typeMath): Error: "sec3.r[1].ans" does not resolve'
 ```
 
 ```yaml case
@@ -434,15 +413,6 @@ expectedFailures:
         reason: "with a copy in the document, the last submission is saved after the save returns, so the reload right after it loses it"
         fails:
             - "after step 12 (reload): $sec4.r[1].ans.submittedResponse is"
-    cells:
-        ref: "#3015, #4645"
-        reason: "a copy of a section holding a copy of the repeat is refused; in the copy of sec1 the repeat doesn't follow the copy's own n, so typing into its second answer throws"
-        fails:
-            - "c shows"
-            - 'unexpected error cells-uncopyable-type at "<section name=\"sec4\" copy=\"$sec2\"/>"'
-            - 'unexpected error cells-unknown-prop at "$sec4.r[1].ans.creditAchieved"'
-            - 'after step 8 (typeMath): Error: "sec3.r[2].ans" does not resolve'
-            - "after a save and reload: "
 ```
 
 ```yaml case
@@ -960,136 +930,112 @@ expectedFailures:
         ref: "#4444, #4498"
         reason: "a math made with state from a list entry is refused (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
         fails:
-            - "after the load: shows"
-            - "after the load: $m1c.hide is"
-            - "after the load: $m2c.hide is"
-            - "after the load: $m3c.hide is"
-            - "after the load: $c1.hide is"
-            - "after the load: $c2.hide is"
-            - "after the load: $c3.hide is"
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after the load: shows'
+            - 'after the load: $m1c.hide is'
+            - 'after the load: $m2c.hide is'
+            - 'after the load: $m3c.hide is'
+            - 'after the load: $c1.hide is'
+            - 'after the load: $c2.hide is'
+            - 'after the load: $c3.hide is'
             - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 1 (setBoolean): $p1.hide is"
-            - "after step 1 (setBoolean): $m1c.hide is"
-            - "after step 1 (setBoolean): $m2c.hide is"
-            - "after step 1 (setBoolean): $m3c.hide is"
-            - "after step 1 (setBoolean): $c1.hide is"
-            - "after step 1 (setBoolean): $c2.hide is"
-            - "after step 1 (setBoolean): $c3.hide is"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 1 (setBoolean): $p1.hide is'
+            - 'after step 1 (setBoolean): $m1c.hide is'
+            - 'after step 1 (setBoolean): $m2c.hide is'
+            - 'after step 1 (setBoolean): $m3c.hide is'
+            - 'after step 1 (setBoolean): $c1.hide is'
+            - 'after step 1 (setBoolean): $c2.hide is'
+            - 'after step 1 (setBoolean): $c3.hide is'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 2 (setBoolean): $p1.hide is"
-            - "after step 2 (setBoolean): $p2.hide is"
-            - "after step 2 (setBoolean): $m1c.hide is"
-            - "after step 2 (setBoolean): $m2c.hide is"
-            - "after step 2 (setBoolean): $m3c.hide is"
-            - "after step 2 (setBoolean): $c1.hide is"
-            - "after step 2 (setBoolean): $c2.hide is"
-            - "after step 2 (setBoolean): $c3.hide is"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 2 (setBoolean): $p1.hide is'
+            - 'after step 2 (setBoolean): $p2.hide is'
+            - 'after step 2 (setBoolean): $m1c.hide is'
+            - 'after step 2 (setBoolean): $m2c.hide is'
+            - 'after step 2 (setBoolean): $m3c.hide is'
+            - 'after step 2 (setBoolean): $c1.hide is'
+            - 'after step 2 (setBoolean): $c2.hide is'
+            - 'after step 2 (setBoolean): $c3.hide is'
             - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 3 (setBoolean): $p1.hide is"
-            - "after step 3 (setBoolean): $p2.hide is"
-            - "after step 3 (setBoolean): $m1c.hide is"
-            - "after step 3 (setBoolean): $m2c.hide is"
-            - "after step 3 (setBoolean): $m3c.hide is"
-            - "after step 3 (setBoolean): $c1.hide is"
-            - "after step 3 (setBoolean): $c2.hide is"
-            - "after step 3 (setBoolean): $c3.hide is"
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 3 (setBoolean): $p1.hide is'
+            - 'after step 3 (setBoolean): $p2.hide is'
+            - 'after step 3 (setBoolean): $m1c.hide is'
+            - 'after step 3 (setBoolean): $m2c.hide is'
+            - 'after step 3 (setBoolean): $m3c.hide is'
+            - 'after step 3 (setBoolean): $c1.hide is'
+            - 'after step 3 (setBoolean): $c2.hide is'
+            - 'after step 3 (setBoolean): $c3.hide is'
             - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 4 (setBoolean): $p1.hide is"
-            - "after step 4 (setBoolean): $p2.hide is"
-            - "after step 4 (setBoolean): $m1c.hide is"
-            - "after step 4 (setBoolean): $m2c.hide is"
-            - "after step 4 (setBoolean): $m3c.hide is"
-            - "after step 4 (setBoolean): $c1.hide is"
-            - "after step 4 (setBoolean): $c2.hide is"
-            - "after step 4 (setBoolean): $c3.hide is"
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 4 (setBoolean): $p1.hide is'
+            - 'after step 4 (setBoolean): $p2.hide is'
+            - 'after step 4 (setBoolean): $m1c.hide is'
+            - 'after step 4 (setBoolean): $m2c.hide is'
+            - 'after step 4 (setBoolean): $m3c.hide is'
+            - 'after step 4 (setBoolean): $c1.hide is'
+            - 'after step 4 (setBoolean): $c2.hide is'
+            - 'after step 4 (setBoolean): $c3.hide is'
             - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 5 (setBoolean): shows"
-            - "after step 5 (setBoolean): $p1.hide is"
-            - "after step 5 (setBoolean): $p2.hide is"
-            - "after step 5 (setBoolean): $p3.hide is"
-            - "after step 5 (setBoolean): $m1c.hide is"
-            - "after step 5 (setBoolean): $m2c.hide is"
-            - "after step 5 (setBoolean): $m3c.hide is"
-            - "after step 5 (setBoolean): $c1.hide is"
-            - "after step 5 (setBoolean): $c2.hide is"
-            - "after step 5 (setBoolean): $c3.hide is"
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 5 (setBoolean): shows'
+            - 'after step 5 (setBoolean): $p1.hide is'
+            - 'after step 5 (setBoolean): $p2.hide is'
+            - 'after step 5 (setBoolean): $p3.hide is'
+            - 'after step 5 (setBoolean): $m1c.hide is'
+            - 'after step 5 (setBoolean): $m2c.hide is'
+            - 'after step 5 (setBoolean): $m3c.hide is'
+            - 'after step 5 (setBoolean): $c1.hide is'
+            - 'after step 5 (setBoolean): $c2.hide is'
+            - 'after step 5 (setBoolean): $c3.hide is'
             - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 6 (reload): shows"
-            - "after step 6 (reload): $p1.hide is"
-            - "after step 6 (reload): $p2.hide is"
-            - "after step 6 (reload): $p3.hide is"
-            - "after step 6 (reload): $m1c.hide is"
-            - "after step 6 (reload): $m2c.hide is"
-            - "after step 6 (reload): $m3c.hide is"
-            - "after step 6 (reload): $c1.hide is"
-            - "after step 6 (reload): $c2.hide is"
-            - "after step 6 (reload): $c3.hide is"
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 6 (reload): shows'
+            - 'after step 6 (reload): $p1.hide is'
+            - 'after step 6 (reload): $p2.hide is'
+            - 'after step 6 (reload): $p3.hide is'
+            - 'after step 6 (reload): $m1c.hide is'
+            - 'after step 6 (reload): $m2c.hide is'
+            - 'after step 6 (reload): $m3c.hide is'
+            - 'after step 6 (reload): $c1.hide is'
+            - 'after step 6 (reload): $c2.hide is'
+            - 'after step 6 (reload): $c3.hide is'
             - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 7 (setBoolean): $p2.hide is"
-            - "after step 7 (setBoolean): $p3.hide is"
-            - "after step 7 (setBoolean): $m1c.hide is"
-            - "after step 7 (setBoolean): $m2c.hide is"
-            - "after step 7 (setBoolean): $m3c.hide is"
-            - "after step 7 (setBoolean): $c1.hide is"
-            - "after step 7 (setBoolean): $c2.hide is"
-            - "after step 7 (setBoolean): $c3.hide is"
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 7 (setBoolean): $p2.hide is'
+            - 'after step 7 (setBoolean): $p3.hide is'
+            - 'after step 7 (setBoolean): $m1c.hide is'
+            - 'after step 7 (setBoolean): $m2c.hide is'
+            - 'after step 7 (setBoolean): $m3c.hide is'
+            - 'after step 7 (setBoolean): $c1.hide is'
+            - 'after step 7 (setBoolean): $c2.hide is'
+            - 'after step 7 (setBoolean): $c3.hide is'
             - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 8 (setBoolean): $p3.hide is"
-            - "after step 8 (setBoolean): $m1c.hide is"
-            - "after step 8 (setBoolean): $m2c.hide is"
-            - "after step 8 (setBoolean): $m3c.hide is"
-            - "after step 8 (setBoolean): $c1.hide is"
-            - "after step 8 (setBoolean): $c2.hide is"
-            - "after step 8 (setBoolean): $c3.hide is"
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 8 (setBoolean): $p3.hide is'
+            - 'after step 8 (setBoolean): $m1c.hide is'
+            - 'after step 8 (setBoolean): $m2c.hide is'
+            - 'after step 8 (setBoolean): $m3c.hide is'
+            - 'after step 8 (setBoolean): $c1.hide is'
+            - 'after step 8 (setBoolean): $c2.hide is'
+            - 'after step 8 (setBoolean): $c3.hide is'
             - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 9 (setBoolean): $p3.hide is"
-            - "after step 9 (setBoolean): $m1c.hide is"
-            - "after step 9 (setBoolean): $m2c.hide is"
-            - "after step 9 (setBoolean): $m3c.hide is"
-            - "after step 9 (setBoolean): $c1.hide is"
-            - "after step 9 (setBoolean): $c2.hide is"
-            - "after step 9 (setBoolean): $c3.hide is"
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 9 (setBoolean): $p3.hide is'
+            - 'after step 9 (setBoolean): $m1c.hide is'
+            - 'after step 9 (setBoolean): $m2c.hide is'
+            - 'after step 9 (setBoolean): $m3c.hide is'
+            - 'after step 9 (setBoolean): $c1.hide is'
+            - 'after step 9 (setBoolean): $c2.hide is'
+            - 'after step 9 (setBoolean): $c3.hide is'
             - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 10 (setBoolean): $p3.hide is"
-            - "after step 10 (setBoolean): $m1c.hide is"
-            - "after step 10 (setBoolean): $m2c.hide is"
-            - "after step 10 (setBoolean): $m3c.hide is"
-            - "after step 10 (setBoolean): $c1.hide is"
-            - "after step 10 (setBoolean): $c2.hide is"
-            - "after step 10 (setBoolean): $c3.hide is"
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 10 (setBoolean): $p3.hide is'
+            - 'after step 10 (setBoolean): $m1c.hide is'
+            - 'after step 10 (setBoolean): $m2c.hide is'
+            - 'after step 10 (setBoolean): $m3c.hide is'
+            - 'after step 10 (setBoolean): $c1.hide is'
+            - 'after step 10 (setBoolean): $c2.hide is'
+            - 'after step 10 (setBoolean): $c3.hide is'
             - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
-            - "after step 11 (setBoolean): shows"
-            - "after step 11 (setBoolean): $m1c.hide is"
-            - "after step 11 (setBoolean): $m2c.hide is"
-            - "after step 11 (setBoolean): $m3c.hide is"
-            - "after step 11 (setBoolean): $c1.hide is"
-            - "after step 11 (setBoolean): $c2.hide is"
-            - "after step 11 (setBoolean): $c3.hide is"
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\" name=\"m1c\"/>"'
+            - 'after step 11 (setBoolean): shows'
+            - 'after step 11 (setBoolean): $m1c.hide is'
+            - 'after step 11 (setBoolean): $m2c.hide is'
+            - 'after step 11 (setBoolean): $m3c.hide is'
+            - 'after step 11 (setBoolean): $c1.hide is'
+            - 'after step 11 (setBoolean): $c2.hide is'
+            - 'after step 11 (setBoolean): $c3.hide is'
             - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[3]\" name=\"m3c\"/>"'
 ```
 
 ```yaml case
@@ -1114,16 +1060,16 @@ expectedFailures:
         ref: "ADR 0128"
         reason: "accepted divergence: a copyWithState of a repeat is refused, as its iterations would have to start from the source's state, which a linked rebuild links instead of seeding (ADR 0128, Consequences)"
         fails:
-            - 'after the load: unexpected error cells-banned at ""'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at ""'
-            - 'after step 2 (click): unexpected error cells-banned at ""'
-            - 'after step 3 (drag): unexpected error cells-banned at ""'
-            - "after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)"
-            - "after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)"
-            - "after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)"
-            - "after step 4 (setBoolean): $cc.rc[1].t.hide is"
-            - "after step 4 (setBoolean): $cc.rc[2].t.hide is"
-            - 'after step 4 (setBoolean): unexpected error cells-banned at ""'
+            - 'after step 4 (setBoolean): renders $cc.rc[1].g: it does not resolve (notFound)'
+            - 'after step 4 (setBoolean): renders $cc.rc[1].n: it does not resolve (notFound)'
+            - 'after step 4 (setBoolean): renders $cc.rc[2].n: it does not resolve (notFound)'
+            - 'after step 4 (setBoolean): $cc.rc[1].t.hide is'
+            - 'after step 4 (setBoolean): $cc.rc[2].t.hide is'
+            - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 2 (click): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 3 (drag): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$r\" name=\"rc\"/>"'
 ```
 
 ### COPIES-1.3: a `copyWithState` keeps the source's random choices, however deep; what changes a choice is an error
@@ -1344,8 +1290,8 @@ steps:
     - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
 expectedFailures:
     cells:
-        ref: "#4437, #4438"
-        reason: "$c.h is an unknown property, and a value typed into the source reaches the copy"
+        ref: "#4438"
+        reason: "$c.h names the source's h, not the copy's own counterpart, so a value typed into either reaches both"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -1464,8 +1410,8 @@ steps:
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
 expectedFailures:
     cells:
-        ref: "#4422, #4419"
-        reason: "a tag made from a collect's entry is refused, and the point's displayDigits from a reference is ignored"
+        ref: "#4419"
+        reason: "the point's displayDigits from a reference is ignored"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -1474,10 +1420,6 @@ expectedFailures:
             - "after step 2 (setBoolean): p shows"
             - "after step 2 (setBoolean): q shows"
             - "after step 3 (setBoolean): s shows"
-            - 'after the load: unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-not-indexable at "<math extend=\"$col[$i]\" simplify/>"'
 ```
 
 ```yaml case
@@ -1822,18 +1764,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4554, #3477"
-        reason: "simplify after a copy of a math is unsupported, and a copy of a math's value doesn't keep how it was simplified and expanded"
+        reason: "a copy of a math's value as a <math> is refused (cells-unsupported), so it shows nothing and keeps nothing of how the math was simplified and expanded"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 1 (click): q shows"
-            - 'after step 1 (click): unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 2 (setBoolean): p shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 3 (click): p shows"
-            - 'after step 3 (click): unexpected error cells-unsupported at "$mc.simplify"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
-            - "after step 2 (setBoolean): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u1\\\" target=\\\"$m.expand\\\" newValue=\\\"true\\\" type=\\\"boolean\\\"/>\""
+            - 'unexpected error cells-unsupported at "<math name=\"mc\" copy=\"$m.value\"/>"'
+            - "q shows"
+            - 'unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
+            - "p shows"
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -2299,10 +2235,6 @@ expectedFailures:
             - 'after the load: no warning at "condition=\"1=1\""'
             - 'after the load: no warning at "condition=\"1=2\""'
             - 'after the load: no warning at "condition=\"1>2\""'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c1\" condition=\"1=1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c2\" condition=\"1=2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c3\" condition=\"1>2\"/>"'
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c4\"/>"'
 ```
 
 ```yaml case
@@ -2337,10 +2269,10 @@ expectedFailures:
         ref: "#4752"
         reason: "a copy of a conditionalContent is refused"
         fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"><text>more</text></conditionalContent>"'
-            - "after step 1 (setBoolean): q shows"
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<conditionalContent copy=\"$c\" condition=\"true\"><text>more</text></conditionalContent>"'
+            - 'after the load: q shows'
+            - 'after step 1 (setBoolean): q shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"true\""'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "condition=\"true\""'
 ```
 
 ```yaml case
@@ -2450,13 +2382,6 @@ steps:
       name: a
       value: "3"
       expect: { shows: "[3] y = 3 x" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "the line's equation shows rescaled (0 = -0.4 x + 0.2 y)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2490,17 +2415,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4438, #2989"
-        reason: "a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so the input bound to the copy's entry is refused and typing into it throws"
+        reason: "a copy of an extended list stays linked: a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so $P.xs extends as an entry too many, the last blank, and the copy of it and the input bound to its entry are empty"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"mcex1\" bindValueTo=\"$cex[1]\"/>"'
-            - "after step 4 (typeMath): Error"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (reload): shows"
 ```
 
 ```yaml case
@@ -2519,16 +2441,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "the extend holds the repeat's values, but simplified (2, 4), and an index into it or its copy reads the whole list or a blank, so neither input writes"
+        reason: "the extend and its copy are the list of the repeat's values, but simplified (2, 4), and an entry of either takes no write, since the iteration's 2$v is not inverted: both inputs snap back"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"ic\" bindValueTo=\"$c[1]\"/>"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (typeMath): shows'
+            - 'after step 3 (reload): shows'
 ```
 
 ```yaml case
@@ -2579,160 +2497,36 @@ expectedFailures:
         ref: "#2982, #4597, #4747, #4749, #4766"
         reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
         fails:
-            - 'after step 1 (setBoolean): pb shows'
             - 'after the load: pa shows'
             - 'after the load: v shows'
-            - 'after the load: u shows'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after the load: unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
-            - 'after the load: unexpected error doenet-e0090 at "unordered=\"$bl\""'
-            - 'after the load: unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$le.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cP.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$dd.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$edd.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ge.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$gcc.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$eh.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ch.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cch.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cm.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$k.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$k.styleNumber"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ks.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ul.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$uc.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ue.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$um.hidden"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ucm.hidden"'
             - 'after step 1 (setBoolean): pa shows'
             - 'after step 1 (setBoolean): v shows'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
-            - 'after step 1 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
-            - 'after step 2 (setBoolean): u shows'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
-            - 'after step 2 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
-            - 'after step 3 (setBoolean): u shows'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
-            - 'after step 3 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
-            - 'after step 3 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
             - 'after step 4 (setBoolean): u shows'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$eP\" name=\"cP\"/>"'
             - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<list copy=\"$ch\" name=\"cch\"/>"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0090 at "unordered=\"$bl\""'
-            - 'after step 4 (setBoolean): unexpected error cells-boxed-referent at "<math copy=\"$um\" name=\"ucm\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$le.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$c.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$cP.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$d.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$dd.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$edd.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ge.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$gcc.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$eh.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ch.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$cch.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$cm.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$k.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$k.styleNumber"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ks.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ul.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$uc.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ue.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$um.hidden"'
-            - 'after step 4 (setBoolean): unexpected error cells-unknown-prop at "$ucm.hidden"'
 ```
 
 ### COPIES-2.2: a copy may make a different tag only between related types, by the same table as an extend
@@ -2899,7 +2693,6 @@ expectedFailures:
             - 'after the load: no error at "<repeat copyWithState=\"$n.value\"/>" quoting ["$n.value","<repeat>"]'
             - 'after the load: no error at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>" quoting ["$srn","<sampleRandomNumbers>"]'
             - 'after the load: no error at "<selectRandomNumbers extend=\"$sarn\"/>" quoting ["$sarn","<selectRandomNumbers>"]'
-            - 'after the load: no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$r[1]\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat copy=\"$h\"/>"'
@@ -2908,7 +2701,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<repeat copyWithState=\"$n.value\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>"'
             - 'after the load: unexpected error cells-path-too-deep at "<selectRandomNumbers extend=\"$sarn\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
             - 'after step 1 (setBoolean): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
             - 'after step 1 (setBoolean): no error at "<repeat extend=\"$r[1]\"/>" quoting ["$r[1]","<repeat>"]'
             - 'after step 1 (setBoolean): no error at "<repeat copy=\"$h\"/>" quoting ["$h","<repeat>"]'
@@ -2917,7 +2709,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): no error at "<repeat copyWithState=\"$n.value\"/>" quoting ["$n.value","<repeat>"]'
             - 'after step 1 (setBoolean): no error at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>" quoting ["$srn","<sampleRandomNumbers>"]'
             - 'after step 1 (setBoolean): no error at "<selectRandomNumbers extend=\"$sarn\"/>" quoting ["$sarn","<selectRandomNumbers>"]'
-            - 'after step 1 (setBoolean): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$r[1]\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copy=\"$h\"/>"'
@@ -2926,7 +2717,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat copyWithState=\"$n.value\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<selectRandomNumbers extend=\"$sarn\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
             - 'after step 2 (reload): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
             - 'after step 2 (reload): no error at "<repeat extend=\"$r[1]\"/>" quoting ["$r[1]","<repeat>"]'
             - 'after step 2 (reload): no error at "<repeat copy=\"$h\"/>" quoting ["$h","<repeat>"]'
@@ -2935,7 +2725,6 @@ expectedFailures:
             - 'after step 2 (reload): no error at "<repeat copyWithState=\"$n.value\"/>" quoting ["$n.value","<repeat>"]'
             - 'after step 2 (reload): no error at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>" quoting ["$srn","<sampleRandomNumbers>"]'
             - 'after step 2 (reload): no error at "<selectRandomNumbers extend=\"$sarn\"/>" quoting ["$sarn","<selectRandomNumbers>"]'
-            - 'after step 2 (reload): no error at "<repeat extend=\"$n\"/>" quoting ["$n","<repeat>"]'
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$r[1]\"/>"'
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat copy=\"$h\"/>"'
@@ -2944,10 +2733,14 @@ expectedFailures:
             - 'after step 2 (reload): unexpected error cells-banned at "<repeat copyWithState=\"$n.value\"/>"'
             - 'after step 2 (reload): unexpected error cells-path-too-deep at "<sampleRandomNumbers name=\"e\" extend=\"$srn\"/>"'
             - 'after step 2 (reload): unexpected error cells-path-too-deep at "<selectRandomNumbers extend=\"$sarn\"/>"'
-            - 'after step 2 (reload): unexpected error cells-banned at "<repeat extend=\"$n\"/>"'
             - 'after step 3 (load): q shows'
-            - 'after step 3 (load): unexpected error cells-banned at "<select copy=\"$s\"/>"'
             - 'after step 3 (load): unexpected error cells-unknown-prop at "$c.numItems"'
+            - 'after the load: no error at "<sort extend=\"$r\"/>" quoting ["$r","<sort>'
+            - 'after the load: unexpected error cells-unsupported at "<sort extend=\"$r\"/>"'
+            - 'after step 1 (setBoolean): no error at "<sort extend=\"$r\"/>" quoting ["$r","<sort>'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<sort extend=\"$r\"/>"'
+            - 'after step 2 (reload): no error at "<sort extend=\"$r\"/>" quoting ["$r","<sort>'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<sort extend=\"$r\"/>"'
 ```
 
 ## Tier 3

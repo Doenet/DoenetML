@@ -160,7 +160,7 @@ impl Planning<'_> {
         let d = self.rd.dast;
         if typed_sequence(&self.rd, &row).is_some() {
             let pieces = self.typed_sequence_pieces(&row, kind)?;
-            return self.plan_repeat_over_pieces(t, e, kind, pieces);
+            return self.plan_repeat_over_pieces(t, e, kind, pieces, false);
         }
         let a = d
             .attr(row.attr_node(d, "for"), "for")
@@ -176,7 +176,9 @@ impl Planning<'_> {
             });
         for &n in d.attr_children(a) {
             if numbers && d.kind(n) == NodeKind::Element {
-                pieces.push(Source::constant(plain_number(d, n).expect("a number")));
+                // Given, not constant: an item written in `for` is
+                // authored, so it takes a change (INHERITANCE-2.3, #3819).
+                pieces.push(Source::given(plain_number(d, n).expect("a number")));
                 continue;
             }
             match d.kind(n) {
@@ -184,6 +186,10 @@ impl Planning<'_> {
                 // 0041, decision 9).
                 NodeKind::Macro => {
                     let p = self.rd.plan_ref(&mut self.ar, t, scope, n)?;
+                    // One that names nothing is no item (DIAGNOSTICS-2.4).
+                    if self.ar.refs[p.index()].names_nothing() {
+                        continue;
+                    }
                     // A group is its items, in its place (REPEATS-2.1).
                     if let Some(refs) = self.group_items_of(t, e, p)? {
                         for q in refs {
@@ -209,7 +215,7 @@ impl Planning<'_> {
                 }
             }
         }
-        self.plan_repeat_over_pieces(t, e, kind, pieces)
+        self.plan_repeat_over_pieces(t, e, kind, pieces, true)
     }
 
     /// The values of a `<repeatForSequence>` of letters (`kind` a text)
@@ -314,13 +320,16 @@ impl Planning<'_> {
     /// A repeat over `pieces`, values of `kind` each planned where the
     /// repeat sits: its count their number, a constant; each piece a
     /// hidden port of the repeat; its item's value a choose over them by
-    /// the iteration's position.
+    /// the iteration's position. When `authored`, a piece written as a
+    /// value is given by its position, so a change to it is saved by that
+    /// position and a reload keeps it (INHERITANCE-2.3, #3819).
     pub(super) fn plan_repeat_over_pieces(
         &mut self,
         t: TemplateId,
         e: ElemId,
         kind: EntryKind,
         pieces: Vec<Source>,
+        authored: bool,
     ) -> Result<()> {
         let own_type = self.rd.own_row(t, e).component_type;
         let n = pieces.len();
@@ -331,7 +340,22 @@ impl Planning<'_> {
             )));
         }
         let mut wiring = ElemWiring::of(own_type);
-        let ports: Vec<Port> = pieces.into_iter().map(|s| wiring.hidden(s)).collect();
+        let ports: Vec<Port> = pieces
+            .into_iter()
+            .enumerate()
+            .map(|(k, s)| {
+                let id = GivenId::Children(k as u32);
+                match s {
+                    Source::Leaf(Leaf::Given(v)) if authored => {
+                        wiring.hidden_wire(Wire::given(id, v))
+                    }
+                    Source::Leaf(Leaf::GivenText(Some(text))) if authored => {
+                        wiring.hidden_wire(Wire::given_text(id, text))
+                    }
+                    s => wiring.hidden(s),
+                }
+            })
+            .collect();
         wiring.set_public_sources(prop::repeat_for::Props {
             count: Source::constant(n as f64),
             numItems: Source::own(prop::repeat_for::Props::PORTS.count),
@@ -339,6 +363,10 @@ impl Planning<'_> {
             products: repeat_products(),
             hide: self.repeat_hide(t, e),
         });
+        // The authored pieces, saved by their positions.
+        if !wiring.given().is_empty() {
+            self.planned.given.insert((t, e), wiring.given().clone());
+        }
         self.tables[t.index()].plans[e.index()].props = wiring.finish().0;
         // The item, element 0 of the body when `valueName` names one, of
         // the type outlining settled: the piece at its position.
@@ -369,12 +397,18 @@ impl Planning<'_> {
         hidden.extend(ports.iter().map(|p| Source::port_of(repeat, p.index())));
         let mut args = vec![Arg::Own(Port::table(n_table))];
         args.extend((0..n).map(|k| Arg::Own(Port::table(n_table + 1 + k))));
-        let value = Source::op(
-            OpSpec::Vec(VecOp::Choose {
-                n: crate::limits::byte(n),
-            }),
-            args,
-        );
+        let value = match (n, kind) {
+            // No pieces (a `for` naming nothing): an item no iteration
+            // makes, a blank of its kind.
+            (0, EntryKind::Text) => Source::Leaf(Leaf::GivenText(None)),
+            (0, _) => Source::constant(crate::program::MISSING),
+            _ => Source::op(
+                OpSpec::Vec(VecOp::Choose {
+                    n: crate::limits::byte(n),
+                }),
+                args,
+            ),
+        };
         let mut props: Vec<Source> = (0..n_table)
             .map(|i| {
                 if i == port {
@@ -440,7 +474,7 @@ impl Planning<'_> {
                 Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, &text()))))
             }
             EntryKind::Boolean if no_refs => {
-                Source::constant(if text().trim().eq_ignore_ascii_case("true") {
+                Source::given(if text().trim().eq_ignore_ascii_case("true") {
                     1.0
                 } else {
                     0.0

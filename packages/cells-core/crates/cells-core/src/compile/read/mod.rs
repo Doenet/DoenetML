@@ -29,6 +29,7 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
+pub(in crate::compile) use points::PointDims;
 mod reader;
 mod rebase;
 mod refs;
@@ -48,5 +49,6 @@ pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};
 pub(in crate::compile) use rebase::{Rebaser, enters_template};
 pub(in crate::compile) use refs::{GridLines, is_index_expr, names_whole_grid, record_read};
 pub(in crate::compile) use types::Typed;
+pub(in crate::compile) use value_elems::shows_notation;
 pub(crate) use values::ValueKind;
 pub(in crate::compile) use values::literal_value;

@@ -6,9 +6,9 @@ a circuit's numbering must step by one, not any offset: cells 60 · essential 14
 a circuit of one problem: cells 34 · essential 8 · constant 18 · instrs 7 · components 8
 the order drawn is a permutation, the same at each load: cells 73 · essential 17 · constant 32 · instrs 23 · components 23
 attempts, a disabled pretzel and a hand-graded one: cells 86 · essential 24 · constant 29 · instrs 31 · components 22
-a section-wide check work submits its pretzels, and scores them: cells 95 · essential 21 · constant 28 · instrs 41 · components 11
+a section-wide check work submits its pretzels, and scores them: cells 96 · essential 22 · constant 28 · instrs 41 · components 11
 a problem without a statement or an answer: cells 44 · essential 11 · constant 17 · instrs 15 · components 12
 a circuit whose first problem is a distractor: cells 45 · essential 11 · constant 20 · instrs 13 · components 13
 the most problems, shuffled: cells 305 · essential 65 · constant 131 · instrs 108 · components 104
 one problem more than it holds: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
-a pretzel's and a matching's submitLabel: cells 76 · essential 17 · constant 32 · instrs 25 · components 18
+a pretzel's and a matching's submitLabel: cells 78 · essential 17 · constant 34 · instrs 25 · components 18

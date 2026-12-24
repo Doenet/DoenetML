@@ -39,12 +39,6 @@ expect:
 name: the categories are in the order a sort puts them
 doenetML: <setup><tally name="t">x 1 x ∞</tally></setup><p>$t</p><p>$t.categories[1] $t.categories[2] $t.categories[3]</p>
 expect: { shows: "1, 1, 2 1 \\infty x" }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "the categories are in another order: 1, x, \u221e"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -81,12 +75,6 @@ principle: LISTS-2.5
 name: a blank is no category and isn't counted
 doenetML: <p><tally><number>1</number><math/><number>1</number></tally></p>
 expect: { shows: "2" }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "a blank is counted, as a category of its own"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -258,12 +246,6 @@ expect:
     shows: "2, 0"
     diagnostics:
         - { level: info, marks: <tally categories="1 2">1 3 1</tally> }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<tally categories=\"1 2\">1 3 1</tally>"'
 ```
 
 ```yaml case
@@ -367,23 +349,17 @@ steps:
               - { level: warning, marks: '<tally type="math" categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
 expectedFailures:
     cells:
-        ref: "#4180, #4535"
-        reason: "categories aren't read as maths (a math referenced, 2x and 2*x), and a tally gives no info or warning"
+        ref: "#4180"
+        reason: "a math with splitSymbols false isn't its category named by reference, a math of type text equals its category written as text, and no info where a component or a reference decides it"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "<tally categories=\"(1,2)\">(1,2) (3,4) (1,2)'
             - 'after the load: no info at "<tally type=\"text\" categories=\"x+1\"><'
             - 'after the load: no info at "<tally categories=\"$c\"><math splitSymbols=\'
             - 'after the load: no info at "<tally categories=\"$c\">xy</tally>"'
-            - 'after the load: no warning at "<tally categories=\"2x 2*x\">2x 2*x</tally>"'
-            - 'after the load: no warning at "<tally type=\"math\" categories=\"2x 2*x\">'
             - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no info at "<tally categories=\"(1,2)\">(1,2) (3,4) (1,2)'
             - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"x+1\"><'
             - 'after step 1 (reload): no info at "<tally categories=\"$c\"><math splitSymbols=\'
             - 'after step 1 (reload): no info at "<tally categories=\"$c\">xy</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"2x 2*x\">2x 2*x</tally>"'
-            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"2x 2*x\">'
 ```
 
 ## As the document runs
@@ -451,13 +427,4 @@ steps:
       name: n
       value: "9"
       expect: { shows: "[9] 3, 3, 3 | 0 1 2 | 3, 3, 3" }
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat in a list is an error, cells-no-default-prop, so the tally has no items"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```

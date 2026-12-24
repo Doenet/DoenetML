@@ -135,6 +135,11 @@ impl Planning<'_> {
     ) -> Result<()> {
         let mut refs = Vec::new();
         self.group_item_refs(t, e, fp, rt, g, &mut refs)?;
+        // Nothing among its children names anything (`$nothing`): no
+        // iterations, its references' errors their own (DIAGNOSTICS-2.4).
+        if refs.is_empty() && self.item_kind(t, e).is_err() {
+            return self.plan_repeat_of_nothing(t, e);
+        }
         // The kind outlining settled for the item; with no item, the
         // pieces are read by nothing but their count.
         let item = self
@@ -161,7 +166,7 @@ impl Planning<'_> {
                 }
             })
             .collect();
-        self.plan_repeat_over_pieces(t, e, kind, pieces)
+        self.plan_repeat_over_pieces(t, e, kind, pieces, false)
     }
 
     /// The references, planned from template `t` where repeat `e` sits,
@@ -208,10 +213,13 @@ impl Planning<'_> {
                 Child::Macro(id) => {
                     let node = self.rd.ref_children(rt)[id.index()].node;
                     let scope = self.rd.child_scope(rt, g);
-                    (
-                        self.rd.plan_ref_naming(&mut self.ar, rt, scope, node)?,
-                        false,
-                    )
+                    match self.rd.plan_ref_naming(&mut self.ar, rt, scope, node) {
+                        Ok(q) => (q, false),
+                        // One that names nothing is no item: its own
+                        // error is at it (DIAGNOSTICS-2.4).
+                        Err(Error::UnknownName(_)) => continue,
+                        Err(err) => return Err(err),
+                    }
                 }
             };
             // An item planned where the group sits is read from the

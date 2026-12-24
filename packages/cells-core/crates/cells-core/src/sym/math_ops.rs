@@ -82,6 +82,51 @@ pub(crate) fn entries_list(engine: &mut Engine, h: Handle) -> Handle {
     engine.store(e)
 }
 
+/// Entry `k` (from 1) of each entry of the list `h` holds, as a list (a
+/// function's minima's locations or values, [`SymKind::Column`]): a point
+/// alone the list of its entry; the empty list for an empty list, or an
+/// entry too short or no tuple.
+///
+/// [`SymKind::Column`]: crate::program::SymKind::Column
+pub(crate) fn column(engine: &mut Engine, h: Handle, k: usize) -> Handle {
+    let entry = |e: &Expr| match e {
+        Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, xs) => {
+            xs.get(k - 1).cloned()
+        }
+        _ => None,
+    };
+    let items = match engine.expr(h) {
+        Expr::Seq(SeqKind::List, xs) => xs.iter().filter_map(entry).collect(),
+        point => entry(point).into_iter().collect(),
+    };
+    engine.store(Expr::Seq(SeqKind::List, items))
+}
+
+/// `h` with its entries those of list `d`, its inverse of [`entries_list`]
+/// (#2987): a list `d` itself, a tuple's or a vector's the same kind of
+/// `d`'s entries, as many, and anything else `d`'s one entry. None for a
+/// `d` that is no list or another count of entries.
+pub(crate) fn with_entries_list(engine: &mut Engine, h: Handle, d: Handle) -> Option<Handle> {
+    let items = match engine.expr(d) {
+        Expr::Seq(SeqKind::List, xs) => xs.clone(),
+        _ => return None,
+    };
+    let e = match engine.expr(h) {
+        Expr::Seq(SeqKind::List, _) => Expr::Seq(SeqKind::List, items),
+        Expr::Seq(kind @ (SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector), xs)
+            if xs.len() == items.len() =>
+        {
+            Expr::Seq(*kind, items)
+        }
+        Expr::Seq(SeqKind::Tuple | SeqKind::Vector | SeqKind::AltVector, _) => return None,
+        _ => match <[Expr; 1]>::try_from(items) {
+            Ok([x]) => x,
+            Err(_) => return None,
+        },
+    };
+    Some(engine.store(e))
+}
+
 /// `h` read as a vector ([`engine::vector_entries`](crate::sym::engine::vector_entries)): the tuple of its
 /// entries, one entry alone itself.
 pub(crate) fn entries_vector(engine: &mut Engine, h: Handle) -> Handle {
@@ -92,6 +137,19 @@ pub(crate) fn entries_vector(engine: &mut Engine, h: Handle) -> Handle {
         Expr::Seq(SeqKind::Tuple, xs)
     };
     engine.store(e)
+}
+
+/// `h` with its entries as a vector those of `d`, the inverse of
+/// [`entries_vector`]: a tuple's or a list's entries (an entry written
+/// through an index), anything else one entry. None
+/// for another count of entries.
+pub(crate) fn with_entries_vector(engine: &mut Engine, h: Handle, d: Handle) -> Option<Handle> {
+    let items = match engine.expr(d) {
+        Expr::Seq(SeqKind::Tuple | SeqKind::List, xs) => xs.clone(),
+        x => vec![x.clone()],
+    };
+    let e = crate::sym::engine::with_vector_entries(engine.expr(h), items)?;
+    Some(engine.store(e))
 }
 
 /// `h`, a list of more than one entry made the tuple of its entries; any

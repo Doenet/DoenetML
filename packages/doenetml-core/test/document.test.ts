@@ -623,7 +623,7 @@ describe("property requests", () => {
             },
         ]);
         expect(read(mi)).toEqual({
-            value: "3",
+            value: 3,
             immediateValue: "1/2 + sqrt(4)",
         });
         // Typed and entered.
@@ -1174,6 +1174,144 @@ describe("points and items", () => {
         doc.dispose();
     });
 
+    it("reads and writes a polygon's vertices over a repeat's points as the points' (#4388)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><setup><sequence from="1" to="3" name="s"/></setup>
+                <repeat hide for="$s" name="r" valueName="x"><point name="P">($x + <math>0</math>, 2$x + <math>0</math>)</point></repeat>
+                <polygon vertices="$r" name="pg"/></graph>`,
+        });
+        const pg = idOf(doc, "pg");
+        expect(doc.readProperties(pg, ["vertices"])).toEqual({
+            vertices: [1, 2, 2, 4, 3, 6],
+        });
+        const whole = doc.request([
+            {
+                component: pg,
+                prop: "vertices",
+                value: [
+                    [5, 6],
+                    [2, 4],
+                    [3, 6],
+                ],
+            },
+        ]);
+        expect(whole.refusedChanges).toEqual([]);
+        doc.request([
+            { component: pg, prop: "vertices", index: 3, value: [-1, 0] },
+        ]);
+        expect(doc.readProperties(pg, ["vertices"])).toEqual({
+            vertices: [5, 6, 2, 4, -1, 0],
+        });
+        doc.dispose();
+    });
+
+    it("moves no part of a whole vector when a hold keeps one (#2870)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<graph><point name="A" fixed>(1,2)</point><point name="B">(3,4)</point><vector name="v" tail="$A" head="$B"/></graph>`,
+        });
+        const [B, v] = ["B", "v"].map((n) => idOf(doc, n));
+        const result = doc.request([
+            { component: v, prop: "tail", value: [2, 2] },
+            { component: v, prop: "head", value: [4, 4] },
+        ]);
+        expect(result.refusedChanges.map((r) => r.prop)).toEqual([
+            "tail",
+            "head",
+        ]);
+        expect(doc.readProperties(B, ["coords"])).toEqual({ coords: [3, 4] });
+        doc.dispose();
+    });
+
+    it("marks an input a reader writes changed, unless the entry is its value (#3612)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<booleanInput name="c"/><booleanInput name="d"/>`,
+        });
+        const [c, d] = ["c", "d"].map((n) => idOf(doc, n));
+        doc.request([
+            { component: c, prop: "value", value: true },
+            { component: d, prop: "value", value: false },
+        ]);
+        expect(doc.readProperties(c, ["valueChanged"])).toEqual({
+            valueChanged: true,
+        });
+        expect(doc.readProperties(d, ["valueChanged"])).toEqual({
+            valueChanged: false,
+        });
+        doc.dispose();
+    });
+
+    it("takes no renderer action's change to a disabled input", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<booleanInput name="d" disabled/><booleanInput name="e"/>`,
+        });
+        const [d, e] = ["d", "e"].map((n) => idOf(doc, n));
+        const toggle = (componentIdx: number) =>
+            (doc as any)._rendererAction({
+                componentIdx,
+                actionName: "updateBoolean",
+                args: { boolean: true },
+            });
+        expect(toggle(d).stateChanged).toBe(false);
+        expect(doc.readProperties(d, ["value"])).toEqual({ value: false });
+        toggle(e);
+        expect(doc.readProperties(e, ["value"])).toEqual({ value: true });
+        doc.dispose();
+    });
+
+    it("moves no point of a segment's whole renderer drag when a hold keeps one (#2870)", () => {
+        const doc = core.createDocument();
+        doc.load({
+            source: `<graph><point name="A" fixed>(0,0)</point><point name="B">(1,1)</point><lineSegment name="s" endpoints="$A $B"/></graph>`,
+        });
+        const [B, s] = ["B", "s"].map((n) => idOf(doc, n));
+        (doc as any)._rendererAction({
+            componentIdx: s,
+            actionName: "moveLineSegment",
+            args: { point1coords: [1, 0], point2coords: [2, 1] },
+        });
+        expect(doc.readProperties(B, ["coords"])).toEqual({ coords: [1, 1] });
+        doc.dispose();
+    });
+
+    it("reads a choice input's selection as the places selected, not its empty slots", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<choiceInput name="c" selectMultiple><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>`,
+        });
+        const c = idOf(doc, "c");
+        doc.request([{ component: c, prop: "selectedIndices", value: [1, 3] }]);
+        expect(
+            doc.readProperties(c, ["selectedIndices", "selectedValues"]),
+        ).toEqual({ selectedIndices: [1, 3], selectedValues: ["a", "c"] });
+        doc.dispose();
+    });
+
+    it("takes 3/4 typed into a math input bound to a number as 0.75, and refuses what is no number (row 173)", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<number name="n" valueOnNaN="5"/><mathInput name="mi">$n</mathInput>`,
+        });
+        const [n, mi] = ["n", "mi"].map((name) => idOf(doc, name));
+        doc.request([
+            { component: mi, prop: "value", value: { latex: "\\frac{3}{4}" } },
+        ]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.75 });
+        doc.request([{ component: mi, prop: "value", value: "1/4" }]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.25 });
+        const refused = doc.request([
+            { component: mi, prop: "value", value: { latex: "x" } },
+        ]);
+        expect(refused.refusedChanges.map((r) => r.reason)).toEqual([
+            "invalidValue",
+        ]);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: 0.25 });
+        doc.dispose();
+    });
+
     it("holds a ray's other point where it is when one point moves", () => {
         const doc = core.createDocument({ render: false });
         doc.load({
@@ -1238,6 +1376,24 @@ describe("verbs and credit", () => {
     // A matching's premise and response named by their places shown, the
     // core's `setMatch` by their places written (#3349). Where it renders,
     // the orders are computed when its renderer reads them.
+    it("lists a part scored as a whole among the answers, in place of the answers inside it", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<answer name="a">1</answer><pretzel name="pz">
+                <problem><statement><p>1+1?</p></statement><answer>2</answer></problem>
+                <problem><statement><p>1+2?</p></statement><answer>3</answer></problem>
+            </pretzel><answer name="b">2</answer>`,
+        });
+        expect(
+            doc.getAnswers().map((a) => [a.name, a.componentType ?? "answer"]),
+        ).toEqual([
+            ["a", "answer"],
+            ["pz", "pretzel"],
+            ["b", "answer"],
+        ]);
+        doc.dispose();
+    });
+
     it("sets and clears a matching's matches by the places the renderer names", () => {
         const source = (
             shuffle: boolean,

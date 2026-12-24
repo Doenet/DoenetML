@@ -97,7 +97,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         entries.truncate(if max < 1.0 { 0 } else { max.floor() as usize });
     }
     let n = entries.len();
-    ctx.element_rows(&pieces, n);
+    ctx.element_rows(&pieces, n, true);
     let mut wiring = ElemWiring::with_list(ComponentType::VectorList, n);
     let list = entries
         .iter()
@@ -110,6 +110,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_list(list);
     wiring.set_planned(Planned {});
     Ok(wiring)
+}
+
+impl ComponentType {
+    /// The type of the row a list of points of this type holds for an
+    /// entry (ADR 0041, decision 4), where it is no point: a list of
+    /// vectors holds vectors.
+    pub(crate) fn points_row_type(self) -> Option<ComponentType> {
+        (self == ComponentType::VectorList).then_some(ComponentType::Vector)
+    }
+
+    /// The name after an entry of this type of list that is the entry
+    /// itself, read and written as it: a vector list's entry is its
+    /// `displacement` (#4378).
+    pub(crate) fn entry_itself(self) -> Option<&'static str> {
+        (self == ComponentType::VectorList).then_some("displacement")
+    }
 }
 
 #[cfg(test)]

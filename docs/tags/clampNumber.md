@@ -23,12 +23,6 @@ expect:
     shows: "1 0 0.3"
     references:
         - { ref: $d.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a clampNumber has no isNumber"
-        fails:
-            - "after the load: $d.isNumber is"
 ```
 
 ```yaml case
@@ -46,17 +40,6 @@ expect:
         - { ref: $c5.isNumber, value: true }
         - { ref: $e1.isNumber, value: true }
         - { ref: $e9.isNumber, value: true }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a clampNumber has no isNumber"
-        fails:
-            - "after the load: $c1.isNumber is"
-            - "after the load: $c9.isNumber is"
-            - "after the load: $c4.isNumber is"
-            - "after the load: $c5.isNumber is"
-            - "after the load: $e1.isNumber is"
-            - "after the load: $e9.isNumber is"
 ```
 
 ```yaml case
@@ -67,14 +50,6 @@ expect:
     references:
         - { ref: $x1.isNumber, value: false }
         - { ref: $x2.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#3645, #2987"
-        reason: "NaN is shown \\mathrm{NaN}, and a clampNumber has no isNumber"
-        fails:
-            - "after the load: shows"
-            - "after the load: $x1.isNumber is"
-            - "after the load: $x2.isNumber is"
 ```
 
 ## Bounds that can't work

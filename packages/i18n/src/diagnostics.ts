@@ -359,6 +359,9 @@ export const DIAGNOSTIC_CODES = {
     "doenet-w0267": "deprecated-typed-list-tag",
     "doenet-w0268": "operator-no-items",
     "doenet-w0269": "component-size-percentage-does-nothing",
+    "doenet-w0270": "for-answer-not-an-answer",
+    "doenet-w0271": "credit-not-a-number",
+    "doenet-w0272": "aggregate-scores-false-with-check-work",
 
     "doenet-e0001": "pretzel-circuit-first-problem-distractor",
     "doenet-e0002": "component-type-invalid",

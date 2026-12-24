@@ -74,7 +74,7 @@ fn a_sort_of_texts_numbers_and_maths_is_a_type_mix() {
     assert_eq!(code, "doenet-e0076");
     assert_eq!(
         message,
-        "a <sort> of items of more than one type: text, number"
+        "a <sort> of items of more than one type: <text>, <number>"
     );
     // The numbers and maths alone sort by value.
     let doc = load(
@@ -108,7 +108,9 @@ fn bare_text_is_numbers_when_every_piece_is_one() {
     for (children, sorted) in [
         ("d a b", "a, b, d"),
         ("10 2 1", "1, 2, 10"),
-        ("1/2 2 1", "0.5, 1, 2"),
+        // A fraction is a math, by its value and shown as written
+        // (LISTS-2.5, types.md "plain text in a sort is maths, ...").
+        ("1/2 2 1", "1/2, 1, 2"),
         // Not every piece is a number: maths (TYPES-2.6), each with no
         // numerical value, compared by their text.
         ("1e3 5e2 2e4", "1 e3, 2 e4, 5 e2"),

@@ -528,12 +528,6 @@ doenetML: |
     <chart type="bar" decorative><number>1</number></chart>
 expect:
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4220"
-        reason: "decorative is refused on a chart: an error at it"
-        fails:
-            - 'after the load: unexpected error cells-unsupported-attribute at "decorative"'
 ```
 
 ```yaml case
@@ -556,6 +550,12 @@ expect:
         - { level: 1, marks: "<choiceInput", code: doenet-a0003 }
         - { level: 1, marks: "<matrixInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
+expectedFailures:
+    cells:
+        ref: "#4779"
+        reason: "the cells core warns at a `for` on a label in a graph, as tags/label.md's case expects (doenet-w0021); this case expects no warning: the two cases disagree, for the spec team"
+        fails:
+            - 'after the load: unexpected warning doenet-w0021 at "<label for=\"$tiInGraph\">A</label>": The `for` attribute on graphical `<label>` is ignored.'
 ```
 
 ```yaml case
@@ -580,12 +580,6 @@ expect:
     accessibility:
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
         - { level: 1, marks: "<textInput", code: doenet-a0003 }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$ans\">Prompt</label>"'
 ```
 
 ```yaml case
@@ -2145,25 +2139,25 @@ expectedFailures:
         reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
         fails:
             - 'after the load: p shows'
-            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
             - 'after step 1 (load): p shows'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <collect> in a branch interface ('x')"
+            - 'after step 1 (load): unexpected error cells-unsupported at "$cc.x": unsupported: a <collect> in a branch interface (''x'')'
             - 'after step 2 (load): p shows'
-            - "after step 2 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 3 (load): unexpected error doenet-e0094 at \"$cc.x.numItems\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 4 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 4 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 5 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 6 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 7 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 7 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 8 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 9 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
-            - "after step 10 (load): unexpected error cells-unsupported at \"<repeat name=\\\"x\\\" for=\\\"$q\\\" valueName=\\\"v\\\">$v</repeat>\": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>' allIteratesWithInitial or iterates"
-            - "after step 10 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 4 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\" type=\"math\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
+            - 'after step 7 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
+            - 'after step 10 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$q\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> takes a list, a sequence, a sampler or a <functionIterates>'' allIteratesWithInitial or iterates'
             - 'after step 11 (load): p shows'
-            - "after step 11 (load): unexpected error cells-not-indexable at \"$q[1]\": '$q' is"
-            - "after step 11 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after step 11 (load): unexpected error cells-not-indexable at "$q[1]": ''$q'' is'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 2 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 3 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
+            - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 8 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2200,8 +2194,8 @@ expectedFailures:
         reason: "type on a repeat is refused, so for is not checked; the repeat and the list are compared by tag (e0094)"
         fails:
             - 'after the load: no error at "for=\"$tl\""'
-            - "after the load: unexpected error cells-unsupported-attribute at \"<repeat name=\\\"x\\\" for=\\\"$tl\\\" valueName=\\\"v\\\" type=\\\"math\\\">$v</repeat>\": attribute 'type' is not supported on <repeat> in this core: nothing reads it, so the tag is made without it"
-            - "after the load: unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
+            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -2362,14 +2356,6 @@ expect:
         - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
         - { level: error, marks: $x.nothere, quotes: [$x.nothere], code: doenet-e0106 }
         - { level: warning, marks: <mathList>$x.nothere 2</mathList>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message doesn't quote the reference as written: `component 'x' has no prop 'nothere'`"
-        fails:
-            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
-            - 'after the load: no error at "$x.nothere" quoting ["$x.nothere"]'
-            - 'after the load: unexpected error cells-unknown-prop at "$x.nothere"'
 ```
 
 ```yaml case
@@ -2434,21 +2420,15 @@ expectedFailures:
         ref: "#4575, #4280, #4576"
         reason: "the input is shown with no error, the comma math's error marks the whole list, and a repeat over a list holding an input, a comma math or an error is refused"
         fails:
-            - 'after the load: l1p shows'
             - 'after the load: l3p shows'
             - 'after the load: l5p shows'
             - 'after the load: l6p shows'
             - 'after the load: l8p shows'
-            - 'after the load: r1 shows'
             - 'after the load: r3 shows'
-            - 'after the load: i1 shows'
             - 'after the load: r5 shows'
             - 'after the load: r8 shows'
-            - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l1\" valueName=\"v\"><math>$v</math></repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l3\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
 ```
@@ -2481,7 +2461,6 @@ expectedFailures:
         reason: "a repeat over the tally reads three items, and its categories are 1"
         fails:
             - 'after the load: r shows'
-            - 'after the load: c shows'
 ```
 
 ```yaml case
@@ -3150,8 +3129,9 @@ expectedFailures:
         fails:
             - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
-            - "after step 1 (load): unexpected error cells-not-indexable at \"$g[3]\": '$g' is"
-            - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 1 (load): unexpected error cells-not-indexable at "$g[3]": ''$g'' is'
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]": ''$r'' names an iteration with 2 component children, so it needs a child name'
+            - 'after the load: no error at "$s[$i].x'
 ```
 
 ```yaml case
@@ -3224,14 +3204,13 @@ expectedFailures:
             - 'after the load: p shows'
             - 'after the load: no error at "$s[3]" quoting ["$s[3]","<select>","2 picks"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeatForSequence>","2 iterations"]'
-            - "after step 1 (load): unexpected error cells-ambiguous-iteration at \"$r[3]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]": ''$r'' names an iteration with 2 component children, so it needs a child name'
             - 'after step 2 (load): no error at "$r[1][4]" quoting ["$r[1][4]","<repeatForSequence>","3 iterations"]'
-            - "after step 2 (load): unexpected error cells-not-indexable at \"$r[1][4]\": '$r' is"
+            - 'after step 2 (load): unexpected error cells-not-indexable at "$r[1][4]": ''$r'' is'
             - 'after step 3 (load): no error at "$r[1]" quoting ["$r[1]","<repeatForSequence>","no iterations"]'
-            - "after step 3 (load): unexpected error cells-ambiguous-iteration at \"$r[1]\": '$r' names an iteration with 2 component children, so it needs a child name"
+            - 'after step 3 (load): unexpected error cells-ambiguous-iteration at "$r[1]": ''$r'' names an iteration with 2 component children, so it needs a child name'
             - 'after step 4 (load): no error at "$c[3]" quoting ["$c[3]","<collect>","2 items"]'
-            - "after step 4 (load): unexpected error cells-bad-collect-type at \"<collect name=\\\"c\\\" from=\\\"$sec\\\" componentType=\\\"p\\\" />\": <collect> componentType 'p' is not a known tag"
-            - "after step 4 (load): unexpected error cells-not-indexable at \"$c[3]\": '$c' is"
+            - 'after step 4 (load): p shows'
 ```
 
 ### DIAGNOSTICS-2.8: an attribute that can't be honored is an error; one that is ignored is a warning
@@ -3430,18 +3409,6 @@ expectedFailures:
             - "after the load: $m.slope is"
             - 'after the load: no warning at "slope=\"\""'
             - 'after the load: no warning at "equation=\"\""'
-    cells:
-        ref: "#4169, #4170"
-        reason: "an empty slope is read as a blank, with no warning; an empty equation is an error at the whole tag, and the line isn't made"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders l: points"
-            - "after the load: renders m: it is not drawn"
-            - "after the load: $l.slope is"
-            - "after the load: $m.slope is"
-            - 'after the load: no warning at "slope=\"\""'
-            - 'after the load: no warning at "equation=\"\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"m\"'
 ```
 
 ```yaml case
@@ -3761,11 +3728,6 @@ expectedFailures:
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
             - 'after the load: no error at "styleNumber=\"two\""'
-    cells:
-        ref: "#3072"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "styleNumber=\"two\""'
 ```
 
 ```yaml case
@@ -3775,14 +3737,6 @@ expect:
     diagnostics:
         - { level: error, marks: renameTo="L" }
         - { level: error, marks: renameTo="L" }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error is at the whole tag"
-        fails:
-            - 'after the load: no error at "renameTo=\"L\""'
-            - 'after the load: unexpected error cells-unsupported at "<section renameTo=\"L\"><p>a</p></section>"'
-            - 'after the load: unexpected error cells-unsupported at "<problem renameTo=\"L\"><p>b</p></problem>"'
 ```
 
 ```yaml case
@@ -3819,10 +3773,6 @@ expectedFailures:
         fails:
             - "after the load: p1 shows"
             - 'after the load: no error at "displayDigits=\"3\""'
-            - 'after the load: no error at "splitSymbols=\"false\""'
-            - 'after the load: no error at "draggable"'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l2\" type=\"number\" splitSymbols=\"false\">'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<list name=\"l3\" draggable>1 2</list>": attribute '''
 ```
 
 ```yaml case
@@ -3842,12 +3792,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: "x + x ⟦⟧" }], diagnostics: [{ level: error, marks: type="banana" }] }
 expectedFailures:
     js:
-        ref: "#3072"
-        reason: "the type is ignored with no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "type=\"banana\""'
-    cells:
         ref: "#3072"
         reason: "the type is ignored with no diagnostic"
         fails:

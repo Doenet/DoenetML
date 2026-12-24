@@ -7,6 +7,17 @@ use crate::spec;
 spec! {
     function_operators;
 
+    // Its variables, domain, simplify and extrema's locations and values,
+    // as a `<function>`'s; a stretch held at a bound far out is no
+    // extremum, as the current core's exact operator gives it.
+    case "its variables, domain, simplify and extrema's locations and values" {
+        doenet r#"<function name="f">x^3-3x</function>
+                  <clampFunction name="c" lowerValue="-1" upperValue="1">$f</clampFunction>
+                  <clampFunction name="c3" lowerValue="-5" upperValue="5">$f</clampFunction>
+                  <text name="o">$c.simplify | [$c.variables] | $c.domain | $c.numMinima [$c.minimumLocations] | $c3.extremumLocations | $c3.extremumValues</text>"#;
+        expect { "o.value" = "full | [x] | (-∞, ∞) | 0 [] | -1, 1 | 2, -2" }
+    }
+
     case "clamp: between 0 and 1 by default" {
         doenet r#"<function name="f">x^3</function>
                   <clampFunction name="c">$f</clampFunction>
@@ -95,5 +106,35 @@ spec! {
                   <clampFunction name="m">(x, 1)</clampFunction>
                   <text name="p">$c.symbolic $c.numInputs $w.numOutputs $m.symbolic $m.numInputs $m.numOutputs</text>"#;
         expect { "p.value" = "false 1 2 true 1 2" }
+    }
+
+    // `formula` is its expression, its label its `<label>` child's, and
+    // `applyStyleToLabel` reads back as written, as the current core's.
+    case "formula, label and applyStyleToLabel read as a function's" {
+        doenet r#"<graph decorative><clampFunction name="c" applyStyleToLabel lineStyle="dashed"><label>C</label>x</clampFunction>
+                  <wrapFunctionPeriodic name="w">x</wrapFunctionPeriodic></graph>
+                  <text name="p">$c.formula|$c.label|$c.applyStyleToLabel|$w.applyStyleToLabel</text>"#;
+        expect { "p.value" = "(|x - 0| - |x - 1| + 0 + 1)/2|C|true|false" }
+    }
+
+    // Its extrema, as the current core searches a function operator's: by
+    // its values alone, so a stretch held at a bound is no local extremum,
+    // and its global ones where the search first meets them (the current
+    // core's numbers, `find_local_global_minima`).
+    case "its extrema leave out the stretches held at a bound" {
+        doenet r#"<function name="f">x^2</function><function name="s">2sin(x)</function><function name="i">x</function>
+                  <clampFunction name="c" lowerValue="0" upperValue="4">$f</clampFunction>
+                  <clampFunction name="d" lowerValue="-1" upperValue="1">$s</clampFunction>
+                  <wrapFunctionPeriodic name="w" lowerValue="0" upperValue="1">$i</wrapFunctionPeriodic>
+                  <number name="cmax">$c.globalMaximum[1]</number>
+                  <number name="dmin">$d.globalMinimum[1]</number>
+                  <number name="dmax">$d.globalMaximum[1]</number>
+                  <number name="wmax">$w.globalMaximum[1]</number>
+                  <text name="p">$c.minima|$c.numMaxima|$d.numExtrema|$w.numExtrema|$w.globalMinimum</text>"#;
+        expect {
+            "p.value" = "(0, 0)|0|0|0|(-99, 0)",
+            "cmax.value" = -99.80013711468735, "dmin.value" = -96.84702606748854,
+            "dmax.value" = -99.80013711468735, "wmax.value" = -4.0346886824380654e-7,
+        }
     }
 }

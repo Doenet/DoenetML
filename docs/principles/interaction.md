@@ -413,18 +413,6 @@ steps:
           shows: "[4] [5] 5"
           references:
               - { ref: $b, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3602"
-        reason: "a prefill naming another input is unsupported: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): $b is"
-            - "after step 1 (typeMath): $b.valueChanged is"
-            - "after step 2 (typeMath): Error"
 ```
 
 ```yaml case
@@ -535,10 +523,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too; valueChanged is 0 and never set (#3612)"
+        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too"
         fails:
             - "after step 2 (setBoolean): shows"
-            - "after step 2 (setBoolean): $b.valueChanged is"
             - "after step 4 (setBoolean): shows"
             - "after step 4 (setBoolean): $b is"
             - "after step 5 (reload): shows"
@@ -583,13 +570,10 @@ expectedFailures:
             - "after step 2 (typeMath): $b is"
     cells:
         ref: "#3602"
-        reason: "a prefill naming another input is unsupported: errors, and no inputs"
+        reason: "the core API adapter drops an Enter whose edit equals the value, so the core never sees the entry that ends the following (doenetml-worker cells/headless.ts, mathInput.updateValue; the prototype team's, #4042 comment 8002726692); the core ends it"
         fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
-            - 'unexpected error cells-unsupported at "<mathInput name=\"c\" prefill=\"$a\"/>"'
-            - "after step 1 (typeMath): Error"
+            - "after step 2 (typeMath): shows"
+            - "after step 2 (typeMath): $b is"
 ```
 
 ```yaml case
@@ -685,17 +669,14 @@ expectedFailures:
         reason: "a text input's prefill can't be a reference; a math input's can't name another input (#3602): errors, and no inputs"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<mathInput name=\"b\" prefill=\"$a\"/>"'
             - 'unexpected error doenet-e0090 at "prefill=\"$s\""'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (setBoolean): shows"
             - "after step 4 (reload): shows"
-            - "after step 4 (reload): $b.valueChanged is"
             - "after step 5 (typeMath): shows"
             - "after step 6 (typeText): shows"
             - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $b is"
             - "after step 7 (setBoolean): $t is"
 ```
 
@@ -777,12 +758,6 @@ steps:
     - { do: typeMath, name: i3, value: "3", expect: {} }
     - { do: typeMath, name: i4, value: "\\pi", expect: {} }
     - { do: typeMath, name: i5, value: "1", expect: { showsOf: [{ name: p, shows: "1 1|2 2|3|180|90" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a typed π changes nothing back through the degrees"
-        fails:
-            - "after step 5 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1014,13 +989,6 @@ steps:
           references:
               - { ref: $a.valueChanged, value: false }
               - { ref: $c.valueChanged, value: false }
-expectedFailures:
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $c.valueChanged is"
-            - "after step 4 (reload): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1077,12 +1045,6 @@ expectedFailures:
         fails:
             - "after step 2 (setBoolean): $c.valueChanged is"
             - "after step 3 (setBoolean): $g.valueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged is 1 or 0, not a boolean, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 6 (setBoolean): $c.valueChanged is"
-            - "after step 7 (setBoolean): $c.valueChanged is"
 ```
 
 ```yaml case
@@ -1174,11 +1136,6 @@ expectedFailures:
             - "after step 4 (click): $t.immediateValueChanged is"
             - "after step 5 (typeText): $p.valueChanged is"
             - "after step 5 (typeText): $p.immediateValueChanged is"
-    cells:
-        ref: "#3612"
-        reason: "valueChanged and immediateValueChanged are 1 or 0, not booleans, and checking a boolean input never sets its valueChanged"
-        fails:
-            - "after step 3 (setBoolean): $y.valueChanged is"
 ```
 
 ```yaml case
@@ -1304,12 +1261,6 @@ expectedFailures:
         fails:
             - "after step 1 (choose): shows"
             - "after step 2 (choose): shows"
-    cells:
-        ref: "#3696"
-        reason: "valueChanged is 1 or 0, not a boolean; preselectChoice is an unsupported attribute (#2995)"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
 ```
 
 ```yaml case
@@ -1338,7 +1289,7 @@ expectedFailures:
             - "after step 3 (choose): shows"
     cells:
         ref: "#2995"
-        reason: "a choice input bound to a list (values) is refused: an error in its place; valueChanged is 1 or 0 (#3696)"
+        reason: "parked, feature work: a choice input bound to a list (values) is refused loudly (choice_input.rs `bound`, cells-unsupported), an error in its place; binding it needs a list write-back; valueChanged is 1 or 0 (#3696)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\" bindValueTo=\"$a.values\">'
@@ -1392,13 +1343,6 @@ steps:
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
     - do: reload
       expect: { shows: "1, 2, 3 [1, 2, 3]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "<mathInput list> bound by its content writes each entry, and keeps the list's count: typing a third entry snaps back"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1435,12 +1379,6 @@ steps:
       name: mi
       value: "5"
       expect: { shows: "5 [5] [1]" }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "a list input bound by its content keeps the list's count: one entry snaps back"
-        fails:
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1508,18 +1446,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-    cells:
-        ref: "#3178"
-        reason: "no warning: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\" list bindValueTo'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ms\" list bindValueTo'
@@ -1665,17 +1591,6 @@ steps:
     - { do: typeMath, name: labeled, value: "1, 2", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [1] [1] [1] [1]" } }
     - { do: typeMath, name: toList, value: "5, 6, 7", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [1] [1]" } }
     - { do: typeMath, name: labeledTo, value: "8, 9", expect: { shows: "3 4 [3, 4] [1, 2, 3] [1, 2] [5, 6, 7] [5, 6, 7] [8, 9] [8, 9]" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4324"
-        reason: "a list input holding two references has no value, and one bound to a list input takes no entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1685,14 +1600,6 @@ expect: { shows: "1 [1]" }
 steps:
     - { do: typeMath, name: mb, value: "1, 2", expect: { shows: "1 [1]" } }
     - { do: typeMath, name: mb, value: "5", expect: { shows: "5 [5]" } }
-expectedFailures:
-    cells:
-        ref: "#4324"
-        reason: "a list input bound to a math with bindValueTo is empty, and takes no entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1714,21 +1621,6 @@ steps:
     - { do: typeMath, name: mnone, value: "u, v", expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: reload, expect: { shows: "x, y a, b, c 7, 8 u, v [x, y] [x, y] [a, b, c] [7, 8] [u, v] 2|v|2" } }
     - { do: typeMath, name: mi, value: "1", expect: { shows: "1 a, b, c 7, 8 u, v [1] [1] [a, b, c] [7, 8] [u, v] 1|v|2" } }
-expectedFailures:
-    cells:
-        ref: "#3610"
-        reason: "a list input bound by its content is an arity error"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (reload): shows"
-            - "after step 10 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1747,18 +1639,6 @@ steps:
     - { do: typeMath, name: mmix, value: "1", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
     - { do: typeMath, name: mxs, value: "1, 2, 3", expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
     - { do: reload, expect: { shows: "z y z, y z, 9 8, 9 8, 9 (1, 2) [z, y] [z, 9] [8, 9] [1, 2]" } }
-expectedFailures:
-    cells:
-        ref: "#3610, #4106"
-        reason: "a list input bound to an extend of a list is blank, one bound to a point's xs is an arity error, and a write of entries from elsewhere is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<mathInput list name=\"mxs\">$P.xs</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -1870,17 +1750,17 @@ expectedFailures:
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
     cells:
         ref: "#3178, #3847"
-        reason: "no warning; a list of a collect is an error"
+        reason: "no warning; a list input bound to a list of a collect is refused (cells-arity-mismatch), an error box"
         fails:
             - "after the load: shows"
             - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"lc\">$c</list>"'
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 6 (reload): shows"
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
+            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1951,26 +1831,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a conditional among a list's items is an error"
+        reason: "a conditional among a list's items is an error: one written in the list is read as math (cells-bad-math), an error box no input can type into"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"ww\"><conditionalContent><case condition=\"$n='
             - 'unexpected error doenet-w0104 at "$m2"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
-            - "after step 11 (reload): shows"
-            - "after step 12 (typeMath): shows"
-            - "after step 13 (typeMath): shows"
-            - "after step 14 (typeMath): shows"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list></case></conditionalContent></list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1991,10 +1858,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'unexpected error cells-no-default-prop at "<list name=\"sel\" type=\"math\"><select name=\"s\" '
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (reload): shows"
-            - "after step 4 (typeMath): shows"
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -2025,26 +1889,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273, #4531"
-        reason: "a group, a conditional or a select written in a list is an error at the list"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional read as math, cells-bad-math)"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
             - 'unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
-            - 'unexpected error cells-no-default-prop at "<list name=\"cc\" type=\"math\"><conditionalContent><case '
             - 'unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (reload): shows"
-            - "after step 8 (typeMath): shows"
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (typeMath): shows"
-            - "after step 11 (typeMath): shows"
-            - "after step 12 (typeMath): shows"
-            - "after step 13 (typeMath): shows"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list></case></conditionalContent></list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -2064,16 +1916,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #3894, #4681"
-        reason: "a select made with copy is refused, so is an index after it, and an evaluation inside a math given it"
+        reason: "an evaluation inside a math given a select is refused, and a select made with copy written in a list is read as math (cells-bad-math)"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<select name=\"c\" copy=\"$s\"/>"'
-            - 'unexpected error cells-not-indexable at "$c[2]"'
             - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
             - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - 'unexpected error cells-banned at "<select copy=\"$s\"/>"'
-            - 'unexpected error cells-no-default-prop at "<mathInput list name=\"iw\">$w</mathInput>"'
             - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"w\"><select copy=\"$s\"/></list>"'
 ```
 
 ```yaml case
@@ -2098,20 +1947,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a select made with copy is refused, a list holding a select of several is refused, and no info"
+        reason: "a list holding a select of several, or a copy of one, is refused (cells-banned), an error box no input can type into"
         fails:
             - "after the load: shows"
-            - 'no info at "<select name=\"sel\" numToSelect=\"$n\"><option><list type='
             - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
-            - 'unexpected error cells-banned at "<select name=\"c\" copy=\"$sel\"/>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (typeMath): shows"
+            - 'after the load: unexpected error cells-banned at "<list name=\"wc\">$c</list>"'
+            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -2152,14 +1993,6 @@ expectedFailures:
         fails:
             - "after step 3 (typeMath): shows"
             - "after step 4 (typeMath): shows"
-    cells:
-        ref: "#4324"
-        reason: "a list input bound to a list input is one tuple and takes no entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ### INTERACTION-1.6: a change never changes an object's dimension
@@ -2390,12 +2223,6 @@ steps:
       expect:
           renders:
               free: { coords: [1, 1] }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "a coordinate that isn't a number, a, is NaN"
-        fails:
-            - 'after step 2 (drag): $v3.head is [[2,3,"NaN"]], expected "(4,5,1+a)"'
 ```
 
 ```yaml case
@@ -2982,9 +2809,7 @@ INTERACTION-2.3.
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math or a math input), #4371 (the cells core: an entry back through a product writes a
-decimal, and a typed fraction changes nothing), #4353 (the cells core: an entry back through a math
-to a math input changes nothing), #4706 (the cells core: an entry back through a list's items in
+fraction in a math or a math input), #4706 (the cells core: an entry back through a list's items in
 brackets changes nothing).
 
 **Cases.**
@@ -3451,12 +3276,6 @@ steps:
       name: i
       value: "y"
       expect: { shows: "y +y [+y]" }
-expectedFailures:
-    cells:
-        ref: "#3476"
-        reason: "a unary plus doesn't run backward"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3514,14 +3333,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4353"
-        reason: "an entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3532,13 +3343,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "\\frac{5}{2}|5" }] } }
     - { do: typeMath, name: i, value: 1/3, expect: { showsOf: [{ name: p, shows: "\\frac{1}{6}|\\frac{1}{3}" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written, and a typed fraction changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3549,12 +3353,6 @@ steps:
     - { do: typeMath, name: i, value: "5", expect: { showsOf: [{ name: p, shows: "2.5|5" }] } }
     - { do: typeMath, name: i, value: 1/4, expect: { showsOf: [{ name: p, shows: "0.125|0.25" }] } }
     - { do: typeMath, name: i, value: "2.5", expect: { showsOf: [{ name: p, shows: "1.25|2.5" }] } }
-expectedFailures:
-    cells:
-        ref: "#4371"
-        reason: "a typed fraction changes nothing"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3572,12 +3370,6 @@ expectedFailures:
         reason: "a drag writes a fraction"
         fails:
             - "after step 4 (drag): p shows"
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written, and a typed fraction changes nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3593,11 +3385,6 @@ expectedFailures:
         reason: "a drag writes a fraction"
         fails:
             - "after step 1 (drag): p shows"
-    cells:
-        ref: "#4371"
-        reason: "a decimal is written"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -3616,12 +3403,6 @@ doenetML: <mathInput name="mi" prefill="5"/><math name="m">$mi+1</math><mathInpu
 expect: { shows: "[5] 5+1 [5+1]" }
 steps:
     - { do: typeMath, name: b, value: "10", expect: { shows: "[9] 9+1 [9+1]" } }
-expectedFailures:
-    cells:
-        ref: "#4353"
-        reason: "the entry changes nothing"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3680,13 +3461,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ip\" bindValueTo=\"$pr\"/>"'
-    cells:
-        ref: "#4353, #3178"
-        reason: "an entry back through a math that reads a math input, itself or through another math, changes nothing, and there is no warning at the binding that can never write"
-        fails:
-            - "after step 1 (typeMath): p1 shows"
-            - "after step 2 (typeMath): p2 shows"
-            - "after step 4 (typeMath): p4 shows"
 ```
 
 ```yaml case
@@ -3799,13 +3573,6 @@ expect: { shows: "(p, a, b) [(p, a, b)] p|a, b" }
 steps:
     - { do: typeMath, name: ci, value: "(q, c, d)", expect: { shows: "(q, c, d) [(q, c, d)] q|c, d" } }
     - { do: typeMath, name: ci, value: "(r, s)", expect: { shows: "(q, c, d) [(q, c, d)] q|c, d" } }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "the input takes no entry"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3842,8 +3609,6 @@ expectedFailures:
             - "after step 7 (typeMath): shows"
             - "after step 8 (reload): shows"
             - "after step 9 (typeMath): shows"
-            - 'unexpected error cells-no-default-prop at "<math name=\"written\"'
-            - 'unexpected error cells-no-default-prop at "<math name=\"referenced\"'
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
@@ -4240,38 +4005,6 @@ expectedFailures:
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
             - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after the load: no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after the load: no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mi\">$x</mathInput>" quoting ["$x"]'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"ni\">$y</mathInput>" quoting ["$y"]'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mu\" bindValueTo=\"$u\"/>"'
-            - 'after step 6 (typeMath): no warning at "<mathInput name=\"mv\" bindValueTo=\"$v\"/>"'
 ```
 
 ```yaml case
@@ -4316,28 +4049,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding: the inputs snap back silently"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after the load: no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
-            - 'after step 4 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mx\" bindValueTo=\"$x\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"my\" bindValueTo=\"$y\"/>"'
             - 'after step 5 (typeMath): no warning at "<mathInput name=\"mz\" bindValueTo=\"$z\"/>"'
@@ -4533,13 +4244,6 @@ steps:
           renders:
               B: { coords: [4, 4] }
               w: { tail: [2, 2], head: [4, 4] }
-expectedFailures:
-    cells:
-        ref: "#2870"
-        reason: "the core API takes a whole vector's drag as two changes, its tail and its head, and refuses the tail's alone (written from a fixed point) while writing the head, so the vector deforms; the core never sees the tail asked"
-        fails:
-            - "after step 1 (drag): renders B: coords is"
-            - "after step 1 (drag): renders v: head is"
 ```
 
 ```yaml case
@@ -4642,15 +4346,6 @@ steps:
           references:
               - { ref: "$pg.vertices[2][1]", value: 4 }
               - { ref: "$pg.vertices[3][2]", value: 2 }
-expectedFailures:
-    cells:
-        ref: "#4062"
-        reason: "a whole drag moves the vertices that are numbers"
-        fails:
-            - "after step 1 (drag): $pg.vertices[2][1] is"
-            - "after step 1 (drag): $pg.vertices[3][2] is"
-            - "after step 2 (drag): $c.vertices[2][1] is"
-            - "after step 3 (drag): $pg.vertices[3][2] is"
 ```
 
 ```yaml case
@@ -4674,13 +4369,6 @@ steps:
       expect:
           references:
               - { ref: "$s.endpoints[2]", value: "(4,4)" }
-expectedFailures:
-    cells:
-        ref: "#4062"
-        reason: "a whole drag moves the segment, the coordinates that are numbers"
-        fails:
-            - "after step 1 (drag): $s.endpoints[1][2] is"
-            - "after step 1 (drag): $s.endpoints[2] is"
 ```
 
 ```yaml case

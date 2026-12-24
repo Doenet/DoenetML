@@ -28,22 +28,187 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
     let labeled = labeled_for(dast);
+    let described = described_by_answer(dast);
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
-            accessibility(dast, n, t, &labeled).into_iter().chain(
-                crate::components::containers::layout::absolute_sizes(dast, n, t),
-            )
+            (!described.contains(&n))
+                .then(|| accessibility(dast, n, t, &labeled))
+                .flatten()
+                .into_iter()
+                .chain(crate::components::containers::layout::absolute_sizes(
+                    dast, n, t,
+                ))
         })
         .collect();
     list.extend(parsed);
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));
+    list.extend(stray_labels_and_descriptions(dast, &shown));
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
+    list.extend(empty_values(dast, &shown));
+    list.extend(ignored_max_num_attempts(dast, &shown));
+    list.extend(ignored_aggregate_scores(dast, &shown));
+    list.extend(misplaced_award_content(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
+}
+
+/// A warning at each attribute that takes one number, math or point and
+/// is written empty (`doenet-e0072`, DIAGNOSTICS-2.8, #3250): it is read
+/// as not written, as loading hid it ([`Dast::emptied`]).
+fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    d.emptied()
+        .iter()
+        .filter(|(n, _)| !shown.contains(n))
+        .map(|&(n, a)| {
+            let name = d.attr_name(a).to_string();
+            let mut w = Diagnostic::warning(
+                "doenet-e0072",
+                Some(n),
+                format!("the `{name}` attribute is empty, so it is read as not written"),
+            );
+            w.args.insert("attribute", name.clone().into());
+            w.attribute = Some(name);
+            w
+        })
+        .collect()
+}
+
+/// A `maxNumAttempts` the check work around it overrides, a warning at
+/// it, as the current core's: one on an `<answer>` inside a container
+/// whose `sectionWideCheckWork` is on (`doenet-w0070`), and one on such a
+/// container inside another (`doenet-w0081`). The container's own counts
+/// (#3678). Only a `sectionWideCheckWork` written on, not one bound to a
+/// reference, is read here.
+fn ignored_max_num_attempts(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let checks_work = |n: NodeId| {
+        d.attr_peek(n, "sectionWideCheckWork").is_some_and(|a| {
+            d.attr_children(a)
+                .iter()
+                .all(|&k| d.kind(k) == NodeKind::Text)
+                && matches!(
+                    attr_text(d, a).trim().to_ascii_lowercase().as_str(),
+                    "" | "true"
+                )
+        })
+    };
+    let written: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| {
+            d.kind(n) == NodeKind::Element
+                && !shown.contains(&n)
+                && d.attr_peek(n, "maxNumAttempts").is_some()
+        })
+        .collect();
+    if written.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let mut out = Vec::new();
+    for n in written {
+        let code = if d.str(n) == "answer" {
+            "doenet-w0070"
+        } else if checks_work(n) {
+            "doenet-w0081"
+        } else {
+            continue;
+        };
+        let mut up = parent[n.index()];
+        let mut inside = false;
+        while up != NodeId::NONE {
+            if d.kind(up) == NodeKind::Element && checks_work(up) {
+                inside = true;
+                break;
+            }
+            up = parent[up.index()];
+        }
+        if !inside {
+            continue;
+        }
+        let message = if code == "doenet-w0070" {
+            "Setting `maxNumAttempts` on an `<answer>` inside a container with `sectionWideCheckWork` has no effect, as the number of attempts is controlled by the container. Set `maxNumAttempts` on the container instead."
+        } else {
+            "Setting `maxNumAttempts` on a container with `sectionWideCheckWork` that is inside another container with `sectionWideCheckWork` has no effect, as the number of attempts is controlled by the outer container. Set `maxNumAttempts` on the outer container instead."
+        };
+        let mut w = Diagnostic::warning(code, Some(n), message.to_string());
+        w.attribute = Some("maxNumAttempts".to_string());
+        out.push(w);
+    }
+    out
+}
+
+/// `aggregateScores="false"` on a container whose `sectionWideCheckWork`
+/// is on does nothing: its check work aggregates its answers' scores. A
+/// warning at it (`doenet-w0272`, #4373). Only literals are read.
+fn ignored_aggregate_scores(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let literal = |n: NodeId, name: &str| -> Option<String> {
+        let a = d.attr_peek(n, name)?;
+        d.attr_children(a)
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| attr_text(d, a).trim().to_ascii_lowercase())
+    };
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        if literal(n, "aggregateScores").as_deref() != Some("false") {
+            continue;
+        }
+        if !matches!(
+            literal(n, "sectionWideCheckWork").as_deref(),
+            Some("" | "true")
+        ) {
+            continue;
+        }
+        let mut w = Diagnostic::warning(
+            "doenet-w0272",
+            Some(n),
+            "This `aggregateScores=\"false\"` does nothing: a container with `sectionWideCheckWork` aggregates its answers' scores into one. Remove it, or remove `sectionWideCheckWork` to score the answers separately.".to_string(),
+        );
+        w.attribute = Some("aggregateScores".to_string());
+        out.push(w);
+    }
+    out
+}
+
+/// Content an award holds that it can't (#3667), a warning
+/// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
+/// `<award>`, looked through groups, at the award; and a `<when>` in a
+/// `<p>`, at the paragraph, where it is no condition.
+fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let is = |n: NodeId, tag: &str| d.kind(n) == NodeKind::Element && d.str(n) == tag;
+    let mut out = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if shown.contains(&n) {
+            continue;
+        }
+        if is(n, "award") {
+            let mut todo: Vec<NodeId> = d.children(n).to_vec();
+            while let Some(c) = todo.pop() {
+                if is(c, "group") {
+                    todo.extend(d.children(c).iter().copied());
+                } else if is(c, "p") {
+                    out.push(Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(n),
+                        "Invalid children for `<award>`: Found invalid children: `<p>`".to_string(),
+                    ));
+                    break;
+                }
+            }
+        } else if is(n, "p") && d.children(n).iter().any(|&c| is(c, "when")) {
+            out.push(Diagnostic::warning(
+                "doenet-w0107",
+                Some(n),
+                "Invalid children for `<p>`: Found invalid children: `<when>`".to_string(),
+            ));
+        }
+    }
+    out
 }
 
 /// What a `styleNumber` written on a graphical object does, decided at
@@ -51,7 +216,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
 /// `graphicalStyleNumberAtLoad`: a literal 0 on a type that draws in a
 /// style's colors is an error at the attribute (`doenet-e0108`), and it is
 /// drawn in style 1; one written on an object drawn as text where it is
-/// written, outside a graph and a setup, is an info (`doenet-i0067`).
+/// written, outside a graph and a setup, is an info (`doenet-i0067`). A
+/// text that is no number is an error at the attribute.
 fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let written: Vec<(NodeId, ComponentType, crate::dast::AttrId)> = NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && !shown.contains(&n))
@@ -82,6 +248,21 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
             .all(|&c| d.kind(c) == NodeKind::Text)
             .then(|| children.iter().map(|&c| d.str(c)).collect::<String>())
             .map(|t| t.trim().to_string());
+        // A text that is no number is an error at the attribute, read as
+        // not written (DIAGNOSTICS-2.8, #3072).
+        if let Some(text) = literal.as_deref()
+            && !text.is_empty()
+            && !text.parse::<f64>().is_ok_and(f64::is_finite)
+        {
+            out.push(Diagnostic::error(
+                Some(n),
+                &crate::error::Error::BadNumber {
+                    attr: "styleNumber".into(),
+                    text: text.to_string(),
+                },
+            ));
+            continue;
+        }
         let tag = d.str(n);
         let mut args = BTreeMap::new();
         args.insert("componentType", tag.to_string());
@@ -186,13 +367,80 @@ fn parents(d: &Dast) -> Vec<NodeId> {
     parent
 }
 
+/// A `<label>` or a `<description>` written where it does nothing, a
+/// warning (#4128): a `<description>` in a `<p>`, a `<div>` or directly
+/// in the `<document>`, which take none, at that parent (`doenet-w0107`,
+/// DIAGNOSTICS-2.1); a `<label>` in a graph with `for`, which a graph's
+/// label ignores, at the label (`doenet-w0021`). A group, a repeat or a
+/// case is looked through; one in a `<setup>` is referenced, not drawn.
+fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
+    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| t == "label" || t == "description")) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
+    let within = |n: NodeId, tag: &str| {
+        let mut p = up(n);
+        while let Some(at) = p {
+            if el(at) == Some(tag) {
+                return true;
+            }
+            p = up(at);
+        }
+        false
+    };
+    let owner = |n: NodeId| {
+        let mut p = up(n)?;
+        while el(p).is_some_and(|t| LOOKED_THROUGH.contains(&t)) {
+            p = up(p)?;
+        }
+        Some(p)
+    };
+    let mut found: Vec<Diagnostic> = Vec::new();
+    for n in NodeId::below(d.len()) {
+        let Some(t) = el(n) else { continue };
+        if within(n, "setup") {
+            continue;
+        }
+        match t {
+            "description" => {
+                let Some(o) = owner(n) else { continue };
+                let Some(parent_tag) = el(o).filter(|p| matches!(*p, "p" | "div" | "document"))
+                else {
+                    continue;
+                };
+                if !found.iter().any(|f| f.node == Some(o)) {
+                    found.push(Diagnostic::warning(
+                        "doenet-w0107",
+                        Some(o),
+                        format!(
+                            "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                        ),
+                    ));
+                }
+            }
+            "label" if d.attr(n, "for").is_some() && within(n, "graph") => {
+                found.push(Diagnostic::warning(
+                    "doenet-w0021",
+                    Some(n),
+                    "The `for` attribute on graphical `<label>` is ignored.".to_string(),
+                ));
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
 /// What is drawn only in a graph, written where it does nothing, a
 /// warning (`doenet-w0107`, DIAGNOSTICS-2.1, #4061): a shape or a graph in
 /// a paragraph, at the paragraph (a shape at the top level is silent); a
 /// polygon's or a polyline's children, at it; text, a paragraph or a
 /// division in a graph, at the graph; anything but a `<label>` in a
-/// legend, at the legend; and a legend, an `<xLabel>` or a `<yLabel>`
-/// outside a graph, at it. A group, a repeat or a case is looked through.
+/// legend, at the legend; a legend, an `<xLabel>` or a `<yLabel>`
+/// outside a graph, at it; and a slider in a graph or a paragraph, at it
+/// (#4263). A group, a repeat or a case is looked through.
 fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     const SHAPES: &[&str] = &[
         "polygon",
@@ -214,8 +462,9 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "exercise",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    let watched =
-        |t: &str| SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel");
+    let watched = |t: &str| {
+        SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel" | "slider")
+    };
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(watched)) {
         return Vec::new();
     }
@@ -322,6 +571,22 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     warn(n, "a legend draws only its `<label>`s: what else is inside `<legend>` is not drawn".to_string());
                 }
             }
+            // A slider in a graph is not drawn there, and one in a
+            // paragraph is drawn in it, though it is a block of its own
+            // (#4263).
+            "slider" => match o {
+                Some(o) if el(o) == Some("graph") => {
+                    warn(o, "`<slider>` inside `<graph>` is not drawn".to_string());
+                }
+                Some(o) if el(o) == Some("p") => {
+                    warn(
+                        o,
+                        "`<slider>` is a block of its own, not part of a paragraph: write it outside `<p>`"
+                            .to_string(),
+                    );
+                }
+                _ => {}
+            },
             "xLabel" | "yLabel" if !matches!(o.and_then(el), Some("graph" | "chart")) => {
                 warn(
                     n,
@@ -564,6 +829,42 @@ pub(crate) fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
                 .map(|&s| d.strings.get(s).to_string())
         })
         .collect()
+}
+
+/// The inputs an `<answer>`'s `<shortDescription>` names: each written as
+/// the answer's one input, outside answers within it (#4249), as the view
+/// gives it the answer's.
+fn described_by_answer(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    let mut out = crate::fx::HashSet::default();
+    for a in NodeId::below(d.len()) {
+        if d.kind(a) != NodeKind::Element
+            || d.str(a) != "answer"
+            || !d
+                .children(a)
+                .iter()
+                .any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "shortDescription")
+            || !named_by_children(d, a, false)
+        {
+            continue;
+        }
+        let mut inputs = Vec::new();
+        let mut stack = vec![a];
+        while let Some(n) = stack.pop() {
+            for &c in d.children(n) {
+                if d.kind(c) != NodeKind::Element || d.str(c) == "answer" {
+                    continue;
+                }
+                if ComponentType::from_tag(d.str(c)).is_some_and(ComponentType::is_input) {
+                    inputs.push(c);
+                }
+                stack.push(c);
+            }
+        }
+        if let [one] = inputs[..] {
+            out.insert(one);
+        }
+    }
+    out
 }
 
 /// Whether element `el` is named for a reader by a child it writes: a

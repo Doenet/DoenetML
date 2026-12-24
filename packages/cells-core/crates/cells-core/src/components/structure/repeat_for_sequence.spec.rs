@@ -29,6 +29,16 @@ spec! {
         expect { "r.count" = 4, "r[2].m.value" = 5, "r[4].m.value" = 11 }
     }
 
+    // `to` and `length` with no `step` give the step, as a sequence's do
+    // (#3793); a length of 1 is `from` alone.
+    case "from, to and length give the step" {
+        doenet r#"<numberInput name="n" value="3"/>
+                  <repeatForSequence name="r" from="3" to="5" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>"#;
+        expect { "r.count" = 3, "r[1].m.value" = 3, "r[2].m.value" = 4, "r[3].m.value" = 5 }
+        request { "n.value" = 1 }
+        expect { "r.count" = 1, "r[1].m.value" = 3 }
+    }
+
     case "an extend takes the length it is given" {
         doenet r#"<numberInput name="n" value="3"/>
                   <repeatForSequence name="r" from="2" length="$n" valueName="v"><number name="m">$v</number></repeatForSequence>

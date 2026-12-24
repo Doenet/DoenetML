@@ -120,7 +120,7 @@ pub(crate) fn define(
     for (s, root) in cell_of.iter().enumerate() {
         let root = root.index();
         if def[root].is_none() {
-            g.defs[s] = Def::Const(Some(f64::NAN));
+            g.defs[s] = Def::Const(Known::of(f64::NAN));
             def[root] = GraphNode::from_index(s);
         }
     }
@@ -137,7 +137,7 @@ pub(crate) fn define(
         held_always[cell.index()] = fs.iter().any(|f| {
             // A math handle's value is the engine's, and not zero.
             matches!(g.defs[def[cell_of[f.index()].index()].index()],
-                Def::Const(v) if v.is_none_or(|v| v != 0.0))
+                Def::Const(v) if v.get().is_none_or(|v| v != 0.0))
         });
     }
     let mut d = Defined {
@@ -301,14 +301,30 @@ impl Defined {
             // colors from (`Document::style_number`, #4227): one a value
             // gives (`styleNumber="$sn"`) is computed only when live; a
             // constant one is read from what is written.
+            // A component given no ports (a copy left unplaced) has none.
             let style = ty.style_prop().filter(|&pi| {
+                if comp.base.is_none() || pi >= np {
+                    return false;
+                }
                 let cell = self.cell_of(comp.base.offset(pi));
                 comp.rendered && !matches!(g.defs[self.def(cell).index()], Def::Const(_))
+            });
+            // Where a drawn value sits against its anchor, which the view
+            // reads (`anchor_props`): one a value gives
+            // (`positionFromAnchor="$pos"`) is live, as a style number is;
+            // a constant or none is read from what is written.
+            let position = ty.prop_index("positionFromAnchor").filter(|&pi| {
+                if comp.base.is_none() || pi >= np || !comp.rendered {
+                    return false;
+                }
+                let cell = self.cell_of(comp.base.offset(pi));
+                !matches!(g.defs[self.def(cell).index()], Def::Const(_))
             });
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
                     || style == Some(pi)
+                    || position == Some(pi)
                     || (comp.rendered && ty.is_rendered_prop(np, pi))
                     || (comp.as_value && ty.is_value_prop(pi))
                 {

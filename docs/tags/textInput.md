@@ -338,14 +338,6 @@ expectedFailures:
         fails:
             - "after step 3 (typeText): shows"
             - "after step 4 (typeText): shows"
-    cells:
-        ref: "#3613"
-        reason: "a number or an integer bound to the input is refused (cells-value-does-not-fit), so the input is an error box, and an entry has no input to go to"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$n</textInput>"'
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"tk\">$k</textInput>"'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ```yaml case
@@ -371,15 +363,6 @@ steps:
       name: ti
       value: \frac{a}{b}
       expect: { shows: "y + 2 z [y + 2 z]" }
-expectedFailures:
-    cells:
-        ref: "#3613"
-        reason: "a math bound to the input is refused (cells-value-does-not-fit), so the input is an error box, and an entry has no input to go to"
-        fails:
-            - "after the load: shows"
-            - "after the load: $ti is"
-            - 'unexpected error cells-value-does-not-fit at "<textInput name=\"ti\">$m</textInput>"'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ## Properties
@@ -814,11 +797,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0218 at "width=\"-20px\""'
             - 'after the load: unexpected warning doenet-w0218 at "width=\"abc\""'
             - 'after the load: unexpected warning doenet-w0218 at "height=\"abc\""'
-    cells:
-        ref: "#2995"
-        reason: "an error at a size is shown as an error box beside the input"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -992,8 +970,8 @@ expectedFailures:
             - 'after step 1 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
             - 'after step 2 (typeText): unexpected info doenet-i0048 at "<textInput name=\"tb\"'
     cells:
-        ref: "#4210"
-        reason: "no info"
+        ref: "#4210 (decided 2026-12-21; ADR 0013)"
+        reason: "whether a value read from a text input is a position is a runtime fact; diagnostics are the compile's, so there is no info (the label sits as if labelPosition were not written, as it should)"
         fails:
             - 'after step 1 (typeText): no info at "labelPosition=\"$ti\""'
 ```

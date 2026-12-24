@@ -637,9 +637,10 @@ expectedFailures:
             - 'after the load: no warning at "<math>1+</math>"'
             - 'after step 1 (typeMath): no warning at "<math>1+</math>"'
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is decided at compile and stays after the value changes; the case expects it to go"
+        ref: "#3949 (decided 2026-12-21; ADR 0013); #4774"
+        reason: "the info is decided at compile and stays after the value changes, where the case expects it to go; and the box shows the math's LaTeX \\operatorname{2+}, where the case expects 2+ (#4774)"
         fails:
+            - "after the load: shows"
             - 'after step 1 (typeMath): unexpected info cells-missing-operand at "<math name=\"m\">2+</math>'
 ```
 
@@ -693,12 +694,6 @@ doenetML: |
     <p><boolean symbolicEquality>$nn5 = 5</boolean>|<boolean symbolicEquality>$nn5 = $p5</boolean>|<boolean symbolicEquality>$nn5x = 5x</boolean>|<boolean symbolicEquality>$nn5xc = 5x</boolean>|<boolean symbolicEquality>7-$n5-$n5x = 7+5+5x</boolean>|<boolean symbolicEquality>7-$p5x-$p5 = 7-5-5x</boolean></p>
     <p><boolean symbolicEquality>$nn5b = $p5</boolean>|<boolean symbolicEquality>$nn5b = 5</boolean>|<boolean symbolicEquality>$nn5x = $p5x</boolean>|<boolean symbolicEquality>$nn5xb = $p5x</boolean>|<boolean symbolicEquality>$nn5xc = $p5x</boolean>|<boolean symbolicEquality>$nn5xd = $p5x</boolean>|<boolean symbolicEquality>$nn5xb = 5x</boolean>|<boolean symbolicEquality>$nn5xd = 5x</boolean>|<boolean symbolicEquality>7+$n5x+$n5 = 7-5-5x</boolean></p>
 expect: { shows: "true|true|true|true|true|true|true|true true|true|true|true|true|true|true|true false|false|false|false|false|false false|false|false|false|false|false|false|false|false" }
-expectedFailures:
-    cells:
-        ref: "#3471"
-        reason: "-$n5 and -$n5b are the number 5, so $nn5 and $nn5b equal 5 and $p5"
-        fails:
-            - "after the load: shows"
 ```
 
 ### boolean.case-insensitive: `caseInsensitiveMatch` ignores letter case
@@ -894,13 +889,6 @@ many signs: `x-y = y-x` holds with `1`.
 name: numSignErrorsMatched forgives a sign error
 doenetML: <p><boolean>x-y = y-x</boolean>|<boolean numSignErrorsMatched="1">x-y = y-x</boolean></p>
 expect: { shows: "false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "numSignErrorsMatched is not read on a boolean: an error, and the sign error counts"
-        fails:
-            - "after the load: shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ### boolean.lists: lists compare entry by entry, in order unless told otherwise, and are sets in a membership
@@ -994,8 +982,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$t[$five]"'
     cells:
-        ref: "#3536"
-        reason: "a list in a boolean is unsupported: each boolean is an error, and there is no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index past the end decided by a value is a runtime fact; diagnostics are the compile's, so there is no info (the booleans are right)"
         fails:
             - 'after the load: no info at "$t[$five]"'
 ```
@@ -1074,13 +1062,6 @@ expect:
         - { ref: $c.numSignErrorsMatched, value: 1 }
         - { ref: $f.numSignErrorsMatched, value: 0 }
         - { ref: $f.includeErrorInNumberExponents, value: false }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "caseInsensitiveMatch and numSignErrorsMatched are not read"
-        fails:
-            - "after the load: shows"
-            - "unexpected error cells-unsupported-attribute"
 ```
 
 ### boolean.text: a boolean is shown as `true` or `false`, and its `text` is in the document's language

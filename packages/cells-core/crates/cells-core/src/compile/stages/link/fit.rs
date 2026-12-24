@@ -25,6 +25,7 @@ impl Linking<'_, '_> {
     pub(super) fn box_aliases_that_do_not_fit(&mut self) -> Vec<Diagnostic> {
         let mut found = Vec::new();
         let mut misfits: Vec<(TemplateId, ElemId, Error)> = Vec::new();
+        let mut converts: Vec<(TemplateId, ElemId, usize, RefId)> = Vec::new();
         for ti in 0..self.tables.len() {
             let t = TemplateId::from_index(ti);
             for (ei, el) in self.rd.outlined(t).elems.iter().enumerate() {
@@ -32,10 +33,21 @@ impl Linking<'_, '_> {
                 if self.tables[ti].is_box(e) {
                     continue;
                 }
-                if let Some(error) = self.alias_misfit(t, e, el.component_type) {
-                    misfits.push((t, e, error));
+                match self.alias_misfit(t, e, el.component_type) {
+                    Some(Misfit::Refused(error)) => misfits.push((t, e, error)),
+                    Some(Misfit::TextAsNumber(pi, p)) => converts.push((t, e, pi, p)),
+                    None => {}
                 }
             }
+        }
+        // A text given whole where a number is wanted, by an element that
+        // writes nothing back to it (a count, `numToSelect="$s.sectionNumber"`):
+        // the number the text writes, as a `<number>` of it reads it (#4346).
+        for (t, e, pi, p) in converts {
+            self.tables[t.index()].plans[e.index()].props[pi] = Source::op(
+                crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber),
+                vec![Arg::Ref(p, Sel::Whole)],
+            );
         }
         for (t, e, error) in misfits {
             if self.tables[t.index()].is_box(e) {
@@ -57,7 +69,7 @@ impl Linking<'_, '_> {
 
     /// The error for element `e` of template `t`, of type `ty`, at its first
     /// prop that aliases a whole reference whose type does not fit, if any.
-    fn alias_misfit(&self, t: TemplateId, e: ElemId, ty: ComponentType) -> Option<Error> {
+    fn alias_misfit(&self, t: TemplateId, e: ElemId, ty: ComponentType) -> Option<Misfit> {
         let plan = &self.tables[t.index()].plans[e.index()];
         for (pi, def) in ty.prop_defs().iter().enumerate() {
             let src = plan.props.get(pi)?;
@@ -73,12 +85,12 @@ impl Linking<'_, '_> {
                 && matches!(want, PropType::Is(_))
                 && self.rd.ref_names_a_list(self.ar, t, *p)
             {
-                return Some(Error::ValueDoesNotFit {
+                return Some(Misfit::Refused(Error::ValueDoesNotFit {
                     referent: self.ar.ref_display(self.rd.dast, *p),
                     have: "a list".into(),
                     place: format!("the `{}` of a <{}>", def.name, ty.tag()),
                     want: want.described(),
-                });
+                }));
             }
             // The missing value is a value of every type (ADR 0046), and a
             // type the templates do not tell is not judged here.
@@ -92,13 +104,24 @@ impl Linking<'_, '_> {
             if want_text == have_text {
                 continue;
             }
-            return Some(Error::ValueDoesNotFit {
+            if have_text && want.wants_number() && !ty.is_input() {
+                return Some(Misfit::TextAsNumber(pi, *p));
+            }
+            return Some(Misfit::Refused(Error::ValueDoesNotFit {
                 referent: self.ar.ref_display(self.rd.dast, *p),
                 have: have.described(),
                 place: format!("the `{}` of a <{}>", def.name, ty.tag()),
                 want: want.described(),
-            });
+            }));
         }
         None
     }
+}
+
+/// What the alias-fit check finds at an element's prop.
+enum Misfit {
+    /// The element is refused, with this error.
+    Refused(Error),
+    /// Prop `.0` reads the text of reference `.1` as the number it writes.
+    TextAsNumber(usize, RefId),
 }

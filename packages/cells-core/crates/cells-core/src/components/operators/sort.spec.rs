@@ -204,4 +204,17 @@ spec! {
         doenet r#"<sort name="s"><p>a</p><p>b</p></sort>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // #4185: the entries of a sort or shuffle are of its operands' kind,
+    // which a sort of it reads.
+    case "a sort of a shuffle or a sort reads its entries as what they are" {
+        doenet r#"<shuffle name="a">(1,2) (3,4)</shuffle><sort name="sa">$a</sort>
+                  <shuffle name="b">10 9 x</shuffle><sort name="sb">$b</sort>
+                  <shuffle name="c" type="text">banana apple</shuffle><sort name="sc" type="text">$c</sort>
+                  <shuffle name="d"><text>b</text><text>a</text></shuffle><sort name="sd">$d</sort>
+                  <sort name="e" type="text">b a</sort><sort name="se">$e</sort>
+                  <text name="p">$sa | $sb | $sc | $sd | $se</text>"#;
+        expect { "p.value" = "(1, 2), (3, 4) | 9, 10, x | apple, banana | a, b | a, b" }
+        diagnostics[]
+    }
 }

@@ -118,6 +118,10 @@ pub(crate) struct Counter<N> {
     /// not hold (ADR 0037). A build, which numbers what it stamped, does
     /// not read it.
     pub(crate) varies: bool,
+    /// The count nodes of the repeats and load-time choices counted from
+    /// before here, each a count the numbers from here on depend on: one
+    /// that reads such a number is a loop (DIAGNOSTICS-2.5, #4346).
+    pub(crate) counts: Vec<N>,
 }
 
 impl<N> Default for Counter<N> {
@@ -128,6 +132,7 @@ impl<N> Default for Counter<N> {
             follows: false,
             numbered: Vec::new(),
             varies: false,
+            counts: Vec::new(),
         }
     }
 }
@@ -214,6 +219,12 @@ pub(crate) trait AggregateTree {
     /// Whether `c` is a load-time choice (a `<select>`) whose picks the
     /// walk does not see one by one: the template graph's.
     fn picks_at_load(&self, c: Self::C) -> bool;
+    /// The node of what decides how many things structure `c` makes: a
+    /// repeat's count, a load-time choice's `numToSelect`; None where the
+    /// walk does not look for loops through the numbers (a build's).
+    fn count_node(&self, _c: Self::C) -> Option<Self::N> {
+        None
+    }
 
     // ---- the nodes ---------------------------------------------------
 
@@ -1027,14 +1038,19 @@ pub(crate) trait AggregateTree {
                 Some(StructureKind::Transparent { .. }) => {
                     // A build numbers what a load-time choice's picks
                     // hold, and what follows them by how many they hold.
-                    if self.picks_at_load(k) {
+                    let picks = self.picks_at_load(k);
+                    if picks {
                         seq.div.varies = true;
                         seq.blocks.varies = true;
                         if let Some(i) = seq.items.as_mut() {
                             i.counter.varies = true;
                         }
                     }
-                    self.number_sections(k, gate, seq)
+                    let marks = Self::marks(seq);
+                    self.number_sections(k, gate, seq);
+                    if picks {
+                        self.passed(seq, marks, k);
+                    }
                 }
                 // A page: both sequences continue through it (ADR 0058).
                 None if ty.numbering() == Some(Numbering::PassesBoth) => {
@@ -1127,10 +1143,51 @@ pub(crate) trait AggregateTree {
         if let (Some(i), Some(v)) = (seq.items.as_mut(), items_varies) {
             i.counter.varies = v;
         }
+        let marks = (div, blocks, items);
         self.settle(&mut seq.div, div);
         self.settle(&mut seq.blocks, blocks);
         if let (Some(i), Some(mark)) = (seq.items.as_mut(), items) {
             self.settle(&mut i.counter, mark);
+        }
+        self.passed(seq, marks, r);
+    }
+
+    /// Where each counter of `seq` stands now.
+    #[allow(clippy::type_complexity)]
+    fn marks(seq: &Seq<Self::N>) -> (Mark<Self::N>, Mark<Self::N>, Option<Mark<Self::N>>) {
+        (
+            Mark::of(&seq.div),
+            Mark::of(&seq.blocks),
+            seq.items.as_ref().map(|i| Mark::of(&i.counter)),
+        )
+    }
+
+    /// After structure `k` counted from `marks`: each counter it counted
+    /// anything in lists `k`'s count, which the numbers it gives from here
+    /// on depend on.
+    #[allow(clippy::type_complexity)]
+    fn passed(
+        &mut self,
+        seq: &mut Seq<Self::N>,
+        marks: (Mark<Self::N>, Mark<Self::N>, Option<Mark<Self::N>>),
+        k: Self::C,
+    ) {
+        let Some(count) = self.count_node(k) else {
+            return;
+        };
+        let (div, blocks, items) = marks;
+        let changed =
+            |c: &Counter<Self::N>, m: &Mark<Self::N>| c.known != m.known || c.before != m.before;
+        if changed(&seq.div, &div) {
+            seq.div.counts.push(count);
+        }
+        if changed(&seq.blocks, &blocks) {
+            seq.blocks.counts.push(count);
+        }
+        if let (Some(i), Some(m)) = (seq.items.as_mut(), items)
+            && changed(&i.counter, &m)
+        {
+            i.counter.counts.push(count);
         }
     }
 

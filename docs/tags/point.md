@@ -131,13 +131,6 @@ expect:
     shows: "＿"
     diagnostics:
         - { level: warning, marks: '<point name="P">[5,6]</point>', quotes: ["(5, 6)"] }
-expectedFailures:
-    cells:
-        ref: "#3327"
-        reason: "the array is read as the coordinates (5, 6), with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<point name=\"P\">[5,6]</point>"'
 ```
 
 ```yaml case

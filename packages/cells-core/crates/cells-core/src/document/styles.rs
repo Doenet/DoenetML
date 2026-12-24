@@ -18,9 +18,14 @@ impl Document {
                 .map(|&k| self.cells[k.index()])
         };
         let set = |v: Option<f64>| v.is_some_and(|v| v != 0.0 && !v.is_nan());
-        value(ty.prop_index("draggable")) != Some(0.0)
-            && !set(value(ty.hold_prop(0)))
-            && !set(value(ty.hold_prop(1)))
+        // A value drawn at its anchor holds its flag as an echo (ADR 0124).
+        let draggable = match ty.prop_index("draggable") {
+            Some(pi) => value(Some(pi)),
+            None => self
+                .echo_cell(c, "draggable")
+                .map(|k| self.cells[k.index()]),
+        };
+        draggable != Some(0.0) && !set(value(ty.hold_prop(0))) && !set(value(ty.hold_prop(1)))
     }
 
     /// The style number of `c` (INHERITANCE-1.5): the nearest of it and its referents
@@ -181,6 +186,25 @@ impl Document {
     /// read.
     pub fn selected_style(&self, c: CompIdx) -> (String, Vec<CellIdx>) {
         let (n, reads) = self.style_number(c);
+        (self.selected_style_numbered(c, n), reads)
+    }
+
+    /// The style number `c` writes itself, a literal or a reference's
+    /// value ([`own_style_number`](Self::own_style_number)), none where it
+    /// writes none; and the cells read.
+    pub(crate) fn written_style_number(&self, c: CompIdx) -> (Option<f64>, Vec<CellIdx>) {
+        let mut reads = Vec::new();
+        if self.attr_text(c, "styleNumber").is_none() {
+            return (None, reads);
+        }
+        let n = self.own_style_number(c, &mut reads);
+        (n, reads)
+    }
+
+    /// [`selected_style`](Self::selected_style) in style number `n`: a
+    /// chart's series takes its own, or the chart's and one more for each
+    /// series before it (CORE-REQUESTS row 199).
+    pub(crate) fn selected_style_numbered(&self, c: CompIdx, n: f64) -> String {
         let mut style: Style = self.style_scope(c).style(n);
         let mut over = Style::default();
         for key in OVERRIDES {
@@ -202,7 +226,7 @@ impl Document {
         }
         over.derive_missing_words();
         style.assign(&over);
-        (style.resolved_json().to_string(), reads)
+        style.resolved_json().to_string()
     }
 }
 

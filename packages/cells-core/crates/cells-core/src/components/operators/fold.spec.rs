@@ -234,4 +234,50 @@ spec! {
         expect { "s.expr" = "x + x + 3", "v.expr" = "(x^2 + y^2 - (x + y)^2/2)/1", "b.expr" = "x + x" }
         diagnostics ["cells-bad-keyword"]
     }
+
+    // Whether its value is compared in any order, as a `<math>`'s (the
+    // current core's operators are maths): as written, else a sole
+    // reference child's; a comparison with it reads it.
+    case "it is unordered as written, or as its sole reference" {
+        doenet r#"<sum name="s" unordered>(1,2) (3,4)</sum><abs name="a">-2</abs>
+                  <math name="u" unordered>(1,2)</math><max name="m">$u</max>
+                  <round name="r" unordered="false">(1.2,3)</round><clampNumber name="c" unordered>3</clampNumber>
+                  <text name="p">$s.unordered $a.unordered $m.unordered $r.unordered $c.unordered</text>
+                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $s</when></award></answer>"#;
+        expect { "p.value" = "true false true false true" }
+        request { "mi.expr" = "(6,4)" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
+    }
+
+    // Text JavaScript's `Number` reads as a finite number is a number
+    // operand, as the current core's: `1E-15` is no `1 E - 15`.
+    case "text that is a number in JavaScript is that number" {
+        doenet r#"<sum name="a">1E-15 1</sum><mean name="b">2E1 4</mean>
+                  <gcd name="c">2e1 6</gcd><sum name="d">0x1F 2e1 x</sum>
+                  <text name="p">$a.value; $b.value; $c.value; $d.text</text>"#;
+        expect { "p.value" = "1.000000000000001; 12; 2; 31 + 20 + x" }
+    }
+
+    // Its text operands, and the maths and operators over math written in
+    // it, read as its `splitSymbols`, `functionSymbols` and
+    // `parseScientificNotation` say where they write none, as the current
+    // core's maths take their parent's; its `format` they don't take.
+    // Its functionSymbols read back as the current core's text list.
+    case "its functionSymbols read back as written, else f, g" {
+        doenet r#"<sum name="s" functionSymbols="h  k,m">1 2</sum><abs name="a">x</abs>
+                  <mathInput name="mi" functionSymbols="h k"><label>m</label></mathInput>
+                  <text name="t">$s.functionSymbols | $a.functionSymbols | $mi.functionSymbols</text>"#;
+        expect { "t.value" = "h  k, m | f, g | h, k" }
+    }
+
+    case "its operands read as its splitSymbols and functionSymbols say" {
+        doenet r#"<sum name="a" splitSymbols="false">xy 2</sum><sum name="b">xy 2</sum>
+                  <product name="c" functionSymbols="h">h(x) 2</product>
+                  <sum name="d" splitSymbols="false"><math>xy</math> <abs>ab</abs></sum>
+                  <max name="e" splitSymbols="false"><math splitSymbols="true">cd</math> z</max>
+                  <variance name="f" splitSymbols="false">xy 1</variance>
+                  <text name="p">$a.text; $b.text; $c.text; $d.text; $e.text</text>"#;
+        expect { "p.value" = "xy + 2; x y + 2; h(x) * 2; xy + |ab|; max(c d, z)" }
+    }
 }

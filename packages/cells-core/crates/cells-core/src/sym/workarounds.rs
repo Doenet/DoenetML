@@ -197,7 +197,7 @@ pub(crate) fn longest_chain(text: &str) -> usize {
 
 /// `e` evaluated as `f64` arithmetic, with `var` bound: the value where
 /// the engine has none, at an infinity or a pole (`exp(-infinity)` is 0,
-/// `log(0)` is -infinity, `min(-infinity, 5)` is -infinity). The functions
+/// `min(-infinity, 5)` is -infinity). The functions
 /// are the numeric lowering's ([`Func`]), so the value is the one a
 /// `<number>` gets for the same text. NaN for anything else: a free symbol,
 /// a function the lowering does not know, a value with entries.

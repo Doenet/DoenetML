@@ -312,6 +312,11 @@ mod latex {
             text: value,
             latex: value,
         }
+        attributes {
+            // Whether its text is LaTeX, as its `math` reads it: as the
+            // current core's, unless written false.
+            isLatex: Bool(true),
+        }
         planner: Plan(plan),
     }
 
@@ -339,7 +344,12 @@ mod latex {
             Wire::absent()
         };
         let at = Props::PORTS;
-        let as_math = || Source::computed(OpSpec::Sym(SymKind::LatexAsMath), vec![at.value]);
+        let read = if Attrs::of(ctx.record()).isLatex {
+            SymKind::LatexAsMath
+        } else {
+            SymKind::TextAsMath
+        };
+        let as_math = || Source::computed(OpSpec::Sym(read), vec![at.value]);
         let math = match ctx.reads_prop("math") {
             true => as_math().into(),
             false => Wire::absent(),
@@ -398,12 +408,26 @@ pub(crate) mod axis_label {
         default_prop: value,
         props {
             value: by_planner { text },
+            // Whether its text holds LaTeX in `\(` and `\)`, as a
+            // label's (#2866).
+            hasLatex: computed(OpSpec::Sym(crate::program::SymKind::HasLatex), [value]) { derived },
+            // Its text as LaTeX, as a label's; made only where read
+            // (ADR 0127).
+            latex: by_planner { text, derived },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
         }
         // Its text, as the current core's (`$yl.text`).
         alternate_names {
             text: value,
+        }
+        // A box behind it, which the renderer draws.
+        presentation { maskLabel }
+        // As a `<label>`'s (the current core's `xLabel` is one): what it
+        // names, which an axis label draws nothing more for.
+        attributes {
+            r#for: Link,
+            forObject: Link,
         }
         planner: Plan(plan),
     }
@@ -412,15 +436,23 @@ pub(crate) mod axis_label {
     /// reads.
     pub(crate) const VALUE: Port = Props::PORTS.value;
 
-    /// Its value: its children's text joined, blank text when one has no
-    /// value to join (as a `<title>`'s).
+    /// Its value: its children's text joined as a label's (an `<m>` as
+    /// `\(…\)`, as the current core's `xLabel`, a `Label`), blank text
+    /// when one has no value to join (as a `<title>`'s).
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let value = match ctx.children_joined(&mut wiring)? {
+        let value = match ctx.children_shown(&mut wiring)? {
             Some(source) => Wire::from(source),
             None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
         };
-        wiring.set_planned(Planned { value });
+        let latex = match ctx.reads_prop("latex") {
+            false => Wire::absent(),
+            true => match ctx.children_as_text(&mut wiring, true)? {
+                Some(source) => Wire::from(source),
+                None => Wire::from(Source::Leaf(Leaf::GivenText(None))),
+            },
+        };
+        wiring.set_planned(Planned { value, latex });
         Ok(wiring)
     }
 }

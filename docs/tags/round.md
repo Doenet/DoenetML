@@ -145,24 +145,12 @@ expect: { shows: "0.14285714 66.6667 3.142857" }
 name: displayDigits written on a round decides what it shows, not its value
 doenetML: <p name="p"><round name="a" numDecimals="10" displayDigits="3">1/7</round> <round numDecimals="10" displayDigits="3">-3/7</round></p><p name="v"><number>10000000000 $a</number></p>
 expect: { showsOf: [{ name: p, shows: "0.143 -0.429" }, { name: v, shows: "1428571429" }] }
-expectedFailures:
-    cells:
-        ref: "#4648"
-        reason: "displayDigits on a round is ignored: it shows every digit it rounds to"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
 name: displayDecimals written on a round decides what it shows, not its value
 doenetML: <p><round name="a" numDigits="4" displayDecimals="2">1/7</round> <round numDecimals="10" displayDecimals="4">-3/7</round></p>
 expect: { shows: "0.14 -0.4286", references: [{ ref: "$a", value: 0.1429 }] }
-expectedFailures:
-    cells:
-        ref: "#4648"
-        reason: "displayDecimals on a round is ignored: it shows every digit it rounds to"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Diagnostics
@@ -185,11 +173,6 @@ expect:
         - { level: warning, marks: numDecimals="" }
 expectedFailures:
     js:
-        ref: "#4231"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "numDecimals=\"\""'
-    cells:
         ref: "#4231"
         reason: "no warning"
         fails:

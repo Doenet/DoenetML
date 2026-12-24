@@ -481,6 +481,78 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
+        let Some(then) = self.c.plans.refs[p.index()].then else {
+            return self.value_targets(p, at, prop, label, t, expected);
+        };
+        // A generated entry's hide: false (#4378).
+        if then.hide {
+            return (vec![Some(self.constant(0.0))], Label::new());
+        }
+        // A math's text or LaTeX after its prop (#4417): the text of the
+        // one value the plan reaches, as a `<math>`'s with no display
+        // settings of its own.
+        let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
+        let missing = self.missing();
+        // A boolean's text: `true` or `false` (#4378).
+        if then.boolean {
+            let [Some(one)] = nodes[..] else {
+                return (vec![None], label);
+            };
+            let spec = OpSpec::Sym(SymKind::Join {
+                n: 1,
+                kinds: 0,
+                booleans: true,
+            });
+            let s = self.op(t, spec, vec![one]);
+            self.label(s, one, &label);
+            return (vec![Some(s)], Label::new());
+        }
+        let nan = self.constant(f64::NAN);
+        let (expr, node) = match nodes[..] {
+            [Some(one)] if one != missing => {
+                // Its expression where it is a math cell, else its number.
+                match self.value_type(one) {
+                    PortType::Math => (one, one),
+                    _ => (nan, one),
+                }
+            }
+            // A point's coordinates: the tuple of them.
+            [_, _, ..] if nodes.iter().all(|n| n.is_some()) => {
+                let xs: Vec<GraphNode> = nodes.iter().flatten().copied().collect();
+                let n = crate::limits::byte(xs.len());
+                let tuple = self.op(t, OpSpec::Sym(SymKind::Tuple { n, kinds: 0 }), xs);
+                (tuple, nan)
+            }
+            _ => return (vec![None], label),
+        };
+        // A math's number, as a math (#3646).
+        if then.number {
+            let s = self.op(t, OpSpec::Sym(SymKind::MathNumber), vec![expr, node]);
+            self.label(s, node, &label);
+            return (vec![Some(s)], Label::new());
+        }
+        let mut inputs = vec![expr, node];
+        inputs.extend([nan; 6]);
+        let spec = OpSpec::Sym(SymKind::MathText {
+            latex: then.latex,
+            number: false,
+            rounded: false,
+        });
+        let s = self.op(t, spec, inputs);
+        self.label(s, node, &label);
+        (vec![Some(s)], Label::new())
+    }
+
+    /// `port_targets` before a text or LaTeX after the prop.
+    fn value_targets(
+        &mut self,
+        p: RefId,
+        at: At,
+        prop: Option<RefProp>,
+        label: Label,
+        t: TemplateId,
+        expected: Option<usize>,
+    ) -> (Vec<Option<GraphNode>>, Label) {
         // An echo (ADR 0124): what the element writes, else its referent's,
         // else the default, read here (ADR 0127).
         if let Some(RefProp { sel, .. }) = prop
@@ -604,14 +676,57 @@ impl<'c> Stamp<'c> {
                 return (vec![Some(s)], Label::new());
             }
             if crate::components::derived::indexed_in_handle(op) {
+                // A derived prop that holds a math is one, as a build
+                // types its slot (`derived`): its first entry is inside
+                // that math (`$m.list[2]`, #2987).
+                let held_math = crate::components::derived::holds(op) == 1;
                 let (mut nodes, mut label) = (vec![Some(node)], label);
-                for entry in &entries {
-                    (nodes, label) = self.entry_of(&nodes, entry, label, t);
+                for (i, entry) in entries.iter().enumerate() {
+                    (nodes, label) = if i == 0 && held_math && entry.in_handle() {
+                        self.entry_in_math(node, entry, label, t)
+                    } else {
+                        self.entry_of(&nodes, entry, label, t)
+                    };
                     self.walking = p;
                 }
                 return (nodes, label);
             }
             return (vec![Some(node)], label);
+        }
+        // A number display setting a reference names (`$m.displayDigits`),
+        // where its referent leaves it not given,
+        // reads as the type's default, as the current core's (#2984). The
+        // settings a reader takes from a sole child or a function
+        // (`ref_setting`), a plan the compile spells, read it not given,
+        // to go on down the chain.
+        if let Some(RefProp {
+            of,
+            sel: PropSel::At(PropAt::Position(i)),
+        }) = prop
+            && !self.c.plans.refs[p.index()].is_spelled()
+            && self.c.plans.refs[p.index()].entries.is_empty()
+            && let Some(default) = crate::components::display_default(of, i)
+        {
+            // An absent setting (none written, none taken) has no node:
+            // on a component, the default itself.
+            let on_component = matches!(at, At::Comp(_));
+            let (nodes, label) = self.targets_of(at, prop, label, t, expected);
+            let nodes = nodes
+                .into_iter()
+                .map(|n| {
+                    let d = self.constant(default);
+                    match n {
+                        Some(n) => {
+                            let s = self.op(t, OpSpec::NanTo, vec![n, d]);
+                            self.label(s, n, &label);
+                            Some(s)
+                        }
+                        None if on_component => Some(d),
+                        None => None,
+                    }
+                })
+                .collect();
+            return (nodes, Label::new());
         }
         let entries = &self.c.plans.refs[p.index()].entries;
         if entries.is_empty() || matches!(at, At::Missing) {
@@ -777,17 +892,7 @@ impl<'c> Stamp<'c> {
             None
         };
         if let Some(expr) = self.math_target(node) {
-            let (index, index_label) = match cell {
-                Some(c) => c,
-                None => {
-                    let k = self.index_value(&entry.index, t);
-                    (self.constant(k as f64), Label::new())
-                }
-            };
-            let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
-            self.label(s, expr, &label);
-            self.label(s, index, &index_label);
-            return (vec![Some(s)], Label::new());
+            return self.entry_of_math(expr, cell, entry, label, t);
         }
         match cell {
             Some((index, index_label)) => (
@@ -805,6 +910,47 @@ impl<'c> Stamp<'c> {
                 _ => (vec![None], label),
             },
         }
+    }
+
+    /// Entry `entry.index` inside math `expr`: its projection, with the
+    /// index `cell` when the index is a cell's.
+    fn entry_of_math(
+        &mut self,
+        expr: GraphNode,
+        cell: Option<(GraphNode, Label)>,
+        entry: &EntryIndex,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let (index, index_label) = match cell {
+            Some(c) => c,
+            None => {
+                let k = self.index_value(&entry.index, t);
+                (self.constant(k as f64), Label::new())
+            }
+        };
+        let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
+        self.label(s, expr, &label);
+        self.label(s, index, &index_label);
+        (vec![Some(s)], Label::new())
+    }
+
+    /// Entry `entry.index` inside `node`, a derived prop that holds a
+    /// math (`entry_in_handle` of a node known to be one).
+    fn entry_in_math(
+        &mut self,
+        node: GraphNode,
+        entry: &EntryIndex,
+        label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let cell = if entry.index.is_dynamic() {
+            let (index, index_label) = self.dynamic_index(&entry.index, t);
+            Some((self.or_missing(index), index_label))
+        } else {
+            None
+        };
+        self.entry_of_math(node, cell, entry, label, t)
     }
 
     /// The nodes a walk labelled `label` names, by its port or the type's

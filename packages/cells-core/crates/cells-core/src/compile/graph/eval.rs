@@ -513,9 +513,12 @@ impl<'a, 'c> Constants<'a, 'c> {
     /// The range definition `def` gives node `u`.
     fn def_range(&self, u: GraphNode, def: &Def) -> Range {
         match def {
-            Def::Given(Some(v)) | Def::Const(Some(v)) => Range::point(*v),
-            // A math handle, the engine's.
-            Def::Given(None) | Def::Const(None) | Def::Unset => Range::Top,
+            Def::Given(k) | Def::Const(k) => match k.get() {
+                Some(v) => Range::point(v),
+                // A math handle, the engine's.
+                None => Range::Top,
+            },
+            Def::Unset => Range::Top,
             Def::Alias(v) => self.read(u, *v),
             // A math constant's number, as the engine evaluates it.
             Def::Op(op) => match **op {
@@ -554,7 +557,7 @@ impl<'a, 'c> Constants<'a, 'c> {
         let def = self.d.def(self.d.cell_of(x));
         if !matches!(
             self.g.defs[def.index()],
-            Def::Const(None) | Def::Given(None)
+            Def::Const(k) | Def::Given(k) if k.get().is_none()
         ) {
             return Range::Top;
         }
@@ -1051,6 +1054,9 @@ fn check_sequence(
     let mixture = ["means", "standardDeviations", "weights"];
     // A count read from elsewhere, the draw's last input (ADR 0129).
     let counted = matches!(op, VecOp::Draws { counted: true, .. });
+    // Each parameter that isn't a constant is an error at it, all of them
+    // reported (DIAGNOSTICS-2.3), each attribute once.
+    let mut refused: Vec<Error> = Vec::new();
     for (i, &n) in ports[1..].iter().enumerate() {
         let name = match op {
             _ if counted && i == ports.len() - 2 => "numToSelect",
@@ -1062,7 +1068,16 @@ fn check_sequence(
             _ if i < n_params + n_exclude => rest,
             _ => "excludeCombinations",
         };
-        constant_param(k, c, tag, node, name, n)?;
+        if let Err(e) = constant_param(k, c, tag, node, name, n)
+            && !refused.iter().any(|r| r.attribute() == e.attribute())
+        {
+            refused.push(e);
+        }
+    }
+    match refused.len() {
+        0 => {}
+        1 => return Err(refused.remove(0)),
+        _ => return Err(Error::Several(refused)),
     }
     // As many values as the count can be, every one of them a count the
     // list holds.

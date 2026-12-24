@@ -188,7 +188,10 @@ impl<'a> Planning<'a> {
         ];
         let initial = if n == 1 {
             Source::computed(
-                OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
                 vec![entry_ports[0]],
             )
         } else {
@@ -244,6 +247,7 @@ impl<'a> Planning<'a> {
         let initial_refs: Vec<RefId> = (0..n)
             .map(|j| {
                 self.ar.push_ref(RefPlan {
+                    then: None,
                     hops: 1,
                     steps: vec![Step::Elem(e)],
                     prop: Some(RefProp::of(
@@ -259,6 +263,7 @@ impl<'a> Planning<'a> {
         let prev: Vec<RefId> = (0..n)
             .map(|j| {
                 let plan = RefPlan {
+                    then: None,
                     hops: 1,
                     steps: vec![
                         Step::Elem(e),
@@ -289,6 +294,25 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// Repeat `e` of template `t` (body `sub`) whose `for` names nothing:
+    /// no iterations; its item a blank, of its kind where it has one,
+    /// else a tuple of a blank.
+    pub(super) fn plan_repeat_of_nothing(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let Some((sub, _)) = self.rd.body_rows(t, e) else {
+            unreachable!("a repeat has a body template")
+        };
+        // Read, so a written `type` is not refused as unread.
+        let el = self.rd.own_row(t, e).attr_node(self.rd.dast, "type");
+        self.rd.dast.attr(el, "type");
+        if let Ok(kind) = self.item_kind(t, e) {
+            return self.plan_repeat_over_pieces(t, e, kind, Vec::new(), false);
+        }
+        self.plan_repeat_over_pieces(t, e, EntryKind::Number, Vec::new(), false)?;
+        let blank = Source::constant(crate::program::MISSING);
+        self.tables[sub.index()].plans[0].props = prop::tuple::props_of(vec![blank]);
+        Ok(())
+    }
+
     /// `<functionIterates>` `e` of template `t` with blank iterates, its
     /// body `sub`: none at all with `none` (its count 0), else as many as
     /// its count, each a blank (#4299).
@@ -310,7 +334,10 @@ impl<'a> Planning<'a> {
         }
         props[ports.numDimensions.index()] = Source::constant(1.0);
         props[ports.initialValue.index()] = Source::computed(
-            OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            }),
             vec![ports.initialEntry1],
         );
         if none {
@@ -532,6 +559,12 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // A reference that names nothing: no iterations, and no error but
+        // the reference's own (DIAGNOSTICS-2.4); the item, which nothing
+        // reads, a blank of its type.
+        if self.ar.refs[fp.index()].names_nothing() {
+            return self.plan_repeat_of_nothing(t, e);
+        }
         // Over a list of components, its items, objects of one type
         // (LISTS-2.5, REPEATS-2.1): as over several references to them.
         if self.has_item(t, e)
@@ -632,6 +665,7 @@ impl<'a> Planning<'a> {
                 .map(|i| {
                     let prop = item_prop(i);
                     let plan = RefPlan {
+                        then: None,
                         hops: base.hops + 1,
                         steps: steps.clone(),
                         prop: Some(item_ref_prop(i)),
@@ -723,6 +757,7 @@ impl<'a> Planning<'a> {
         })?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
+            then: None,
             hops: 0,
             steps: vec![Step::Elem(ElemId::from_index(index))],
             prop: Some(RefProp::of(
@@ -817,7 +852,7 @@ impl<'a> Planning<'a> {
             && base.prop.is_none()
             && base.entries.is_empty()
         {
-            if item != Some(component_type) || component_type.given_coords().is_some() {
+            if item != Some(component_type) {
                 return None;
             }
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
@@ -832,6 +867,75 @@ impl<'a> Planning<'a> {
                 },
             ));
             self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
+            return Some(());
+        }
+        // Over a list of points, one iteration per point, as many as it
+        // has now; the item a point whose coordinates are those of entry
+        // `i`, as `$pl[$i]` reads them (ADR 0041, #3825).
+        if ty.lists_points()
+            && base.prop.is_none()
+            && base.entries.is_empty()
+            && let Some(it) = item
+            && let [x, y] = it.entry_ports()[..]
+            && let Some(len) = ty
+                .prop_defs()
+                .iter()
+                .position(|d| d.from == PropFrom::ListLen)
+        {
+            let index = self.iteration_index(body)?;
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            let mut counted = base.clone();
+            counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
+            let count = Source::reference(self.ar.push_ref(counted));
+            let coord = |this: &mut Self, j: usize| {
+                let mut plan = base.clone();
+                plan.hops += 1;
+                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                plan.entries = vec![
+                    EntryIndex {
+                        index: IndexPlan {
+                            terms: vec![IndexTerm::Cell(index, false)],
+                        },
+                        width: 2,
+                    },
+                    EntryIndex {
+                        index: IndexPlan::constant(j as i64),
+                        width: 1,
+                    },
+                ];
+                plan.display = RefDisplay::Spelled(format!("{spelled}[i][{j}]").into());
+                plan.node = NodeId::NONE;
+                Source::reference(this.ar.push_ref(plan))
+            };
+            let (cx, cy) = (coord(self, 1), coord(self, 2));
+            // Of two coordinates, the third the blank; shown, and not
+            // dragged where it stands for an entry.
+            let fixed = |name: &str| match name {
+                "numDimensions" => Some(Source::constant(2.0)),
+                "z" => Some(Source::constant(f64::NAN)),
+                "hide" | "draggable" | "constraintUsed" => Some(Source::constant(0.0)),
+                _ => None,
+            };
+            let props = it
+                .prop_defs()
+                .iter()
+                .enumerate()
+                .map(|(i, d)| match i {
+                    _ if i == x => cx.clone(),
+                    _ if i == y => cy.clone(),
+                    _ => fixed(d.name).unwrap_or_else(Source::absent),
+                })
+                .collect();
+            let hide = self.repeat_hide(t, e);
+            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+                count,
+                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                values: repeat_values(),
+                products: repeat_products(),
+                hide,
+            }
+            .into_vec();
+            self.tables[sub.index()].plans[0].props = props;
             return Some(());
         }
         // Over a repeat whose iterations each hold one component, the
@@ -928,6 +1032,7 @@ impl<'a> Planning<'a> {
                             return Source::absent();
                         }
                         let plan = RefPlan {
+                            then: None,
                             hops: base.hops + 1,
                             steps: steps.clone(),
                             prop: Some(RefProp::of(it, PropSel::At(PropAt::Position(i)))),
@@ -952,12 +1057,28 @@ impl<'a> Planning<'a> {
                     crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
                     count
                 }
-                None => {
-                    let Splice::Entries(n) = self.splice(t, e, fp) else {
-                        return None;
-                    };
-                    Source::constant(n as f64)
-                }
+                None => match self.splice(t, e, fp) {
+                    Splice::Entries(n) => Source::constant(n as f64),
+                    // A list whose length follows a value (a list
+                    // operator over a sequence of live length, #3822): as
+                    // many iterations as its length, or its count of
+                    // components, now.
+                    _ if base.prop.is_none()
+                        && base.entries.is_empty()
+                        && ty.list_width() == 1
+                        && let Some(len) = ty
+                            .prop_defs()
+                            .iter()
+                            .position(|d| d.from == PropFrom::ListLen)
+                            .or_else(|| ty.prop_index("numComponents")) =>
+                    {
+                        crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+                        let mut counted = base.clone();
+                        counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
+                        Source::reference(self.ar.push_ref(counted))
+                    }
+                    _ => return None,
+                },
             };
             let props = item.and_then(|it| {
                 let [port] = it.entry_ports()[..] else {
@@ -978,6 +1099,7 @@ impl<'a> Planning<'a> {
                 })?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
+                    then: None,
                     hops: 0,
                     steps: vec![Step::Elem(ElemId::from_index(index))],
                     prop: Some(RefProp::of(
@@ -1167,6 +1289,7 @@ impl<'a> Planning<'a> {
         spelled: &str,
     ) {
         let path = self.ar.push_ref(RefPlan {
+            then: None,
             hops,
             steps,
             prop: None,

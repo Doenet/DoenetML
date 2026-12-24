@@ -27,6 +27,12 @@ pub(super) struct Compare {
     pub(super) unordered: bool,
     /// Entries match only where they stand (`matchByExactPositions`).
     pub(super) exact_positions: bool,
+    /// `unorderedCompare="false"` written nearest: ordered, a value
+    /// written `unordered` included (#3710).
+    pub(super) ordered: bool,
+    /// The answer, award or when whose `matchByExactPositions` this is,
+    /// where it is written on one ([`Planning::warn_exact_unneeded`]).
+    pub(super) exact_at: Option<NodeId>,
     /// How far numbers may differ (`allowedErrorInNumbers`, ADR 0077),
     /// relative unless `error_is_absolute`, in exponents too with
     /// `error_in_exponents`: 0 for exact.
@@ -37,6 +43,8 @@ pub(super) struct Compare {
     pub(super) match_blanks: bool,
     /// Texts match without regard to case (`caseInsensitiveMatch`).
     pub(super) case_insensitive: bool,
+    /// How many sign errors a match forgives (`numSignErrorsMatched`).
+    pub(super) sign_errors: u8,
     /// `simplifyOnCompare` is written as a literal level, not a
     /// reference: only then does a content comparison simplify
     /// ([`Compare::content_equals`]).
@@ -51,11 +59,14 @@ impl Default for Compare {
             partial: false,
             unordered: false,
             exact_positions: false,
+            ordered: false,
+            exact_at: None,
             allowed_error: 0.0,
             error_is_absolute: false,
             error_in_exponents: false,
             match_blanks: false,
             case_insensitive: false,
+            sign_errors: 0,
             simplify_literal: true,
         }
     }
@@ -76,6 +87,7 @@ impl Compare {
             expand: false,
             match_blanks: self.match_blanks,
             case_insensitive: self.case_insensitive,
+            sign_errors: self.sign_errors,
         }
     }
 
@@ -125,6 +137,7 @@ impl Compare {
             || self.allowed_error > 0.0
             || self.match_blanks
             || self.case_insensitive
+            || self.sign_errors > 0
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
@@ -154,7 +167,7 @@ impl<'a> Planning<'a> {
         }
         let (toks, src) = self.condition_tokens(t, e, nodes)?;
         let kinds = self.ref_kinds(t, &toks);
-        self.plan_condition_tokens(wiring, &toks, src, Compare::default(), kinds)
+        self.plan_condition_tokens(t, wiring, &toks, src, Compare::default(), kinds)
     }
 
     /// `math_tokens` for a condition, where a boolean may be read.
@@ -311,7 +324,8 @@ impl<'a> Planning<'a> {
             if row.component_type.list_entry() != Some(crate::components::EntryKind::Text) {
                 return Ok(None);
             }
-            unordered |= row.node != NodeId::NONE
+            unordered |= !compare.ordered
+                && row.node != NodeId::NONE
                 && self.rd.dast.attr_peek(row.node, "unordered").is_some()
                 && self.rd.attr_on(row.node, "unordered");
             lists.push(p);
@@ -464,7 +478,8 @@ impl<'a> Planning<'a> {
                         .static_target(&self.ar, t, *p)
                         .expect("a list read above");
                     let node = self.rd.own_row(rt, x).node;
-                    unordered |= node != NodeId::NONE
+                    unordered |= !compare.ordered
+                        && node != NodeId::NONE
                         && self.rd.dast.attr_peek(node, "unordered").is_some()
                         && self.rd.attr_on(node, "unordered");
                     (1..=counts[k])
@@ -625,9 +640,13 @@ impl<'a> Planning<'a> {
         let resolved = self.rd.resolve_math(&mut self.ar, c.t, c.scope, &mt);
         self.ar.booleans_in_math = was;
         let (toks, _) = resolved?;
-        let (unordered, unordered_by_value) = self.unordered_refs(c.t, &toks);
+        let (unordered, unordered_by_value) = match c.compare.ordered {
+            true => Default::default(),
+            false => self.unordered_refs(c.t, &toks),
+        };
         let kinds = self.ref_kinds(c.t, &toks);
         let mut p = CondParser {
+            t: c.t,
             toks: &toks,
             pos: 0,
             dast: self.rd.dast,
@@ -735,6 +754,7 @@ impl<'a> Planning<'a> {
     /// how expressions compare.
     pub(super) fn plan_condition_tokens(
         &mut self,
+        t: TemplateId,
         wiring: &mut ElemWiring,
         toks: &[Token],
         src: MathSrc<'_>,
@@ -742,6 +762,7 @@ impl<'a> Planning<'a> {
         kinds: Vec<RefKind>,
     ) -> Result<Port> {
         let mut p = CondParser {
+            t,
             toks,
             pos: 0,
             dast: self.rd.dast,
@@ -775,9 +796,16 @@ impl<'a> Planning<'a> {
         }
         match self.condition_tokens(t, scope, nodes) {
             Ok((toks, src)) => {
-                let (unordered, unordered_by_value) = self.unordered_refs(t, &toks);
+                let (unordered, unordered_by_value) = match compare.ordered {
+                    true => Default::default(),
+                    false => self.unordered_refs(t, &toks),
+                };
+                let mut c = compare;
+                c.unordered |= !unordered.is_empty() || !unordered_by_value.is_empty();
+                self.warn_exact_unneeded(&c, false);
                 let kinds = self.ref_kinds(t, &toks);
                 let mut p = CondParser {
+                    t,
                     toks: &toks,
                     pos: 0,
                     dast: self.rd.dast,
@@ -811,10 +839,102 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// `simplifyOnCompare` and `expandOnCompare` act only under
+    /// `symbolicEquality`: one written on an answer, an award or a when
+    /// whose comparison isn't symbolic changes nothing, a warning at it
+    /// (`answer.compare-settings`, DIAGNOSTICS-2.8; `doenet-w0071`, which
+    /// the current core gives at the answer). Warned once per attribute.
+    fn warn_needs_symbolic(&mut self, els: &[NodeId]) {
+        let d = self.rd.dast;
+        // An `unorderedCompare` beside a `matchByExactPositions` is
+        // ignored: a warning at it (`answer.compare-settings`).
+        let first = |name: &str| {
+            els.iter()
+                .copied()
+                .find(|&el| d.attr(el, name).is_some())
+                .filter(|&el| {
+                    self.rd.attr_on(el, name) && matches!(d.str(el), "answer" | "award" | "when")
+                })
+        };
+        if first("matchByExactPositions").is_some()
+            && let Some(el) = first("unorderedCompare")
+        {
+            self.ar.warn_at_attribute(
+                el,
+                "unorderedCompare",
+                "cells-attribute-ignored",
+                "unorderedCompare is ignored beside matchByExactPositions: entries match only where they stand",
+                Default::default(),
+            );
+        }
+        let symbolic = els
+            .iter()
+            .find(|&&el| d.attr(el, "symbolicEquality").is_some())
+            .is_some_and(|&el| self.rd.attr_on(el, "symbolicEquality"));
+        if symbolic {
+            return;
+        }
+        for &el in els {
+            if !matches!(d.str(el), "answer" | "award" | "when") {
+                continue;
+            }
+            for name in ["simplifyOnCompare", "expandOnCompare"] {
+                if d.attr(el, name).is_some() {
+                    let message = format!(
+                        "The {name} attribute will have no effect without symbolicEquality set."
+                    );
+                    let args = std::iter::once((
+                        "attributes",
+                        crate::diagnostics::Arg::List(vec![name.to_string()]),
+                    ))
+                    .collect();
+                    self.ar
+                        .warn_at_attribute_args(el, name, "doenet-w0071", &message, args);
+                }
+            }
+        }
+    }
+
+    /// A `matchByExactPositions` that changes nothing: without
+    /// `matchPartial` and with nothing unordered to compare, or where the
+    /// written value is a set, whose elements have no positions
+    /// (`sets`): a warning at it (`answer.compare-settings`,
+    /// DIAGNOSTICS-2.8).
+    pub(super) fn warn_exact_unneeded(&mut self, c: &Compare, sets: bool) {
+        let Some(el) = c.exact_at else { return };
+        if (!c.partial && !c.unordered) || sets {
+            self.ar.warn_at_attribute(
+                el,
+                "matchByExactPositions",
+                "cells-attribute-ignored",
+                match sets {
+                    true => "matchByExactPositions changes nothing here: a set's elements have no positions",
+                    false => "matchByExactPositions changes nothing here: without matchPartial, nothing compared is unordered",
+                },
+                Default::default(),
+            );
+        }
+    }
+
+    /// Whether content `nodes` is a set written as text (`{1,2,3}`).
+    pub(super) fn content_is_set(&self, nodes: &[NodeId]) -> bool {
+        let d = self.rd.dast;
+        let mut text = String::new();
+        for &n in nodes {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                _ => return false,
+            }
+        }
+        let text = text.trim();
+        text.starts_with('{') && text.ends_with('}')
+    }
+
     /// How `=` compares, from the first of `els` that gives each attribute
     /// (`symbolicEquality`, `simplifyOnCompare`, `expandOnCompare`): an
     /// award's say, then its answer's.
-    pub(super) fn compare_attrs(&self, els: &[NodeId]) -> Result<Compare> {
+    pub(super) fn compare_attrs(&mut self, els: &[NodeId]) -> Result<Compare> {
+        self.warn_needs_symbolic(els);
         let on = |name: &str| {
             els.iter()
                 .find(|&&el| self.rd.dast.attr(el, name).is_some())
@@ -863,7 +983,35 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // The sign errors a match forgives, the nearest given: a literal
+        // count, as the allowed error is. As written (`symbolicEquality`),
+        // the current core matches nothing with one (#2818): refused.
+        let sign_errors = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "numSignErrorsMatched"))
+        {
+            None => 0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<u8>() {
+                    Ok(0) => 0,
+                    Ok(n) if !syntactic => n,
+                    Ok(_) => {
+                        return Err(Error::Unsupported(
+                            "numSignErrorsMatched with symbolicEquality (#2818)".into(),
+                        ));
+                    }
+                    Err(_) => {
+                        return Err(Error::Unsupported(format!(
+                            "numSignErrorsMatched=\"{}\": only a literal count is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
         Ok(Compare {
+            sign_errors,
             allowed_error,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
@@ -871,6 +1019,18 @@ impl<'a> Planning<'a> {
             partial: on("matchPartial"),
             unordered: on("unorderedCompare"),
             exact_positions: on("matchByExactPositions"),
+            ordered: els
+                .iter()
+                .find(|&&el| self.rd.dast.attr(el, "unorderedCompare").is_some())
+                .is_some_and(|&el| !self.rd.attr_on(el, "unorderedCompare")),
+            exact_at: els
+                .iter()
+                .copied()
+                .find(|&el| self.rd.dast.attr(el, "matchByExactPositions").is_some())
+                .filter(|&el| {
+                    self.rd.attr_on(el, "matchByExactPositions")
+                        && matches!(self.rd.dast.str(el), "answer" | "award" | "when")
+                }),
             match_blanks: on("matchBlanks"),
             case_insensitive: on("caseInsensitiveMatch"),
             simplify_literal,
@@ -988,13 +1148,29 @@ impl<'a> Planning<'a> {
             for &n in d.children(node) {
                 match d.kind(n) {
                     NodeKind::Text if d.str(n).trim().is_empty() => {}
-                    NodeKind::Macro if sole.is_none() => sole = Some(n),
+                    NodeKind::Macro | NodeKind::Element if sole.is_none() => sole = Some(n),
                     _ => return Some(false),
                 }
             }
             let Some(m) = sole else {
                 return Some(false);
             };
+            // A math written as the whole content (`<math><math
+            // unordered>…</math></math>`, #3478): its own.
+            if d.kind(m) == NodeKind::Element {
+                match self
+                    .rd
+                    .elem_children(t, e)
+                    .into_iter()
+                    .find(|&k| self.rd.own_row(t, k).node == m)
+                {
+                    Some(k) => {
+                        e = k;
+                        continue;
+                    }
+                    None => return Some(false),
+                }
+            }
             if d.macro_path(m).len() != 1 || d.macro_has_index(m) {
                 return Some(false);
             }
@@ -1031,6 +1207,29 @@ impl<'a> Planning<'a> {
         Ok(sym)
     }
 
+    /// A reference to `p`'s math as written (`asWritten`, #3471) where
+    /// `p` names, itself, a type that has one (a `<math>`), no prop or
+    /// entry of it; else `p`.
+    fn as_written(&mut self, t: TemplateId, p: RefId) -> RefId {
+        let r = &self.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return p;
+        }
+        let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, p) else {
+            return p;
+        };
+        // A private prop, which no reference names: read by position.
+        let Some(at) = ty.prop_at("asWritten") else {
+            return p;
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(crate::compile::RefProp::of(
+            ty,
+            crate::components::PropSel::At(at),
+        ));
+        self.ar.push_ref(plan)
+    }
+
     /// A symbolic math source from the engine's spelling of an operand
     /// (each `$ref` written `cellN<plan>`), as a hidden port of `wiring`.
     pub(super) fn sym_operand(&mut self, wiring: &mut ElemWiring, sym: String, post: Post) -> Port {
@@ -1045,6 +1244,8 @@ impl<'a> Planning<'a> {
 /// Recursive descent over a condition's tokens. Operands are math, planned
 /// as hidden ports of the element.
 struct CondParser<'t> {
+    /// The template the condition is planned in.
+    t: TemplateId,
     toks: &'t [Token],
     pos: usize,
     dast: &'t Dast,
@@ -1550,8 +1751,13 @@ impl<'t> CondParser<'t> {
         // comparison is numeric, with an expression evaluated first. Two
         // numbers with an allowed error are compared in the engine too,
         // which allows it (`boolean.allowed-error`, #3535).
+        // As written (`symbolicEquality`), always: `2 + 3 = 5` is false,
+        // and a reference is its math as written (#3471).
         let in_engine = equality
-            && (a.numeric.is_none() || b.numeric.is_none() || self.compare.allowed_error > 0.0);
+            && (a.numeric.is_none()
+                || b.numeric.is_none()
+                || self.compare.allowed_error > 0.0
+                || self.compare.syntactic);
         let (a, b) = if in_engine {
             let post = self.compare.post;
             (
@@ -1564,6 +1770,16 @@ impl<'t> CondParser<'t> {
         let mut compare = self.compare;
         compare.unordered |= unordered;
         if !equality {
+            // A side with a reference that is no number as it stands
+            // (`5xy-5xy+9`) is ordered by its simplified value (#3698).
+            let (a, b) = if in_engine {
+                (a, b)
+            } else {
+                (
+                    self.simplified_number(cp, wiring, &a_op, a),
+                    self.simplified_number(cp, wiring, &b_op, b),
+                )
+            };
             return Ok(match rel {
                 "<" => wiring.hidden(Source::computed(OpSpec::Lt, vec![a, b])),
                 "<=" => wiring.hidden(Source::computed(OpSpec::Le, vec![a, b])),
@@ -1738,6 +1954,29 @@ impl<'t> CondParser<'t> {
         }
     }
 
+    /// Number `n` of operand `a`, else, where `a` holds a reference to a
+    /// math and `n` is no number, the value of `a` simplified (#3698).
+    fn simplified_number(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+        a: &Operand,
+        n: Port,
+    ) -> Port {
+        // Only a math can be an expression that is no number as it
+        // stands; a number, a boolean or a text reference can't.
+        let reads_math = self.toks[a.span.clone()].iter().any(|t| match t {
+            Token::Cell(p) => self.kind_of(*p).is_some_and(|k| k.kind == ValueKind::Math),
+            _ => false,
+        });
+        if !reads_math {
+            return n;
+        }
+        let h = self.symbolic(cp, wiring, a, Post::Simplify);
+        let v = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![h]));
+        wiring.hidden(Source::computed(OpSpec::NanTo, vec![n, v]))
+    }
+
     /// The operand as a math cell.
     fn symbolic(
         &mut self,
@@ -1746,7 +1985,22 @@ impl<'t> CondParser<'t> {
         a: &Operand,
         post: Post,
     ) -> Port {
-        cp.sym_operand(wiring, render_tokens(&self.toks[a.span.clone()]), post)
+        let toks = &self.toks[a.span.clone()];
+        let text = if self.compare.syntactic {
+            // Compared as written, a reference to a math reads it as
+            // written (#3471).
+            let written: Vec<Token> = toks
+                .iter()
+                .map(|tok| match tok {
+                    Token::Cell(p) => Token::Cell(cp.as_written(self.t, *p)),
+                    tok => tok.clone(),
+                })
+                .collect();
+            render_tokens(&written)
+        } else {
+            render_tokens(toks)
+        };
+        cp.sym_operand(wiring, text, post)
     }
 
     /// The tag holding the condition, when operand `a`, standing alone

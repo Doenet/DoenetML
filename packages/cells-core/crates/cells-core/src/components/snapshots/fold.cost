@@ -1,13 +1,13 @@
 text pieces: cells 21 · essential 0 · constant 21 · instrs 0 · components 9
-references, written apart or together, follow their sources: cells 29 · essential 6 · constant 13 · instrs 10 · components 8
+references, written apart or together, follow their sources: cells 30 · essential 7 · constant 13 · instrs 10 · components 8
 mod, gcd and lcm: cells 25 · essential 0 · constant 25 · instrs 0 · components 9
 no operands: a sum of none is 0, a least the blank, and a count of none 0: cells 7 · essential 0 · constant 7 · instrs 0 · components 4
 a count counts any piece: cells 7 · essential 0 · constant 7 · instrs 0 · components 2
-a min or max of one operand writes it: cells 20 · essential 6 · constant 11 · instrs 3 · components 5
-of several operands, and a sum, a request cannot change it: cells 32 · essential 10 · constant 16 · instrs 6 · components 8
+a min or max of one operand writes it: cells 21 · essential 7 · constant 11 · instrs 3 · components 5
+of several operands, and a sum, a request cannot change it: cells 34 · essential 12 · constant 16 · instrs 6 · components 8
 a copy has its value: cells 9 · essential 0 · constant 9 · instrs 0 · components 4
 over math, the engine's operator over the operands (ADR 0043): cells 20 · essential 0 · constant 20 · instrs 0 · components 8
-an operand that is an expression makes it symbolic, and it follows: cells 26 · essential 6 · constant 14 · instrs 6 · components 6
+an operand that is an expression makes it symbolic, and it follows: cells 27 · essential 7 · constant 14 · instrs 6 · components 6
 forced: symbolic over numbers, numeric over math; math text as written: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 one operand per entry of a list, and per element child: cells 21 · essential 0 · constant 20 · instrs 1 · components 13
 an element child or a list's entry that is math makes it symbolic (ADR 0043): cells 21 · essential 0 · constant 21 · instrs 0 · components 12
@@ -15,7 +15,11 @@ of more operands than one instruction reads: in chunks: cells 719 · essential 0
 over math: a product, a min, a gcd and an lcm, and a count: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 a reference to constant math text keeps it as written: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 a copy is its kind: cells 8 · essential 0 · constant 8 · instrs 0 · components 3
-a reference to a symbolic one is an expression, and follows it: cells 29 · essential 6 · constant 13 · instrs 10 · components 7
-over operands that are numbers as it runs, the number: cells 34 · essential 6 · constant 14 · instrs 14 · components 9
+a reference to a symbolic one is an expression, and follows it: cells 30 · essential 7 · constant 13 · instrs 10 · components 7
+over operands that are numbers as it runs, the number: cells 35 · essential 7 · constant 14 · instrs 14 · components 9
 a fold reads back as a math: cells 15 · essential 0 · constant 15 · instrs 0 · components 6
 a fold simplifies to a math's level: cells 23 · essential 0 · constant 23 · instrs 0 · components 12
+it is unordered as written, or as its sole reference: cells 64 · essential 12 · constant 37 · instrs 14 · components 13
+text that is a number in JavaScript is that number: cells 25 · essential 0 · constant 25 · instrs 0 · components 6
+its functionSymbols read back as written, else f, g: cells 31 · essential 7 · constant 20 · instrs 4 · components 6
+its operands read as its splitSymbols and functionSymbols say: cells 32 · essential 0 · constant 32 · instrs 0 · components 11

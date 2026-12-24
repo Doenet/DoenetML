@@ -31,6 +31,7 @@ use crate::components::HOLD_PROPS;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
+pub(crate) use ctx::Reached;
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
@@ -426,6 +427,20 @@ impl<'a> Planning<'a> {
                         // One linked to its counterpart in the repeat is
                         // that component (`link_rebuilt_iterations`).
                         let linked = row.cloned && row.copy == CopyKind::Extend;
+                        // A `<repeat for>`'s item stands for the entry `for`
+                        // names in its iteration, an input among them too
+                        // (`for="$col"` of a collect of inputs): no state of
+                        // its own (#3868).
+                        let item = x.index() == 0
+                            && row.node == NodeId::NONE
+                            && row.source == NodeId::NONE
+                            && self.rd.template_parent(b).is_some_and(|(pt, pe)| {
+                                let owner = self.rd.own_row(pt, pe);
+                                matches!(owner.body, Body::Repeat { template } if template == b)
+                                    && owner.component_type.def().machinery
+                                        == Some(crate::components::Machinery::RepeatFor)
+                            });
+                        let linked = linked || item;
                         // An action (a type that declares its triggers)
                         // holds no state of its own: it writes its target,
                         // and an extend's is its own (REFERENCES-2.3).
@@ -874,7 +889,12 @@ impl<'a> Planning<'a> {
             ElemShape::ContainerCopy(p) => self.plan_container_copy(t, e, p),
             // A type that cannot be extended (a choice) is refused before
             // anything plans it (ADR 0034).
-            ElemShape::ByType(Some(_)) if component_type.def().flags.not_extendable => {
+            // A select outlined again from its referent's DoenetML, with
+            // its picks (ADR 0140), is planned as written.
+            ElemShape::ByType(Some(_))
+                if component_type.def().flags.not_extendable
+                    && !matches!(self.rd.own_row(t, e).body, Body::Choice(_)) =>
+            {
                 Err(Error::Banned(format!(
                     "extend on a <{}>: reference its interface names instead",
                     component_type.tag()
@@ -1156,9 +1176,20 @@ impl<'a> Planning<'a> {
             // A link to one component, as its record reads it; literal text
             // (`to="https://…"`) links to none.
             if link {
+                let label_for =
+                    crate::components::containers::label::labels_by(component_type, decl.name);
                 if let Some(m) = self.rd.single_macro(a) {
                     let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
                     links.push((i as u16, p));
+                    if label_for {
+                        self.check_label_for(t, node, p);
+                    }
+                } else if label_for {
+                    self.ar.warn(
+                        node,
+                        "doenet-w0022",
+                        "The `for` attribute on `<label>` must resolve to exactly one component.",
+                    );
                 }
                 continue;
             }
@@ -1178,6 +1209,49 @@ impl<'a> Planning<'a> {
         }
         self.tables[t.index()].plans[e.index()].links = links;
         Ok(())
+    }
+
+    /// A warning at `<label>` `node` whose `for` is `p` when what it names
+    /// takes no label from it (#4128): an answer whose inputs are written
+    /// in it (`doenet-w0024`: name the input), or anything that is neither
+    /// an input nor an answer (`doenet-w0026`). A `for` in a graph is
+    /// linted apart (`doenet-w0021`); one naming nothing is its
+    /// reference's error.
+    fn check_label_for(&mut self, t: TemplateId, node: NodeId, p: RefId) {
+        if self.ar.refs[p.index()].names_nothing() {
+            return;
+        }
+        let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+            return;
+        };
+        let row = self.rd.referent_row(rt, re);
+        let ty = row.component_type;
+        if ty.is_input() || ty.plays(Role::Refused) {
+            return;
+        }
+        if ty.def().machinery == Some(crate::components::Machinery::Answer) {
+            // An input written in it, not the one it makes itself.
+            let written = row.children.iter().any(|c| match *c {
+                Child::Elem(x) => {
+                    let child = self.rd.referent_row(rt, x);
+                    child.component_type.is_input() && child.node != NodeId::NONE
+                }
+                _ => false,
+            });
+            if written {
+                self.ar.warn(
+                    node,
+                    "doenet-w0024",
+                    "The `for` attribute on `<label>` references an `<answer>` with explicitly authored inputs; reference the input directly.",
+                );
+            }
+            return;
+        }
+        self.ar.warn(
+            node,
+            "doenet-w0026",
+            "The `for` attribute on `<label>` must reference an input or an answer.",
+        );
     }
 
     /// Which way an element is planned, decided from its `extend` attribute
@@ -1207,6 +1281,14 @@ impl<'a> Planning<'a> {
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.
             let row = self.rd.own_row(t, e);
+            // A conditional following another, made for a copy of an
+            // interface name (#3840): planned by type, its case that one's.
+            if let Body::Choice(c) = row.body
+                && self.rd.choice(c).follows.is_some()
+                && self.rd.choice(c).reactive
+            {
+                return Ok(ElemShape::ByType(None));
+            }
             // A conditional rebuilt in a copied container (#3839) is its
             // own, planned from its DoenetML where it stands.
             if row.source != NodeId::NONE
@@ -1229,6 +1311,12 @@ impl<'a> Planning<'a> {
             {
                 return Ok(ElemShape::ExtendProp(p));
             }
+            // A repeat rebuilt in a copy of a container (COPIES-1.10) whose
+            // count its own record gives, read where it sits, is its own:
+            // a copy of the container follows its own count (#4645).
+            if self.rd.rebuilt_counts_its_own(t, e) {
+                return Ok(ElemShape::ByType(None));
+            }
             if row.source != NodeId::NONE && row.extend.is_some() {
                 // A `<repeat for>` plans its item by its machinery, as a
                 // written extend of one does; any other aliases the
@@ -1236,6 +1324,15 @@ impl<'a> Planning<'a> {
                 if component_type.def().machinery.is_some() {
                     return Ok(ElemShape::ByType(row.extend));
                 }
+                let original = row.extend;
+                self.tables[t.index()].plans[e.index()].extend = original;
+                return Ok(ElemShape::Cloned);
+            }
+            // One outlining made to stand for an element it extends (an
+            // option's component, in a group made from a select, #3893):
+            // a copy of it, as a clone is. Planned as written, it would
+            // have no record or text of its own.
+            if row.extend.is_some() && row.copy == CopyKind::Extend {
                 let original = row.extend;
                 self.tables[t.index()].plans[e.index()].extend = original;
                 return Ok(ElemShape::Cloned);
@@ -1400,9 +1497,10 @@ mod tests {
     }
 
     /// A type that cannot be extended (`flags: [not_extendable]`) is
-    /// refused before anything plans it.
+    /// refused before anything plans it, but a select is made again from
+    /// its referent's DoenetML, with its picks (ADR 0140).
     #[test]
-    fn an_extend_of_a_choice_is_refused() {
+    fn an_extend_of_a_select_is_made_again_with_its_picks() {
         let doc = load(document([
             el("select")
                 .name("s")
@@ -1411,7 +1509,7 @@ mod tests {
         ]))
         .unwrap();
         assert!(
-            doc.diagnostics()
+            !doc.diagnostics()
                 .iter()
                 .any(|d| d.message.contains("extend on a <select>")),
             "{:?}",

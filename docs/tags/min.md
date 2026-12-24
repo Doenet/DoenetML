@@ -94,8 +94,8 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<min><sequence length=\"$n\"/></min>"'
     cells:
-        ref: "#4235"
-        reason: "no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided by a value at run time; diagnostics are the compile's, so there is none"
         fails:
             - 'after step 1 (typeMath): no info at "<min><sequence length=\"$n\"/></min>"'
 ```
@@ -114,16 +114,6 @@ expect:
         - { ref: $en.isNumber, value: true }
         - { ref: $s.isNumber, value: false }
         - { ref: $es.isNumber, value: false }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a min has no isNumber"
-        fails:
-            - "after the load: $n.isNumber is"
-            - "after the load: $o.isNumber is"
-            - "after the load: $en.isNumber is"
-            - "after the load: $s.isNumber is"
-            - "after the load: $es.isNumber is"
 ```
 
 ```yaml case

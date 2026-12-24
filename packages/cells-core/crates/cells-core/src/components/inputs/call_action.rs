@@ -35,10 +35,18 @@ component! {
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
         positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        // Where it sits in a graph, as a text's (#4110).
+        ..anchor
+    }
+    combined_props {
+        anchor: [anchorX, anchorY],
     }
     attributes {
         target: Component,
         number: Scalar,
+        // Numbers passed to its target's action, as the current core's;
+        // no action of a target reads them there either (#2866).
+        numbers: Scalars,
         actionName: Text,
         triggerWhen: Content,
         triggerWith: After(Act),

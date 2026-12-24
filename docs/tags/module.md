@@ -286,13 +286,6 @@ steps:
     - do: submit
       name: m2.ans
       expect: { shows: "[graph] [answer] (3, 4) 1 7 -5 [graph] [answer] (7, -5) 1" }
-expectedFailures:
-    cells:
-        ref: "#3679"
-        reason: "referencesAreResponses selects no response: nothing is submitted"
-        fails:
-            - "after step 2 (submit): shows"
-            - "after step 6 (submit): shows"
 ```
 
 ```yaml case

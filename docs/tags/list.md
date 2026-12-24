@@ -89,15 +89,6 @@ steps:
           diagnostics:
               - level: warning
                 marks: <numberList name="l"><repeatForSequence length="$n" valueName="v"><number>$v^2</number></repeatForSequence></numberList>
-expectedFailures:
-    cells:
-        ref: "#3822"
-        reason: "a repeat inside the list is an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - 'after the load: unexpected error cells-no-entry at "$l[2]"'
-            - 'after step 1 (typeMath): unexpected error cells-no-entry at "$l[2]"'
 ```
 
 ```yaml case

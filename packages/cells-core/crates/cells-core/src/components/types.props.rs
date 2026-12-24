@@ -30,6 +30,19 @@ pub enum PropType {
 use ComponentType as C;
 use PropType::*;
 
+/// The expression props that hold a list of points as one math (a
+/// function's `extrema`, a curve's `xCriticalPoints`): a math, as held,
+/// but a list made of one has a point for each of its entries, as the
+/// current core's (CORE-REQUESTS row 192).
+pub const POINTS_AS_MATH: &[&str] = &[
+    "minima",
+    "maxima",
+    "extrema",
+    "xCriticalPoints",
+    "yCriticalPoints",
+    "curvatureChangePoints",
+];
+
 /// The names that mean the same on every type that has them. A type's own
 /// declaration of a name takes its place.
 pub const COMMON: &[(&str, PropType)] = &[
@@ -95,6 +108,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("extrapolateForward", Is(C::Boolean)),
     ("feedbackText", Is(C::Text)),
     ("filled", Is(C::Boolean)),
+    ("focused", Is(C::Boolean)),
     ("flipFunction", Is(C::Boolean)),
     ("forceFullCheckWorkButton", Is(C::Boolean)),
     ("forceNumeric", Is(C::Boolean)),
@@ -157,6 +171,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("showBorder", Is(C::Boolean)),
     ("showControls", Is(C::Boolean)),
     ("showCoordsWhenDragging", Is(C::Boolean)),
+    ("hideOffGraphIndicator", Is(C::Boolean)),
     ("showFormatter", Is(C::Boolean)),
     ("showPreview", Is(C::Boolean)),
     ("showResults", Is(C::Boolean)),
@@ -247,6 +262,17 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("domainMinClosed", Is(C::Boolean)),
     ("domainMaxClosed", Is(C::Boolean)),
     ("minima", Is(C::Math)),
+    // A curve's analysis: lists of points, their counts, and how it is
+    // extrapolated, a text; whether each point's controls are hidden.
+    ("xCriticalPoints", Is(C::Math)),
+    ("yCriticalPoints", Is(C::Math)),
+    ("curvatureChangePoints", Is(C::Math)),
+    ("numXCriticalPoints", Is(C::Integer)),
+    ("numYCriticalPoints", Is(C::Integer)),
+    ("numCurvatureChangePoints", Is(C::Integer)),
+    ("extrapolateBackwardMode", Is(C::Text)),
+    ("extrapolateForwardMode", Is(C::Text)),
+    ("hiddenControls", ListOf(C::Boolean)),
     ("maxima", Is(C::Math)),
     ("extrema", Is(C::Math)),
     ("globalMinimum", Is(C::Math)),
@@ -272,6 +298,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("coords", Is(C::Point)),
     // A point's or a vector's coordinates, as a list (#2989).
     ("xs", ListOf(C::Math)),
+    // A shape's third coordinates in space, a tuple (ADR 0137).
+    ("zs", Is(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -309,6 +337,9 @@ pub const COMMON: &[(&str, PropType)] = &[
     // A matrix input's.
     ("prefill", Is(C::Math)),
     ("defaultEntry", Is(C::Math)),
+    // A fraction input's boxes' prefills.
+    ("prefillNumerator", Is(C::Math)),
+    ("prefillDenominator", Is(C::Math)),
     ("bound", Is(C::Math)),
     // Section-wide check work (ADR 0097): a container's and an answer's.
     ("sectionWideCheckWork", Is(C::Boolean)),
@@ -437,9 +468,10 @@ impl ComponentType {
             Col => &[("width", Is(Text))],
             // An `<m>`'s LaTeX read as math (#3163).
             InlineMath => &[("math", Is(Math))],
+            // An `<me>`'s, an `<md>`'s, likewise, where math reads it (#3666).
+            DisplayMath => &[("math", Is(Math))],
             P
             | Error
-            | Hint
             | Setup
             | LooseOption
             | StyleDefinition
@@ -451,9 +483,7 @@ impl ComponentType {
             | VariantControl
             | List
             | ListItem
-            | DisplayMath
             | NumberedDisplayMath
-            | SideBySide
             | Stack
             | Row
             | Legend
@@ -634,6 +664,8 @@ impl ComponentType {
                 ("yLabelAlignment", Is(Text)),
                 // Its axis labels' text (#3000).
                 ("xLabel", Is(Text)),
+                ("xTickScaleFactor", Is(Math)),
+                ("yTickScaleFactor", Is(Math)),
                 ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
@@ -686,7 +718,8 @@ impl ComponentType {
                 ("revealAll", Is(Boolean)),
                 ("hideFutureSections", Is(Boolean)),
             ],
-            Label | ShortDescription => &[("value", Is(Text))],
+            Label => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
+            ShortDescription => &[("value", Is(Text))],
             // markup-text group (ADR 0119).
             Annotation => &[
                 ("speech", Is(Text)),
@@ -707,7 +740,18 @@ impl ComponentType {
                 ("seed", Code),
             ],
             Title => &[("value", Is(Text))],
-            AxisLabel => &[("value", Is(Text))],
+            Hint => &[("title", Is(Text))],
+            // Its layout as resolved, in percent of the row (#3001).
+            SideBySide => &[
+                ("widths", ListOf(Number)),
+                ("vAligns", ListOf(Text)),
+                ("margins", ListOf(Number)),
+                ("margin1", Is(Number)),
+                ("margin2", Is(Number)),
+                ("gapWidth", Is(Number)),
+                ("absoluteMeasurements", Is(Boolean)),
+            ],
+            AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
                 ("math", Is(Math)),
@@ -739,7 +783,11 @@ impl ComponentType {
             // The values.
             Number => &[("value", Is(Number))],
             Integer => &[("valuePreRound", Is(Number)), ("value", Is(Integer))],
-            IntComma => &[("value", Is(Integer))],
+            IntComma => &[
+                ("value", Is(Text)),
+                ("math", Is(Math)),
+                ("number", Is(Number)),
+            ],
             // A math written as a tuple's entries (ADR 0064 §1).
             Math | Coords => &[
                 ("value", Is(Math)),
@@ -852,6 +900,7 @@ impl ComponentType {
                 ("value", Is(Boolean)),
                 ("patternMatches", Is(Math)),
                 ("numMatches", Is(Integer)),
+                ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
@@ -868,6 +917,7 @@ impl ComponentType {
                 ("function", Is(Function)),
                 ("input", Is(Math)),
                 ("value", Is(Math)),
+                ("formula", Is(Math)),
             ],
             ClampNumber => &[
                 ("unclamped", Is(Number)),
@@ -1067,8 +1117,6 @@ impl ComponentType {
                 ("responseHasBeenSubmitted", Is(Boolean)),
                 // Whether it colors each input by its own credit (ADR 0077).
                 ("colorInputsSeparately", Is(Boolean)),
-                // Whether one of its inputs has focus.
-                ("focused", Is(Boolean)),
                 ("numSubmittedResponses", Is(Integer)),
                 ("numResponses", Is(Integer)),
                 // `creditByAttempt` (#3760).
@@ -1078,6 +1126,8 @@ impl ComponentType {
                 // `<choiceInput selectMultiple>` chose (ADR 0077, amended).
                 ("responseIndices", ListOf(Integer)),
                 ("submittedIndices", ListOf(Integer)),
+                ("responseTexts", ListOf(Text)),
+                ("submittedTexts", ListOf(Text)),
                 // Its awards' feedbacks (the structure-pages group).
                 ("feedback", Is(Text)),
                 ("numFeedbacks", Is(Integer)),
@@ -1087,6 +1137,12 @@ impl ComponentType {
                 ("response", ByElement),
                 ("submitted", ByElement),
                 ("value", ByElement),
+                // A list of texts marked isResponse, its entries live and
+                // as submitted (#3668).
+                ("responseEntries", ListOf(Text)),
+                ("submittedEntries", ListOf(Text)),
+                ("responseFlags", ListOf(Boolean)),
+                ("submittedFlags", ListOf(Boolean)),
             ],
             Award => &[
                 ("awarded", Is(Boolean)),
@@ -1117,10 +1173,24 @@ impl ComponentType {
                 ("numericalCenter", Is(Point)),
                 ("throughPoints", ListOf(Point)),
             ],
-            BestFitLine => &[("points", ListOf(Point))],
-            Line | EquilibriumLine => &[
+            BestFitLine => &[
+                ("points", ListOf(Point)),
+                // `y = m x + k`, and its variables as a line's.
+                ("equation", Is(Math)),
+                ("variables", Is(Math)),
+            ],
+            Line => &[
                 ("basedOnDirection", Is(Boolean)),
                 // Its equation (REFERENCES-2.2).
+                ("equation", Is(Math)),
+                ("points", ListOf(Point)),
+                ("endpoints", ListOf(Point)),
+                // Its equation's variables, `x` and `y` unless written: one
+                // math list, as a spreadsheet's hidden rows are (#2999).
+                ("variables", Is(Math)),
+            ],
+            EquilibriumLine => &[
+                ("basedOnDirection", Is(Boolean)),
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
@@ -1191,14 +1261,15 @@ impl ComponentType {
                 ("vertexX", Is(Number)),
                 ("vertexY", Is(Number)),
                 ("vertex", Is(Point)),
+                ("throughPoints", ListOf(Point)),
                 ("equation", Is(Math)),
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
             ],
             Curve | EquilibriumCurve => &[
-                // 0, 1 or 2 for a function's graph, a parametric curve or a
-                // Bézier spline, which the current core reads as a text.
-                ("curveType", Code),
+                // `function`, `parameterization` or `bezier`, as the
+                // current core names a curve's kind.
+                ("curveType", Is(Text)),
                 ("parMin", Is(Number)),
                 ("parMax", Is(Number)),
                 ("parametric", Is(Boolean)),
@@ -1217,7 +1288,8 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
-                // Its points' control directions (a code, as `curveType`),
+                // Its points' control directions (a code, which a reader
+                // writes; the current core shows a word, CORE-REQUESTS),
                 // control vectors and control points (ADR 0091).
                 ("vectorControlDirections", Code),
                 ("previousControls", ListOf(Point)),
@@ -1226,7 +1298,13 @@ impl ComponentType {
                 ("nextControlPoints", ListOf(Point)),
             ],
             PointListEntry => &[],
-            PiecewiseFunction => &[],
+            // How it evaluates, as a `<function>`'s (#2866).
+            PiecewiseFunction => &[
+                ("symbolic", Is(Boolean)),
+                ("numInputs", Is(Integer)),
+                ("numOutputs", Is(Integer)),
+                ("variablesExpr", Code),
+            ],
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
                 ("symbolic", Is(Boolean)),
@@ -1239,6 +1317,8 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
+                // An interval per input, as a function's.
+                ("domain", ListOf(Math)),
                 ("dx", Is(Number)),
                 ("dy", Is(Number)),
                 ("xoffset", Is(Number)),
@@ -1261,11 +1341,15 @@ impl ComponentType {
                 ("variablesExpr", Code),
                 ("multiExpr", Code),
                 ("domainsExpr", Code),
+                // An interval per variable, as the current core's.
+                ("domain", ListOf(Math)),
             ],
 
             // Lists and structure.
             ConditionalContent => &[
                 ("choice", Is(Integer)),
+                ("liveChoice", Is(Integer)),
+                ("updatesWith", Is(Boolean)),
                 ("notChosen", Is(Boolean)),
                 ("hideWritten", Is(Boolean)),
                 ("hidden", Is(Boolean)),
@@ -1283,6 +1367,7 @@ impl ComponentType {
                 ("spanSteps", Is(Number)),
                 ("spanStepsEps", Is(Number)),
                 ("lengthFromTo", Is(Integer)),
+                ("lengthLess1", Is(Number)),
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
                 ("values", Is(Math)),
@@ -1376,8 +1461,10 @@ impl ComponentType {
                 ("numCategories", Is(Integer)),
                 ("numTotal", Is(Integer)),
                 ("numDraws", Is(Integer)),
+                ("numInCategories", Is(Text)),
             ],
             SummaryStatistics => &[
+                ("statisticsToDisplay", Is(Text)),
                 ("stdev", Is(Number)),
                 ("stderr", Is(Number)),
                 ("minimum", Is(Number)),
@@ -1393,6 +1480,10 @@ impl ComponentType {
             // The parameters of the distribution it draws from, those it
             // has (ADR 0079).
             SelectRandomNumbers | SampleRandomNumbers => &[
+                ("means", Is(Text)),
+                ("standardDeviations", Is(Text)),
+                ("variances", Is(Text)),
+                ("weights", Is(Text)),
                 ("from", Is(Number)),
                 ("to", Is(Number)),
                 ("step", Is(Number)),
@@ -1575,6 +1666,9 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
+                ("categories", Is(Text)),
+                ("size", Is(Text)),
+                ("width", Is(Number)),
                 ("values", ListOf(Number)),
                 ("numValues", Is(Integer)),
                 ("numSeries", Is(Integer)),
@@ -1721,6 +1815,13 @@ impl PropType {
 }
 
 impl PropType {
+    /// Whether a value of this type is one number: a `<number>`, an
+    /// `<integer>`. A text given whole where one is wanted is read as the
+    /// number it writes, as a `<number>` of the text reads it (#4346).
+    pub fn wants_number(self) -> bool {
+        matches!(self, Is(t) if super::is_a(t, C::Number))
+    }
+
     /// Whether a value of this type is held as a string id (ADR 0076 §9,
     /// each type's representations): `Some(true)` for a text,
     /// `Some(false)` for every other type an author names, `None` for a

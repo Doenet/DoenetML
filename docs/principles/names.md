@@ -589,13 +589,6 @@ doenetML: |
     <setup><point name="P">(3,4)</point><vector name="v">(5,6)</vector><coords name="c">(1,2)</coords><math name="mt">(8,9)</math><math name="mv">⟨8,9⟩</math></setup><mathInput name="x" prefill="(1,2)"/>
     <p name="p">$P[1]|$v[2]|$c[1]|$mt[2]|$mv[1]|$x[1]</p><p name="q">$P.value[2]|$mt.value[1]|$x.value[2]</p>
 expect: { showsOf: [{ name: p, shows: '3|6|1|9|8|1' }, { name: q, shows: '4|8|2' }] }
-expectedFailures:
-    cells:
-        ref: "#4544"
-        reason: "a point has no value property"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$P.value[2]"'
 ```
 
 ```yaml case
@@ -606,14 +599,6 @@ doenetML: |
     <mathInput name="xm" prefillLatex="\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}"/><matrixInput name="mi" format="latex" prefill="\begin{matrix}1 & 2\\3 & 4\end{matrix}"/>
     <p name="p">$M[1][2]|$mm[2][1]|$xm[2][1]|$mi[2][1]</p><p name="q">$M.value[1][2]|$xm.value[2][1]|$mi.value[2][1]|$xm.immediateValue[2][1]</p><p name="r">$M.matrix[2][1]|$mi.matrix[2][1]</p>
 expect: { showsOf: [{ name: p, shows: '2|3|3|3' }, { name: q, shows: '2|3|3|3' }, { name: r, shows: '3|3' }] }
-expectedFailures:
-    cells:
-        ref: "#2965"
-        reason: "a matrix and a matrix input have no matrix property"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[2][1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$mi.matrix[2][1]"'
 ```
 
 ```yaml case
@@ -631,12 +616,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
-    cells:
-        ref: "#2965"
-        reason: "a matrix has no matrix property"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$M.matrix[1]"'
 ```
 
 ```yaml case
@@ -645,17 +624,6 @@ doenetML: |
     <setup><math name="tt">((1,2),(3,4))</math><math name="t3">(((1,2),(3,4)),5)</math><math name="t5">(((((1,2),3),4),5),6)</math><math name="tm" format="latex">(\begin{bmatrix}1 & 2\\3 & 4\end{bmatrix}, 5)</math></setup>
     <p name="p">$tt[1]|$tt[1][2]|$tt.value[2][1]|$t3[1][2]|$t3[1][2][1]|$t5[1][1][1][1][2]|$t5[1][1][1][2]</p><p name="q">$tm[1][2][1]|$tm[2]</p>
 expect: { showsOf: [{ name: p, shows: '(1, 2)|2|3|(3, 4)|3|2|3' }, { name: q, shows: '3|5' }] }
-expectedFailures:
-    cells:
-        ref: "#4545"
-        reason: "a second index into a math holding nested tuples is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t3[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t3[1][2][1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t5[1][1][1][1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t5[1][1][1][2]"'
 ```
 
 ```yaml case
@@ -671,21 +639,15 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '1|2|2|20' }, { name: k, shows: '2|2|1' }, { name: m, shows: '3|3|3|(3, 4)|3|3|2|3' }] }
 expectedFailures:
     cells:
-        ref: "#4544, #4546, #4378, #3445, #2989"
-        reason: "an index after an entry of a list of points is a blank, a value property after one is refused, and a list of vectors or of points of one coordinate is unsupported"
+        ref: "#4544, #4546, #3445, #2989"
+        reason: "an index after an entry of a list of points is a blank, a list of vectors or of points of one coordinate is unsupported, and an index into a repeat's item is not indexable"
         fails:
-            - "after the load: p shows"
-            - "after the load: k shows"
-            - "after the load: m shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"vl\"'
+            - 'after the load: p shows'
+            - 'after the load: k shows'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[$two].value[$two]"'
             - 'after the load: unexpected error cells-not-indexable at "$r[2][2]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$vl[2].value[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[$one]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1) (2)</list>"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"pk\" type=\"point\">(1) (2)</list>"'
 ```
 
 ```yaml case
@@ -697,19 +659,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] }
 steps:
     - { do: reload, expect: { showsOf: [{ name: p, shows: '4|3|6|8' }, { name: q, shows: '3|1|3' }, { name: r, shows: '8' }, { name: s, shows: '-1' }] } }
-expectedFailures:
-    cells:
-        ref: "#2987, #4417"
-        reason: "a math has no vector property, and a property after a property is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
-            - "after step 1 (reload): p shows"
-            - "after step 1 (reload): r shows"
-            - 'after step 1 (reload): unexpected error cells-unknown-prop at "$m.vector[1]"'
-            - 'after step 1 (reload): unexpected error cells-path-too-deep at "$l.points[1].coords[2]"'
 ```
 
 ```yaml case
@@ -728,18 +677,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: c, shows: '1 1' }] } }
     - { do: setBoolean, name: bi, value: true, expect: { showsOf: [{ name: d, shows: '3 6' }] } }
-expectedFailures:
-    cells:
-        ref: "#3825"
-        reason: "a repeat over a list of points is refused"
-        fails:
-            - "after the load: r shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 4 (submit): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<repeat for=\"$pl\" valueName=\"q\">$q.coords[2]</repeat>"'
 ```
 
 ```yaml case
@@ -799,15 +736,7 @@ expectedFailures:
         ref: "#4545, #4549, #4550"
         reason: "a second index into nested tuples is refused, an entry of a matrix input takes no change, and a change to a matrix is lost at a reload"
         fails:
-            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - "after step 2 (typeMath): p shows"
-            - 'after step 2 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 3 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 4 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - "after step 5 (typeMath): q shows"
-            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - "after a save and reload"
+            - 'after step 5 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -827,20 +756,11 @@ expectedFailures:
         ref: "#4545, #4548, #4378, #3462"
         reason: "an index into nested tuples is refused, only one of two writes to a list entry is kept, and it is lost at a reload"
         fails:
-            - 'after the load: unexpected error cells-not-indexable at "$t[1][1][1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$t[1][1][2]"'
             - 'after the load: unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 1 (drag): unexpected error cells-not-indexable at "$t[1][1][1]"'
-            - 'after step 1 (drag): unexpected error cells-not-indexable at "$t[1][1][2]"'
             - 'after step 1 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 2 (drag): unexpected error cells-not-indexable at "$t[1][1][1]"'
-            - 'after step 2 (drag): unexpected error cells-not-indexable at "$t[1][1][2]"'
             - 'after step 2 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - "after step 3 (drag): p shows"
-            - 'after step 3 (drag): unexpected error cells-not-indexable at "$t[1][1][1]"'
-            - 'after step 3 (drag): unexpected error cells-not-indexable at "$t[1][1][2]"'
+            - 'after step 3 (drag): p shows'
             - 'after step 3 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -870,28 +790,6 @@ steps:
     - { do: typeMath, name: w2, value: '8', expect: {} }
     - { do: typeMath, name: w3, value: '6', expect: {} }
     - { do: typeMath, name: w4, value: '8', expect: { showsOf: [{ name: p, shows: '(1, 9), (8, 4)|((1, 2), (6, 4)), 5|(1,2), (8,4)' }] } }
-expectedFailures:
-    cells:
-        ref: "#4378, #4544, #3462"
-        reason: "a value property after an entry is refused, and the changed entry is lost at a reload"
-        fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after the load: unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - "after step 4 (typeMath): p shows"
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tl[2].value[1]"'
-            - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$tm[1].value[2][1]"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$pl[2].value[$one]"'
-            - "after a save and reload"
 ```
 
 ```yaml case
@@ -972,15 +870,19 @@ expectedFailures:
         ref: "#4547"
         reason: "an index too many is ignored or silent"
         fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - "after the load: p3 shows"
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
+            - 'after the load: p3 shows'
             - 'after the load: no error at "$ms.value[1]"'
             - 'after the load: no error at "$n.value[1]"'
             - 'after the load: no error at "$P.x[1]"'
             - 'after the load: no error at "$P.y[1]"'
             - 'after the load: no error at "$M[1][2][3]"'
             - 'after the load: no error at "$mm[1][2][1]"'
+            - 'after the load: no error at "$c[2][1]'
+            - 'after the load: no error at "$mt[1][1]'
+            - 'after the load: no error at "$tt[1][2][1]'
+            - 'after the load: no error at "$M.matrix[1][2][3]'
 ```
 
 ```yaml case
@@ -1077,13 +979,14 @@ expectedFailures:
         ref: "#3816, #4546"
         reason: "an index into one number or text of a list gives it, and one into a coordinate is a silent blank"
         fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
             - 'after the load: no error at "$bl[1][1]"'
             - 'after the load: no error at "$ml[1][1]"'
             - 'after the load: no error at "$ml[2][2][1]"'
+            - 'after the load: no error at "$nl[1].value[1]"'
             - 'after the load: no error at "$pl[1][1][1]"'
 ```
 
@@ -1127,15 +1030,14 @@ expectedFailures:
         ref: "#3075, #3496"
         reason: "an index past the end of a matrix, a property or a list entry is a silent blank"
         fails:
-            - "after the load: p1 shows"
-            - "after the load: p2 shows"
-            - 'after the load: no error at "$P.coords[3]"'
+            - 'after the load: p1 shows'
+            - 'after the load: p2 shows'
             - 'after the load: no error at "$M[3]"'
             - 'after the load: no error at "$M[1][3]"'
             - 'after the load: no error at "$tl[2][3]"'
             - 'after the load: no error at "$pl[3].coords[1]"'
-            - 'after the load: no error at "$P[3]"'
             - 'after the load: no error at "$pl[2].xs[3]"'
+            - 'after the load: no error at "$tt[1][3]'
 ```
 
 ```yaml case
@@ -1312,49 +1214,35 @@ expectedFailures:
         ref: "#4545, #4547, #3816, #3462"
         reason: "an index into one number is ignored, so an entry changes it, and a second index into nested tuples is refused"
         fails:
-            - "after the load: free shows"
             - 'after the load: no error at "$P.x[1]"'
             - 'after the load: no error at "$nl[2][1]"'
             - 'after the load: no error at "$tl[2][1]"'
             - 'after the load: no error at "$ml[1][3]"'
-            - 'after the load: unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
             - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 1 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 2 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
             - 'after step 2 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 2 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 3 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
             - 'after step 3 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 3 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 4 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
             - 'after step 4 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 4 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$tt[1][3]"'
             - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$P[1][1]"'
             - 'after step 5 (typeMath): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 5 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - 'after step 6 (typeText): unexpected error cells-not-indexable at "$tt[1][3]"'
             - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$P[1][1]"'
             - 'after step 6 (typeText): unexpected error cells-path-too-deep at "$l.points[1][2][1]"'
-            - 'after step 6 (typeText): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - "after step 7 (typeMath): p shows"
+            - 'after step 7 (typeMath): p shows'
             - 'after step 7 (typeMath): no error at "$P.x[1]"'
             - 'after step 7 (typeMath): no error at "$nl[2][1]"'
             - 'after step 7 (typeMath): no error at "$tl[2][1]"'
             - 'after step 7 (typeMath): no error at "$ml[1][3]"'
-            - 'after step 7 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - "after step 8 (typeMath): p shows"
+            - 'after step 8 (typeMath): p shows'
             - 'after step 8 (typeMath): no error at "$P.x[1]"'
             - 'after step 8 (typeMath): no error at "$nl[2][1]"'
             - 'after step 8 (typeMath): no error at "$tl[2][1]"'
             - 'after step 8 (typeMath): no error at "$ml[1][3]"'
-            - 'after step 8 (typeMath): unexpected error cells-not-indexable at "$tt[1][2]"'
-            - "after a save and reload"
+            - 'after the load: no error at "$tt[1][3]'
+            - 'after step 7 (typeMath): no error at "$tt[1][3]'
+            - 'after step 8 (typeMath): no error at "$tt[1][3]'
 ```
 
 ```yaml case
@@ -1379,18 +1267,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '$s[1][2]' }
         - { level: warning, marks: '$$s[1]' }
-expectedFailures:
-    cells:
-        ref: "#4138, #3367"
-        reason: "an index on a spreadsheet is an error, and it has no cells property"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no warning at "$s[1][2]"'
-            - 'after the load: no warning at "$$s[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$s[1][2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$$s[1]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.cells[1][2]"'
 ```
 
 ```yaml case
@@ -1403,8 +1279,7 @@ expectedFailures:
         ref: "#2987, #4469, #4378"
         reason: "a math has no matrixSize or functionSymbols property"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$m.matrixSize[2]"'
+            - 'after the load: shows'
             - 'after the load: unexpected error cells-path-too-deep at "$ml[1].functionSymbols[1]"'
 ```
 
@@ -1967,25 +1842,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437, #3015"
-        reason: "a name inside a copy or an extend of a list is an unknown property, an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
+        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$c2.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$q3.h"'
-            - 'after the load: unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ce.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$cce.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pcc.A"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[2].d.h"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$c2.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$q3.h"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0065 at "<list name=\"er\" extend=\"$rr\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ce.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$cce.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$pcc.A"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[2].d.h"'
 ```
 
@@ -2042,7 +1903,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4437, #4663"
-        reason: "a name inside a copy of a list is an unknown property, an error box, and the copy of the list in the case shows nothing"
+        reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet), and the copy of the list in the case shows nothing"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'
@@ -2114,32 +1975,24 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
     cells:
         ref: "#4437, principles-alignment.md §4.3"
-        reason: "a name inside a copy of a list is an unknown property, and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
+        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "$r[3].d.h"'
             - 'after the load: no info at "$r[3].dd.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$d.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$dd.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after the load: unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "$r[3].d.h"'
             - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
@@ -2147,20 +2000,14 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$r[3].d.h"'
             - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 6 (reload): shows"
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$d.h"'
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$dd.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].d.h"'
             - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
@@ -2189,16 +2036,6 @@ steps:
               - { name: before, shows: "y y y y (1, 2)" }
               - { name: after, shows: "y y y y (1, 2)" }
               - { name: inRepeat, shows: "y y" }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside a copy or an extend of a list is an unknown property: an error box for each"
-        fails:
-            - "after the load: before shows"
-            - "after the load: after shows"
-            - "after the load: inRepeat shows"
-            - "after the load: unexpected error cells-unknown-prop"
-            - "after step 1 (typeMath)"
 ```
 
 ```yaml case
@@ -2261,12 +2098,6 @@ expectedFailures:
             - 'after step 3 (reload): p shows'
             - 'after step 3 (reload): no error at "$g[2].v"'
             - 'after step 3 (reload): unexpected warning doenet-w0100 at "$g[2].v": Cannot reference index `$g[2].v`'
-    cells:
-        ref: "#3811"
-        reason: "a group copied from an iteration is refused (cells-uncopyable-type)"
-        fails:
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after step 3 (reload): unexpected error cells-uncopyable-type at "<group name=\"g\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
 ```
 
 ### NAMES-1.5: a reference resolves where it is written, among what is written
@@ -2596,13 +2427,6 @@ doenetML: <repeatForSequence to="$s.sectionNumber"><section/></repeatForSequence
 expect:
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a section number, a text, given whole to a number is not converted, so the repeat is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-value-does-not-fit"
 ```
 
 ```yaml case
@@ -2715,14 +2539,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the error is at the section, which is not shown"
-        fails:
-            - "after the load: showsOf p:"
-            - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
 ```
 
 ```yaml case
@@ -2736,14 +2552,6 @@ expect:
     diagnostics:
         - { level: info, marks: '<select numToSelect="$s.sectionNumber"><option><section/></option><option><p/></option></select>', code: doenet-i0023 }
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the selection is refused for a count that is not fixed at load"
-        fails:
-            - 'after the load: no info at "<select numToSelect=\"$s.sectionNumber\"><option><section/></option><option><p/></option></select>"'
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-value-does-not-fit at \"<select numToSelect=\\\"$s.sectionNumber\\\"><option><section/"
 ```
 
 ```yaml case
@@ -2756,15 +2564,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $sub.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the error is at the section, which is not shown"
-        fails:
-            - "after the load: showsOf p:"
-            - 'after the load: no error at "$sub.sectionNumber"'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
-            - 'after the load: unexpected error doenet-w0104 at ""'
 ```
 
 ```yaml case
@@ -2795,14 +2594,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#3015, #4346"
-        reason: "a reference to a group is refused"
-        fails:
-            - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: showsOf p: it does not resolve (notFound)"
-            - "after the load: unexpected error doenet-e0005 at \"<section name=\\\"s\\\"><p name=\\\"p\\\">hi</p></section>\""
 ```
 
 ```yaml case
@@ -2815,15 +2606,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $s.title, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the condition is refused, and the error is at the section, which is not shown"
-        fails:
-            - "after the load: showsOf p:"
-            - 'after the load: no error at "$s.title"'
-            - 'after the load: unexpected error cells-bad-math at "<conditionalContent condition=\"$s.title = ''Section 1''\">'
-            - 'after the load: unexpected error doenet-e0005 at "<section name=\"s\"'
 ```
 
 ```yaml case
@@ -2839,10 +2621,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4346"
-        reason: "a collect of sections is refused, and so is a repeat's count that is a section's number, a text"
+        reason: "a collect of sections is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence name=\"r\"'
             - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
 ```
 
@@ -2855,13 +2636,6 @@ expect:
     showsOf: [{ name: p, shows: hi }]
     diagnostics:
         - { level: error, marks: $b.sectionNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "a repeat's count that is a problem's number, a text, is refused"
-        fails:
-            - 'after the load: no error at "$b.sectionNumber"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<repeatForSequence to=\"$b.sectionNumber\">'
 ```
 
 ```yaml case
@@ -2875,14 +2649,6 @@ expect:
     diagnostics:
         - { level: info, marks: '<select numToSelect="$s.ownNumber"><option><section/></option><option><section/></option></select>', code: doenet-i0023 }
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4346"
-        reason: "the selection is refused for a count that is not fixed at load"
-        fails:
-            - 'after the load: no info at "<select numToSelect=\"$s.ownNumber\"><option><section/></option><option><section/></option></select>"'
-            - 'after the load: no error at "$s.ownNumber"'
-            - 'after the load: unexpected error cells-choice-domain at "<select numToSelect=\"$s.ownNumber\">'
 ```
 
 ```yaml case
@@ -2898,8 +2664,8 @@ expect:
         - { level: error, marks: $s.ownNumber, code: doenet-e0005 }
 expectedFailures:
     cells:
-        ref: "#4346"
-        reason: "a repeat over two references is refused"
+        ref: "ADR 0012 (amended 2026-12-23)"
+        reason: "accepted divergence: the repeat's count is two whatever the number is, so no loop is reported; only a count that reads a number it decides is a cycle (ADR 0012, amendment of 2026-12-23)"
         fails:
             - 'after the load: no error at "$s.ownNumber"'
 ```
@@ -3008,15 +2774,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\"><text>z</text><sequence type=\"letters\" length=\"$k\"/> <text>'
             - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"r\" type=\"number\"><number>1</number><repeat for=\"1 2\" valueName=\"v\"><number>'
-            - 'after the load: unexpected error cells-bad-index at "$s[4]"'
-            - 'after the load: unexpected error cells-bad-index at "$t[4]"'
-            - 'after the load: unexpected error cells-bad-index at "$r[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$s[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$t[4]"'
-            - 'after step 1 (typeMath): unexpected error cells-bad-index at "$r[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$s[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$t[4]"'
-            - 'after step 2 (typeMath): unexpected error cells-bad-index at "$r[4]"'
 ```
 
 ```yaml case
@@ -3053,22 +2810,13 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
     cells:
-        ref: "#4176"
-        reason: "a sequence whose length is a value, written in a list, is an error at the list (cells-no-default-prop)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index past the end, decided by a value, has no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$l[4]"'
             - 'after the load: no info at "$t[4]"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
             - 'after step 2 (typeMath): no info at "$l[4]"'
             - 'after step 2 (typeMath): no info at "$t[4]"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"l\" type=\"number\">1 <number>$l[1]+1</number> <number>$l[4]</number>'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"t\" type=\"text\">a <text>$t[1]</text> <text>$t[4]</text>'
 ```
 
 ```yaml case
@@ -3147,13 +2895,10 @@ steps:
               - { level: info, marks: '<mathInput name="mi" prefill="$l[1]"/>', code: doenet-i0066 }
 expectedFailures:
     cells:
-        ref: "#3602"
-        reason: "a prefill naming an entry is unsupported, the list an error, and typing into the input throws"
+        ref: "#3780, #3630"
+        reason: "a comma entry is the blank, as on the JavaScript core, but with no info (#3780); the box shows the blank, not what was typed (#3630)"
         fails:
-            - "after the load: shows"
-            - "after the load: unexpected error doenet-e0076 at"
-            - 'after the load: unexpected error cells-unsupported at "<mathInput name=\"mi\" prefill=\"$l[1]\"/>"'
-            - "after step 1 (typeMath): Error"
+            - 'after step 1 (typeMath): no info at "<mathInput name=\"mi\" prefill=\"$l[1]\"/>"'
 ```
 
 ```yaml case
@@ -3178,14 +2923,6 @@ steps:
       expect:
           shows: "(4, 2), (4, 5), (5, 2) (4, 2), (4, 5) [4][4]"
           showsOf: [ { name: pp, shows: "(4, 2), (4, 5), (5, 2)" } ]
-expectedFailures:
-    cells:
-        ref: "#3445"
-        reason: "a list of vectors is unsupported: an error, and the list shows nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3251,9 +2988,9 @@ expectedFailures:
             - 'after the load: no error at "$a[1]"'
             - 'after the load: no error at "$b[3]"'
             - 'after the load: no error at "$c"'
-            - 'after the load: unexpected error cells-no-default-prop at "<sequence length=\"$a[1]\"/>": ''<sequence>#2'''
             - 'after the load: unexpected error cells-no-entry at "<sequence length=\"$b[3]\"/>": ''$b[3]'' can '
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$c\" valueName=\"v\"><math>$v</'
+            - 'after the load: unexpected error doenet-e0005 at "<sequence length=\"$a[1]\"/>"'
 ```
 
 ```yaml case
@@ -3282,12 +3019,6 @@ expectedFailures:
             - 'after the load: p2 shows'
             - 'after the load: unexpected error doenet-e0005 at "$l.numItems"'
             - 'after the load: unexpected error doenet-e0005 at "$m.numItems"'
-    cells:
-        ref: "#4627"
-        reason: "two lists reading each other are boxes with no error"
-        fails:
-            - 'after the load: no error at "$b"'
-            - 'after the load: no error at "$a"'
 ```
 
 ## Tier 3

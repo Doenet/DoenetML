@@ -336,12 +336,6 @@ name: a number's settings that come from the math written in it pass to its valu
 principle: [VALUES-2.1, INHERITANCE-1.8]
 doenetML: <p><number name="a"><math displayDecimals="4">8.5203845251</math></number>|<number extend="$a.value"/>|<number displayDigits="8"><math displayDecimals="4">8.5203845251</math></number></p>
 expect: { shows: "8.5204|8.5204|8.5203845" }
-expectedFailures:
-    cells:
-        ref: "#3478"
-        reason: "displayDecimals written on the math inside doesn't reach the number"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -472,12 +466,6 @@ expectedFailures:
         reason: "the entry isn't refused: the number is NaN, shown as its valueOnNaN"
         fails:
             - "after step 2 (typeMath): shows"
-    cells:
-        ref: "#2987"
-        reason: "a number with no children takes no change: the input snaps back to 5"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -489,17 +477,6 @@ steps:
     - { do: typeMath, name: mn, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|5|5" }, { name: mn, shows: "[0.75]" }] } }
     - { do: typeMath, name: mo, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|0.75|5" }, { name: mo, shows: "[0.75]" }] } }
     - { do: typeMath, name: mi, value: "3/4", expect: { showsOf: [{ name: p, shows: "0.75|0.75|0.75" }, { name: mi, shows: "[0.75]" }] } }
-expectedFailures:
-    cells:
-        ref: "#2987, #3821"
-        reason: "valueOnNaN is an unsupported attribute, and an entry doesn't reach a number written inside"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): mn shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 2 (typeMath): mo shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 3 (typeMath): mi shows"
 ```
 
 ```yaml case
@@ -657,16 +634,6 @@ expect:
         - { ref: $n.draggable, value: true }
         - { ref: $k.draggable, value: false }
         - { ref: $i.anchor, value: "(1,2)" }
-expectedFailures:
-    cells:
-        ref: "#3508"
-        reason: "a number's anchor and draggable have no value"
-        fails:
-            - "after the load: $n.anchor is"
-            - "after the load: $k.anchor is"
-            - "after the load: $n.draggable is"
-            - "after the load: $k.draggable is"
-            - "after the load: $i.anchor is"
 ```
 
 ## `<integer>`

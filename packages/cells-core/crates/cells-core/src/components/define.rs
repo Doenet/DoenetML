@@ -4,7 +4,8 @@
 //! by name).
 
 use super::{
-    AggOp, Aggregate, ArgFrom, Args, Collection, ComponentDef, Flags, MAX_ARGS, PropDef, PropFrom,
+    AggOp, Aggregate, ArgFrom, Args, Collection, ComponentDef, Flags, Lit, MAX_ARGS, PropDef,
+    PropFrom,
 };
 pub(super) use crate::compile::api::NO_VALUE;
 pub(super) use crate::program::OpSpec;
@@ -68,6 +69,7 @@ const BLANK: PropDef = PropDef {
     private: false,
     unnamed: false,
     derived: false,
+    sited: false,
     expr: None,
     choices: None,
     echo: None,
@@ -378,6 +380,11 @@ impl Prop {
         self.def.written_by_action = true;
         self
     }
+    /// A flag taken from where it sits ([`PropDef::sited`]).
+    pub(super) const fn sited(mut self) -> Self {
+        self.def.sited = true;
+        self
+    }
     /// The core's own bookkeeping, which no reference names
     /// ([`PropDef::private`]).
     pub(super) const fn private(mut self) -> Self {
@@ -471,7 +478,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
                 while j < args.len() {
                     resolved[j] = match args[j] {
                         DeclaredArg::Prop(name) => ArgFrom::Prop(at(&out, name) as u8),
-                        DeclaredArg::Const(k) => ArgFrom::Const(k),
+                        DeclaredArg::Const(k) => ArgFrom::Const(Lit::of(k)),
                     };
                     j += 1;
                 }
@@ -539,6 +546,7 @@ pub(super) const fn definition(
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
+            read_by_view: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -978,6 +986,12 @@ impl ComponentDef {
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
     pub(super) const fn value_in_text(mut self) -> Self {
         self.flags.value_in_text = true;
+        self
+    }
+    /// Its value read by the view for its parent
+    /// ([`super::Flags::read_by_view`]).
+    pub(super) const fn read_by_view(mut self) -> Self {
+        self.flags.read_by_view = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).
@@ -1600,7 +1614,8 @@ macro_rules! component {
                 $(, interactive: $lvinteractive:literal)?
                 $(, rendered: $lvrendered:literal)?
                 $(, live: $lvlive:ident)?
-                $(, sequences: [$($lvseq:ident),+ $(,)?])? $(,)?)?
+                $(, sequences: [$($lvseq:ident),+ $(,)?])?
+                $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)? $(,)?)?
@@ -1754,6 +1769,7 @@ macro_rules! component {
                     quiet: &[],
                     written: &[],
                     sequence_lives: &[
+                        $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
                     ],
                 }))?
@@ -2316,11 +2332,12 @@ macro_rules! component {
     (@kind Scalar) => { $crate::components::AttrKind::Scalar };
     (@kind Value) => { $crate::components::AttrKind::Value };
     (@kind Point) => { $crate::components::AttrKind::Point };
-    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false } };
-    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true } };
+    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false } };
+    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false } };
+    (@kind SpatialPoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
-    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false } };
+    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
@@ -2351,6 +2368,7 @@ macro_rules! component {
     (@field Point) => { Option<$crate::compile::api::PointAttr> };
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
     (@field PlanarPoints) => { Vec<$crate::compile::api::GivenPoint> };
+    (@field SpatialPoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
     (@field Entries) => { Vec<$crate::compile::api::ListPiece> };
     (@field Flag($d:expr)) => { $crate::compile::api::Source };
@@ -2377,6 +2395,7 @@ macro_rules! component {
     (@get Point, $r:ident, $a:expr) => { $r.point($a) };
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
     (@get PlanarPoints, $r:ident, $a:expr) => { $r.points($a) };
+    (@get SpatialPoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };
     (@get Entries, $r:ident, $a:expr) => { $r.entries($a) };
     (@get Flag($d:expr), $r:ident, $a:expr) => { $r.flag($a, $d) };

@@ -412,8 +412,7 @@ impl ComponentType {
             ClampNumber | WrapNumberPeriodic => value(&[Number]),
             // An index is an integer.
             ArgMin | ArgMax | IndexOf | SearchSorted => value(&[Integer]),
-            IntComma => value(&[Integer]),
-            Pluralize | ExtractMathOperator => value(&[Text]),
+            Pluralize | ExtractMathOperator | IntComma => value(&[Text]),
             And | Or | Xor | Iff | Implies | Not | IsInteger | IsNumber | IsBetween | IsBlank | When => {
                 value(&[Boolean])
             }
@@ -545,6 +544,18 @@ impl ComponentType {
                 prop: "value",
                 ty: Text,
             })),
+            // An `<m>` shows its math: read where a value is, it is the
+            // math of its LaTeX (#4267).
+            InlineMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "math",
+                ty: Math,
+            })),
+            // An `<me>` or `<md>` shows its text, the text of its math
+            // (#4267).
+            DisplayMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "text",
+                ty: Text,
+            })),
             // A spreadsheet's place shows its text (`$s.cellB3`, ADR 0134).
             SpreadsheetPlace => Named(Typing::of(Content).stands_in(StandsIn::Shows {
                 prop: "text",
@@ -568,8 +579,6 @@ impl ComponentType {
             | Ref
             | List
             | ListItem
-            | InlineMath
-            | DisplayMath
             | MathRow
             | NumberedEquation
             | NumberedDisplayMath
@@ -727,7 +736,7 @@ impl ComponentType {
 
 #[path = "types.props.rs"]
 mod props;
-pub use props::{COMMON, PropType};
+pub use props::{COMMON, POINTS_AS_MATH, PropType};
 
 #[path = "types.places.rs"]
 mod places;

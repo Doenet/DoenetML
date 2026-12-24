@@ -88,15 +88,11 @@ expectedFailures:
             - 'after the load: no error at "vertices='
             - 'after the load: no warning at "vertices='
     cells:
-        ref: "#4070, #3441, #2989, #4072"
-        reason: "the symbol is NaN with a warning at the whole tag, and the third coordinate an error at the whole tag, the polyline not made"
+        ref: "#4070, #3441"
+        reason: "the symbol is NaN with a warning at the whole tag"
         fails:
             - "after the load: $b.vertices[2] is"
-            - "after the load: $d.numDimensions is"
-            - "after the load: $d.vertices[1][3] is"
-            - 'after the load: no warning at "vertices='
             - 'after the load: unexpected warning cells-point-not-numerical at "<polyline name=\"b\"'
-            - 'after the load: unexpected error cells-bad-math at "<polyline name=\"d\"'
 ```
 
 ```yaml case
@@ -201,13 +197,6 @@ expect:
     shows: "[graph] 0 0"
     references:
         - { ref: $c.length, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the length is NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c.length is"
 ```
 
 ```yaml case
@@ -219,13 +208,6 @@ expect:
     shows: "[graph] 0 0"
     references:
         - { ref: $c.length, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#4140"
-        reason: "the length is NaN"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c.length is"
 ```
 
 ```yaml case
@@ -236,11 +218,6 @@ expect:
 expectedFailures:
     js:
         ref: "#3210"
-        reason: "the length is NaN"
-        fails:
-            - "after the load: shows"
-    cells:
-        ref: "#4140"
         reason: "the length is NaN"
         fails:
             - "after the load: shows"
@@ -349,13 +326,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders c: label"
-            - 'after the load: no error at "label=\"zig\""'
 ```
 
 ## Dragging

@@ -713,29 +713,6 @@ steps:
           renders:
               c: { anchor: [3, 4] }
               P: { coords: [3, 4] }
-expectedFailures:
-    cells:
-        ref: "#3508, #3579"
-        reason: "a number's and a text's anchor have no value (cells-unknown-prop)"
-        fails:
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): renders P: coords is'
-            - "after step 3 (load): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
-            - 'after step 4 (drag): shows'
-            - 'after step 4 (drag): renders P: coords is'
-            - "after step 4 (drag): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
-            - 'after step 5 (reload): shows'
-            - 'after step 5 (reload): renders P: coords is'
-            - "after step 5 (reload): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
-            - 'after step 6 (load): shows'
-            - 'after step 6 (load): renders P: coords is'
-            - "after step 6 (load): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
-            - 'after step 7 (drag): shows'
-            - 'after step 7 (drag): renders P: coords is'
-            - "after step 7 (drag): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
-            - 'after step 8 (reload): shows'
-            - 'after step 8 (reload): renders P: coords is'
-            - "after step 8 (reload): unexpected error cells-unknown-prop at \"$c.anchor\": component 'c' has no prop 'anchor'"
 ```
 
 ### SAVING-2.2: a reference's state is its source's, saved once; only the reader's work is saved
@@ -1071,12 +1048,6 @@ steps:
     - { do: editMath, name: mi, value: "4", expect: { shows: "[4] [graph] 1" } }
     - { do: drag, name: P, to: [2, 0], expect: { shows: "[4] [graph] [4] 4 1" } }
     - { do: reload, expect: { shows: "[4] [graph] [4] 4 4" } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the source's prefill"
-        fails:
-            - "after step 2 (drag): shows"
 ```
 
 ```yaml case
@@ -1090,13 +1061,6 @@ expect: { shows: "[a] a" }
 steps:
     - { do: editText, name: ti, value: b, expect: { shows: "[b] [b] b a" } }
     - { do: reload, expect: { shows: "[b] [b] b b" } }
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the source's prefill, with an empty box, and is empty after the reload"
-        fails:
-            - "after step 1 (editText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -1112,9 +1076,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#4436"
-        reason: "the condition and the repeat's length don't follow the edit, and the repeat enters it"
+        reason: "content made as the reader types enters the edit of the input typed into"
         fails:
-            - "after the load: shows"
             - "after step 1 (editMath): shows"
 ```
 
@@ -1218,13 +1181,6 @@ steps:
     - { do: editText, name: ce, value: b, expect: { shows: "[4] [b] [2] 1 a 2 a" } }
     - { do: editMath, name: mi2, value: "5", expect: { shows: "[4] [b] [5] 1 a 2 a" } }
     - { do: reload, expect: { shows: "[4] [b] [5] 4 b 5 b" } }
-expectedFailures:
-    cells:
-        ref: "#4435"
-        reason: "the code editor's edit is entered at once"
-        fails:
-            - "after step 3 (editText): shows"
-            - "after step 4 (editMath): shows"
 ```
 
 ```yaml case
@@ -1253,15 +1209,6 @@ steps:
       expect:
           shows: "[4] [graph] [4] 4"
           references: [{ ref: $mi.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#4433"
-        reason: "the copy starts from the prefill, so mi isn't disabled until a reload, and the reload disables it"
-        fails:
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): $mi.disabled is"
-            - "after a save and reload: <document> (the document's child 1)'s child 1 is"
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case

@@ -110,7 +110,28 @@ impl Planning<'_> {
             if node == NodeId::NONE {
                 continue;
             }
-            let Some(a) = d.attr_peek(node, row.name) else {
+            let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
+                // Whether a drag moves a value a graph draws at its anchor,
+                // not written: a value of its own, true to start, which a
+                // request may set (`bindValueTo="$t.draggable"`), unless
+                // an extend's referent decides it. With no graph above it
+                // nothing drags it: the default (ADR 0019).
+                if row.name == "draggable"
+                    && self.tables[t.index()].plans[e.index()].extend.is_none()
+                    && self.rd.under_graph(t, e)
+                {
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(Source::given(1.0));
+                    self.planned.echoes.insert((node, op), port);
+                    // Saved by its name, as state a request set
+                    // (`_draggable`).
+                    self.planned.given.entry((t, e)).or_default().insert(
+                        GivenId::Param(crate::compile::api::Param::declared("draggable")),
+                        port,
+                    );
+                    continue;
+                }
                 // Not written where the element writes the setting this
                 // one is coupled with: `displayDigits` is 0 and
                 // `displayDecimals` -Infinity, ahead of an extend's, as
@@ -135,10 +156,16 @@ impl Planning<'_> {
                 .and_then(|ty| ty.value_kind())
                 .or(echo_kind(echo));
             let source = match self.rd.attr_text(a) {
+                // Whether the attribute is written: it is.
+                _ if echo.specified.is_some() => self.echo_literal(kind, "true"),
                 Some(text) if echo.choices.is_some() => {
                     let picked =
                         pick_choice(echo.choices.unwrap_or(&[]), &text).unwrap_or(echo.default);
                     self.choice_text(picked)
+                }
+                // A list of words, as the current core shows it.
+                Some(text) if echo.words => {
+                    self.choice_text(&crate::components::derived::words_shown(&text))
                 }
                 Some(text) => self.echo_literal(kind, &text),
                 None => self.echo_reference(t, e, a, row.name, kind)?,
@@ -148,10 +175,20 @@ impl Planning<'_> {
             } else {
                 source
             };
+            // A literal a write may change (`$ti.prefill`) is given: saved
+            // state names its hidden port by the attribute (#3611).
+            let given = matches!(source, Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_)));
             let props = &mut self.tables[t.index()].plans[e.index()].props;
             let port = Port::saturating(props.len());
             props.push(source);
             self.planned.echoes.insert((node, op), port);
+            if given {
+                self.planned
+                    .given
+                    .entry((t, e))
+                    .or_default()
+                    .insert(GivenId::Attr(Attr::declared(row.name, u8::MAX), 0), port);
+            }
         }
         if node == NodeId::NONE {
             return Ok(());
@@ -204,7 +241,7 @@ impl Planning<'_> {
                 // takes its child's settings, as the current core's.
                 if !coupled
                     && !component_type.def().flags.shows_rounded_digits
-                    && let Some(source) = self.sole_child_setting(t, scope, node, def.name)?
+                    && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
@@ -391,6 +428,7 @@ impl Planning<'_> {
     fn sole_child_setting(
         &mut self,
         t: TemplateId,
+        e: ElemId,
         scope: ElemId,
         node: NodeId,
         name: &'static str,
@@ -400,7 +438,7 @@ impl Planning<'_> {
         for &n in d.children(node) {
             match d.kind(n) {
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
-                NodeKind::Macro if sole.is_none() => sole = Some(n),
+                NodeKind::Macro | NodeKind::Element if sole.is_none() => sole = Some(n),
                 NodeKind::Other => {}
                 _ => return Ok(None),
             }
@@ -408,7 +446,25 @@ impl Planning<'_> {
         let Some(m) = sole else {
             return Ok(None);
         };
-        self.ref_setting(t, scope, m, name)
+        match d.kind(m) {
+            // A value of a function, `<number>$$f(t)</number>`: as the
+            // function says, as the `<evaluate>` it is shows (row 159).
+            NodeKind::Element if d.attr(m, "function").is_some() => {
+                self.function_setting(t, scope, m, name)
+            }
+            // A value written as the whole content (`<math><math
+            // displayDigits="5">…</math></math>`): its setting, as a
+            // reference's (#3478).
+            NodeKind::Element => Ok(self.rd.elem_children(t, e).into_iter().find_map(|k| {
+                let row = self.rd.own_row(t, k);
+                (row.node == m)
+                    .then(|| row.component_type.prop_index(name))
+                    .flatten()
+                    .filter(|&pi| row.component_type.prop_defs()[pi].from == PropFrom::Display)
+                    .map(|pi| Source::alias(Arg::Elem(k, Port::saturating(pi))))
+            })),
+            _ => self.ref_setting(t, scope, m, name),
+        }
     }
 
     /// Setting `name` of the function the element at `node` names (an
@@ -444,16 +500,38 @@ impl Planning<'_> {
         name: &'static str,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
-        if d.macro_path(m).len() != 1 {
+        let path = d.macro_path(m);
+        let of_math = path.len() == 2 && d.strings.get(path[1]) == "math";
+        if path.len() != 1 && !of_math {
             return Ok(None);
         }
         if d.macro_has_index(m) {
             return Ok(None);
         }
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
-        if self.ar.refs[p.index()].prop.is_some() {
-            return Ok(None);
+        // A number's math keeps its display settings (PROPERTIES-1.1):
+        // `$n.math` reads `$n`'s.
+        if let Some(rp) = self.ar.refs[p.index()].prop {
+            if rp.name() != "math" || !self.ar.refs[p.index()].entries.is_empty() {
+                return Ok(None);
+            }
+            let mut owner = self.ar.refs[p.index()].clone();
+            owner.prop = None;
+            let q = self.ar.push_ref(owner);
+            return self.setting_of(t, q, name);
         }
+        self.setting_of(t, p, name)
+    }
+
+    /// Setting `name` of what reference `p`, naming a component whole,
+    /// names, when its type has it.
+    fn setting_of(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let d = self.rd.dast;
         let has_setting = self
             .rd
             .ref_target_type(&self.ar, t, p)?
@@ -462,7 +540,13 @@ impl Planning<'_> {
             return Ok(None);
         }
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
-        self.ar.ref_mut(p).prop = named;
+        // A plan the compile spells: the reader takes the setting not
+        // given, not the default an author's `$m.displayDigits` reads
+        // (`walk`).
+        let spelled = format!("{}.{name}", self.ar.ref_display(d, p));
+        let plan = self.ar.ref_mut(p);
+        plan.prop = named;
+        plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
     }
 }

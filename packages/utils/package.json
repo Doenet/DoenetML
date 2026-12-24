@@ -28,6 +28,12 @@
         },
         "./mathjax": {
             "import": "./dist/mathjax.js"
+        },
+        "./prefigure": {
+            "import": "./dist/prefigure.js"
+        },
+        "./prefigure/runtime": {
+            "import": "./dist/prefigureRuntime.js"
         }
     },
     "scripts": {
@@ -39,6 +45,20 @@
     "wireit": {
         "build": {
             "command": "vite build",
+            "env": {
+                "VITE_PREFIGURE_BUILD_ENDPOINT": {
+                    "external": true
+                },
+                "VITE_PREFIGURE_DIAGCESS_SCRIPT_URL": {
+                    "external": true
+                },
+                "VITE_PREFIGURE_MODULE_URL": {
+                    "external": true
+                },
+                "VITE_PREFIGURE_INDEX_URL": {
+                    "external": true
+                }
+            },
             "files": [
                 "src/**/*.ts",
                 "src/**/*.tsx",
@@ -63,6 +83,7 @@
         "@doenet/i18n": "*",
         "color-name": "^1.1.4",
         "colord": "^2.9.3",
+        "dompurify": "^3.4.11",
         "math-expressions": "file:../math",
         "micromark": "^4.0.2"
     },

@@ -56,7 +56,9 @@ impl AwardForm {
     /// Each reference in its `<when>`, with the scope it is read under:
     /// where the when is written, or, for an award copied from one, the
     /// copy, so its answer maps it to a response of its own (ADR 0130).
-    /// A copied when holding an element written as a value is refused.
+    /// A copied when's plain `<math>` is read as its content there, its
+    /// references the copy's too; any other element written as a value is
+    /// refused.
     pub(in crate::compile) fn when_macros(
         &self,
         rd: &SourceReader<'_>,
@@ -65,16 +67,10 @@ impl AwardForm {
         let Some((w, w_el)) = self.when else {
             return Ok(Vec::new());
         };
-        let macros = rd.when_macros(t, w, w_el);
         if self.based_on.is_empty() {
-            return Ok(macros);
+            return Ok(rd.when_macros(t, w, w_el));
         }
-        if macros.iter().any(|&(_, scope)| scope != w) {
-            return Err(Error::Unsupported(
-                "a copy of an award whose <when> holds an element".into(),
-            ));
-        }
-        Ok(macros.into_iter().map(|(m, _)| (m, self.e)).collect())
+        rd.copied_when_macros(t, w_el, self.e)
     }
 
     /// Whether its `<when>` is another award's, copied.
@@ -643,6 +639,22 @@ impl SourceReader<'_> {
                 _ if when.is_none() && boolean.is_none() && self.is_answer_value_child(t, k) => {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // A group with no attribute and no input in it is content,
+                // as what it holds is (#3667).
+                _ if when.is_none()
+                    && ty.plays(Role::Group)
+                    // Written plain, or a copy of a group (#3667).
+                    && self
+                        .dast
+                        .attrs(self.outlined(t).elems[k.index()].written())
+                        .all(|a| {
+                            let name = self.dast.attr_name(a);
+                            name.starts_with('_') || name.eq_ignore_ascii_case("copy")
+                        })
+                    && self.inputs_inside(t, k).is_none_or(|i| i.is_empty()) =>
+                {
+                    values.push(self.outlined(t).elems[k.index()].written())
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -891,6 +903,80 @@ impl SourceReader<'_> {
         ar.push_ref(plan)
     }
 
+    /// The `<when>` composite `n` shows, in an award or an answer
+    /// (answer.when-condition, #3667): a `<group>` with no attribute, or a
+    /// `<conditionalContent>` whose condition is a literal `true` (or its
+    /// one `<case>` so), holding nothing but that when (and blank text).
+    /// Its when is then the award's condition, as one written there is.
+    pub(in crate::compile) fn shown_when(&self, n: NodeId) -> Option<NodeId> {
+        self.shown_when_of(n, false)
+    }
+
+    /// [`Self::shown_when`], a `name` allowed on the group: one a
+    /// reference names (`<award>$g</award>`).
+    pub(in crate::compile) fn named_group_shown_when(&self, n: NodeId) -> Option<NodeId> {
+        self.shown_when_of(n, true)
+    }
+
+    fn shown_when_of(&self, n: NodeId, named: bool) -> Option<NodeId> {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let ty = ComponentType::from_tag(d.str(n))?;
+        // Attributes the normalizer adds (`_madeBySugar`) aren't written.
+        let written = |el: NodeId| {
+            d.attrs(el)
+                .filter(|&a| !d.attr_name(a).starts_with('_'))
+                .count()
+        };
+        let literal_true = |el: NodeId| {
+            written(el) == 1
+                && d.attr_peek(el, "condition").is_some_and(|a| {
+                    self.attr_text(a)
+                        .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
+                })
+        };
+        let only = |el: NodeId| -> Option<NodeId> {
+            let mut kids = d
+                .children(el)
+                .iter()
+                .copied()
+                .filter(|&c| !(d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty()))
+                .filter(|&c| d.kind(c) != NodeKind::Other);
+            match (kids.next(), kids.next()) {
+                (Some(one), None) if d.kind(one) == NodeKind::Element => Some(one),
+                _ => None,
+            }
+        };
+        let plain = d
+            .attrs(n)
+            .all(|a| d.attr_name(a).starts_with('_') || (named && d.attr_name(a) == "name"));
+        let inner = if ty.plays(Role::Group) && plain {
+            only(n)?
+        } else if d.str(n) == "conditionalContent" {
+            let one = only(n)?;
+            if d.str(one) == "case" && (literal_true(n) || literal_true(one)) {
+                // The normalizer wraps a case's children in a group.
+                let inner = only(one)?;
+                if d.str(inner) == "group" && written(inner) == 0 {
+                    only(inner)?
+                } else {
+                    inner
+                }
+            } else if literal_true(n) {
+                one
+            } else {
+                return None;
+            }
+        } else {
+            return None;
+        };
+        ComponentType::from_tag(d.str(inner))
+            .is_some_and(|ty| ty.plays(Role::When))
+            .then_some(inner)
+    }
+
     /// Whether `n` is a `<group>`, with no attribute, holding awards and
     /// nothing else but blank text: in an answer, its awards are the
     /// answer's (#3709, #3668).
@@ -1007,16 +1093,40 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<((u32, ElemId), ComponentType)> {
+        self.input_named_of(ar, t, p, false)
+    }
+
+    /// The input a `forAnswer` reference names, as
+    /// [`input_named`](Self::input_named), a choice input too: its
+    /// response the text of the choice chosen (#4604), so the award
+    /// reading it colors it (#2995, #3879).
+    pub(in crate::compile) fn for_answer_input(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<((u32, ElemId), ComponentType)> {
+        self.input_named_of(ar, t, p, true)
+    }
+
+    fn input_named_of(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        choice: bool,
+    ) -> Option<((u32, ElemId), ComponentType)> {
         let r = &ar.refs[p.index()];
         if !r.prop.is_none_or(|p| p.is("value")) {
             return None;
         }
         let (cur_t, x) = self.static_target(ar, t, p)?;
         let input_type = self.outlined(cur_t).elems[x.index()].component_type;
-        matches!(
-            input_type.response(),
-            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_))
-        )
+        match input_type.response() {
+            Some(ResponseKind::Math(_) | ResponseKind::Boolean(_) | ResponseKind::Text(_)) => true,
+            Some(ResponseKind::Index(_)) => choice,
+            _ => false,
+        }
         .then_some(((r.hops, x), input_type))
     }
 }

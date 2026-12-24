@@ -157,7 +157,13 @@ describe("flat DAST", () => {
                 variables: ["x", "y"],
                 numInputs: 2,
                 numOutputs: 1,
-                domain: null,
+                // One interval per input, as the JS core's (CORE-REQUESTS
+                // row 194); an infinite end is written as math reads it.
+                domain: [0, 1].map(() => [
+                    "interval",
+                    ["tuple", { $: "-Inf" }, { $: "Inf" }],
+                    ["tuple", false, false],
+                ]),
                 component: 0,
             },
         ]);
@@ -440,7 +446,9 @@ describe("references and copies", () => {
         const labels = byName(bridge.flatDast(), "textInput").map(
             (e) => (e.data as any).props.label,
         );
-        expect(labels).toEqual(["the first input", "the second"]);
+        // The name's letter case is kept, so `theSecond` is "the Second"
+        // (INHERITANCE-1.9; the JavaScript core lowercases it, #3636).
+        expect(labels).toEqual(["the first input", "the Second"]);
     });
 
     // The input an answer makes shows the answer's label; an input the
@@ -1176,7 +1184,7 @@ describe("step 3 components", () => {
     it("sends a graph's objects' labels", async () => {
         const { props } = await open(`<graph>
 <line through="(0,0) (1,1)" labelPosition="upperLeft"><label>ℓ</label></line>
-<circle center="(1,2)" radius="3" label="C" applyStyleToLabel/>
+<circle center="(1,2)" radius="3" applyStyleToLabel><label>C</label></circle>
 <polygon vertices="(0,0) (1,0) (0,1)"><label><m>\\triangle</m></label></polygon>
 </graph>`);
         expect(props("line")).toMatchObject({
@@ -3759,12 +3767,22 @@ describe("values, chemistry, markup and math operators", () => {
         expect(
             (byName(root, "chart") as any[]).map((c) => c.data.props),
         ).toEqual([
+            // A chart sends its values for its PreFigure drawing (#2925),
+            // and its decorative flag, as a graph does (#4220).
             {
                 chartType: "bar",
                 categories: ["A", "B", "C"],
                 shortDescription: "Counts",
+                decorative: false,
+                values: [4, 9, 2],
             },
-            { chartType: null, categories: [], shortDescription: "" },
+            {
+                chartType: null,
+                categories: [],
+                shortDescription: "",
+                decorative: false,
+                values: [4, 9],
+            },
         ]);
         expect(shown(root)[0]).toEqual([
             "<chart>",

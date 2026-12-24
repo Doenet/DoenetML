@@ -2,22 +2,6 @@
     "reference/line.mdx#7b474498e0": {
         "ref": "#2999",
         "reason": "variables is an unknown property",
-        "fails": [
-            "after the load: $line1.variables is",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.variables\""
-        ]
-    },
-    "reference/line.mdx#a7c431b73b": {
-        "ref": "#2999",
-        "reason": "latex is an unknown property: an error box",
-        "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unknown-prop at \"$line1.latex\""
-        ]
-    },
-    "reference/line.mdx#de58bcdd50": {
-        "ref": "#3808",
-        "reason": "a line written as an equation shows its equation rearranged, not as written",
-        "fails": ["after the load: shows"]
+        "fails": ["after the load: $line1.variables is"]
     }
 }

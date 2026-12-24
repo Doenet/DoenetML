@@ -57,13 +57,6 @@ expect:
     shows: "«a», «b», «c», «d» Ann, Bob, Cal, Zoe"
     references:
         - { ref: $sh.numItems, value: 4 }
-expectedFailures:
-    cells:
-        ref: "#4185"
-        reason: "a sort of a shuffle of texts shows numbers"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -75,13 +68,6 @@ expect:
     shows: "«a», «b», «c», «d», «e», «f», «g» 10, 9, above, apple, banana, hello, there"
     references:
         - { ref: $sh.numItems, value: 7 }
-expectedFailures:
-    cells:
-        ref: "#4185"
-        reason: "a sort of a shuffle of texts shows numbers"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -104,13 +90,6 @@ expect:
     shows: "«a», «b», «c», «d», «e» 9, 10, a, b, x"
     references:
         - { ref: $sh.numItems, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#4185"
-        reason: "a sort of a shuffle of maths shows NaN"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -133,13 +112,6 @@ expect:
     shows: "«a», «b», «c», «d», «e» 10, 9, above, apple, banana"
     references:
         - { ref: $sh.numItems, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#4185"
-        reason: "a sort of a shuffle of texts shows numbers"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -244,15 +216,4 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] «c» 1, 2" }
-expectedFailures:
-    cells:
-        ref: "#4176"
-        reason: "the shuffle follows its count, but a sort of it, a capped list among a list operator's items, is refused for its arity (ADR 0129, amended: not done)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<sort>$sh</sort>"'
 ```

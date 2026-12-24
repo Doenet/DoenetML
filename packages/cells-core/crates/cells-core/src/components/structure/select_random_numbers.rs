@@ -41,6 +41,13 @@ component! {
         numDraws: by_planner,
         numTrials: by_planner,
         probability: by_planner,
+        // A normal mixture's parameters as lists (`0, 10`), as written,
+        // a deviation from a variance or the reverse, as the current
+        // core's (#3915); made only where read (ADR 0127).
+        means: by_planner { text, derived },
+        standardDeviations: by_planner { text, derived },
+        variances: by_planner { text, derived },
+        weights: by_planner { text, derived },
         // Attributes read back as the current core shows them (ADR 0124).
         // The range of a uniform distribution, as the current core reads
         // it back: a description of the distribution as a whole (LISTS-2.3).
@@ -565,6 +572,11 @@ pub(super) fn plan_draws_avoiding(
             for (&input, _) in inputs.iter().zip(&read).filter(|(_, r)| **r) {
                 draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, input]));
             }
+            // And when how many it draws changes: every draw is fresh, the
+            // same again for the same count (ADR 0129, amended; #3011).
+            if let Some(live) = live {
+                draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, live]));
+            }
         }
         let mut args = vec![draw];
         args.extend(&inputs);
@@ -590,6 +602,12 @@ fn moments(wiring: &mut ElemWiring, dist: Dist, inputs: Vec<Port>) -> [Port; 3] 
 /// `Planned` are its own, so this is a macro over their names.
 macro_rules! plan_random_sampler {
     ($ctx:ident, $attrs:ident, $n:ident, $live:expr, $count:ident, $resample:expr $(, $extra:ident: $val:expr)*) => {{
+        let written = [
+            $attrs.means.clone(),
+            $attrs.standardDeviations.clone(),
+            $attrs.variances.clone(),
+            $attrs.weights.clone(),
+        ];
         let more = $crate::components::structure::distributions::MoreParams {
             log_mean: $attrs.logMean,
             log_standard_deviation: $attrs.logStandardDeviation,
@@ -644,7 +662,13 @@ macro_rules! plan_random_sampler {
             live: $live,
         };
         let (mut wiring, p) = plan_random($ctx, $n, params)?;
+        let [means, standard_deviations, variances, weights] =
+            $crate::components::structure::distributions::mixture_lists($ctx, &mut wiring, written);
         wiring.set_planned(Planned {
+            means,
+            standardDeviations: standard_deviations,
+            variances,
+            weights,
             mean: p.mean,
             variance: p.variance,
             standardDeviation: p.standard_deviation,

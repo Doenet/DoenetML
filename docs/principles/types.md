@@ -420,14 +420,12 @@ expectedFailures:
         fails:
             - "after the load: p4 shows"
     cells:
-        ref: "#3913, #4425, #3444"
-        reason: "categories shows only its first entry, a text made from an entry shows a tag name, and a point from a math known only as the document runs is an error"
+        ref: "#4425, #3444"
+        reason: "a text made from an entry shows a tag name, and a point extending an entry of no categories is (＿, ＿), with no info"
         fails:
-            - "after the load: p1 shows"
             - "after the load: p3 shows"
             - "after the load: p4 shows"
             - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point extend=\"$empty.categories[1]\"/>"'
 ```
 
 ```yaml case
@@ -893,7 +891,6 @@ expectedFailures:
         fails:
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
-            - "after step 16 (submit): p1 shows"
             - "after step 16 (submit): c shows"
             - "after step 16 (submit): n shows"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
@@ -1045,7 +1042,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -1088,13 +1084,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <select> inside a <when> is refused, so the copy of that answer is refused with it"
+        reason: "a <select> inside a <when> is refused (cells-unsupported)"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a1'
             - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
             - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
-            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"a2\" copy=\"$a1\"/>"'
 ```
 
 ```yaml case
@@ -1113,7 +1108,6 @@ expectedFailures:
         reason: "a select inside a when is refused, so the answer and its copy are error boxes"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
-            - 'after the load: unexpected error cells-uncopyable-type at "<answer name=\"a2\" copy=\"$a\"/>"'
 ```
 
 ### TYPES-2.4: saved state never decides a type
@@ -1285,11 +1279,6 @@ expectedFailures:
             - 'after the load: no error at "format=\"$t\""'
             - 'after the load: no error at "splitSymbols=\"$b\""'
             - 'after the load: no error at "functionSymbols=\"$f\""'
-    cells:
-        ref: "#3482"
-        reason: "the math isn't made: its error box stands in its place"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1315,11 +1304,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no error at "parseScientificNotation=\"$b\""'
-    cells:
-        ref: "#3482"
-        reason: "the math isn't made: its error box stands in its place"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -1493,13 +1477,6 @@ doenetML: |
 expect: { shows: "a, b, c 9, 10, x (1, 2), (3, 4) a p p l e, b a n a n a apple, banana 10, 9, x 1, 2, 3 \\frac{1}{4}, \\frac{1}{3}" }
 steps:
     - { do: reload, expect: { shows: "a, b, c 9, 10, x (1, 2), (3, 4) a p p l e, b a n a n a apple, banana 10, 9, x 1, 2, 3 \\frac{1}{4}, \\frac{1}{3}" } }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "fractions written as text in a sort are shown as decimals, 0.25, 0.333"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (reload): shows"
 ```
 
 ```yaml case
@@ -1555,17 +1532,6 @@ doenetML: |
 expect: { shows: "2, 1, 3 | 2, 1 | 2, 1, 3 | 1, 2, 3 2 2 1 2 2 2 3 2 1 2 2 4" }
 steps:
     - { do: reload, expect: { shows: "2, 1, 3 | 2, 1 | 2, 1, 3 | 1, 2, 3 2 2 1 2 2 2 3 2 1 2 2 4" } }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "an argMin of 10 9 x gives 1, and a searchSorted takes a symbol after numbers as out of order, 0 with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"9.5\">9 10 x</'
-            - 'after the load: unexpected warning doenet-w0164 at "<searchSorted target=\"y\">9 10 x z</'
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"9.5\">9 10 x</'
-            - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"y\">9 10 x z</'
 ```
 
 ```yaml case
@@ -1693,22 +1659,11 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4180, #4535, #4616, #4624, #1965"
-        reason: "a blank equals a blank in an indexOf and is not put after every other value; a tally counts a blank, gives no info for an unmatched item and takes two blanks as one category; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿; a blank target is placed, 2, with no warning at target"
+        ref: "#4535, #4616, #4624, #1965"
+        reason: "a blank is not put after every other value; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
         fails:
-            - "after the load: s1 shows"
             - 'after the load: no warning at "target=\"x²\""'
-            - "after step 1 (reload): s1 shows"
             - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: i1 shows'
-            - 'after the load: i2 shows'
-            - 'after the load: i3 shows'
-            - 'after the load: t1 shows'
-            - 'after the load: t2 shows'
-            - 'after the load: c1 shows'
-            - 'after the load: c2 shows'
-            - 'after the load: c3 shows'
-            - 'after the load: c4 shows'
             - 'after the load: o1 shows'
             - 'after the load: o2 shows'
             - 'after the load: o3 shows'
@@ -1728,16 +1683,6 @@ expectedFailures:
             - 'after the load: no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after the load: no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after the load: unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
-            - 'after step 1 (reload): i1 shows'
-            - 'after step 1 (reload): i2 shows'
-            - 'after step 1 (reload): i3 shows'
-            - 'after step 1 (reload): t1 shows'
-            - 'after step 1 (reload): t2 shows'
-            - 'after step 1 (reload): c1 shows'
-            - 'after step 1 (reload): c2 shows'
-            - 'after step 1 (reload): c3 shows'
-            - 'after step 1 (reload): c4 shows'
             - 'after step 1 (reload): o1 shows'
             - 'after step 1 (reload): o2 shows'
             - 'after step 1 (reload): o3 shows'
@@ -1757,11 +1702,12 @@ expectedFailures:
             - 'after step 1 (reload): no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after step 1 (reload): no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after step 1 (reload): unexpected warning doenet-w0142 at "<tally categories=\"＿ ＿\">＿</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<searchSorted target=\"x²\">1 ＿ ＿</searchSorted>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
             - 'after step 1 (reload): unexpected warning cells-bad-math at "<indexOf target=\"x²\">＿ y</indexOf>"'
+            - 'after the load: no warning at "<indexOf target=\"y ＿\">x² y</indexOf>'
+            - 'after step 1 (reload): no warning at "<indexOf target=\"y ＿\">x² y</indexOf>'
 ```
 
 ---

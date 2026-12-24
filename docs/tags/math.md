@@ -273,13 +273,6 @@ expect:
 name: a math inside is read in its own format
 doenetML: <p><math>2+<math format="latex">\frac{1}{2}</math></math>|<math format="latex">2+<math>pi x</math></math>|<math format="latex">pi x</math></p>
 expect: { shows: '2 + \frac{1}{2}|2 + \pi x|p i x' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read as LaTeX can't hold another math: cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\">2+<math>pi x</math></math>"'
 ```
 
 ```yaml case
@@ -606,17 +599,18 @@ expectedFailures:
         ref: "#4740, #4760"
         reason: "min or max of numbers written side by side is a blank, and a min or max's isNumber is wrong"
         fails:
-            - "after the load: shows"
-            - "after the load: $min2.isNumber is"
-            - "after the load: $min3s.isNumber is"
-            - "after the load: $min4.isNumber is"
-            - "after the load: $max2.isNumber is"
-            - "after the load: $max3s.isNumber is"
-            - "after the load: $max4.isNumber is"
+            - 'after the load: shows'
+            - 'after the load: $min2.isNumber is'
+            - 'after the load: $min3s.isNumber is'
+            - 'after the load: $min4.isNumber is'
+            - 'after the load: $max2.isNumber is'
+            - 'after the load: $max3s.isNumber is'
+            - 'after the load: $max4.isNumber is'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3\">min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"min3s\" simplify>min(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3\">max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
             - 'after the load: unexpected warning cells-bad-math at "<math name=\"max3s\" simplify>max(<number>3</number><number>17</number><number>5-4</number>)</math>"'
+            - 'after the load: $mod1.isNumber is'
 ```
 
 ```yaml case
@@ -648,16 +642,6 @@ doenetML: |
     <p><math simplify>min(x,1)</math>|<math simplify>max($a,$x)</math>|<math simplify>round(x)</math>|<math simplify>floor(x)</math>|<math simplify>ceil(x)</math>|<math simplify>mod(x,3)</math>|<math simplify>abs(x)</math>|<math simplify>sum(x,y,x)</math>|<math simplify>mean(x,y)</math></p>
 expect:
     shows: '\operatorname{min}(x, 1)|\operatorname{max}(3, x)|\operatorname{round}(x)|\lfloor x \rfloor|\lceil x \rceil|\operatorname{mod}(x, 3)||x||\operatorname{sum}(x, y, x)|\operatorname{mean}(x, y)'
-expectedFailures:
-    cells:
-        ref: "#3991"
-        reason: "min, max, round and floor of a math with no numerical value are errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(x,1)</math>"'
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>max($a,$x)</math>"'
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>round(x)</math>"'
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>floor(x)</math>"'
 ```
 
 ```yaml case
@@ -686,13 +670,6 @@ principle: VALUES-1.5
 name: a math written as an argument is its value, separated by commas or side by side
 doenetML: <p><math>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>|<math simplify>sum(<math>3</math><math>17</math>)</math>|<math simplify>max(<math>3</math>,<math>17</math>)</math>|<math simplify>mod(<math>17</math>,<math>3</math>)</math>|<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math></p>
 expect: { shows: '\operatorname{sum}( 3, 17, 5 - 4 )|21|51|17|2|1' }
-expectedFailures:
-    cells:
-        ref: "#3991"
-        reason: "a min of maths written inside, one not a number at load, is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min(<math>3</math>,<math>17</math>,<math>5-4</math>)</math>"'
 ```
 
 ```yaml case
@@ -701,15 +678,6 @@ doenetML: |
     <setup><math name="f1" format="latex">\lfloor 55.3252326 \rfloor</math><math name="c1">ceil(log(31.1))</math></setup>
     <p><math simplify>floor($f1/$c1)</math>|<math format="latex" simplify>\lfloor $f1/$c1 \rfloor</math>|<math simplify>ceil($c1/$f1)</math>|<math format="latex" simplify>\lceil $c1/$f1 \rceil</math></p>
 expect: { shows: "13|13|1|1" }
-expectedFailures:
-    cells:
-        ref: "#3991, #3473"
-        reason: "a floor of a math not known to be a number at load, and a LaTeX math holding a reference, are errors"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>floor($f1/$c1)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify>\\lfloor $f1/$c1 \\rfloor</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify>\\lceil $c1/$f1 \\rceil</math>"'
 ```
 
 ```yaml case
@@ -726,7 +694,6 @@ expectedFailures:
         reason: "a list beside other arguments is a tuple, a list given to min beside a number is an error, and max($l) shows a tuple"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-math at "<math simplify>min($l, 0)</math>"'
 ```
 
 ```yaml case
@@ -830,13 +797,6 @@ name: an inner math's parseScientificNotation is its own
 principle: INHERITANCE-1.8
 doenetML: <p><math simplify><math parseScientificNotation>2E3</math>+3E2</math>|<math simplify parseScientificNotation><math parseScientificNotation="false">2E3</math>+3E2</math></p>
 expect: { shows: '3 \operatorname{E2} + 2000|2 \operatorname{E3} + 300' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read with parseScientificNotation can't hold a math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math simplify parseScientificNotation>'
 ```
 
 ```yaml case
@@ -845,13 +805,6 @@ principle: INHERITANCE-1.8
 doenetML: |
     <p><math format="latex" simplify parseScientificNotation><math format="latex">2E3</math>+3E2</math>|<math format="latex" simplify parseScientificNotation><math format="latex" parseScientificNotation="false">2E3</math>+3E2</math></p>
 expect: { shows: '2300|2 \operatorname{E3} + 300' }
-expectedFailures:
-    cells:
-        ref: "#3473"
-        reason: "a math read as LaTeX, or with parseScientificNotation, can't hold a math"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math format=\"latex\" simplify parseScientificNotation>'
 ```
 
 ```yaml case
@@ -1269,9 +1222,7 @@ expectedFailures:
         ref: "#4554"
         reason: "a math has no assumptions property"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$a.assumptions"'
-            - 'after the load: unexpected error cells-unknown-prop at "$b.assumptions"'
+            - 'after the load: shows'
 ```
 
 ## How it is shown
@@ -1447,12 +1398,6 @@ expect:
         - { ref: $a.displaySmallAsZero, value: 0 }
         - { ref: $b.displaySmallAsZero, value: 1.0e-14 }
         - { ref: $c.displaySmallAsZero, value: 1.0e-12 }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "the property is NaN when displaySmallAsZero isn't written"
-        fails:
-            - "after the load: $b.displaySmallAsZero is"
 ```
 
 ### math.scientific-display: very large and very small numbers are shown in scientific notation
@@ -2085,18 +2030,17 @@ expectedFailures:
         ref: "#3488, #3293, #4253, #4414"
         reason: "an anchor that isn't a point has no value (a math's is NaN), with no info; a text's, a label's and an m's anchor from an input has no value; an image refuses anchor, with an error box"
         fails:
-            - "after the load: $m.anchor is"
-            - "after the load: $t.anchor is"
-            - "after the load: $l.anchor is"
-            - "after the load: $im.anchor is"
-            - "after the load: $tm.anchor is"
+            - 'after the load: $m.anchor is'
+            - 'after the load: $t.anchor is'
+            - 'after the load: $l.anchor is'
+            - 'after the load: $im.anchor is'
+            - 'after the load: $tm.anchor is'
             - 'after the load: no info at "anchor=\"$ai\""'
-            - "after step 1 (typeMath): $tm.anchor is"
-            - "after step 2 (typeMath): $m.anchor is"
-            - "after step 2 (typeMath): $t.anchor is"
-            - "after step 2 (typeMath): $l.anchor is"
-            - "after step 2 (typeMath): $im.anchor is"
-            - "after step 2 (typeMath): $tm.anchor is"
+            - 'after step 2 (typeMath): $m.anchor is'
+            - 'after step 2 (typeMath): $t.anchor is'
+            - 'after step 2 (typeMath): $l.anchor is'
+            - 'after step 2 (typeMath): $im.anchor is'
+            - 'after step 2 (typeMath): $tm.anchor is'
             - 'after step 2 (typeMath): no info at "anchor=\"$ai\""'
 ```
 

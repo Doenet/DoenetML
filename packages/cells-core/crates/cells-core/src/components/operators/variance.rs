@@ -35,18 +35,34 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Whether its value is compared in any order, as a `<math>`'s: as
+        // written, else a sole reference child's (ADR 0104).
+        unordered: display,
+        // What a full simplify of its value assumes, as written, else the
+        // blank, as a `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     attributes {
         // How its value is typeset, as a `<math>`'s.
         renderMode: Choice(&["inline", "display"]),
+        unordered: Flag(false),
         population: Flag(false),
         forceSymbolic: On,
         forceNumeric: On,
+        // How its text operands are read, as the current core's operand
+        // `<math>`s take them from it (`over_math::operand_reading`); its
+        // `format` they don't take, so it changes nothing.
+        format: Text,
+        splitSymbols: Bool(true),
+        functionSymbols: Text,
+        parseScientificNotation: Bool(false),
         // Done to its value after the operator, as a `<math>`'s: a
         // simplify one of its levels (ADR 0095).
         simplify: Text,
         expand: On,
+        // What a full simplify of its value assumes (ADR 0102).
+        assumptions: Math,
     }
     children: List,
     planner: Plan(plan),
@@ -82,54 +98,89 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let attrs = Attrs::of(ctx.record());
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
-    let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     // Over math, a population written as a literal: the expression's
     // shape depends on it.
     let population = attrs.population.literal().map(|v| v != 0.0);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
-    let expr = match population {
+    let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+    // One reference to a capped list (ADR 0129): reduced inside its value
+    // of its live entries, as a fold's is, not read as one cell.
+    let capped = match pieces[..] {
+        [ListEntry::Ref(p)] => ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(|ty| ty.live_len().is_some()),
+        _ => false,
+    };
+    let symbolic = match population {
         Some(population) if !pieces.is_empty() && kind != Kind::Numeric => {
             let args = over_math::operand_exprs(ctx, &pieces)?;
-            let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
             let post = over_math::simplify_post(simplify, attrs.expand);
-            if over_math::one_value(ctx, &pieces, false).is_some() {
-                // One math value: its entries, reduced inside it (ADR 0063).
-                let id = ctx.operator_expr(&args, |texts| texts[0].clone());
-                kind.expr(
-                    Some(id),
-                    over_math::reduce_post(reduction, population, post),
-                )
-            } else {
-                let twice = [args.as_slice(), args.as_slice()].concat();
-                let id = ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
-                kind.expr(Some(id), over_math::numbers_post(ctx, kind, &args, post))
-            }
+            Some(
+                if capped || over_math::one_value(ctx, &pieces, false).is_some() {
+                    // One math value: its entries, reduced inside it (ADR 0063).
+                    let id = ctx.operator_expr(&args, |texts| texts[0].clone());
+                    (id, over_math::reduce_post(reduction, population, post))
+                } else {
+                    let twice = [args.as_slice(), args.as_slice()].concat();
+                    let id =
+                        ctx.operator_expr(&twice, |texts| spelled(reduction, population, texts));
+                    if let Some(opts) = over_math::operand_reading(ctx) {
+                        ctx.read_as(id, opts);
+                    }
+                    (id, over_math::numbers_post(ctx, kind, &args, post))
+                },
+            )
         }
-        _ => Wire::absent(),
+        _ => None,
     };
-    let none_written = pieces.is_empty();
-    let args = operands_up_to(
+    let expr = match symbolic {
+        Some((id, post)) => kind.expr(Some(id), post),
+        None => Wire::absent(),
+    };
+    let (expr, assumptions) = over_math::assuming(
         ctx,
         &mut wiring,
-        pieces,
-        PieceKind::Math,
-        false,
-        MAX_REDUCED,
+        attrs.assumptions.as_deref(),
+        symbolic.filter(|_| simplify == crate::program::Simplify::Full),
+        attrs.expand,
+        expr,
     )?;
-    let numeric = if args.is_empty() {
-        // No items written (#4235): the blank, with a warning.
-        if none_written {
-            super::no_items_written(ctx);
-        }
-        Wire::missing()
+    let none_written = pieces.is_empty();
+    // Its value is the reduction inside the live value alone.
+    let args = if capped && symbolic.is_some() {
+        None
     } else {
-        reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
+        Some(operands_up_to(
+            ctx,
+            &mut wiring,
+            pieces,
+            PieceKind::Math,
+            false,
+            MAX_REDUCED,
+        )?)
+    };
+    let numeric = if let Some(args) = args {
+        if args.is_empty() {
+            // No items written (#4235): the blank, with a warning.
+            if none_written {
+                super::no_items_written(ctx);
+            }
+            Wire::missing()
+        } else {
+            reduce(ctx, &mut wiring, reduction, Some(at.population), args)?.into()
+        }
+    } else {
+        Wire::absent()
     };
     let value = over_math::value(&mut wiring, at.expr, numeric);
     wiring.set_planned(Planned {
         expr,
         population: Wire::scalar(attrs.population, GivenId::Attr(attr::population, 0)),
         value,
+        assumptions,
     });
     Ok(wiring)
 }

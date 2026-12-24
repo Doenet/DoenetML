@@ -105,17 +105,6 @@ steps:
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: {} }
     - { do: submit, name: g, expect: { shows: "[answer] [answer] [answer] [answer] [answer] [answer] [answer] 0 0 0 0 0 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an <m> or <me> in an answer, or a bare reference to an <m>, is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><m>x+y</m></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"e\">$mxy</answer>'
-            - 'unexpected error cells-unsupported at "<answer name=\"f\"><me>x+y</me></answer>'
-            - 'unexpected error cells-no-default-prop at "<answer name=\"g\">$mexy</answer>'
-            - "after step 4 (typeMath): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -664,13 +653,6 @@ steps:
     - { do: typeText, name: ti1, value: there, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[there] [] [answer] [answer] 0.5 0.5" } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "an entry of a list submitted in a when is an <_error>, not the value entered"
-        fails:
-            - "after step 7 (submit): $a.numSubmittedResponses is"
-            - "after step 7 (submit): $a.submittedResponse[2] is"
 ```
 
 ### answer.added-input: an answer with no input adds one of its type
@@ -985,13 +967,6 @@ expectedFailures:
             - 'no warning at "<answer name=\"a\">x^</answer>'
             - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
             - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
-    cells:
-        ref: "#3700"
-        reason: "the answers are refused: cells-bad-math"
-        fails:
-            - 'no warning at "<answer name=\"a\">x^</answer>'
-            - 'no warning at "<answer name=\"b\" symbolicEquality>x^</answer>'
-            - 'no warning at "<answer name=\"d\" matchBlanks>x^</answer>'
 ```
 
 ```yaml case
@@ -1101,12 +1076,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 0" } }
     - { do: typeMath, name: m, value: "5xy-5xy+9", expect: {} }
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3698"
-        reason: "5xy-5xy+9 > 5 is false"
-        fails:
-            - "after step 10 (submit): shows"
 ```
 
 ```yaml case
@@ -1160,13 +1129,6 @@ steps:
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 0 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3699"
-        reason: "a chain of inequalities doesn't parse: the answers are refused"
-        fails:
-            - "after step 18 (submit): shows"
-            - "after step 42 (submit): shows"
 ```
 
 ```yaml case
@@ -1237,8 +1199,8 @@ steps:
     - { do: submit, name: a, expect: { shows: "[answer] 1" } }
 expectedFailures:
     cells:
-        ref: "#3780"
-        reason: "the comma entry is a blank, as on the JavaScript core, but with no info"
+        ref: "#3780 (decided 2026-12-21; ADR 0013)"
+        reason: "the comma entry is a blank, as on the JavaScript core; the info is raised as the document runs, and the cells core's diagnostics are compile-stage only"
         fails:
             - 'after step 3 (typeMath): no info at "<mathInput name=\"mi\"/>"'
             - 'after step 4 (submit): no info at "<mathInput name=\"mi\"/>"'
@@ -2002,12 +1964,6 @@ expectedFailures:
             - 'no warning at "expandOnCompare'
             - 'unexpected warning doenet-w0071 at "<answer name=\"a\" simplifyOnCompare=\"true\">'
             - 'unexpected warning doenet-w0071 at "<answer name=\"b\" expandOnCompare=\"true\">x^2+2x+1</'
-    cells:
-        ref: "#3753"
-        reason: "no warning at simplifyOnCompare; expandOnCompare on an answer is refused without symbolicEquality and not applied with it"
-        fails:
-            - 'no warning at "simplifyOnCompare'
-            - 'no warning at "expandOnCompare'
 ```
 
 ```yaml case
@@ -2091,12 +2047,6 @@ expectedFailures:
         fails:
             - 'no warning at "unorderedCompare"'
             - 'no warning at "matchByExactPositions=\"true\""'
-    cells:
-        ref: "#3751"
-        reason: "no warning at an unorderedCompare beside matchByExactPositions, nor at a matchByExactPositions that changes nothing"
-        fails:
-            - 'no warning at "unorderedCompare"'
-            - 'no warning at "matchByExactPositions=\"true\""'
 ```
 
 ```yaml case
@@ -2136,16 +2086,6 @@ steps:
               - { level: warning, marks: matchByExactPositions="true" }
 expectedFailures:
     js:
-        ref: "#3757"
-        reason: "a set is compared in order under matchByExactPositions, with no warning"
-        fails:
-            - 'after the load: no warning at "matchByExactPositions=\"true\"'
-            - 'after step 1 (submit): no warning at "matchByExactPositions=\"true\"'
-            - 'after step 2 (submit): no warning at "matchByExactPositions=\"true\"'
-            - "after step 3 (submit): $a.creditAchieved is"
-            - "after step 3 (submit): $b.creditAchieved is"
-            - 'after step 3 (submit): no warning at "matchByExactPositions=\"true\"'
-    cells:
         ref: "#3757"
         reason: "a set is compared in order under matchByExactPositions, with no warning"
         fails:
@@ -2782,12 +2722,6 @@ expectedFailures:
         fails:
             - "after step 12 (submit): shows"
             - "after step 16 (submit): shows"
-    cells:
-        ref: "#3744"
-        reason: "compared numerically, 10.002 matches 10 within 0.0001 under includeErrorInNumberExponents, and an exponent of 2.00005 matches 2 without it"
-        fails:
-            - "after step 12 (submit): shows"
-            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -3144,13 +3078,6 @@ steps:
     - { do: typeMath, name: m2, value: "(3,4)", expect: {} }
     - { do: submit, name: ansP, expect: {} }
     - { do: submit, name: ansS, expect: { showsOf: [{ name: cr, shows: "0.75 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3710"
-        reason: "unorderedCompare isn't read on a <when>, so the comparison stays as the math says"
-        fails:
-            - "after step 16 (submit): cr shows"
-            - "after step 20 (submit): cr shows"
 ```
 
 ```yaml case
@@ -3202,24 +3129,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0.5 | 0 0.5 | 0 1" } }
     - { do: typeMath, name: ans, value: x^2+2x-3, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0 | 0 0 | 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#2990, #3761"
-        reason: "numSignErrorsMatched is refused on an award (#2990), and an award has no creditAchieved (#3761)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (submit): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (submit): shows"
-            - "after the load: unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 1 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 3 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 4 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 5 (typeMath): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
-            - "after step 6 (submit): unexpected error cells-unsupported-attribute at \"numSignErrorsMatched=\\\"1\\\"\""
 ```
 
 ### answer.match-partial: `matchPartial` gives credit for the part of a response that matches
@@ -4274,14 +4183,6 @@ steps:
   - { do: typeMath, name: n, value: "3", expect: {} }
   - { do: drag, name: "r[3].P", to: [-4, 7.6], expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 0.6666666666666666 } ] } }
-expectedFailures:
-    cells:
-        ref: "#3668"
-        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -4322,11 +4223,14 @@ expectedFailures:
             - "after step 11 (submit): shows"
     cells:
         ref: "#3668"
-        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-list-of-lists at "$r"'
+            - "after step 3 (submit): shows"
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): $a.creditAchieved is"
+            - "after step 11 (submit): shows"
 ```
 
 ```yaml case
@@ -4364,11 +4268,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#3668"
-        reason: "a <group> or a <select> inside an answer or an award, or a <when> comparing a list of a repeat's points, is cells-unsupported, so the award isn't a list"
+        reason: "a list over a repeat whose iterations hold a point and a repeat of points is a list of lists (cells-list-of-lists), not a list of its points"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><award matchPartial unorderedCompare referencesAreResponses=\"$r\"><when><list'
-            - "after step 3 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
+            - 'unexpected error cells-list-of-lists at "$r"'
+            - "after step 3 (submit): shows"
+            - "after step 6 (submit): shows"
+            - "after step 9 (submit): $a.creditAchieved is"
+            - "after step 11 (submit): shows"
+            - "after step 13 (submit): $a.creditAchieved is"
 ```
 
 ```yaml case
@@ -4434,19 +4342,6 @@ steps:
               - { level: warning, marks: unorderedCompare }
 expectedFailures:
     js:
-        ref: "#3751"
-        reason: "no warning at unorderedCompare"
-        fails:
-            - 'after the load: no warning at "unorderedCompare'
-            - 'after step 1 (typeMath): no warning at "unorderedCompare'
-            - 'after step 2 (submit): no warning at "unorderedCompare'
-            - 'after step 3 (submit): no warning at "unorderedCompare'
-            - 'after step 4 (submit): no warning at "unorderedCompare'
-            - 'after step 5 (typeMath): no warning at "unorderedCompare'
-            - 'after step 6 (submit): no warning at "unorderedCompare'
-            - 'after step 7 (submit): no warning at "unorderedCompare'
-            - 'after step 8 (submit): no warning at "unorderedCompare'
-    cells:
         ref: "#3751"
         reason: "no warning at unorderedCompare"
         fails:
@@ -4867,8 +4762,8 @@ expectedFailures:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit isn't a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 6 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 7 (submit): no info at "credit=\"$$f($x)\"'
@@ -4924,20 +4819,6 @@ steps:
           shows: "[answer] [answer] [answer] 0 1 0"
           diagnostics:
               - { level: warning, marks: credit="y" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning"
-        fails:
-            - 'no warning at "credit=\"y\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="y" is refused'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"y\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"a\"><award credit=\"y\"><when>'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -4972,8 +4853,8 @@ expectedFailures:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
     cells:
-        ref: "#3734"
-        reason: "no info while the credit is not a number"
+        ref: "#3734 (decided 2026-12-21; ADR 0013)"
+        reason: "an info raised as the document runs; the cells core's diagnostics are compile-stage only, so none comes while the credit isn't a number"
         fails:
             - 'after step 3 (typeMath): no info at "credit=\"$$f($x)\"'
             - 'after step 4 (submit): no info at "credit=\"$$f($x)\"'
@@ -5297,13 +5178,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a repeat inside a <when> is refused, so the answer is an error box (numSubmittedResponses: #2991)"
+        reason: "each iteration is a response, but the when compares the iterations' submitted values, whose `$mi` evaluates blank, so the credit is 0"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
             - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error doenet-w0104 at "$v"'
 ```
 
 ```yaml case
@@ -5614,9 +5491,7 @@ expectedFailures:
         ref: "#3681"
         reason: "a response field of an input in a case names nothing, an e0101 naming the path twice"
         fails:
-            - "after step 1 (submit): p shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.ml"'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cl"'
+            - 'after step 1 (submit): p shows'
 ```
 
 ```yaml case
@@ -5844,23 +5719,6 @@ steps:
           shows: "[x] [y] x [answer] y 1"
           diagnostics:
               - { level: warning, marks: forAnswer="$m" }
-expectedFailures:
-    js:
-        ref: "#3686"
-        reason: "no warning at forAnswer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
-    cells:
-        ref: "#3686"
-        reason: "no warning at forAnswer"
-        fails:
-            - 'after the load: no warning at "forAnswer=\"$m\"'
-            - 'after step 1 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 2 (typeMath): no warning at "forAnswer=\"$m\"'
-            - 'after step 3 (submit): no warning at "forAnswer=\"$m\"'
 ```
 
 ```yaml case
@@ -5900,14 +5758,6 @@ steps:
     - { do: submit, name: x, expect: {} }
     - { do: submit, name: hello, expect: {} }
     - { do: submit, name: b, expect: { shows: "[answer] x x [answer] hello|hello [answer] true true" } }
-expectedFailures:
-    cells:
-        ref: "#3743"
-        reason: "a missing text response shows nothing, not \uff3f"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (editMath): shows"
-            - "after step 4 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -6025,16 +5875,6 @@ steps:
     - { do: typeMath, name: mi, value: y, expect: {} }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[answer] y hi false | x hi true 1" } }
     - { do: reload, expect: { shows: "[answer] y hi false | x hi true 1" } }
-expectedFailures:
-    cells:
-        ref: "#3688"
-        reason: "a text response's field is typed as a math, so the text made from it is refused"
-        fails:
-            - "after the load: shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (submit): shows"
-            - "after step 6 (setBoolean): shows"
-            - "after step 7 (reload): shows"
 ```
 
 ```yaml case
@@ -6244,17 +6084,6 @@ expectedFailures:
             - 'after step 2 (submit): no error at "$ans.submittedResponse'
             - "after step 3 (submit): shows"
             - 'after step 3 (submit): no error at "$ans.submittedResponse'
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answer earns nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$ans.submittedResponse'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no error at "$ans.submittedResponse'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): no error at "$ans.submittedResponse'
 ```
 
 ```yaml case
@@ -6276,14 +6105,6 @@ expectedFailures:
         reason: "the error is given, but the answer isn't drawn as an answer"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3682"
-        reason: "no cycle: no error, and the answer is graded"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans.currentResponses.mi'
-            - 'after the load: no error at "$a1.currentResponse'
-            - 'after the load: no error at "$a2.currentResponses'
 ```
 
 ```yaml case
@@ -6318,16 +6139,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0069 at "<answer name=\"a1\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a2\"'
             - 'unexpected warning doenet-w0069 at "<answer name=\"a3\"'
-            - "after step 6 (submit): shows"
-            - "after step 9 (submit): shows"
-    cells:
-        ref: "#3682"
-        reason: "no error, though the answers earn nothing"
-        fails:
-            - "after the load: shows"
-            - 'no error at "$a1"'
-            - 'no error at "$a2.submittedResponses"'
-            - 'no error at "$a3.submittedResponses.m3"'
             - "after step 6 (submit): shows"
             - "after step 9 (submit): shows"
 ```
@@ -6536,19 +6347,6 @@ expect:
     shows: "[answer] [answer] [] 1, 0, 0, 0.4, 1, 1, 0, 0.4, 0"
     diagnostics:
         - { level: warning, marks: credit="abc" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
-        fails:
-            - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="abc" is refused, so its award''s credit is a blank, with no warning'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'unexpected error cells-bad-attribute-value at "<answer name=\"b\">'
 ```
 
 ```yaml case
@@ -6636,17 +6434,6 @@ steps:
     - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 1" } }
     - { do: choose, name: ci, text: "no", expect: {} }
     - { do: submit, name: a7, expect: { shows: "true false 3 [false] [answer] [answer] [answer] [answer] [answer] [answer] [answer] 1 0 1 1 1 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a boolean credit is a type-mix warning, and a boolean expression NaN"
-        fails:
-            - 'unexpected warning doenet-w0203 at "$t"'
-            - 'unexpected warning doenet-w0203 at "$f"'
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
-            - "after step 10 (submit): shows"
-            - "after step 12 (submit): shows"
 ```
 
 ```yaml case
@@ -6681,13 +6468,6 @@ steps:
     - { do: typeText, name: b, value: meow, expect: {} }
     - { do: submit, name: a, expect: {} }
     - { do: submit, name: b, expect: { shows: "[dog] [answer] [answer] 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3759"
-        reason: "a boolean expression as a credit is NaN on an award and 0 on a choice"
-        fails:
-            - "after step 4 (submit): shows"
-            - "after step 11 (submit): shows"
 ```
 
 ### answer.awards-credited: the answer's credit is the largest credit of its awards that hold, or the sum of `numAwardsCredited` of them
@@ -7165,13 +6945,10 @@ expectedFailures:
         fails:
             - 'no warning at "credit=\"1\"'
     cells:
-        ref: "#3754"
-        reason: "an answer holding a choice input and an award is refused"
+        ref: "#3771"
+        reason: "no warning at the choice's credit"
         fails:
-            - "after the load: shows"
             - 'no warning at "credit=\"1\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"a\">'
-            - 'after step 1 (choose): Error: "ci"'
 ```
 
 ```yaml case
@@ -7311,12 +7088,6 @@ steps:
     - { do: submit, name: ans, expect: { shows: "[answer] 0 false" } }
     - { do: typeMath, name: ans, value: x, expect: {} }
     - { do: submit, name: ans, expect: { shows: "[answer] 0.8 true" } }
-expectedFailures:
-    cells:
-        ref: "#3760"
-        reason: "disableAfterCorrect disables only at full credit, not on a correct submission whose credit the factor lowered"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ### answer.disable-wrong-choices: `disableWrongChoices` disables each choice submitted for less than full credit
@@ -7383,16 +7154,6 @@ expectedFailures:
         reason: "no warning at a credit that isn't a number"
         fails:
             - 'no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3760"
-        reason: 'the answer with credit="abc" is refused (#3734); disableWrongChoices is cells-unsupported-attribute'
-        fails:
-            - "after the load: shows"
-            - 'no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-number at "credit=\"abc\""'
-            - 'after step 1 (choose): unexpected error cells-bad-number at "credit=\"abc\""'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): unexpected error cells-bad-number at "credit=\"abc\""'
 ```
 
 ### answer.color-inputs-separately: `colorInputsSeparately` colors each input by the awards that read it
@@ -7544,22 +7305,6 @@ steps:
               mi2: { correctness: incorrect }
           diagnostics:
               - { level: warning, marks: credit="abc" }
-expectedFailures:
-    js:
-        ref: "#3733"
-        reason: "no warning at a credit that isn't a number"
-        fails:
-            - 'after the load: no warning at "credit=\"abc\"'
-            - 'after step 1 (typeMath): no warning at "credit=\"abc\"'
-            - 'after step 2 (typeMath): no warning at "credit=\"abc\"'
-            - 'after step 3 (submit): no warning at "credit=\"abc\"'
-    cells:
-        ref: "#3734"
-        reason: 'the answer with credit="abc" is refused, so there is no input to type in'
-        fails:
-            - 'after the load: no warning at "credit=\"abc\"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "<answer name=\"ans\"'
-            - 'after step 1 (typeMath): Error: "mi1" does not resolve'
 ```
 
 ```yaml case
@@ -7670,13 +7415,6 @@ steps:
               ans: { checkWork: { state: partial, percent: 50 } }
               ci: { correctness: correct }
               mi: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#2995, #3879"
-        reason: "an input outside its answer is never colored"
-        fails:
-            - "after step 3 (submit): renders ci: correctness"
-            - "after step 3 (submit): renders mi: correctness"
 ```
 
 ```yaml case
@@ -7715,11 +7453,6 @@ steps:
     - { do: submit, name: ans, expect: { renders: { ans: { checkWork: { state: partial, percent: 50 } }, mi1: { correctness: incorrect }, mi2: { correctness: correct } } } }
 expectedFailures:
     js:
-        ref: "#4453"
-        reason: "the input read through immediateValue is colored by the answer's credit, partial"
-        fails:
-            - "after step 3 (submit): renders mi2: correctness"
-    cells:
         ref: "#4453"
         reason: "the input read through immediateValue is colored by the answer's credit, partial"
         fails:
@@ -7904,16 +7637,6 @@ steps:
     - { do: click, name: uv, expect: { shows: "[answer] [answer] 3 3 | 5 5" } }
     - { do: click, name: uvb, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
     - { do: reload, expect: { shows: "[answer] [answer] 3 3 | 3 3" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - "after step 3 (reload): shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$a.maxNumAttempts\" newValue=\"2.5\" type=\"number\"/>"'
 ```
 
 ### answer.host-attempts: the host's `maxNumAttempts` flag only lowers the limit
@@ -8123,14 +7846,6 @@ steps:
     - { do: click, name: uv, expect: { shows: "3 [answer] [answer] [answer] 2 2 | 2 2 3 | 2 2" } }
     - { do: click, name: uvb, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 2 2" } }
     - { do: click, name: uvc, expect: { shows: "1 [answer] [answer] [answer] 2 2 | 1 1 1 | 1 1" } }
-expectedFailures:
-    cells:
-        ref: "#3678, #3786"
-        reason: "a write to the maxNumAttempts of an answer with no attribute changes nothing (#3678); under the host's cap, a write to one written as a number isn't saved, so a reload loses it (#3786)"
-        fails:
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uvc\" target=\"$c.maxNumAttempts\" newValue=\"1\"/>"'
-            - "after a save and reload: <document>"
 ```
 
 ### answer.disable-after-correct: `disableAfterCorrect` stops submission after full credit
@@ -8226,20 +7941,6 @@ steps:
     - { do: typeText, name: a, value: hi, expect: { shows: "[answer] [answer]" } }
     - { do: submit, name: a, expect: { shows: "[answer] Next. [answer]" } }
     - { do: submit, name: b, expect: { shows: "[answer] Next. [answer] Then." } }
-expectedFailures:
-    cells:
-        ref: "#3716"
-        reason: "a hand-graded boolean answer with no content is cells-unsupported, and the answer is boxed"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 1 (submit): shows"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 3 (submit): shows"
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<answer handGraded type=\"boolean\" name=\"b\"/>"'
-            - "after step 4 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -8526,8 +8227,8 @@ expectedFailures:
         fails:
             - "after step 1 (load): shows"
     cells:
-        ref: "#3075"
-        reason: "the unknown property is an error at the reference in the extend, not at the extend"
+        ref: "#4669, #3886"
+        reason: "the case disagrees with REFERENCES-1.2's case (diagnostics.md), which marks the reference in an extend, and with a tag whose reference names nothing being made with a blank before its box: cells does both"
         fails:
             - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
             - 'after step 1 (load): no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
@@ -8660,13 +8361,6 @@ steps:
               mi2: { correctness: none }
               ans3: { checkWork: { state: submitted } }
               mi3: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3879"
-        reason: "an input outside its answer is never colored"
-        fails:
-            - "after step 1 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9223,16 +8917,6 @@ steps:
           shows: "[answer] ∞ 2 false"
           diagnostics:
               - { level: warning, marks: maxNumAttempts="1", code: doenet-w0070 }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "no warning at the ignored maxNumAttempts"
-        fails:
-            - 'after the load: no warning at "maxNumAttempts=\"1\""'
-            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 2 (submit): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 3 (typeMath): no warning at "maxNumAttempts=\"1\""'
-            - 'after step 4 (submit): no warning at "maxNumAttempts=\"1\""'
 ```
 
 ```yaml case
@@ -9257,14 +8941,6 @@ steps:
           shows: "[answer] 1 1 1"
           diagnostics:
               - { level: warning, marks: maxNumAttempts="5", code: doenet-w0081 }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "no warning at the ignored maxNumAttempts"
-        fails:
-            - 'after the load: no warning at "maxNumAttempts=\"5\""'
-            - 'after step 1 (typeMath): no warning at "maxNumAttempts=\"5\""'
-            - 'after step 2 (submit): no warning at "maxNumAttempts=\"5\""'
 ```
 
 ```yaml case
@@ -9285,14 +8961,6 @@ expect: { shows: "[answer] [answer] 3 3 ∞ ∞" }
 steps:
     - { do: click, name: uv1, expect: { shows: "[answer] [answer] 2 2 ∞ ∞" } }
     - { do: click, name: uv2, expect: { shows: "[answer] [answer] 2 2 3 3" } }
-expectedFailures:
-    cells:
-        ref: "#3678"
-        reason: "a write to maxNumAttempts with no attribute changes nothing, with w0223, and one through the attribute isn't rounded"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 2 (click): shows"
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$noAttr.maxNumAttempts\\\" newValue=\\\"2.5\\\" type=\\\"number\\\"/>\""
 ```
 
 ```yaml case
@@ -9381,14 +9049,6 @@ steps:
               sec: { checkWork: { state: unsubmitted } }
               mi1: { correctness: none }
               mi2: { correctness: none }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit and submission, not the section's"
-        fails:
-            - "after step 3 (submit): renders mi1: correctness"
-            - "after step 3 (submit): renders mi2: correctness"
-            - "after step 4 (typeMath): renders mi1: correctness"
 ```
 
 ```yaml case
@@ -9442,13 +9102,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877"
-        reason: "each input is colored by its own answer's credit, not the document's"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9488,14 +9141,6 @@ steps:
               sec: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the section's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9535,14 +9180,6 @@ steps:
               doc: { checkWork: { state: partial, percent: 50 } }
               mi1: { correctness: correct }
               mi2: { correctness: incorrect }
-expectedFailures:
-    cells:
-        ref: "#3877, #3879"
-        reason: "each input is colored by its own answer's credit, not the document's (#3877), and an input written elsewhere with forAnswer isn't colored (#3879)"
-        fails:
-            - "after step 2 (submit): renders mi1: correctness"
-            - "after step 2 (submit): renders mi2: correctness"
-            - "after step 5 (submit): renders mi2: correctness"
 ```
 
 ```yaml case
@@ -9567,17 +9204,6 @@ doenetML: <section name="s" sectionWideCheckWork aggregateScores="false"><answer
 expect:
     showsOf: [{ name: p, shows: "true" }]
     diagnostics: [{ level: warning, marks: aggregateScores="false" }]
-expectedFailures:
-    js:
-        ref: "#4373"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
-    cells:
-        ref: "#4373, #4347"
-        reason: "no warning, and aggregateScores is 1"
-        fails:
-            - 'after the load: no warning at "aggregateScores=\"false\""'
 ```
 
 ### answer.weight: an answer's `weight` weighs its credit among the parts around it
@@ -9675,16 +9301,6 @@ steps:
               p: { checkWork: { state: correct } }
               m1: { correctness: correct }
               m2: { correctness: correct }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted, and each input is colored by its own answer's credit (#3877)"
-        fails:
-            - "after step 3 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.state"
-            - "after step 5 (submit): renders p: checkWork.percent"
-            - "after step 5 (submit): renders m1: correctness"
-            - "after step 5 (submit): renders m2: correctness"
 ```
 
 ```yaml case
@@ -9703,11 +9319,4 @@ steps:
           renders: { d: { checkWork: { state: partial, percent: 50 } } }
           references:
               - { ref: $d.creditAchieved, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3878"
-        reason: "the button shows Correct whatever is submitted"
-        fails:
-            - "after step 3 (submit): renders d: checkWork.state"
-            - "after step 3 (submit): renders d: checkWork.percent"
 ```

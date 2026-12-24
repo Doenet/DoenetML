@@ -320,20 +320,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3811"
-        reason: "a <group> extending an iteration is cells-uncopyable-type, so $g.v and $h.v are error boxes"
+        reason: "a <group> extending an iteration by an index a reader changes ($r[$k]) is cells-uncopyable-type, so $h.v and $h.i are error boxes; by a literal index it is read"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[3]\"'
             - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.v"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.i"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.v"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.i"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[3]\"'
             - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g.v"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$g.i"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.v"'
             - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.i"'
 ```
@@ -364,15 +358,13 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
         ref: "#3811"
-        reason: '<group extend="$r[2]"/> is cells-uncopyable-type (an error box), and no info while the iteration is withheld; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
+        reason: 'a copy of a withheld iteration shows a blank where its text is, not nothing; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "<group extend=\"$r[2]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "unexpected info doenet-i0054"
 ```
 
@@ -565,15 +557,14 @@ expectedFailures:
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "$g2[4]" quoting ["$g2[4]","<repeat>"]'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g2\" extend=\"$r[2]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"g3\" copy=\"$r[1]\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group name=\"gs\" extend=\"$s\" />": cannot copy a <<group> from where its path cannot name one element>'
-            - "after the load: unexpected error cells-not-indexable at \"$r[2][2]\": '$r' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g2[2]\": '$g2' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g2[1]\": '$g2' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g3[3]\": '$g3' is"
-            - "after the load: unexpected error cells-not-indexable at \"$gs[2]\": '$gs' is"
-            - "after the load: unexpected error cells-not-indexable at \"$g2[4]\": '$g2' is"
+            - 'after the load: unexpected error cells-not-indexable at "$r[2][2]": ''$r'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[2]": ''$g2'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[1]": ''$g2'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g3[3]": ''$g3'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$gs[2]": ''$gs'' is'
+            - 'after the load: unexpected error cells-not-indexable at "$g2[4]": ''$g2'' is'
+            - 'after the load: unexpected error cells-banned at "<group name=\"g2\" extend=\"$r[2]\" />"'
+            - 'after the load: unexpected error cells-banned at "<group name=\"g3\" copy=\"$r[1]\" />"'
 ```
 
 ### REPEATS-1.3: a shorter repeat hides iterations; a longer one brings them back as they were
@@ -1282,9 +1273,7 @@ expectedFailures:
         ref: "#3826"
         reason: "type on a repeat is refused, and a name after the value is an unknown property"
         fails:
-            - 'after the load: no error at "$e.P" quoting ["$e.P"]'
-            - 'after the load: unexpected error cells-unsupported-attribute at "<repeat for=\"$l\" type=\"text\" valueName=\"e\"><list>$e.P</list></repeat>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$e.P"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
 ```
 
 ```yaml case
@@ -1309,7 +1298,12 @@ expectedFailures:
         ref: "#4577"
         reason: "a repeat over an empty list of texts stops the load"
         fails:
-            - 'does not load: Error: prop ''value'' of <text> expects 1 cell(s) but the reference'
+            - 'after the load: shows'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"math\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
+            - 'after the load: unexpected error cells-unsupported-attribute at "type=\"text\""'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```
 
 ```yaml case
@@ -1332,14 +1326,6 @@ expectedFailures:
         reason: "a type written on a repeat doesn't convert: e0081 at the for of the empty list and the blank"
         fails:
             - 'after the load: unexpected error doenet-e0081 at "for=\"$e $nothing\""'
-    cells:
-        ref: "#3825"
-        reason: "a repeat's for of a reference that names nothing, of a group or of two references is refused"
-        fails:
-            - 'after the load: no error at "$nothing"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$nothing\" type=\"text\" valueName=\"v\"><point extend=\"$v\"/></repeat>"'
-            - 'after the load: unexpected error doenet-w0104 at "<repeat for=\"$g\" type=\"text\" valueName=\"x\"><point extend=\"$x\"/></repeat>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$e $nothing\" type=\"text\" valueName=\"w\"><point extend=\"$w\"/></repeat>"'
 ```
 
 ---

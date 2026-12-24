@@ -107,7 +107,7 @@ fn a_cyclic_option_drawn_by_a_later_iteration_is_a_cycle() {
 // rejected on the rebuild that makes it exist. The abstract build reaches
 // emit now, and the rule boxes the input at load (ADR 0013, ADR 0014).
 #[test]
-fn a_prefill_naming_a_computed_cell_past_the_count_is_rejected_at_load() {
+fn a_prefill_followed_into_a_cycle_past_the_count_is_rejected_at_load() {
     let mut doc = load(
         r#"<numberInput name="n" value="1"/>
            <repeatForSequence name="r" length="$n"><number name="x">$mi</number></repeatForSequence>
@@ -121,9 +121,14 @@ fn a_prefill_naming_a_computed_cell_past_the_count_is_rejected_at_load() {
             .map(|d| d.message.clone())
             .collect()
     };
-    // `x` reads the boxed input, so it is reported too.
+    // Since ADR 0012's amendment the input follows its prefill: `x` reads
+    // the input, which follows `x` of iteration 2, a cycle the abstract
+    // build finds at load, before iteration 2 exists.
     let at_load = errors(&doc);
-    assert!(at_load.iter().any(|e| e.contains("prefill")), "{at_load:?}");
+    assert!(
+        at_load.iter().any(|e| e.contains("Circular")),
+        "{at_load:?}"
+    );
     let t = set(&mut doc, "n", "value", 2.0);
     assert!(t.rebuild_error.is_none(), "{:?}", t.rebuild_error);
     assert_eq!(errors(&doc), at_load);
@@ -227,4 +232,22 @@ fn a_rebuild_failing_late_leaves_the_document_settled() {
     let t = set(&mut doc, "m", "value", 9.0);
     assert!(!t.rebuilt);
     assert_eq!(v(&doc, "m", "value"), 9.0);
+}
+
+/// A case or an option that copies one it is in is a cycle, an error at
+/// its `copy`, and the rest loads: copied, it would hold itself without
+/// end (#4595).
+#[test]
+fn a_branch_that_copies_one_it_is_in_is_a_cycle() {
+    for src in [
+        r#"<conditionalContent name="outer"><case name="k" condition="true"><conditionalContent><case condition="true"><math>1</math></case><case copy="$k"/></conditionalContent></case></conditionalContent>"#,
+        r#"<select name="outer"><option name="k"><select><option><math>1</math></option><option copy="$k"/></select></option></select>"#,
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        assert!(
+            doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"),
+            "{:?}",
+            doc.diagnostics()
+        );
+    }
 }

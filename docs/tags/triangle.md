@@ -92,12 +92,6 @@ doenetML: |
 expect:
     renders:
         t: { vertices: [[1, 2], [3, 4], [5, 0]] }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points as vertices gives only its first point; the rest are the defaults"
-        fails:
-            - "after the load: renders t: vertices"
 ```
 
 ### triangle.overspecified: vertices past the third are ignored, with a warning
@@ -323,11 +317,4 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders c: label"
-            - 'after the load: no error at "label=\"att\""'
 ```

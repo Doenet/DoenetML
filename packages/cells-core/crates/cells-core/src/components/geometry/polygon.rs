@@ -50,12 +50,16 @@ component! {
         addControls: echo_choice(&["center", "none", "true", "false"]),
         filled: echo("false"),
         controlOrder: echo("0"),
-        // Its points' coordinates: two, as its points' are here (#2989).
-        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Its points' coordinates: two, or three where a vertex is written
+        // with three (ADR 0137).
+        numDimensions: by_planner,
         // How a drag may move it, as `rigid` decides them over what is
         // written (`plan_vertices`).
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
+        // The third coordinates of its points, a math tuple, in a shape in
+        // space (ADR 0137); read by an index, never planned in the plane.
+        zs: by_planner { unnamed },
     }
     combined_props {
         center: [cx, cy],
@@ -83,7 +87,7 @@ component! {
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: true }
     attributes {
-        vertices: Points,
+        vertices: SpatialPoints,
         rigid: Bool(false),
         preserveSimilarity: Bool(false),
         rotationCenter: Point,
@@ -167,33 +171,16 @@ pub(super) fn plan_vertices(
     let mut wiring = ElemWiring::with_list(component_type, n);
     let rigid = attrs.rigid;
     let similar = attrs.preserveSimilarity;
-    // `rotateAround` as a flag (bare, or `true`) or as the word `point`.
     let rotate_around = attrs.rotateAround.unwrap_or_default();
-    let rotate_around = rotate_around.trim();
-    let rotates_about_point = rotate_around.is_empty()
-        || rotate_around.eq_ignore_ascii_case("true")
-        || rotate_around == "point";
     let pivot_point = match attrs.rotationCenter {
-        Some(p) if rotates_about_point => Some(p.point()?),
+        Some(p) if rotates_about_point(&rotate_around) => Some(p.point()?),
         _ => None,
     };
     // How far a pure dilation may shrink the shape: the `Shape`
     // instruction's last input.
     let min_shrink = attrs.minShrink;
     let rigid_opts = if rigid || similar {
-        let pivot = match rotate_around {
-            "vertex" => {
-                let k = attrs.rotationVertex;
-                let k = if k.is_finite() && k >= 1.0 {
-                    k as usize
-                } else {
-                    1
-                };
-                Pivot::Vertex(byte(k.saturating_sub(1)))
-            }
-            "point" if pivot_point.is_some() => Pivot::Point,
-            _ => Pivot::Centroid,
-        };
+        let pivot = pivot(&rotate_around, attrs.rotationVertex, pivot_point.is_some());
         Some(RigidOpts {
             // `rigid` forbids dilation; `preserveSimilarity` allows it
             // unless `allowDilation` says otherwise.
@@ -256,8 +243,15 @@ pub(super) fn plan_vertices(
     // The center, and the perimeter and area: one `Centroid` and one
     // `PolygonMeasures` over the vertices, each reading at most
     // `MAX_VEC_IN` inputs.
+    // With no vertices it has no center, and encloses nothing: a perimeter
+    // and an area of 0, the current core's (#4140).
     let [cx, cy, perimeter, area] = if n == 0 {
-        [(); 4].map(|_| Wire::absent())
+        [
+            Wire::absent(),
+            Wire::absent(),
+            Wire::constant(0.0),
+            Wire::constant(0.0),
+        ]
     } else if 2 * n > MAX_VEC_IN {
         let w = ctx.warn(
             "cells-polygon-center-unsupported",
@@ -323,11 +317,85 @@ pub(super) fn plan_vertices(
         (ports.draggable, draggable),
         (ports.verticesDraggable, vertices_draggable),
     ]);
+    // In space (ADR 0137): three coordinates, the third a tuple of its
+    // own; the perimeter and area, which read pairs, are blank.
+    let zs: Vec<Option<Source>> = vertices.iter().map(GivenPoint::z).collect();
+    let spatial = zs.iter().any(Option::is_some);
+    let dims = match component_type {
+        ComponentType::Polygon => Some((ports.numDimensions, ports.zs)),
+        ComponentType::Polyline => {
+            let p = super::polyline::Props::PORTS;
+            Some((p.numDimensions, p.zs))
+        }
+        _ => None,
+    };
+    if let Some((num_dimensions, zs_at)) = dims {
+        if spatial {
+            let zs = z_tuple(&mut wiring, zs)?;
+            wiring.set_planned([(num_dimensions, Wire::constant(3.0)), (zs_at, zs)]);
+        } else {
+            wiring.set_planned([
+                (num_dimensions, Wire::constant(2.0)),
+                (zs_at, Wire::absent()),
+            ]);
+        }
+    }
     if component_type != ComponentType::Polyline {
+        let [perimeter, area] = if spatial {
+            [Wire::absent(), Wire::absent()]
+        } else {
+            [perimeter, area]
+        };
         wiring.set_planned([(ports.perimeter, perimeter), (ports.area, area)]);
     }
     wiring.set_list(points);
     Ok(wiring)
+}
+
+/// Whether `rotateAround` names a point: as a flag (bare, or `true`) or as
+/// the word `point`.
+pub(super) fn rotates_about_point(rotate_around: &str) -> bool {
+    let r = rotate_around.trim();
+    r.is_empty() || r.eq_ignore_ascii_case("true") || r == "point"
+}
+
+/// What a rigid or similar shape turns and scales about: the vertex
+/// `rotationVertex` (1-based, 1 when it is no count), the point
+/// `rotationCenter` where one is given, else its centroid.
+pub(super) fn pivot(rotate_around: &str, rotation_vertex: f64, has_point: bool) -> Pivot {
+    match rotate_around.trim() {
+        "vertex" => {
+            let k = if rotation_vertex.is_finite() && rotation_vertex >= 1.0 {
+                rotation_vertex as usize
+            } else {
+                1
+            };
+            Pivot::Vertex(byte(k.saturating_sub(1)))
+        }
+        "point" if has_point => Pivot::Point,
+        _ => Pivot::Centroid,
+    }
+}
+
+/// The third coordinates of a shape's points in space, `zs`, as one math
+/// tuple (ADR 0137): a point given as a reference, or not given, has the
+/// blank there.
+pub(super) fn z_tuple(wiring: &mut ElemWiring, zs: Vec<Option<Source>>) -> Result<Wire> {
+    // A tuple's inputs' kinds take two bits each.
+    if zs.len() > 64 {
+        return Err(Error::Unsupported(
+            "a shape in space of more than 64 points".into(),
+        ));
+    }
+    let ports: Vec<Port> = zs
+        .into_iter()
+        .map(|z| wiring.hidden(z.unwrap_or_else(Source::absent)))
+        .collect();
+    let n = byte(ports.len());
+    Ok(Wire::computed(
+        OpSpec::Sym(crate::program::SymKind::Tuple { n, kinds: 0 }),
+        ports,
+    ))
 }
 
 #[cfg(all(test, feature = "testing"))]

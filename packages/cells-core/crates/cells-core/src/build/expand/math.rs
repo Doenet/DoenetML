@@ -31,7 +31,7 @@ impl<'c> Builder<'c> {
         if compiled.plans.arena.has_call(expr) {
             return Err(Error::BadMath {
                 text: text(),
-                reason: "round, floor, min, max and clamp are for numeric math only".into(),
+                reason: "clamp is for numeric math only".into(),
             });
         }
         // A constant expression is the same in every instance and every
@@ -458,9 +458,17 @@ impl<'c> Builder<'c> {
         }
         // A choose holds what its branches hold: text or math when one
         // does (`$tl[$k]`, `$r[$k].t`; ADR 0041).
-        if let BuiltSource::Op(op, start, _) = &self.sources[slot.index()]
-            && let PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) = **op
-        {
+        // A follow holds what its source and what was written hold (ADR
+        // 0012, amended): its two branches.
+        let branches = match &self.sources[slot.index()] {
+            BuiltSource::Op(op, start, _) => match **op {
+                PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) => Some((*start, n)),
+                PlannedOp::Spec(OpSpec::Vec(VecOp::Follow)) => Some((*start, 2)),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some((start, n)) = branches {
             let start = start.index() + 1;
             let mut kind = ValueType::Number;
             for &t in &self.op_inputs[start..start + n as usize] {
@@ -637,6 +645,11 @@ impl<'c> Builder<'c> {
                     Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
                     Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
+                    Func::Mod => self.math_op(OpSpec::Mod, &xs, scope),
+                    Func::Atan2 => self.math_op(OpSpec::Atan2, &xs, scope),
+                    Func::NPr => self.math_op(OpSpec::NPr, &xs, scope),
+                    Func::NCr => self.math_op(OpSpec::NCr, &xs, scope),
+                    Func::NthRoot => self.math_op(OpSpec::NthRoot, &xs, scope),
                     // More than two arguments fold from the left.
                     Func::Min | Func::Max => {
                         let spec = if f == Func::Min {

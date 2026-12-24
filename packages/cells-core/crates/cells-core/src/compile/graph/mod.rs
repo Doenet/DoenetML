@@ -241,9 +241,9 @@ pub(crate) enum Def {
     Unset,
     /// A given value: essential when a student's action can write it, a
     /// constant otherwise.
-    Given(Option<f64>),
+    Given(Known),
     /// A constant.
-    Const(Option<f64>),
+    Const(Known),
     Alias(GraphNode),
     /// An operator over its inputs, in order; for a vector operator, its
     /// first output.
@@ -273,8 +273,56 @@ impl std::ops::Deref for OpBox {
     }
 }
 
-// Every node of the template graph has one (#3021).
-const _: () = assert!(std::mem::size_of::<Def>() <= 24);
+// Every node of the template graph has one (#3021): an `Option<f64>`
+// would make it 24, so a value the compile may not know is [`Known`].
+const _: () = assert!(std::mem::size_of::<Def>() <= 16);
+
+/// A number the compile knows, or none (a math the engine holds), in the
+/// eight bytes of an `f64`: none is a NaN whose bits no computation makes,
+/// so every node's [`Def`] is 16 bytes, not the 24 an `Option<f64>` makes
+/// it (#3021).
+#[derive(Clone, Copy)]
+pub(crate) struct Known(u64);
+
+impl Known {
+    /// A signalling NaN's bits, which no arithmetic gives (it quiets).
+    const UNKNOWN: u64 = 0x7ff4_c0de_0000_0001;
+    /// None: a value the compile does not know.
+    pub(crate) const NONE: Known = Known(Self::UNKNOWN);
+
+    /// The number `v`.
+    pub(crate) fn of(v: f64) -> Known {
+        debug_assert_ne!(
+            v.to_bits(),
+            Self::UNKNOWN,
+            "a number is never the unknown's bits"
+        );
+        Known(v.to_bits())
+    }
+
+    /// The number, or None.
+    pub(crate) fn get(self) -> Option<f64> {
+        (self.0 != Self::UNKNOWN).then(|| f64::from_bits(self.0))
+    }
+}
+
+impl From<Option<f64>> for Known {
+    fn from(v: Option<f64>) -> Known {
+        v.map_or(Known::NONE, Known::of)
+    }
+}
+
+impl PartialEq for Known {
+    fn eq(&self, other: &Known) -> bool {
+        self.get() == other.get()
+    }
+}
+
+impl std::fmt::Debug for Known {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.get().fmt(f)
+    }
+}
 
 impl Def {
     /// Operator `op` over `inputs`, boxed together ([`OpBox`]).
@@ -362,6 +410,10 @@ pub(crate) struct TemplateGraph {
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
     pub(crate) counted: Vec<GraphNode>,
+    /// Each section's or equation's number with the counts of the
+    /// repeats and load-time choices before it in its sequence, which
+    /// decide it: a count that reads it is a loop (#4346).
+    pub(crate) number_counts: Vec<(GraphNode, Vec<GraphNode>)>,
     /// The spreadsheet cells a later cell at their place displaces, where
     /// every build places them alike: nothing in their spreadsheet is
     /// looked through.
@@ -570,6 +622,8 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         point_lists: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
+        collects_done: false,
+        waiting: Vec::new(),
         copy_origin: FxMap::default(),
         step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
@@ -641,6 +695,11 @@ pub(super) struct Stamp<'c> {
     /// What each expanded collect gathered (its copies) and whether its
     /// count follows the counts of repeats.
     pub(super) collected: FxMap<(TemplateId, ElemId), (Vec<Comp>, bool)>,
+    /// Whether every collect has gathered.
+    pub(super) collects_done: bool,
+    /// The copies of a type with a list that wait for the collects: of an
+    /// item a collect gathers, or of such a copy (`copies_gathered`).
+    pub(super) waiting: Vec<(TemplateId, ElemId)>,
     /// What each copy a collect made is a copy of.
     pub(super) copy_origin: FxMap<Comp, Comp>,
     /// Each step of a type with a step gate (ADR 0062): the component
@@ -778,7 +837,7 @@ impl<'c> Stamp<'c> {
         if let Some(&n) = self.consts.get(&v.to_bits()) {
             return n;
         }
-        let n = self.value(TemplateId::new(0), Def::Const(Some(v)));
+        let n = self.value(TemplateId::new(0), Def::Const(Known::of(v)));
         self.consts.insert(v.to_bits(), n);
         n
     }
@@ -791,7 +850,7 @@ impl<'c> Stamp<'c> {
         }
         let n = self.value(
             TemplateId::new(0),
-            Def::Const(Some(crate::program::MISSING)),
+            Def::Const(Known::of(crate::program::MISSING)),
         );
         self.missing = Some(n);
         n
@@ -858,6 +917,11 @@ impl<'c> Stamp<'c> {
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
+                // One the view reads for its parent: placed, its parts not.
+                Renders::Never if ty.def().flags.read_by_view => {
+                    placed.insert(c, (true, sticky));
+                    continue;
+                }
                 Renders::Never => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     if ty.def().flags.value_in_text {
@@ -1085,17 +1149,17 @@ impl<'c> Stamp<'c> {
                         continue;
                     };
                     let flag = self.slot(Comp::Made(case), at);
-                    self.set(flag, Def::Const(Some(0.0)));
+                    self.set(flag, Def::Const(Known::of(0.0)));
                 }
                 // Nor does it have a style of its own (ADR 0126).
                 if let Some(at) = Role::Case.ty().style_prop() {
                     let style = self.slot(Comp::Made(case), at);
-                    self.set(style, Def::Const(Some(f64::NAN)));
+                    self.set(style, Def::Const(Known::of(f64::NAN)));
                 }
                 // Its `hide`, which every type has (ADR 0133): not given.
                 if let Some(at) = Role::Case.ty().prop_index("hide") {
                     let hide = self.slot(Comp::Made(case), at);
-                    self.set(hide, Def::Const(Some(f64::NAN)));
+                    self.set(hide, Def::Const(Known::of(f64::NAN)));
                 }
                 // `active`: whether the choice is this case's position.
                 let active = Role::Case.ty().gate_prop().expect("a case is a gate");
@@ -1232,7 +1296,10 @@ impl<'c> Stamp<'c> {
                                 let value = self.slot(m, q);
                                 self.op(
                                     t,
-                                    OpSpec::Sym(SymKind::NumberAsMath { writes: false }),
+                                    OpSpec::Sym(SymKind::NumberAsMath {
+                                        writes: false,
+                                        symbolic: false,
+                                    }),
                                     vec![value],
                                 )
                             }
@@ -1288,13 +1355,28 @@ impl<'c> Stamp<'c> {
         }
         self.expand_rows();
         let pending = std::mem::take(&mut self.pending);
+        // A `$ref` child naming a copy that waits for the collects waits
+        // with it.
+        let mut waiting_refs = Vec::new();
         for &(t, id, _) in pending.iter().filter(|p| !p.2) {
-            self.place(t, id);
+            if !self.waiting.is_empty() && self.waits_for_collects(t, id) {
+                waiting_refs.push((t, id));
+            } else {
+                self.place(t, id);
+            }
         }
         for i in 0..self.collects.len() {
             let (t, e) = self.collects[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
             self.expand_collect(t, e);
+        }
+        self.collects_done = true;
+        for (t, e) in std::mem::take(&mut self.waiting) {
+            self.context = self.c.plans.templates[t.index()].row(e).node;
+            self.place_list_copy(t, e, &mut Vec::new());
+        }
+        for (t, id) in waiting_refs {
+            self.place(t, id);
         }
         for i in 0..self.point_lists.len() {
             let (t, e) = self.point_lists[i];
@@ -1318,7 +1400,7 @@ impl<'c> Stamp<'c> {
     /// content's choose by its choice.
     fn choice_sources(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort();
+        stand_ins.sort_unstable();
         for ((cid, _), w) in stand_ins {
             let def = &self.c.plans.choices[cid.index()];
             let (t, e) = def.at;
@@ -1389,27 +1471,24 @@ impl<'c> Stamp<'c> {
         match src {
             Source::Specialize(..) => unreachable!("a nested specialization"),
             Source::Leaf(leaf) => match leaf {
-                Leaf::Given(v) => Def::Given(Some(*v)),
-                Leaf::GivenText(id) => Def::Given(Some(crate::compile::ir::given_text_value(*id))),
+                Leaf::Given(v) => Def::Given(Known::of(*v)),
+                Leaf::GivenText(id) => {
+                    Def::Given(Known::of(crate::compile::ir::given_text_value(*id)))
+                }
                 // A handle, the engine's.
                 Leaf::GivenMath(tree) => {
                     self.origin = tree.as_deref().cloned().map(MathOrigin::Tree);
-                    Def::Given(tree.is_none().then_some(f64::NAN))
+                    Def::Given(tree.is_none().then_some(f64::NAN).into())
                 }
-                Leaf::Const(v) => Def::Const(Some(*v)),
+                Leaf::Const(v) => Def::Const(Known::of(*v)),
                 Leaf::Scope(ScopeConst::IterIndex) => {
                     self.g.scope_leaves.insert(from, ScopeLeaf::IterIndex(t));
-                    Def::Const(Some(self.position(t) as f64))
+                    Def::Const(Known::of(self.position(t) as f64))
                 }
                 // What a seed decides, of which the graph holds no value.
                 Leaf::Scope(ScopeConst::Draw) => {
                     self.g.scope_leaves.insert(from, ScopeLeaf::Draw);
-                    Def::Const(None)
-                }
-                Leaf::Scope(ScopeConst::Seed(p)) => {
-                    let target = self.one_cell(*p, t, e, pi).0;
-                    self.g.seeds.push((from, target));
-                    Def::Given(Some(f64::NAN))
+                    Def::Const(Known::NONE)
                 }
                 // One stamped box stands for every entry: it reads both.
                 Leaf::Scope(ScopeConst::SeedEntry(p, q)) => {
@@ -1417,7 +1496,7 @@ impl<'c> Stamp<'c> {
                     let fallback = self.one_cell(*q, t, e, pi).0;
                     self.g.seeds.push((from, matrix));
                     self.g.seeds.push((from, fallback));
-                    Def::Given(Some(f64::NAN))
+                    Def::Given(Known::of(f64::NAN))
                 }
                 // A copy with state's seed (ADR 0056): read when built,
                 // never by a tick.
@@ -1425,7 +1504,7 @@ impl<'c> Stamp<'c> {
                     let (target, _) = self.arg_node(t, e, pi, *arg);
                     self.g.seeds.push((from, target));
                     self.g.copied_seeds.insert(from);
-                    Def::Given(Some(f64::NAN))
+                    Def::Given(Known::of(f64::NAN))
                 }
             },
             Source::Flow(flow) => match flow {
@@ -1433,6 +1512,19 @@ impl<'c> Stamp<'c> {
                 // An evaluate of one reference reads the number the cell
                 // is, as the build wires it: the cell itself where it
                 // holds a number.
+                // A coordinate read from a value, as the build wires it.
+                Flow::Op(spec, args)
+                    if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                {
+                    let expr = self.arg(t, e, pi, from, args[0]);
+                    let number = self.arg(t, e, pi, from, args[1]);
+                    if self.value_type(expr) == PortType::Math {
+                        Def::op(GraphOp::Spec(**spec), vec![expr])
+                    } else {
+                        Def::Alias(number)
+                    }
+                }
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Evaluate))
                         && matches!(**args, [Arg::Ref(..)]) =>
@@ -1452,6 +1544,7 @@ impl<'c> Stamp<'c> {
                         // compares only through the planned `Eq` of own ports.
                         if let Arg::Ref(p, _) = a
                             && self.value_type(input) == PortType::Text
+                            && !matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
                         {
                             self.fail(Error::Unsupported(format!(
                                 "a text value (${}) used as a number",
@@ -1467,11 +1560,11 @@ impl<'c> Stamp<'c> {
                     let id = self.instantiate(*id, t);
                     if let Expr::Num(v) = *self.x.get(id) {
                         // Its own cell: lowering gives a shared constant.
-                        Def::Const(Some(v))
+                        Def::Const(Known::of(v))
                     } else if self.x.is_numeric(id) {
                         Def::Alias(self.lower(id, t))
                     } else {
-                        Def::Const(Some(f64::NAN))
+                        Def::Const(Known::of(f64::NAN))
                     }
                 }
                 Flow::MathHandle(id, post) => {
@@ -1480,7 +1573,7 @@ impl<'c> Stamp<'c> {
                         // value, state when a student can write it (ADR
                         // 0018), as `<math>5</math>` is.
                         match self.sym_source(*id, *post, t) {
-                            Def::Const(None) => Def::Given(None),
+                            Def::Const(k) if k.get().is_none() => Def::Given(Known::NONE),
                             def => def,
                         }
                     } else if let Some(vp) = self.lowered_value(t, e, pi, *id) {
@@ -1490,7 +1583,7 @@ impl<'c> Stamp<'c> {
                         let value = self.g.port(t, e, vp);
                         self.blank_source(*id, *post, t, Some(value))
                     } else {
-                        Def::Const(Some(f64::NAN))
+                        Def::Const(Known::of(f64::NAN))
                     }
                 }
                 Flow::MathValue(id) => {
@@ -1506,7 +1599,7 @@ impl<'c> Stamp<'c> {
                     } else {
                         let id = self.instantiate(*id, t);
                         if let Expr::Num(v) = *self.x.get(id) {
-                            Def::Given(Some(v))
+                            Def::Given(Known::of(v))
                         } else {
                             Def::Alias(self.lower(id, t))
                         }
@@ -1525,7 +1618,7 @@ impl<'c> Stamp<'c> {
                     {
                         self.blank_source(*id, *post, t, None)
                     } else {
-                        Def::Const(Some(f64::NAN))
+                        Def::Const(Known::of(f64::NAN))
                     }
                 }
                 // A tuple's entry: as the build places it.
@@ -1534,7 +1627,7 @@ impl<'c> Stamp<'c> {
                         // An entry of math text alone is the author's
                         // value too, as a math's is (ADR 0018).
                         match self.sym_source(*id, Post::None, t) {
-                            Def::Const(None) => Def::Given(None),
+                            Def::Const(k) if k.get().is_none() => Def::Given(Known::NONE),
                             def => def,
                         }
                     } else {
@@ -1542,7 +1635,7 @@ impl<'c> Stamp<'c> {
                         if self.x.is_numeric(id) {
                             Def::Alias(self.lower(id, t))
                         } else {
-                            Def::Const(Some(f64::NAN))
+                            Def::Const(Known::of(f64::NAN))
                         }
                     }
                 }
@@ -1631,6 +1724,13 @@ impl<'c> Stamp<'c> {
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first, as the build reads it.
                 let lone = nodes.len() == 1 && j == 0;
+                // A reference naming nothing at the load (an entry of an
+                // empty list): each coordinate the blank, as the build
+                // reads it (#3444).
+                let missing = self.missing();
+                if nodes.is_empty() || nodes[..] == [None] || nodes[..] == [Some(missing)] {
+                    return (missing, None);
+                }
                 if !lone && (nodes.len() < 2 || nodes.len() <= j as usize) {
                     let component_type = self.c.plans.templates[t.index()].row(e).component_type;
                     self.fail(Error::ArityMismatch {
@@ -1682,6 +1782,11 @@ impl<'c> Stamp<'c> {
     /// another number of cells fails as the build's arity check does.
     fn one_cell(&mut self, p: RefId, t: TemplateId, e: ElemId, pi: usize) -> (GraphNode, Label) {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
+        // An entry naming nothing at the load (of an empty list): the
+        // blank, as the build reads it (CORE-REQUESTS row 174).
+        if nodes.is_empty() && !self.c.plans.refs[p.index()].entries.is_empty() {
+            return (self.missing(), label);
+        }
         if nodes.len() != 1 {
             let component_type = self.c.plans.templates[t.index()].row(e).component_type;
             let props = &self.c.plans.templates[t.index()].plan(e).props;
@@ -1941,7 +2046,9 @@ impl<'c> Stamp<'c> {
             None => match &self.g.defs[n.index()] {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(SymKind::Entry)) => PortType::Math,
-                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. })) => {
+                    // A math's text or LaTeX (#4417).
+                    GraphOp::Spec(OpSpec::Sym(SymKind::MathText { .. })) => PortType::Text,
+                    GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. } | VecOp::Follow)) => {
                         let mut kind = PortType::Num;
                         for &input in &op.inputs()[1..] {
                             match self.value_type_within(input, depth - 1) {

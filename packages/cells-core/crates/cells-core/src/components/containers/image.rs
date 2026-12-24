@@ -83,6 +83,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let l = layout(ctx, attrs.size, attrs.width, attr::size, MEDIUM);
     let mut wiring = ElemWiring::of(ctx.component_type());
+    // A code that is no license's: an error at `licenseCodes`, read as
+    // not written (DIAGNOSTICS-2.8).
+    if let Some(codes) = ctx.written_attr_text("licenseCodes")
+        && bad_license_codes(&codes)
+    {
+        let allowed = LICENSES
+            .iter()
+            .map(|l| l.0.to_uppercase())
+            .collect::<Vec<_>>()
+            .join(", ");
+        ctx.error_not_boxing(&crate::error::Error::BadKeyword {
+            attr: "licenseCodes".into(),
+            text: codes.trim().to_string(),
+            allowed,
+        });
+    }
     // Its source as written, trimmed, or what a reference in it reads
     // (`source="$ti"`), as a `<text>`'s content is read.
     let source = match attrs.source {
@@ -110,7 +126,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         rotate: Wire::attr(attr::rotate, attrs.rotate)
             .unwrap_or_else(|| Wire::given_by(attr::rotate, 0.0)),
         source,
-        aspectRatio: Wire::attr(attr::aspectRatio, attrs.aspectRatio).unwrap_or_else(Wire::absent),
+        // Not written, a blank a write can set and clear (#4555), as the
+        // current core's: an input bound to it gives it a value.
+        aspectRatio: Wire::attr(attr::aspectRatio, attrs.aspectRatio)
+            .unwrap_or_else(|| Wire::given_by(attr::aspectRatio, crate::program::MISSING)),
         licenseNames: license_list(ctx, "licenseNames")?,
         licenseUrls: license_list(ctx, "licenseUrls")?,
     });
@@ -217,15 +236,26 @@ pub(crate) const LICENSES: &[(&str, &str, &str)] = &[
 /// default (`Image.js`).
 pub(crate) const LICENSE_VERSIONS: &[&str] = &["4.0", "1.0", "2.0", "2.5", "3.0"];
 
-/// The licenses `licenseCodes` names, as written: each code it can read,
-/// lower-cased; those it can't left out.
+/// The licenses `licenseCodes` names, as written, read without case:
+/// none when one of its codes is no license's, as if it were not written
+/// (an error at it, DIAGNOSTICS-2.8).
 pub(crate) fn license_codes(
     text: &str,
-) -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> {
-    text.split_whitespace().filter_map(|code| {
-        let code = code.to_lowercase();
-        LICENSES.iter().find(|l| l.0 == code)
-    })
+) -> Vec<&'static (&'static str, &'static str, &'static str)> {
+    text.split_whitespace()
+        .map(|code| {
+            let code = code.to_lowercase();
+            LICENSES.iter().find(|l| l.0 == code)
+        })
+        .collect::<Option<Vec<_>>>()
+        .unwrap_or_default()
+}
+
+/// Whether `licenseCodes` written as `text` holds a code that is no
+/// license's.
+fn bad_license_codes(text: &str) -> bool {
+    text.split_whitespace()
+        .any(|code| !LICENSES.iter().any(|l| l.0 == code.to_lowercase()))
 }
 
 /// `licenseVersion` as written, lower-cased; `4.0` when not written or no
@@ -245,9 +275,7 @@ pub(crate) fn licenses(
     name: Option<&str>,
     url: Option<&str>,
 ) -> (Vec<String>, Vec<String>) {
-    let read: Vec<_> = codes
-        .map(|t| license_codes(t).collect())
-        .unwrap_or_default();
+    let read: Vec<_> = codes.map(license_codes).unwrap_or_default();
     if !read.is_empty() {
         return read
             .iter()

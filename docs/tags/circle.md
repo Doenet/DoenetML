@@ -198,13 +198,6 @@ doenetML: |
 expect:
     renders:
         c: { center: [0, 0], radius: 2 }
-expectedFailures:
-    cells:
-        ref: "#4058"
-        reason: "a list of points as through gives only its first point"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders c: radius"
 ```
 
 ### circle.overspecified: what a circle can't use is ignored, with a warning at `through`
@@ -253,26 +246,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0029 at "<circle name=\"b\"'
             - 'after the load: unexpected warning doenet-w0030 at "<circle name=\"c\"'
             - 'after the load: unexpected warning doenet-w0032 at "<circle name=\"d\"'
-    cells:
-        ref: "#4167"
-        reason: "no circle is made from what can be used: the center and the radius are blank, with a warning at the whole tag"
-        fails:
-            - "after the load: renders a: center"
-            - "after the load: renders a: radius"
-            - "after the load: renders b: center"
-            - "after the load: renders b: radius"
-            - "after the load: renders c: center"
-            - "after the load: renders c: radius"
-            - "after the load: renders d: center"
-            - "after the load: renders d: radius"
-            - 'after the load: no warning at "through=\"(0,0) (2,0) (0,2) (5,5)\""'
-            - 'after the load: no warning at "through=\"(3,4)\""'
-            - 'after the load: no warning at "through=\"(4,6) (3,4)\""'
-            - 'after the load: no warning at "through=\"(-3,0) (3,0) (9,9)\""'
-            - 'after the load: unexpected warning doenet-w0028 at "<circle name=\"a\"'
-            - 'after the load: unexpected warning doenet-w0029 at "<circle name=\"b\"'
-            - 'after the load: unexpected warning doenet-w0030 at "<circle name=\"c\"'
-            - 'after the load: unexpected warning doenet-w0032 at "<circle name=\"d\"'
 ```
 
 ### circle.degenerate: points no circle passes through give none, with a warning or an info
@@ -304,13 +277,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - 'after the load: no warning at "through=\"(0,0) (1,1) (2,2)\""'
-    cells:
-        ref: "#4168"
-        reason: "the radius and the area are NaN, and there is no diagnostic"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - 'after the load: no warning at "through=\"(0,0) (1,1) (2,2)\""'
 ```
 
 ```yaml case
@@ -330,12 +296,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "through=\"(-4,0) (4,0)\""'
             - 'after the load: unexpected warning doenet-w0031 at "<circle name=\"c\"'
-    cells:
-        ref: "#4168, #4164"
-        reason: "the center is NaN, and there is no warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "through=\"(-4,0) (4,0)\""'
 ```
 
 ```yaml case
@@ -376,12 +336,10 @@ expectedFailures:
             - 'after the load: no info at "through=\"$A $B $C\""'
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
     cells:
-        ref: "#4168"
-        reason: "the radius is NaN, and there is no diagnostic"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: a diagnostic is decided at compile, and the points can change"
         fails:
-            - "after the load: p shows"
             - 'after the load: no info at "through=\"$A $B $C\""'
-            - "after step 2 (drag): p shows"
             - 'after step 2 (drag): no info at "through=\"$A $B $C\""'
 ```
 
@@ -418,15 +376,6 @@ expectedFailures:
             - "after the load: renders d: radius"
             - 'after the load: no warning at "center=\"\""'
             - 'after the load: no warning at "radius=\"\""'
-    cells:
-        ref: "#4169"
-        reason: "each empty attribute is a blank: the center with a warning at the whole tag, the radius with none"
-        fails:
-            - "after the load: renders c: center"
-            - "after the load: renders d: radius"
-            - 'after the load: no warning at "center=\"\""'
-            - 'after the load: no warning at "radius=\"\""'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\" center=\"\" radius=\"2\"/>"'
 ```
 
 ```yaml case
@@ -586,12 +535,6 @@ expect:
     references:
         - { ref: $c.center, value: "(a,2)" }
         - { ref: $c.radius, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3441"
-        reason: "the coordinate that isn't a number is NaN"
-        fails:
-            - "after the load: $c.center is"
 ```
 
 ```yaml case
@@ -850,11 +793,6 @@ expectedFailures:
         reason: "the name is shown in lowercase"
         fails:
             - "after the load: renders myCirc: label"
-    cells:
-        ref: "#4350"
-        reason: "the name is shown in lowercase"
-        fails:
-            - "after the load: renders myCirc: label"
 ```
 
 ```yaml case
@@ -872,13 +810,6 @@ expectedFailures:
         reason: "no error box after a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4060"
-        reason: "label is accepted silently, and draws its text"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders c: label"
-            - 'after the load: no error at "label=\"att\""'
 ```
 
 ## Dragging
@@ -1022,7 +953,6 @@ expectedFailures:
         ref: "#4062, #3441"
         reason: "the coordinate that isn't a number is NaN, and the circle moves"
         fails:
-            - "after the load: $c.center is"
             - "after step 1 (drag): $c.center is"
 ```
 

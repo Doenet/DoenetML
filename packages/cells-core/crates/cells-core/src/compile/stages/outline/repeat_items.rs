@@ -98,6 +98,34 @@ impl Outlining<'_> {
             else {
                 continue;
             };
+            // A reference that names nothing: no iterations, its item
+            // nothing an extend checks (DIAGNOSTICS-2.4).
+            let n = self.ar.refs.len();
+            let named = Reader::new(self.dast, &self.settled).plan_ref_naming(
+                &mut self.ar,
+                t,
+                name_scope,
+                m,
+            );
+            // Or a group whose every reference names nothing.
+            let names_nothing = match named {
+                Err(Error::UnknownName(_)) => true,
+                Err(_) => false,
+                Ok(p) => {
+                    let plan = &self.ar.refs[p.index()];
+                    plan.prop.is_none()
+                        && plan.entries.is_empty()
+                        && self
+                            .rd()
+                            .static_target(&self.ar, t, p)
+                            .is_some_and(|(rt, g)| self.holds_only_nothing(rt, g))
+                }
+            };
+            self.ar.truncate_refs(n);
+            if names_nothing {
+                self.items_of_nothing.insert(sub);
+                continue;
+            }
             // Over a `<select>`, the component each pick holds, of the type
             // every option's one component has (REPEATS-2.1).
             if let Some((p, cid)) = Reader::new(self.dast, &self.settled).plan_whole_select(
@@ -112,7 +140,7 @@ impl Outlining<'_> {
                     .iter()
                     .map(|ty| ty.map_or("content", |ty| ty.tag()))
                     .collect();
-                distinct.sort();
+                distinct.sort_unstable();
                 distinct.dedup();
                 match types[..] {
                     [Some(first), ..]
@@ -246,18 +274,15 @@ impl Outlining<'_> {
                 }
                 continue;
             }
-            // Over a `<collect>`, each component it gathers (REPEATS-2.1).
-            // Not one of a type whose copy takes its referent's list (a
-            // circle's points): such a copy is placed before collects
-            // gather.
+            // Over a `<collect>`, each component it gathers (REPEATS-2.1),
+            // of any type: a copy that takes its referent's list (a
+            // circle's points) is placed once the collects have gathered
+            // (`Plans::copies_gathered`, CORE-REQUESTS row 193).
             if let Body::Collect { component_type } = self.outlined(rt).elems[re.index()].body {
                 let plan = &self.ar.refs[p.index()];
                 if plan.prop.is_none()
                     && plan.entries.is_empty()
-                    && component_type.given_coords().is_none()
-                    && component_type
-                        .typing()
-                        .is_some_and(|ty| ty.kind != crate::components::types::TypeKind::Content)
+                    && component_type.typing().is_some()
                 {
                     crate::compile::read::record_read(&mut self.work.reads, t, e, p);
                     let it = &mut self.outlined_mut(sub).elems[0];
@@ -351,7 +376,7 @@ fn is_plain_group(el: &Elem) -> bool {
 fn kind_of(ty: ComponentType) -> Option<crate::components::EntryKind> {
     use crate::components::{EntryKind, TextKind};
     Some(match ty.text_kind()? {
-        TextKind::Number(_) | TextKind::Grouped(_) => EntryKind::Number,
+        TextKind::Number(_) => EntryKind::Number,
         TextKind::Text(_) => EntryKind::Text,
         TextKind::Boolean(_) => EntryKind::Boolean,
         TextKind::Math(..) | TextKind::Held(_) => EntryKind::Math,
@@ -415,6 +440,49 @@ fn item_ty(ty: ComponentType) -> Option<ItemTy> {
 
 /// Outlining, the types of the items of a repeat's `for`.
 impl Outlining<'_> {
+    /// Whether reference `m`, planned in `scope` of template `t`, names
+    /// nothing.
+    fn names_nothing(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> bool {
+        let n = self.ar.refs.len();
+        let named =
+            Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.truncate_refs(n);
+        matches!(named, Err(Error::UnknownName(_)))
+    }
+
+    /// Whether element `g` of template `rt` is a plain group holding only
+    /// blank text and references that name nothing (`$nothing`).
+    fn holds_only_nothing(&mut self, rt: TemplateId, g: ElemId) -> bool {
+        let el = &self.outlined(rt).elems[g.index()];
+        if !is_plain_group(el) {
+            return false;
+        }
+        let (scope, children) = (el.name_scope, el.children.clone());
+        let mut any = false;
+        for c in children {
+            match c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Macro(id) => {
+                    let m = self.outlined(rt).ref_children[id.index()].node;
+                    let n = self.ar.refs.len();
+                    let named = Reader::new(self.dast, &self.settled).plan_ref_naming(
+                        &mut self.ar,
+                        rt,
+                        scope,
+                        m,
+                    );
+                    self.ar.truncate_refs(n);
+                    if !matches!(named, Err(Error::UnknownName(_))) {
+                        return false;
+                    }
+                    any = true;
+                }
+                _ => return false,
+            }
+        }
+        any
+    }
+
     /// The item of repeat `e` of template `t` (its body `sub`, its `for`
     /// `p`) over repeat-like element `re` of template `rt` whose
     /// iterations each hold one component: typed as that component
@@ -661,6 +729,7 @@ impl Outlining<'_> {
     ) -> Option<crate::components::EntryKind> {
         let d = self.dast;
         let mut items = Vec::new();
+        let mut nothing = false;
         for &n in d.attr_children(d.attr_peek(node, "for")?) {
             match d.kind(n) {
                 NodeKind::Element => {
@@ -671,6 +740,11 @@ impl Outlining<'_> {
                         _ => crate::components::EntryKind::Math,
                     };
                     items.push(ItemTy::Value(kind));
+                }
+                // One that names nothing is no item: its error is its own
+                // (DIAGNOSTICS-2.4).
+                NodeKind::Macro if macros.contains(&n) && self.names_nothing(t, scope, n) => {
+                    nothing = true;
                 }
                 NodeKind::Macro
                     if macros.contains(&n) && !self.ref_item_tys(t, e, scope, n, &mut items) =>
@@ -687,10 +761,7 @@ impl Outlining<'_> {
                 ItemTy::Other(_) => None,
             })
             .collect();
-        // A written `type` types every item: each must be of it, or of
-        // the other of number and math, which convert (REPEATS-2.1,
-        // repeat.type).
-        if let Some(written) = d
+        let written = d
             .attr(node, "type")
             .and_then(|a| self.rd().attr_text(a))
             .map(|w| match w.trim() {
@@ -698,8 +769,24 @@ impl Outlining<'_> {
                 "text" => crate::components::EntryKind::Text,
                 "boolean" => crate::components::EntryKind::Boolean,
                 _ => crate::components::EntryKind::Math,
-            })
-        {
+            });
+        // A reference among them that names nothing: its error is the only
+        // one, whatever `type` says (DIAGNOSTICS-2.4); the item of the
+        // type written, else of the items'.
+        if nothing {
+            if let Body::Repeat { template: sub } = self.outlined(t).elems[e.index()].body {
+                self.items_of_nothing.insert(sub);
+            }
+            return written.or_else(|| {
+                (kinds.len() == items.len())
+                    .then(|| value_kind(&kinds))
+                    .flatten()
+            });
+        }
+        // A written `type` types every item: each must be of it, or of
+        // the other of number and math, which convert (REPEATS-2.1,
+        // repeat.type).
+        if let Some(written) = written {
             use crate::components::EntryKind;
             let numeric = |k: EntryKind| matches!(k, EntryKind::Number | EntryKind::Math);
             let fits = |k: EntryKind| k == written || (numeric(written) && numeric(k));
@@ -713,7 +800,7 @@ impl Outlining<'_> {
                         ItemTy::Other(s) => s,
                     }))
                     .collect();
-                kinds.sort();
+                kinds.sort_unstable();
                 kinds.dedup();
                 self.boxes.box_in_place(
                     &self.settled.templates,
@@ -742,7 +829,7 @@ impl Outlining<'_> {
                 ItemTy::Other(s) => s,
             })
             .collect();
-        distinct.sort();
+        distinct.sort_unstable();
         distinct.dedup();
         // Values of one kind returned above (integer, number and math are
         // one type); anything else of more than one type is an error.

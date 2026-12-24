@@ -48,6 +48,25 @@ fn a_whole_pick_that_depends_on_the_option_is_reported_at_load() {
     }
 }
 
+// A select of one pick is what it shows, so a name after an index into it
+// reads into the pick (CHOICES-1.5): an option holding several components
+// makes it an error at the reference, at every seed, not a blank
+// (CORE-REQUESTS row 177).
+#[test]
+fn a_name_after_an_index_into_a_select_of_one_holding_several_is_an_error() {
+    let src = r#"<select name="s"><option><table name="t"><number name="n">1</number></table><p>a</p></option><option><table name="t"><number name="n">2</number></table><p>b</p></option></select><p><number>$s[1].t.n</number></p>"#;
+    for seed in 0..6 {
+        let doc = load_with_seed(src, seed).unwrap();
+        let at_load = errors(&doc);
+        assert_eq!(at_load.len(), 1, "seed {seed}: {at_load:?}");
+        assert!(at_load[0].contains("reads into the pick"), "{at_load:?}");
+    }
+    // Every option one component of one type: it reads the pick's name.
+    let one = r#"<select name="s"><option><table name="t"><number name="n">1</number></table></option><option><table name="t"><number name="n">2</number></table></option></select><p><number name="m">$s[1].t.n</number></p>"#;
+    let doc = load(one).unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+}
+
 // Whether a select can draw its picks is checked when it compiles, not when
 // it draws: a select in a repeat that loads with no iterations is reported
 // at load, and by `diagnose`.
@@ -170,12 +189,13 @@ fn an_error_a_growth_would_find_is_reported_at_load() {
     }
 }
 
-// What a reference to a whole pick needs of its referent holds of every
-// option, as the abstract build stands for them all: a prefill names a
-// value that is not computed in each, though iteration 2, whose pick could
-// be the computed one, does not exist at load.
+// A reference to a whole pick is checked in every option, as the
+// abstract build stands for them all. A prefill naming one, computed in an
+// option, is followed (ADR 0012, amended), not refused: no error at load,
+// though iteration 2, whose pick could be the computed one, does not exist
+// yet, and none when it does.
 #[test]
-fn a_rule_on_a_whole_picks_referent_holds_for_every_option() {
+fn a_prefill_naming_a_whole_pick_loads_in_every_option() {
     let src = r#"<numberInput name="n" value="1"/><numberInput name="x" value="2"/>
 <repeatForSequence name="r" length="$n">
   <select name="s">
@@ -187,8 +207,7 @@ fn a_rule_on_a_whole_picks_referent_holds_for_every_option() {
     for seed in 0..8 {
         let mut doc = load_with_seed(src, seed).unwrap();
         let at_load = errors(&doc);
-        assert_eq!(at_load.len(), 1, "seed {seed}: {at_load:?}");
-        assert!(at_load[0].contains("prefill"), "{at_load:?}");
+        assert!(at_load.is_empty(), "seed {seed}: {at_load:?}");
         let t = set(&mut doc, "n", "value", 2.0);
         assert!(
             t.rebuild_error.is_none(),
@@ -644,4 +663,16 @@ fn a_reference_with_an_empty_path_is_refused() {
     // Each wire format, as a host hands it.
     let bytes = dast.to_binary();
     assert!(cells_core::Document::from_bytes(&bytes).is_err());
+}
+
+/// A group made from a select of one component per option loads: each
+/// option's component stands in it as a copy (#3893), not an element
+/// planned with no text of its own (an internal error).
+#[test]
+fn a_group_made_from_a_select_loads() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<select name="s"><option><math>2</math></option><option><math>2</math></option></select><group name="m" extend="$s"/>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2");
 }

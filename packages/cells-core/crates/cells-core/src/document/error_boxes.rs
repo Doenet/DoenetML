@@ -96,6 +96,25 @@ impl Document {
                     && rendered[c.index()]
             })
         };
+        // A box drawn with no node of its own (a reference on a cycle boxed
+        // where it is copied, NAMES-1.7), not yet standing for an error.
+        let mut orphans: Vec<CompIdx> = CompIdx::below(n)
+            .filter(|&c| {
+                self.components.dast_node[c.index()] == NodeId::NONE
+                    && self.component_type(c).plays(Role::Refused)
+                    && rendered[c.index()]
+            })
+            .collect();
+        let within = |c: CompIdx, outer: CompIdx| {
+            let mut at = Some(c);
+            while let Some(k) = at {
+                if k == outer {
+                    return true;
+                }
+                at = self.parent(k);
+            }
+            false
+        };
         let mut out = Vec::new();
         for (i, chain, cause) in chains.iter() {
             if chain.is_empty() {
@@ -117,6 +136,24 @@ impl Document {
             else {
                 continue;
             };
+            // A reference whose component is not made, inside one that
+            // draws a box of no node of its own (a reference on a cycle):
+            // that box shows the error, one error for each box.
+            if *cause == Cause::Reference
+                && k > 0
+                && let Some(at) = orphans
+                    .iter()
+                    .position(|&o| cs.iter().any(|&c| within(o, c)))
+            {
+                orphans.swap_remove(at);
+                continue;
+            }
+            // One error is one box (DIAGNOSTICS-1.2): where the document
+            // shows a component made for the cause, there, and not again
+            // for its clones not shown (in an award's copy, say); else at
+            // each, moved out to where it would be.
+            let shown: Vec<CompIdx> = cs.iter().copied().filter(|c| rendered[c.index()]).collect();
+            let cs: &[CompIdx] = if shown.is_empty() { cs } else { &shown };
             let place = match cause {
                 Cause::Reference if k == 0 => BoxPlace::Instead,
                 Cause::MadeChild => BoxPlace::Before,
@@ -288,6 +325,16 @@ pub(crate) fn error_chains(
         // and the object is drawn in style 1; a style definition of style 0
         // or below changes no style (INHERITANCE-1.5): no box.
         .filter(|(_, d)| !matches!(d.code, "doenet-e0108" | "doenet-e0107"))
+        // A size of an input that can't be read is read as not written,
+        // and the input drawn at its default (#2995): no box. A graph's is
+        // boxed (DIAGNOSTICS-2.8).
+        .filter(|(_, d)| {
+            !(d.code == "cells-bad-size"
+                && d.node.is_some_and(|n| {
+                    dast.kind(n) == NodeKind::Element
+                        && matches!(dast.str(n), "mathInput" | "textInput")
+                }))
+        })
         .filter_map(|(i, d)| {
             let node = d.node?;
             let mut chain = vec![node];

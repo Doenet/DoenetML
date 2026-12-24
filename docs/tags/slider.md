@@ -645,13 +645,13 @@ expectedFailures:
             - "after step 1 (slide): renders a: value"
             - "after step 2 (slide): renders b: value"
     cells:
-        ref: "#4261"
-        reason: "no error; a step of 0 holds the slider at 0, and one of -1 sends it to 10"
+        ref: "#4773"
+        reason: "the errors at step stay after a slide, as every compile error does (ADR 0013), where the case's steps list none"
         fails:
-            - 'after the load: no error at "step=\"0\""'
-            - 'after the load: no error at "step=\"-1\""'
-            - "after step 1 (slide): renders a: value"
-            - "after step 2 (slide): renders b: value"
+            - 'after step 1 (slide): unexpected error cells-bad-number at "step=\"0\""'
+            - 'after step 1 (slide): unexpected error cells-bad-number at "step=\"-1\""'
+            - 'after step 2 (slide): unexpected error cells-bad-number at "step=\"0\""'
+            - 'after step 2 (slide): unexpected error cells-bad-number at "step=\"-1\""'
 ```
 
 ```yaml case
@@ -663,12 +663,6 @@ expect:
     diagnostics: [{ level: error, marks: <slider name="s" from="10" to="0"/> }]
 expectedFailures:
     js:
-        ref: "#4261"
-        reason: "the slider is made, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<slider name=\"s\" from=\"10\" to=\"0\"/>"'
-    cells:
         ref: "#4261"
         reason: "the slider is made, with no error"
         fails:
@@ -729,18 +723,13 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "step=\"$st\""'
             - 'after step 5 (typeMath): no info at "step=\"$st\""'
     cells:
-        ref: "#4261"
-        reason: "no info, and the slider leaves from, and keeps a move made meanwhile"
+        ref: "#4261 (decided 2026-12-21; ADR 0013)"
+        reason: "what a value read from elsewhere makes impossible is a runtime fact; diagnostics are the compile's, so there is no info (the slider is held at from, as it should be)"
         fails:
-            - "after step 1 (typeMath): renders s: value"
             - 'after step 1 (typeMath): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - "after step 2 (slide): renders s: value"
             - 'after step 2 (slide): no info at "<slider name=\"s\" from=\"3\" to=\"$b\" step=\"$st\" initialValue=\"8\"/>"'
-            - "after step 3 (typeMath): renders s: value"
             - 'after step 4 (typeMath): no info at "step=\"$st\""'
-            - "after step 5 (typeMath): renders s: value"
             - 'after step 5 (typeMath): no info at "step=\"$st\""'
-            - "after step 6 (typeMath): renders s: value"
 ```
 
 ## Values written in it
@@ -880,11 +869,6 @@ expectedFailures:
         reason: "the name is shown in lowercase"
         fails:
             - "after the load: renders mySlider: label"
-    cells:
-        ref: "#4350"
-        reason: "the name is shown in lowercase"
-        fails:
-            - "after the load: renders mySlider: label"
 ```
 
 ```yaml case
@@ -977,13 +961,6 @@ expect:
     shows: "[graph: point]"
     renders: { P: { coords: [4, 1] } }
     diagnostics: [{ level: warning, marks: '<graph><slider name="s" initialValue="4"/><point name="P">($s,1)</point></graph>' }]
-expectedFailures:
-    cells:
-        ref: "#4263"
-        reason: "it is drawn in the graph, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<graph><slider name=\"s\" initialValue=\"4\"/><point name=\"P\">($s,1)</point></graph>"'
 ```
 
 ```yaml case
@@ -1000,11 +977,4 @@ steps:
       expect:
           renders: { s: { value: 3 } }
           diagnostics: [{ level: warning, marks: '<p name="p">a <slider name="s"/> b $s</p>' }]
-expectedFailures:
-    cells:
-        ref: "#4263"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
-            - 'after step 1 (slide): no warning at "<p name=\"p\">a <slider name=\"s\"/> b $s</p>"'
 ```

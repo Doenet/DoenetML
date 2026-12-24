@@ -3,6 +3,68 @@
 
 use super::define::*;
 
+/// How a fraction or a matrix input reads literal math it is written with
+/// (a prefill, a default entry), as its boxes read what is typed
+/// (`Document::parse_math_latex_for`): LaTeX with `format="latex"`, and
+/// its `splitSymbols`, `functionSymbols` and `parseScientificNotation`.
+pub(crate) fn boxes_reading(
+    format: Option<&str>,
+    split_symbols: bool,
+    function_symbols: Option<&str>,
+    scientific: bool,
+) -> crate::sym::ParseOpts {
+    crate::sym::ParseOpts {
+        latex: format.is_some_and(|f| f.trim().eq_ignore_ascii_case("latex")),
+        no_split: !split_symbols,
+        scientific,
+        function_symbols: function_symbols
+            .map(|t| t.split_whitespace().map(str::to_string).collect()),
+        ..Default::default()
+    }
+}
+
+/// Literal math `text`, read as `opts` say, at build time.
+pub(crate) fn literal_math(
+    text: &str,
+    opts: &crate::sym::ParseOpts,
+) -> std::result::Result<crate::sym::Tree<crate::compile::api::RefId>, String> {
+    // Build-time only, so a throwaway engine parses it.
+    let mut engine = crate::sym::Engine::new();
+    let latex_only = crate::sym::ParseOpts {
+        latex: true,
+        ..Default::default()
+    };
+    if opts.is_default() {
+        engine.parse_given(text)
+    } else if *opts == latex_only {
+        engine.parse_latex_tree(text)
+    } else if opts.latex {
+        // The build's LaTeX reading takes none of the others: refused, not
+        // read without them.
+        Err(
+            "LaTeX written with splitSymbols, functionSymbols or parseScientificNotation \
+             is not supported here"
+                .into(),
+        )
+    } else {
+        engine.parse_tree_as(text, Some(opts))
+    }
+}
+
+/// `focusChanged`: the reader's focus entering (`1`) or leaving (`0`) an
+/// input, written to its `focused` as the current core writes it, and
+/// never saved. Nothing waits on it: it is no act (ACTIONS-2.1).
+pub(crate) fn focus_changed(
+    view: &crate::document::ActionView<'_>,
+    args: &[f64],
+) -> Vec<crate::tick::Request> {
+    let Some(pi) = view.type_of(view.comp()).prop_index("focused") else {
+        return Vec::new();
+    };
+    let focused = args.first().is_some_and(|&v| v != 0.0 && !v.is_nan());
+    vec![view.request(pi, if focused { 1.0 } else { 0.0 })]
+}
+
 pub(crate) mod call_action;
 pub mod choice_input;
 pub(crate) mod fraction_input;
@@ -136,6 +198,9 @@ pub mod boolean_input {
             label: display { text },
             // Attributes read back as the current core shows them (ADR 0124).
             labelIsName: echo("false"),
+            // Whether the reader's focus is in it: written by its
+            // `focusChanged`, never saved (`Document::save_state`).
+            focused: by_planner { written_by_action, boolean },
             asToggleButton: echo("false"),
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             // Where it sits in a graph, as a text's (#4153).
@@ -153,7 +218,8 @@ pub mod boolean_input {
             prefill: Value,
             bindValueTo: Ref,
         }
-        params { VALUE_CHANGED }
+        actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
+        params { VALUE_CHANGED, FOCUSED }
         children: Value,
         planner: Plan(plan),
     }
@@ -208,6 +274,7 @@ pub mod boolean_input {
         wiring.set_planned(Planned {
             value,
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
+            focused: Wire::param(param::FOCUSED, 0.0),
         });
         Ok(wiring)
     }
@@ -412,8 +479,13 @@ pub mod choice {
             )),
             _ => Wire::from(Source::constant(0.0)),
         };
-        // Held from 0 to 1, as the current core caps a choice's credit.
-        let written = attrs.credit.unwrap_or(Source::given(0.0));
+        // Held from 0 to 1, as the current core caps a choice's credit. One
+        // written as a condition (`$animal=cat`) is 1 or 0 as it holds
+        // (#3759).
+        let written = match ctx.condition_attr_nodes("credit") {
+            Some(nodes) => Source::own(ctx.condition(&nodes, &mut wiring)?),
+            None => attrs.credit.unwrap_or(Source::given(0.0)),
+        };
         let lo = wiring.hidden(Source::constant(0.0));
         let hi = wiring.hidden(Source::constant(1.0));
         let credit = Source::computed(
@@ -521,15 +593,20 @@ pub(crate) mod slider {
             // As written; one that is blank or not a number (a `$ref` to
             // an empty input) is read as not written (docs/tags/slider.md,
             // CORE-REQUESTS row 113).
-            writtenFrom: attr(0.0) { attribute: from, private },
-            writtenTo: attr(10.0) { attribute: to, private },
-            writtenStep: attr(1.0) { attribute: step, private },
+            writtenFrom: by_planner { private },
+            writtenTo: by_planner { private },
+            writtenStep: by_planner { private },
             from: computed(OpSpec::NanTo, [writtenFrom, (0.0)]) { rendered },
             to: computed(OpSpec::NanTo, [writtenTo, (10.0)]) { rendered },
-            step: computed(OpSpec::NanTo, [writtenStep, (1.0)]) { rendered },
+            // A literal step of 0 or less is an error at it, read as not
+            // written (DIAGNOSTICS-2.8, #4261): 0 then, else 1.
+            literalStepOk: by_planner { private },
+            stepPick: computed(OpSpec::Add, [literalStepOk, (1.0)]) { private },
+            stepAsRead: computed(OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }), [stepPick, (1.0), writtenStep]) { private },
+            step: computed(OpSpec::NanTo, [stepAsRead, (1.0)]) { rendered },
             // Without an initialValue nothing is stored, and the slider shows
             // `from` (index 0), as in the current core.
-            preliminaryValue: attr(NO_VALUE) { attribute: initialValue, bind: bindValueTo },
+            preliminaryValue: by_planner { bind: bindValueTo },
             span: computed(OpSpec::Sub, [to, from]),
             spanSteps: computed(OpSpec::Div, [span, step]),
             spanStepsEps: computed(OpSpec::Add, [spanSteps, (1e-10)]),
@@ -543,7 +620,19 @@ pub(crate) mod slider {
             clampedIndex: computed(OpSpec::Min, [nonNegIndex, maxIndex]),
             // A non-finite stored value is index 0, so the slider shows `from`,
             // as in the current core.
-            index: computed(OpSpec::NanTo, [clampedIndex, (0.0)]),
+            indexOnRange: computed(OpSpec::NanTo, [clampedIndex, (0.0)]) { private },
+            // A range or a step that a value read from elsewhere makes
+            // impossible, `to` below `from` or a step of 0 or less, holds
+            // the slider at `from`, and a move then is refused, as a
+            // constant's (#4261): `possible` picks the index or 0.
+            rangeOk: computed(OpSpec::Le, [from, to]) { private },
+            stepOk: computed(OpSpec::Lt, [(0.0), step]) { private },
+            possible: computed(OpSpec::Mul, [rangeOk, stepOk]) { private },
+            possiblePick: computed(OpSpec::Add, [possible, (1.0)]) { private },
+            // Its planner's: the index on the range, or, where a value read
+            // from elsewhere can make the range impossible, a Choose of 0
+            // and it.
+            index: by_planner,
             scaled: computed(OpSpec::Mul, [index, step]),
             // A request on the value inverts onto `preliminaryValue`.
             value: computed(OpSpec::Add, [scaled, from]) { interactive, rendered },
@@ -560,6 +649,8 @@ pub(crate) mod slider {
             showTicks: echo("true"),
             rotateTickLabels: echo("false"),
             showValue: echo("true"),
+            // Its label as text (INHERITANCE-1.9; `plan_label`).
+            label: display { text },
             labelIsName: echo("false"),
             // Its display sizes, as written (slider.drawn): the view sends
             // the width as its renderer draws it.
@@ -568,7 +659,108 @@ pub(crate) mod slider {
         }
         // How the renderer draws it (#3348): its ticks, its previous and
         // next buttons, and its value beside it.
-        presentation { showTicks, showControls, showValue, width, height }
-        planner: Props,
+        presentation { showTicks, showControls, showValue, rotateTickLabels, width, height }
+        attributes {
+            from: Value,
+            to: Value,
+            step: Value,
+            initialValue: Value,
+            bindValueTo: Ref,
+        }
+        planner: Plan(plan),
+    }
+
+    /// Its literal attributes checked (#4261): a step of 0 or less is an
+    /// error at it, the slider's step then 1 (DIAGNOSTICS-2.8); a `from`
+    /// above `to` is an error boxing it (DIAGNOSTICS-1.2). Values read from
+    /// elsewhere are its props' to decide.
+    fn plan(
+        ctx: &mut crate::compile::api::PlanCtx<'_, '_>,
+    ) -> crate::error::Result<crate::compile::api::ElemWiring> {
+        use crate::compile::api::*;
+        let literal = |ctx: &PlanCtx<'_, '_>, name: &str| {
+            ctx.written_attr_text(name)
+                .and_then(|t| t.trim().parse::<f64>().ok())
+                .filter(|v| v.is_finite())
+        };
+        let step = ctx.written_attr_text("step").map(|t| t.trim().to_string());
+        let step_ok = !literal(ctx, "step").is_some_and(|v| v <= 0.0);
+        if !step_ok {
+            ctx.error_not_boxing(&crate::error::Error::BadNumber {
+                attr: "step".into(),
+                text: step.unwrap_or_default(),
+            });
+        }
+        if let (Some(from), Some(to)) = (literal(ctx, "from"), literal(ctx, "to"))
+            && from > to
+        {
+            return Err(crate::error::Error::SliderEmptyRange {
+                from: crate::program::texts::js_number_text(from),
+                to: crate::program::texts::js_number_text(to),
+            });
+        }
+        let attrs = Attrs::of(ctx.record());
+        let given = |a: Attr, s: Option<Source>, default: f64| {
+            Wire::attr(a, s).unwrap_or_else(|| Wire::given_by(a, default))
+        };
+        // Bound, it follows what `bindValueTo` names; else what is stored,
+        // nothing until a move without an initialValue.
+        // A range and a step written as numbers, or not written, that are
+        // possible: always so, its index the index on the range, no
+        // Choose (no cell more, the live census). Read from elsewhere, or
+        // an extend's, a value can make them impossible.
+        let read =
+            |ctx: &PlanCtx<'_, '_>, name: &str, default: f64| match ctx.written_attr_text(name) {
+                None if ctx.written_attr_nodes(name).is_none() => Some(default),
+                None => None,
+                Some(_) => literal(ctx, name),
+            };
+        let extends = ["extend", "copy"]
+            .iter()
+            .any(|a| ctx.written_attr_nodes(a).is_some());
+        let always = !extends
+            && match (
+                read(ctx, "from", 0.0),
+                read(ctx, "to", 10.0),
+                read(ctx, "step", 1.0),
+            ) {
+                (Some(from), Some(to), Some(step)) => from <= to && (step > 0.0 || !step_ok),
+                _ => false,
+            };
+        let mut wiring = ElemWiring::of(ctx.component_type());
+        let index = if always {
+            Wire::own(Props::PORTS.indexOnRange)
+        } else {
+            let zero = wiring.hidden(Source::constant(0.0));
+            Source::computed(
+                OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+                vec![Props::PORTS.possiblePick, zero, Props::PORTS.indexOnRange],
+            )
+            .into()
+        };
+        // An entry of a list of maths is read as the number it is (#4230).
+        // Bound to an expression (`bindValueTo="$n+1"`), that math, which
+        // takes a write as a `<math>` does (ATTRIBUTES-1.3,
+        // INTERACTION-1.3); the record leaves it to this planner.
+        let expression = match attrs.bindValueTo {
+            Some(_) => None,
+            None => ctx
+                .written_attr_nodes("bindValueTo")
+                .and_then(|nodes| ctx.content_math(&nodes)),
+        };
+        let preliminary = match (attrs.bindValueTo, expression) {
+            (Some(p), _) => ctx.entry_number(&mut wiring, p).into(),
+            (None, Some(id)) => Source::math(id).into(),
+            (None, None) => given(attr::initialValue, attrs.initialValue, NO_VALUE),
+        };
+        wiring.set_planned(Planned {
+            writtenFrom: given(attr::from, attrs.from, 0.0),
+            writtenTo: given(attr::to, attrs.to, 10.0),
+            writtenStep: given(attr::step, attrs.step, 1.0),
+            preliminaryValue: preliminary,
+            literalStepOk: Wire::constant(if step_ok { 1.0 } else { 0.0 }),
+            index,
+        });
+        Ok(wiring)
     }
 }

@@ -74,16 +74,6 @@ doenetML: |
     <p>[$j.licenseNames] [$j.licenseUrls]</p>
 expect:
     shows: "[Creative Commons Attribution] [https://creativecommons.org/licenses/by/4.0/] [CC0 1.0 Public Domain Dedication] [https://creativecommons.org/publicdomain/zero/1.0/]"
-expectedFailures:
-    cells:
-        ref: "#3002"
-        reason: "an image has no licenseNames or licenseUrls property: an error at each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
-            - 'after the load: unexpected error cells-unknown-prop at "$j.licenseNames"'
-            - 'after the load: unexpected error cells-unknown-prop at "$j.licenseUrls"'
 ```
 
 ```yaml case
@@ -93,14 +83,6 @@ doenetML: |
     <p>[$i.licenseNames] [$i.licenseUrls]</p>
 expect:
     shows: "[Creative Commons Attribution] [https://creativecommons.org/licenses/by/3.0/]"
-expectedFailures:
-    cells:
-        ref: "#3002"
-        reason: "an image has no licenseNames or licenseUrls property: an error at each"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseUrls"'
 ```
 
 ```yaml case
@@ -121,10 +103,8 @@ expectedFailures:
             - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
             - "after the load: unexpected info doenet-i0021"
     cells:
-        ref: "#3002"
-        reason: "a code that isn't a license code is dropped, with no error, and an image has no licenseNames property"
+        ref: "#4669"
+        reason: "the case expects no box, but DIAGNOSTICS-1.2 shows every error's box, here after the image (a spec contradiction, as #4669)"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "licenseCodes=\"CC-BY bogus\""'
-            - 'after the load: unexpected error cells-unknown-prop at "$i.licenseNames"'
+            - 'after the load: shows'
 ```

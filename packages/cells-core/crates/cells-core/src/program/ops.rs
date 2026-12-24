@@ -106,6 +106,20 @@ macro_rules! scalar_ops {
             /// missing input as it reads a NaN (ADR 0046).
             #[inline(always)]
             pub fn eval(&self, cells: &[f64]) -> f64 {
+                let v = self.eval_raw(cells);
+                // A symbolic number passes only through what gives an
+                // input back as it is (#3441). It is a NaN, so a number,
+                // nearly every value, is tested once (a tick runs this
+                // for every scalar instruction it recomputes).
+                if v.is_nan() && !self.keeps_symbolic() {
+                    crate::program::unsymbolic(v)
+                } else {
+                    v
+                }
+            }
+
+            #[inline(always)]
+            fn eval_raw(&self, cells: &[f64]) -> f64 {
                 match *self {
                     $(Op::$name($($in),+) => {
                         $(let $in = cells[$in.index()];)+
@@ -134,7 +148,10 @@ macro_rules! scalar_ops {
                         $(let $in = cells[$in.index()];)+
                         let r: Option<(usize, f64)> =
                             scalar_ops!(@inverse $kind desired $(|$d| $inv)?);
-                        r.map(|(i, x)| (written[i], x))
+                        // What an inverse computes is no symbolic number
+                        // either, but what it gives back as it is (#3441).
+                        let keeps = self.keeps_symbolic();
+                        r.map(|(i, x)| (written[i], if keeps { x } else { crate::program::unsymbolic(x) }))
                     })*
                     // Symbolic operators have no inverse rule (ADR 0008);
                     // `Evaluate`'s constant-expression inverse needs the

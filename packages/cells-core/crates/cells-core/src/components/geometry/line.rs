@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::VecOp;
+use crate::program::{SymKind, VecOp};
 
 component! {
     /// `<line>`: its own two points are derived cells; slope,
@@ -44,12 +44,37 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        // Its points' coordinates: two, as a line's are here (#2989).
-        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Its points' coordinates: two, or three where a point it goes
+        // through is written with three (ADR 0137).
+        numDimensions: by_planner,
         // Whether a reader may drag it (ADR 0070): true unless written
         // false, or false on a container around it. Last, set by name
         // after the table's start is planned by position.
         draggable: by_planner { rendered, boolean },
+        // How its equation's numbers show (ADR 0058), and its equation as
+        // text and as LaTeX, rounded as they ask, derived (ADR 0127).
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        // The third coordinates of its points, a math tuple, in a shape in
+        // space (ADR 0137); read by an index, never planned in the plane.
+        zs: by_planner { unnamed },
+        // Its equation's variables, as `variables` names them, `x` and
+        // `y` unless two are written.
+        variables: by_planner,
     }
     list {
         names: [points, endpoints],
@@ -71,7 +96,7 @@ component! {
     // moves its first point (ADR 0125).
     drag { rule: drag_by_first_point }
     attributes {
-        through: Points,
+        through: SpatialPoints,
         slope: Scalar,
         parallelTo: Point,
         perpendicularTo: Point,
@@ -141,7 +166,7 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
     let vx = wiring.hidden(ctx.symbol(&vx));
     let vy = wiring.hidden(ctx.symbol(&vy));
     Wire::computed(
-        OpSpec::Sym(crate::program::SymKind::LineEquation),
+        OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
         vec![at.x1, at.y1, at.x2, at.y2, vx, vy],
     )
 }
@@ -151,8 +176,36 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let mut wiring = plan_as(ctx, ComponentType::Line, [])?;
+    let (vx, vy) = variables(&Attrs::of(ctx.record()));
+    let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    // Its variables, a list of two symbols.
+    let mut args = Vec::with_capacity(4);
+    for name in [vx, vy] {
+        args.push(wiring.hidden(ctx.symbol(&name)));
+        args.push(wiring.hidden(Source::constant(NO_VALUE)));
+    }
+    wiring.set_prop(
+        Props::PORTS.variables,
+        Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args),
+    );
+    // In space (ADR 0137): three coordinates, the third a tuple of its own.
+    let zs: Vec<Option<Source>> = Attrs::of(ctx.record())
+        .through
+        .iter()
+        .take(2)
+        .map(GivenPoint::z)
+        .collect();
+    if zs.iter().any(Option::is_some) {
+        let mut zs = zs;
+        zs.resize(2, None);
+        let zs = super::polygon::z_tuple(&mut wiring, zs)?;
+        wiring.set_prop(Props::PORTS.numDimensions, Wire::constant(3.0));
+        wiring.set_prop(Props::PORTS.zs, zs);
+    } else {
+        wiring.set_prop(Props::PORTS.numDimensions, Wire::constant(2.0));
+        wiring.set_prop(Props::PORTS.zs, Wire::absent());
+    }
     Ok(wiring)
 }
 
@@ -163,9 +216,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 pub(super) fn plan_as(
     ctx: &mut PlanCtx<'_, '_>,
     component_type: ComponentType,
-    extra: impl IntoIterator<Item = Wire>,
+    // A Vec, not a generic, so one copy serves every caller.
+    extra: Vec<Wire>,
 ) -> Result<ElemWiring> {
-    let extra: Vec<Wire> = extra.into_iter().collect();
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
@@ -209,11 +262,32 @@ pub(super) fn plan_as(
             &[("attribute", "through".to_string())],
         );
     }
+    // One point written twice makes no line: a warning at `through`, and
+    // the line is blank (DIAGNOSTICS-2.1, #4168).
+    if equation.is_none()
+        && let [p, q, ..] = &through[..]
+        && let (Some(p), Some(q)) = (p.literal(), q.literal())
+        && p == q
+    {
+        ctx.warn_at_attribute(
+            "through",
+            "cells-line-one-point",
+            "a line through one point twice is no line",
+            &[],
+        );
+    }
 
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.
         let (vx, vy) = variables(&attrs);
-        let read = match ctx.equation_value(&equation, &vx, &vy)? {
+        let value = ctx.equation_value(&equation, &vx, &vy)?;
+        // The equation as written: the math value a reference names, else
+        // the text.
+        let written = match &value {
+            Some([eq, ..]) => eq.clone(),
+            None => Source::sym_expr(ctx.lenient_math(&equation)?, crate::program::Post::None),
+        };
+        let read = match value {
             // An equation that is a math value (`$mathInput`): its
             // coefficients read in the tick (ADR 0083).
             Some(sources) => {
@@ -253,7 +327,28 @@ pub(super) fn plan_as(
             OpSpec::Div,
             vec![at.coeffvar1, at.coeffvar2],
         ));
-        let equation = equation_of(ctx, &mut wiring, &attrs);
+        // From its coefficients, which keep the scale it was written in.
+        let (vx, vy) = variables(&attrs);
+        let vx = wiring.hidden(ctx.symbol(&vx));
+        let vy = wiring.hidden(ctx.symbol(&vy));
+        // As written while its coefficients are those it was written with
+        // (a reference's follow it), as the current core's is.
+        let [a0, b0, c0] = [a.clone(), b.clone(), c.clone()].map(|s| wiring.hidden(s));
+        let written = wiring.hidden(written);
+        let equation = Wire::computed(
+            OpSpec::Sym(SymKind::LineEquation { coeffs: true }),
+            vec![
+                at.coeffvar1,
+                at.coeffvar2,
+                at.coeff0,
+                vx,
+                vy,
+                written,
+                a0,
+                b0,
+                c0,
+            ],
+        );
         let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
         let yi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar2]));
         wiring.set_public(
@@ -263,7 +358,7 @@ pub(super) fn plan_as(
                 y1,
                 x2,
                 y2,
-                slope: Wire::computed(OpSpec::Negate, vec![q]),
+                slope: Wire::computed(OpSpec::NegSlope, vec![q]),
                 xIntercept: Wire::computed(OpSpec::Negate, vec![xi]),
                 yIntercept: Wire::computed(OpSpec::Negate, vec![yi]),
                 coeffvar1: a.into(),
@@ -279,6 +374,16 @@ pub(super) fn plan_as(
                 maskLabel: Wire::absent(),
                 numDimensions: Wire::absent(),
                 draggable: Wire::absent(),
+                displayDigits: Wire::absent(),
+                displayDecimals: Wire::absent(),
+                displaySmallAsZero: Wire::absent(),
+                padZeros: Wire::absent(),
+                avoidScientificNotation: Wire::absent(),
+                displayBlanks: Wire::absent(),
+                text: Wire::absent(),
+                latex: Wire::absent(),
+                zs: Wire::absent(),
+                variables: Wire::absent(),
             }
             .into_iter()
             .enumerate()
@@ -360,7 +465,7 @@ pub(super) fn plan_as(
             y1,
             x2,
             y2,
-            slope: Wire::computed(OpSpec::Div, vec![dy, dx]),
+            slope: Wire::computed(OpSpec::Slope, vec![dy, dx]),
             // Shown only, as in the current core: each reads the first
             // point along two paths (through the slope too), so a request
             // could not land where it asks (CORE-REQUESTS row 35).
@@ -378,6 +483,16 @@ pub(super) fn plan_as(
             maskLabel: Wire::absent(),
             numDimensions: Wire::absent(),
             draggable: Wire::absent(),
+            displayDigits: Wire::absent(),
+            displayDecimals: Wire::absent(),
+            displaySmallAsZero: Wire::absent(),
+            padZeros: Wire::absent(),
+            avoidScientificNotation: Wire::absent(),
+            displayBlanks: Wire::absent(),
+            text: Wire::absent(),
+            latex: Wire::absent(),
+            zs: Wire::absent(),
+            variables: Wire::absent(),
         }
         .into_iter()
         .enumerate()

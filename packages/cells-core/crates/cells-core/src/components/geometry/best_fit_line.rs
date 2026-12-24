@@ -7,7 +7,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::{MAX_VEC_IN, byte};
-use crate::program::VecOp;
+use crate::program::{SymKind, VecOp};
 
 component! {
     /// `<bestFitLine data="$P1 $P2 $P3"/>`: the line `y = m x + k`
@@ -40,6 +40,31 @@ component! {
         labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // It follows the data: never dragged, as the current core's.
+        draggable: computed(OpSpec::Copy, [(0.0)]) { boolean },
+        // Its equation `y = m x + k`, as the current core's, and its
+        // variables.
+        equation: by_planner { expr_of: equation },
+        variables: by_planner,
+        // How its equation's numbers show (ADR 0058), and its equation as
+        // text and as LaTeX, rounded as they ask, derived (ADR 0127), as
+        // a line's.
+        displayDigits: display,
+        displayDecimals: display,
+        displaySmallAsZero: display,
+        padZeros: display,
+        avoidScientificNotation: display,
+        displayBlanks: display,
+        text: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
+        latex: computed(
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { text, derived },
     }
     list {
         names: [points],
@@ -98,6 +123,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         VecOp::LinePointsFromCoeffs,
         vec![at.coeffvar1, at.coeffvar2, at.coeff0],
     );
+    let (vx, vy) = (
+        wiring.hidden(ctx.symbol("x")),
+        wiring.hidden(ctx.symbol("y")),
+    );
+    // `y = m x + k`, as the current core writes the fit; blank with no
+    // fit.
+    let equation = Wire::computed(
+        OpSpec::Sym(SymKind::SlopeIntercept),
+        vec![at.coeffvar1, at.coeff0, vx, vy],
+    );
+    let none = wiring.hidden(Source::constant(super::NO_VALUE));
+    let variables = Wire::computed(OpSpec::Sym(SymKind::ListOfMath), vec![vx, none, vy, none]);
     // The x-intercept is where m x + k = 0.
     let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
     wiring.set_planned(Planned {
@@ -111,6 +148,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         coeffvar1: m,
         coeffvar2: b,
         coeff0: k,
+        equation,
+        variables,
     });
     Ok(wiring)
 }

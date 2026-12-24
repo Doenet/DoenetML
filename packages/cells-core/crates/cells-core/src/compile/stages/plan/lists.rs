@@ -59,9 +59,19 @@ impl<'a> Planning<'a> {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
         if splice == Splice::Nothing {
-            self.report_past_end(p);
+            self.report_past_end(t, p);
         }
         splice
+    }
+
+    /// How many entries plan `p`, planned from template `t`, names when it
+    /// names a static sequence; None when it names one value. Records
+    /// nothing (unlike [`Self::splice`]).
+    pub(super) fn static_entries(&self, t: TemplateId, p: RefId) -> Option<usize> {
+        match self.splice_within(t, p, &mut Vec::new(), false) {
+            Splice::Entries(n) => Some(n),
+            _ => None,
+        }
     }
 
     /// An error at reference `p`, planned from template `t`, when it is a
@@ -69,14 +79,21 @@ impl<'a> Planning<'a> {
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
     pub(super) fn error_past_fixed_end(&mut self, t: TemplateId, p: RefId) {
         if self.splice_within(t, p, &mut Vec::new(), false) == Splice::Nothing {
-            self.report_past_end(p);
+            self.report_past_end(t, p);
         }
     }
 
     /// The error at reference `p`, which [`Splice::Nothing`] found past a
     /// fixed end. One below 1 is reported where the reference is planned.
-    fn report_past_end(&mut self, p: RefId) {
+    fn report_past_end(&mut self, t: TemplateId, p: RefId) {
         let plan = &self.ar.refs[p.index()];
+        // An element in error (a box) has no end the DoenetML fixes: its
+        // error is where it is written, not past its end here.
+        if let Some(&Step::Elem(x)) = plan.steps.last()
+            && self.tables[self.rd.template_up(t, plan.hops).index()].is_box(x)
+        {
+            return;
+        }
         let past_end = plan
             .entries
             .first()
@@ -254,9 +271,13 @@ impl<'a> Planning<'a> {
 
     /// Whether reference `q` of template `t` names, by a path of names
     /// alone and read whole, a repeat (a structural sequence among them) or
-    /// a collect: a collection whose count is a cell, which an operator
-    /// listing its operands lists as the live entries of a capped list.
+    /// a collect: a collection whose count is a cell, or a capped list,
+    /// which an operator listing its operands lists as the live entries of
+    /// a capped list.
     fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
+        if self.live_iterates(t, q) {
+            return true;
+        }
         let plan = &self.ar.refs[q.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
@@ -268,10 +289,78 @@ impl<'a> Planning<'a> {
             return false;
         };
         let rt = self.rd.template_up(t, plan.hops);
-        matches!(
-            self.rd.referent_row(rt, x).body,
-            Body::Repeat { .. } | Body::Collect { .. }
-        )
+        let row = self.rd.referent_row(rt, x);
+        // A capped list read whole lists its live entries likewise.
+        matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
+            || plan.prop.is_none() && row.component_type.live_len().is_some()
+    }
+
+    /// Whether reference `q` of template `t` names, by a path of names
+    /// alone, the iterates of a `<functionIterates>` whose `numIterates`
+    /// is not written as a number (its `iterates` or its
+    /// `allIteratesWithInitial`): a collection whose count is a cell
+    /// (CORE-REQUESTS row 176).
+    pub(super) fn live_iterates(&self, t: TemplateId, q: RefId) -> bool {
+        use crate::components::structure::function_iterates::{count_written, iterates_count};
+        let plan = &self.ar.refs[q.index()];
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+        let ty = row.component_type;
+        let position = match plan.prop {
+            None => None,
+            Some(rp) if rp.of == ty => match rp.sel {
+                PropSel::At(PropAt::Position(k)) => Some(k),
+                _ => return false,
+            },
+            Some(_) => return false,
+        };
+        if iterates_count(ty, position).is_none() {
+            return false;
+        }
+        let written = self
+            .rd
+            .dast
+            .attr_peek(row.node, "numIterates")
+            .and_then(|a| self.rd.attr_text(a));
+        !count_written(written.as_deref())
+    }
+
+    /// Whether reference `q` of template `t` names a repeat or a collect
+    /// whole ([`Self::live_collection`], not a capped list).
+    fn counted_collection(&self, t: TemplateId, q: RefId) -> bool {
+        let plan = &self.ar.refs[q.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        self.live_collection(t, q)
+            && matches!(
+                self.rd.referent_row(rt, x).body,
+                Body::Repeat { .. } | Body::Collect { .. }
+            )
+    }
+
+    /// Whether piece reference `q` of template `t` lists live entries: a
+    /// repeat or a collect whose count is a cell, or (`lists`) a capped
+    /// list with no count of its own (a selection of a known count has
+    /// one, and splices as its entries).
+    fn live_piece(
+        &self,
+        t: TemplateId,
+        q: RefId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+        lists: bool,
+    ) -> bool {
+        self.counted_collection(t, q)
+            || lists
+                && self.live_collection(t, q)
+                && matches!(self.splice_within(t, q, visiting, points), Splice::Value)
     }
 
     /// How many entries value list `x` of template `t` has, when its
@@ -321,10 +410,16 @@ impl<'a> Planning<'a> {
                 Some(counted) => (counted.pieces)(record),
                 None => record.list_pieces().to_vec(),
             };
+            // A capped list among them counts only where it has no count
+            // of its own (a selection of a known count has one).
+            visiting.push((t, x));
             let live = pieces.iter().any(|piece| match piece {
-                ListPiece::Reference(q) | ListPiece::Element(q) => self.live_collection(t, *q),
+                ListPiece::Reference(q) | ListPiece::Element(q) => {
+                    self.live_piece(t, *q, visiting, points, true)
+                }
                 _ => false,
             });
+            visiting.pop();
             if live {
                 return None;
             }
@@ -412,9 +507,14 @@ impl<'a> Planning<'a> {
         // The list a `<list type=…>` makes, not an operator that lists its
         // results (a `<tally>`, a `<cumulativeSum>`).
         let own = self.rd.own_row(t, e).component_type;
+        // A capped typed list over a collection whose count is a cell
+        // converts as its type does (ADR 0129, amended).
+        let capped = own.live_len().is_some();
         let converts = match own.type_decl() {
             TypeDecl::ListOf(entry) => {
-                crate::components::values::list::of_entry(entry) == Some(own)
+                let typed = crate::components::values::list::of_entry(entry);
+                typed == Some(own)
+                    || typed.and_then(crate::components::values::list::capped_of) == Some(own)
             }
             _ => false,
         };
@@ -425,7 +525,7 @@ impl<'a> Planning<'a> {
         // A repeat or a collect beside other items of a typed list: as many
         // entries as it makes, known only when built, among entries the
         // list fixes (#4176). Refused, not read as one entry.
-        if converts && pieces.len() > 1 {
+        if converts && !capped && pieces.len() > 1 {
             for piece in &pieces {
                 if let ListPiece::Element(p) = piece {
                     let plan = &self.ar.refs[p.index()];
@@ -780,16 +880,33 @@ impl<'a> Planning<'a> {
         e: ElemId,
         pieces: &[ListPiece],
         n: usize,
+        wide: bool,
     ) {
         let Some(row) = self.rd.own_row(t, e).component_type.entry_row() else {
             return;
         };
         let children = self.rd.elem_children(t, e);
+        let capped = self.rd.own_row(t, e).component_type.live_len().is_some();
         let mut rows = Vec::new();
         let mut k = 0;
         for piece in pieces {
             k += match piece {
                 ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                // A collection whose count is a cell, in a capped list: as
+                // many entries as it lists (ADR 0129, amended); a capped
+                // list too where it lists its entries (`wide`).
+                ListPiece::Reference(q) | ListPiece::Element(q)
+                    if capped
+                        && self.live_piece(
+                            t,
+                            *q,
+                            &mut Vec::new(),
+                            row.entry_ports().len() == 2,
+                            wide,
+                        ) =>
+                {
+                    crate::components::operators::sort::MAX_LIVE_ITEMS
+                }
                 ListPiece::Reference(q) | ListPiece::Element(q) => {
                     match self.splice_within(t, *q, &mut Vec::new(), row.entry_ports().len() == 2) {
                         // An entry past a list's end is one missing entry
@@ -809,8 +926,11 @@ impl<'a> Planning<'a> {
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::Elem(*x)));
-                            } else if let (ListPiece::Reference(_), None, true) =
-                                (piece, plan.prop, plan.entries.is_empty())
+                            } else if let (
+                                ListPiece::Reference(_) | ListPiece::Element(_),
+                                None,
+                                true,
+                            ) = (piece, plan.prop, plan.entries.is_empty())
                                 && k < n
                             {
                                 rows.push((k as u32, EntryOf::StyleOf(*q)));
@@ -891,7 +1011,7 @@ impl<'a> Planning<'a> {
                             reason,
                         }
                     })?;
-                    out.push(GivenPoint::Tuple(self.piece_point(&toks, &text)?));
+                    out.push(GivenPoint::Tuple(self.piece_point(t, &toks, &text)?));
                 }
                 ListPiece::Math(frags) => {
                     let mut toks = Vec::new();
@@ -910,7 +1030,7 @@ impl<'a> Planning<'a> {
                             PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
                         }
                     }
-                    out.push(GivenPoint::Tuple(self.piece_point(&toks, &spelled)?));
+                    out.push(GivenPoint::Tuple(self.piece_point(t, &toks, &spelled)?));
                 }
                 // A group of several is not one point: an error at the
                 // item, which is a missing point (LISTS-2.11).
@@ -1086,7 +1206,7 @@ impl<'a> Planning<'a> {
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
-    fn piece_point(&mut self, toks: &[Token], text: &str) -> Result<[Source; 2]> {
+    fn piece_point(&mut self, t: TemplateId, toks: &[Token], text: &str) -> Result<[Source; 2]> {
         let bad = || Error::BadMath {
             text: text.to_string(),
             reason: "a point list's entry is a pair, `(a, b)`".into(),
@@ -1096,7 +1216,7 @@ impl<'a> Planning<'a> {
             return Err(bad());
         }
         self.rd
-            .point_from_entries(&mut self.ar, &entries, MathSrc(&[]))
+            .point_from_entries(&mut self.ar, t, &entries, MathSrc(&[]))
     }
 
     /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.

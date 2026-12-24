@@ -105,17 +105,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::own(ctx.condition(&children.nodes, &mut wiring)?)
         }
         (None, ChildValue::Reference(p)) => match ctx.ref_kind(p) {
-            Some(
-                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
-            ) => {
-                let message = ctx.not_a_boolean(p, kind);
-                ctx.type_mix(Some(p), &message);
-                Source::constant(0.0).into()
-            }
-            // An object or notation with no value (a `<line>`, an `<m>`)
-            // is not true or false either.
-            None if let Ok(Some(ty)) = ctx.reference_type(p)
-                && valueless(ty.tag()) =>
+            // An object or notation with no value (a `<line>`), or
+            // notation shown as its math (an `<m>`), is not true or false
+            // either.
+            None | Some(ValueKind::Math)
+                if let Ok(Some(ty)) = ctx.reference_type(p)
+                    && valueless(ty.tag()) =>
             {
                 let message = format!(
                     "{} is a <{}>, not true or false",
@@ -124,6 +119,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 );
                 ctx.type_mix(Some(p), &message);
                 Source::constant(0.0).into()
+            }
+            Some(
+                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
+            ) => {
+                let message = ctx.not_a_boolean(p, kind);
+                ctx.type_mix(Some(p), &message);
+                Source::constant(0.0).into()
+            }
+            // An answer's response, missing before the first submission,
+            // is false until then: a boolean is never blank (VALUES-1.3,
+            // ANSWERS-1.2).
+            _ if ctx.reads_response(p) => {
+                ctx.compares_nothing();
+                let read = wiring.hidden(Source::reference(p));
+                Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
             }
             _ => {
                 ctx.compares_nothing();
@@ -146,7 +156,12 @@ mod spec;
 pub(crate) fn valueless(tag: &str) -> bool {
     use crate::components::types::TypeKind;
     ComponentType::from_tag(tag).is_some_and(|ty| {
-        ty.def().default_prop.is_none()
+        // Notation shown as its math (an `<m>`, #4267) is still no boolean.
+        let notation = matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { prop: "math", .. })
+        );
+        (ty.def().default_prop.is_none() || notation)
             && ty.response().is_none()
             && ty
                 .typing()

@@ -173,6 +173,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     useMathJaxOutOfTabOrder(boardRef);
     const [board, setBoard] = React.useState<JSG.Board | null>(null);
     const previousBoundingBox = React.useRef<BoundingBox | null>(null);
+    // While the board's canvas is resized to its box (below).
+    const resizing = React.useRef(false);
     const [controls, setControls] = React.useState<HTMLDivElement | null>(null);
     // Where what is drawn over the board goes once JSXGraph has made it:
     // an element in the board, since JSXGraph empties the board's element
@@ -213,6 +215,8 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
         board.options.text.display = "internal";
 
         board.on("boundingbox", () => {
+            // A resize of the canvas is not the reader's pan or zoom.
+            if (resizing.current) return;
             const newBoundingBox = board.getBoundingBox();
             const [xMin, yMax, xMax, yMin] = newBoundingBox;
 
@@ -267,6 +271,35 @@ export const Graph: BasicComponent<GraphData> = ({ node, htmlId }) => {
     }
 
     const props = node.data.props;
+
+    // Its size: the board's box follows its width and ratio (a width from
+    // an input the reader types in), but JSXGraph, made with no resize of
+    // its own (it kept growing), keeps the canvas it was made with, and the
+    // ticks it laid out for it, until told. Told once a change is drawn,
+    // keeping its bounds, as a board made at that size draws it.
+    const box = graphBoxStyle(props);
+    const boxKey = `${box.width}|${box.aspectRatio}`;
+    const drawnBox = React.useRef(boxKey);
+    React.useLayoutEffect(() => {
+        const element = boardRef.current;
+        if (!board || !element || drawnBox.current === boxKey) return;
+        drawnBox.current = boxKey;
+        resizing.current = true;
+        try {
+            board.resizeContainer(
+                element.clientWidth,
+                element.clientHeight,
+                true,
+                true,
+            );
+            board.setBoundingBox(boundingBox);
+            board.fullUpdate();
+        } finally {
+            resizing.current = false;
+        }
+        // The box's size alone redraws it; the bounds are the props'.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [board, boxKey]);
 
     // Its axes and grid (#3345): each axis made, remade or removed as what
     // it shows changes, and a grid of its own spacings.

@@ -142,6 +142,15 @@ impl Wire {
             given: Some(id),
         }
     }
+    /// A port planned as `source` that holds what is written to it,
+    /// saved and shared by what `id` names: a simplified math's text
+    /// alone, whose state is its expression as written (#4325).
+    pub(crate) fn given_as(id: GivenId, source: Source) -> Self {
+        Wire {
+            source,
+            given: Some(id),
+        }
+    }
     /// A given text value, given by `attr`, initially the string `id`.
     pub(crate) fn given_text(id: GivenId, text: StrId) -> Self {
         Wire {
@@ -442,6 +451,16 @@ impl ElemWiring {
                 .take()
                 .expect("an entry planned before a value is written over it");
             let held = self.hidden(planned);
+            // An output of a vector the entry held (a select's draws, whose
+            // other picks are its outputs) is the hidden port's now, not
+            // the value written over it (CORE-REQUESTS row 183).
+            for source in self.props.iter_mut().flatten() {
+                if let Source::Flow(Flow::VecOut(p, _)) = source
+                    && *p == port
+                {
+                    *p = held;
+                }
+            }
             // A given leaf the entry held is the hidden port's now.
             #[allow(clippy::iter_over_hash_type, reason = "each moves its own port")]
             for p in self.given.values_mut() {
@@ -525,6 +544,12 @@ impl ElemWiring {
     /// A capped list's live length `live` (ADR 0041 decision 2), which
     /// its live prop aliases, each row hidden past it or with the list
     /// (its `hide`).
+    /// The element's own `hide`, where its type has one: what a capped
+    /// list's rows hide with.
+    pub(crate) fn own_hide(&self) -> Option<Port> {
+        self.component_type.prop_index("hide").map(Port::table)
+    }
+
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {
@@ -666,6 +691,14 @@ impl ElemWiring {
                 self.given.insert(id, port);
             }
         }
+        self.plan_the_rest();
+    }
+
+    /// Every prop `set_planned` was not given: a computed or aggregated
+    /// prop from the type's table, a view's absent, a list's length. Not
+    /// generic, so the callers' copies of `set_planned` share it.
+    #[inline(never)]
+    fn plan_the_rest(&mut self) {
         let ty = self.component_type;
         for (i, def) in ty.prop_defs().iter().enumerate() {
             if self.props[i].is_some() {
@@ -772,16 +805,18 @@ impl ElemWiring {
     /// Whether `port` is planned as a given value: a number, or an
     /// expression (a math input's typed one, which a copy shares or seeds).
     /// A given text is when it is content, or an input's `prefill` (what a
-    /// `<textInput>` holds), and not when a setting: a text setting a copy
-    /// doesn't write (a `<video>`'s `size`) follows the copy's own
-    /// settings.
+    /// `<textInput>` holds), or state the planner adds (an input's edit,
+    /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
+    /// not when a setting: a text setting a copy doesn't write (a
+    /// `<video>`'s `size`) follows the copy's own settings.
     pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
         match self.props[port.index()] {
             Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_))) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",
-                _ => false,
+                GivenId::Param(_) | GivenId::ParamAt(..) => true,
+                GivenId::Draw => false,
             },
             _ => false,
         }
@@ -861,6 +896,8 @@ pub(crate) enum GivenPoint {
     Ref(RefId),
     /// `(a, b)`: two scalar sources.
     Tuple([Source; 2]),
+    /// `(a, b, c)`: three, a point of a shape in space (ADR 0137).
+    Tuple3([Source; 3]),
     /// Item `i` of a list prop: `$l.points` contributes one per item.
     Item(RefId, usize),
 }
@@ -870,7 +907,26 @@ impl GivenPoint {
         match self {
             GivenPoint::Ref(p) => Source::coord(*p, j),
             GivenPoint::Tuple(xy) => xy[j].clone(),
+            GivenPoint::Tuple3(xyz) => xyz[j].clone(),
             GivenPoint::Item(p, i) => Source::item(*p, *i, j),
+        }
+    }
+
+    /// Its two coordinates as written, where both are literal numbers
+    /// (`(1, 2)`): a point no reader changes.
+    pub(crate) fn literal(&self) -> Option<[f64; 2]> {
+        match self {
+            GivenPoint::Tuple([x, y]) => Some([x.literal()?, y.literal()?]),
+            _ => None,
+        }
+    }
+
+    /// Its third coordinate, in a shape in space (ADR 0137): None for a
+    /// point the list gives two, or a reference.
+    pub(crate) fn z(&self) -> Option<Source> {
+        match self {
+            GivenPoint::Tuple3(xyz) => Some(xyz[2].clone()),
+            _ => None,
         }
     }
 }

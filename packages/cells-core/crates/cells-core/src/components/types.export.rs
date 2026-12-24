@@ -141,6 +141,22 @@ const UNIVERSAL_ATTRS: &[&str] = &["name", "extend", "copy", "copyWithState"];
 /// export names, and every one the current core's schema names, against
 /// the core, so this table and what the core reads can't drift
 /// (`tests/schema.rs`).
+/// How an answer, an award or a when compares (`compare_attrs`): the
+/// nearest that writes each says.
+const COMPARE_SETTINGS: &[&str] = &[
+    "symbolicEquality",
+    "simplifyOnCompare",
+    "expandOnCompare",
+    "unorderedCompare",
+    "matchByExactPositions",
+    "allowedErrorInNumbers",
+    "allowedErrorIsAbsolute",
+    "includeErrorInNumberExponents",
+    "numSignErrorsMatched",
+    "caseInsensitiveMatch",
+    "matchBlanks",
+];
+
 const READ_BY_NAME: &[(&str, &[&str])] = &[
     // An answer's kind, its hand grading, how it reads the maths in it,
     // and the choices it is sugar for (compile/read/answer.rs, variants).
@@ -155,15 +171,29 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "selectMultiple",
             "shuffleOrder",
             "preserveLastChoice",
+            // How many awards credit, when it disables, and how its
+            // responses show (plan/answer.rs).
+            "numAwardsCredited",
+            "disableAfterCorrect",
+            "displayDigitsForResponses",
         ],
     ),
+    ("answer", COMPARE_SETTINGS),
     // How an award or a when compares, over its answer (`compare_attrs`),
-    // and how an award reads its content (`math_read_over`).
+    // and how an award reads its content (`math_read_over`) and what it
+    // says (plan/answer.rs).
     (
         "award",
-        &["matchPartial", "splitSymbols", "parseScientificNotation"],
+        &[
+            "matchPartial",
+            "splitSymbols",
+            "parseScientificNotation",
+            "feedbackText",
+        ],
     ),
+    ("award", COMPARE_SETTINGS),
     ("when", &["matchPartial"]),
+    ("when", COMPARE_SETTINGS),
     // A conditional's one case written on itself (`condition`), its
     // feedback form's too (outline/choice.rs, #3765).
     ("conditionalContent", &["condition"]),
@@ -171,6 +201,8 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
     ("case", &["condition"]),
     // What a collect gathers, read where it settles (`CollectsByAttr`).
     ("collect", &["componentType"]),
+    // What a repeat iterates over (outline/repeat_items.rs).
+    ("repeat", &["for"]),
     (
         "aside",
         &[
@@ -366,7 +398,12 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
     }
     // A type whose own text is read as math reads the references named
     // function symbols in it (`math_read`, #2986).
-    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_))) {
+    // So does a math operator, in its text (`over_math::reading`), its
+    // operands (`PlanCtx::read_as`) and the `<math>`s in it
+    // (`Outline::math_read`).
+    if matches!(def.settle, Some(crate::components::Settle::FromMathText(_)))
+        || crate::components::operators::over_math::gives_function_refs(t)
+    {
         add("referencesAreFunctionSymbols", None);
     }
     // The compare attributes, on what compares nothing by them, and on a
@@ -399,6 +436,10 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
         }
     }
     for &name in PRESENTATION_ATTRS {
+        // A graphical object's label is a `<label>` child (#4060).
+        if name == "label" && t.is_graphical() {
+            continue;
+        }
         add(name, None);
     }
     // `isResponse` designates a component written in an award, and is

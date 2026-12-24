@@ -36,6 +36,8 @@ component! {
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
         createIntervals: echo("false"),
+        // Its entries are ordered, as the current core's matrix (#2866).
+        unordered: echo("false"),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),
@@ -46,6 +48,9 @@ component! {
         displaySmallAsZero: display,
         padZeros: display,
         avoidScientificNotation: display,
+        // What a full simplify assumes, as written, else the blank, as a
+        // `<math>`'s (ADR 0102); made only where read.
+        assumptions: by_planner { derived, expr_of: assumptions },
     }
     combined_props {
         matrixSize: [numRows, numColumns],
@@ -65,6 +70,8 @@ component! {
         numColumns: Value,
         defaultEntry: Text,
         simplify: On,
+        // What a full simplify assumes (ADR 0102).
+        assumptions: Math,
     }
     children: List,
     planner: Plan(plan),
@@ -197,10 +204,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let [ListPiece::Reference(p) | ListPiece::Element(p)] = others[..]
     {
         let id = entry_expr(ctx, &ListEntry::Ref(p))?;
-        return Ok(wiring_of(id, post_of(attrs.simplify)));
+        let mut wiring = wiring_of(id, post_of(attrs.simplify));
+        assuming(
+            ctx,
+            &mut wiring,
+            attrs.simplify,
+            attrs.assumptions.as_deref(),
+            (id, post_of(attrs.simplify)),
+        )?;
+        return Ok(wiring);
     }
     // Its rows, by row: of its rows, its columns turned, or its children
     // as one entry.
+    let mut ref_functions = Vec::new();
     let mut grid: Vec<Vec<ExprId>> = if !rows.is_empty() {
         rows
     } else if !columns.is_empty() {
@@ -211,6 +227,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if others.is_empty() {
         Vec::new()
     } else {
+        // Its text, with the references its `referencesAreFunctionSymbols`
+        // names function symbols (#2986), as the current core's one
+        // `<math>` of it reads them; not beside an element, which this
+        // reads apart.
+        if !others.iter().any(|p| matches!(p, ListPiece::Element(_))) {
+            ref_functions = ctx.ref_function_symbols(&[]);
+        }
         let mut ids = Vec::new();
         for piece in others {
             for entry in ctx.list_entries(vec![piece], f64::INFINITY)? {
@@ -247,14 +270,61 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         entries.push(fill);
     }
     let id = ctx.operator_expr(&entries, |texts| texts.join(", "));
+    if !ref_functions.is_empty() {
+        ctx.read_as(
+            id,
+            crate::sym::ParseOpts {
+                ref_functions,
+                ..Default::default()
+            },
+        );
+    }
+    let post = post(n_rows as u32, n_cols as u32);
     wiring.set_planned(Planned {
         // A matrix cell whatever its entries: of numbers too (`[[0], [0]]`).
-        expr: Source::sym_expr(id, post(n_rows as u32, n_cols as u32)).into(),
+        expr: Source::sym_expr(id, post).into(),
         value: Source::value_of(Props::PORTS.expr, Props::PORTS.expr).into(),
         numRows: Wire::constant(n_rows as f64),
         numColumns: Wire::constant(n_cols as f64),
+        assumptions: Wire::absent(),
     });
+    assuming(
+        ctx,
+        &mut wiring,
+        attrs.simplify,
+        attrs.assumptions.as_deref(),
+        (id, post),
+    )?;
     Ok(wiring)
+}
+
+/// Its `assumptions` (ADR 0102): its expression `held` simplified under
+/// them where it simplifies fully, as a `<math>`'s, and the prop.
+fn assuming(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    simplify: bool,
+    assumptions: Option<&[crate::dast::NodeId]>,
+    held: crate::components::operators::over_math::Held,
+) -> Result<()> {
+    let full = simplify
+        && ctx
+            .written_attr_text("simplify")
+            .and_then(|t| crate::program::simplify_level(&t))
+            == Some(crate::program::Simplify::Full);
+    let (expr, prop) = crate::components::operators::over_math::assuming(
+        ctx,
+        wiring,
+        assumptions,
+        full.then_some(held),
+        false,
+        Wire::absent(),
+    )?;
+    if full && assumptions.is_some() {
+        wiring.replace(Props::PORTS.expr, expr.source);
+    }
+    wiring.set_planned([(Props::PORTS.assumptions, prop)]);
+    Ok(())
 }
 
 /// A matrix holding the expression `id` as it is, `post` applied: its
@@ -277,6 +347,7 @@ fn wiring_of(id: ExprId, post: Post) -> ElemWiring {
         value: Source::value_of(at.expr, at.expr).into(),
         numRows: size(false),
         numColumns: size(true),
+        assumptions: Wire::absent(),
     });
     wiring
 }

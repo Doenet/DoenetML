@@ -43,7 +43,7 @@ use crate::components::{
     PropAt, PropFrom, PropSel, ResponseKind, Role, Settle, StructureKind, prop,
 };
 use crate::dast::{AttrId, CopyKind, Dast, NodeId, NodeKind, StrId};
-use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{Diagnostic, Kind};
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{OpSpec, Post, SymKind, VecOp};
@@ -174,6 +174,7 @@ pub(crate) fn compile(
     // planned (ADR 0084).
     let (styles, style_diagnostics) = crate::style::settle(&dast);
     list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -216,6 +217,7 @@ pub(crate) fn compile(
     let _s = crate::trace::span("diagnostics");
     list.extend(warnings);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
+    quote_references(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -276,6 +278,28 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
     }
 }
 
+/// An error or a warning at a reference names it as written, so an author
+/// finds it (#3045): one whose message quotes only part of it (`$cc` for
+/// `$cc[1]`, `$x.value` for `$cc.x.value`) is told where it is.
+fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
+    for d in list {
+        if !matches!(d.kind, Kind::Error | Kind::Warning) {
+            continue;
+        }
+        // A diagnostic of no node in particular (NONE) quotes nothing.
+        let Some(node) = d
+            .node
+            .filter(|&n| n != NodeId::NONE && dast.kind(n) == NodeKind::Macro)
+        else {
+            continue;
+        };
+        let written = format!("${}", dast.macro_written(node));
+        if !d.message.contains(&written) {
+            d.message = format!("{} (at `{written}`)", d.message.trim_end());
+        }
+    }
+}
+
 /// A blank written in a `<math>` an input or an action writes to is an
 /// info, not a warning: the value can change (DIAGNOSTICS-2.2, #3509). So
 /// is one at a `<number>` whose content is such a math.
@@ -305,7 +329,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    list.extend(crate::style::settle(dast).1);
+    let (styles, style_diagnostics) = crate::style::settle(dast);
+    list.extend(style_diagnostics);
+    list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, (warnings, written_maths))) = plan_and_check(
@@ -321,6 +347,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         list.extend(warnings);
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
+    quote_references(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -381,49 +408,91 @@ fn plan_and_check<T>(
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
     let mut boxed: HashSet<NodeId> = HashSet::default();
+    // What a cycle boxed: a select there keeps its variants info beside
+    // the error, as the current core gives both; any other box reports its
+    // error alone (#4346).
+    let mut cycle_boxed: HashSet<NodeId> = HashSet::default();
+    // References on a tag that are an error by the branch rule: each names
+    // nothing in the compiles after, and its tag is made with the blank,
+    // the box after it (DIAGNOSTICS-2.7, #4594).
+    let mut naming_nothing: HashSet<NodeId> = HashSet::default();
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
-    let restart =
-        |boxed: &mut HashSet<NodeId>, errors: &mut Vec<Diagnostic>, failures: Vec<Failure>| {
-            let mut unboxed = None;
-            for f in failures {
-                crate::trace::count("boxed", 1);
-                let node = f.node.filter(|n| boxed.insert(*n));
-                // A cycle is marked at each reference written on it and
-                // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
-                if let Error::CycleAt { marks, boxes, .. } = &f.error
-                    && node.is_some()
-                {
-                    boxed.extend(boxes.iter().copied());
-                    for &m in marks {
-                        errors.push(Diagnostic::error(Some(m), &f.error));
-                    }
-                    continue;
-                }
-                // A name a branch lacks, or gives another type, is marked
-                // at the reference as written and boxes what holds it
-                // (CHOICES-1.5).
-                if let Error::NameMissingInBranch { mark, .. }
-                | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
-                    && node.is_some()
-                {
-                    errors.push(Diagnostic::error(Some(*mark), &f.error));
-                    continue;
-                }
-                // A reader of a box reports nothing (DIAGNOSTICS-2.4).
-                if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
-                    errors.push(Diagnostic::error(node, &f.error));
-                }
-                if node.is_none() {
-                    unboxed.get_or_insert(f.error);
-                }
+    let restart = |boxed: &mut HashSet<NodeId>,
+                   cycle_boxed: &mut HashSet<NodeId>,
+                   naming_nothing: &mut HashSet<NodeId>,
+                   errors: &mut Vec<Diagnostic>,
+                   failures: Vec<Failure>| {
+        let mut unboxed = None;
+        for f in failures {
+            crate::trace::count("boxed", 1);
+            // One a tag is made from (`extend="$cc.x"`, `copy`): the
+            // reference names nothing from now on, its error at it, and the
+            // tag is built.
+            if let Error::NameMissingInBranch { mark, .. }
+            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+                && f.node.is_some_and(|n| {
+                    n != *mark
+                        && dast.attrs(n).any(|a| {
+                            ["extend", "copy"]
+                                .iter()
+                                .any(|k| dast.attr_name(a).eq_ignore_ascii_case(k))
+                                && dast.attr_children(a).contains(mark)
+                        })
+                })
+                && naming_nothing.insert(*mark)
+            {
+                errors.push(Diagnostic::error(Some(*mark), &f.error));
+                continue;
             }
-            unboxed.map_or(Ok(()), Err)
-        };
+            let node = f.node.filter(|n| boxed.insert(*n));
+            // A cycle is marked at each reference written on it and
+            // boxes each component on it (NAMES-1.7, DIAGNOSTICS-2.5).
+            if let Error::CycleAt { marks, boxes, .. } = &f.error
+                && node.is_some()
+            {
+                boxed.extend(boxes.iter().copied());
+                cycle_boxed.extend(node);
+                cycle_boxed.extend(boxes.iter().copied());
+                for &m in marks {
+                    errors.push(Diagnostic::error(Some(m), &f.error));
+                }
+                continue;
+            }
+            // A name a branch lacks, or gives another type, is marked
+            // at the reference as written and boxes what holds it
+            // (CHOICES-1.5).
+            if let Error::NameMissingInBranch { mark, .. }
+            | Error::NameTypeChangesWithBranch { mark, .. } = &f.error
+                && node.is_some()
+            {
+                errors.push(Diagnostic::error(Some(*mark), &f.error));
+                continue;
+            }
+            // Several errors about the element, each where it is
+            // written, the element boxed once.
+            if let Error::Several(list) = &f.error
+                && node.is_some()
+            {
+                for e in list {
+                    errors.push(Diagnostic::error(node, e));
+                }
+                continue;
+            }
+            // A reader of a box reports nothing (DIAGNOSTICS-2.4).
+            if !matches!(f.error, Error::BoxedReferent(_)) || node.is_none() {
+                errors.push(Diagnostic::error(node, &f.error));
+            }
+            if node.is_none() {
+                unboxed.get_or_insert(f.error);
+            }
+        }
+        unboxed.map_or(Ok(()), Err)
+    };
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, share, host.clone());
+            let planned = Compiler::compile(dast, &boxed, &naming_nothing, share, host.clone());
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
@@ -436,15 +505,22 @@ fn plan_and_check<T>(
         let planned = match planned {
             Ok(p) => p,
             Err(f) => {
-                restart(&mut boxed, errors, f)?;
+                restart(&mut boxed, &mut cycle_boxed, &mut naming_nothing, errors, f)?;
                 continue;
             }
         };
         let Attempt {
             mut plans,
             errors: boxed_here,
-            warnings,
+            mut warnings,
         } = planned;
+        let refused: HashSet<NodeId> = boxed_here.iter().filter_map(|d| d.node).collect();
+        warnings.retain(|d| {
+            !variants::is_variant_stop(d.code)
+                || d.node.is_none_or(|n| {
+                    cycle_boxed.contains(&n) || !(boxed.contains(&n) || refused.contains(&n))
+                })
+        });
         match check(dast, &mut plans) {
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());
@@ -452,7 +528,13 @@ fn plan_and_check<T>(
                 errors.extend(warnings);
                 return Ok((plans, checked));
             }
-            Err(f) => restart(&mut boxed, errors, vec![f])?,
+            Err(f) => restart(
+                &mut boxed,
+                &mut cycle_boxed,
+                &mut naming_nothing,
+                errors,
+                vec![f],
+            )?,
         }
     }
 }
@@ -468,13 +550,14 @@ impl Compiler {
     pub(in crate::compile) fn compile<'a>(
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
+        naming_nothing: &'a HashSet<NodeId>,
         share: bool,
         host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
         let (mut settled, tables, mut ar, mut boxes, mut work) =
-            stages::outline::outline(dast, Boxes::new(boxed));
+            stages::outline::outline(dast, Boxes::new(boxed).naming_nothing(naming_nothing));
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
@@ -524,7 +607,7 @@ impl Compiler {
         let mut boxes = boxes.relink(prior);
         drop(parsed);
         boxes.restart_if_needed().map_err(one)?;
-        drop_unread_derived(&settled, &mut tables);
+        drop_unread_derived(dast, &settled, &mut tables);
         READ_NAMES.with(|r| *r.borrow_mut() = None);
         boxes.enter(Stage::Link);
         let root_warnings = stages::link::link(
@@ -549,6 +632,7 @@ impl Compiler {
             refs,
             arena,
             sym_text,
+            coord_exprs,
             extra_strings,
             warnings,
             list_answers,
@@ -575,6 +659,7 @@ impl Compiler {
             refs,
             arena,
             sym_text,
+            coord_exprs,
             sym_trees: HashMap::default(),
             leaf_shapes,
             latex_texts,
@@ -620,11 +705,32 @@ impl Compiler {
 /// (a reference check declared at the load among them), planned as the
 /// missing value: it costs no element anything (ADR 0127). A choice's
 /// stand-in, an extend and a collect read a prop of the same name, so
-/// what one keeps another has.
-fn drop_unread_derived(settled: &Settled, tables: &mut [Tables]) {
+/// what one keeps another has. A component that shows one of its props
+/// (an `<me>` its text) keeps them where a bare reference names it
+/// ([`bare_reference_names`], #4267).
+fn drop_unread_derived(dast: &Dast, settled: &Settled, tables: &mut [Tables]) {
+    let shows = |ty: ComponentType| {
+        matches!(
+            ty.typing().and_then(|t| t.stands_in),
+            Some(crate::components::types::StandsIn::Shows { .. })
+        )
+    };
+    // Gathered only where one is written.
+    let bare = if settled
+        .templates
+        .iter()
+        .any(|tpl| tpl.elems.iter().any(|el| shows(el.component_type)))
+    {
+        bare_reference_names(dast)
+    } else {
+        std::collections::HashSet::new()
+    };
     for (ti, tpl) in settled.templates.iter().enumerate() {
         for (ei, el) in tpl.elems.iter().enumerate() {
             let ty = el.component_type;
+            if shows(ty) && bare.contains(&el.name) {
+                continue;
+            }
             let Some(plan) = tables[ti].plans.get_mut(ei) else {
                 continue;
             };
@@ -637,6 +743,19 @@ fn drop_unread_derived(settled: &Settled, tables: &mut [Tables]) {
             }
         }
     }
+}
+
+/// The names a reference to an element alone is written with (`$m`, an
+/// `extend="$m"`): those whose whole path is one name. Not resolved.
+pub(crate) fn bare_reference_names(dast: &Dast) -> std::collections::HashSet<crate::dast::StrId> {
+    (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .filter(|&n| dast.kind(n) == crate::dast::NodeKind::Macro)
+        .filter_map(|n| match dast.macro_path(n) {
+            [part] => Some(*part),
+            _ => None,
+        })
+        .collect()
 }
 
 thread_local! {
@@ -711,6 +830,9 @@ fn derived_names() -> &'static [&'static str] {
                     .filter(|d| d.echo.is_some())
                     .map(|d| d.name),
             )
+            // And a label, a value of its own on a button or an input only
+            // where a reference names one (`plan_label`, #2984).
+            .chain(std::iter::once("label"))
             .collect();
         names.sort_unstable();
         names.dedup();
@@ -806,6 +928,62 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
     {
         read.push(name);
     }
+    // A math as written, which a comparison as written reads of each
+    // math it names (`symbolicEquality`, #3471).
+    let as_written = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && dast.attr_peek(n, "symbolicEquality").is_some()
+        });
+    if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
+        read.push(name);
+    }
+    // A `<text>` of a reference to a math with a display setting written
+    // shows the math's `text` (INHERITANCE-1.8): read where a `<text>`
+    // holds a reference and some element writes a display setting.
+    let element = |n: crate::dast::NodeId| dast.kind(n) == crate::dast::NodeKind::Element;
+    let text_of_ref = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "text"
+                && dast
+                    .children(n)
+                    .iter()
+                    .any(|&c| dast.kind(c) == crate::dast::NodeKind::Macro)
+        });
+    let display_written = text_of_ref
+        && (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                element(n)
+                    && [
+                        "displayDigits",
+                        "displayDecimals",
+                        "displaySmallAsZero",
+                        "padZeros",
+                    ]
+                    .iter()
+                    .any(|a| dast.attr_peek(n, a).is_some())
+            });
+    if display_written && let Some(&name) = all.iter().find(|&&a| a == "text") {
+        read.push(name);
+    }
+    // A label of one `<math>` is its math's LaTeX (#4375).
+    let label_of_math = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "label"
+                && dast
+                    .children(n)
+                    .iter()
+                    .any(|&c| element(c) && dast.str(c) == "math")
+        });
+    if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
@@ -824,6 +1002,9 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
                 "styleDescription" | "fillStyleDescription" => &["filled"],
                 // A choice input's choices' maths are each choice's math.
                 "choiceMaths" => &["math"],
+                // A numbered equation's and a row's math is its LaTeX read
+                // as math (`derived.rs`).
+                "math" => &["latex"],
                 // A figure's caption is its `<caption>`'s text.
                 "caption" => &["text"],
                 // A spreadsheet's evaluated cell reads its grid's texts,
@@ -852,6 +1033,53 @@ fn read_names(dast: &Dast) -> Vec<&'static str> {
         if read.len() == all.len() {
             break;
         }
+    }
+    // A position against an anchor, or whether a drag moves what is
+    // drawn there, written as a reference (`positionFromAnchor="$pos"`,
+    // `draggable="$d"`) is drawn as its echo holds it, which the view
+    // reads: written so, it is read.
+    let referenced = |name: &str| {
+        (0..dast.len())
+            .map(crate::dast::NodeId::from_index)
+            .any(|n| {
+                dast.kind(n) == crate::dast::NodeKind::Element
+                    && dast.attr_peek(n, name).is_some_and(|a| {
+                        dast.attr_children(a)
+                            .iter()
+                            .any(|&k| dast.kind(k) == crate::dast::NodeKind::Macro)
+                    })
+            })
+    };
+    for setting in ["positionFromAnchor", "draggable"] {
+        if let Some(&name) = all.iter().find(|&&a| a == setting)
+            && !read.contains(&name)
+            && referenced(name)
+        {
+            read.push(name);
+        }
+    }
+    // What the view reads for its parent (a short description) is its
+    // children's text, an `<m>`'s or a math's (CORE-REQUESTS row 181):
+    // read only where one holds an element or a reference, since the
+    // name is read on every type (a description of plain text reads none).
+    let by_view = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.def().flags.read_by_view)
+                && dast.children(n).iter().any(|&k| {
+                    matches!(
+                        dast.kind(k),
+                        crate::dast::NodeKind::Element | crate::dast::NodeKind::Macro
+                    )
+                })
+        });
+    if by_view
+        && let Some(&name) = all.iter().find(|&&a| a == "text")
+        && !read.contains(&name)
+    {
+        read.push(name);
     }
     // A sort by a prop compares each component's prop of that name (a
     // sort of paragraphs by their `text`, LISTS-2.5).

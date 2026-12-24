@@ -473,11 +473,6 @@ expectedFailures:
         reason: "choosing the choice it has fires the trigger"
         fails:
             - "after step 3 (choose): shows"
-    cells:
-        ref: "#3726"
-        reason: "choosing the choice it has fires the trigger"
-        fails:
-            - "after step 3 (choose): shows"
 ```
 
 ```yaml case
@@ -1930,14 +1925,6 @@ doenetML: <textInput name="ti"><label><text name="t">Hello</text></label></textI
 expect: { showsOf: [{ name: p, shows: "Hello|Hello" }] }
 steps:
     - { do: click, name: uv, expect: { showsOf: [{ name: p, shows: "Bye|Bye" }] } }
-expectedFailures:
-    cells:
-        ref: "#2984"
-        reason: "an input's label isn't a property to change"
-        fails:
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"uv\"'
 ```
 
 ```yaml case
@@ -1948,12 +1935,6 @@ expect: { showsOf: [{ name: p, shows: abc }], diagnostics: &d [{ level: error, m
 steps:
     - { do: click, name: u1, expect: { showsOf: [{ name: p, shows: "5" }], diagnostics: *d } }
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: zz }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#3611, #4099"
-        reason: "prefill is not a property, and a type that disagrees is no error"
-        fails:
-            - "after a save and reload: <p>"
 ```
 
 ### ACTIONS-1.4: a list target is set as a whole
@@ -2318,8 +2299,8 @@ expectedFailures:
             - 'after step 2 (click): no error at "$r.n"'
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$r.n"'
     cells:
-        ref: "#3045, #3854"
-        reason: "the error (cells-unknown-prop) doesn't quote $r.n, and a click of uv adds a warning (w0223)"
+        ref: "#3854"
+        reason: "a click of uv adds a warning (w0223)"
         fails:
             - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
             - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.n\\\" newValue=\\\"3\\\"/>\""
@@ -2352,14 +2333,10 @@ expectedFailures:
             - 'after step 1 (click): no error at "$r.value"'
             - 'after step 1 (click): unexpected warning doenet-w0200 at "$r.value"'
     cells:
-        ref: "#3045, #3854"
-        reason: "the error (cells-unknown-prop) doesn't quote $r.value, and a click of uv adds a warning (w0223)"
+        ref: "#3854"
+        reason: "a click of uv adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$r.value" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.value"'
-            - 'after step 1 (click): no error at "$r.value" quoting ["$r.value"]'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$r.value\\\" newValue=\\\"7\\\"/>\""
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.value"'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$r.value\" newValue=\"7\"/>"'
 ```
 
 ```yaml case
@@ -2394,25 +2371,23 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
     cells:
-        ref: "#3045, #3854"
-        reason: "the error at $r.mi (cells-unknown-prop) doesn't quote it, and a click of uv1 or uv2 adds a warning (w0223) and an error at $r.mi.value (cells-path-too-deep)"
+        ref: "#3854"
+        reason: "a click of uv1 or uv2 adds a warning (w0223), with the error at $r.mi and one at $r.mi.value (cells-path-too-deep)"
         fails:
-            - 'after the load: no error at "$r.mi" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.mi"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.mi"'
             - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.mi"'
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r.mi.value\" newValue=\"8\"/>"'
             - 'after step 2 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 3 (click): unexpected error cells-unknown-prop at "$r.mi"'
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r.mi.value\" newValue=\"8\"/>"'
             - 'after step 3 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv1\\\" target=\\\"$r.mi\\\" newValue=\\\"7\\\"/>\""
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$r.mi\" newValue=\"7\"/>"'
             - 'after step 4 (click): unexpected error cells-unknown-prop at "$r.mi"'
-            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$r.mi.value\\\" newValue=\\\"8\\\"/>\""
+            - 'after step 4 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$r.mi.value\" newValue=\"8\"/>"'
             - 'after step 4 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
 ```
 
@@ -3046,15 +3021,9 @@ expectedFailures:
             - "after step 1 (click): shows"
             - "after step 2 (click): shows"
     cells:
-        ref: "#3045, #3854"
-        reason: "the error (cells-unknown-prop) doesn't quote $pts.x, and a click of ub adds a warning (w0223)"
+        ref: "#3854"
+        reason: "a click of ub adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$pts.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pts.x"'
-            - 'after step 1 (click): no error at "$pts.x"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts.x"'
-            - 'after step 2 (click): no error at "$pts.x"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$pts.x"'
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"ub\" target=\"$pts.x\" newValue=\"7\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"ub\" target=\"$pts.x\" newValue=\"7\"/>"'
 ```
@@ -3124,29 +3093,9 @@ expectedFailures:
             - 'after step 4 (click): no error at "$c.xs[2]"'
             - 'after step 4 (click): unexpected warning doenet-w0200 at "$c.xs[2]"'
     cells:
-        ref: "#2989, #3045, #3854"
-        reason: "a point has no xs property: every target is an error that doesn't quote it, so no click changes anything, each adding a warning (w0223)"
+        ref: "#2989, #3854"
+        reason: "a point has no xs property: every target is an error, so no click changes anything, each adding a warning (w0223)"
         fails:
-            - 'after the load: no error at "$pts.xs[2]"'
-            - 'after the load: no error at "$c.xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$pts.xs[2]"'
-            - 'after the load: unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 1 (click): no error at "$pts.xs[2]"'
-            - 'after step 1 (click): no error at "$c.xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 2 (click): no error at "$pts.xs[2]"'
-            - 'after step 2 (click): no error at "$c.xs[2]"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 3 (click): no error at "$pts.xs[2]"'
-            - 'after step 3 (click): no error at "$c.xs[2]"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
-            - 'after step 4 (click): no error at "$pts.xs[2]"'
-            - 'after step 4 (click): no error at "$c.xs[2]"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$pts.xs[2]"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$c.xs[2]"'
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uys\" target=\"$pts.xs[2]\" newValue=\"8\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"ucys\" target=\"$c.xs[2]\" newValue=\"6\"/>"'
@@ -3366,49 +3315,38 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
     cells:
-        ref: "#3445, #2989, #4378, #4098"
-        reason: 'unsupported: a <list type="vector">; a point of three coordinates is an error; a property after an index is too deep; and a point read in a math newValue is cells-bad-math'
+        ref: "#2989, #4098"
+        reason: "an entry of three coordinates in a list of points or vectors is an error, so each list is an error box and no write is an error for its dimension, and a point read in a math newValue is cells-bad-math"
         fails:
-            - "after the load: v shows"
-            - "after the load: b shows"
+            - 'after the load: v shows'
+            - 'after the load: b shows'
             - 'after the load: no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after the load: no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after the load: unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after step 1 (click): v shows"
+            - 'after step 1 (click): v shows'
             - 'after step 1 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after step 1 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after step 2 (click): v shows"
+            - 'after step 2 (click): v shows'
             - 'after step 2 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 2 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
             - 'after step 2 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
-            - "after the load: unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - 'after the load: unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after the load: unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 1 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 1 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 2 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - 'after step 3 (click): v shows "⟦⟧ | ⟦⟧", expected "(2, 2), (3, 4, 5) | (1, 2), (5, 6, 7)"'
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u1\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6,7)\\\"/>\""
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u2\\\" target=\\\"$vl[2].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u3\\\" target=\\\"$pl[1].coords\\\" newValue=\\\"(5,6,7)\\\"/>\""
-            - "after step 3 (click): unexpected error cells-bad-math at \"<list name=\\\"vl\\\" type=\\\"vector\\\">(1,2) (3,4,5)</list>\""
-            - "after step 3 (click): unexpected error cells-bad-math at \"<list name=\\\"pl\\\" type=\\\"point\\\">(1,2) (3,4,5)</list>\""
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$vl[1].displacement"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$vl[2].displacement"'
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"u4\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"(5,6)\\\"/>\""
-            - "after step 3 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"u6\\\" target=\\\"$vl[1].displacement\\\" newValue=\\\"$P+(1,1)\\\"/>\""
+            - 'after step 3 (click): v shows'
+            - 'after step 3 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
+            - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
+            - 'after step 3 (click): unexpected error cells-bad-math at "<list name=\"vl\" type=\"vector\">(1,2) (3,4,5)</list>"'
+            - 'after step 3 (click): unexpected error cells-bad-math at "<list name=\"pl\" type=\"point\">(1,2) (3,4,5)</list>"'
+            - 'after step 3 (click): unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
 ```
 
 ```yaml case
@@ -4042,25 +3980,9 @@ expectedFailures:
             - 'after step 3 (click): unexpected warning doenet-w0188 at "$grp[5].x"'
             - 'after step 3 (click): unexpected warning doenet-w0043 at "<updateValue name=\"uv2\"'
     cells:
-        ref: "#3045, #3854"
-        reason: "an error at load (cells-not-indexable) that doesn't quote the target, and each click adds a warning (w0223)"
+        ref: "#3854"
+        reason: "an error at load (cells-not-indexable), and each click adds a warning (w0223)"
         fails:
-            - 'after the load: no error at "$grp[3].x"'
-            - 'after the load: no error at "$grp[5].x"'
-            - 'after the load: unexpected error cells-not-indexable at "$grp[3].x"'
-            - 'after the load: unexpected error cells-not-indexable at "$grp[5].x"'
-            - 'after step 1 (click): no error at "$grp[3].x"'
-            - 'after step 1 (click): no error at "$grp[5].x"'
-            - 'after step 1 (click): unexpected error cells-not-indexable at "$grp[3].x"'
-            - 'after step 1 (click): unexpected error cells-not-indexable at "$grp[5].x"'
-            - 'after step 2 (click): no error at "$grp[3].x"'
-            - 'after step 2 (click): no error at "$grp[5].x"'
-            - 'after step 2 (click): unexpected error cells-not-indexable at "$grp[3].x"'
-            - 'after step 2 (click): unexpected error cells-not-indexable at "$grp[5].x"'
-            - 'after step 3 (click): no error at "$grp[3].x"'
-            - 'after step 3 (click): no error at "$grp[5].x"'
-            - 'after step 3 (click): unexpected error cells-not-indexable at "$grp[3].x"'
-            - 'after step 3 (click): unexpected error cells-not-indexable at "$grp[5].x"'
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$grp[3].x\" newValue=\"9\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv1\" target=\"$grp[3].x\" newValue=\"9\"/>"'
             - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$grp[5].x\" newValue=\"9\"/>"'
@@ -4130,18 +4052,6 @@ steps:
     - { do: click, name: u3, expect: { showsOf: [ { name: px, shows: "9, 3" } ] } }
     - { do: click, name: u2, expect: { showsOf: [ { name: pr, shows: "1, 8" } ] } }
     - { do: click, name: u1, expect: { showsOf: [ { name: pr, shows: "7, 8" } ] } }
-expectedFailures:
-    cells:
-        ref: "#3819"
-        reason: "the value from literal text in for refuses the change (w0223)"
-        fails:
-            - "after step 2 (click): pr shows"
-            - "after step 3 (click): pr shows"
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
-            - 'after step 1 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
-            - 'after step 2 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
-            - 'after step 3 (click): unexpected warning doenet-w0223 at "<updateValue name=\"u2\" target=\"$r[2].value\" newValue=\"8\"/>"'
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$r[1]\" newValue=\"7\"/>"'
 ```
 
 ```yaml case
@@ -4279,14 +4189,6 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$r.m"'
             - 'after step 1 (click): unexpected warning doenet-w0200 at "$r.m"'
-    cells:
-        ref: "#3045"
-        reason: "the error (cells-unknown-prop) doesn't quote $r.m"
-        fails:
-            - 'after the load: no error at "$r.m" quoting'
-            - 'after the load: unexpected error cells-unknown-prop at "$r.m"'
-            - 'after step 1 (click): no error at "$r.m" quoting ["$r.m"]'
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.m"'
 ```
 
 ```yaml case

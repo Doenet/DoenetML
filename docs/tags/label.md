@@ -47,12 +47,6 @@ expect:
     shows: "Speed v [answer]"
     diagnostics:
         - { level: warning, marks: "<label for=\"$a\">Speed <m>v</m></label>", code: doenet-w0024 }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$a\">Speed <m>v</m></label>"'
 ```
 
 ```yaml case
@@ -63,13 +57,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <label for="$t">A</label> }
         - { level: warning, marks: <label for="$i $j">B</label> }
-expectedFailures:
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$t\">A</label>"'
-            - 'after the load: no warning at "<label for=\"$i $j\">B</label>"'
 ```
 
 ```yaml case
@@ -84,12 +71,6 @@ expectedFailures:
         ref: "#4374"
         reason: "no warning at the point's label"
         fails:
-            - 'after the load: no warning at "<label for=\"$i\">D</label>"'
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label for=\"$i\">C</label>"'
             - 'after the load: no warning at "<label for=\"$i\">D</label>"'
 ```
 
@@ -163,16 +144,6 @@ together takes no change, and an input bound to it is a warning (INTERACTION-2.2
 name: a label's value keeps its math, text writes it as text, and latex as LaTeX
 doenetML: <textInput><label name="l">Hello <em>B</em> <m>x^2</m></label></textInput><p name="v">$l.value</p><p name="t">$l.text</p><p name="x">$l.latex</p>
 expect: { showsOf: [{ name: v, shows: Hello B x^2 }, { name: t, shows: Hello B x² }, { name: x, shows: Hello B x^2 }] }
-expectedFailures:
-    cells:
-        ref: "#4375, #4614"
-        reason: "value is NaN, and a label has no text or latex"
-        fails:
-            - "after the load: v shows"
-            - "after the load: t shows"
-            - "after the load: x shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
 ```
 
 ```yaml case
@@ -183,21 +154,6 @@ steps:
     - { do: typeText, name: v, value: A, expect: { showsOf: [{ name: p, shows: A }] } }
     - { do: typeText, name: t, value: B, expect: { showsOf: [{ name: p, shows: B }] } }
     - { do: typeText, name: x, value: C, expect: { showsOf: [{ name: p, shows: C }] } }
-expectedFailures:
-    cells:
-        ref: "#4614"
-        reason: "a label has no text or latex"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 2 (typeText): p shows"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 3 (typeText): p shows"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
 ```
 
 ```yaml case
@@ -208,22 +164,6 @@ steps:
     - { do: typeText, name: v, value: y+1, expect: { showsOf: [{ name: p, shows: y + 1 }] } }
     - { do: typeText, name: t, value: z^2, expect: { showsOf: [{ name: p, shows: "z^{2}" }] } }
     - { do: typeText, name: x, value: "\\frac{a}{b}", expect: { showsOf: [{ name: p, shows: "\\frac{a}{b}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4375, #4614"
-        reason: "the value takes no change, and a label has no text or latex"
-        fails:
-            - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 1 (typeText): p shows"
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 2 (typeText): p shows"
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - "after step 3 (typeText): p shows"
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
 ```
 
 ```yaml case
@@ -235,7 +175,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4375"
-        reason: "the value takes no change"
+        reason: "an m's LaTeX takes no change, so a label of one m takes none"
         fails:
             - "after step 1 (typeText): p shows"
 ```
@@ -270,42 +210,12 @@ expectedFailures:
             - 'after step 3 (typeText): no warning at "<textInput name=\"v\" bindValueTo=\"$l.value\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
             - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
-    cells:
-        ref: "#4375, #4614, #3178"
-        reason: "value is NaN (#4375), a label has no text or latex (#4614), and no warning (#3178)"
-        fails:
-            - 'after the load: no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
-            - 'after the load: no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 1 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
-            - 'after step 1 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 1 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
-            - 'after step 2 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 2 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
-            - 'after step 3 (typeText): no warning at "<textInput name=\"t\" bindValueTo=\"$l.text\"/>"'
-            - 'after step 3 (typeText): no warning at "<textInput name=\"x\" bindValueTo=\"$l.latex\"/>"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.text"'
-            - 'after step 3 (typeText): unexpected error cells-unknown-prop at "$l.latex"'
 ```
 
 ```yaml case
 name: the value, text and latex of a label holding a text, a math and a number
 doenetML: <textInput><label name="l"><text>Hi</text> <math>x_2/y</math> <number>1</number></label></textInput><p name="v">$l.value</p><p name="t">$l.text</p><p name="x">$l.latex</p>
 expect: { showsOf: [{ name: v, shows: "Hi \\frac{x_{2}}{y} 1" }, { name: t, shows: Hi x₂/y 1 }, { name: x, shows: "Hi \\frac{x_{2}}{y} 1" }] }
-expectedFailures:
-    cells:
-        ref: "#4375, #4614"
-        reason: "the math in the value is plain text, and a label has no text or latex"
-        fails:
-            - "after the load: v shows"
-            - "after the load: t shows"
-            - "after the load: x shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$l.text"'
-            - 'after the load: unexpected error cells-unknown-prop at "$l.latex"'
 ```
 
 ```yaml case
@@ -334,20 +244,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#4375"
-        reason: "the math takes no change"
+        reason: "the label of one m takes no change: an m's LaTeX takes none"
         fails:
-            - "after step 1 (typeText): p shows"
             - "after step 2 (typeText): p shows"
             - "after step 3 (click): p shows"
             - "after step 4 (click): p shows"
             - "after step 5 (typeText): p shows"
             - "after step 6 (typeText): p shows"
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
-            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
             - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
-            - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
             - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
-            - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv\\\" target=\\\"$P.label\\\" newValue=\\\"\\\\frac{R}{3}\\\" type=\\\"text\\\"/>\""
             - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
 ```
 

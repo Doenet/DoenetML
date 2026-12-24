@@ -14,11 +14,11 @@ use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
 
 component! {
     /// `<curve>(5t^3, 3t^5)</curve>`, `<curve><function>x^2</function></curve>`
-    /// or `<curve through="(1,2) (3,4) (-5,6)"/>`. `curveType` is 0 for a
-    /// function's graph, 1 for a parametric curve and 2 for a Bézier
-    /// spline, as the current core's `function`, `parameterization` and
-    /// `bezier`. Its curve is `SAMPLES` points: a function's values from
-    /// `samples` on over `xmin` to `xmax`, the graph's range cut to the
+    /// or `<curve through="(1,2) (3,4) (-5,6)"/>`. `curveType` is
+    /// `function` for a function's graph, `parameterization` for a
+    /// parametric curve and `bezier` for a Bézier spline, the current
+    /// core's words. Its curve is `SAMPLES` points: a function's values
+    /// from `samples` on over `xmin` to `xmax`, the graph's range cut to the
     /// function's domain; otherwise their x-coordinates from `samplesX` on
     /// and their y-coordinates from `samples` on, at parameters spaced
     /// evenly from `parMin` to `parMax` (`parametric` is 1).
@@ -26,7 +26,7 @@ component! {
     flags: [copyable, located],
     renders: InGraph,
     props {
-        curveType: by_planner { rendered },
+        curveType: by_planner { rendered, text },
         parMin: by_planner { rendered },
         parMax: by_planner { rendered },
         xmin: by_planner { rendered },
@@ -91,6 +91,22 @@ component! {
         // false, or false on a container around it. Last, set by name
         // after the table's start is planned by position.
         draggable: by_planner { rendered, boolean },
+        // Its analysis (made only where read, ADR 0127): where a spline's
+        // x- or y-coordinate is critical (its tangent vertical or
+        // horizontal), and where its curvature changes sign, each a list
+        // of points and its count, as the current core's; empty for a
+        // function's graph or a parametric curve.
+        xCriticalPoints: by_planner { derived, expr_when: xCriticalPoints },
+        numXCriticalPoints: by_planner { derived },
+        yCriticalPoints: by_planner { derived, expr_when: yCriticalPoints },
+        numYCriticalPoints: by_planner { derived },
+        curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
+        numCurvatureChangePoints: by_planner { derived },
+        // How it is drawn past its first and last through points: none,
+        // the current core's "", as `extrapolateBackward` and
+        // `extrapolateForward` are refused where written.
+        extrapolateBackwardMode: by_planner { text, derived },
+        extrapolateForwardMode: by_planner { text, derived },
     }
     list {
         names: [throughPoints, through],
@@ -105,7 +121,9 @@ component! {
         // points, each side a list of points (ADR 0091), which a renderer
         // draws and drags as it does the points. `$c.controlVectors[k][j]`
         // is side `j`'s vector at point `k`, as the current core's.
-        sequences: [vectorControlDirections],
+        // Whether each point's controls are hidden: none is, as `hide` on
+        // a `<controlVectors>` is refused.
+        sequences: [vectorControlDirections, hiddenControls],
         point_sequences: [
             previousControls,
             nextControls,
@@ -131,6 +149,9 @@ component! {
         splineTension: Number(0.8),
         splineForm: Text,
         flipFunction: LiteralFlag,
+        // Read back as written (its echo); sampled as the curve's own
+        // `samples` say.
+        numDiscretizationPoints: Text,
         draggable: Flag(true),
     }
     // A click or a focus changes nothing of it; a button may wait on one
@@ -505,6 +526,74 @@ pub(crate) fn constrain_target(
 pub(crate) struct CurveWires {
     props: [Wire; 25],
     points: Vec<[Wire; 2]>,
+    /// A spline's [`SymKind::SampleBezier`] inputs and form; none for
+    /// another curve.
+    pub(crate) spline: Option<(Vec<Port>, bool)>,
+}
+
+/// A function's graph's `parMin` and `parMax`, as the current core's
+/// (CORE-REQUESTS row 189): the written attribute; else the function's
+/// domain cut to the graph's x-range (y-range when flipped) widened by a
+/// tenth of its width at each end; outside a graph, the domain. Only what
+/// a reader of the props sees: the graph is sampled as before.
+fn function_par_range(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    flip: bool,
+    domain: [Port; 4],
+) -> [Wire; 2] {
+    let graph = if flip {
+        crate::components::prop::graph::Props::PORTS.ymin
+    } else {
+        crate::components::prop::graph::Props::PORTS.xmin
+    };
+    let graph_max = if flip {
+        crate::components::prop::graph::Props::PORTS.ymax
+    } else {
+        crate::components::prop::graph::Props::PORTS.xmax
+    };
+    let range = match (
+        ctx.enclosing_graph_prop(graph),
+        ctx.enclosing_graph_prop(graph_max),
+    ) {
+        (Some(lo), Some(hi)) => {
+            let lo = wiring.hidden(lo);
+            let hi = wiring.hidden(hi);
+            // As the current core rounds them: `min + 0.1 (min - max)`
+            // and `max + 0.1 (max - min)`.
+            let widened = |wiring: &mut ElemWiring, a: Port, b: Port| {
+                let d = wiring.hidden(Source::computed(OpSpec::Sub, vec![a, b]));
+                let t = wiring.hidden(Source::computed_k(OpSpec::Mul, d, 0.1));
+                wiring.hidden(Source::computed(OpSpec::Add, vec![a, t]))
+            };
+            Some([widened(wiring, lo, hi), widened(wiring, hi, lo)])
+        }
+        _ => None,
+    };
+    let written = [
+        (attrs.parMin.clone(), attr::parMin),
+        (attrs.parMax.clone(), attr::parMax),
+    ];
+    let mut out = [0, 1].map(|_| Wire::absent());
+    for (j, (source, a)) in written.into_iter().enumerate() {
+        out[j] = match Wire::attr(a, source) {
+            Some(w) => w,
+            None => match range {
+                Some(r) => Wire::computed(
+                    if j == 0 { OpSpec::Max } else { OpSpec::Min },
+                    vec![domain[j], r[j]],
+                ),
+                None => Wire::own(domain[j]),
+            },
+        };
+    }
+    out
+}
+
+/// A curve's kind as the current core's `curveType` names it.
+fn kind_text(ctx: &mut PlanCtx<'_, '_>, kind: &str) -> Wire {
+    Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(kind)))))
 }
 
 /// No function: the props a parametric curve and a spline leave without a
@@ -634,7 +723,7 @@ pub(crate) fn plan_curve(
         };
         let props = table(
             [
-                constant(2.0),
+                kind_text(ctx, "bezier"),
                 constant(0.0),
                 constant((n - 1) as f64),
                 Wire::absent(),
@@ -648,7 +737,14 @@ pub(crate) fn plan_curve(
             extra(&mut wiring),
             no_function(),
         );
-        return Ok((wiring, CurveWires { props, points }));
+        return Ok((
+            wiring,
+            CurveWires {
+                props,
+                points,
+                spline: Some((inputs, uniform)),
+            },
+        ));
     }
     let coords = coordinates(ctx, &mut wiring, &attrs, &variable)?;
     if flip && coords.len() != 1 {
@@ -687,10 +783,11 @@ pub(crate) fn plan_curve(
                     Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs)
                 };
                 let (xs, ys) = (sample(expr), sample(variable));
+                let [par_min, par_max] = function_par_range(ctx, &mut wiring, &attrs, true, domain);
                 [
-                    constant(0.0),
-                    Wire::own(at.xmin),
-                    Wire::own(at.xmax),
+                    kind_text(ctx, "function"),
+                    par_min,
+                    par_max,
                     Wire::own(range[0]),
                     Wire::own(range[1]),
                     constant(1.0),
@@ -707,10 +804,12 @@ pub(crate) fn plan_curve(
                     domain,
                     [at.xmin, at.xmax],
                 );
+                let [par_min, par_max] =
+                    function_par_range(ctx, &mut wiring, &attrs, false, domain);
                 [
-                    constant(0.0),
-                    Wire::own(at.xmin),
-                    Wire::own(at.xmax),
+                    kind_text(ctx, "function"),
+                    par_min,
+                    par_max,
                     xmin,
                     xmax,
                     constant(1.0),
@@ -725,6 +824,7 @@ pub(crate) fn plan_curve(
                 CurveWires {
                     props,
                     points: Vec::new(),
+                    spline: None,
                 },
             ))
         }
@@ -758,7 +858,7 @@ pub(crate) fn plan_curve(
             let extra = extra(&mut wiring);
             let props = table(
                 [
-                    constant(1.0),
+                    kind_text(ctx, "parameterization"),
                     range(attrs.parMin, attr::parMin, -10.0),
                     range(attrs.parMax, attr::parMax, 10.0),
                     Wire::absent(),
@@ -777,6 +877,7 @@ pub(crate) fn plan_curve(
                 CurveWires {
                     props,
                     points: Vec::new(),
+                    spline: None,
                 },
             ))
         }
@@ -803,7 +904,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let (mut wiring, wires) = plan_curve(ctx, ComponentType::Curve)?;
+    let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
+    let at = Props::PORTS;
+    plan_spline_extras(
+        ctx,
+        &mut wiring,
+        wires.spline.take(),
+        [
+            at.xCriticalPoints,
+            at.numXCriticalPoints,
+            at.yCriticalPoints,
+            at.numYCriticalPoints,
+            at.curvatureChangePoints,
+            at.numCurvatureChangePoints,
+            at.extrapolateBackwardMode,
+            at.extrapolateForwardMode,
+        ],
+    );
     // Whether its controls always show, then its label position and its
     // label, planned after (`plan_display`, `plan_label`).
     wires.finish(
@@ -816,6 +933,72 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     wiring.set_prop(Props::PORTS.draggable, draggable);
     Ok(wiring)
+}
+
+/// What a curve and an equilibrium curve hold beyond the table they
+/// share, by their ports: its analysis, each list and its count made only
+/// where the document reads it (ADR 0127): where a spline's x- or
+/// y-coordinate is critical, and where its curvature changes sign, as the
+/// current core's; none for another curve, as the current core's are
+/// empty. Then its extrapolate modes and its hidden controls.
+pub(crate) fn plan_spline_extras(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    spline: Option<(Vec<Port>, bool)>,
+    [x, num_x, y, num_y, change, num_change, backward, forward]: [Port; 8],
+) {
+    // How it is drawn past its ends: none, the current core's "".
+    for mode in [backward, forward] {
+        let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
+        wiring.set_prop(mode, Wire::from(none));
+    }
+    // No point's controls hidden, as `hide` on a `<controlVectors>` is
+    // refused.
+    let n = Attrs::of(ctx.record()).through.len();
+    wiring.set_sequence(
+        "hiddenControls",
+        (0..n).map(|_| Wire::constant(0.0)).collect(),
+    );
+    let mut spline = spline;
+    let kinds = [
+        (x, num_x, "xCriticalPoints", "numXCriticalPoints"),
+        (y, num_y, "yCriticalPoints", "numYCriticalPoints"),
+        (
+            change,
+            num_change,
+            "curvatureChangePoints",
+            "numCurvatureChangePoints",
+        ),
+    ];
+    for (kind, (list, count, list_name, count_name)) in kinds.into_iter().enumerate() {
+        let (reads_list, reads_count) = (ctx.reads_prop(list_name), ctx.reads_prop(count_name));
+        wiring.set_prop(list, Wire::absent());
+        wiring.set_prop(count, Wire::absent());
+        if !reads_list && !reads_count {
+            continue;
+        }
+        // No spline: its tension alone, through no points.
+        let (inputs, uniform) = spline
+            .get_or_insert_with(|| (vec![wiring.hidden_wire(Wire::constant(0.0))], false))
+            .clone();
+        let points = Wire::computed(
+            OpSpec::Sym(SymKind::BezierPoints {
+                kind: kind as u8,
+                uniform,
+            }),
+            inputs.clone(),
+        );
+        let points = wiring.hidden_wire(points);
+        if reads_list {
+            wiring.set_prop(list, Wire::own(points));
+        }
+        if reads_count {
+            wiring.set_prop(
+                count,
+                Wire::computed(OpSpec::Sym(SymKind::Count), vec![points]),
+            );
+        }
+    }
 }
 
 impl CurveWires {

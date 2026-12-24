@@ -9,9 +9,9 @@ use crate::compile::*;
 impl Planning<'_> {
     /// Plan the `label` prop of element `e`, as the current core's label
     /// is found: its last `<label>` child's text; else its `label`
-    /// attribute; else an extend's or a copy's referent's label; else, with
-    /// `labelIsName`, its name made a label, a value a reader may change
-    /// (`<textInput>$P.label</textInput>`); else empty.
+    /// attribute; else, with `labelIsName`, its name made a label, a value
+    /// a reader may change (`<textInput>$P.label</textInput>`); else an
+    /// extend's or a copy's referent's label; else empty.
     pub(super) fn plan_label(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Elem {
             node,
@@ -52,7 +52,8 @@ impl Planning<'_> {
                 }
                 _ => None,
             });
-        let written = (node != NodeId::NONE)
+        // Not a graphical object's, whose `label` is refused (#4060).
+        let written = (node != NodeId::NONE && !component_type.is_graphical())
             .then(|| d.attr(node, "label"))
             .flatten()
             .and_then(|a| self.rd.attr_text(a));
@@ -68,6 +69,7 @@ impl Planning<'_> {
         };
         let source = if let Some(k) = child {
             let p = self.ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Elem(k)],
                 prop: None,
@@ -83,10 +85,23 @@ impl Planning<'_> {
             // The one input written in an answer: the answer's label as
             // written, not one from its `labelIsName`.
             source
+        } else if let Some(flag) = literal("labelIsName")
+            && !flag.trim().eq_ignore_ascii_case("false")
+        {
+            let el = self.rd.own_row(t, e);
+            let name = if el.name == crate::dast::StrId::NONE {
+                String::new()
+            } else {
+                d.strings.get(el.name).to_string()
+            };
+            let id = self
+                .ar
+                .intern_literal(d, &crate::program::text_ops::name_as_label(&name));
+            Source::Leaf(Leaf::GivenText(Some(id)))
         } else if let Some(p) = self.label_referent(t, e) {
-            // An extend's or a copy's: its referent's label, whatever it
-            // writes of `labelIsName` (INHERITANCE-1.9). An extend has the
-            // port the copy gave; a copy reads it.
+            // An extend's or a copy's: its referent's label, unless it
+            // writes `labelIsName` (INHERITANCE-1.9), as the view draws
+            // it. An extend has the port the copy gave; a copy reads it.
             let planned = &self.tables[t.index()].plans[e.index()].props;
             if planned
                 .get(pi)
@@ -101,16 +116,14 @@ impl Planning<'_> {
                     Source::constant(id.to_value())
                 }
             }
-        } else if let Some(flag) = literal("labelIsName")
-            && !flag.trim().eq_ignore_ascii_case("false")
+        } else if (component_type.is_button() || component_type.is_input())
+            && crate::compile::name_read("label")
         {
-            let el = self.rd.own_row(t, e);
-            let name = if el.name == crate::dast::StrId::NONE {
-                String::new()
-            } else {
-                d.strings.get(el.name).to_string()
-            };
-            let id = self.ar.intern_literal(d, &name_as_label(&name));
+            // A button's or an input's label is a property an
+            // `updateValue` may change, and a reload keeps (#2984): an
+            // empty one is a value too, where the document names a
+            // `label` (`$uv.label`); else a constant, which costs no state.
+            let id = self.ar.intern_literal(d, "");
             Source::Leaf(Leaf::GivenText(Some(id)))
         } else {
             let id = self.ar.intern_literal(d, "");
@@ -162,6 +175,7 @@ impl Planning<'_> {
         });
         if let Some(k) = child {
             let p = self.ar.push_ref(RefPlan {
+                then: None,
                 hops: 0,
                 steps: vec![Step::Elem(k)],
                 prop: None,
@@ -215,49 +229,20 @@ impl Planning<'_> {
     }
 }
 
-/// A name made a label, as the current core's `labelIsName` makes it:
-/// words split at `_` and `-`, or at the capitals of a camel-case or
-/// Pascal-case name; a name the normalizer made (`_…`) is no label.
-pub(super) fn name_as_label(name: &str) -> String {
-    let name = name.trim();
-    if name.is_empty() || name.starts_with('_') {
-        return String::new();
-    }
-    if name.contains(['_', '-']) {
-        return name.replace(['_', '-'], " ");
-    }
-    let lower = name.starts_with(|c: char| c.is_ascii_lowercase());
-    let upper = name.starts_with(|c: char| c.is_ascii_uppercase());
-    let has_upper = name.chars().any(|c| c.is_ascii_uppercase());
-    let has_lower = name.chars().any(|c| c.is_ascii_lowercase());
-    let spaced = || {
-        let mut out = String::new();
-        for c in name.chars() {
-            if c.is_ascii_uppercase() {
-                out.push(' ');
-            }
-            out.push(c);
-        }
-        out
-    };
-    if lower && has_upper {
-        spaced().to_lowercase()
-    } else if upper && has_lower {
-        spaced()[1..].to_string()
-    } else {
-        name.to_string()
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::name_as_label;
+    use crate::program::text_ops::name_as_label;
 
     #[test]
     fn a_name_is_made_a_label_as_the_current_core_makes_it() {
         assert_eq!(name_as_label("Pt"), "Pt");
         assert_eq!(name_as_label("my_point"), "my point");
-        assert_eq!(name_as_label("myPoint"), "my point");
+        assert_eq!(name_as_label("myPoint"), "my Point");
+        assert_eq!(name_as_label("ABCdef"), "AB Cdef");
+        assert_eq!(name_as_label("aBC"), "a BC");
+        assert_eq!(name_as_label("x2Go"), "x2 Go");
+        assert_eq!(name_as_label("snake_Case_x"), "snake Case x");
+        assert_eq!(name_as_label("the-FIFTH_one"), "the FIFTH one");
         assert_eq!(name_as_label("MyPoint"), "My Point");
         assert_eq!(name_as_label("_p1"), "");
         assert_eq!(name_as_label("A"), "A");

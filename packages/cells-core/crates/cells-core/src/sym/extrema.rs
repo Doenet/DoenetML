@@ -41,6 +41,10 @@ pub enum Pieces {
     /// One, on the whole line: a `<function>`'s formula, searched on its
     /// domain.
     One,
+    /// One searched by its values alone, without its derivative: a
+    /// function operator's (`<clampFunction>`), whose numerical function
+    /// is all the current core's search has of it.
+    Numeric,
     /// A piecewise function's, each on what of the domain is its own.
     Piecewise,
     /// A spline's (an interpolated function's): a piecewise function's
@@ -159,14 +163,27 @@ struct Formula {
     /// The derivative's every real root, in order, when it is a rational
     /// function the engine factors; none when undecided.
     exact: Option<Vec<f64>>,
+    /// Searched by its values alone ([`Pieces::Numeric`]): each value
+    /// rounded to 12 significant digits, so a stretch held at a bound
+    /// reads one value, as the current core's exact operator gives it,
+    /// where the formula's rounding (`x² - (x² - 4)`) would split it.
+    numeric: bool,
+    /// A clamp's bounds, searched by its function's values held between
+    /// them, as the current core's operator gives them exactly, where the
+    /// engine's spelling of it (`(|f - lo| - |f - hi| + lo + hi)/2`)
+    /// rounds a value held at a bound away from it far out.
+    clamp: Option<(f64, f64)>,
     sign: f64,
     env: HashMap<String, Complex64>,
 }
 
 impl Formula {
-    fn new(e: &Expr, var: &str, sign: f64) -> Formula {
+    fn new(e: &Expr, var: &str, sign: f64, numeric: bool) -> Formula {
+        let clamped = numeric.then(|| clamp_of(e)).flatten();
+        let clamp = clamped.as_ref().map(|&(_, lo, hi)| (lo, hi));
+        let e = clamped.as_ref().map_or(e, |(inner, _, _)| inner);
         let e = &exact_decimals(e);
-        let (d, exact) = if has_blank(e) {
+        let (d, exact) = if numeric || has_blank(e) {
             (None, None)
         } else {
             let d = me::derivative(e, var);
@@ -178,13 +195,21 @@ impl Formula {
             f: me::canonicalize(e),
             d,
             exact,
+            numeric,
+            clamp,
             sign,
             env: HashMap::with_capacity(1),
         }
     }
 
     fn f(&mut self, x: f64) -> f64 {
-        self.sign * real_at(&self.f, &mut self.env, &self.var, x)
+        let mut y = real_at(&self.f, &mut self.env, &self.var, x);
+        if let Some((lo, hi)) = self.clamp
+            && !y.is_nan()
+        {
+            y = y.clamp(lo, hi);
+        }
+        self.sign * if self.numeric { significant(y) } else { y }
     }
 
     /// Whether the formula's value at `x` is a complex number, which the
@@ -220,6 +245,45 @@ impl Formula {
 /// rational (`5.1` is `51/10`), as the current core's engine holds the
 /// numbers an author writes: a formula with a float in it has no exact
 /// critical points (`critical_points` declines an inexact coefficient).
+/// The function and bounds of a clamp as the engine spells one
+/// ([`Engine::clamp`]): `(|f - lo| - |f - hi| + lo + hi)/2`, `lo` below
+/// `hi`, both numbers.
+fn clamp_of(e: &Expr) -> Option<(Expr, f64, f64)> {
+    let constant = |e: &Expr| {
+        let v = real(e, &HashMap::new(), "", f64::NAN);
+        (!v.is_nan()).then_some(v)
+    };
+    let abs_minus = |e: &Expr| -> Option<(Expr, f64)> {
+        let Expr::Apply(f, xs) = e else { return None };
+        let ([Expr::Add(d)], true) = (xs.as_slice(), **f == Expr::sym("abs")) else {
+            return None;
+        };
+        let [inner, Expr::Neg(b)] = d.as_slice() else {
+            return None;
+        };
+        Some((inner.clone(), constant(b)?))
+    };
+    let Expr::Div(sum, two) = e else { return None };
+    let (Expr::Add(xs), Some(2.0)) = (&**sum, constant(two)) else {
+        return None;
+    };
+    let [a, Expr::Neg(b), lo, hi] = xs.as_slice() else {
+        return None;
+    };
+    let ((f, lo1), (g, hi1)) = (abs_minus(a)?, abs_minus(b)?);
+    let (lo, hi) = (constant(lo)?, constant(hi)?);
+    (f == g && lo1 == lo && hi1 == hi && lo <= hi).then_some((f, lo, hi))
+}
+
+/// `y` to 12 significant digits ([`Formula::numeric`]).
+fn significant(y: f64) -> f64 {
+    if !y.is_finite() || y == 0.0 {
+        return y;
+    }
+    let scale = 10f64.powi(11 - fmath::log10(y.abs()).floor() as i32);
+    (y * scale).round() / scale
+}
+
 fn exact_decimals(e: &Expr) -> Expr {
     let all = |xs: &[Expr]| xs.iter().map(exact_decimals).collect::<Vec<_>>();
     let one = |x: &Expr| Box::new(exact_decimals(x));
@@ -255,7 +319,7 @@ fn exact_critical_points(e: &Expr, var: &str) -> Option<Vec<f64>> {
     me::critical_points(e, var)?
         .iter()
         .map(|p| {
-            let v = me::evaluate_to_constant(p)?;
+            let v = super::engine::evaluate_to_constant(p)?;
             (v.im.abs() <= 1e-12 * v.re.abs().max(1.0) && v.re.is_finite()).then_some(v.re)
         })
         .collect()
@@ -751,7 +815,7 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
 /// searched on its domain, or, when `piecewise`, a piecewise function's
 /// pieces. None for a piece with no expression or variable.
 pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pieces) -> Minima {
-    let piecewise = of != Pieces::One;
+    let piecewise = !matches!(of, Pieces::One | Pieces::Numeric);
     let sign = if max { -1.0 } else { 1.0 };
     let xscale = if xscale.is_finite() && xscale > 0.0 {
         xscale
@@ -769,7 +833,7 @@ pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pie
             return Minima::default();
         };
         pieces.push(Piece {
-            formula: Formula::new(engine.expr(e), &var, sign),
+            formula: Formula::new(engine.expr(e), &var, sign, of == Pieces::Numeric),
             domain: &p[2..],
         });
     }
@@ -810,6 +874,12 @@ impl Engine {
         self.store(e)
     }
 
+    /// A list of points, a math cell (a curve's critical points).
+    pub(crate) fn points_value(&mut self, ps: &[(f64, f64)]) -> Handle {
+        let e = Expr::Seq(SeqKind::List, ps.iter().copied().map(point).collect());
+        self.store(e)
+    }
+
     /// The local extrema: the points of the lists `a` and `b` in order of
     /// their locations, as the current core sorts its minima and maxima
     /// together.
@@ -821,7 +891,7 @@ impl Engine {
         let mut all = entries(self.expr(a));
         all.extend(entries(self.expr(b)));
         let at = |p: &Expr| match p {
-            Expr::Seq(_, xs) if !xs.is_empty() => me::evaluate_to_constant(&xs[0])
+            Expr::Seq(_, xs) if !xs.is_empty() => super::engine::evaluate_to_constant(&xs[0])
                 .filter(|v| v.im == 0.0)
                 .map_or(f64::NAN, |v| v.re),
             _ => f64::NAN,

@@ -60,12 +60,6 @@ expect: { shows: "1: 3, 2: 5, 3: 7 36, 49, 64, 81" }
 name: from, to and length give the step
 doenetML: <p><repeatForSequence from="2" to="5" length="2" valueName="v"><number>$v</number></repeatForSequence></p>
 expect: { shows: "2, 5" }
-expectedFailures:
-    cells:
-        ref: "#3793"
-        reason: "to is ignored when a length is written: 2, 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -147,14 +141,6 @@ steps:
     - { do: typeMath, name: ex, value: "2", expect: { shows: "[2] [1], [3]" } }
     - { do: typeMath, name: ex, value: "3", expect: { shows: "[3] [1], [2]" } }
     - { do: typeMath, name: ex, value: "", expect: { shows: "[] [1], [2], [3]" } }
-expectedFailures:
-    cells:
-        ref: "#3003, #3602"
-        reason: "exclude on a <repeatForSequence> is refused (cells-unsupported-attribute), and a prefill naming the value is refused: error boxes"
-        fails:
-            - "shows"
-            - 'unexpected error cells-unsupported-attribute at "<repeatForSequence from=\"1\" to=\"3\" exclude='
-            - 'unexpected error cells-unsupported at "<mathInput prefill=\"$v\"/>"'
 ```
 
 ```yaml case

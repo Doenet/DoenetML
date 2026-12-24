@@ -65,6 +65,8 @@ jobs:
             # earns CI time: every other test checks native bits, and the two
             # differ in the last bit of some values; this is the one check of
             # the bits a student is graded on. About a minute once cached.
+            # tests/symbolic_number.rs too: a symbolic number never survives
+            # arithmetic, whatever NaN bits wasm32 gives (ADR 0139).
             - name: Run the determinism test on wasm32
               working-directory: packages/cells-core
               run: |
@@ -72,7 +74,7 @@ jobs:
                   version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
                   cargo install wasm-bindgen-cli --version "$version" --locked
                   CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER=wasm-bindgen-test-runner \
-                      cargo test -p cells-wasm --target wasm32-unknown-unknown --test determinism
+                      cargo test -p cells-wasm --target wasm32-unknown-unknown --test determinism --test symbolic_number
 
             # The public docs (the API, missing_docs denied) are only checked, so
             # they go first and the contributor docs (private items) overwrite them.
