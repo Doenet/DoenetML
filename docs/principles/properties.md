@@ -478,12 +478,6 @@ steps:
       name: mi
       value: 3y
       expect: { shows: "(3 y, 2) [3 y] 3 y" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
