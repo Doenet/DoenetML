@@ -717,6 +717,39 @@ impl<'a> SourceReader<'a> {
         Ok(point)
     }
 
+    /// A point's coordinates from tuple tokens `toks` (written text with
+    /// lists spliced into their entries, #4315): a pair as
+    /// [`Self::point_from_entries`] reads it, one or three entries each a
+    /// coordinate, none the blank. `None` when `toks` is no tuple.
+    pub(in crate::compile) fn coords_from_tokens(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        toks: &[Token],
+        src: MathSrc<'_>,
+    ) -> Result<Option<Vec<Source>>> {
+        if toks == [Token::LParen, Token::RParen] {
+            return Ok(Some(vec![Source::constant(crate::program::MISSING)]));
+        }
+        let Some(entries) = expr::tuple_entries(toks) else {
+            return Ok(None);
+        };
+        match entries.len() {
+            2 => Ok(Some(self.point_from_entries(ar, t, &entries, src)?.into())),
+            n if n > crate::limits::MAX_POINT_DIMS => {
+                Err(Error::Unsupported(format!("a point of {n} coordinates")))
+            }
+            _ => {
+                let mut out = Vec::with_capacity(entries.len());
+                for entry in &entries {
+                    let id = self.parse_tokens(ar, entry, src)?;
+                    out.push(self.plan_coord(ar, t, id, entry));
+                }
+                Ok(Some(out))
+            }
+        }
+    }
+
     /// The entries of `(a, b)` (`tuple_entries`), as two scalar sources.
     pub(in crate::compile) fn point_from_entries(
         &self,
