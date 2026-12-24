@@ -313,6 +313,29 @@ impl<'a> SourceReader<'a> {
         self.ordered_kind(ar, t, p)
     }
 
+    /// The sort or shuffle reference `p` names whole, by a path of names
+    /// alone.
+    pub(in crate::compile) fn names_an_order(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let el = &self.outlined(rt).elems[x.index()];
+        (el.node != NodeId::NONE && el.component_type.reads_literals_as_math()).then_some((rt, x))
+    }
+
     fn ordered_kind(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ValueKind> {
         use crate::components::ComponentType as T;
         let plan = &ar.refs[p.index()];
@@ -350,10 +373,13 @@ impl<'a> SourceReader<'a> {
             return kind_named(&written);
         }
         let (mut text, mut math, mut unknown) = (false, false, false);
+        // Booleans, and anything that is no boolean.
+        let (mut boolean, mut other) = (false, false);
         for &c in d.children(el.node) {
             match d.kind(c) {
                 NodeKind::Text => {
                     let s = d.str(c);
+                    other |= !s.trim().is_empty();
                     if s.split_whitespace()
                         .any(|w| !crate::components::operators::sort::decimal(w))
                     {
@@ -365,9 +391,14 @@ impl<'a> SourceReader<'a> {
                         "text" => Some(ValueKind::Text),
                         "math" => Some(ValueKind::Math),
                         "number" | "integer" => Some(ValueKind::Number),
+                        "boolean" => Some(ValueKind::Boolean),
                         "list" => named(d.attr_peek(c, "type")).and_then(|s| kind_named(&s)),
                         _ => None,
                     };
+                    match k {
+                        Some(ValueKind::Boolean) => boolean = true,
+                        _ => other = true,
+                    }
                     match k {
                         Some(ValueKind::Text) => text = true,
                         Some(ValueKind::Math) => math = true,
@@ -375,11 +406,13 @@ impl<'a> SourceReader<'a> {
                         _ => unknown = true,
                     }
                 }
-                NodeKind::Macro => unknown = true,
+                NodeKind::Macro => (unknown, other) = (true, true),
                 NodeKind::Other => {}
             }
         }
-        if text {
+        if boolean && !other {
+            Some(ValueKind::Boolean)
+        } else if text {
             Some(ValueKind::Text)
         } else if unknown {
             None

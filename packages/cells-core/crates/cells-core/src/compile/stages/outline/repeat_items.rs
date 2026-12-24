@@ -423,7 +423,21 @@ impl Outlining<'_> {
                 "boolean" => EntryKind::Boolean,
                 _ => EntryKind::Math,
             });
-            let item = if live_sequence {
+            // Over a sort of points, of booleans or of texts named by
+            // references: an item of its entries' type.
+            let ordered = (written.is_none()
+                && self.rd().names_an_order(&self.ar, t, p) == Some((rt, re)))
+            .then(|| {
+                let operands = self.list_refs(rt, re);
+                self.order_items(rt, re, &operands)
+            })
+            .flatten();
+            if ordered == Some(Role::ListPoint.ty()) {
+                self.settled.point_orders.insert((rt, re));
+            }
+            let item = if ordered.is_some() {
+                ordered
+            } else if live_sequence {
                 Some(crate::compile::stages::plan::item_type(EntryKind::Math))
             } else if let Some(kind) = written {
                 Some(crate::compile::stages::plan::item_type(kind))
