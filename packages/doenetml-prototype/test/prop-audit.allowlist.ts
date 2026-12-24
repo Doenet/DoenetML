@@ -85,7 +85,7 @@ export const UNREAD: Record<string, string> = {
     "fractionInput.disabled":
         "DoenetViewer does not draw it either (criterion 2: nothing the old viewer drew is missing)",
     "fractionInput.labelHasLatex":
-        "gap: the old viewer draws it and the prototype does not yet (criterion 2 audit, W: fix pending); DoenetViewer fractionInput.tsx:80 typesets the label",
+        "read only with a label (ownLabel, _labeled-input.tsx:196); the corpus's fractionInput cases have none",
     "graph.controlsPosition":
         "read only with addControls, which the corpus's case for this element does not write",
     "graph.graphicalDescendantsForControls":
@@ -94,10 +94,6 @@ export const UNREAD: Record<string, string> = {
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
     "graph.madeByReference":
         "internal to the core, and DoenetViewer does not read it either",
-    "graph.xTickScaleFactor":
-        "gap: the old viewer draws it and the prototype does not yet (criterion 2 audit, W: fix pending); DoenetViewer utils/jsxgraph.ts:264 scales the tick labels",
-    "graph.yTickScaleFactor":
-        "gap: the old viewer draws it and the prototype does not yet (criterion 2 audit, W: fix pending); DoenetViewer utils/jsxgraph.ts:264 scales the tick labels",
     "image.listItemInlineAlignment":
         "read only in a list item: the list item passes it through context, and the corpus's case for this element is not in a list",
     "image.renderInlineForListItem":

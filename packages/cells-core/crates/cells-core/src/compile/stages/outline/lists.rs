@@ -193,9 +193,16 @@ impl Outlining<'_> {
                         let error = Error::ListTypeUnknown(written).at_attr("type");
                         self.ar.warnings.push(Diagnostic::error(Some(node), &error));
                     }
-                    if let Some(t) = s.case_warning {
+                    if let Some((t, written)) = s.case_warning {
                         self.ar.warnings.push(Diagnostic {
                             attribute: Some("type".into()),
+                            args: crate::diagnostics::texts([
+                                ("kind", "value".to_string()),
+                                ("attribute", "type".to_string()),
+                                ("suggestion", t.clone()),
+                                ("value", written),
+                                ("componentType", "list".to_string()),
+                            ]),
                             ..Diagnostic::warning(
                                 "doenet-w0197",
                                 Some(node),
@@ -776,6 +783,12 @@ impl Outlining<'_> {
             // (a collect of texts makes a list of texts), not the list of
             // maths its values are read as elsewhere (#3847).
             if let Some(x) = self.collect_named_whole(t, p) {
+                items.push(entry(x).unwrap_or(x));
+                continue;
+            }
+            // The items a component makes, by their name on it (a
+            // `<regularPolygon>`'s `$rp.vertices`, CORE-REQUESTS row 230).
+            if let Some(x) = rd.names_all_items(&self.ar, t, p) {
                 items.push(entry(x).unwrap_or(x));
                 continue;
             }

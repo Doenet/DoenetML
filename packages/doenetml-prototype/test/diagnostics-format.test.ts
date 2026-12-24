@@ -89,6 +89,26 @@ describe("the editor's diagnostics", () => {
         expect(line.message).toBe("unknown reference '$nope'");
     });
 
+    it("shows the worker's English for a code on CORE_MESSAGE_ONLY_CODES", () => {
+        // doenet-w0203 is on @doenet/i18n's list (#4800). A Spanish entry
+        // for it, filled, is used only once the code is off the list.
+        const w0203: DiagnosticRecord = {
+            type: "warning",
+            code: "doenet-w0203",
+            args: { source: "b" },
+            message: "the worker's English",
+        };
+        const format = formatterFor("es", {
+            es: "boolean-number-mix = mezcla { $source }",
+        });
+        expect(lines([w0203], format)[0].message).toBe("the worker's English");
+        const [off] = lines([w0203], format, {
+            ...DIAGNOSTIC_POLICY,
+            messageOnly: new Set(),
+        });
+        expect(stripBidiIsolates(off.message)).toBe("mezcla b");
+    });
+
     it("keeps the worker's English for a code the catalogs do not know", () => {
         const [line] = lines([uncoded], formatterFor("es", ES));
         expect(line).toEqual({

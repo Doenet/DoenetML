@@ -74,6 +74,8 @@ fn a_label_position_is_sent() {
         ("circle", ""),
         ("parabola", ""),
         ("point", "(1,2)"),
+        ("bestFitLine", ""),
+        ("piecewiseFunction", "<function>x</function>"),
     ] {
         let source = format!(
             r#"<graph><{tag} labelPosition="lowerLeft">{inner}<label>P</label></{tag}></graph>"#

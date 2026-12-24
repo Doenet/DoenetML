@@ -46,6 +46,14 @@ pub use vector::{
     MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
 };
 
+/// Whether the mask of what an operator's inverse may write
+/// ([`OpSpec::writes`]) has input `k`: its bit, or bit 63 for every input
+/// from the 64th on, since an operator that writes so many writes each
+/// the same way (a sort's entry, its operand; a math, its references).
+pub(crate) fn writes_input(mask: u64, k: usize) -> bool {
+    mask & (1 << k.min(63)) != 0
+}
+
 /// What a cell's `f64` means: a number, a string id into the document's string
 /// table, or an expression handle in the symbolic engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]

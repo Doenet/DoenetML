@@ -1092,6 +1092,27 @@ impl<'a> SourceReader<'a> {
         (k >= 1).then_some(Some(k))
     }
 
+    /// The type of the items reference `p`, planned from `t`, names all of
+    /// by their name on what makes them (`$rp.vertices` of a
+    /// `<regularPolygon>`, ADR 0091), where it names them so.
+    pub(in crate::compile) fn names_all_items(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ComponentType> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.node == NodeId::NONE {
+            return None;
+        }
+        let (rt, e) = self.static_target(ar, t, p)?;
+        let &last = self.dast.macro_path(plan.node).last()?;
+        let el = &self.outlined(rt).elems[e.index()];
+        let name = self.dast.strings.get(last).trim();
+        (last != el.name && self.item_by_name(rt, e, name) == Some(None))
+            .then(|| el.component_type.def().item.map(|i| i.ty))?
+    }
+
     /// The plan of reference `m` that names nothing, its error given: the
     /// missing value, and a box in its place in content.
     pub(in crate::compile) fn nothing(&self, ar: &mut Arenas, m: NodeId) -> RefId {
