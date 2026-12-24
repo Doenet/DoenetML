@@ -300,6 +300,19 @@ impl Outlining<'_> {
     /// outlined into a template of its own, with the iteration names it or
     /// the referent gives, then the children written inside the copy.
     pub(super) fn rebuild_repeat(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        self.rebuild_repeat_of(t, e, None)
+    }
+
+    /// [`Self::rebuild_repeat`], of repeat `known` when the caller knows
+    /// which its extend names: a case's element through the path a copy
+    /// of a conditional's interface name takes (ADR 0143, decision 3),
+    /// which names no one repeat by itself.
+    pub(super) fn rebuild_repeat_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        known: Option<(TemplateId, ElemId)>,
+    ) -> Result<()> {
         let d = self.dast;
         let not_a_repeat = || {
             Error::Banned(
@@ -333,7 +346,7 @@ impl Outlining<'_> {
         };
         let plan = &self.ar.refs[p.index()];
         let target = (plan.prop.is_none() && plan.entries.is_empty())
-            .then(|| self.rd().static_target(&self.ar, t, p))
+            .then(|| known.or_else(|| self.rd().static_target(&self.ar, t, p)))
             .flatten()
             .filter(|&(rt, re)| self.rebuilds(rt, re));
         let Some((rt, re)) = target else {
