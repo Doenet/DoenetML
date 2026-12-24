@@ -2102,18 +2102,10 @@ steps:
               - { name: p, shows: "＿, ＿" }
           diagnostics:
               - { level: error, marks: '<collect name="q" from="$g"/>', code: doenet-w0252 }
-    - do: load
-      doenetML: |
-          <group name="g"><math>1</math><math>2</math></group><collect name="x" from="$g"/><p name="p">[$x]</p>
-      expect:
-          showsOf:
-              - { name: p, shows: "[＿]" }
-          diagnostics:
-              - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
 expectedFailures:
     js:
         ref: "#3872, #4683"
-        reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank, in a branch or not; a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
+        reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank; a collection reading it in a branch adds a warning that its type can't be read (w0224), with one at $q[1]"
         fails:
             - 'after the load: p shows'
             - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
@@ -2148,9 +2140,6 @@ expectedFailures:
             - 'after step 11 (load): unexpected warning doenet-w0252 at "<collect name=\"q\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
             - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
             - 'after step 11 (load): unexpected warning doenet-w0181 at "$q[1]": `$q[1]`: the `<collect>` has no items.'
-            - 'after step 12 (load): p shows'
-            - 'after step 12 (load): no error at "<collect name=\"x\" from=\"$g\"/>"'
-            - 'after step 12 (load): unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
     cells:
         ref: "#4671, #3847"
         reason: "the reference to the name is reported again (e0094 against the collect in error, or cells-unsupported for a collect in both branches) and shows that error's box, not a blank, also where the case shows blanks; a repeat over the collect, and an index into it, are refused"
@@ -2175,6 +2164,26 @@ expectedFailures:
             - 'after step 11 (load): p shows'
             - "after step 11 (load): unexpected error cells-not-indexable at \"$q[1]\": '$q' is"
             - "after step 11 (load): unexpected error doenet-e0094 at \"$cc.x\": 'x' changes type with the branch of 'cc': 'x' is"
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.4, DIAGNOSTICS-2.5]
+name: a reference to a collect with no componentType, outside a branch, is a blank, and the collect is the one error
+doenetML: |
+    <group name="g"><math>1</math><math>2</math></group><collect name="x" from="$g"/><p name="p">[$x]</p>
+expect:
+    showsOf:
+        - { name: p, shows: "[＿]" }
+    diagnostics:
+        - { level: error, marks: '<collect name="x" from="$g"/>', code: doenet-w0252 }
+expectedFailures:
+    js:
+        ref: "#3872"
+        reason: "a collect with no componentType is a warning (w0252), not an error, with no box, and a reference to it shows nothing, not a blank"
+        fails:
+            - 'after the load: p shows'
+            - 'after the load: no error at "<collect name=\"x\" from=\"$g\"/>"'
+            - 'after the load: unexpected warning doenet-w0252 at "<collect name=\"x\" from=\"$g\"/>": This `<collect>` has no `componentType`, so it collects nothing. Write which components to collect, such as `componentType="math"`.'
 ```
 
 ```yaml case
