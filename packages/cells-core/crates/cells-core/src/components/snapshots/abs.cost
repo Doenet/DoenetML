@@ -9,7 +9,7 @@ a math reading it over an expression reads its expression: cells 27 · essential
 it reads back as a math: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 its shape reads back as a math's: cells 28 · essential 0 · constant 28 · instrs 0 · components 12
 its text is read as a math's: cells 17 · essential 0 · constant 17 · instrs 0 · components 8
-refused: a reading written with a reference: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
+refused: a reading written with a reference: cells 9 · essential 0 · constant 9 · instrs 0 · components 3
 it simplifies and expands as a math: cells 16 · essential 0 · constant 16 · instrs 0 · components 8
 refused: a simplify it does not name: cells 9 · essential 0 · constant 9 · instrs 0 · components 3
 it reads the references it names as function symbols: cells 23 · essential 0 · constant 23 · instrs 0 · components 8

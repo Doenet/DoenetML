@@ -2016,10 +2016,15 @@ impl Engine {
     /// `5` and `-5`, not `3+4`.
     pub fn is_number(&self, h: Handle) -> bool {
         // A finite one, as the current core's `Number.isFinite(tree)`: NaN
-        // (a number operator's value that is none) is no number.
+        // (a number operator's value that is none) is no number. A fraction
+        // of integers is a quotient there, `152/3`, not a number (#2987);
+        // a decimal is one.
+        let number = |n: &Number| {
+            n.to_f64().is_finite() && !matches!(n, Number::Rat(_, _, me::num::Spelling::Fraction))
+        };
         match &self.exprs[h.index()] {
-            Expr::Num(n) => n.to_f64().is_finite(),
-            Expr::Neg(x) => matches!(&**x, Expr::Num(n) if n.to_f64().is_finite()),
+            Expr::Num(n) => number(n),
+            Expr::Neg(x) => matches!(&**x, Expr::Num(n) if number(n)),
             _ => false,
         }
     }
