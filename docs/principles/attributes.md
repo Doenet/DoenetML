@@ -449,7 +449,8 @@ of the attribute's type would be, and is recomputed whenever a reference changes
 
 **Related.** ATTRIBUTES-1.2, ATTRIBUTES-2.3, VALUES-1.1.
 
-**Status.** Holds.
+**Status.** Known violations: #3010 (the cells core refuses an expression in a point's `hide`, and
+a reference in a sideBySide's `widths`, an error with a box).
 
 **Cases.**
 
@@ -473,6 +474,29 @@ steps:
       name: x
       value: "3"
       expect: { shows: "[3] three" }
+```
+
+```yaml case
+principle: boolean.logic
+name: a point's hide written as not a reference is recomputed
+doenetML: <booleanInput name="bi"/><graph><point name="P" hide="not $bi">(1,2)</point></graph>
+expect: { shows: "[false] [graph:]", references: [{ ref: $P.hide, value: true }] }
+steps:
+    - do: setBoolean
+      name: bi
+      value: true
+      expect: { shows: "[true] [graph: point]", references: [{ ref: $P.hide, value: false }] }
+expectedFailures:
+    cells:
+        ref: "#3010"
+        reason: "hide on a point written as an expression is refused, cells-banned, with an error box"
+        fails:
+            - "after the load: shows"
+            - "after the load: $P.hide is"
+            - 'after the load: unexpected error cells-banned at "<point name=\"P\" hide=\"not $bi\">(1,2)</point>"'
+            - "after step 1 (setBoolean): shows"
+            - "after step 1 (setBoolean): $P.hide is"
+            - 'after step 1 (setBoolean): unexpected error cells-banned at "<point name=\"P\" hide=\"not $bi\">(1,2)</point>"'
 ```
 
 ```yaml case
