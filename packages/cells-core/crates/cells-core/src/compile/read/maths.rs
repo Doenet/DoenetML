@@ -157,7 +157,7 @@ impl SourceReader<'_> {
         let binds = ar.formula_binds.clone();
         // A `<math>`'s own text is one value, where a list outside
         // brackets is a type mismatch (LISTS-1.7).
-        let one_value = mt.read.is_some();
+        let one_value = mt.read.is_some() || ar.one_value_math;
         self.resolve_tokens_at(ar, t, scope, &mt.toks, &mt.macros, 0, &binds, one_value)
     }
 
@@ -387,27 +387,44 @@ impl SourceReader<'_> {
                 && (self.dast.kind(m) == NodeKind::Macro
                     || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
                 && (products || self.names_a_list_value(ar, t, p))
-                && !placeholder_bracketed(toks, k)
+                && !placeholder_an_entry(toks, k)
             {
                 let display = self.dast.macro_display(m);
                 ar.mix_ref(p, &list_in_math(&display))
             } else {
                 p
             };
+            // An empty list among an interval's endpoints: a blank in its
+            // place, with the info as alone in brackets (LISTS-2.9).
+            if placeholder_endpoint(toks, k)
+                && self.names_empty_list(ar, t, p)
+                && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
+            {
+                let display = self.dast.macro_display(m);
+                ar.warn(
+                    m,
+                    "doenet-i0064",
+                    &format!(
+                        "`{}` is an empty list: among an interval's endpoints it leaves a blank in its place",
+                            written(&display)
+                    ),
+                );
+            }
             if let Some(bracket) = placeholder_bracket(toks, k) {
                 // A list written with nothing in it, all a pair of round,
                 // square or angle brackets holds: no tuple of no entries,
                 // the blank, with an info (doenet-i0064, LISTS-2.9).
                 if matches!(bracket, Bracketed::Alone(shape) if shape != crate::sym::Shape::Set)
                     && self.names_empty_list(ar, t, p)
-                    && self.dast.kind(m) == NodeKind::Macro
+                    && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 {
                     let display = self.dast.macro_display(m);
                     ar.warn(
                         m,
                         "doenet-i0064",
                         &format!(
-                            "`${display}` is an empty list: in brackets it gives no entries there"
+                            "`{}` is an empty list: in brackets it gives no entries there",
+                            written(&display)
                         ),
                     );
                 }
@@ -1458,6 +1475,16 @@ impl SourceReader<'_> {
             return false;
         };
         let el = &self.outlined(rt).elems[x.index()];
+        // A sequence of a literal length 0 (LISTS-2.9).
+        if crate::components::values::sequence::is_static_sequence(el.component_type)
+            && el.node != NodeId::NONE
+        {
+            return self
+                .dast
+                .attr_peek(el.node, "length")
+                .and_then(|a| self.attr_text(a))
+                .is_some_and(|v| v.trim() == "0");
+        }
         el.node != NodeId::NONE
             && (crate::components::values::list::is_list(el.component_type)
                 || matches!(
@@ -1494,6 +1521,28 @@ fn placeholder_bracketed(toks: &[Token], k: usize) -> bool {
     true
 }
 
+/// Whether placeholder `k` (0-based, in order) of math tokens `toks` is
+/// an entry directly inside a pair of brackets, of any kinds (an
+/// interval's too): alone between them or between commas, `($l, 7]`, as
+/// a list gives its items (LISTS-2.9). Beside an operator or a value in
+/// them, `($l + 1)`, it is not (LISTS-1.7).
+fn placeholder_an_entry(toks: &[Token], k: usize) -> bool {
+    let Some(i) = toks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| matches!(t, Token::Cell(p) if *p == RefId::NONE))
+        .nth(k)
+        .map(|(i, _)| i)
+    else {
+        return true;
+    };
+    let before = i > 0 && (toks[i - 1].opens() || toks[i - 1] == Token::Comma);
+    let after = toks
+        .get(i + 1)
+        .is_some_and(|t| t.closes() || *t == Token::Comma);
+    before && after && placeholder_bracketed(toks, k)
+}
+
 /// Where placeholder `k` (0-based, in order) of math tokens `toks` sits
 /// among brackets, when directly inside a pair (LISTS-2.9): alone between
 /// them, `($l)`, or one entry among others, `($l, 7)`. `None` elsewhere,
@@ -1505,8 +1554,54 @@ fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
         .filter(|(_, t)| matches!(t, Token::Cell(p) if *p == RefId::NONE))
         .nth(k)?
         .0;
-    // The bracket that opens the group the placeholder sits in, and the
-    // one that closes it.
+    let (open, close) = enclosing(toks, i)?;
+    let kind = match (&toks[open], &toks[close]) {
+        (Token::LParen, Token::RParen) => Shape::Tuple,
+        (Token::Open('['), Token::Close(']')) => Shape::Array,
+        (Token::Open('{'), Token::Close('}')) => Shape::Set,
+        (Token::Open('⟨'), Token::Close('⟩')) => Shape::AltVector,
+        _ => return None,
+    };
+    // Alone in a function's parentheses (`max($l)`): its arguments, as
+    // among other arguments (#4315).
+    let called = kind == Shape::Tuple
+        && open > 0
+        && matches!(&toks[open - 1], Token::Ident(f)
+            if expr::Func::named(f).is_some() || matches!(f.as_str(), "sum" | "prod"));
+    // Alone in braces the engine reads a set of it, which the build
+    // splices its items into, as among other entries.
+    if open + 1 == i && i + 1 == close && kind != Shape::Set && !called {
+        return Some(Bracketed::Alone(kind));
+    }
+    let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
+    let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
+    (before && after).then_some(Bracketed::Entry)
+}
+
+/// Whether placeholder `k` (0-based, in order) of math tokens `toks` is
+/// an endpoint of an interval, between a round and a square bracket,
+/// `($l, 7]`: an empty list there leaves a blank in its place.
+fn placeholder_endpoint(toks: &[Token], k: usize) -> bool {
+    let Some(i) = toks
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| matches!(t, Token::Cell(p) if *p == RefId::NONE))
+        .nth(k)
+        .map(|(i, _)| i)
+    else {
+        return false;
+    };
+    enclosing(toks, i).is_some_and(|(open, close)| {
+        matches!(
+            (&toks[open], &toks[close]),
+            (Token::LParen, Token::Close(']')) | (Token::Open('['), Token::RParen)
+        )
+    })
+}
+
+/// The brackets that open and close the group token `i` of `toks` sits
+/// in, directly.
+fn enclosing(toks: &[Token], i: usize) -> Option<(usize, usize)> {
     let mut depth = 0u32;
     let mut open = None;
     for j in (0..i).rev() {
@@ -1534,22 +1629,7 @@ fn placeholder_bracket(toks: &[Token], k: usize) -> Option<Bracketed> {
             depth -= 1;
         }
     }
-    let close = close?;
-    let kind = match (&toks[open], &toks[close]) {
-        (Token::LParen, Token::RParen) => Shape::Tuple,
-        (Token::Open('['), Token::Close(']')) => Shape::Array,
-        (Token::Open('{'), Token::Close('}')) => Shape::Set,
-        (Token::Open('⟨'), Token::Close('⟩')) => Shape::AltVector,
-        _ => return None,
-    };
-    // Alone in braces the engine reads a set of it, which the build
-    // splices its items into, as among other entries.
-    if open + 1 == i && i + 1 == close && kind != Shape::Set {
-        return Some(Bracketed::Alone(kind));
-    }
-    let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
-    let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
-    (before && after).then_some(Bracketed::Entry)
+    Some((open, close?))
 }
 
 /// The warning for list `$display` read as one value in math, outside
