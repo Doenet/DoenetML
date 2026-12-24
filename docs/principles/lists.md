@@ -4931,15 +4931,6 @@ doenetML: <p><sum>1 <point>(1,2)</point></sum> | <mean>1 <point>(1,2)</point></m
 expect:
     shows: "1 + ( 1, 2 ) | \\frac{1 + ( 1, 2 )}{2} | \\operatorname{max}( 1, ( 1, 2 ) )"
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#4395"
-        reason: "cells-arity-mismatch at each tag: error boxes"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<sum>1 <point>(1,2)</point></sum>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<mean>1 <point>(1,2)</point></mean>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<max>1 <point>(1,2)</point></max>"'
 ```
 
 ```yaml case
