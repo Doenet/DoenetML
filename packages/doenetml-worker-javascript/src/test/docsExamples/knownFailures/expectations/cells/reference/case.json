@@ -13,13 +13,5 @@
             "after step 2 (typeMath): unexpected error doenet-w0104 at \"$case1.conditionSatisfied\"",
             "after step 2 (typeMath): unexpected error doenet-w0104 at \"$case2.conditionSatisfied\""
         ]
-    },
-    "reference/case.mdx#b7c3ecbf9d": {
-        "ref": "#3536",
-        "reason": "a list of one isn't equal to its entry, so no case shows after a choice",
-        "fails": [
-            "after step 1 (choose): shows",
-            "after step 2 (choose): shows"
-        ]
     }
 }

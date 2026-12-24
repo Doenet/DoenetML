@@ -179,15 +179,6 @@ doenetML: |
 expect: { shows: "9, 10, x: 2, 1, 1 | 2 x: 3 | apple, fig: 2, 1 | (1, 2), (3, 4): 2, 1 1, 2, 10 | 1, 2, 10 | \\frac{1}{2}, x | 1, x | 1, 2 | a, b" }
 steps:
     - { do: reload, expect: { shows: "9, 10, x: 2, 1, 1 | 2 x: 3 | apple, fig: 2, 1 | (1, 2), (3, 4): 2, 1 1, 2, 10 | 1, 2, 10 | \\frac{1}{2}, x | 1, x | 1, 2 | a, b" } }
-expectedFailures:
-    cells:
-        ref: "#4180, #4538"
-        reason: "the categories are in another order, and a sort of a tally's categories is an arity error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<sort>$u1.categories</sort>": prop ''args'' of '
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<sort>$u1.categories</sort>": prop ''args'' of '
 ```
 
 ### tally.categories: `categories` names the categories, in its order
