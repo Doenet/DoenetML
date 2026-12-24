@@ -40,3 +40,17 @@ fn a_displacement_from_the_vectors_own_end_is_no_cycle() {
         assert_eq!(text(&load(&src).unwrap(), "t"), shows, "{ends}");
     }
 }
+
+#[test]
+fn a_symbol_goes_through_an_index_from_an_input() {
+    let mut doc = load(
+        r#"<graph><polygon name="pg" vertices="(2,-3) (a,4) (-3,4)"/></graph>
+        <mathInput name="n" prefill="2"/><mathInput name="mi" bindValueTo="$pg.vertices[$n].x"/>
+        <p name="t">$pg.vertices[$n]|$pg.vertices[$n].x|$pg.vertices[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "(a, 4)|a|(a, 4)");
+    let to = req(&doc, "mi", "value", 5.0);
+    assert!(doc.request(&[to]).dropped.is_empty());
+    assert_eq!(text(&doc, "t"), "(5, 4)|5|(5, 4)");
+}

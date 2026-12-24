@@ -811,6 +811,7 @@ impl Op {
         for (k, x) in out.iter_mut().enumerate() {
             *x = match v.passes(k) {
                 Some(i) => cells[operands[i].index()],
+                None if v.picks() => *x,
                 None => unsymbolic(*x),
             };
         }

@@ -282,6 +282,7 @@ pub(crate) fn differs(new: f64, old: f64) -> bool {
         && !(new.is_nan()
             && old.is_nan()
             && is_missing(new) == is_missing(old)
+            && (new.to_bits() == WHOLE.to_bits()) == (old.to_bits() == WHOLE.to_bits())
             && symbolic_handle(new) == symbolic_handle(old))
 }
 

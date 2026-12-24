@@ -2695,6 +2695,13 @@ impl VecOp {
         }
     }
 
+    /// Whether its output is one of its inputs, as it is, chosen by a cell:
+    /// a symbolic number passes through it, and a write of one back (`a` of
+    /// `$pg.vertices[$k]`, ADR 0139).
+    pub fn picks(&self) -> bool {
+        matches!(self, VecOp::Choose { .. } | VecOp::ChooseY { .. })
+    }
+
     /// Whether a missing input makes every output missing (ADR 0046): a
     /// shape, a projection, a fit or a numeric or boolean reduction made
     /// from a missing value is missing. A choice, a selection, a reorder
