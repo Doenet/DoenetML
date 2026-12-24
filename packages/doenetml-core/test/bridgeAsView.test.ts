@@ -157,7 +157,13 @@ describe("flat DAST", () => {
                 variables: ["x", "y"],
                 numInputs: 2,
                 numOutputs: 1,
-                domain: null,
+                // One interval per input, as the JS core's (CORE-REQUESTS
+                // row 194); an infinite end is written as math reads it.
+                domain: [0, 1].map(() => [
+                    "interval",
+                    ["tuple", { $: "-Inf" }, { $: "Inf" }],
+                    ["tuple", false, false],
+                ]),
                 component: 0,
             },
         ]);

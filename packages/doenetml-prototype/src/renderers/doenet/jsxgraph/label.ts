@@ -1,4 +1,5 @@
 import type * as JSG from "jsxgraph";
+import { asText } from "../_view-values";
 
 /**
  * The label a graph object draws (#3344), as `DoenetViewer`'s objects draw
@@ -161,7 +162,7 @@ export function labelPlacement(
     labelPosition: string | undefined,
 ): Placement {
     // Any case, as the core reads it (`upperRight`).
-    const position = (labelPosition ?? "").trim().toLowerCase();
+    const position = (asText(labelPosition) ?? "").trim().toLowerCase();
     if (kind === "point") {
         return POINT[position] ?? POINT.upperright;
     }
@@ -219,7 +220,7 @@ function labelKey(
     color: string,
     textColor: string,
 ): string | null {
-    const text = props.labelForGraph ?? "";
+    const text = asText(props.labelForGraph) ?? "";
     if (text === "") return null;
     return JSON.stringify([
         text,
@@ -277,7 +278,7 @@ export function syncLabel(
     } as JSG.GeometryElementAttributes);
     element.setAttribute({ withLabel: true });
     element.label?.setAttribute(settings);
-    element.setName(props.labelForGraph!);
+    element.setName(asText(props.labelForGraph) ?? "");
     if (element.label) {
         element.label.needsUpdate = true;
         element.label.update();

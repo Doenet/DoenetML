@@ -32,6 +32,12 @@ declare global {
          * simply reports no palettes.
          */
         getDoenetStylePalettes?: () => unknown[];
+        /**
+         * The keyboard keys protocol the bundle speaks
+         * (`KEYBOARD_KEYS_PROTOCOL` of `@doenet/virtual-keyboard`), defined
+         * by bundles that speak one. Feature-detected like the palettes.
+         */
+        doenetKeyboardKeys?: unknown;
     }
 }
 
@@ -438,6 +444,7 @@ function installSharedCorePortProvider() {
         messageParentFromViewer({
             iframeReady: true,
             stylePalettes: readStylePalettesFromBundle(),
+            keyboardKeys: readKeyboardKeysFromBundle(),
         });
     } else {
         messageParentFromViewer({
@@ -474,6 +481,12 @@ function readStylePalettesFromBundle(): unknown[] | null {
         );
         return null;
     }
+}
+
+/** The keyboard keys protocol the bundle speaks, or 0 for none. */
+function readKeyboardKeysFromBundle(): number {
+    const version = window.doenetKeyboardKeys;
+    return typeof version === "number" ? version : 0;
 }
 
 /**

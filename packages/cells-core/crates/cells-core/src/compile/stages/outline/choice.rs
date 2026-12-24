@@ -728,9 +728,9 @@ impl Outlining<'_> {
                 }
                 _ => p,
             };
-            let (rt, re) = self
-                .rd()
-                .static_target(&self.ar, t, p)
+            let known = self.choice_extend_target.take();
+            let (rt, re) = known
+                .or_else(|| self.rd().static_target(&self.ar, t, p))
                 .ok_or_else(refused)?;
             if pending.contains(&(rt, re)) && depth < 16 {
                 self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);

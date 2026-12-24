@@ -19,6 +19,9 @@ import { ClickToToggle, DisclosureButton } from "./_disclosure";
 import "../../../../doenetml/src/Viewer/renderers/section.css";
 import { useCoreAction } from "./_core-action";
 
+/** What a division may be drawn as (its view's `containerTag`). */
+const CONTAINER_TAGS = ["section", "article", "aside", "div"] as const;
+
 type DivisionData = {
     props: {
         /**
@@ -241,7 +244,13 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         codeNumber: codeNumber ?? "",
     });
 
-    const Container = node.data.props.containerTag ?? "section";
+    // Only the elements a division is drawn as: another value would be no
+    // element at all.
+    const Container = CONTAINER_TAGS.includes(
+        node.data.props.containerTag as never,
+    )
+        ? node.data.props.containerTag!
+        : "section";
     // One below the division it is in, an aside's too (aside.depth,
     // #4149), where the JS core fixes an aside's at 3 (#4152).
     const level = Math.min(Math.max(node.data.props.divisionDepth ?? 1, 0), 5);
