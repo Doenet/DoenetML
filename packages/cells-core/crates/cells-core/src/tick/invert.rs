@@ -740,7 +740,9 @@ impl RequestEngine<'_> {
                     let writes = produced.writes.iter_mut().map(|(_, x)| x);
                     let points = produced.groups.iter_mut().flatten();
                     for x in writes.chain(points.flat_map(|p| &mut p.values)) {
-                        *x = crate::program::unsymbolic(*x);
+                        if !v.picks() {
+                            *x = crate::program::unsymbolic(*x);
+                        }
                     }
                     ok
                 }

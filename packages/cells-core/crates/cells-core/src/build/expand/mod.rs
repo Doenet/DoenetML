@@ -2774,6 +2774,29 @@ impl<'c> Builder<'c> {
         if let Some(p) = settings_from
             && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
         {
+            // An item of a repeat over a list: its entry's row, where the
+            // list has made them.
+            let row = match &self.compiled.plans.refs[p.index()].entries[..] {
+                [entry]
+                    if matches!(
+                        entry.index.terms[..],
+                        [crate::compile::ir::IndexTerm::Iter(_)]
+                    ) =>
+                {
+                    let k = self.index_value(&entry.index, inst.scope);
+                    let s = self.components.child_start[owner.index()] as usize;
+                    let n = self.components.child_count[owner.index()] as usize;
+                    (self.components.shape(owner).entry_row().is_some())
+                        .then(|| {
+                            let rows = &self.components.child_list[s..s + n];
+                            rows.get(usize::try_from(k).ok()?.checked_sub(1)?)?
+                                .as_comp()
+                        })
+                        .flatten()
+                }
+                _ => None,
+            };
+            let owner = row.unwrap_or(owner);
             self.components.settings_from.insert(comp, owner);
             if let Some(rp) = prop {
                 self.note_response_copy(comp, owner, rp.sel);

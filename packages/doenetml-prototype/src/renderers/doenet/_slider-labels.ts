@@ -9,13 +9,15 @@ import me from "math-expressions";
  * component, which the prototype doesn't load.
  *
  * Each label's `value` is the index of its step, as the old renderer's
- * range input counts.
+ * range input counts. A rotated label (`rotateTickLabels`) takes 20px,
+ * whatever its length, as the old renderer's `findMaxValueWidth` says.
  */
 export function sliderLabels(
     from: number,
     to: number,
     step: number,
     inputWidth: number,
+    rotated = false,
 ): { index: number; label: string }[] {
     if (!(step > 0) || !Number.isFinite(from) || !Number.isFinite(to)) {
         return [];
@@ -41,7 +43,7 @@ export function sliderLabels(
             roundToDecimals(from + step * i * dInd, roundDecimals),
         );
     }
-    const maxValueWidth = maxLabelWidth(pointsToTest);
+    const maxValueWidth = rotated ? 20 : maxLabelWidth(pointsToTest);
 
     if (inputWidth >= maxValueWidth * numItems) {
         return Array.from({ length: numItems }, (_, index) => ({

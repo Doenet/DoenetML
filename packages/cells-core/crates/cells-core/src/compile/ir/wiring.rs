@@ -226,7 +226,9 @@ impl Wire {
     /// anything else what it computes.
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
-            Source::Leaf(Leaf::Given(..)) => Wire {
+            // Math text too: a coordinate written as a symbol, `(2x, 2)`,
+            // holds what is written to it.
+            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Math(_)) => Wire {
                 source,
                 given: Some(id),
             },
@@ -827,9 +829,16 @@ impl ElemWiring {
     /// `<textInput>` holds), or state the planner adds (an input's edit,
     /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
     /// not when a setting: a text setting a copy doesn't write (a
-    /// `<video>`'s `size`) follows the copy's own settings.
-    pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
+    /// `<video>`'s `size`) follows the copy's own settings. A coordinate
+    /// written as a symbol (`(2x, 2)`, one of `coords`) is as a number is.
+    pub(in crate::compile) fn is_given(
+        &self,
+        port: Port,
+        id: GivenId,
+        coords: &crate::fx::HashSet<ExprId>,
+    ) -> bool {
         match self.props[port.index()] {
+            Some(Source::Flow(Flow::Math(x))) => coords.contains(&x),
             Some(Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
