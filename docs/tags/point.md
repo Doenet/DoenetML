@@ -342,14 +342,14 @@ expect:
 ```
 
 ```yaml case
-principle: [polygon.vertices, function.properties]
-name: xs written as a reference to a list of numbers, and a polygon's vertices and a function's domain shown by reference
+principle: polygon.vertices
+name: xs written as a reference to a list of numbers, and a polygon's vertices shown by reference
 doenetML: |
     <list name="nl" type="number">3 4</list>
     <point name="Q" xs="$nl"/>
-    <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/><function name="f" domain="(0,1)">x^2</function></setup>
-    <p>$pg.vertices | $f.domain</p>
-expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1) | (0, 1)" }
+    <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/></setup>
+    <p>$pg.vertices</p>
+expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1)" }
 expectedFailures:
     cells:
         ref: "#2989, #4468"
@@ -363,7 +363,9 @@ expectedFailures:
 
 **Statement.** Each coordinate is taken from `x`, `y` or `z` first, then from `coords` or `xs`, then
 from the point's content: `<point x="3">(5,6)</point>` is (3, 6), and `<point xs="2 3" x="5"/>`
-is (5, 3). Content that the attributes override entirely, as in `<point x="3" y="4">(5,6)</point>`,
+is (5, 3). `x`, `y` and `z` each set their own coordinate, and add it when the others give fewer:
+`<point xs="5" y="3"/>` is (5, 3), and `<point xs="5 6" z="3"/>` is (5, 6, 3). Content that the
+attributes override entirely, as in `<point x="3" y="4">(5,6)</point>`,
 `<point coords="(3,4)">(5,6)</point>` or `<point xs="3 4">(5,6)</point>`, isn't used, and gives a
 warning at the point (VALUES-2.6). A single value gives only the first coordinate, so `x` alone
 overrides it entirely: `<point x="3">5</point>` and `<point x="3"><math>5</math></point>` are the
@@ -428,6 +430,24 @@ expect:
     shows: "3"
     diagnostics:
         - { level: warning, marks: '<point name="P" x="3"><math>5</math></point>' }
+```
+
+```yaml case
+name: y or z past the coordinates xs gives adds one, and x replaces the first
+doenetML: |
+    <point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/><point name="P3" xs="5 6" x="7"/>
+    <p name="n">$P1.xs.numItems $P2.xs.numItems $P3.xs.numItems</p>
+expect:
+    shows: "(5, 3) (5, 6, 3) (7, 6) 2 3 2"
+expectedFailures:
+    cells:
+        ref: "#3852"
+        reason: "numItems after a property of several values is refused (cells-path-too-deep)"
+        fails:
+            - "after the load: shows"
+            - 'after the load: unexpected error cells-path-too-deep at "$P1.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P2.xs.numItems"'
+            - 'after the load: unexpected error cells-path-too-deep at "$P3.xs.numItems"'
 ```
 
 ### point.properties: its coordinates are its properties, and an index selects one

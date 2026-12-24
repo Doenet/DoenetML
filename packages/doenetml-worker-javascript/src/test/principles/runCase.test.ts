@@ -1069,16 +1069,6 @@ for (const core of ["js", "cells"] as CoreName[]) {
                         },
                         core,
                     );
-                if (core === "cells") {
-                    // The runner sends the renderer's `movePolygon`; the
-                    // core API's adapter reads the shape's `vertices` to
-                    // count them, which a regular polygon on the cells core
-                    // doesn't give it, and stops.
-                    expect(await run("(1,1)" as any)).toMatch(
-                        /^after step 1 \(drag\): TypeError: Cannot read properties of undefined \(reading 'length'\)$/,
-                    );
-                    return;
-                }
                 expect(await run("(1,1)" as any)).eq("");
                 expect(await run("(0,0)" as any)).toMatch(
                     /^after step 1 \(drag\): \$s\.center is [^\n]*, expected "\(0,0\)"$/,

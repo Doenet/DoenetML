@@ -26,6 +26,12 @@ expect:
     references:
         - { ref: $d, value: 0.25 }
         - { ref: $d.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a wrapNumberPeriodic has no isNumber"
+        fails:
+            - "after the load: $d.isNumber is"
 ```
 
 ```yaml case
@@ -55,6 +61,17 @@ expect:
         - { ref: $w5.isNumber, value: true }
         - { ref: $e1.isNumber, value: true }
         - { ref: $e9.isNumber, value: true }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "a wrapNumberPeriodic has no isNumber"
+        fails:
+            - "after the load: $w1.isNumber is"
+            - "after the load: $w9.isNumber is"
+            - "after the load: $w4.isNumber is"
+            - "after the load: $w5.isNumber is"
+            - "after the load: $e1.isNumber is"
+            - "after the load: $e9.isNumber is"
 ```
 
 ```yaml case
@@ -65,4 +82,79 @@ expect:
     references:
         - { ref: $x1.isNumber, value: false }
         - { ref: $x2.isNumber, value: false }
+expectedFailures:
+    cells:
+        ref: "#2987"
+        reason: "isNumber has no value"
+        fails:
+            - "after the load: $x1.isNumber is"
+            - "after the load: $x2.isNumber is"
+```
+
+## Bounds that can't work
+
+### wrapNumberPeriodic.impossible: a lowerValue at or above upperValue can't work
+
+**Statement.** When the DoenetML shows `lowerValue` above `upperValue`, or equal to it, a default
+included (`lowerValue="10"` alone is above the default upper bound 1, and `lowerValue="1"` alone is
+equal to it), it is an error at load, at the wrapNumberPeriodic, with an error box in its place, as
+for a clampNumber (clampNumber.impossible): neither attribute alone is wrong. Unlike a clampNumber,
+equal bounds are an error too, since a period of 0 can't wrap anything.
+
+```yaml case
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-1.2]
+name: a lowerValue above upperValue, written or by default, is an error, with an error box in its place
+doenetML: <p>a|<wrapNumberPeriodic lowerValue="10" upperValue="0">5</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="10">5</wrapNumberPeriodic>|<wrapNumberPeriodic upperValue="-1">5</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="0" upperValue="2">5</wrapNumberPeriodic></p>
+expect:
+    shows: "a|⟦⟧|⟦⟧|⟦⟧|1"
+    diagnostics:
+        - { level: error, marks: <wrapNumberPeriodic lowerValue="10" upperValue="0">5</wrapNumberPeriodic> }
+        - { level: error, marks: <wrapNumberPeriodic lowerValue="10">5</wrapNumberPeriodic> }
+        - { level: error, marks: <wrapNumberPeriodic upperValue="-1">5</wrapNumberPeriodic> }
+expectedFailures:
+    js:
+        ref: "#4750"
+        reason: "no error, and a number (5, 5, -1) in place of the box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\" upperValue=\"0\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"-1\">5</wrapNumberPeriodic>"'
+    cells:
+        ref: "#4751"
+        reason: "no error, and a number (5, 5, -1) in place of the box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\" upperValue=\"0\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"10\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"-1\">5</wrapNumberPeriodic>"'
+```
+
+```yaml case
+principle: [DIAGNOSTICS-2.1, DIAGNOSTICS-1.2]
+name: a lowerValue equal to upperValue, written or by default, is an error, with an error box in its place
+doenetML: <p>a|<wrapNumberPeriodic lowerValue="3" upperValue="3">5</wrapNumberPeriodic>|<wrapNumberPeriodic lowerValue="1">5</wrapNumberPeriodic>|<wrapNumberPeriodic upperValue="0">5</wrapNumberPeriodic></p>
+expect:
+    shows: "a|⟦⟧|⟦⟧|⟦⟧"
+    diagnostics:
+        - { level: error, marks: <wrapNumberPeriodic lowerValue="3" upperValue="3">5</wrapNumberPeriodic> }
+        - { level: error, marks: <wrapNumberPeriodic lowerValue="1">5</wrapNumberPeriodic> }
+        - { level: error, marks: <wrapNumberPeriodic upperValue="0">5</wrapNumberPeriodic> }
+expectedFailures:
+    js:
+        ref: "#4750"
+        reason: "no error, and the bound (3, 1, 0) in place of the box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"3\" upperValue=\"3\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"1\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"0\">5</wrapNumberPeriodic>"'
+    cells:
+        ref: "#4751"
+        reason: "no error, and the bound (3, 1, 0) in place of the box"
+        fails:
+            - "after the load: shows"
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"3\" upperValue=\"3\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic lowerValue=\"1\">5</wrapNumberPeriodic>"'
+            - 'after the load: no error at "<wrapNumberPeriodic upperValue=\"0\">5</wrapNumberPeriodic>"'
 ```
