@@ -998,6 +998,7 @@ pub(crate) fn spell_into(
         }
         match tok {
             Token::Num(v) if *v == std::f64::consts::PI => text.push_str("pi"),
+            Token::Num(v) if *v == std::f64::consts::E => text.push('e'),
             Token::Num(v) => {
                 let _ = write!(text, "{v}");
             }

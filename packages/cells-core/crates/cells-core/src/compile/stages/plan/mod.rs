@@ -756,6 +756,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
         self.plan_display(t, e)?;
+        self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
         self.plan_label(t, e)?;
         self.plan_links(t, e)?;

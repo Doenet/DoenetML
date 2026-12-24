@@ -214,7 +214,7 @@ impl<'a> Planning<'a> {
                 // expression, the item of iteration 1 would read a later
                 // iteration's number as an expression's handle.
                 props[port.index()] = match firsts.next() {
-                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_))) => source,
+                    Some(source @ Source::Leaf(Leaf::Const(_) | Leaf::Given(_, _))) => source,
                     Some(source) => {
                         let held = Port::table(props.len());
                         props.push(source);
@@ -459,7 +459,7 @@ impl<'a> Planning<'a> {
             .map(|part| {
                 let id = self.rd.parse_tokens(&mut self.ar, part, src)?;
                 Ok(match self.rd.plan_from_expr(&self.ar, id) {
-                    Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+                    Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
                     other => other,
                 })
             })

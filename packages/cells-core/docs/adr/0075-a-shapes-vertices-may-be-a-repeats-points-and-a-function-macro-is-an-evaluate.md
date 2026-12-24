@@ -153,3 +153,13 @@ prop answers where there is none. Its order is the bridge's `label()`
 (`contracts.ts`), now in the core. A constant on a prop that holds text
 (`PropDef::text`) is typed as text when sealed, so the empty label costs
 no state.
+
+2026-12-24 (#3847): a `<polygon>` or `<polyline>` whose `vertices` is one
+`<collect>` of points whose count a build decides (`vertices="$c"`) is a
+shape over what the collect gathers, by this machinery. A collect whose
+count the DoenetML fixes is read as each of its points (`$c[1] $c[2] …`),
+wherever points are listed. A shape over points names its vertices by index
+(`$p.vertices[2]`); read whole they are still an error. A `<bestFitLine>`
+over a collect whose count changes reads up to 32 points, and is blank with
+more. Such a collect among other points, or in another shape, is refused.
+Tested by `tests/collect_points.rs`.

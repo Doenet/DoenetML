@@ -296,8 +296,9 @@ fn vertex(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
     crate::components::prop::point::Planned {
         x,
         y,
-        // Drawn as the polygon's vertex, never as a point of its own.
-        hide: Wire::constant(1.0),
+        // Not hidden: a reference to it shows its coordinates. The polygon
+        // draws it as its vertex, none of its children.
+        hide: Wire::constant(0.0),
         // Unconstrained and draggable (ADR 0080, ADR 0070): the polygon's
         // flags gate a drag.
         constraintUsed: Wire::constant(0.0),

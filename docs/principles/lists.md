@@ -918,14 +918,6 @@ expect:
     shows: "[graph: point, point, point] (1, 2), (3, 4), (5, 0) [graph: polygon] 3"
     references:
         - { ref: "$poly.vertices[3]", value: "(5,0)" }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a collect read as points is refused at load: its count is known only when built, and a polygon's vertices are counted at load"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: $poly.vertices[3] is'
-            - 'after the load: unexpected error cells-unsupported at "<polygon name=\"poly\" vertices=\"$c\"/>"'
 ```
 
 ```yaml case

@@ -518,7 +518,7 @@ pub(crate) fn plan_domains(
     // itself, a piece left out of a piecewise function.
     let mut end = |source: Source, k: u32| -> Wire {
         match source {
-            Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) if !v.is_nan() => Wire::constant(v),
+            Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if !v.is_nan() => Wire::constant(v),
             // Math text: its value, as an operator over math has one
             // (ADR 0043): evaluated when the type pass keeps it as
             // written, else lowered.
