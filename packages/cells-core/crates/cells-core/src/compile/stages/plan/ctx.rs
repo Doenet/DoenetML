@@ -2846,6 +2846,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.list_entries(self.t, self.e, pieces, max)
     }
 
+    /// The math the point or vector reference `p` names is, where that is
+    /// all it is (`Planning::point_math`).
+    pub(crate) fn point_math(&mut self, p: RefId) -> Option<RefId> {
+        self.p.point_math(self.t, p)
+    }
+
     /// The points a point list's children contribute: a pair per piece of
     /// text, the point each reference or element child names, a point
     /// list's points spliced (ADR 0041), at most `max` of them.
@@ -3737,27 +3743,19 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((count, items))
     }
 
-    /// The collect of points `p` names whole by a path of names alone, as a
-    /// capped list's points (#3847): a reference to how many it gathers and
-    /// one to each of its first `cap` (`$c[k]`), the missing value past its
-    /// end. None for anything else.
-    pub(crate) fn live_points(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    /// Whether `p` names whole, by a path of names alone, a collect of
+    /// points (#3847), whose value is the list of them.
+    pub(crate) fn names_points_collect(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
-        let &Step::Elem(x) = r.steps.last()? else {
-            return None;
+        let Some(&Step::Elem(x)) = r.steps.last() else {
+            return false;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
-            return None;
-        };
-        if component_type != crate::components::Role::ListPoint.ty() {
-            return None;
-        }
-        let count = self.items_count(p)?;
-        let items = (1..=cap)
-            .map(|k| self.item_ref(p, k))
-            .collect::<Option<_>>()?;
-        Some((count, items))
+        matches!(
+            self.p.rd.referent_row(rt, x).body,
+            Body::Collect { component_type }
+                if component_type == crate::components::Role::ListPoint.ty()
+        )
     }
 
     /// The `<collect>` of texts or booleans `p` names whole by a path of

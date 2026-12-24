@@ -1404,6 +1404,71 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].keeps_children = true;
     }
 
+    /// The math the point or vector reference `p` of template `t` names is,
+    /// where that is all it is: `<point>$m</point>` with nothing but a name,
+    /// however many such lead to it, or an entry of a list over a value. A
+    /// list holding `$P` reads the math itself, so a write to a coordinate
+    /// reaches it once (#2989).
+    pub(super) fn point_math(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let mut p = p;
+        // No more than a chain of references a cycle would not end.
+        for _ in 0..32 {
+            let plan = self.ar.refs[p.index()].clone();
+            if plan.prop.is_some_and(|rp| !rp.is_own_parts())
+                || !plan.entries.is_empty()
+                || plan.then.is_some()
+            {
+                return None;
+            }
+            if let [Step::Elem(list), Step::Iter(_)]
+            | [Step::Elem(list), Step::Iter(_), Step::Elem(_)] = plan.steps[..]
+            {
+                let rt = self.rd.template_up(t, plan.hops);
+                let ty = self.rd.referent_row(rt, list).component_type;
+                let mut q = plan;
+                q.steps.truncate(2);
+                q.steps.push(Step::Elem(ElemId::from_index(0)));
+                q.prop = Some(crate::components::values::over_value::point_entry(ty)?);
+                return Some(self.ar.push_ref(q));
+            }
+            let (rt, e) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.referent_row(rt, e);
+            if !matches!(
+                row.component_type.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            ) {
+                return (self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math))
+                    .then_some(p);
+            }
+            let (node, d) = (row.node, self.rd.dast);
+            if node == NodeId::NONE
+                || !d
+                    .attrs(node)
+                    .all(|a| matches!(d.attr_name(a), "name" | "styleNumber"))
+            {
+                return None;
+            }
+            let mut content = d
+                .children(node)
+                .iter()
+                .copied()
+                .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+            let (Some(m), None) = (content.next(), content.next()) else {
+                return None;
+            };
+            if d.kind(m) != NodeKind::Macro {
+                return None;
+            }
+            let scope = self.rd.child_scope(rt, e);
+            let q = self.rd.plan_ref(&mut self.ar, rt, scope, m).ok()?;
+            // Seen from `t`.
+            let mut q = self.ar.refs[q.index()].clone();
+            q.hops += plan.hops;
+            p = self.ar.push_ref(q);
+        }
+        None
+    }
+
     /// The items of the list of components reference `p`, planned from
     /// template `t`, names, each a reference to it: none where `p` names
     /// no such list, or one with an item written as a reference.
@@ -1895,13 +1960,11 @@ impl<'a> Planning<'a> {
     /// attributes say, and a matrix's row or column as its matrix's do.
     pub(super) fn read_opts_of(&self, t: TemplateId, e: ElemId) -> Option<crate::sym::ParseOpts> {
         let row = self.rd.own_row(t, e);
-        let around = if matches!(
-            row.component_type,
-            ComponentType::MatrixRow | ComponentType::MatrixColumn
-        ) {
+        // A line of a matrix is a list its matrix alone makes.
+        let around = if row.component_type.def().flags.internal {
             self.rd
                 .enclosing_row(t, e)
-                .filter(|(_, _, m)| m.component_type == ComponentType::Matrix)
+                .filter(|(_, _, m)| m.component_type.def().flags.matrix)
                 .map_or(NodeId::NONE, |(_, _, m)| m.node)
         } else {
             NodeId::NONE
