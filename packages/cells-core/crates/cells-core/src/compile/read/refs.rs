@@ -2435,7 +2435,9 @@ impl<'a> SourceReader<'a> {
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
-                            Body::Repeat { .. } => true,
+                            // In a select's one option, the same in every
+                            // pick: indexed as written (#3901).
+                            Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => false,
                         }
@@ -2507,7 +2509,9 @@ impl<'a> SourceReader<'a> {
                     }
                     if let At::Elem(x) = at
                         && match self.outlined(cur_t).elems[x.index()].body {
-                            Body::Repeat { .. } => true,
+                            // In a select's one option, the same in every
+                            // pick: indexed as written (#3901).
+                            Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => false,
                         }
@@ -5096,6 +5100,33 @@ impl<'a> SourceReader<'a> {
     /// What interface path `path` names in branch `b`: the empty path is
     /// the branch's one component (an extend of a reactive choice whose
     /// cases each hold one, ADR 0076 §5).
+    /// The element reference `p` names in the one option of a select,
+    /// read through a pick (`$o[2].r`): the same element in every pick,
+    /// so what is written there (#3901). None for any other path.
+    pub(in crate::compile) fn one_option_target(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        let (Some(Step::Iface(cid, path)), Some(Step::Item(Collection::Picks, _))) =
+            (plan.steps.last(), plan.steps.iter().rev().nth(1))
+        else {
+            return None;
+        };
+        let def = self.choice(*cid);
+        let [b] = def.branches[..] else {
+            return None;
+        };
+        if def.reactive || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        match self.iface_hit(b, path) {
+            NameHit::One(x) => Some((b, x)),
+            _ => None,
+        }
+    }
+
     pub(in crate::compile) fn iface_hit(&self, b: TemplateId, path: &[NameId]) -> NameHit {
         if path.is_empty() {
             return self.one_elem(b).map_or(NameHit::None, NameHit::One);
