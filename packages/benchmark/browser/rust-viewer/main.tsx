@@ -137,15 +137,24 @@ function CommitProbe() {
 // JSXGraph loads with the graph renderers, in a chunk of their own, so a
 // page without a graph does not fetch it; this import, made first, is
 // patched before any board is made.
-void import("jsxgraph").then((JSG) => {
-    const updateRenderer = JSG.Board.prototype.updateRenderer;
-    JSG.Board.prototype.updateRenderer = function (this: JSG.Board) {
-        const start = performance.now();
-        const result = updateRenderer.call(this);
-        flushes.push({ start, end: performance.now() });
-        return result;
-    };
-});
+//
+// `?noJsxgraphPreload` leaves it out, for a page measured as a deployed
+// host loads it (the TTI layer, browser/tti/): the redraws then go untimed.
+const preloadJsxgraph = !new URLSearchParams(location.search).has(
+    "noJsxgraphPreload",
+);
+void (preloadJsxgraph ? import("jsxgraph") : Promise.resolve(null)).then(
+    (JSG) => {
+        if (!JSG) return;
+        const updateRenderer = JSG.Board.prototype.updateRenderer;
+        JSG.Board.prototype.updateRenderer = function (this: JSG.Board) {
+            const start = performance.now();
+            const result = updateRenderer.call(this);
+            flushes.push({ start, end: performance.now() });
+            return result;
+        };
+    },
+);
 
 /** The workers whose actions are timed. (A Comlink proxy answers every
  * property, so a mark on the worker itself cannot say so.) */
