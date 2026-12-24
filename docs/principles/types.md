@@ -308,7 +308,6 @@ expectedFailures:
         reason: "a math choice input's value is a text, so no point is made from it"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
 ```
 
 ```yaml case

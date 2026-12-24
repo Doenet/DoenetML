@@ -490,7 +490,6 @@ expectedFailures:
         reason: "the deprecation warning marks the whole tag; an evaluation and a repeat in a math are refused; a sequence written outside brackets is its items"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "<sequence length=\"2\" asList=\"false\"/>'
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -2824,11 +2823,7 @@ expectedFailures:
         reason: "numItems after a property of several values is refused (cells-path-too-deep)"
         fails:
             - 'after the load: q3 shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
             - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$P.xs.numItems"'
-            - 'after the load: unexpected error cells-path-too-deep at "$Q.xs.numItems"'
 ```
 
 ```yaml case
@@ -3651,17 +3646,11 @@ expectedFailures:
         reason: "a property after the conditional is an unknown reference that says nothing of a name, and an index after it is refused (cells-not-indexable)"
         fails:
             - 'after step 1 (load): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 1 (load): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 2 (setBoolean): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 2 (setBoolean): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
             - 'after step 3 (reload): no error at "$cc.x" quoting ["$cc.x","$cc.P.x","<else>"]'
-            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
             - 'after step 3 (reload): unexpected error doenet-w0104 at "$cc.x"'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -4107,12 +4096,6 @@ expectedFailures:
             - 'after step 2 (load): no error at "$r[2][2]" quoting ["$r[2][2]","$r[2].x","<repeatForSequence>","2 components"]'
             - 'after step 3 (load): p shows'
             - 'after step 3 (load): no error at "$r[1][2]" quoting ["$r[1][2]","$r[1].w","<repeat>","2 components"]'
-            - 'after step 6 (load): no error at "$s[1]" quoting ["$s[1]","option 1"]'
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 1"]'
-            - 'after step 6 (load): no error at "$s[3]" quoting ["$s[3]","option 1"]'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[1]"'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[2]"'
-            - 'after step 6 (load): unexpected error cells-unsupported at "$s[3]"'
             - 'after step 7 (load): no error at "$g[1]" quoting ["$g[1]","$g.x","<group>","2 components"]'
             - 'after step 7 (load): no error at "$g[2]" quoting ["$g[2]","$g.m","<group>","2 components"]'
             - 'after step 7 (load): no error at "$g[3]" quoting ["$g[3]","<group>","2 components"]'
@@ -7946,11 +7929,7 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no error at "<sort>$a <list/></sort>"'
             - 'after the load: no error at "<shuffle>$a <list/></shuffle>"'
-            - 'after the load: no error at "<list>$m1 <text>q</text></list>"'
-            - 'after the load: no warning at "<list name=\"m1\"/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list>$l1 <atom symbol=\"H\"/></list>": a <'
-            - 'after the load: unexpected error cells-unsupported at "<math><list name=\"m1\"/></math>": '
-            - 'after the load: unexpected error doenet-w0104 at "$m1": unknown reference ''$m1'''
 ```
 
 ```yaml case
@@ -9505,7 +9484,6 @@ expectedFailures:
         reason: "a sequence or a property beside 7 in brackets is an arity error; a collect has no value"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-arity-mismatch at "<math>($s, 7)</math>"'
             - 'unexpected error cells-arity-mismatch at "<math>($P.xs, 7)</math>"'
 ```
 
@@ -9527,7 +9505,6 @@ expectedFailures:
             - "after the load: shows"
             - 'no info at "$s"'
             - 'no info at "$c"'
-            - 'unexpected error cells-arity-mismatch at "<math>($s, 7)</math>"'
 ```
 
 ```yaml case
@@ -9547,8 +9524,6 @@ expectedFailures:
             - 'after the load: no info at "$so'
             - 'after the load: no info at "$sh'
             - 'after the load: no info at "$r'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($so, 7)</math>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<math>($sh, 7)</math>"'
 ```
 
 ```yaml case
@@ -9588,8 +9563,6 @@ expectedFailures:
         reason: "a sequence written in a math is refused, and one in LaTeX braces is one value"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>{<list/>}</math>"'
-            - 'unexpected error cells-unsupported at "<math>(1, <list/>, 2)</math>"'
             - "after step 1 (typeMath): shows"
             - 'no info at "<sequence length=\"$n\"/>"'
             - "after step 2 (typeMath): shows"
@@ -9681,10 +9654,7 @@ expectedFailures:
         reason: "a sequence written in a math beside others is its items, with no warning"
         fails:
             - "after the load: shows"
-            - 'no warning at "<sequence length=\"0\"/>"'
-            - 'no warning at "<sequence length=\"2\"/>"'
             - 'no info at "<sequence length=\"0\"/>"'
-            - 'unexpected error cells-arity-mismatch at "<math name=\"D\">(<sequence length=\"0\"/>, 7)</math>"'
 ```
 
 ```yaml case
