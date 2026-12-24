@@ -477,6 +477,10 @@
                     "issue": 3960
                 }
             ]
+        },
+        "lock-105c8196df": {
+            "origin": "principles/lists.md:4518",
+            "known": []
         }
     }
 }
