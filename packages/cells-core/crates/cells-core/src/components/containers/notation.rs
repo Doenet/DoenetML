@@ -20,7 +20,12 @@ pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) 
     let in_maths = ctx
         .enclosing_type()
         .is_some_and(|ty| ty.list_entry() == Some(crate::components::EntryKind::Math));
-    if !ctx.written_as_value() && !in_maths && !crate::compile::reads_name("math") {
+    // A bare reference to it reads its math too (#4267).
+    if !ctx.written_as_value()
+        && !in_maths
+        && !crate::compile::reads_name("math")
+        && !ctx.named_by_bare_reference()
+    {
         return Ok(Wire::absent());
     }
     match ctx.notation_latex(wiring, None)? {
@@ -40,7 +45,8 @@ pub(crate) fn latex_and_text(
     wiring: &mut ElemWiring,
     rows: Option<bool>,
 ) -> Result<(Wire, Wire)> {
-    if !ctx.reads_prop("latex") && !ctx.reads_prop("text") {
+    // A bare reference to an `<me>` reads its text (#4267).
+    if !ctx.reads_prop("latex") && !ctx.reads_prop("text") && !ctx.named_by_bare_reference() {
         return Ok((Wire::absent(), Wire::absent()));
     }
     let rows = rows.map(|numbered| (ComponentType::MathRow, numbered));

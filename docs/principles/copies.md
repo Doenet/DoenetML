@@ -206,7 +206,7 @@ expectedFailures:
             - "after step 2 (reload): shows"
     cells:
         ref: "#3840, #3881"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>; an extend of a <conditionalContent> is refused"
+        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load); an extend of a <conditionalContent> is refused"
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (reload): shows"
@@ -235,7 +235,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a <p> named in every branch is refused, an error at the <conditionalContent>, and the copies of it are boxed"
+        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load), so cc2 shows nothing"
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (reload): shows"

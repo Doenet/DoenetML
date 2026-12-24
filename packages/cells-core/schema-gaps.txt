@@ -166,11 +166,8 @@ attractToGrid.yOffset              #2866
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
 bestFitLine@variables              #2866
-bestFitLine.draggable              #2866
-bestFitLine.equation               #2866
 bestFitLine.latex                  #2866
 bestFitLine.text                   #2866
-bestFitLine.variables              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -277,14 +274,12 @@ electronConfiguration@simplify     #2866
 electronConfiguration@unordered    #2866
 electronConfiguration.unordered    #2866
 endpoint.latex                     #2866
-endpoint.numDimensions             #2866
 endpoint.value                     #2866
 equilibriumCurve@numDiscretizationPoints #2866
 equilibriumLine.latex              #2866
 equilibriumLine.text               #2866
 equilibriumLine.variables          #2866
 equilibriumPoint.latex             #2866
-equilibriumPoint.numDimensions     #2866
 equilibriumPoint.value             #2866
 evaluate@assumptions               #2866
 evaluate.assumptions               #2866

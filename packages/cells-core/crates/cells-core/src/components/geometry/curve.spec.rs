@@ -18,13 +18,13 @@ spec! {
         }
     }
 
-    case "a function's graph flipped is sampled over the graph's y-range (ADR 0092)" {
+    case "a function's graph flipped is sampled over the graph's y-range (ADR 0092), its parameter range that widened a tenth (CORE-REQUESTS row 189)" {
         doenet r#"<graph yMin="-2" yMax="3">
                     <curve name="c" flipFunction><function>x^2</function></curve>
                   </graph>"#;
         expect {
             "c.curveType" = "function", "c.flipFunction" = 1, "c.parametric" = 1,
-            "c.parMin" = -2, "c.parMax" = 3, "c.samplesX" = 4, "c.samples" = -2,
+            "c.parMin" = -2.5, "c.parMax" = 3.5, "c.samplesX" = 4, "c.samples" = -2,
         }
     }
 
