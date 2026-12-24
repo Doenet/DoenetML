@@ -801,9 +801,6 @@ impl ResponseKind {
 pub enum TextKind {
     /// A number, formatted.
     Number(usize),
-    /// A number, formatted with its integer digits in groups of three,
-    /// separated by commas (`25,236,501.35`): an `<intComma>`'s.
-    Grouped(usize),
     /// A string id's text.
     Text(usize),
     /// `true` when the value is 1, else `false`.

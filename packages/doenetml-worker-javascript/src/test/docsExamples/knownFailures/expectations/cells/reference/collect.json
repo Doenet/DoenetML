@@ -9,14 +9,6 @@
         "reason": "the empty count gives no info",
         "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
     },
-    "reference/collect.mdx#f6d58b6179": {
-        "ref": "#3847",
-        "reason": "a collect can't be a polygon's vertices, and the callAction's anchor and addChildren are unsupported",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(8,1)\\\"\""
-        ]
-    },
     "reference/collect.mdx#f97b8f1e44": {
         "ref": "#3797",
         "reason": "the empty count gives no info",

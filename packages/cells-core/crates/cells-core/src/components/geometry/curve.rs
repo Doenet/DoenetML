@@ -96,11 +96,11 @@ component! {
         // horizontal), and where its curvature changes sign, each a list
         // of points and its count, as the current core's; empty for a
         // function's graph or a parametric curve.
-        xCriticalPoints: by_planner { derived },
+        xCriticalPoints: by_planner { derived, expr_when: xCriticalPoints },
         numXCriticalPoints: by_planner { derived },
-        yCriticalPoints: by_planner { derived },
+        yCriticalPoints: by_planner { derived, expr_when: yCriticalPoints },
         numYCriticalPoints: by_planner { derived },
-        curvatureChangePoints: by_planner { derived },
+        curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
         // How it is drawn past its first and last through points: none,
         // the current core's "", as `extrapolateBackward` and
@@ -525,7 +525,7 @@ pub(crate) struct CurveWires {
     points: Vec<[Wire; 2]>,
     /// A spline's [`SymKind::SampleBezier`] inputs and form; none for
     /// another curve.
-    spline: Option<(Vec<Port>, bool)>,
+    pub(crate) spline: Option<(Vec<Port>, bool)>,
 }
 
 /// A function's graph's `parMin` and `parMax`, as the current core's
@@ -902,18 +902,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
-    plan_analysis(ctx, &mut wiring, wires.spline.take());
-    for mode in [
-        Props::PORTS.extrapolateBackwardMode,
-        Props::PORTS.extrapolateForwardMode,
-    ] {
-        let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
-        wiring.set_prop(mode, Wire::from(none));
-    }
-    let n = Attrs::of(ctx.record()).through.len();
-    wiring.set_sequence(
-        "hiddenControls",
-        (0..n).map(|_| Wire::constant(0.0)).collect(),
+    let at = Props::PORTS;
+    plan_spline_extras(
+        ctx,
+        &mut wiring,
+        wires.spline.take(),
+        [
+            at.xCriticalPoints,
+            at.numXCriticalPoints,
+            at.yCriticalPoints,
+            at.numYCriticalPoints,
+            at.curvatureChangePoints,
+            at.numCurvatureChangePoints,
+            at.extrapolateBackwardMode,
+            at.extrapolateForwardMode,
+        ],
     );
     // Whether its controls always show, then its label position and its
     // label, planned after (`plan_display`, `plan_label`).
@@ -929,33 +932,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
-/// A curve's analysis, each list and its count made only where the
-/// document reads it (ADR 0127): where a spline's x- or y-coordinate is
-/// critical, and where its curvature changes sign, as the current core's;
-/// none for another curve, as the current core's are empty.
-fn plan_analysis(
+/// What a curve and an equilibrium curve hold beyond the table they
+/// share, by their ports: its analysis, each list and its count made only
+/// where the document reads it (ADR 0127): where a spline's x- or
+/// y-coordinate is critical, and where its curvature changes sign, as the
+/// current core's; none for another curve, as the current core's are
+/// empty. Then its extrapolate modes and its hidden controls.
+pub(crate) fn plan_spline_extras(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     spline: Option<(Vec<Port>, bool)>,
+    [x, num_x, y, num_y, change, num_change, backward, forward]: [Port; 8],
 ) {
-    let at = Props::PORTS;
+    // How it is drawn past its ends: none, the current core's "".
+    for mode in [backward, forward] {
+        let none = Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
+        wiring.set_prop(mode, Wire::from(none));
+    }
+    // No point's controls hidden, as `hide` on a `<controlVectors>` is
+    // refused.
+    let n = Attrs::of(ctx.record()).through.len();
+    wiring.set_sequence(
+        "hiddenControls",
+        (0..n).map(|_| Wire::constant(0.0)).collect(),
+    );
     let mut spline = spline;
     let kinds = [
+        (x, num_x, "xCriticalPoints", "numXCriticalPoints"),
+        (y, num_y, "yCriticalPoints", "numYCriticalPoints"),
         (
-            at.xCriticalPoints,
-            at.numXCriticalPoints,
-            "xCriticalPoints",
-            "numXCriticalPoints",
-        ),
-        (
-            at.yCriticalPoints,
-            at.numYCriticalPoints,
-            "yCriticalPoints",
-            "numYCriticalPoints",
-        ),
-        (
-            at.curvatureChangePoints,
-            at.numCurvatureChangePoints,
+            change,
+            num_change,
             "curvatureChangePoints",
             "numCurvatureChangePoints",
         ),

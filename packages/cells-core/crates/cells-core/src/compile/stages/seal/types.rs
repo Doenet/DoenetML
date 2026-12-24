@@ -718,7 +718,7 @@ impl<'s, 'a> Types<'s, 'a> {
         }
         matches!(
             self.row(t, e).component_type.text_kind(),
-            Some(TextKind::Number(p) | TextKind::Grouped(p) | TextKind::Boolean(p)) if p == pi
+            Some(TextKind::Number(p) | TextKind::Boolean(p)) if p == pi
         )
     }
 

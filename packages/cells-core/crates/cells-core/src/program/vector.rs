@@ -4231,10 +4231,11 @@ fn invert_rigid(
             let (c, s) = if rotate {
                 let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
+                    // No nearer the pivot than `min_shrink` (#4142).
                     if om2 == 0.0 {
                         1.0
                     } else {
-                        ((mx * mx + my * my) / om2).sqrt()
+                        (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
                     }
                 } else {
                     1.0

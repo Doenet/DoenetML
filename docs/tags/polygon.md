@@ -1048,12 +1048,6 @@ steps:
       expect:
           renders:
               b: { vertices: [[1, 0], [0, 1], [-1, 0], [0, -1]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "minShrink holds only when the polygon can't turn: one that can is scaled to the drop"
-        fails:
-            - "after step 1 (drag): renders a: vertices"
 ```
 
 ```yaml case
