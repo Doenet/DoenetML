@@ -3337,9 +3337,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#4352"
-        reason: "the i, as components or in a list referenced, is passed over: 2, with no warning"
+        reason: "no warning that an i between numbers, as components or in a list referenced, is out of order"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "<searchSorted target=\"4\"><math>1</math><math>i</math><math>9</math></searchSorted>"'
             - 'after the load: no warning at "<searchSorted target=\"4\">$b</searchSorted>"'
 ```
@@ -3951,13 +3950,6 @@ doenetML: |
 expect: { shows: "1, 2, 3, i | 4, 3, 1, 2 | 2 | 2 | 2 1, 2, 4, 3 | 2, \\frac{4}{2}, 2, x | 1 | 1" }
 steps:
     - { do: reload, expect: { shows: "1, 2, 3, i | 4, 3, 1, 2 | 2 | 2 | 2 1, 2, 4, 3 | 2, \\frac{4}{2}, 2, x | 1 | 1" } }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "an argMin of equal values gives the second, 2"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (reload): shows"
 ```
 
 ```yaml case
@@ -3976,15 +3968,6 @@ steps:
           shows: "1 1 2 2 2 2, 1 | 2, 1 | 1, 2 | 1, 1"
           diagnostics:
               - { level: info, marks: <tally type="text" categories="1 x">1 x 1.0</tally>, code: doenet-i0050 }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "a piece written as a fraction in an indexOf is refused, and 0.5 doesn't equal 1/2"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"0.5\">1/2 3</indexOf>": '
 ```
 
 ```yaml case
@@ -4039,10 +4022,9 @@ expectedFailures:
             - 'after step 1 (reload): po2 shows'
     cells:
         ref: "#4180, #1965, #4535, #4624"
-        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a blank target is placed; a target of a value and a blank is refused"
+        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: ps1 shows'
             - 'after the load: po1 shows'
             - 'after the load: po2 shows'
             - 'after the load: no info at "<tally categories=\"$e\">x $e</tally>"'
@@ -4050,7 +4032,6 @@ expectedFailures:
             - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po1 shows'
             - 'after step 1 (reload): po2 shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$e\">x $e</tally>"'
@@ -4116,16 +4097,14 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
     cells:
         ref: "#4342, #4624"
-        reason: "a blank goes before NaN, a blank equals itself and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
+        reason: "a blank goes before NaN and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
         fails:
             - 'after the load: pm shows'
             - 'after the load: pi shows'
-            - 'after the load: pb shows'
             - 'after the load: pt shows'
             - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
             - 'after step 1 (reload): pm shows'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): pb shows'
             - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
 ```
@@ -4779,12 +4758,6 @@ name: a copy of a sort that writes type text cuts the sort's text by the rule ag
 doenetML: |
     <p><sort name="s" type="text">b a, c</sort>|<sort copy="$s" type="text" />|<sort name="m">3 + 1, 2, 10</sort>|<sort copy="$m" type="text" /></p>
 expect: { shows: "b a, c|b a, c|2, 3 + 1, 10|10, 2, 3 + 1" }
-expectedFailures:
-    cells:
-        ref: "#4535"
-        reason: "the pieces of a sort of maths are evaluated: 2, 4, 10"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4800,8 +4773,8 @@ expectedFailures:
         fails:
             - 'after the load: shows'
     cells:
-        ref: "#4535, #4392"
-        reason: "the pieces of a sort of maths are evaluated (3, 3, 5, 10); type text doesn't convert the number: e0076"
+        ref: "#4392"
+        reason: "type text doesn't convert the number: e0076"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0076 at "<sort copy=\"$r\" type=\"text\" />"'

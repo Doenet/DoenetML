@@ -349,23 +349,17 @@ steps:
               - { level: warning, marks: '<tally type="math" categories="2x 2*x">2x 2*x</tally>', code: doenet-w0142 }
 expectedFailures:
     cells:
-        ref: "#4180, #4535"
-        reason: "categories aren't read as maths (a math referenced, 2x and 2*x), and a tally gives no info or warning"
+        ref: "#4180"
+        reason: "a math with splitSymbols false isn't its category named by reference, a math of type text equals its category written as text, and no info where a component or a reference decides it"
         fails:
             - "after the load: shows"
-            - 'after the load: no info at "<tally categories=\"(1,2)\">(1,2) (3,4) (1,2)'
             - 'after the load: no info at "<tally type=\"text\" categories=\"x+1\"><'
             - 'after the load: no info at "<tally categories=\"$c\"><math splitSymbols=\'
             - 'after the load: no info at "<tally categories=\"$c\">xy</tally>"'
-            - 'after the load: no warning at "<tally categories=\"2x 2*x\">2x 2*x</tally>"'
-            - 'after the load: no warning at "<tally type=\"math\" categories=\"2x 2*x\">'
             - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no info at "<tally categories=\"(1,2)\">(1,2) (3,4) (1,2)'
             - 'after step 1 (reload): no info at "<tally type=\"text\" categories=\"x+1\"><'
             - 'after step 1 (reload): no info at "<tally categories=\"$c\"><math splitSymbols=\'
             - 'after step 1 (reload): no info at "<tally categories=\"$c\">xy</tally>"'
-            - 'after step 1 (reload): no warning at "<tally categories=\"2x 2*x\">2x 2*x</tally>"'
-            - 'after step 1 (reload): no warning at "<tally type=\"math\" categories=\"2x 2*x\">'
 ```
 
 ## As the document runs
