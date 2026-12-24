@@ -5581,3 +5581,30 @@ fn a_fields_function_sends_its_kind_and_its_written_outputs() {
         serde_json::json!(["tuple", "x", "y"])
     );
 }
+
+/// A region with fewer than two functions has none and draws nothing, as
+/// the current core's (its PreFigure conversion then warns); with more,
+/// it is between its first two.
+#[test]
+fn a_region_with_fewer_than_two_functions_has_none() {
+    let doc = load(
+        r#"<graph><regionBetweenCurves name="a" boundaryValues="0 2"><function>x^2</function></regionBetweenCurves>
+           <regionBetweenCurves name="b" boundaryValues="0 2"></regionBetweenCurves>
+           <regionBetweenCurves name="c" boundaryValues="0 2"><function>x^2</function><function>x</function><function>1</function></regionBetweenCurves>
+           <point name="p" x="1" y="5"><constrainTo>$a</constrainTo></point></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code.starts_with("doenet-a")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for (name, have, defs) in [("a", false, 0), ("b", false, 0), ("c", true, 2)] {
+        let p = props(element(&root, &view, &doc, name));
+        assert_eq!(p["haveFunctions"], have, "{name}");
+        assert_eq!(p["fDefinitions"].as_array().unwrap().len(), defs, "{name}");
+    }
+}

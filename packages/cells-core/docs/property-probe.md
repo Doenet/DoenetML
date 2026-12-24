@@ -7,13 +7,13 @@ What `npm run probe -w @doenet/cells-core` finds of the schema's public properti
 |                                                     | count |   of | share |
 | --------------------------------------------------- | ----: | ---: | ----: |
 | tags probed                                         |   269 |  269 |       |
-| properties missing                                  |   142 | 6164 |    2% |
+| properties missing                                  |   123 | 6164 |    2% |
 | … attribute echo                                    |    16 |      |       |
-| … computed                                          |   113 |      |       |
+| … computed                                          |    94 |      |       |
 | … meta                                              |     4 |      |       |
 | … style                                             |     9 |      |       |
 | properties deferred, not probed: `doenetML` (#4057) |   269 |      |       |
-| attributes refused                                  |   460 | 4863 |    9% |
+| attributes refused                                  |   457 | 4863 |    9% |
 | property references failing otherwise               |    21 |      |       |
 | attributes failing at the probe's value             |    56 |      |       |
 
@@ -104,10 +104,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `electronConfiguration`          |          1/50 |    0 |     0 |    1 |        0 |          7/28 |
 | `ellipsis`                       |           0/8 |    0 |     0 |    0 |        0 |           1/6 |
 | `em`                             |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `endpoint`                       |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
-| `equilibriumCurve`               |         11/49 |    0 |     0 |    0 |       11 |          6/35 |
+| `endpoint`                       |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
+| `equilibriumCurve`               |          2/49 |    0 |     0 |    0 |        2 |          6/35 |
 | `equilibriumLine`                |          3/38 |    0 |     0 |    0 |        3 |          1/26 |
-| `equilibriumPoint`               |          3/40 |    0 |     0 |    0 |        3 |          4/30 |
+| `equilibriumPoint`               |          4/40 |    0 |     0 |    0 |        4 |          4/30 |
 | `evaluate`                       |          1/53 |    0 |     0 |    1 |        0 |          9/32 |
 | `example`                        |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
 | `exercise`                       |          0/33 |    0 |     0 |    0 |        0 |          0/34 |
@@ -134,10 +134,10 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `implies`                        |          0/21 |    0 |     0 |    0 |        0 |          1/18 |
 | `indexOf`                        |          1/13 |    0 |     0 |    0 |        1 |          2/14 |
 | `insert`                         |           0/8 |    0 |     0 |    0 |        0 |           0/6 |
-| `intComma`                       |          9/25 |    0 |     0 |    0 |        9 |          2/11 |
+| `intComma`                       |          0/25 |    0 |     0 |    0 |        0 |          1/11 |
 | `integer`                        |          0/24 |    0 |     0 |    0 |        0 |          1/19 |
 | `intersection`                   |           0/3 |    0 |     0 |    0 |        0 |           1/7 |
-| `interval`                       |          1/50 |    0 |     0 |    0 |        1 |          2/27 |
+| `interval`                       |          0/50 |    0 |     0 |    0 |        0 |          1/27 |
 | `introduction`                   |          0/19 |    0 |     0 |    0 |        0 |          0/15 |
 | `ion`                            |          0/21 |    0 |     0 |    0 |        0 |           1/9 |
 | `ionicCompound`                  |          0/13 |    0 |     0 |    0 |        0 |           4/9 |
@@ -162,7 +162,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `matching`                       |          1/37 |    0 |     0 |    0 |        1 |          2/22 |
 | `math`                           |          0/50 |    0 |     0 |    0 |        0 |          1/29 |
 | `mathInput`                      |          0/53 |    0 |     0 |    0 |        0 |          0/33 |
-| `matrix`                         |          4/50 |    0 |     0 |    0 |        4 |          9/31 |
+| `matrix`                         |          3/50 |    0 |     0 |    0 |        3 |          9/31 |
 | `matrixInput`                    |          2/34 |    0 |     0 |    0 |        2 |          0/26 |
 | `max`                            |          0/52 |    0 |     0 |    0 |        0 |          3/30 |
 | `md`                             |          0/16 |    0 |     0 |    0 |        0 |          0/10 |
@@ -263,7 +263,7 @@ Missing properties by kind (meta, style, attribute echo, computed), and refused 
 | `styleDefinition`                |           0/6 |    0 |     0 |    0 |        0 |          1/44 |
 | `stylePalette`                   |           0/7 |    0 |     0 |    0 |        0 |           1/7 |
 | `subsection`                     |          0/33 |    0 |     0 |    0 |        0 |          0/33 |
-| `subsetOfReals`                  |          2/55 |    0 |     0 |    1 |        1 |          7/30 |
+| `subsetOfReals`                  |          1/55 |    0 |     0 |    1 |        0 |          6/30 |
 | `subsetOfRealsInput`             |          0/17 |    0 |     0 |    0 |        0 |          0/11 |
 | `substitute`                     |          0/13 |    0 |     0 |    0 |        0 |          1/18 |
 | `subsubsection`                  |          0/33 |    0 |     0 |    0 |        0 |          0/33 |

@@ -189,6 +189,19 @@ spec! {
         diagnostics["doenet-e0093"]
     }
 
+    // #4594, DIAGNOSTICS-2.7: a tag made from such a reference is built,
+    // with the blank, its error at the reference.
+    case "a tag made from a name a branch lacks is built with the blank" {
+        doenet r#"<boolean name="b">true</boolean>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><number name="x">1</number></case>
+                    <else><text>no</text></else>
+                  </conditionalContent>
+                  <number name="m" extend="$cc.x"/>"#;
+        expect { "m.value" = crate::program::MISSING }
+        diagnostics["doenet-e0093"]
+    }
+
     case "a one-pick select stands for the component it picks in a branch" {
         doenet r#"<boolean name="b">true</boolean>
                   <conditionalContent name="cc">

@@ -1966,12 +1966,6 @@ expectedFailures:
             - 'after step 1 (typeMath): shows'
             - 'after step 1 (typeMath): no error at "$cc.c"'
             - 'after step 1 (typeMath): unexpected error doenet-e0093 at "<text extend=\"$cc.c\" />"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
 ```
 
 ```yaml case
@@ -1996,11 +1990,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$x\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-        fails:
-            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -2494,11 +2483,6 @@ expectedFailures:
       - 'after step 1 (load): shows'
       - 'after step 1 (load): no error at "$cc.x"'
       - 'after step 1 (load): unexpected error doenet-e0094 at "<text extend=\"$cc.x\"'
-  cells:
-    ref: "#4594"
-    reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-    fails:
-      - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -2546,11 +2530,6 @@ expectedFailures:
       - 'after step 1 (load): shows'
       - 'after step 1 (load): no error at "$cc.x"'
       - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x\"'
-  cells:
-    ref: "#4594"
-    reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-    fails:
-      - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -3435,13 +3414,6 @@ expectedFailures:
             - 'after step 5 (reload): shows'
             - 'after step 5 (reload): no error at "$cc.x"'
             - 'after step 5 (reload): unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4594, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-        fails:
-            - "after step 3 (load): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (reload): shows"
 ```
 
 ```yaml case
@@ -4032,12 +4004,6 @@ expectedFailures:
             - 'after step 5 (load): shows'
             - 'after step 5 (load): no error at "$sec2.cc.r"'
             - 'after step 5 (load): unexpected error doenet-e0094 at "<math extend=\"$sec2.cc.r\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
-        fails:
-            - 'after step 4 (load): shows'
-            - 'after step 5 (load): shows'
 ```
 
 ```yaml case
@@ -4077,12 +4043,6 @@ expectedFailures:
             - 'after step 3 (load): shows'
             - 'after step 3 (load): no error at "$sec2.cc.r"'
             - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$sec2.cc.r\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
-        fails:
-            - 'after step 2 (load): shows'
-            - 'after step 3 (load): shows'
 ```
 
 ```yaml case
@@ -4125,11 +4085,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$outer[1].s.r"'
             - 'after step 1 (load): unexpected error doenet-e0093 at "<math extend=\"$outer[1].s.r\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
-        fails:
-            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -4260,11 +4215,6 @@ expectedFailures:
             - 'after the load: no error at "$x"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error doenet-e0094 at "<math extend=\"$x\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -4282,11 +4232,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$cc.x"'
             - 'after the load: unexpected error doenet-e0093 at "<math extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4594, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -4353,21 +4298,33 @@ expectedFailures:
             - 'after step 4 (load): shows'
             - 'after step 6 (setBoolean): shows'
     cells:
-        ref: "#4600, #4017"
-        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes"
+        ref: "#4600, #4017, #4776"
+        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes; and the case lists no info for a tag made from a name in a conditionalContent with no else, which the cells core gives (doenet-i0055, VALUES-1.2)"
         fails:
-            - 'after step 4 (load): shows'
+            - "after step 4 (load): shows"
             - 'after step 4 (load): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 4 (load): unexpected error doenet-w0104 at "$x"'
-            - 'after step 5 (setBoolean): shows'
+            - "after step 5 (setBoolean): shows"
             - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 6 (setBoolean): shows'
+            - "after step 6 (setBoolean): shows"
             - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$x"'
-            - 'after step 7 (setBoolean): shows'
+            - "after step 7 (setBoolean): shows"
             - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 7 (setBoolean): unexpected error doenet-w0104 at "$x"'
+            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 2 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
+            - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -4764,12 +4721,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s[1].x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$s[1].x\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
 ```
 
 ```yaml case
@@ -5167,11 +5118,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as \uff3f with its box after it"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5257,12 +5203,6 @@ expectedFailures:
             - 'after step 3 (load): shows'
             - 'after step 3 (load): no error at "$x.value"'
             - 'after step 3 (load): unexpected error doenet-e0094 at "<text extend=\"$x.value\"/>"'
-    cells:
-        ref: "#4594, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-        fails:
-            - "after step 1 (load): shows"
-            - "after step 3 (load): shows"
 ```
 
 ```yaml case
@@ -5309,11 +5249,6 @@ expectedFailures:
             - 'after step 7 (load): shows'
             - 'after step 7 (load): no error at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "<number extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4594"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it"
-        fails:
-            - 'after step 7 (load): shows'
 ```
 
 ```yaml case
@@ -6163,19 +6098,6 @@ steps:
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
               - { level: error, marks: '$e[2]', code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3015"
-        reason: "a reference to a whole conditional is refused (cells-banned)"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 2 (setBoolean): q shows'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
-            - 'after step 3 (reload): q shows'
-            - 'after step 3 (reload): unexpected error cells-banned at "$cc": not allowed: copying a whole <conditionalContent>: reference its interface names instead'
 ```
 
 ```yaml case
