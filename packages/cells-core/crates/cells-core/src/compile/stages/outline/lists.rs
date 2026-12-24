@@ -973,6 +973,11 @@ impl Outlining<'_> {
         let mut out = Vec::new();
         for m in macros {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                // A select of several gives each pick as an item.
+                out.extend(
+                    rd.select_picks(&mut self.ar, t, scope, m)
+                        .unwrap_or_default(),
+                );
                 continue;
             };
             // An answer's whole record of several responses is an item

@@ -552,13 +552,6 @@ steps:
               s: { endpoints: [[0, 0], [0, 3]] }
           references:
               - { ref: $m, value: .inf }
-expectedFailures:
-    cells:
-        ref: "#4125"
-        reason: "Infinity is saved as null: m reloads as NaN, and the endpoints blank"
-        fails:
-            - "after step 2 (reload): renders s: endpoints"
-            - "after step 2 (reload): $m is"
 ```
 
 ```yaml case

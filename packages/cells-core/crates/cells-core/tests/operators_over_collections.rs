@@ -1,0 +1,97 @@
+//! A list operator over a repeat or a collect beside other items: each
+//! item of the collection is an operand (LISTS-2.5), as when it is alone.
+
+mod common;
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+use common::type_into;
+
+const REPEAT: &str = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><number>$v</number></repeatForSequence></setup>"#;
+const MATHS: &str = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><math>$v</math></repeatForSequence></setup>"#;
+const COLLECT: &str = r#"<setup><repeatForSequence name="s" length="$n" valueName="v"><group><number>$v</number></group></repeatForSequence><collect name="r" from="$s" componentType="number"/></setup>"#;
+
+fn shown(doc: &Document) -> String {
+    doc.rendered_text(doc.resolve_path("q").unwrap())
+}
+
+fn doc_of(collection: &str, body: &str) -> Document {
+    load(&format!(
+        r#"<mathInput name="n" prefill="2"/>{collection}<p name="q">{body}</p>"#
+    ))
+    .unwrap()
+}
+
+fn errors(doc: &Document) -> Vec<String> {
+    doc.diagnostics()
+        .iter()
+        .filter(|d| d.code == "cells-unsupported")
+        .map(|d| d.message.clone())
+        .collect()
+}
+
+#[test]
+fn each_item_of_the_collection_is_an_operand() {
+    for collection in [REPEAT, MATHS, COLLECT] {
+        for six in ["<number>6</number>", "6"] {
+            let body: String = [
+                "sum", "mean", "max", "min", "product", "median", "variance", "gcd", "lcm",
+            ]
+            .iter()
+            .map(|tag| format!("<{tag}>$r {six}</{tag}>|"))
+            .collect();
+            let mut doc = doc_of(collection, &body);
+            assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+            assert_eq!(shown(&doc), "9|3|6|1|12|2|7|1|6|", "{collection} {six}");
+            // As many as there are, past what one instruction reads.
+            type_into(&mut doc, "n", "0");
+            assert_eq!(shown(&doc), "6|6|6|6|6|6|\u{ff3f}|6|6|");
+            type_into(&mut doc, "n", "100");
+            assert!(shown(&doc).starts_with("5056|"), "{}", shown(&doc));
+        }
+    }
+}
+
+#[test]
+fn several_collections_and_an_expression() {
+    let doc = doc_of(
+        MATHS,
+        "<sum>$r $r</sum>|<sum>$r <math>x</math></sum>|<sum simplify>x $r x</sum>|<max>$r <math>x</math></max>",
+    );
+    assert_eq!(shown(&doc), "6|1 + 2 + x|2 x + 3|max(1, 2, x)");
+}
+
+#[test]
+fn statistics_of_a_collection_are_of_its_items() {
+    let mut doc = load(&format!(
+        r#"<mathInput name="n" prefill="2"/>{REPEAT}<summaryStatistics name="z">$r 6</summaryStatistics><p name="q">$z.mean $z.count $z.maximum</p>"#
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc), "3 3 6");
+    type_into(&mut doc, "n", "40");
+    assert!(shown(&doc).ends_with(" 41 40"), "{}", shown(&doc));
+}
+
+#[test]
+fn what_reads_a_fixed_count_refuses_a_collection() {
+    for body in [
+        r#"<binCounts bins="0 1 2">$r</binCounts>"#,
+        r#"<chart type="bar">$r</chart>"#,
+        r#"<chart type="box"><series>$r</series></chart>"#,
+    ] {
+        let doc = doc_of(REPEAT, body);
+        assert_eq!(errors(&doc).len(), 1, "{body}: {:?}", errors(&doc));
+    }
+}
+
+#[test]
+fn a_list_with_no_entries_for_now_has_no_operands() {
+    let list = r#"<list name="r" type="number"><repeatForSequence from="1" to="$n" valueName="v"><number>$v</number></repeatForSequence></list>"#;
+    let mut doc = doc_of(
+        list,
+        "<sum>$r</sum>|<mean>$r</mean>|<max>$r</max>|<median>$r</median>|<variance>$r</variance>",
+    );
+    assert_eq!(shown(&doc), "3|1.5|2|1.5|0.5");
+    type_into(&mut doc, "n", "0");
+    assert_eq!(shown(&doc), "0|\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f}");
+}

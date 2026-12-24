@@ -1,12 +1,12 @@
 //! `<summaryStatistics>`: twelve statistics of its children read as a
 //! list (ADR 0041), each a [`Reduction::Statistic`] over the same operands.
 
-use super::{PieceKind, operands};
+use super::{PieceKind, operands, over_math};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::byte;
-use crate::program::{Reduction, Statistic, VecOp};
+use crate::program::{Post, Reduction, Statistic, SymKind, VecOp};
 
 component! {
     /// `<summaryStatistics statisticsToDisplay="mean median">2 4 $l</summaryStatistics>`:
@@ -111,9 +111,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let mut wiring = ElemWiring::of(ty);
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
-    // A text is data when it reads as a number (LISTS-2.5).
-    let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
-    let stat = |s: Statistic| -> Wire {
+    // The items of a repeat or a collect among them are data each.
+    let joined = over_math::joined_items(ctx, &mut wiring, &pieces)?;
+    let args = match joined {
+        Some(_) => Vec::new(),
+        // A text is data when it reads as a number (LISTS-2.5).
+        None => operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?,
+    };
+    let mut stat = |s: Statistic| -> Wire {
+        if let Some(items) = joined {
+            let post = over_math::reduce_post(Reduction::Statistic(s), false, Post::None);
+            let held = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Normalize { post }),
+                vec![items],
+            ));
+            return Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![held]);
+        }
         if args.is_empty() {
             return match s {
                 Statistic::Count => Wire::constant(0.0),
@@ -127,7 +140,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Source::vector(op, args.clone()).into()
     };
     let mask = shown(attrs.statisticsToDisplay.as_deref());
-    wiring.set_planned(Planned {
+    let planned = Planned {
         mean: stat(Statistic::Mean),
         stdev: stat(Statistic::Stdev),
         variance: stat(Statistic::Variance),
@@ -154,7 +167,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Wire::from(Source::Leaf(Leaf::GivenText(Some(id))))
             }
         },
-    });
+    };
+    wiring.set_planned(planned);
     Ok(wiring)
 }
 

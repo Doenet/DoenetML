@@ -21,24 +21,33 @@ describe(
             cy.visit("");
         });
 
-        it("render commas accounts for hidden and components without renderers", () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+        knownFailure(
+            "#3645",
+            "a functionIterates draws nothing, and its iterates are one math, not a list of entries with commas between them",
+            "render commas accounts for hidden and components without renderers",
+            () => {
+                cy.window().then(async (win) => {
+                    win.postMessage(
+                        {
+                            usePrototype: true,
+                            doenetML: `
 <function name="f">x+5</function>
 <number hide>5</number>
 <functionIterates name="fi" function="$f" numIterates="3" initialValue="4" />
 $fi.iterates
   `,
-                    },
-                    "*",
-                );
-            });
+                        },
+                        "*",
+                    );
+                });
 
-            cy.get(".doenet-document").should("contain.text", "9, 14, 19");
-        });
+                // Read it once it is typeset: the LaTeX of one math of the
+                // three, `\(9, 14, 19\)`, holds the text looked for until then.
+                cy.get(".doenet-document mjx-container").should("exist");
+                cy.get(".doenet-document").should("not.contain.text", "\\(");
+                cy.get(".doenet-document").should("contain.text", "9, 14, 19");
+            },
+        );
 
         knownFailure(
             "#3015",

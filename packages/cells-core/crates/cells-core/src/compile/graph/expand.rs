@@ -636,14 +636,16 @@ impl<'c> Stamp<'c> {
         };
         let (at, _, _) = self.resolve(from, t);
         let mut found = Vec::new();
+        // The cases what it gathers sits in, by whether each is shown.
+        let mut gates: Vec<GraphNode> = Vec::new();
         match at {
-            At::Comp(root) => self.descendants(root, component_type, &mut found),
+            At::Comp(root) => self.descendants(root, component_type, &mut found, &mut gates),
             At::Iter(s) => {
                 for root in self.root_children(s) {
                     if self.component_type(root) == component_type {
                         found.push(root);
                     } else {
-                        self.descendants(root, component_type, &mut found);
+                        self.descendants(root, component_type, &mut found, &mut gates);
                     }
                 }
             }
@@ -652,16 +654,18 @@ impl<'c> Stamp<'c> {
                 "<collect from> cannot be indexed by a cell".into(),
             )),
         }
-        // At most `maxNumber`, where no iteration decides which: a stand-in
-        // for every iteration keeps all, so every build's are among them.
-        if found
-            .iter()
-            .all(|&f| self.enclosing_repeats(self.template_of(f)).is_empty())
+        // At most `maxNumber`, where no iteration or case decides which: a
+        // stand-in for every iteration keeps all, so every build's are among
+        // them.
+        if gates.is_empty()
+            && found
+                .iter()
+                .all(|&f| self.enclosing_repeats(self.template_of(f)).is_empty())
         {
             let ty = tpl.row(e).component_type;
             found.truncate(ty.gathered(&tpl.plan(e).props, found.len()));
         }
-        self.check_gathered_count(t, e, &found);
+        self.check_gathered_count(t, e, &found, !gates.is_empty());
         let copies: Vec<Comp> = found.iter().map(|&f| self.copy_of(f, t)).collect();
         for (&copy, &f) in copies.iter().zip(&found) {
             self.copy_origin.insert(copy, f);
@@ -690,8 +694,8 @@ impl<'c> Stamp<'c> {
         }
         self.elem_children.insert((t, e), copies.clone());
         // The count slots of the repeats whose iterations hold what it
-        // gathered, innermost first, each once.
-        let mut counts: Vec<GraphNode> = Vec::new();
+        // gathered, innermost first, each once, after the cases that do.
+        let mut counts: Vec<GraphNode> = gates.clone();
         for &f in &found {
             for (rt, re) in self.enclosing_repeats(self.template_of(f)) {
                 let ty = self.c.plans.templates[rt.index()].row(re).component_type;
@@ -717,13 +721,26 @@ impl<'c> Stamp<'c> {
             Def::Const(Known::of(copies.len() as f64))
         };
         self.set(count, def);
+        // Whether a case is shown cannot read what is gathered from it.
+        let mut made = vec![count];
+        if !gates.is_empty() {
+            for &copy in &copies {
+                if let Comp::Made(m) = copy {
+                    made.extend((0..self.g.made[m as usize].n_public).map(|p| self.slot(copy, p)));
+                }
+            }
+        }
+        self.g
+            .gates
+            .extend(gates.into_iter().map(|g| (g, made.clone())));
         self.collected.insert((t, e), (copies, follows));
     }
 
     /// Refuses each element that read collect `e` of template `t` as a
     /// fixed count of points ([`GatheredCount`]) where it gathers other than
-    /// that many, or as many as a repeat not around it makes.
-    fn check_gathered_count(&mut self, t: TemplateId, e: ElemId, found: &[Comp]) {
+    /// that many, or as many as a repeat not around it makes, or a case
+    /// (`gated`) shows.
+    fn check_gathered_count(&mut self, t: TemplateId, e: ElemId, found: &[Comp], gated: bool) {
         let c = self.c;
         let Some(read) = c.plans.gathered_counts.iter().find(|g| g.collect == (t, e)) else {
             return;
@@ -734,7 +751,7 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .any(|r| !around.contains(r))
         });
-        if varies || found.len() != read.n {
+        if gated || varies || found.len() != read.n {
             let context = std::mem::replace(&mut self.context, read.reader);
             self.fail(crate::compile::read::collect_as_points());
             self.context = context;
@@ -742,13 +759,30 @@ impl<'c> Stamp<'c> {
     }
 
     /// The descendants of `c` of `component_type`, in document order, not
-    /// entering a match.
-    fn descendants(&self, c: Comp, component_type: ComponentType, out: &mut Vec<Comp>) {
+    /// entering a match; and the cases one of them sits in, by the port that
+    /// says whether each is shown.
+    fn descendants(
+        &self,
+        c: Comp,
+        component_type: ComponentType,
+        out: &mut Vec<Comp>,
+        gates: &mut Vec<GraphNode>,
+    ) {
         for k in self.children(c) {
-            if self.component_type(k) == component_type {
+            let ty = self.component_type(k);
+            if ty == component_type {
                 out.push(k);
-            } else if self.component_type(k).collected_through() {
-                self.descendants(k, component_type, out);
+            } else if ty.collected_through() {
+                let before = out.len();
+                self.descendants(k, component_type, out, gates);
+                if out.len() > before
+                    && let Some(active) = ty.gate_prop()
+                {
+                    let active = self.slot(k, active);
+                    if !gates.contains(&active) {
+                        gates.push(active);
+                    }
+                }
             }
         }
     }

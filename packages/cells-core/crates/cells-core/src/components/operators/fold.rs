@@ -154,6 +154,31 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
     let post = over_math::simplify_post(simplify, attrs.expand);
     let read = over_math::operand_reading(ctx);
+    if let Fold::Reduce(op, spelled) = fold
+        && let Some([expr, value, assumptions]) = over_math::reduced_join(
+            ctx,
+            &mut wiring,
+            &pieces,
+            op,
+            false,
+            &over_math::After {
+                kind: match spelled {
+                    Spelled::Never => Kind::Numeric,
+                    _ => kind,
+                },
+                simplify,
+                expand: attrs.expand,
+                assumptions: attrs.assumptions.as_deref(),
+            },
+        )?
+    {
+        wiring.set_planned(Planned {
+            expr,
+            value,
+            assumptions,
+        });
+        return Ok(wiring);
+    }
     // One reference to a math value: its entries are the operands,
     // reduced inside the value (ADR 0063).
     let mut one_value = over_math::one_value(ctx, &pieces, false);

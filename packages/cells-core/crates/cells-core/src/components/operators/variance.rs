@@ -6,7 +6,7 @@ use super::over_math::{self, Kind};
 use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::{Post, Reduction};
 
 component! {
@@ -108,6 +108,38 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     let population = attrs.population.literal().map(|v| v != 0.0);
     let kind = Kind::forced(attrs.forceSymbolic, attrs.forceNumeric);
     let simplify = over_math::simplify_of(ctx, attrs.simplify.as_deref());
+    let counted = pieces
+        .iter()
+        .any(|piece| matches!(*piece, ListEntry::Ref(p) if over_math::names_live_items(ctx, p)));
+    if counted && population.is_none() {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of a collection whose `population` a value gives",
+            ty.tag()
+        )));
+    }
+    if let Some(population) = population
+        && let Some([expr, value, assumptions]) = over_math::reduced_join(
+            ctx,
+            &mut wiring,
+            &pieces,
+            reduction,
+            population,
+            &over_math::After {
+                kind,
+                simplify,
+                expand: attrs.expand,
+                assumptions: attrs.assumptions.as_deref(),
+            },
+        )?
+    {
+        wiring.set_planned(Planned {
+            expr,
+            population: Wire::scalar(attrs.population, GivenId::Attr(attr::population, 0)),
+            value,
+            assumptions,
+        });
+        return Ok(wiring);
+    }
     // One reference to a capped list (ADR 0129): reduced inside its value
     // of its live entries, as a fold's is, not read as one cell.
     let capped = match pieces[..] {

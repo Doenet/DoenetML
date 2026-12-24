@@ -134,6 +134,8 @@ pub fn invert_requests(
         asked_cells: HashSet::default(),
         asking: false,
         extends: false,
+        beside: false,
+        entries_written: std::collections::BTreeSet::new(),
     };
     // Point groups rank before scalar requests: a drag's points are what
     // was asked, and scalar requests beside them are what a snap added
@@ -261,6 +263,12 @@ struct RequestEngine<'a> {
     /// Whether what is pushed holds the write already made to its cell: an
     /// entry replaced in the value that write left (`value_after`).
     extends: bool,
+    /// Whether, extending it, the write already made was to another entry
+    /// of the value, rather than the value whole.
+    beside: bool,
+    /// The entries written so far, each the cell of the value it is in and
+    /// its place there: a second write to one does not extend the first.
+    entries_written: std::collections::BTreeSet<(CellIdx, u64)>,
 }
 
 impl RequestEngine<'_> {
@@ -276,20 +284,23 @@ impl RequestEngine<'_> {
                         let Some((_, earlier)) = self.inversion.writes.get_mut(i) else {
                             return;
                         };
-                        if !same_write(*earlier, value) {
+                        let rank = self.write_rank.get(i).copied().unwrap_or(u32::MAX);
+                        // An entry written into the value the earlier write
+                        // left holds that write too: both land (#2989),
+                        // whichever ranks first where that was another
+                        // entry (a vector's x, then its y).
+                        let both = self.extends && (self.beside || self.rank == rank);
+                        if !both && !same_write(*earlier, value) {
                             self.inversion.conflicting = true;
                         }
                         // One drag or entry writing one value twice: the
                         // first write wins (INTERACTION-2.4), first by the
                         // request it descends from, for a point its first
                         // coordinate's, whatever order they resolve in.
-                        let rank = self.write_rank.get(i).copied().unwrap_or(u32::MAX);
-                        // An entry written into the value the earlier write
-                        // left holds that write too: both land (#2989).
-                        if self.rank < rank || (self.extends && self.rank == rank) {
+                        if self.rank < rank || both {
                             *earlier = value;
                             if let Some(r) = self.write_rank.get_mut(i) {
-                                *r = self.rank;
+                                *r = self.rank.min(rank);
                             }
                         }
                     }
@@ -1768,7 +1779,14 @@ impl RequestEngine<'_> {
                         .flatten();
                     match written {
                         Some(w) => {
-                            self.extends = self.write_index.contains_key(&inputs[0]);
+                            let place = (inputs[0], k.to_bits());
+                            self.beside = self
+                                .entries_written
+                                .range((inputs[0], 0)..=(inputs[0], u64::MAX))
+                                .next()
+                                .is_some();
+                            self.extends = self.entries_written.insert(place)
+                                && self.write_index.contains_key(&inputs[0]);
                             produced.write(inputs[0], w.to_value());
                             true
                         }
