@@ -1135,6 +1135,19 @@ impl<'a> SourceReader<'a> {
         scope: ElemId,
         m: NodeId,
     ) -> Result<RefId> {
+        // One an earlier compile found an error on a tag names nothing, its
+        // error reported already (#4594).
+        if ar.naming_nothing.contains(&m) {
+            return Ok(ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Nothing],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: m,
+            }));
+        }
         let key = (t, scope, m);
         let hit = ar
             .walks

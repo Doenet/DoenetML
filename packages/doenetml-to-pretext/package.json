@@ -119,6 +119,7 @@
         "tabWidth": 4
     },
     "dependencies": {
+        "@doenet/i18n": "*",
         "@doenet/utils": "*",
         "@reduxjs/toolkit": "^2.12.0",
         "react-reconciler": "^0.33.0",

@@ -20,24 +20,30 @@ impl<'c> Stamp<'c> {
     /// a copy too. With no referent (an index past the count), the plan's
     /// ports, read as the plan says; and so for the copy that closes a
     /// loop of copies, whose referent is still being placed and has no
-    /// ports to read, after failing.
+    /// ports to read, after failing. False, placing nothing, for a copy
+    /// that waits for the collects (`copies_gathered`), or of one, before
+    /// they gather: it is placed after them.
     pub(super) fn place_list_copy(
         &mut self,
         t: TemplateId,
         e: ElemId,
         visiting: &mut Vec<(TemplateId, ElemId)>,
-    ) {
+    ) -> bool {
         let plan = self.c.plans.templates[t.index()].plan(e);
         if plan.list != ListLen::AsReferent
             || self.g.n_ports[t.index()][e.index()] != 0
             || self.g.list_copies.contains_key(&(t, e))
         {
-            return;
+            return true;
+        }
+        if !self.collects_done && self.c.plans.copies_gathered(t, e) {
+            self.wait_for_collects(t, e);
+            return false;
         }
         let referent = plan.extend.and_then(|p| self.extend_referent(p, t, e));
         let Some((referent, label)) = referent else {
             self.element_ports(t, e, plan.props.len());
-            return;
+            return true;
         };
         // The referent's own walk is not this one's.
         let need = self.need;
@@ -47,14 +53,17 @@ impl<'c> Stamp<'c> {
             // referent is one this walk is still placing, with no ports
             // yet.
             let on_loop = visiting.contains(&(rt, re));
-            if !on_loop {
-                self.place_list_copy(rt, re, visiting);
-            }
+            let placed = on_loop || self.place_list_copy(rt, re, visiting);
             visiting.pop();
             if on_loop {
                 self.fail(Error::Cycle(self.comp_label(referent)));
                 self.element_ports(t, e, plan.props.len());
-                return;
+                return true;
+            }
+            if !placed {
+                self.need = need;
+                self.wait_for_collects(t, e);
+                return false;
             }
         }
         self.need = need;
@@ -89,6 +98,26 @@ impl<'c> Stamp<'c> {
             let s = self.g.port(t, e, pi);
             self.set(s, Def::Const(Known::of(v)));
         }
+        true
+    }
+
+    /// Copy `e` of template `t` waits for the collects (`place_list_copy`).
+    fn wait_for_collects(&mut self, t: TemplateId, e: ElemId) {
+        if !self.waiting.contains(&(t, e)) {
+            self.waiting.push((t, e));
+        }
+    }
+
+    /// Whether `$ref` child `id` of template `t` names a copy that waits for
+    /// the collects: it is placed after that copy is.
+    pub(super) fn waits_for_collects(&mut self, t: TemplateId, id: RefChildId) -> bool {
+        let RefChildPlan::Ref(p) =
+            self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
+        else {
+            return false;
+        };
+        let (at, _, _) = self.resolve(p, t);
+        matches!(at, At::Comp(Comp::Elem(rt, re)) if self.waiting.contains(&(rt, re)))
     }
 
     /// Place `$ref` child `id` of template `t`: the missing value is a
