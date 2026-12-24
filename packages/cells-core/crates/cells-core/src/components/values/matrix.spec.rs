@@ -187,4 +187,23 @@ spec! {
         expect { "a.expr" = "[[xy, 2]]", "b.expr" = "[[h(x)], [f x], [h(z)]]",
                  "c.expr" = "[[2000, 1]]", "d.expr" = "[[x y]]" }
     }
+
+    // Its simplify to a level short of full, and its expand, as a
+    // `<math>`'s.
+    case "a level of simplify folds only what it says, and expand expands its entries" {
+        doenet r#"<matrix name="a" simplify="numbers"><row>2+3 x+x</row></matrix>
+                  <matrix name="b" simplify><row>2+3 x+x</row></matrix>
+                  <matrix name="c" expand><row>x(x+1) 2</row></matrix>
+                  <math name="k">x(x+1)</math><matrix name="d" expand><math>$k</math></matrix>
+                  <math name="a1" extend="$a[1][1]"/><math name="a2" extend="$a[1][2]"/>
+                  <math name="b2" extend="$b[1][2]"/><math name="c1" extend="$c[1][1]"/>"#;
+        expect { "a1.expr" = "5", "a2.expr" = "x + x", "b2.expr" = "2 x",
+                 "c1.expr" = "x^2 + x", "d.expr" = "x^2 + x" }
+    }
+
+    case "a simplify it does not take is an error at it, and the matrix is made without it" {
+        doenet r#"<matrix name="a" simplify="some"><row>x+x 2</row></matrix><math name="e" extend="$a[1][1]"/>"#;
+        expect { "e.expr" = "x + x" }
+        diagnostics["cells-bad-keyword"]
+    }
 }
