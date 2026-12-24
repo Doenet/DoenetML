@@ -3125,11 +3125,11 @@ expectedFailures:
         ref: "#3853, #4586"
         reason: "an index after a group holding a reference to a group holding the repeat is cells-not-indexable, and one past a repeat whose iterations hold several is cells-ambiguous-iteration"
         fails:
+            - 'after the load: no error at "$s[$i].x"'
             - 'after step 1 (load): no error at "$g[3]" quoting ["$g[3]","<repeat>","2 iterations"]'
             - 'after step 1 (load): no error at "$r[3]" quoting ["$r[3]","<repeat>","2 iterations"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$g[3]": ''$g'' is'
-            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]": ''$r'' names an iteration with 2 component children, so it needs a child name'
-            - 'after the load: no error at "$s[$i].x'
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$g[3]"'
+            - 'after step 1 (load): unexpected error cells-ambiguous-iteration at "$r[3]"'
 ```
 
 ```yaml case
