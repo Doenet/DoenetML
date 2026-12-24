@@ -1874,11 +1874,14 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = component_type;
                 self.allocate_value_slots(idx, component_type);
                 let s = self.slot(idx, value);
+                // A number that is no number, a segment's length over a
+                // coordinate `a`, is its math (ADR 0139), as the compile
+                // graph's stamp makes it.
                 let source = if as_math && component_type == Role::MathValue.ty() {
                     self.op_source(
                         OpSpec::Sym(SymKind::NumberAsMath {
                             writes: false,
-                            symbolic: false,
+                            symbolic: true,
                         }),
                         &[targets[0]],
                     )

@@ -494,16 +494,15 @@ fn a_failure_under_a_cloned_subtree_compiles_once() {
             1,
             "size",
         ),
-        // Fails while outlining, as an extend of what holds a select of
-        // a point, which a reader changes (an extend that names nothing no
-        // longer fails, ADR 0073; a repeat, a conditional, a collect and a
-        // select are made again, ADR 0128); the unread
-        // attribute is boxed in place, and takes no plan of its own (ADR
-        // 0030).
+        // An extend of what holds a select of a point: it once failed as
+        // making the select anew, and now links the select to its
+        // original's (#3868), so the cloned subtree holds no failure of its
+        // own. The unread attribute is boxed in place and takes no plan of
+        // its own (ADR 0030): still one plan.
         (
             r#"<graph name="R"><point name="q"/><select><option><point/></option></select></graph><graph name="C" extend="$X"/><graph name="A" extend="$R"><graph name="X"><point name="p" x="1"/></graph></graph><number name="n" bogus="1">2</number><boolean name="f">true</boolean><number name="k" hide="$f )">2</number>"#,
             1,
-            "it would make them anew",
+            "attribute 'bogus'",
         ),
     ] {
         let dast = cells_core::dast::load(dast_json(src).as_bytes()).unwrap();
@@ -935,6 +934,28 @@ fn an_error_is_one_box_where_it_is_shown() {
 
     let doc = load(r#"<repeatForSequence length="2"><p>$nothing</p></repeatForSequence>"#).unwrap();
     assert_eq!(drawn_boxes(&doc), 2);
+}
+
+/// An error at a reference names the reference as written, so an author
+/// finds it (#3045): an index after a conditional, which names only the
+/// conditional in its own words.
+#[test]
+fn an_error_at_a_reference_quotes_it_as_written() {
+    let doc = load(
+        r#"<boolean name="b">true</boolean>
+<conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><text>a</text></else></conditionalContent>
+<p>$cc.nope $cc.x.y[2]</p>"#,
+    )
+    .unwrap();
+    let errors = errors(doc.diagnostics());
+    assert!(!errors.is_empty(), "{:?}", doc.diagnostics());
+    for e in errors {
+        assert!(
+            e.message.contains("$cc.nope") || e.message.contains("$cc.x.y[2]"),
+            "{}",
+            e.message
+        );
+    }
 }
 
 /// A style's contrast diagnostic marks the attribute that sets the color

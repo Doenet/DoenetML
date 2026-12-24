@@ -385,7 +385,7 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
     // The first member made that is a named component's port, else any
     // component's.
     let mut by_order = members.to_vec();
-    by_order.sort();
+    by_order.sort_unstable();
     let comp = |n: GraphNode| comp_of_node(g, n);
     let named = |n: &&GraphNode| comp(**n).is_some_and(|(k, _)| comp_name(c, k).is_some());
     let at = by_order

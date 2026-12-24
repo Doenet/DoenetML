@@ -552,6 +552,29 @@ impl Document {
         }
     }
 
+    /// The LaTeX the box of math input `input` shows for its literal
+    /// prefill, where it holds a string `removeStrings` takes out: the
+    /// prefill as written, which its value, that LaTeX read as an entry,
+    /// is not (mathInput.remove-strings, #2996). None for any other.
+    pub fn prefill_shown_latex(&self, input: CompIdx) -> Option<String> {
+        let text = self.attr_text(input, "prefill")?;
+        let remove: Vec<String> = self
+            .box_attr(input, "removeStrings")?
+            .split_whitespace()
+            .map(str::to_string)
+            .collect();
+        let (_, opts, _) = self.math_latex_reading(input, "");
+        let opts = crate::sym::ParseOpts {
+            latex: false,
+            no_split: !self.splits_symbols(input),
+            ..opts
+        };
+        let mut engine = crate::sym::Engine::new();
+        let h = engine.parse_as(text.trim(), Some(&opts)).ok()?;
+        let shown = engine.latex(h);
+        (crate::sym::latex_input::remove_strings(&shown, &remove) != shown).then_some(shown)
+    }
+
     /// `latex` made ready for the parser as math input `input` reads it,
     /// the options it is parsed with, and whether the input takes a list.
     fn math_latex_reading(

@@ -260,6 +260,22 @@ spec! {
         expect { "o.value" = "x²/3 + 0.123 | \\frac{x^{2}}{3} + 0.123 | 2 x/3 | full false none true" }
     }
 
+    // Its minima's, maxima's and extrema's locations and values, each a
+    // list, as the current core's.
+    case "its extrema's locations and values" {
+        doenet r#"<function name="f">x^3-3x</function><function name="g">x^2+1</function>
+                  <piecewiseFunction name="p"><function domain="(-Infinity,0)">x^2</function><function domain="[0,Infinity)">(x-2)^2</function></piecewiseFunction>
+                  <text name="o">$f.minimumLocations | $f.minimumValues | $f.maximumLocations | $f.maximumValues | $f.extremumLocations | $f.extremumValues | $g.maximumLocations | $p.minimumLocations | $f.extremumLocations[2]</text>"#;
+        expect { "o.value" = "1 | -2 | -1 | 2 | -1, 1 | 2, -2 |  | 2 | 1" }
+    }
+
+    // A derivative's one derivative and the variable it is by.
+    case "a derivative's numDerivatives and derivVariables" {
+        doenet r#"<function name="g" variables="s t">s t</function><derivative name="e">$g</derivative>
+                  <text name="o">$e.numDerivatives [$e.derivVariables] $e.derivVariables[1]</text>"#;
+        expect { "o.value" = "1 [s] s" }
+    }
+
     // A comma separates its variables as a space does (#4687).
     case "its variables separated by commas" {
         doenet r#"<function name="f" variables="x, y">x - y</function>
