@@ -189,4 +189,16 @@ spec! {
                   <evaluate name="p" function="$g" input="xy"/>"#;
         expect { "e.value" = 144, "s.expr" = "xy^2", "h.expr" = "h(2)^2", "t.value" = 30, "p.expr" = "x^2 y^2" }
     }
+
+    // True or false is no number a function takes (VALUES-1.4, #4581): the
+    // blank, with a warning at the reference, one or a list of them.
+    case "a boolean or a list of booleans given to a function is a blank" {
+        doenet r#"<function name="f" variables="x y">x+y</function><function name="g">x^2</function>
+                  <list name="bl" type="boolean">true false</list><boolean name="b">true</boolean>
+                  <number name="k" convertBoolean>$bl[1]</number>
+                  <evaluate name="l" function="$f" input="$bl"/><evaluate name="o" function="$g" input="$b"/>
+                  <evaluate name="c" function="$f" input="$k 2"/>"#;
+        diagnostics["doenet-w0203", "doenet-w0203"]
+        expect { "l.value" = crate::program::MISSING, "c.value" = 3 }
+    }
 }

@@ -58,11 +58,20 @@ pub struct ComponentTable {
     /// while the component is, or while the component's own row at that
     /// place is (#4278).
     pub hidden_with: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// The pieces of each capped list with one whose count is a cell
+    /// (`<list>$r</list>` of a repeat), in order: the component each
+    /// names, None for a value written there. Each entry shows by the
+    /// display settings of the component it comes from (#4658).
+    pub pieces: crate::fx::HashMap<CompIdx, Vec<Option<CompIdx>>>,
     /// Each component a reference to one entry of a list of values shows
     /// or extends by (`$l[2]`), with the list and the entry's place
     /// (0-based): it is hidden while the entry is by its own hide
     /// (LISTS-1.5, #4378).
     pub entry_of: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Each row of a list that one entry of a list gives (`<list>$l[2]
+    /// </list>`), with that list and the entry's place (0-based): it
+    /// shows by the entry's display settings (LISTS-1.5, #4658).
+    pub row_of_entry: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -248,7 +257,9 @@ impl ComponentTable {
             + self.own_entries.capacity() * 8
             + self.settings_from.capacity() * 8
             + self.hidden_with.capacity() * 12
+            + self.pieces.capacity() * 28
             + self.entry_of.capacity() * 12
+            + self.row_of_entry.capacity() * 12
             + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
