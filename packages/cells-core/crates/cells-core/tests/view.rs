@@ -5136,12 +5136,23 @@ fn a_generated_entrys_hide_and_an_entrys_value_index() {
         shown.ends_with("|true") && codes.is_empty(),
         "{shown} {codes:?}"
     );
-    // An entry of a sort of references keeps its source's hide, which
-    // this doesn't read: refused, not read as false.
-    let (_, codes) = text(
+    // An entry of a sort of references has its source's own hide
+    // (INHERITANCE-2.4, #4502); one of a collection's is refused, not read
+    // as false.
+    let (shown, codes) = text(
         r#"<math name="a" hide>1</math><math name="b">2</math><sort name="s">$a $b</sort>|$s[1].hide"#,
     );
-    assert_eq!(codes, vec!["cells-path-too-deep".to_string()]);
+    assert!(
+        shown.ends_with("|true") && codes.is_empty(),
+        "{shown} {codes:?}"
+    );
+    let (_, codes) = text(
+        r#"<section name="c"><math hide>1</math><math>2</math></section><sort name="s"><collect from="$c" componentType="math"/></sort>|$s[1].hide"#,
+    );
+    assert!(
+        codes.iter().any(|c| c == "cells-path-too-deep"),
+        "{codes:?}"
+    );
     // An entry of a sort or shuffle of bare literals is a math (a number
     // where each piece is one): its text, LaTeX, value and number
     // (#4378).
@@ -5329,10 +5340,17 @@ fn a_property_after_an_index_into_a_sort_of_components_is_the_entrys() {
     assert!(codes.is_empty(), "{codes:?}");
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "true true false false");
-    // An entry of a list written in it, whose own hide it doesn't read:
+    // An entry of a list written in it has the entry's own hide (#4502);
+    // of a list of elements and text, whose entries it can't tell apart,
     // refused, not read as false.
     let doc = load(
         r#"<p><sort name="s"><mathList><math hide>2</math></mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "true");
+    let doc = load(
+        r#"<p><sort name="s"><mathList><math hide>2</math> 3</mathList><number>7</number></sort></p><p name="p">$s[1].hide</p>"#,
     )
     .unwrap();
     assert!(
