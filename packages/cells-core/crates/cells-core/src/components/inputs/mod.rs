@@ -219,7 +219,7 @@ pub mod boolean_input {
             bindValueTo: Ref,
         }
         actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
-        params { VALUE_CHANGED, FOCUSED }
+        params { VALUE_CHANGED, ENTERED, FOCUSED }
         children: Value,
         planner: Plan(plan),
     }
@@ -234,10 +234,21 @@ pub mod boolean_input {
         let attrs = Attrs::of(ctx.record());
         // An element child (a `<description>`) binds nothing, as before.
         let element = attrs.children.element.is_some();
+        let mut follows = None;
         let value: Wire = match (&attrs.children.value, attrs.bindValueTo.as_ref()) {
             (ChildValue::Reference(p), _) if !element => Source::reference(*p).into(),
             (_, Some(p)) if element => Source::reference(*p).into(),
             (ChildValue::Blank, Some(p)) => Source::reference(*p).into(),
+            // A prefill naming a value is followed until a value is
+            // written to the input (ADR 0012, amended; #3649), not bound:
+            // the prefill until then, else what was written, held as its
+            // own (`VecOp::Follow`).
+            (ChildValue::Blank, None)
+                if matches!(attrs.prefill, Some(Source::Flow(Flow::Alias(Arg::Ref(..))))) =>
+            {
+                follows = attrs.prefill.clone();
+                Wire::absent()
+            }
             (ChildValue::Blank, None) => Wire::attr(attr::prefill, attrs.prefill)
                 .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
             _ if element => Wire::attr(attr::prefill, attrs.prefill)
@@ -276,6 +287,15 @@ pub mod boolean_input {
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             focused: Wire::param(param::FOCUSED, 0.0),
         });
+        if let Some(prefill) = follows {
+            let entered = wiring.param(param::ENTERED, 0.0);
+            let prefill = wiring.hidden(prefill);
+            let held = wiring.hidden_wire(Wire::given(GivenId::Children(0), 0.0));
+            wiring.replace(
+                Props::PORTS.value,
+                Source::vector(crate::program::VecOp::Follow, vec![entered, prefill, held]),
+            );
+        }
         Ok(wiring)
     }
 }

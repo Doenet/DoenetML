@@ -295,4 +295,12 @@ spec! {
         diagnostics ["cells-unsupported-attribute"]
         expect { "v.expr" = "(1, 2)", "n.value" = 3, "r.expr" = "(1, 2)", "di.value" = 1, "dv.value" = 2 }
     }
+
+    // An lcm with a 0 is NaN, as the current core's, whose gcd of the
+    // others' products (`0 / 0` among them) ends at the NaN: not a loop
+    // that never ends.
+    case "an lcm with a zero is NaN" {
+        doenet r#"<lcm name="a">0 5</lcm><lcm name="b">0 0</lcm><lcm name="c">2 0 3</lcm><lcm name="d">4 6</lcm><gcd name="e">0 5</gcd>"#;
+        expect { "a.value" = f64::NAN, "b.value" = f64::NAN, "c.value" = f64::NAN, "d.value" = 12, "e.value" = 5 }
+    }
 }

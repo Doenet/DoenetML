@@ -221,7 +221,10 @@ pub(crate) mod figure {
         let numbered = number_flag(attrs.number);
         let at = Props::PORTS;
         let shown = shown_number(&mut wiring, &numbered, at.figureNumber, at.numbered);
-        let name = counted_name(ctx, &mut wiring, "Figure", at.figureShown);
+        let word = ctx
+            .host_word("figure-name")
+            .unwrap_or_else(|| "Figure".into());
+        let name = counted_name(ctx, &mut wiring, &word, at.figureShown);
         let enumeration = enumeration(&mut wiring, &numbered, at.figureNumber, at.numbered);
         let caption = if !ctx.reads_prop("caption") {
             Wire::absent()

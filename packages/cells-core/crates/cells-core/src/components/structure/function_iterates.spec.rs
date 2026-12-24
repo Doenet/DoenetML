@@ -123,4 +123,13 @@ spec! {
             "A.text" = "1, 2, 4, 8", "B.text" = "2, 4, 8",
         }
     }
+
+    // Its iterates are numbers as they always are here, so forceNumeric
+    // changes nothing (#2866).
+    case "forceNumeric is accepted" {
+        doenet r#"<function name="f">2x</function>
+                  <functionIterates name="i" function="$f" initialValue="1" numIterates="3" forceNumeric/>
+                  <text name="p">$i.iterates</text>"#;
+        expect { "p.value" = "2, 4, 8" }
+    }
 }

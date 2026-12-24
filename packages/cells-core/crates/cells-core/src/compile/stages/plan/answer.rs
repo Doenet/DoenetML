@@ -3739,6 +3739,17 @@ impl<'a> Planning<'a> {
                         OpSpec::Sym(SymKind::EmptyIfMissing { text: true }),
                         vec![Arg::Ref(p, crate::compile::ir::Sel::Whole)],
                     )
+                } else if named_input.is_some_and(|(ty, _)| crate::components::is_choice_input(ty))
+                {
+                    // One selecting one: the blank while none is chosen
+                    // (#3706).
+                    Source::op(
+                        OpSpec::Sym(SymKind::TextOnBlank),
+                        vec![
+                            Arg::Ref(p, crate::compile::ir::Sel::Whole),
+                            Arg::Const(crate::program::MISSING),
+                        ],
+                    )
                 } else {
                     Source::reference(p)
                 },

@@ -4919,13 +4919,6 @@ doenetML: |
     <p><select name="s1"><option><text>a</text></option><option><text>b</text></option></select>, <select name="s2" hide><option><text>c</text></option><option><text>d</text></option></select></p>
     <p>$s1, $s2</p>
 expect: { shows: "«a», «a»," }
-expectedFailures:
-    cells:
-        ref: "#3897"
-        reason: "$s2 shows the hidden select's pick"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case
@@ -4949,17 +4942,6 @@ steps:
     - { do: setBoolean, name: h1, value: true, expect: { shows: "[true] [true] , ," } }
     - { do: setBoolean, name: h2, value: false, expect: { shows: "[true] [false] , «d» , «d»" } }
     - { do: setBoolean, name: h1, value: false, expect: { shows: "[false] [false] «c», «d» «c», «d»" } }
-expectedFailures:
-    cells:
-        ref: "#3897"
-        reason: "$c and $d show their selects' picks whatever the selects' hide"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (setBoolean) (variant 1): shows"
-            - "after step 2 (setBoolean) (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after step 1 (setBoolean) (variant 2): shows"
-            - "after step 2 (setBoolean) (variant 2): shows"
 ```
 
 ```yaml case
@@ -4982,12 +4964,6 @@ doenetML: |
     <p>[$m] [$t] [$grp] [$sel] [$rep] [$cc] [$sfs] [$seq]</p>
     <p>[<group extend="$grp"/>] [<group copy="$grp"/>] [<text extend="$sel"/>] [<text copy="$sel"/>]</p>
 expect: { shows: "a [] [] [] [] [] [] [] [] [] [] [] []" }
-expectedFailures:
-    cells:
-        ref: "#3897, #3015"
-        reason: "$sel and the texts made from it show the hidden pick; $cc is refused (cells-banned), an error box"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -5106,15 +5082,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] [] [], [] [] [] [[] []]" }
-expectedFailures:
-    cells:
-        ref: "#4586"
-        reason: "a bare reference to an iteration of several is refused (cells-ambiguous-iteration)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-ambiguous-iteration at "$r[1]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-ambiguous-iteration at "$r[1]"'
 ```
 
 ```yaml case

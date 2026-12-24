@@ -81,12 +81,4 @@ expectedFailures:
             - 'after the load: no error at "<clampNumber lowerValue=\"10\" upperValue=\"0\">5</clampNumber>"'
             - 'after the load: no error at "<clampNumber lowerValue=\"10\">5</clampNumber>"'
             - 'after the load: no error at "<clampNumber upperValue=\"-1\">5</clampNumber>"'
-    cells:
-        ref: "#4724"
-        reason: "no error; the value is the upper bound"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<clampNumber lowerValue=\"10\" upperValue=\"0\">5</clampNumber>"'
-            - 'after the load: no error at "<clampNumber lowerValue=\"10\">5</clampNumber>"'
-            - 'after the load: no error at "<clampNumber upperValue=\"-1\">5</clampNumber>"'
 ```
