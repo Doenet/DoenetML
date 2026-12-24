@@ -2287,6 +2287,63 @@ impl<'a> SourceReader<'a> {
                             .iter()
                             .any(|&p| d.part_indices(p).next().is_some())
                     {
+                        // `$a.currentResponses.mi[2]`: an entry of a value
+                        // it records from outside it
+                        // (`<considerAsResponses>$mi`), the field the
+                        // reference written there (#3706), read inside its
+                        // handle. A text has no entries.
+                        let (&last, before) = parts.split_last().expect("a part after the record");
+                        if before[i + 1..]
+                            .iter()
+                            .all(|&p| d.part_indices(p).next().is_none())
+                            && let Ok((x, sel)) =
+                                self.response_at(ar, cur_t, e, record, &names[i + 1..], display)
+                            && x != e
+                            && self.records_outside(cur_t, e, x)
+                        {
+                            if d.part_indices(last).count() > 1 {
+                                return Err(Error::NotIndexable(display.to_string()));
+                            }
+                            let index = d.part_indices(last).next().expect("an index");
+                            let index = self.plan_entry_index(ar, t, scope, index, display)?;
+                            if index.constant_value().is_some_and(|k| k < 1) {
+                                return Err(Error::NoResponse(display.to_string()));
+                            }
+                            if self.response_is_text(ar, cur_t, e, x) {
+                                // A choice input selecting several, live: the
+                                // text of the choice it selects at that
+                                // place, read from the input (#3706).
+                                let Some((ty, path, vsel)) = (!record.1)
+                                    .then(|| self.several_choices_named(ar, cur_t, e, x))
+                                    .flatten()
+                                    .filter(|_| steps.iter().all(|s| matches!(s, Step::Elem(_))))
+                                else {
+                                    return Err(Error::NoResponse(display.to_string()));
+                                };
+                                steps = path;
+                                prop = Some(RefProp::of(ty, vsel));
+                                entries.push(EntryIndex { index, width: 1 });
+                                at = At::Elem(match steps.last() {
+                                    Some(&Step::Elem(c)) => c,
+                                    _ => unreachable!("a path of elements"),
+                                });
+                                break;
+                            }
+                            steps.push(Step::Elem(x));
+                            let x_ty = self.outlined(cur_t).elems[x.index()].component_type;
+                            prop = Some(RefProp::of(x_ty, sel));
+                            entries.push(EntryIndex {
+                                index,
+                                width: EntryIndex::IN_HANDLE,
+                            });
+                            at = At::Elem(x);
+                            break;
+                        }
+                        // Its responses not yet made: planned again once
+                        // they are, as `response_at` says.
+                        if !self.settled.answers_outlined {
+                            return Err(Error::NoResponse(display.to_string()));
+                        }
                         responses_from = Some((cur_t, e, record.1, steps.len()));
                         continue;
                     }
@@ -4080,6 +4137,13 @@ impl<'a> SourceReader<'a> {
         // that iteration holds, or the answer's own (ANSWERS-1.2).
         if let Some((answer_t, answer, submitted, n)) = responses_from {
             let none = || Error::NoResponse(display.to_string());
+            // A literal index below 1 names no response (#3706).
+            if entries
+                .iter()
+                .any(|x| x.index.constant_value().is_some_and(|k| k < 1))
+            {
+                return Err(none());
+            }
             let At::Elem(x) = at else {
                 return Err(none());
             };
@@ -6216,6 +6280,72 @@ impl SourceReader<'_> {
     /// Whether response `x` of answer `e` of template `t` (the answer
     /// itself for its own response) records a text: a text answer's own,
     /// a text input's, or a value that is a text.
+    /// The choice input selecting several that value response `x` of
+    /// answer `e` of template `t` records, named in the answer's template
+    /// by elements alone: its type, that path and its `selectedValues`.
+    fn several_choices_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        x: ElemId,
+    ) -> Option<(ComponentType, Vec<Step>, PropSel)> {
+        let &(p, _) = self
+            .settled
+            .value_responses
+            .get(&(t, e))?
+            .iter()
+            .find(|&&(_, r)| r == x)?;
+        let plan = &ar.refs[p.index()];
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Some(&Step::Elem(c)) = plan.steps.last() else {
+            return None;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let row = &self.outlined(t).elems[c.index()];
+        (crate::components::is_choice_input(row.component_type)
+            && row.node != NodeId::NONE
+            && self.attr_on(row.node, "selectMultiple"))
+        .then_some(())?;
+        let vsel = row.component_type.resolve_prop("selectedValues")?;
+        Some((row.component_type, plan.steps.clone(), vsel))
+    }
+
+    /// Whether response `x` of answer `e` of template `t` records a value
+    /// from outside the answer: one `<considerAsResponses>` names, an
+    /// input or another value, not an input the answer holds (#3706).
+    fn records_outside(&self, t: TemplateId, e: ElemId, x: ElemId) -> bool {
+        if self
+            .settled
+            .value_responses
+            .get(&(t, e))
+            .is_some_and(|v| v.iter().any(|&(_, r)| r == x))
+        {
+            return true;
+        }
+        let Some(&((hops, input), _)) = self
+            .settled
+            .answer_responses
+            .get(&(t, e))
+            .into_iter()
+            .flatten()
+            .find(|&&(_, r)| r == x)
+        else {
+            return false;
+        };
+        hops != 0
+            || !self.elem_children(t, e).into_iter().any(|k| {
+                k == input
+                    || self
+                        .inputs_inside(t, k)
+                        .is_some_and(|inside| inside.contains(&input))
+            })
+    }
+
     fn response_is_text(&self, ar: &Arenas, t: TemplateId, e: ElemId, x: ElemId) -> bool {
         if x == e {
             let node = self.outlined(t).elems[e.index()].node;
