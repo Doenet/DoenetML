@@ -869,6 +869,46 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
     assert_eq!(text(&doc, "later"), "＿");
 }
 
+/// DIAGNOSTICS-2.7 (#3075): a literal index past an end the DoenetML
+/// fixes at any depth, into a tuple's entry, a matrix's rows or a row, a
+/// math list's entry, or past a list of points (read whole or through a
+/// property of the point), is an error at the reference, not a silent
+/// blank; one in range is none.
+#[test]
+fn d75_an_index_past_a_fixed_end_at_any_depth_is_an_error() {
+    let setup = r#"<setup><math name="tt">((1,2),(3,4))</math><matrix name="M"><row>1 2</row><row>3 4</row></matrix><list name="tl" type="math">(1,2) (3,4)</list><list name="pl" type="point">(1,2) (3,4)</list></setup>"#;
+    for (body, past) in [
+        ("$tt[1][3]", true),
+        ("$M[3]", true),
+        ("$M[1][3]", true),
+        ("$tl[2][3]", true),
+        ("$pl[3]", true),
+        ("$pl[3].coords[1]", true),
+        ("$pl[2].xs[3]", true),
+        ("$tt[1][2]", false),
+        ("$M[2][2]", false),
+        ("$tl[2][1]", false),
+        ("$pl[2].xs[2]", false),
+        // Named, not indexed: the blank of a point of two (#2989).
+        ("$pl[2].z", false),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{body}</p>"#)).unwrap();
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code.starts_with("cells-") || d.code.starts_with("doenet-e"))
+            .map(|d| d.message.clone())
+            .collect();
+        assert_eq!(errors.len(), usize::from(past), "{body}: {errors:?}");
+        if past {
+            assert!(
+                errors[0].contains(&format!("'{body}'")),
+                "{body}: {errors:?}"
+            );
+        }
+    }
+}
+
 /// ADR 0076 §5: a group the DoenetML guarantees holds one component stands
 /// in as it, so a tag over an extend of it is judged by that component.
 #[test]

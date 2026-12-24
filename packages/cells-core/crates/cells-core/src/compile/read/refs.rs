@@ -2232,6 +2232,28 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // An index into collections of one item type: the
+                        // index each case's is read at, copied case by case
+                        // (ADR 0143, decision 3).
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && i + 1 == parts.len()
+                            && self.iface_indexable(*cid, path)
+                            && let (Some(expr), None) = {
+                                let mut ix = d.part_indices(part);
+                                (ix.next(), ix.next())
+                            }
+                        {
+                            let index = self.plan_index(ar, t, scope, expr, display)?;
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: vec![EntryIndex { index, width: 1 }],
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
                         if let Some(Step::Iface(cid, path)) = steps.last()
@@ -2282,6 +2304,28 @@ impl<'a> SourceReader<'a> {
                             _ => false,
                         }
                     {
+                        // An index into collections of one item type: the
+                        // index each case's is read at, copied case by case
+                        // (ADR 0143, decision 3).
+                        if let Some(Step::Iface(cid, path)) = steps.last()
+                            && i + 1 == parts.len()
+                            && self.iface_indexable(*cid, path)
+                            && let (Some(expr), None) = {
+                                let mut ix = d.part_indices(part);
+                                (ix.next(), ix.next())
+                            }
+                        {
+                            let index = self.plan_index(ar, t, scope, expr, display)?;
+                            return Ok(ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps,
+                                prop: None,
+                                entries: vec![EntryIndex { index, width: 1 }],
+                                display: RefDisplay::Written,
+                                node: m,
+                            }));
+                        }
                         // Collections whose items differ: the every-branch
                         // error sealing gives, boxing what holds it.
                         if let Some(Step::Iface(cid, path)) = steps.last()
@@ -3095,10 +3139,18 @@ impl<'a> SourceReader<'a> {
                 if let At::Elem(e) = at
                     && !after_iface
                     && let Body::Choice(cid) = self.outlined(cur_t).elems[e.index()].body
-                    && self.choice(cid).reactive
-                    && !self.choice(cid).branches.is_empty()
+                    && let def = self.choice(cid)
+                    && !def.branches.is_empty()
+                    && (def.reactive
+                        // A select that picks one stands for its pick too
+                        // (CHOICES-1.8): its options must hold one each, of
+                        // types that join.
+                        || (def.num_to_select == Some(1)
+                            && def.follows.is_none()
+                            && !(def.branches.iter().all(|&b| self.one_elem(b).is_some())
+                                && self.branches_type(&def.branches).is_some())))
                 {
-                    return Err(self.index_into_branches(cur_t, e, cid, display, m));
+                    return Err(self.index_into_branches(ar, cur_t, e, cid, display, m));
                 }
                 let At::Elem(e) = at else {
                     if matches!(at, At::SelectPick(_)) {
@@ -3131,6 +3183,23 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // Past the entries it is written with, each index
+                    // before it a literal (`$tt[1][3]`, DIAGNOSTICS-2.7).
+                    let path: Option<Vec<usize>> = entries
+                        .iter()
+                        .map(|x| {
+                            x.index
+                                .constant_value()
+                                .filter(|&k| k >= 1)
+                                .map(|k| k as usize)
+                        })
+                        .collect();
+                    if let Some(path) = path
+                        && !path.is_empty()
+                        && let Some(n) = self.written_entries_at(cur_t, e, &path)
+                    {
+                        self.entry_written_at(&index, n, cur_t, e, display, &path)?;
+                    }
                     entries.push(EntryIndex {
                         index,
                         width: EntryIndex::IN_HANDLE,
@@ -3177,6 +3246,22 @@ impl<'a> SourceReader<'a> {
                     {
                         self.entry_written(&index, n, cur_t, e, display)?;
                     }
+                    // An entry inside one (`$tt[1][3]`), each index before
+                    // it a literal (#3075).
+                    let path: Option<Vec<usize>> = entries
+                        .iter()
+                        .map(|x| match x.index.constant_value() {
+                            Some(k) if k >= 1 && x.in_handle() => Some(k as usize),
+                            _ => None,
+                        })
+                        .collect();
+                    if prop == Some(RefProp::of(ek, hsel))
+                        && let Some(path) = path
+                        && !path.is_empty()
+                        && let Some(n) = self.written_entries_at(cur_t, e, &path)
+                    {
+                        self.entry_written_at(&index, n, cur_t, e, display, &path)?;
+                    }
                     entries.push(EntryIndex {
                         index,
                         width: EntryIndex::IN_HANDLE,
@@ -3200,6 +3285,14 @@ impl<'a> SourceReader<'a> {
                         return Err(Error::PathTooDeep(display.to_string()));
                     }
                     let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    // Past the entries of the tuple its entry is written
+                    // as (`$tl[2][3]` of `(1,2) (3,4)`, DIAGNOSTICS-2.7).
+                    if let [only] = &entries[..]
+                        && let Some(k) = only.index.constant_value().filter(|&k| k >= 1)
+                        && let Some(n) = self.written_list_piece_dims(cur_t, e, k as usize)
+                    {
+                        self.entry_written_at(&index, n, cur_t, e, display, &[k as usize])?;
+                    }
                     entries.push(EntryIndex {
                         index,
                         width: EntryIndex::IN_HANDLE,
@@ -4694,12 +4787,14 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> Option<(ChoiceId, Vec<ElemId>)> {
         let plan = &ar.refs[p.index()];
-        if plan.prop.is_some() || !plan.entries.is_empty() {
-            return None;
-        }
         let Some(Step::Iface(cid, path)) = plan.steps.last() else {
             return None;
         };
+        // An index into collections: read in each case (ADR 0143).
+        let indexed = plan.entries.len() == 1 && self.iface_indexable(*cid, path);
+        if plan.prop.is_some() || !(plan.entries.is_empty() || indexed) {
+            return None;
+        }
         if path.is_empty() || !self.choice(*cid).reactive {
             return None;
         }
@@ -4708,10 +4803,11 @@ impl<'a> SourceReader<'a> {
         // interface's stand-in, and cases that differ are refused there.
         // Collections of one item type, whatever their tags, are copied
         // case by case too (ADR 0143, decision 3).
-        if self.iface_collection(*cid, path).is_none()
-            && self.iface_stand_type(*cid, path)?.copyable()
-        {
-            return None;
+        match self.iface_stand_type(*cid, path) {
+            Some(ty) if ty.copyable() => return None,
+            Some(_) => {}
+            None if self.iface_collection(*cid, path).is_none() => return None,
+            None => {}
         }
         let xs: Option<Vec<ElemId>> = self
             .choice(*cid)
@@ -4931,6 +5027,7 @@ impl<'a> SourceReader<'a> {
     /// hold one component of one type (`doenet-e0095`).
     fn index_into_branches(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         cid: ChoiceId,
@@ -4944,19 +5041,66 @@ impl<'a> SourceReader<'a> {
         } else {
             format!("`{label}`")
         };
-        let count = |b: TemplateId| {
-            self.outlined(b)
-                .children
-                .iter()
-                .filter(|c| match c {
-                    Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
-                    _ => true,
-                })
-                .count()
+        // Whether branch `b` holds other than one component, through
+        // groups of one; with the reference a group holding several was
+        // written from (`<group extend="$g2"/>`), if any.
+        let holds_several = |b: TemplateId| -> Option<Option<String>> {
+            let kids = |children: &[Child]| -> Vec<Child> {
+                children
+                    .iter()
+                    .filter(|c| match c {
+                        Child::Text(id) => !self.dast.strings.get(*id).trim().is_empty(),
+                        _ => true,
+                    })
+                    .cloned()
+                    .collect()
+            };
+            let mut children = kids(&self.outlined(b).children);
+            let mut source = None;
+            loop {
+                let [Child::Elem(x)] = children[..] else {
+                    return (children.len() != 1).then_some(source);
+                };
+                let el = &self.outlined(b).elems[x.index()];
+                if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+                    return None;
+                }
+                // One made for a reference (`<option>$g2</option>`): that
+                // reference.
+                if el.node == NodeId::NONE
+                    && let Some(p) = el.extend
+                    && let n = ar.refs[p.index()].node
+                    && n != NodeId::NONE
+                    && self.dast.kind(n) == crate::dast::NodeKind::Macro
+                {
+                    source = Some(format!("${}", self.dast.macro_written(n)));
+                }
+                if el.node != NodeId::NONE
+                    && let Some(a) = ["extend", "copy"]
+                        .iter()
+                        .find_map(|k| self.dast.attr_peek(el.node, k))
+                {
+                    source = self
+                        .dast
+                        .attr_children(a)
+                        .iter()
+                        .find(|&&k| self.dast.kind(k) == crate::dast::NodeKind::Macro)
+                        .map(|&k| format!("${}", self.dast.macro_written(k)));
+                }
+                children = kids(&el.children);
+            }
         };
+        let (branch, shown) = if def.reactive {
+            ("case", "case shown")
+        } else {
+            ("option", "pick")
+        };
+        let held: Vec<Option<Option<String>>> =
+            def.branches.iter().map(|&b| holds_several(b)).collect();
         let several: Vec<usize> = (0..def.branches.len())
-            .filter(|&k| count(def.branches[k]) != 1)
+            .filter(|&k| held[k].is_some())
             .collect();
+        let source = held.iter().flatten().flatten().next().cloned();
         let detail = if several.is_empty() {
             let mut types = def.branches.iter().filter_map(|&b| {
                 self.one_elem(b)
@@ -4973,7 +5117,8 @@ impl<'a> SourceReader<'a> {
                 _ => "their types do not join. Hold one type in each.".into(),
             }
         } else {
-            let is_else = |k: usize| def.conditions.get(k).is_some_and(Option::is_none);
+            let is_else =
+                |k: usize| def.reactive && def.conditions.get(k).is_some_and(Option::is_none);
             let cases: Vec<String> = several
                 .iter()
                 .filter(|&&k| !is_else(k))
@@ -4982,8 +5127,8 @@ impl<'a> SourceReader<'a> {
             let with_else = several.iter().any(|&k| is_else(k));
             let cases = match cases.len() {
                 0 => String::new(),
-                1 => format!("case {}", cases[0]),
-                _ => format!("cases {}", cases.join(", ")),
+                1 => format!("{branch} {}", cases[0]),
+                _ => format!("{branch}s {}", cases.join(", ")),
             };
             let who = match (cases.is_empty(), with_else) {
                 (true, true) => "the `<else>` holds".to_string(),
@@ -4991,17 +5136,43 @@ impl<'a> SourceReader<'a> {
                 (false, false) if several.len() == 1 => format!("{cases} holds"),
                 _ => format!("{cases} hold"),
             };
-            format!(
-                "{who} several. To use a component inside, give it a name in each and refer to it by that name."
-            )
+            match &source {
+                Some(source) => format!(
+                    "{who} several. To use a component inside, write the group as `<group name=\"h\" extend=\"{source}\"/>` in each, and refer to the component by both names: a name inside `{source}` is the copy's own."
+                ),
+                None => format!(
+                    "{who} several. To use a component inside, give it a name in each and refer to it by that name."
+                ),
+            }
         };
+        let _ = display;
         Error::IndexIntoBranches {
-            written: format!("${display}"),
+            written: format!("${}", self.dast.macro_written(mark)),
             reason: format!(
-                "an index after {container} reaches into what the case shown holds, which must be one component of one type in every case, and {detail}"
+                "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
         }
+    }
+
+    /// Whether an index into interface name `id` of choice `cid` is read
+    /// case by case: every branch's element a repeat or a select of
+    /// several, of item types that join (ADR 0143, decision 3).
+    pub(in crate::compile) fn iface_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
+        self.choice(cid).reactive
+            && self.iface_collection(cid, id).is_some()
+            && self
+                .choice(cid)
+                .branches
+                .iter()
+                .all(|&b| match self.iface_hit(b, id) {
+                    NameHit::One(x) => match self.outlined(b).elems[x.index()].body {
+                        Body::Repeat { .. } => true,
+                        Body::Choice(c) => !self.choice(c).reactive,
+                        _ => false,
+                    },
+                    _ => false,
+                })
     }
 
     /// Whether every branch's element named `id` of choice `cid` is a
@@ -5637,9 +5808,19 @@ impl SourceReader<'_> {
         else {
             return;
         };
-        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if !plan.entries.is_empty() {
             return;
         }
+        // A point of a list of points written as text (`$pl[2].xs[3]`):
+        // the coordinates of the piece it picks.
+        let item = match &plan.steps[..] {
+            [Step::Elem(x), Step::Item(_, index)] => match index.constant_value() {
+                Some(k) if k >= 1 => Some((*x, k as usize)),
+                _ => return,
+            },
+            steps if steps.iter().all(|s| matches!(s, Step::Elem(_))) => None,
+            _ => return,
+        };
         let Some(xs) = RefProp::named(of, "xs").filter(|x| matches!(x.sel, PropSel::Parts { .. }))
         else {
             return;
@@ -5649,6 +5830,19 @@ impl SourceReader<'_> {
             return;
         };
         if j == 0 {
+            return;
+        }
+        if let Some((x, k)) = item {
+            let rt = self.template_up(t, plan.hops);
+            // Written as an index after the property (`.xs[3]`), not by
+            // name (`$pl[2].z`).
+            let written = self.dast.macro_written(m);
+            if let Some(n) = self.written_list_piece_dims(rt, x, k)
+                && j >= n
+                && written.matches('[').count() > 1
+            {
+                ar.error_at(m, &Error::BadIndex(written));
+            }
             return;
         }
         let Some((rt, re)) = self.static_target(ar, t, p) else {
@@ -5666,6 +5860,41 @@ impl SourceReader<'_> {
                 ar.error_at(m, &Error::BadIndex(written));
             }
         }
+    }
+
+    /// How many entries entry `k` (from 1) of list `e` of template `t` is
+    /// written with: a list of points or of math whose content is its own
+    /// text alone, its piece `k` a parenthesized tuple of no brackets
+    /// inside (`(1,2)`). `None` for any other.
+    fn written_list_piece_dims(&self, t: TemplateId, e: ElemId, k: usize) -> Option<usize> {
+        use crate::components::EntryKind;
+        let row = self.elem(t, e);
+        let (d, node) = (self.dast, row.node);
+        if node == NodeId::NONE
+            || row.extend.is_some()
+            || !matches!(
+                row.component_type.list_entry(),
+                Some(EntryKind::Point | EntryKind::Math)
+            )
+            || d.attr_peek(node, "copy").is_some()
+        {
+            return None;
+        }
+        let children = d.children(node);
+        if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let text: String = children.iter().map(|&c| d.str(c)).collect();
+        let pieces = crate::components::values::list::split_pieces(&text);
+        let inner = pieces
+            .get(k - 1)?
+            .trim()
+            .strip_prefix('(')?
+            .strip_suffix(')')?;
+        if inner.contains(['(', ')', '[', ']', '{', '}', '$']) {
+            return None;
+        }
+        Some(inner.split(',').count())
     }
 
     /// A literal index past the points a shape's DoenetML fixes
