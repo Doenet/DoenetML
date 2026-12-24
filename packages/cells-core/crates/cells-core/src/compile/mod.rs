@@ -1006,6 +1006,20 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     if label_of_math && let Some(&name) = all.iter().find(|&&a| a == "latex") {
         read.push(name);
     }
+    // A choice's text writes math notation in it as its text (#3723).
+    let choice_of_notation = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            element(n)
+                && dast.str(n) == "choice"
+                && dast.children(n).iter().any(|&c| {
+                    element(c)
+                        && ComponentType::from_tag(dast.str(c)).is_some_and(|ty| ty.is_notation())
+                })
+        });
+    if choice_of_notation && let Some(&name) = all.iter().find(|&&a| a == "text") {
+        read.push(name);
+    }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if dast.kind(n) != crate::dast::NodeKind::Macro {
             continue;
