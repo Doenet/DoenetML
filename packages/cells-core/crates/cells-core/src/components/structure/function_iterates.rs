@@ -54,6 +54,11 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
     }
+    attributes {
+        // Its iterates are numbers, as they always are here (a function
+        // that is no numeric one is refused): accepted (#2866).
+        forceNumeric: On,
+    }
     machinery: FunctionIterates,
 }
 

@@ -709,12 +709,12 @@ Background facts used throughout:
 
 | case | verdict | evidence |
 |---|---|---|
-| renders the footer, the panel and the controls in Spanish | port | No prototype test mounts `DoenetEditor` with `uiLocale`. `E/docViewerI18n.cy.js` covers viewer chrome only. |
-| says where a diagnostic was found in the same language as the diagnostic | port | Diagnostic *messages* in the reader's language are covered at viewer level (`P/ui-locale.test.tsx:126`, `E/docViewerI18n.cy.js:480`). The editor panel's "Línea n.º 2" label is not covered. |
-| takes the language from a `<document lang>` the host never mentioned | port | Depends on the viewer's `resolvedUiLocaleCallback`, which is tested viewer-side only (`P/ui-locale.test.tsx:165`). The editor chrome binding is untested. |
-| keeps the link inside the heading a translation writes around it | port | No test covers the Spanish accessibility heading. |
-| renders it in English when nothing asks for another language | port | Partial: English "Reset"/"Update" is covered by `E/editorViewer.cy.js:43` and footer tabs existing by `:184`. The tab titles and "No Errors" are not asserted. |
-| translates the update button when the word changes, not when it is stored | port | No Spanish "Actualizar" or title assertion. |
+| renders the footer, the panel and the controls in Spanish | covered | `E/editorChromeLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| says where a diagnostic was found in the same language as the diagnostic | covered | `E/editorChromeLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| takes the language from a `<document lang>` the host never mentioned | covered | `E/editorChromeLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| keeps the link inside the heading a translation writes around it | covered | `E/editorChromeLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| renders it in English when nothing asks for another language | covered | `E/editorChromeLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| translates the update button when the word changes, not when it is stored | covered | `E/editorChromeLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
 
 ## DoenetEditor.contextHelp.cy.tsx (7)
 
@@ -722,38 +722,38 @@ All seven are editor chrome plus LSP, viewer-independent code, but mounted throu
 
 | case | verdict | evidence |
 |---|---|---|
-| keeps the simplify attribute help visible after typing `=` | port | `E/editorViewerContextSensitiveHelp.cy.js:106` puts the cursor on the attribute name, not past `=`. |
-| keeps simplify help when whitespace follows `=` | port | No equivalent. |
-| falls back to element help on an unknown attribute | port | No equivalent. |
-| shows help for the highlighted element completion and follows arrow-key navigation | port | No autocomplete-driven help test. `E/editorViewerAutocompletion.cy.js` checks completions only. |
-| renders snippet description and template preview when a snippet row is highlighted | port | No equivalent. |
-| shows refName help for a highlighted `$name` reference completion | port | `E/editorViewerContextSensitiveHelp.cy.js:295` is cursor-driven, not completion-driven. |
-| reverts to cursor-driven help when the autocomplete popup closes | port | No equivalent. |
+| keeps the simplify attribute help visible after typing `=` | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| keeps simplify help when whitespace follows `=` | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| falls back to element help on an unknown attribute | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| shows help for the highlighted element completion and follows arrow-key navigation | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| renders snippet description and template preview when a snippet row is highlighted | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| shows refName help for a highlighted `$name` reference completion | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| reverts to cursor-driven help when the autocomplete popup closes | covered | `E/editorContextHelp.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
 
 ## DoenetEditor.contextHelpLocale.cy.tsx (4)
 
 | case | verdict | evidence |
 |---|---|---|
-| translates the placeholder and keeps its code fragment marked up | port | `P/code-editor-results.test.tsx:245,280` only checks that `.help-placeholder` exists (and that is the `<codeEditor>` element). |
-| translates a reference sentence around the names it quotes | port | No Spanish context-help test. |
-| translates an attribute's detail labels | port | No equivalent. |
-| renders the same English as before when nothing asks for another language | port | The placeholder's text is not asserted anywhere. |
+| translates the placeholder and keeps its code fragment marked up | covered | `E/editorContextHelpLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| translates a reference sentence around the names it quotes | covered | `E/editorContextHelpLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| translates an attribute's detail labels | covered | `E/editorContextHelpLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| renders the same English as before when nothing asks for another language | covered | `E/editorContextHelpLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
 
 ## DoenetEditor.diagnosticHoverLocale.cy.tsx (4)
 
 | case | verdict | evidence |
 |---|---|---|
-| renders a schema violation and its heading in Spanish | port | No lint-tooltip locale test. |
-| follows an authored `<document lang>` when the host sets no locale | port | Viewer-dependent: needs the prototype viewer's resolved locale (`P/ui-locale.test.tsx:165` covers the viewer half). |
-| renders the same violation in English when no locale is set | port | `E/editorViewerAccessibilityReport.cy.js:464` hovers a warning tooltip but does not assert this schema message or the heading. |
-| follows a language chosen after the editor is already up | port | No equivalent. |
+| renders a schema violation and its heading in Spanish | covered | `E/editorDiagnosticHoverLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| follows an authored `<document lang>` when the host sets no locale | covered | `E/editorDiagnosticHoverLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| renders the same violation in English when no locale is set | covered | `E/editorDiagnosticHoverLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| follows a language chosen after the editor is already up | covered | `E/editorDiagnosticHoverLocale.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
 
 ## DoenetEditor.diagnosticsPanelInset.cy.tsx (2)
 
 | case | verdict | evidence |
 |---|---|---|
-| scrolling element spans its container edge to edge | port | Legacy editor CSS only, untested on the prototype `DoenetEditor`. Low value. |
-| insets the panel text without insetting the scrolling element | port | Same as above. |
+| scrolling element spans its container edge to edge | covered | `E/editorDiagnosticsPanelInset.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| insets the panel text without insetting the scrolling element | covered | `E/editorDiagnosticsPanelInset.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
 
 ## DoenetEditor.diagnosticsPanelRef.cy.tsx (5)
 
@@ -771,14 +771,14 @@ All eight are `DoenetEditor` props with no prototype test. Analog only: `P/code-
 
 | case | verdict | evidence |
 |---|---|---|
-| opens the diagnostics panel on the requested tab when initialOpenTab is set | port | `E/editorViewer.cy.js:184` checks only the default (help) tab. |
-| opens on errors when initialOpenTab='errors' | port | No equivalent. |
-| falls back to default and warns when initialOpenTab refers to a disabled tab | port | No equivalent. |
-| falls back to default and warns when initialOpenTab='responses' but showResponses={false} | port | No equivalent. |
-| opens on errors when showHelp={false} and initialOpenTab is omitted | port | No equivalent. |
-| does not render the help tab when showHelp={false} | port | No equivalent. |
-| falls back to default and warns when initialOpenTab='help' but showHelp={false} | port | No equivalent. |
-| stays closed at mount when initialOpenTab={null} | port | No equivalent. |
+| opens the diagnostics panel on the requested tab when initialOpenTab is set | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| opens on errors when initialOpenTab='errors' | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| falls back to default and warns when initialOpenTab refers to a disabled tab | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| falls back to default and warns when initialOpenTab='responses' but showResponses={false} | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| opens on errors when showHelp={false} and initialOpenTab is omitted | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| does not render the help tab when showHelp={false} | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| falls back to default and warns when initialOpenTab='help' but showHelp={false} | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
+| stays closed at mount when initialOpenTab={null} | covered | `E/editorInitialOpenTab.cy.js`, ported: the same case on the prototype's `DoenetEditor` |
 
 ## DoenetEditor.refreshKeyboardShortcut.cy.tsx (4)
 
@@ -827,7 +827,7 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| punctuates the join from the catalog in Spanish | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; a core row (L). |
+| punctuates the join from the catalog in Spanish | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core builds a caption's name (`titlePrefix`) from an English word and join; CORE-REQUESTS row 217 (#4027). |
 | renders the same text as before when the document declares no language | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | puts the separator inside the bold name | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | leaves the name bare when nothing follows it | covered | `P/document-locale.widgets.test.tsx` (ported). |
@@ -836,8 +836,8 @@ The mechanism exists: the core's `titlePrefix` is drawn in `<strong>` (`S/render
 
 | case | verdict | evidence |
 |---|---|---|
-| stays Spanish through a submit, for an English reader | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
-| names the button the same way the author's prose does | port (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; a core row (L). |
+| stays Spanish through a submit, for an English reader | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; CORE-REQUESTS row 216. |
+| names the button the same way the author's prose does | covered (known failure) | `P/document-locale.widgets.test.tsx` (ported), a known failure on the cells core (`it.fails`): the core gives `submitLabel` in English in a document in another language; CORE-REQUESTS row 216. |
 | keeps an authored label and the prose naming it in step | covered | `P/document-locale.widgets.test.tsx` (ported). |
 | renders the same English as before when nothing declares a language | covered | `E/docViewerI18n.cy.js:57` "renders chrome in English by default" ("Check Work" → submit → "Incorrect"). |
 | keeps the button English when only the reader declares a language | covered | `P/ui-locale.test.tsx:104` (uiLocale es → "Correct", "2 attempts remaining"). The disclosure label following the reader is `E/docViewerI18n.cy.js:77`. |
@@ -952,7 +952,7 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | reports the loss as a notice rather than as an alert | covered | `P/splice-get-state.test.tsx:257`, and no `role=alert` in "the answers a getState request heeds". |
 | tells the host nothing went wrong with the document | covered | `P/splice-get-state.test.tsx` "the answers a getState request heeds" (ported). |
 | shows both failures when the host answers before the ladder gives up | decision | The prototype's failure pane drops the host's words (the notice lives inside the document renderer, `document.tsx:69`, and the pane is `page-viewer.tsx:149-168`), and it has no "Try again". This goes with the #1712 decision. |
-| never puts the notice on the page in the same commit as its region | port | Implemented (`S/viewer/state-load-notice.tsx:62-66`) but untested. |
+| never puts the notice on the page in the same commit as its region | covered | `P/splice-get-state.test.tsx` (ported): a host answering as the request is posted; no `role="status"` node is inserted already holding text, read at insertion (`appendChild`/`insertBefore`). Fails with the region's own commit removed (`S/viewer/state-load-notice.tsx:62-63`). |
 | survives an error whose message is not text | covered (partial) | `P/splice-get-state.test.tsx:335` exercises the same branch (non-string `message` → ignored, `splice-get-state.ts:154-155, 172-176`) with `{code:500}`. No object or number message is sent. |
 | retires the notice when the document is rebuilt | covered | `P/splice-get-state.test.tsx:363`. |
 
@@ -960,8 +960,8 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 
 | case | verdict | evidence |
 |---|---|---|
-| draws a legend with latex while MathJax is still loading | port | The analog pass exists: `S/renderers/doenet/graph-legend.tsx:146-153` reads `MathJax?.startup?.promise`, which cannot throw. `E/legendTag.cy.js:323` loads MathJax first and says in its comment that it cannot provoke the race. |
-| ignores a layout pass whose graph limits are no longer current | port | `live` guard in `graph-legend.tsx:146-155`, untested. |
+| draws a legend with latex while MathJax is still loading | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported): a staged MathJax config, no engine, before the page loads; no renderer error, and the legend laid out once the engine arrives. Fails if `graph-legend.tsx` reads `MathJax.startup.promise` unguarded. |
+| ignores a layout pass whose graph limits are no longer current | covered | `E/prototype/legendMathJaxLayout.cy.js` (ported). The `live` guard is belt and braces: a stale pass lays out through `place.current`, which by then holds the current graph's layout, so the case also passes without it. |
 
 ## DoenetViewer.loadedLocale.cy.tsx (4)
 
@@ -1044,47 +1044,45 @@ The prototype exports the same seam (`S/index.ts:56-57`, `setLocaleLoaders`/`fet
 | spec | cases | covered | port | JS-only | decision | keep |
 |---|---|---|---|---|---|---|
 | ChunkLoadErrorBoundary | 3 | 0 | 0 | 0 | 0 | 3 |
-| DoenetEditor.chromeLocale | 6 | 0 | 6 | 0 | 0 | 0 |
-| DoenetEditor.contextHelp | 7 | 0 | 7 | 0 | 0 | 0 |
-| DoenetEditor.contextHelpLocale | 4 | 0 | 4 | 0 | 0 | 0 |
-| DoenetEditor.diagnosticHoverLocale | 4 | 0 | 4 | 0 | 0 | 0 |
-| DoenetEditor.diagnosticsPanelInset | 2 | 0 | 2 | 0 | 0 | 0 |
+| DoenetEditor.chromeLocale | 6 | 6 | 0 | 0 | 0 | 0 |
+| DoenetEditor.contextHelp | 7 | 7 | 0 | 0 | 0 | 0 |
+| DoenetEditor.contextHelpLocale | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetEditor.diagnosticHoverLocale | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetEditor.diagnosticsPanelInset | 2 | 2 | 0 | 0 | 0 | 0 |
 | DoenetEditor.diagnosticsPanelRef | 5 | 2 | 3 | 0 | 0 | 0 |
-| DoenetEditor.initialOpenTab | 8 | 0 | 8 | 0 | 0 | 0 |
-| DoenetEditor.refreshKeyboardShortcut | 4 | 1 | 3 | 0 | 0 | 0 |
-| DoenetEditor.updateRenderedViewRef | 3 | 0 | 3 | 0 | 0 | 0 |
-| DoenetEditor.viewerRenderStall | 5 | 3 | 1 | 0 | 1 | 0 |
+| DoenetEditor.initialOpenTab | 8 | 8 | 0 | 0 | 0 | 0 |
+| DoenetEditor.refreshKeyboardShortcut | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetEditor.updateRenderedViewRef | 3 | 2 | 0 | 0 | 0 | 1 |
+| DoenetEditor.viewerRenderStall | 5 | 4 | 0 | 0 | 1 | 0 |
 | DoenetViewer.bootLadderSingleFlight | 1 | 0 | 0 | 1 | 0 | 0 |
-| DoenetViewer.bootSupersession | 3 | 2 | 1 | 0 | 0 | 0 |
-| DoenetViewer.captionSeparatorLocale | 4 | 0 | 4 | 0 | 0 | 0 |
-| DoenetViewer.checkWorkLocale | 8 | 3 | 5 | 0 | 0 | 0 |
+| DoenetViewer.bootSupersession | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.captionSeparatorLocale | 4 | 4 | 0 | 0 | 0 | 0 |
+| DoenetViewer.checkWorkLocale | 8 | 8 | 0 | 0 | 0 | 0 |
 | DoenetViewer.coreStartFailed | 5 | 4 | 0 | 1 | 0 | 0 |
 | DoenetViewer.coreStartRetry | 9 | 1 | 0 | 0 | 8 | 0 |
-| DoenetViewer.errorLocale | 5 | 1 | 4 | 0 | 0 | 0 |
-| DoenetViewer.failedRestoreHold | 8 | 7 | 1 | 0 | 0 | 0 |
-| DoenetViewer.fetchedCatalog | 3 | 0 | 3 | 0 | 0 | 0 |
+| DoenetViewer.errorLocale | 5 | 5 | 0 | 0 | 0 | 0 |
+| DoenetViewer.failedRestoreHold | 8 | 8 | 0 | 0 | 0 | 0 |
+| DoenetViewer.fetchedCatalog | 3 | 3 | 0 | 0 | 0 | 0 |
 | DoenetViewer.firstBootCensus | 1 | 0 | 0 | 1 | 0 | 0 |
 | DoenetViewer.flushState | 2 | 2 | 0 | 0 | 0 | 0 |
-| DoenetViewer.getStateError | 12 | 5 | 7 | 0 | 0 | 0 |
-| DoenetViewer.getStateFirstAnswerWins | 3 | 2 | 1 | 0 | 0 | 0 |
-| DoenetViewer.lateStateError | 7 | 3 | 3 | 0 | 1 | 0 |
-| DoenetViewer.legendMathJaxLayout | 2 | 0 | 2 | 0 | 0 | 0 |
-| DoenetViewer.loadedLocale | 4 | 2 | 2 | 0 | 0 | 0 |
-| DoenetViewer.noRenderCoreWorker | 3 | 0 | 1 | 2 | 0 | 0 |
-| DoenetViewer.overlappingInitialization | 3 | 1 | 1 | 1 | 0 | 0 |
+| DoenetViewer.getStateError | 12 | 12 | 0 | 0 | 0 | 0 |
+| DoenetViewer.getStateFirstAnswerWins | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.lateStateError | 7 | 6 | 0 | 0 | 1 | 0 |
+| DoenetViewer.legendMathJaxLayout | 2 | 2 | 0 | 0 | 0 | 0 |
+| DoenetViewer.loadedLocale | 4 | 3 | 1 | 0 | 0 | 0 |
+| DoenetViewer.noRenderCoreWorker | 3 | 1 | 0 | 2 | 0 | 0 |
+| DoenetViewer.overlappingInitialization | 3 | 2 | 0 | 1 | 0 | 0 |
 | DoenetViewer.pageHideFlush | 4 | 4 | 0 | 0 | 0 | 0 |
-| DoenetViewer.paginatorLocale | 3 | 1 | 2 | 0 | 0 | 0 |
-| DoenetViewer.sharedCoreWorker | 4 | 2 | 2 | 0 | 0 | 0 |
+| DoenetViewer.paginatorLocale | 3 | 3 | 0 | 0 | 0 | 0 |
+| DoenetViewer.sharedCoreWorker | 4 | 4 | 0 | 0 | 0 | 0 |
 | DoenetViewer.stateFormatVersion | 5 | 4 | 0 | 0 | 1 | 0 |
 | MathQuill.bracketLatex | 2 | 1 | 0 | 0 | 0 | 1 |
 | MathQuill.font | 1 | 0 | 0 | 0 | 0 | 1 |
-| **total** | **153** | **51** | **80** | **6** | **11** | **5** |
+| **total** | **153** | **126** | **4** | **6** | **11** | **6** |
 
-The `port` column includes 4 "port (gap)" or "blocked" cases, where a ported test would currently fail:
-- sharedCoreWorker "quarantine + retry"
-- errorLocale "coded error in Spanish" (unsure)
-- loadedLocale "nested document" (#2930)
-- getStateError "platform codes" (partial)
+The `port` column includes 1 "blocked" case, where a ported test would currently fail: loadedLocale "nested document" (#2930).
+
+The `covered` column includes the "(known failure)" cases: ported as self-checking known failures, which pass once their cause is fixed. These are checkWorkLocale's two on `submitLabel` (CORE-REQUESTS row 216) and captionSeparatorLocale's Spanish join (row 217, #4027).
 
 The `covered` column includes the "(partial)" cases; the tables above name what each one lacks.
 

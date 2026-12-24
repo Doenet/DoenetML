@@ -142,6 +142,11 @@ export function CypressTest() {
     // rebuilds the core.
     const [documentLocale, setDocumentLocale] = useState<string | null>(null);
     const [uiLocale, setUiLocale] = useState<string | null>(null);
+    // Props for the editor alone (`initialOpenTab`, `showHelp`, …), as a
+    // component spec mounts it with, posted as `editorProps` with the
+    // `doenetML` the editor is mounted for: the editor reads some of them
+    // only at mount. None until a spec posts them.
+    const [editorProps, setEditorProps] = useState<Record<string, unknown>>({});
     // Lets a spec take the virtual keyboard away, as a host embedding the
     // viewer without one does.
     const [addVirtualKeyboard, setAddVirtualKeyboard] = useState(true);
@@ -256,6 +261,10 @@ export function CypressTest() {
 
         if (e.data.uiLocale !== undefined) {
             setUiLocale(e.data.uiLocale);
+        }
+
+        if (e.data.editorProps !== undefined) {
+            setEditorProps(e.data.editorProps);
         }
 
         if (e.data.addVirtualKeyboard !== undefined) {
@@ -702,6 +711,7 @@ export function CypressTest() {
                 darkMode={darkMode}
                 documentLocale={documentLocale}
                 uiLocale={uiLocale}
+                {...editorProps}
                 diagnosticsSummaryCallback={(
                     nextDiagnosticsSummary: Record<string, number>,
                     nextDoenetML: string,

@@ -480,6 +480,11 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
     if component_type == C::Row && attr.eq_ignore_ascii_case("header") {
         return false;
     }
+    // A side-by-side's widths, margins and alignments follow a reference:
+    // its planner reads them as the document runs (ATTRIBUTES-1.3, #3010).
+    if component_type == C::SideBySide {
+        return false;
+    }
     matches!(
         component_type,
         C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell
@@ -623,7 +628,7 @@ mod tests {
     #[test]
     fn a_reference_in_a_layout_attribute_is_refused() {
         for src in [
-            r#"<text name="w">40%</text><sideBySide name="s" widths="$w"><p>a</p></sideBySide>"#,
+            r#"<text name="w">40%</text><sbsGroup name="s" widths="$w"><sideBySide><p>a</p></sideBySide></sbsGroup>"#,
             r#"<text name="a">end</text><tabular><row><cell name="s" hAlign="$a">B</cell></row></tabular>"#,
             r#"<text name="w">40%</text><tabular><column name="s" width="$w"/><row><cell>B</cell></row></tabular>"#,
         ] {

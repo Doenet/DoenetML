@@ -540,6 +540,7 @@ pub(super) const fn definition(
             collapsible: false,
             no_num_values: false,
             takes_no_whole_write: false,
+            value_is_list: false,
             drawn_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
@@ -589,6 +590,7 @@ pub(super) const fn definition(
         inner: &[],
         item: None,
         static_count: None,
+        refuses: None,
         counted_entries: None,
         clock: None,
         submit: None,
@@ -819,6 +821,15 @@ impl ComponentDef {
         self.static_count = Some(count);
         self
     }
+    /// What it refuses before it is planned
+    /// ([`super::ComponentDef::refuses`]).
+    pub(super) const fn refuses(
+        mut self,
+        refuses: fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<crate::error::Error>,
+    ) -> Self {
+        self.refuses = Some(refuses);
+        self
+    }
     /// When it next wants to hear the host's time
     /// ([`super::ComponentDef::clock`]).
     pub(super) const fn clock(
@@ -922,6 +933,11 @@ impl ComponentDef {
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
+        self
+    }
+    /// Its value is a list of its own ([`super::Flags::value_is_list`]).
+    pub(super) const fn value_is_list(mut self) -> Self {
+        self.flags.value_is_list = true;
         self
     }
     /// It takes no write as a whole ([`super::Flags::takes_no_whole_write`]).
@@ -1665,6 +1681,7 @@ macro_rules! component {
         $(params { $($param:ident),* $(,)? })?
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
+        $(refuses: $rfn:path,)?
         $(counted_entries { pieces: $cepieces:path, count: $cecount:path $(,)? })?
         $(clock: $clockfn:path,)?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
@@ -1812,6 +1829,7 @@ macro_rules! component {
                     ty: $crate::components::ComponentType::$ity,
                 }),*]))?
                 $(.static_count($scfn))?
+                $(.refuses($rfn))?
                 $(.clock($clockfn))?
                 $(.counted_entries($crate::components::CountedEntries {
                     pieces: $cepieces,

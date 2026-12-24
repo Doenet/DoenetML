@@ -62,6 +62,11 @@ impl Outlining<'_> {
                 let it = &mut self.outlined_mut(sub).elems[0];
                 it.component_type = item;
                 it.planned_as = item;
+                // A sequence whose length follows a value is read by the
+                // iteration's index, a cell.
+                if self.names_counted(t, name_scope, &macros) {
+                    self.index_beside_item(sub);
+                }
                 continue;
             }
             // Over several references (`for="$l $m8 $m7"`), a value of
@@ -92,6 +97,9 @@ impl Outlining<'_> {
                     let it = &mut self.outlined_mut(sub).elems[0];
                     it.component_type = item;
                     it.planned_as = item;
+                    if self.names_counted(t, name_scope, &macros) {
+                        self.index_beside_item(sub);
+                    }
                 } else if !self.tables[t.index()].is_box(e)
                     && let Some(set) = self.record_set(t, e, name_scope, &macros)
                 {
@@ -436,15 +444,42 @@ impl Outlining<'_> {
                 // The item reads its entry by the iteration's index, a
                 // cell: the index's, one made for it when no `indexName`
                 // names one.
-                let indexed = self.outlined(sub).elems[1..].iter().any(|x| {
-                    x.node == NodeId::NONE
-                        && x.source == NodeId::NONE
-                        && x.component_type.plays(Role::Index)
-                });
-                if !indexed {
-                    self.add_synthetic(sub, Role::Index.ty(), StrId::NONE);
-                }
+                self.index_beside_item(sub);
             }
+        }
+    }
+
+    /// Whether one of `macros`, written in a `for` of template `t`, names
+    /// whole what counts its iterations (a `<sequence>`): one whose
+    /// length may follow a value, read by the iteration's index.
+    fn names_counted(&mut self, t: TemplateId, scope: ElemId, macros: &[NodeId]) -> bool {
+        macros.iter().any(|&m| {
+            let rd = Reader::new(self.dast, &self.settled);
+            let Ok(q) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                return false;
+            };
+            let plan = &self.ar.refs[q.index()];
+            plan.prop.is_none()
+                && plan.entries.is_empty()
+                && rd.static_target(&self.ar, t, q).is_some_and(|(rt, re)| {
+                    self.outlined(rt).elems[re.index()]
+                        .component_type
+                        .count_prop()
+                        .is_some()
+                })
+        })
+    }
+
+    /// The iteration's index beside the item of body `sub`, a cell the
+    /// item reads its entry by: the one `indexName` names, else one made.
+    fn index_beside_item(&mut self, sub: TemplateId) {
+        let indexed = self.outlined(sub).elems[1..].iter().any(|x| {
+            x.node == NodeId::NONE
+                && x.source == NodeId::NONE
+                && x.component_type.plays(Role::Index)
+        });
+        if !indexed {
+            self.add_synthetic(sub, Role::Index.ty(), StrId::NONE);
         }
     }
 }
