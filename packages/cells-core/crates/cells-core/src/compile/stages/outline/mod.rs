@@ -235,7 +235,9 @@ impl<'a> Outlining<'a> {
         settled.description_refs = description_refs(dast);
         for n in NodeId::below(dast.len()) {
             for &c in dast.children(n) {
-                if crate::components::values::math::left_out_of_number(dast, n, c) {
+                if crate::components::values::math::left_out_of_number(dast, n, c)
+                    || unknown_beside_what_is_read(dast, n, c)
+                {
                     settled.left_out.insert(c);
                 }
             }
@@ -1424,20 +1426,13 @@ impl<'a> Outlining<'a> {
     }
 
     /// The element children of the members of `owner`'s groups under
-    /// `node` (through a group's wrapper, as `<constraints>`, and through a
-    /// member's own groups, as a `<constraintUnion>`'s) that the member
-    /// reads as its content, its value or the entries of its list, in
-    /// document order.
+    /// `node` (and through a member's own groups, as a
+    /// `<constraintUnion>`'s) that the member reads as its content, its
+    /// value or the entries of its list, in document order.
     fn member_value_elements(&self, owner: ComponentType, node: NodeId, out: &mut Vec<NodeId>) {
         let d = self.dast;
-        let groups = owner.def().children.groups;
         for &c in d.children(node) {
             if d.kind(c) != NodeKind::Element {
-                continue;
-            }
-            let tag = d.str(c);
-            if groups.iter().any(|g| g.name == tag) {
-                self.member_value_elements(owner, c, out);
                 continue;
             }
             // A choice of members (ADR 0135): its cases' members read
@@ -2236,4 +2231,20 @@ pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<No
                 && matches!(dast.macro_path(m), &[name] if names.contains(dast.strings.get(name)))
         })
         .collect()
+}
+
+/// Whether `c`, a child of node `n` of `d`, is a tag no type has in an
+/// element that reads members of its own beside its content (a point's
+/// constraints) or is drawn in a graph: its error is boxed and the element
+/// is what the rest makes it (DIAGNOSTICS-2.5). In a `<math>`, which reads
+/// only content, it is a blank where it is written.
+fn unknown_beside_what_is_read(d: &Dast, n: NodeId, c: NodeId) -> bool {
+    d.kind(c) == NodeKind::Element
+        && d.kind(n) == NodeKind::Element
+        && !d.str(c).starts_with('_')
+        && ComponentType::from_tag(d.str(c)).is_none()
+        && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+            ty.child_type(d.str(c)).is_none()
+                && (!ty.def().children.groups.is_empty() || ty.is_graphical())
+        })
 }

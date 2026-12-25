@@ -46,6 +46,40 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
 }
 
+/// Whether number `c` is a reference to a coordinate (`$P.x`,
+/// `$v.head.y`, `$g.vertices[1].x`): the current core's are maths, so it is
+/// drawn as one, typeset where it is symbolic. A `<number>` an author
+/// writes is a number whatever it reads.
+fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
+    use crate::components::{ComponentType as T, PropType};
+    let Some(&owner) = doc.components.settings_from.get(&c) else {
+        return false;
+    };
+    let mut root = c;
+    while let Some(r) = doc.components.referent(root) {
+        root = r;
+    }
+    if doc.written_tag(root) == Some("number") {
+        return false;
+    }
+    let ty = doc.component_type(owner);
+    let Some(cell) = prop_cell(doc, c, "value").filter(|_| ty.is_graphical()) else {
+        return false;
+    };
+    let of_points = |name: &str| {
+        matches!(
+            ty.prop_type(name),
+            Some(PropType::Is(T::Point | T::Vector) | PropType::ListOf(T::Point))
+        ) && doc
+            .prop_cells(owner, name)
+            .is_some_and(|cells| cells.contains(&cell))
+    };
+    ty.combined_names().any(of_points)
+        || ty
+            .list()
+            .is_some_and(|list| list.names.iter().any(|n| of_points(n)))
+}
+
 /// A boolean prop as a boolean element's value: the blank when it is
 /// missing, which the renderer prints as it prints the value.
 fn bool_value(r: &mut Reader<'_>, c: CompIdx, name: &str) -> Value {
@@ -248,14 +282,25 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // 0092); fixed by the build, so it reads no cell.
         (
             "number",
-            with(|r, c| {
-                let mut out = props([
-                    ("text", number_text(r, c).into()),
-                    ("clickTarget", r.doc.click_target(c).into()),
-                ]);
-                insert_text_style(r, c, &mut out);
-                out
-            }),
+            Contract {
+                props: Some(|r, c| {
+                    let mut out = if is_coordinate(r.doc, c) {
+                        props([
+                            ("latex", r.value_latex(c).into()),
+                            ("renderMode", render_mode(r, c).into()),
+                        ])
+                    } else {
+                        props([
+                            ("text", number_text(r, c).into()),
+                            ("clickTarget", r.doc.click_target(c).into()),
+                        ])
+                    };
+                    insert_text_style(r, c, &mut out);
+                    out
+                }),
+                name_of: Some(|doc, c, _| is_coordinate(doc, c).then_some("math")),
+                ..Contract::default()
+            },
         ),
         (
             "boolean",

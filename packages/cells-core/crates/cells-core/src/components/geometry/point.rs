@@ -465,8 +465,7 @@ pub(super) fn plan_as(
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),
     );
-    // Constraints sit directly under the point or in <constraints>, the
-    // element's own or, when it has none, its referent's. They are made for
+    // Constraints sit directly under the point, the element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate; the third of a
     // point of three is `constrain_third`'s.
     // Angles about a center are of a point in the plane: a point of

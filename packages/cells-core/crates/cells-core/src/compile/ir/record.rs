@@ -1198,8 +1198,7 @@ impl Reader<'_> {
 
     /// The children of `node` as `decl` reads them, planned from `scope`.
     /// Layout and presentation are no content. An element child
-    /// is a member of the group that names its type, directly or inside a
-    /// wrapper named as the group is; one no group takes is an error when
+    /// is a member of the group that names its type; one no group takes is an error when
     /// the type has groups, and math text's (as written) when it has none.
     fn parse_children(
         &self,
@@ -1243,15 +1242,6 @@ impl Reader<'_> {
                         .position(|g| g.types.contains(&member.component_type))
                         .expect("a member's group");
                     children.groups[g].push(member);
-                }
-                continue;
-            }
-            if let Some(g) = decl.groups.iter().position(|g| g.name == tag) {
-                for &m in d.children(n) {
-                    if d.kind(m) == NodeKind::Element {
-                        let member = self.parse_member(ar, t, scope, m, decl, Some(g))?;
-                        children.groups[g].push(member);
-                    }
                 }
                 continue;
             }
@@ -2624,19 +2614,14 @@ mod tests {
     }
 
     /// A group of element children: its members directly under the
-    /// element or in a wrapper named as the group is; a copy with none of
+    /// element; a copy with none of
     /// its own takes its referent's, and one with its own keeps them.
     #[test]
     fn group_members_are_the_elements_own_else_its_referents() {
         let grid = |dx: &str| el("constrainToGrid").attr("dx", dx).attr("dy", dx);
         let doc = load(document([
             el("graph").child(el("point").name("p").text("(1.2, 1.2)").child(grid("1"))),
-            el("graph").child(
-                el("point")
-                    .name("q")
-                    .text("(1.2, 1.2)")
-                    .child(el("constraints").child(grid("2"))),
-            ),
+            el("graph").child(el("point").name("q").text("(1.2, 1.2)").child(grid("2"))),
             el("graph").child(
                 el("point")
                     .name("r")

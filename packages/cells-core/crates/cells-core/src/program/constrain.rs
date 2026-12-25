@@ -1,6 +1,6 @@
 //! A point's constraints as one operator, [`VecOp::Constrain`](crate::program::VecOp::Constrain) (ADR 0080):
 //! the constraints apply in document order, each to the previous one's
-//! result, as the current core applies a point's `<constraints>`; the
+//! result, as the current core applies a point's constraints; the
 //! operator also says whether any of them applied (`constraintUsed`).
 //!
 //! The operator reads the point's coordinates as asked (its first two

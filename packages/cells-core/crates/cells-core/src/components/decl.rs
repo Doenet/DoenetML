@@ -1208,11 +1208,10 @@ pub enum Numbering {
 
 /// A group of element children of given types (`constraints:
 /// [ConstrainTo, ConstrainToGrid]`), each parsed into a record of its
-/// own, written directly under the element or inside a wrapper element
-/// named as the group is (`<constraints>`).
+/// own, written directly under the element.
 #[derive(Debug, Clone, Copy)]
 pub struct ChildGroup {
-    /// The group's name, and its wrapper element's tag.
+    /// The group's name.
     pub name: &'static str,
     /// The types its elements may be.
     pub types: &'static [ComponentType],
