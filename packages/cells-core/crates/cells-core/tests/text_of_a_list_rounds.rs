@@ -3,7 +3,7 @@
 
 mod common;
 
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use common::text;
 
 /// `$f`, `$f[1]` and `a $f` in a text show as `$f` and `$f[1]` do outside
@@ -192,6 +192,13 @@ fn a_components_value_reads_as_the_component_shows() {
         );
         let pieces: Vec<_> = shown.chars().map(String::from).collect();
         assert_eq!(text(&doc, "q"), pieces.join(", "), "{of}");
+        // Where nothing else reads it as text, too.
+        for read in ["$f", "$f.value"] {
+            for load in [load, load_unpruned] {
+                let doc = load(&format!(r#"{of}<p name="q"><split>{read}</split></p>"#)).unwrap();
+                assert_eq!(text(&doc, "q"), pieces.join(", "), "{of} by {read}");
+            }
+        }
     }
 }
 
