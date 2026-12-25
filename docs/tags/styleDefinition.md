@@ -371,15 +371,6 @@ expectedFailures:
             - 'after the load: no warning at "markerColor=\"\""'
             - 'after the load: no warning at "markerSize=\"\""'
             - 'after the load: no warning at "styleNumber=\"\""'
-    cells:
-        ref: "#4199"
-        reason: "silent: an empty color and a size of null are drawn"
-        fails:
-            - "after the load: renders P: style.markerColor"
-            - "after the load: renders P: style.markerSize"
-            - 'after the load: no warning at "markerColor=\"\""'
-            - 'after the load: no warning at "markerSize=\"\""'
-            - 'after the load: no warning at "styleNumber=\"\""'
 ```
 
 ### styleDefinition.reference: a value but the style number may be a reference, and the style follows it as it changes

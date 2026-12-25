@@ -513,7 +513,7 @@ impl<'c> Builder<'c> {
                 // A collection whose items each hold a math or a number.
                 Some(sel)
                     if component_type.default_prop().is_some()
-                        || self.child_comps(comp).iter().all(|&k| {
+                        || self.shown_child_comps(comp).iter().all(|&k| {
                             let k = match self.components.referent[k.index()] {
                                 r if r != CompIdx::NONE => r,
                                 _ => k,

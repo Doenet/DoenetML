@@ -1306,6 +1306,10 @@ pub struct ListProp {
     /// for it (`alternate_names`): a curve's `controlDirectionWords`,
     /// which `$c.vectorControlDirections` reads.
     pub unnamed: &'static [&'static str],
+    /// The names of the list's entries that a reference reads though they
+    /// are the type's own value (`default_prop`): a `<chart>`'s `values`.
+    /// Those of any other such list name nothing (LISTS-2.3).
+    pub named: &'static [&'static str],
     /// Named sequences an action writes, as a table prop marked
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).

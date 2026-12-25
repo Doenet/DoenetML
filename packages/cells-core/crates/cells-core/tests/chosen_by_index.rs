@@ -62,17 +62,14 @@ fn an_iteration_of_one_value_shows_as_it() {
 
 #[test]
 fn an_iteration_of_a_list_shows_all_of_it() {
-    for body in ["$x[$i]", "$x[$i].numbers"] {
-        assert_eq!(
-            shows(
-                &repeat(r#"<list type="number">$v 7</list>"#),
-                body,
-                &["2", "3", "5"]
-            ),
-            ["2, 7", "3, 7", "＿"],
-            "{body}"
-        );
-    }
+    assert_eq!(
+        shows(
+            &repeat(r#"<list type="number">$v 7</list>"#),
+            "$x[$i]",
+            &["2", "3", "5"]
+        ),
+        ["2, 7", "3, 7", "＿"],
+    );
     let longer = r#"<list type="number"><repeatForSequence length="$v" valueName="w"><number>$w</number></repeatForSequence></list>"#;
     assert_eq!(
         shows(&repeat(longer), "$x[$i]", &["3", "1", "2"]),

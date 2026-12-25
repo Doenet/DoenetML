@@ -82,6 +82,8 @@ component! {
         // `2`, ...).
         sequences: [categories],
         sequence_live: [categories: numPositions],
+        // A prop of a chart, as the current core's.
+        named: [values],
     }
     // Read by its drawing alone, which the view sends them to (#2925).
     presentation { closed, layout, showBorder, displayMode, horizontalAlign, legend, legendPosition, displayValues, markers }
@@ -331,7 +333,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let named = !matches!(written.as_deref(), Some("box" | "histogram"));
     let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
-    let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM)?;
+    let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM, false)?;
     let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
     let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
     wiring.set_planned(Planned {
