@@ -1628,12 +1628,6 @@ steps:
               - { ref: $g2.k.equation, value: "y = -x + 2" }
               - { ref: $g1.k.slope, value: -1 }
               - { ref: $g1.k.yIntercept, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "variables and the coefficients of the variables have no value"
-        fails:
-            - "after the load: $g3.l.variables is"
 ```
 
 ```yaml case
