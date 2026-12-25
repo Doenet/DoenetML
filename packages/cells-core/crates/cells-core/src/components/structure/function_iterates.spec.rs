@@ -132,4 +132,11 @@ spec! {
                   <text name="p">$i.iterates</text>"#;
         expect { "p.value" = "2, 4, 8" }
     }
+
+    case "its iterates are its allIterates too" {
+        doenet r#"<function name="f">2x</function>
+                  <functionIterates name="i" function="$f" initialValue="1" numIterates="3"/>
+                  <text name="p">$i.allIterates | $i.allIterates[2]</text>"#;
+        expect { "p.value" = "2, 4, 8 | 4" }
+    }
 }
