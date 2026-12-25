@@ -624,6 +624,7 @@ impl Document {
         out.dropped.extend(refused);
         self.tick_depth -= 1;
         if self.tick_depth == 0 {
+            self.follow_styles(&mut out);
             self.math.engine.set_in_tick(false);
             // A quiet point: nothing but the document holds a handle.
             self.reclaim_math();
@@ -1163,11 +1164,14 @@ impl Document {
             .into_iter()
             .map(|(c, action)| {
                 let node = self.components.dast_node[c.index()];
-                crate::Diagnostic::info(
-                    "cells-action-refused",
-                    (node != NodeId::NONE).then_some(node),
-                    format!("{action} changed nothing: its target doesn't allow it now"),
-                )
+                crate::Diagnostic {
+                    args: crate::diagnostics::texts(vec![("action", action.to_string())]),
+                    ..crate::Diagnostic::info(
+                        "cells-action-refused",
+                        (node != NodeId::NONE).then_some(node),
+                        format!("{action} changed nothing: its target doesn't allow it now"),
+                    )
+                }
             })
             .collect()
     }

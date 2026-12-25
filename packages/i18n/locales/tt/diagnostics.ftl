@@ -480,6 +480,10 @@ reference-no-referent = Сылтама өчен объект табылмады:
 
 reference-multiple-referents = Сылтама өчен берничә объект табылды: `{ $reference }`
 
+reference-names-nothing = Сылтама өчен объект табылмады: `{ $reference }`
+
+reference-names-several = Сылтама өчен берничә объект табылды: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементының { $attribute } атрибутының форматы дөрес түгел.

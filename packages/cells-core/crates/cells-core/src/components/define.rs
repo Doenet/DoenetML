@@ -543,6 +543,8 @@ pub(super) const fn definition(
             value_is_list: false,
             drawn_extend_is_bare: false,
             shown_extend_is_bare: false,
+            tags_rows: false,
+            numbers_rows: false,
             lends_owned: false,
             derived_items: false,
             prefill_condition: false,
@@ -561,6 +563,7 @@ pub(super) const fn definition(
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
+            shows_evaluations: false,
             gives_domain: false,
             reads_no_text: false,
             joins_elements: false,
@@ -936,6 +939,11 @@ impl ComponentDef {
         self.flags.evaluated_numerically = true;
         self
     }
+    /// An evaluation in it is its value ([`super::Flags::shows_evaluations`]).
+    pub(super) const fn shows_evaluations(mut self) -> Self {
+        self.flags.shows_evaluations = true;
+        self
+    }
     /// A `domain` may name it ([`super::Flags::gives_domain`]).
     pub(super) const fn gives_domain(mut self) -> Self {
         self.flags.gives_domain = true;
@@ -976,6 +984,17 @@ impl ComponentDef {
     /// ([`super::Flags::shown_extend_is_bare`]).
     pub(super) const fn shown_extend_is_bare(mut self) -> Self {
         self.flags.shown_extend_is_bare = true;
+        self
+    }
+    /// Its LaTeX tags its rows with their numbers
+    /// ([`super::Flags::tags_rows`]).
+    pub(super) const fn tags_rows(mut self) -> Self {
+        self.flags.tags_rows = true;
+        self
+    }
+    /// Its rows are numbered ([`super::Flags::numbers_rows`]).
+    pub(super) const fn numbers_rows(mut self) -> Self {
+        self.flags.numbers_rows = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).

@@ -503,6 +503,10 @@ reference-no-referent = Nitunö referensi lö tesöndra: `{ $reference }`
 
 reference-multiple-referents = Oya nitunö referensi: `{ $reference }`
 
+reference-names-nothing = Nitunö referensi lö tesöndra: `{ $reference }`
+
+reference-names-several = Oya nitunö referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } khö `<{ $componentType }>` lö atulö.

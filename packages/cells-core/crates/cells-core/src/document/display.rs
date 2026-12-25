@@ -39,13 +39,10 @@ impl Document {
         let mut reads = Vec::new();
         let mut d = Display::default();
         let chain = self.settings_chain(c, &mut reads);
-        // Of an input it holds as its content, the settings the input
-        // writes, not its type's own defaults (#3630).
-        // So of one among a list's items.
+        // Of an input a function holds as its content, the settings the
+        // input writes, not its type's own defaults (#3630).
         let takes = self.components.holds_input.contains(&c)
-            || self
-                .parent(c)
-                .is_some_and(|p| is_over_value(self.component_type(p)));
+            && self.component_type(c).plays(Role::Function);
         // A `<round>`'s 14 digits, its own or its value's source's in a
         // list (LISTS-1.5, #4658), where no setting says otherwise.
         if chain
@@ -443,7 +440,7 @@ impl Document {
         let ty = self.component_type(c);
         if ty.tag() != "mathInput"
             || self
-                .attr_text(c, "list")
+                .input_attr(c, "list")
                 .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
         {
             return None;
@@ -584,10 +581,17 @@ impl Document {
             if !v.is_nan() && !self.shares_gathered(k, pi, cell) {
                 return Some(v);
             }
-            // Not given, but written on it as a literal: one whose props
-            // alias its referent's (an answer's extend, the same answer
-            // again) is still shown as it says (REFERENCES-1.9, #4590).
+        } else if let Some(cell) = self.echo_cell(k, name) {
+            // Given by a value on a type with no prop for it (a `<point>`).
+            reads.push(cell);
+            let v = self.cells[cell.index()];
+            if !v.is_nan() {
+                return Some(v);
+            }
         }
+        // Not given, but written on it as a literal: one whose props
+        // alias its referent's (an answer's extend, the same answer
+        // again) is still shown as it says (REFERENCES-1.9, #4590).
         let text = self.attr_text(k, name)?;
         let t = text.trim().to_ascii_lowercase();
         match t.as_str() {

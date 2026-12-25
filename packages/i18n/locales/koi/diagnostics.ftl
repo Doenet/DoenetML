@@ -492,6 +492,10 @@ reference-no-referent = Йитӧдлы объект эз аддзысь: `{ $ref
 
 reference-multiple-referents = Йитӧдлы уна объект аддзӧма: `{ $reference }`
 
+reference-names-nothing = Йитӧдлы объект эз аддзысь: `{ $reference }`
+
+reference-names-several = Йитӧдлы уна объект аддзӧма: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементлӧн { $attribute } атрибутыслӧн форматыс абу веськыд.

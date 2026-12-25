@@ -277,10 +277,10 @@ spec! {
     // Text JavaScript's `Number` reads as a finite number is a number
     // operand, as the current core's: `1E-15` is no `1 E - 15`.
     case "text that is a number in JavaScript is that number" {
-        doenet r#"<sum name="a">1E-15 1</sum><mean name="b">2E1 4</mean>
+        doenet r#"<sum name="a" displayDigits="16">1E-15 1</sum><mean name="b">2E1 4</mean>
                   <gcd name="c">2e1 6</gcd><sum name="d">0x1F 2e1 x</sum>
                   <text name="p">$a.value; $b.value; $c.value; $d.text</text>"#;
-        expect { "a.value" = 1.000000000000001, "p.value" = "1; 12; 2; 31 + 20 + x" }
+        expect { "a.value" = 1.000000000000001, "p.value" = "1.000000000000001; 12; 2; 31 + 20 + x" }
     }
 
     // Its text operands, and the maths and operators over math written in
@@ -326,5 +326,15 @@ spec! {
     case "an lcm with a zero is NaN" {
         doenet r#"<lcm name="a">0 5</lcm><lcm name="b">0 0</lcm><lcm name="c">2 0 3</lcm><lcm name="d">4 6</lcm><gcd name="e">0 5</gcd>"#;
         expect { "a.value" = f64::NAN, "b.value" = f64::NAN, "c.value" = f64::NAN, "d.value" = 12, "e.value" = 5 }
+    }
+
+    // Exact values are compared by value and the item given; only an item
+    // with no value keeps the operator (#4236).
+    case "a min and a max of exact values" {
+        doenet r#"<list name="l">1/2 0.3 2/3</list><mathInput name="i" prefill="x"/>
+                  <min name="a">$l</min><max name="b">$l</max><max name="c">1/2 2/3</max>
+                  <min name="d">$l[1] $l[3]</min><max name="e">1/2 $i</max><min name="f">2 <math/></min>
+                  <text name="p">$a; $b; $c; $d; $e; $f</text>"#;
+        expect { "p.value" = "0.3; 2/3; 2/3; 1/2; max(1/2, x); min(2, ＿)" }
     }
 }

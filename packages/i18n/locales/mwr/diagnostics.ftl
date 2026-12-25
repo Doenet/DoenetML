@@ -476,6 +476,10 @@ reference-no-referent = इण संदर्भ रो कोई लक्ष�
 
 reference-multiple-referents = इण संदर्भ रा कई लक्ष्य मिल्या: `{ $reference }`
 
+reference-names-nothing = इण संदर्भ रो कोई लक्ष्य कोनी मिल्यो: `{ $reference }`
+
+reference-names-several = इण संदर्भ रा कई लक्ष्य मिल्या: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` री विशेषता { $attribute } रो प्रारूप अमान्य छै।

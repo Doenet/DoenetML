@@ -450,6 +450,10 @@ reference-no-referent = La hetan buat ne'ebé referénsia hatudu: `{ $reference 
 
 reference-multiple-referents = Hetan buat barak ne'ebé referénsia hatudu: `{ $reference }`
 
+reference-names-nothing = La hetan buat ne'ebé referénsia hatudu: `{ $reference }`
+
+reference-names-several = Hetan buat barak ne'ebé referénsia hatudu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formatu atributu { $attribute } husi `<{ $componentType }>` la válidu.
