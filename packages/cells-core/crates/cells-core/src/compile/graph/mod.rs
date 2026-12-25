@@ -451,6 +451,13 @@ pub(crate) struct TemplateGraph {
     /// reference elsewhere hides by, which the view reads wherever the
     /// list is ([`Stamp::view_reads_hides`]).
     pub(crate) view_reads: Vec<GraphNode>,
+    /// Each literal index a reference asks a pick of a select by, which
+    /// the check holds to the most the select picks (DIAGNOSTICS-2.7).
+    pub(crate) pick_indexes: Vec<(ChoiceId, i64, RefId)>,
+    /// Each literal index a reference asks an entry of a list of a live
+    /// length by, with the list and the node of its length: held so too
+    /// where a selection draws the list.
+    pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
     /// The operators lowered from the author's math, in the order lowered,
     /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -1370,6 +1377,15 @@ impl<'c> Stamp<'c> {
     fn choice(&mut self, t: TemplateId, e: ElemId, cid: ChoiceId) {
         let def = &self.c.plans.choices[cid.index()];
         let (reactive, branches) = (def.reactive, def.branches.clone());
+        // A select whose count a value gives picks as many as the value is
+        // once built (`Structure::lengths`).
+        if !reactive
+            && def.num_to_select.is_none()
+            && let Some(pi) = self.component_type(Comp::Elem(t, e)).prop_index("numItems")
+        {
+            let count = self.g.port(t, e, pi);
+            self.g.view_reads.push(count);
+        }
         let mut cases = Vec::new();
         for b in branches {
             if reactive {

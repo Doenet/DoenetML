@@ -397,14 +397,14 @@ impl Plans {
     /// before it has run.
     /// How many options select `cid` picks, as the check evaluated its
     /// `numToSelect` (ADR 0037); 0 for a select the check never saw.
-    pub(crate) fn num_to_select(&self, cid: ChoiceId) -> u32 {
+    pub(crate) fn num_to_select(&self, cid: ChoiceId) -> PickCount {
         let (t, e) = self.choices[cid.index()].at;
         self.templates[t.index()]
             .checked
             .picks
             .iter()
             .find(|p| p.0 == e)
-            .map_or(0, |p| p.1)
+            .map_or_else(PickCount::default, |p| p.1)
     }
 
     pub(crate) fn port_attrs(&self, template: TemplateId, slot: TemplateSlot) -> PortAttrs {

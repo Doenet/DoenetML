@@ -15,7 +15,7 @@ pub(in crate::compile) struct Checks {
     /// Each port's attributes, per template by template slot.
     pub(in crate::compile) attrs: Vec<Vec<PortAttrs>>,
     /// Each select's `numToSelect`, by choice (ADR 0037).
-    pub(in crate::compile) picks: Vec<(ChoiceId, u32)>,
+    pub(in crate::compile) picks: Vec<(ChoiceId, PickCount)>,
     /// The repeats' counts' warnings and the refuse warnings.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
     /// The `<math>`s an input or an action writes to, by node (#3509).

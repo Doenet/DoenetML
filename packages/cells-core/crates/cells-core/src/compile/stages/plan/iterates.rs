@@ -1029,11 +1029,17 @@ impl<'a> Planning<'a> {
         // component pick `i` holds (REPEATS-2.1).
         if let Some((p, cid)) = self.rd.plan_whole_select(&mut self.ar, t, scope, m) {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
-            let n = self.rd.choice(cid).num_to_select.ok_or_else(|| {
-                Error::Unsupported(
-                    "<repeat for> over a <select> whose numToSelect is not a literal".into(),
-                )
-            })?;
+            // As many as it picks: a literal, or its `numItems`.
+            let count = match self.rd.choice(cid).num_to_select {
+                Some(n) => Source::constant(f64::from(n)),
+                None => {
+                    let ty = crate::components::ComponentType::from_tag("select");
+                    let mut counted = self.ar.refs[p.index()].clone();
+                    counted.prop =
+                        ty.and_then(|ty| Some(RefProp::of(ty, ty.resolve_prop("numItems")?)));
+                    Source::reference(self.ar.push_ref(counted))
+                }
+            };
             let item = self.has_item(t, e).then(|| body[0].component_type);
             let types = self.rd.option_types(cid);
             if item.is_some_and(|it| types.iter().any(|&ty| ty != Some(it))) {
@@ -1050,15 +1056,7 @@ impl<'a> Planning<'a> {
                     terms: vec![IndexTerm::Iter(0)],
                 },
             ));
-            self.plan_item_copy(
-                t,
-                e,
-                sub,
-                Source::constant(f64::from(n)),
-                base.hops + 1,
-                steps,
-                &spelled,
-            );
+            self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;

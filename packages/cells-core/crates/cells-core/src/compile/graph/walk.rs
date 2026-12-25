@@ -228,6 +228,9 @@ impl<'c> Stamp<'c> {
                                 self.c.plans.templates[ct.index()].row(ce).body
                         {
                             self.needs_index(Count::Picks(cid), ip, t);
+                            if let Some(k) = ip.constant_value() {
+                                self.g.pick_indexes.push((cid, k, self.walking));
+                            }
                         }
                         return self.pick(c, to_iface, label, push);
                     }
@@ -991,6 +994,16 @@ impl<'c> Stamp<'c> {
         let entries = &self.c.plans.refs[p.index()].entries;
         if entries.is_empty() || matches!(at, At::Missing) {
             return self.targets_of(at, prop, label, t, expected);
+        }
+        // Past the most values a selection draws, an index is an error
+        // (`check_list_indexes`).
+        if let (At::Comp(c @ Comp::Elem(..)), Some(prop)) = (&at, prop)
+            && prop.sel == PropSel::At(PropAt::List)
+            && let Some(k) = entries.first().and_then(|e| e.index.constant_value())
+            && let Some(live) = self.component_type(*c).live_len()
+        {
+            let live = self.slot(*c, live);
+            self.g.list_indexes.push((*c, live, k, p));
         }
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
         for entry in entries {

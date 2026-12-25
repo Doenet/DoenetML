@@ -2787,6 +2787,9 @@ impl<'c> Builder<'c> {
             if !self.lengths.iter().any(|l| l.key == key) {
                 self.lengths.push(Length {
                     list: c,
+                    prop: self.components.component_type[c.index()]
+                        .live_len()
+                        .expect("a list of a live length"),
                     key,
                     gathered,
                 });
