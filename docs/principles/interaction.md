@@ -1149,25 +1149,6 @@ steps:
     - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
     - { do: reload, expect: { shows: "[false] [4] no 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
-expectedFailures:
-    cells:
-        ref: "#4434"
-        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
-        fails:
-            - "after step 4 (typeText): shows"
-            - "after step 5 (setBoolean): shows"
-            - "after step 10 (typeText): shows"
-            - "after step 11 (setBoolean): shows"
-            - "after step 16 (typeText): shows"
-            - "after step 17 (reload): shows"
-            - "after step 18 (setBoolean): shows"
-            - "after step 22 (typeText): shows"
-            - "after step 23 (reload): shows"
-            - "after step 28 (typeText): shows"
-            - "after step 29 (setBoolean): shows"
-            - "after step 34 (typeText): shows"
-            - "after step 35 (reload): shows"
-            - "after step 36 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -2722,13 +2703,6 @@ steps:
       name: mi
       value: (5,6)
       expect: { shows: "2 6 (2^{2},6) [(2^{2},6)]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "it reports an info that the binding meets a power"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -3744,6 +3718,14 @@ steps:
       name: i2
       value: "8"
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+expectedFailures:
+    cells:
+        ref: "#4805"
+        reason: "the case expects no diagnostic where its rule has a warning at the binding, which is given"
+        fails:
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case
