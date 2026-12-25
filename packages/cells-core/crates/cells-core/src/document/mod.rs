@@ -869,19 +869,25 @@ impl Document {
         }
     }
 
+    /// Whether `cell` is an entry of the tuple a math holds, which
+    /// component `c` was made to show (`$m.x`): a math, though its cell is a
+    /// number.
+    pub(crate) fn is_entry_of_math(&self, c: CompIdx, cell: CellIdx) -> bool {
+        self.components.settings_from.get(&c).is_some_and(|&owner| {
+            let ty = self.component_type(owner);
+            ty.prop_index("written").is_some()
+                && self
+                    .prop_cells(owner, "entries")
+                    .is_some_and(|cells| cells.contains(&cell))
+        })
+    }
+
     /// [`Self::shown_value`] of `cell`, the value of component `c`: as typed
-    /// where `c` is an entry of a math (`$m.x`), which isn't simplified as a
-    /// point's coordinate is.
+    /// where `c` is an entry of a math, which isn't simplified as a point's
+    /// coordinate is.
     pub(crate) fn shown_value_of(&self, c: CompIdx, cell: CellIdx) -> f64 {
-        let of_math = || {
-            let owner = self.components.settings_from.get(&c).copied();
-            owner.is_some_and(|o| {
-                let ty = self.component_type(o);
-                ty.prop_index("expr").is_some() && ty.prop_index("written").is_some()
-            })
-        };
         match self.sym.exact.get(&cell) {
-            Some(h) if of_math() => crate::program::symbolic(h.typed().get()),
+            Some(h) if self.is_entry_of_math(c, cell) => crate::program::symbolic(h.typed().get()),
             _ => self.shown_value(cell),
         }
     }

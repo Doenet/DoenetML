@@ -450,6 +450,14 @@ fn a_number_written_in_a_math_keeps_what_is_entered_as_entered() {
             .unwrap();
             type_into(&mut doc, "i", typed);
             assert_eq!(text(&doc, "p"), shown, "{typed} into {math}");
+            let input = doc.resolve_path("i").unwrap();
+            let held = doc.prop_cells(input, "expr").unwrap()[0];
+            let entered = shown.replace('²', "^2");
+            assert_eq!(
+                doc.math_text(held),
+                entered,
+                "{typed} into {math}, the input"
+            );
             let n = number.parse::<f64>().unwrap() + 1.0;
             assert_eq!(text(&doc, "n"), n.to_string(), "{typed} into {math}");
         }
@@ -481,4 +489,15 @@ fn what_is_entered_in_a_number_is_restored_as_entered() {
         fresh.restore_state(&saved).unwrap();
         assert_eq!(text(&fresh, "p"), "1 + 1 2", "{math}, restored");
     }
+}
+
+/// `$m.number` is a number, whatever was entered in the math.
+#[test]
+fn the_number_of_a_math_is_no_entry_as_entered() {
+    let mut doc = load(
+        r#"<math name="m">3</math><mathInput name="i">$m</mathInput><p name="p">$m $m.number</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "i", "1+1");
+    assert_eq!(text(&doc, "p"), "1 + 1 2");
 }

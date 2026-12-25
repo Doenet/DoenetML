@@ -71,9 +71,16 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     }
     let ty = doc.component_type(owner);
-    let Some(cell) = prop_cell(doc, c, "value").filter(|_| ty.is_graphical()) else {
+    let Some(cell) = prop_cell(doc, c, "value") else {
         return false;
     };
+    // An entry of a math (`$m.x`) is a math too.
+    if doc.is_entry_of_math(c, cell) {
+        return true;
+    }
+    if !ty.is_graphical() {
+        return false;
+    }
     let of_points = |name: &str| {
         matches!(
             ty.prop_type(name),

@@ -270,14 +270,16 @@ impl Document {
         } else {
             self.math_value_cells()
         };
-        // Those whose state is a math's own: its number, or a tuple's.
+        // Those whose state is a math's own: its number, or a tuple's; a
+        // math cell holds a handle, which is no number to look one up by.
         let owned: crate::fx::HashSet<CellIdx> = exact
             .iter()
             .map(|&(cell, _)| cell)
             .filter(|&cell| {
-                self.owned_by(cell, |ty| {
-                    ty.prop_index("expr").is_some() && ty.prop_index("written").is_some()
-                })
+                self.built.value_types.get(cell.index()) == Some(&crate::program::ValueType::Number)
+                    && self.owned_by(cell, |ty| {
+                        ty.prop_index("expr").is_some() && ty.prop_index("written").is_some()
+                    })
             })
             .collect();
         let mut writes = inv.writes;
