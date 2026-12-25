@@ -4816,15 +4816,6 @@ expect:
           marks: <sort><group><group><number>2</number><number>1</number></group><integer>5</integer></group></sort>
           quotes: [<group>]
           code: doenet-e0077
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the error at a sort of groups by reference doesn't name the `<group>`: 'g' has no default prop"
-        fails:
-            - 'after the load: no error at "<sort name=\"t\">$g $h</sort>" quoting'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"t\">$g $h</sort>"'
-            - 'after the load: no error at "<sort>$w</sort>" quoting'
-            - 'after the load: unexpected error cells-no-default-prop at "<sort>$w</sort>"'
 ```
 
 ```yaml case
@@ -6577,14 +6568,6 @@ expect:
     shows: "34 12 12 1, 22 2 3 | 4 | 2 | 2 | ＿ + 1"
     diagnostics:
         - { level: warning, marks: "$r", quotes: ["$r"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4534"
-        reason: "a function given a repeat is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$r" quoting ["$r"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$h($r)"'
 ```
 
 ```yaml case
@@ -6663,20 +6646,12 @@ expectedFailures:
             - 'after the load: no warning at "$il" quoting ["$il"]'
     cells:
         ref: "#4581, #4655"
-        reason: "an atom, an ion or a list of functions given to a function is refused (cells-no-default-prop); a function, an interval or a list of intervals is given as a value, with no warning"
+        reason: "a function, an interval or a list of intervals is given as a value, with no warning"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$at" quoting ["$at"]'
-            - 'after the load: no warning at "$a" quoting ["$a"]'
-            - 'after the load: no warning at "$i" quoting ["$i"]'
             - 'after the load: no warning at "$h" quoting ["$h"]'
             - 'after the load: no warning at "$iv" quoting ["$iv"]'
-            - 'after the load: no warning at "$fl" quoting ["$fl"]'
             - 'after the load: no warning at "$il" quoting ["$il"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($at)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($a)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($i)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($fl)"'
 ```
 
 ```yaml case
@@ -8212,14 +8187,6 @@ expect:
     shows: ⟦e0076⟧ c
     diagnostics:
         - { level: error, marks: <list type="boolean"><circle/> true</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a circle in a list of booleans is a warning (doenet-w0203) and false, not e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"boolean\"><circle/> true</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
 ```
 
 ```yaml case

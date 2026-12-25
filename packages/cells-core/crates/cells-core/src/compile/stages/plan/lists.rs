@@ -1407,6 +1407,26 @@ impl<'a> Planning<'a> {
         )
     }
 
+    /// How many components the `<group>` of several that reference `p`
+    /// names holds, and the tag of the first; None where
+    /// [`Self::names_group_of_several`] is false.
+    pub(super) fn held_by_group(&self, t: TemplateId, p: RefId) -> Option<(usize, String)> {
+        if !self.names_group_of_several(t, p) {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let held = self.rd.group_components(rt, x)?;
+        let first = match held[0] {
+            Child::Elem(y) => self.rd.written_tag(rt, *y),
+            _ => "number".to_string(),
+        };
+        Some((held.len(), first))
+    }
+
     /// What the `<group>` reference `p`, planned from template `t`, names
     /// holds, when it names a group by its path alone (ADR 0076 §5,
     /// LISTS-2.11): `None` for anything else.
@@ -2241,7 +2261,15 @@ impl<'a> Planning<'a> {
         let width = if of_points {
             2
         } else {
-            plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8)
+            plan.prop.map_or(1, |rp| match rp.sel {
+                // A named sequence's entries are its own, one value each or
+                // points, whatever the type's list holds (a cobweb's
+                // `correctVertices`, beside its vertices).
+                PropSel::At(PropAt::Sequence(i)) => {
+                    crate::components::ListShape::new(rp.of, None).sequence_width(i) as u8
+                }
+                _ => rp.of.list_width().max(1) as u8,
+            })
         };
         plan.entries.push(EntryIndex {
             index: IndexPlan::constant(k as i64),

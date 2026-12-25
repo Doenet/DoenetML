@@ -634,7 +634,11 @@ impl<'a> SourceReader<'a> {
     /// The components group element `e` of template `t` holds, a setup
     /// aside, written or made by an extend (`<group extend="$r[1]"/>`),
     /// where it holds several; None otherwise.
-    fn group_components(&self, t: TemplateId, e: ElemId) -> Option<Vec<&Child>> {
+    pub(in crate::compile) fn group_components(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<&Child>> {
         let elem = &self.outlined(t).elems[e.index()];
         if !elem.component_type.plays(crate::components::Role::Group) {
             return None;
@@ -892,6 +896,10 @@ impl<'a> SourceReader<'a> {
             let mut at = self.template_up(from, plan.hops);
             let mut last = None;
             let mut iterations = Vec::new();
+            // Templates the path enters, into the case that holds the
+            // repeat copied (`$cc.x`): what is read from there is as many
+            // levels nearer to the reference.
+            let mut entered = 0;
             for (i, step) in plan.steps.iter().enumerate() {
                 match step {
                     Step::Elem(x) => last = Some(*x),
@@ -904,6 +912,13 @@ impl<'a> SourceReader<'a> {
                         at = template;
                         iterations.push((i, at));
                     }
+                    Step::Item(Collection::Picks, _)
+                        if matches!(plan.steps.get(i + 1), Some(Step::InOption(_))) => {}
+                    Step::InOption(b) if iterations.is_empty() => {
+                        at = *b;
+                        last = None;
+                        entered += 1;
+                    }
                     _ => break,
                 }
             }
@@ -911,8 +926,10 @@ impl<'a> SourceReader<'a> {
                 && let Some(x) = last
                 && let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
                 && let Some(&source) = settled.bodies_from_iterations.get(&template)
+                && ar.refs[source.index()].hops >= entered
             {
-                paths.push_front((hops + plan.hops, at, source));
+                // Read from `at`, and from there up past what was entered.
+                paths.push_front(((hops + plan.hops).saturating_sub(entered), at, source));
                 continue;
             }
             for &(i, it) in iterations.iter().rev() {
@@ -2599,9 +2616,7 @@ impl<'a> SourceReader<'a> {
                 through = self.name_in_source_iteration(ar, t, scope, m, names[0], found)?;
                 match &through {
                     Some((hops, _, _, x)) => (*hops, *x),
-                    None => {
-                        found.ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
-                    }
+                    None => found.ok_or_else(|| self.unknown_name(m, names[0]))?,
                 }
             }
         };
@@ -3439,7 +3454,15 @@ impl<'a> SourceReader<'a> {
                         cur_t = st;
                         at = At::Elem(sx);
                     }
+                    // A group of several in one case beside a group of one
+                    // collection in another: they differ (LISTS-2.4).
+                    if let Some(Step::Iface(cid, path)) = steps.last()
+                        && let Some(error) = self.iface_groups_differ(*cid, path, m)
+                    {
+                        return Err(error);
+                    }
                     if let At::Elem(x) = at
+                        && let x = self.stood_for(cur_t, x)
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
                             // pick: indexed as written (#3901).
@@ -3529,7 +3552,15 @@ impl<'a> SourceReader<'a> {
                         cur_t = st;
                         at = At::Elem(sx);
                     }
+                    // A group of several in one case beside a group of one
+                    // collection in another: they differ (LISTS-2.4).
+                    if let Some(Step::Iface(cid, path)) = steps.last()
+                        && let Some(error) = self.iface_groups_differ(*cid, path, m)
+                    {
+                        return Err(error);
+                    }
                     if let At::Elem(x) = at
+                        && let x = self.stood_for(cur_t, x)
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
                             // pick: indexed as written (#3901).
@@ -5250,6 +5281,21 @@ impl<'a> SourceReader<'a> {
                             format!("the `<{tag}>` holds {n}")
                         }));
                     }
+                    // A component with no value and no entries. A group of
+                    // one passes the index to it (NAMES-1.3), and a
+                    // collect or a repeat has items.
+                    _ if {
+                        let ty = self.outlined(cur_t).elems[e.index()].component_type;
+                        ty.default_sel().is_none()
+                            && !ty.plays(Role::Group)
+                            && ty.structure_kind().is_none()
+                    } =>
+                    {
+                        return Err(Error::IndexSelectsNothing {
+                            reference: self.dast.reference_written(m),
+                            tag: self.written_tag(cur_t, e),
+                        });
+                    }
                     _ => return Err(Error::NotIndexable(display.to_string())),
                 }
             }
@@ -6968,6 +7014,70 @@ impl<'a> SourceReader<'a> {
         self.in_each_branch_of(b, y, last).map(|_| y)
     }
 
+    /// The element interface path `path` names in branch `b`, or, where
+    /// that is a group of one component, that component (LISTS-2.4).
+    pub(in crate::compile) fn iface_member(
+        &self,
+        b: TemplateId,
+        path: &[NameId],
+    ) -> Option<ElemId> {
+        match self.iface_hit(b, path) {
+            NameHit::One(x) => Some(self.stood_for(b, x)),
+            _ => None,
+        }
+    }
+
+    /// The every-branch error of reference `m` to interface name `id` of
+    /// choice `cid`, read by index or copied, where it is a group holding
+    /// several components in one branch and one collection, or a group of
+    /// one, in another (`doenet-e0094`, LISTS-2.4). None for any others.
+    pub(in crate::compile) fn iface_groups_differ(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        m: NodeId,
+    ) -> Option<Error> {
+        if id.is_empty() {
+            return None;
+        }
+        let def = self.choice(cid);
+        let (mut one, mut several) = (None, None);
+        for &b in &def.branches {
+            let x = self.iface_member(b, id)?;
+            let el = &self.outlined(b).elems[x.index()];
+            if let Some(count) = self.several_in_group(b, x) {
+                several = several.or(Some(count));
+            } else if self.collection_item(b, x).is_some() {
+                one = one.or(Some(el.component_type));
+            }
+        }
+        let (one, several) = (one?, several?);
+        let what = if def.reactive { "case" } else { "option" };
+        let choice = self.elem_label(def.at.0, def.at.1);
+        let name = self.names().path_text(id);
+        Some(Error::NameTypeChangesWithBranch {
+            written: format!("${}", self.dast.macro_written(m)),
+            choice: choice.clone(),
+            name: name.clone(),
+            reason: format!(
+                "`{name}` is a `<group>` of {several} components in one {what} of `{choice}` and stands for one `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                one.tag(),
+            ),
+            mark: m,
+        })
+    }
+
+    /// How many components element `x` of template `t` holds, when it is a
+    /// plain group of several.
+    fn several_in_group(&self, t: TemplateId, x: ElemId) -> Option<usize> {
+        let el = &self.outlined(t).elems[x.index()];
+        if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
+            return None;
+        }
+        let n = self.components(t, &el.children).len();
+        (n > 1).then_some(n)
+    }
+
     /// The conditional and the element each of its cases names, when
     /// reference `p` reads interface name of a reactive choice whole, with
     /// no prop or index, and every case names an element at its root
@@ -7006,11 +7116,14 @@ impl<'a> SourceReader<'a> {
             None if self.iface_collection(*cid, path).is_none() => return None,
             None => {}
         }
+        let collections = self.iface_all_collections(*cid, path);
         let xs: Option<Vec<ElemId>> = self
             .choice(*cid)
             .branches
             .iter()
             .map(|&b| match self.iface_hit(b, path) {
+                // A group of one collection is that collection.
+                NameHit::One(_) if collections => self.iface_member(b, path),
                 NameHit::One(x) => Some(x),
                 _ => None,
             })
@@ -7232,7 +7345,7 @@ impl<'a> SourceReader<'a> {
 
     /// A group of one component, through any number of them: that
     /// component; else `x` itself.
-    fn stood_for(&self, t: TemplateId, mut x: ElemId) -> ElemId {
+    pub(in crate::compile) fn stood_for(&self, t: TemplateId, mut x: ElemId) -> ElemId {
         for _ in 0..8 {
             let el = &self.outlined(t).elems[x.index()];
             if !(el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain)) {
@@ -7633,13 +7746,13 @@ impl<'a> SourceReader<'a> {
                 .choice(cid)
                 .branches
                 .iter()
-                .all(|&b| match self.iface_hit(b, id) {
-                    NameHit::One(x) => match self.outlined(b).elems[x.index()].body {
+                .all(|&b| match self.iface_member(b, id) {
+                    Some(x) => match self.outlined(b).elems[x.index()].body {
                         Body::Repeat { .. } => true,
                         Body::Choice(c) => !self.choice(c).reactive,
                         _ => false,
                     },
-                    _ => false,
+                    None => false,
                 })
     }
 
@@ -7800,9 +7913,7 @@ impl<'a> SourceReader<'a> {
         }
         let mut most: Option<(i64, TemplateId, ElemId, &str)> = None;
         for &b in &self.choice(cid).branches {
-            let NameHit::One(x) = self.iface_hit(b, id) else {
-                return None;
-            };
+            let x = self.iface_member(b, id)?;
             let (t, e) = self.linked_member(ar, b, x);
             let (n, what) = match self.outlined(t).elems[e.index()].body {
                 Body::Repeat { .. } => (self.written_iterations(t, e)?, "iteration"),
@@ -8115,8 +8226,30 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The error of reference `m`, whose first name `name` finds nothing:
+    /// an index after a branch's own name (`$o[1]` of an `<option>`), which
+    /// makes no component, says what it indexes.
+    fn unknown_name(&self, m: NodeId, name: StrId) -> Error {
+        let d = self.dast;
+        let name = d.strings.get(name);
+        let indexed = d
+            .macro_parts(m)
+            .next()
+            .is_some_and(|p| d.part_indices(p).next().is_some());
+        if indexed
+            && let Some(n) = crate::compile::Names::default().only(d, name)
+            && matches!(d.str(n), "option" | "case" | "else")
+        {
+            return Error::IndexSelectsNothing {
+                reference: d.reference_written(m),
+                tag: d.str(n).to_string(),
+            };
+        }
+        Error::UnknownName(name.into())
+    }
+
     /// The tag element `e` of template `t` is written with.
-    fn written_tag(&self, t: TemplateId, e: ElemId) -> String {
+    pub(in crate::compile) fn written_tag(&self, t: TemplateId, e: ElemId) -> String {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
         [el.node, el.source]
@@ -8124,7 +8257,13 @@ impl<'a> SourceReader<'a> {
             .find(|&n| n != NodeId::NONE && d.kind(n) == NodeKind::Element)
             .map_or_else(
                 || el.component_type.tag().to_string(),
-                |n| d.str(n).to_string(),
+                // A `<section>` is loaded as a `<division>` of that type.
+                |n| {
+                    let tag = d.str(n);
+                    (d.attr_peek(n, "type").filter(|_| tag == "division"))
+                        .and_then(|a| self.attr_text(a))
+                        .map_or_else(|| tag.to_string(), |ty| ty.trim().to_string())
+                },
             )
     }
 
@@ -8238,6 +8377,7 @@ pub(in crate::compile) fn is_names_nothing(e: &Error) -> bool {
             | Error::NoEntry { .. }
             | Error::IndexBelowOne(_)
             | Error::IndexIntoSeveral { .. }
+            | Error::IndexSelectsNothing { .. }
             | Error::IndexThroughProp(..)
             | Error::PathTooDeep(_)
             | Error::NameMissingInBranch { .. }

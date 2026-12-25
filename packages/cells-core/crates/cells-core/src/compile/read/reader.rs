@@ -71,7 +71,7 @@ pub(in crate::compile) struct Arenas {
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
-    pub(in crate::compile) coord_maths: crate::fx::HashSet<ExprId>,
+    pub(in crate::compile) coord_maths: crate::compile::ir::expr::ExprSet,
     /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
     /// by place: a list entry's function symbols, them all and each.
     pub(in crate::compile) entry_words: [Option<StrId>; 3],
@@ -574,7 +574,20 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) {
-        let d = Diagnostic::warning(code, Some(node), message.into());
+        self.warn_as_warning_with(node, code, message, BTreeMap::new());
+    }
+
+    /// [`Self::warn_as_warning`], with the values that fill the coded
+    /// message's blanks.
+    pub(in crate::compile) fn warn_as_warning_with(
+        &mut self,
+        node: NodeId,
+        code: &'static str,
+        message: &str,
+        args: BTreeMap<&'static str, String>,
+    ) {
+        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args);
         if !self
             .warnings
             .iter()

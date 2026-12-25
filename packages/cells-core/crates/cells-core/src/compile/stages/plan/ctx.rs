@@ -3026,6 +3026,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.names_group_of_several(self.t, p)
     }
 
+    /// How many components the `<group>` of several reference `p` names
+    /// holds, and the tag of the first; None for anything else.
+    pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
+        self.p.held_by_group(self.t, p)
+    }
+
     /// How this list reads the text of its items: its literal
     /// `splitSymbols`, `functionSymbols` and `parseScientificNotation`
     /// (#2986), or for a matrix's row or column, its matrix's.

@@ -1,6 +1,7 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { BorderStyle, borderWidth } from "./tabular";
+import { inCells, useTableChildren } from "./_table-strays";
 
 type RowData = {
     props: {
@@ -19,7 +20,8 @@ const VERTICAL_ALIGN: Record<string, string> = {
 /**
  * Renders a `<row>` as the JavaScript viewer does (`row.tsx` in
  * `@doenet/doenetml`): a `<tr>` with its vertical alignment and start border
- * written on it.
+ * written on it. What it holds that is no cell (text, a value, an error
+ * box: warning w0107) is drawn in a cell of its own (`useTableChildren`).
  */
 export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
     node,
@@ -27,6 +29,14 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
     htmlId,
 }) => {
     const { startBorder, vAlign } = node.data.props;
+    const cells = useTableChildren(
+        node.children,
+        children,
+        "cell",
+        (key, strays) => (
+            <React.Fragment key={key}>{inCells(strays)}</React.Fragment>
+        ),
+    );
     const style: React.CSSProperties = {};
     if (vAlign) {
         style.verticalAlign = VERTICAL_ALIGN[vAlign] ?? "middle";
@@ -37,7 +47,7 @@ export const Row: BasicComponentWithPassthroughChildren<RowData> = ({
     }
     return (
         <tr id={htmlId} style={style}>
-            {children}
+            {cells}
         </tr>
     );
 };
