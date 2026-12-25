@@ -6051,7 +6051,7 @@ fn multiplies(d: &Dast, nodes: &[NodeId]) -> bool {
             if after_value && !matches!(first, '+' | '-') {
                 return true;
             }
-            after_value = !matches!(text.last().unwrap_or(first), '+' | '-');
+            after_value = !matches!(text.next_back().unwrap_or(first), '+' | '-');
         } else {
             if after_value {
                 return true;
