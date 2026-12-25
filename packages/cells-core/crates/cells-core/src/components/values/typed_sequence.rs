@@ -187,19 +187,23 @@ impl LetterRun {
 }
 
 /// `length` as the current core takes it: a whole number from 0, else 0
-/// (it warns), at most [`MAX_SEQUENCE`].
-fn whole_length(length: f64) -> Result<usize> {
-    let n = if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
-        length
+/// (it warns).
+fn whole_length(length: f64) -> usize {
+    if length.is_finite() && length >= 0.0 && length.fract() == 0.0 {
+        length as usize
     } else {
-        0.0
-    };
-    if n > MAX_SEQUENCE as f64 {
+        0
+    }
+}
+
+/// `n`, at most [`MAX_SEQUENCE`].
+fn within_most(n: usize) -> Result<usize> {
+    if n > MAX_SEQUENCE {
         return Err(Error::Unsupported(format!(
             "<sequence> of more than {MAX_SEQUENCE} values"
         )));
     }
-    Ok(n as usize)
+    Ok(n)
 }
 
 /// The count of a run from `a` to `b` by `s`, rounded as the current core
@@ -229,8 +233,16 @@ fn letter(attr: &str, s: &str) -> Result<f64> {
 
 /// A sequence of letters: `from` and `to` letters, `step` a number,
 /// counted as numbers, lower case unless `from` (else `to`) is all upper
-/// case, as the current core counts and shows them.
+/// case, as the current core counts and shows them. At most
+/// [`MAX_SEQUENCE`], for a caller that lists them.
 pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
+    let run = letter_run_of_any(p)?;
+    within_most(run.length)?;
+    Ok(run)
+}
+
+/// [`letter_run`] of any length, for one whose letters are its iterations.
+pub(crate) fn letter_run_of_any(p: &TypedParams) -> Result<LetterRun> {
     let from = p.from.as_deref().map(|s| letter("from", s)).transpose()?;
     let to = p.to.as_deref().map(|s| letter("to", s)).transpose()?;
     // A written step is a whole number, rounded as an integer attribute
@@ -317,7 +329,7 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
     Ok(LetterRun {
         from,
         step,
-        length: whole_length(length)?,
+        length: whole_length(length),
         exclude,
         lowercase,
         ignored,
@@ -408,7 +420,7 @@ pub(crate) fn math_values_probed(p: &TypedParams, probes: &[String]) -> Result<P
     let (f, s) = (en.text(from), en.text(step));
     let mut values = Vec::new();
     let mut places = vec![None; probes.len()];
-    for k in 0..whole_length(length)? {
+    for k in 0..within_most(whole_length(length))? {
         let v = if k == 0 {
             from
         } else {

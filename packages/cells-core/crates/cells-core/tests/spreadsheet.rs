@@ -297,8 +297,8 @@ fn a_prefill_from_a_reference_is_followed_until_typed_over() {
 }
 
 /// A cell read as a point (`pointsInCells`, #2970): a tuple of two its
-/// coordinates, by any address a cell has; anything else a point with
-/// none.
+/// coordinates, by any address a cell has; anything else the
+/// blank (VALUES-1.3, #4592).
 #[test]
 fn the_cells_read_as_points() {
     let doc = load(
@@ -313,5 +313,5 @@ fn the_cells_read_as_points() {
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
     let shows = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
     assert_eq!(shows("p"), "(1, 2) (3, 4) (1, 2) (3, 4) (3, 4)");
-    assert_eq!(shows("q"), "(＿, ＿)");
+    assert_eq!(shows("q"), "＿");
 }
