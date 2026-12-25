@@ -998,7 +998,10 @@ pub(crate) fn fit_entry(
         // (REFERENCES-2.2; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
-            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber { nan: false });
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber {
+                nan: false,
+                latex: false,
+            });
             Some(Source::computed(op, vec![held]))
         }
         // A text in a math list is the expression it writes, which the
