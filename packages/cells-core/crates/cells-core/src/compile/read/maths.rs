@@ -537,13 +537,17 @@ impl SourceReader<'_> {
         for &k in &empty {
             if around.holds_only(k, &empty) {
                 let display = self.dast.macro_display(macros[k]);
-                ar.warn(
+                ar.warn_with(
                     macros[k],
                     "doenet-i0064",
                     &format!(
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
+                    std::collections::BTreeMap::from([
+                        ("hasReference", "yes".to_string()),
+                        ("reference", written(&display).to_string()),
+                    ]),
                 );
             }
         }

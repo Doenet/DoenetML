@@ -1,0 +1,5 @@
+<mathInput name="n" prefill="2"/><booleanInput name="b"/>
+<repeat name="r" for="1 2 3" valueName="v" indexName="i"><math name="m">$v x+$i</math></repeat>
+<conditionalContent name="cc"><case condition="$b"><repeat name="x" extend="$r"/></case><case condition="$n > 2"><repeat name="x" copy="$r"/></case><else><repeat name="x" for="a b" valueName="w"><math name="m">$w</math></repeat></else></conditionalContent>
+<select name="s" numToSelect="2" withReplacement><option><repeat name="x" extend="$r"/></option><option><repeat name="x" copy="$r"/></option></select>
+<p>$cc.x $cc.x[1].m $cc.x[$n].m $s[1].x $s[2].x[$n].m</p>

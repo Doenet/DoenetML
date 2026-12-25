@@ -299,9 +299,10 @@ impl Seal<'_> {
                                 self.reference_reading_items(ChoiceId::from_index(cid), name) =>
                     {
                         return Err(Failure {
-                            error: Error::Unsupported(format!(
-                                "lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
-                            )),
+                            error: Error::BranchListsDiffer {
+                                name: name.clone(),
+                                cap: self.lists_to_cap(&def.branches, elems),
+                            },
                             node: Some(node),
                         });
                     }
@@ -794,13 +795,18 @@ impl Seal<'_> {
         if ty.default_sel() != Some(PropSel::At(PropAt::List)) {
             return false;
         }
-        // Each member a list of its own, written in the branch: one that
-        // stands for a list (a group, a choice) is read through, as is.
+        // Capped ones: the stand-in's length is the shown one's.
+        if ty.live_len().is_some() {
+            return false;
+        }
+        // Each member a list of its own, written in the branch, or an
+        // extend of one: one that stands for a list (a group, a choice) is
+        // read through, as is.
         let lens: Option<Vec<usize>> = branches
             .iter()
             .zip(elems)
             .map(|(&b, &x)| {
-                let (b, x) = self.linked_member(b, x);
+                let &(b, x) = self.list_chain(b, x).last()?;
                 let mty = self.view(b).row(x).component_type;
                 if mty.default_sel() != Some(PropSel::At(PropAt::List))
                     || !matches!(self.view(b).row(x).body, Body::Plain)
@@ -812,6 +818,42 @@ impl Seal<'_> {
             })
             .collect();
         lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0]))
+    }
+
+    /// List `x` of branch `t`, as [`Self::linked_member`] follows it, then
+    /// each list it extends whole, down to the one whose entries it has.
+    fn list_chain(&self, t: TemplateId, x: ElemId) -> Vec<(TemplateId, ElemId)> {
+        let mut chain = vec![self.linked_member(t, x)];
+        while let Some(&(t, x)) = chain.last()
+            && chain.len() < 16
+            && self.view(t).plan(x).list == ListLen::AsReferent
+            && let Some(p) = self.view(t).row(x).extend
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Some((rt, y)) = Reader::new(self.dast, self.settled).static_target(self.ar, t, p)
+        {
+            chain.push(self.linked_member(rt, y));
+        }
+        chain
+    }
+
+    /// The nodes of the lists `elems` of `branches` stand for, and of those
+    /// they extend, when the next compile can give each a live length: one
+    /// written with its items, or an extend of one, of a type that has a
+    /// capped list. None where one can't.
+    fn lists_to_cap(&self, branches: &[TemplateId], elems: &[ElemId]) -> Vec<NodeId> {
+        let mut nodes = Vec::new();
+        for (&b, &x) in branches.iter().zip(elems) {
+            for (t, x) in self.list_chain(b, x) {
+                let row = self.view(t).row(x);
+                if row.node == NodeId::NONE
+                    || crate::components::values::list::capped_of(row.component_type).is_none()
+                {
+                    return Vec::new();
+                }
+                nodes.push(row.node);
+            }
+        }
+        nodes
     }
 
     /// The choice at `path` less its last name in branch `b`, a conditional

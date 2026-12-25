@@ -111,6 +111,9 @@ pub(crate) struct NamesCapped {
     pub entries: Option<usize>,
     /// Whether it is of a choice input that selects several.
     pub several: bool,
+    /// Whether it is named in every branch of a choice (`$cc.x`), its
+    /// length the shown one's.
+    pub in_cases: bool,
 }
 
 impl<'a> PlanCtx<'_, 'a> {
@@ -1255,14 +1258,22 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether a reference to the element alone (`$m`, or an extend of
-    /// it) is written anywhere: one with its name as its whole path. Over
-    /// the document, not resolved, so it may plan what no one reads.
+    /// it), or to the list of components it is an item of, is written
+    /// anywhere: one with its name as its whole path. Over the document,
+    /// not resolved, so it may plan what no one reads.
     pub(crate) fn named_by_bare_reference(&self) -> bool {
-        let name = self.elem().name;
+        let list = self
+            .p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .map(|(_, _, row)| row)
+            .filter(|row| row.component_type.plays(Role::ItemList));
+        let names = [Some(self.elem().name), list.map(|row| row.name)];
+        let named = |name: StrId| name != StrId::NONE && names.contains(&Some(name));
         let d = self.p.rd.dast;
-        name != StrId::NONE
+        names.iter().flatten().any(|&name| name != StrId::NONE)
             && (0..d.len()).map(NodeId::from_index).any(|n| {
-                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if *part == name)
+                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if named(*part))
             })
     }
 
@@ -1377,6 +1388,30 @@ impl<'a> PlanCtx<'_, 'a> {
                 .map(|(k, v)| (k, crate::diagnostics::Arg::List(v))),
         );
         self.p.ar.warn_with_args(node, code, message, all)
+    }
+
+    /// That the element's content isn't used, its attributes giving all it
+    /// would: a warning, or an info where the content reads an input, which
+    /// decides how much it would give (VALUES-2.6, DIAGNOSTICS-2.2, #4608).
+    pub(crate) fn report_unused_content(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        let rd = &self.p.rd;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        if node == NodeId::NONE || !rd.reads_an_input(self.t, scope, rd.dast.children(node)) {
+            self.warn_listing(None, code, message, args, lists);
+            return;
+        }
+        let mut d = Diagnostic::info(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        let lists = lists.into_iter();
+        (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
+        self.p.ar.report(d);
     }
 
     /// Parameters written as literals that describe no distribution: an
@@ -1904,6 +1939,49 @@ impl<'a> PlanCtx<'_, 'a> {
     /// case. None for any other reference.
     pub(crate) fn stand_in(&mut self, p: RefId) -> Option<RefId> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
+    }
+
+    /// The one value the conditional reference `p` names bare shows, no
+    /// list, whichever case is shown (CHOICES-1.8).
+    pub(crate) fn value_shown(&mut self, p: RefId) -> Option<RefId> {
+        let q = self.p.rd.shown_by_choice(&mut self.p.ar, self.t, p)?;
+        self.is_one_argument(q).then_some(q)
+    }
+
+    /// The list the conditional reference `p` names bare shows, each case
+    /// holding one, all of a length; None for anything else.
+    pub(crate) fn list_shown(&mut self, p: RefId) -> Option<RefId> {
+        self.p.list_shown(self.t, p)
+    }
+
+    /// Whether reference `p`, given to a function, is one argument: an
+    /// entry, a value or a point, no list or collection (LISTS-1.7).
+    pub(crate) fn is_one_argument(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        let ar = &self.p.ar;
+        matches!(
+            rd.ref_value_kind(ar, self.t, p),
+            Some(k) if k != ValueKind::List
+        ) && !rd.names_a_list_value(ar, self.t, p)
+            && !rd.names_iterations(ar, self.t, p, false)
+            && !rd.names_a_collect(ar, self.t, p)
+    }
+
+    /// The items of the list of `<m>`s reference `p` names whole, each a
+    /// math (REFERENCES-2.2); None for anything else.
+    pub(crate) fn maths_shown_by_items(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        use crate::components::types::StandsIn;
+        let items = self.p.item_refs(self.t, p)?;
+        let mut maths = Vec::with_capacity(items.len());
+        for q in items {
+            let ty = self.reference_type(q).ok()??;
+            let stands_in = ty.typing()?.stands_in?;
+            if !matches!(stands_in, StandsIn::Shows { prop: "math", .. }) {
+                return None;
+            }
+            maths.push(self.with_prop(q, "math").ok()?);
+        }
+        (!maths.is_empty()).then_some(maths)
     }
 
     /// Whether reference `p` reads what a conditional with no `<else>`
@@ -3901,17 +3979,39 @@ impl<'a> PlanCtx<'_, 'a> {
                 sequence: true,
                 entries: seq.entries,
                 several: seq.several,
+                in_cases: false,
             });
         }
         if self.ref_prop_name(p).is_some() {
             return None;
         }
-        self.reference_type(p).ok().flatten()?.live_len()?;
+        let in_cases = self.names_in_cases(p);
+        if in_cases {
+            self.named_type(p)?.live_len()?;
+        } else {
+            self.reference_type(p).ok().flatten()?.live_len()?;
+        }
         Some(NamesCapped {
             sequence: false,
             entries: None,
             several: false,
+            in_cases,
         })
+    }
+
+    /// Whether `p` names whole what every branch of a choice declares, by
+    /// that name (`$cc.x`).
+    fn names_in_cases(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
+                if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
+    }
+
+    /// The type of what [`Self::names_in_cases`] finds `p` names.
+    fn named_type(&self, p: RefId) -> Option<ComponentType> {
+        (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
 
     /// The capped list `p` names whole by a path of names alone (a
@@ -3921,6 +4021,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// missing value past its end. None for anything else.
     pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
+        // One every branch of a choice declares is what stands for them, by
+        // the name (ADR 0143).
+        if self.names_in_cases(p) {
+            let ty = self.named_type(p)?;
+            let mut count = r.clone();
+            count.prop = Some(RefProp::of(
+                ty,
+                PropSel::At(PropAt::Position(ty.live_len()?)),
+            ));
+            let count = self.p.ar.push_ref(count);
+            let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+            return Some((count, items));
+        }
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
@@ -3963,11 +4076,12 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans `p` names whole by a path of
-    /// names alone, as a capped list's items (#3847): a reference to how
-    /// many it gathers, one to each of its first `cap` (`$c[k]`), the
-    /// missing value past its end, and one to each one's `hide`. None for
-    /// anything else.
+    /// The `<collect>` of texts or booleans, or the repeat or sequence of
+    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// items (#3847): a reference to how many it holds; one to each of its
+    /// first `cap` (`$c[k]`), the missing value past its end, or to as many
+    /// as the DoenetML writes, up to what a join reads; and one to each
+    /// one's `hide`, where it has one. None for anything else.
     #[allow(clippy::type_complexity)]
     pub(crate) fn collect_value_items(
         &mut self,
@@ -3985,8 +4099,10 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
-            return None;
+        let component_type = match self.p.rd.referent_row(rt, x).body {
+            Body::Collect { component_type } => component_type,
+            Body::Repeat { .. } => return self.repeat_value_items(p, cap),
+            _ => return None,
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
@@ -4008,6 +4124,48 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.p.ar.push_ref(plan)
             })
             .collect();
+        Some((count, items, hides))
+    }
+
+    /// [`Self::collect_value_items`] of a repeat or a sequence `p` whose
+    /// iterations are each one value.
+    #[allow(clippy::type_complexity)]
+    fn repeat_value_items(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        let count = self.items_count(p)?;
+        let n = self
+            .written_items(p)
+            .filter(|&n| n < crate::limits::MAX_VEC_IN)
+            .unwrap_or(cap);
+        let first = self.item_ref(p, 1)?;
+        if !matches!(
+            self.entry_kind(&ListEntry::Ref(first)),
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
+        ) {
+            return None;
+        }
+        let items = (1..=n)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<Vec<_>>>()?;
+        // The component of each iteration, read for its `hide`.
+        let hides = match self.p.first_repeat_objects(self.t, p, n) {
+            Some((ty, refs)) => ty
+                .resolve_prop("hide")
+                .map(|hide| {
+                    refs.into_iter()
+                        .map(|q| {
+                            let mut plan = self.p.ar.refs[q.index()].clone();
+                            plan.prop = Some(RefProp::of(ty, hide));
+                            self.p.ar.push_ref(plan)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
         Some((count, items, hides))
     }
 

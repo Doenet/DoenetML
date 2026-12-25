@@ -480,6 +480,16 @@ fn with_entry_cells(
                 Source::Flow(Flow::Math(id)) if ctx.expr_is_numeric(id) => {
                     Some(Source::sym_expr(id, Post::None))
                 }
+                // Text that is no number as written (`6/2`): the entry is
+                // still its number, which a vector or a polygon reads and
+                // a drag writes.
+                Source::Leaf(_)
+                    if !ctx.source_text(&Source::math(id)).is_some_and(|t| {
+                        crate::compile::ir::expr::number_as_math(t.trim()).is_some()
+                    }) =>
+                {
+                    Some(Source::sym_expr(id, Post::None))
+                }
                 _ => None,
             };
         }
@@ -490,18 +500,6 @@ fn with_entry_cells(
             // symbolic math alone is no number, and a text's is its place
             // among the texts.
             Source::Flow(Flow::Alias(_)) => entry_as(&mut wiring, id, post),
-            // Text that is no number as written (`6/2`) holds its text.
-            Source::Leaf(_)
-                if post == Post::None
-                    && !ctx
-                        .source_text(&Source::math(id))
-                        .is_some_and(|t| t.trim().parse::<f64>().is_ok()) =>
-            {
-                Wire::given_as(
-                    GivenId::Children(k as u32),
-                    Source::Flow(Flow::MathHandle(id, Post::None)),
-                )
-            }
             Source::Leaf(_)
                 if keeps_numbers
                     && !ctx

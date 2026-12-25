@@ -93,7 +93,7 @@ component! {
     // controls for what a reader may move in it (`addControls`, where it
     // sits, `controlsPosition`, CORE-REQUESTS row 198): presentation, as
     // written (ADR 0089).
-    presentation { renderer, addControls, controlsPosition }
+    presentation { renderer, addControls, controlsPosition, hideOffGraphIndicators }
     // How it is laid out and what it shows, which the renderer reads.
     attributes {
         xmin: Value,

@@ -117,6 +117,11 @@ pub(crate) mod math_row {
             text: by_planner { text, derived },
             // Attributes read back as the current core shows them (ADR 0124).
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            // As an `<m>`'s: its display draws it.
+            ..anchor
+        }
+        combined_props {
+            anchor: [anchorX, anchorY],
         }
         attributes {
             number: LiteralFlag,

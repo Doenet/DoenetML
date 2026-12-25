@@ -85,6 +85,8 @@ component! {
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
         data: LivePoints,
+        // The names of its equation's variables, as a line's.
+        variables: Text,
     }
     children: None,
     planner: Plan(plan),
@@ -95,7 +97,9 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::BestFitLine);
-    let data = Attrs::of(ctx.record()).data;
+    let attrs = Attrs::of(ctx.record());
+    let (x, y) = super::line::variables(attrs.variables.as_deref());
+    let data = attrs.data;
     let n = data.len();
     let reads_data = ctx.reads_prop("data");
     let mut points = None;
@@ -146,11 +150,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         VecOp::LinePointsFromCoeffs,
         vec![at.coeffvar1, at.coeffvar2, at.coeff0],
     );
-    let (vx, vy) = (
-        wiring.hidden(ctx.symbol("x")),
-        wiring.hidden(ctx.symbol("y")),
-    );
-    // `y = m x + k`, as the current core writes the fit; blank with no
+    let (vx, vy) = (wiring.hidden(ctx.symbol(&x)), wiring.hidden(ctx.symbol(&y)));
+    // `y = m x + k` in its variables, as the current core writes the fit; blank with no
     // fit.
     let equation = Wire::computed(
         OpSpec::Sym(SymKind::SlopeIntercept),

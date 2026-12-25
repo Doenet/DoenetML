@@ -88,6 +88,30 @@ pub(crate) fn retired(tag: &str) -> Option<&'static str> {
         .map(|&(_, w)| w)
 }
 
+/// The typed list a `<collect>` whose `componentType` is `tag`, a tag
+/// `<list>` replaced, gathers (`collect.component-type`, #4804): each
+/// `<list>` of that type is one item. `None` for any other tag.
+pub(crate) fn gathered_by_tag(tag: &str) -> Option<ComponentType> {
+    gathered_tags().find(|&(t, _)| t == tag).map(|(_, ty)| ty)
+}
+
+/// The tags [`gathered_by_tag`] takes, each with its list.
+pub(crate) fn gathered_tags() -> impl Iterator<Item = (&'static str, ComponentType)> {
+    RETIRED.iter().filter_map(|&(tag, _)| {
+        TYPES
+            .iter()
+            .find_map(|&(_, ty)| ty.filter(|ty| ty.def().tags.contains(&tag)))
+            .map(|ty| (tag, ty))
+    })
+}
+
+/// Whether `ty` is a list an author would call a `listed`, laid out another
+/// way (over one value, or of a length a value gives), which a collect of
+/// `listed` can't gather beside the others.
+pub(crate) fn laid_out_otherwise(ty: ComponentType, listed: ComponentType) -> bool {
+    ty != listed && is_settled_list(listed) && ty.def().tags.first() == listed.def().tags.first()
+}
+
 /// Whether a child of tag `tag` written directly in a `<list>` is left
 /// out, with `doenet-w0212`: an `<li>`, which belongs in a `<ul>` or an
 /// `<ol>` (LISTS-1.8).

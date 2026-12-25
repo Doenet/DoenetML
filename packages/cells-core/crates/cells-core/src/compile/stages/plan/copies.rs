@@ -13,6 +13,19 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
+/// What prop `pi` of an element made from one value holds, besides that
+/// value: what its table computes where read of its other props (a math's
+/// `text`, a boolean's), else nothing.
+fn computed_or_absent(ty: ComponentType, pi: usize) -> Source {
+    let def = &ty.prop_defs()[pi];
+    match def.from {
+        crate::components::PropFrom::Computed { .. } => {
+            Wire::from_table(ty, Port::table(pi)).source
+        }
+        _ => Source::absent(),
+    }
+}
+
 impl<'a> Planning<'a> {
     /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
@@ -247,6 +260,21 @@ impl<'a> Planning<'a> {
                     component_type.tag()
                 )));
             }
+            // A text's words, characters and math are read of its value:
+            // planned as one holding the reference, its value a seed.
+            if text && component_type.def().children.kind == ChildrenKind::Value {
+                self.plan_extend_prop_as_children(t, e, p)?;
+                let held = &mut self.tables[t.index()].plans[e.index()].props[value];
+                if let Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) = *held {
+                    *held = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
+                    return Ok(());
+                }
+                return Err(Error::Unsupported(format!(
+                    "a copy of '${}', whose text is made from it, as a <{}>",
+                    self.ar.ref_display(self.rd.dast, p),
+                    component_type.tag()
+                )));
+            }
             // A number's seed from a math is the number the math is, its
             // handle being none: read through hidden ports, as a linked
             // one reads it.
@@ -271,8 +299,11 @@ impl<'a> Planning<'a> {
                 .map(|pi| {
                     if pi == value {
                         Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)))
+                    } else if as_number && component_type.prop_defs()[pi].name == "numDimensions" {
+                        // Held in its value, a math of one entry.
+                        Source::constant(1.0)
                     } else {
-                        Source::absent()
+                        computed_or_absent(component_type, pi)
                     }
                 })
                 .collect();
@@ -300,7 +331,7 @@ impl<'a> Planning<'a> {
                         } else {
                             // A mathInput bound to a cell is a numeric input:
                             // no expression of its own.
-                            Source::absent()
+                            computed_or_absent(component_type, pi)
                         }
                     })
                     .collect();

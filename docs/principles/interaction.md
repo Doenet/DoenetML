@@ -2733,11 +2733,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "it shows (4, 3), simplified, and reports an info that the binding meets a power"
+        reason: "it reports an info that the binding meets a power"
         fails:
-            - "after the load: shows"
             - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
