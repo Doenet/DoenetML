@@ -70,19 +70,20 @@ pub(crate) struct Layout {
     pub(crate) width: Wire,
 }
 
-/// The layout of an element given its `size` (attribute `id`, among
+/// The layout of an element given its `size` (among
 /// `presets`, the first its default) and `width`: the size written, else
 /// the nearest to the width, else the default.
 pub(crate) fn layout(
     ctx: &mut PlanCtx<'_, '_>,
     size: Option<&'static str>,
     width: Option<Length>,
-    id: Attr,
     presets: &[&'static str],
 ) -> Layout {
     let size = size.unwrap_or_else(|| width.map_or(presets[0], nearest));
     Layout {
-        size: Wire::given_text(GivenId::Attr(id, 0), ctx.intern(size)),
+        // A constant: a reader's change to a layout is refused
+        // (ATTRIBUTES-2.1's exception, #4076).
+        size: Wire::constant(ctx.intern(size).to_value()),
         width: Wire::constant(width_of(size)),
     }
 }
@@ -97,7 +98,6 @@ pub(crate) fn layout_following(
     wiring: &mut ElemWiring,
     size: Option<OrRef<&'static str>>,
     width: Option<OrRef<Length>>,
-    id: Attr,
     presets: &[&'static str],
 ) -> crate::error::Result<Layout> {
     let text = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, s: &str| {
@@ -217,7 +217,7 @@ pub(crate) fn layout_following(
                 width: Wire::computed(choose, widths),
             })
         }
-        (size, width) => Ok(layout(ctx, literal(size), literal(width), id, presets)),
+        (size, width) => Ok(layout(ctx, literal(size), literal(width), presets)),
     }
 }
 
