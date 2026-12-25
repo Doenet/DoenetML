@@ -58,6 +58,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_award_content(dast, &shown));
     list.extend(points_in_numbers(dast, &shown));
     list.extend(misplaced_tables_and_descriptions(dast, &shown));
+    list.extend(stray_styles(dast, &shown));
+    list.extend(collects_of_nothing(dast, &shown, &names));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(positions_from_anchor(dast, &shown));
@@ -599,6 +601,154 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
     out
 }
 
+/// A `<styleDefinition>` or a `<stylePalette>` where nothing reads it, a
+/// warning (`doenet-w0107`, DIAGNOSTICS-2.1): in anything but the document
+/// or a division (`styleDefinition.scope`, `stylePalette.scope`), at the
+/// tag that holds it (#4196); in a `<setup>` that is in such a tag, at the
+/// definition or the palette (#4197).
+fn stray_styles(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let ty = |n: NodeId| {
+        (d.kind(n) == NodeKind::Element && !shown.contains(&n))
+            .then(|| ComponentType::from_tag(d.str(n)))
+            .flatten()
+    };
+    let is_style = |n: NodeId| {
+        ty(n).is_some_and(|t| t.def().flags.style_definition || t.def().flags.style_palette)
+    };
+    if !NodeId::below(d.len()).any(is_style) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let mut found: Vec<Diagnostic> = Vec::new();
+    for n in NodeId::below(d.len()).filter(|&n| is_style(n)) {
+        // Out through what puts it where it is, and the setups.
+        let mut in_setup = false;
+        let mut at = parent[n.index()];
+        while at != NodeId::NONE && d.kind(at) == NodeKind::Element {
+            let holds = ty(at).is_some_and(|t| t.def().flags.style_holder);
+            if !holds && !LOOKED_THROUGH.contains(&d.str(at)) {
+                break;
+            }
+            in_setup |= holds;
+            at = parent[at.index()];
+        }
+        if at == NodeId::NONE {
+            continue;
+        }
+        // One in a tag the core doesn't know, or in a module, an option or
+        // another tag that stands for its content, isn't told here.
+        let Some(holder) = ty(at) else { continue };
+        if holder.def().flags.style_scope || holder.structure_kind().is_some() {
+            continue;
+        }
+        let mark = if in_setup { n } else { at };
+        if found.iter().any(|f| f.node == Some(mark)) {
+            continue;
+        }
+        let (tag, child) = (d.str(at), format!("`<{}>`", d.str(n)));
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts([
+                ("componentType", tag.to_string()),
+                ("children", child.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+            ..Diagnostic::warning(
+                "doenet-w0107",
+                Some(mark),
+                format!("Invalid children for `<{tag}>`: Found invalid children: {child}"),
+            )
+        });
+    }
+    found
+}
+
+/// A `<collect>` that can gather nothing by the DoenetML alone, a warning
+/// (`cells-collect-gathers-nothing`, collect.gathers-nothing, #3887): with
+/// `maxNumber` written as 0, at the attribute; from one named component
+/// whose content holds none of the type and nothing that could make one,
+/// at the collect. Told only of tags that make nothing but what is written
+/// in them ([`PLAIN`]), so that none is warned of wrongly.
+fn collects_of_nothing(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    /// Tags that make no component but those written in them.
+    const PLAIN: &[&str] = &[
+        "p", "div", "graph", "math", "number", "text", "boolean", "point",
+    ];
+    /// Whether `n`'s content holds no `tag`, and only tags of `PLAIN` and
+    /// text.
+    fn holds_no(d: &Dast, n: NodeId, tag: &str) -> bool {
+        d.children(n).iter().all(|&c| match d.kind(c) {
+            NodeKind::Text => true,
+            NodeKind::Element => {
+                PLAIN.contains(&d.str(c))
+                    && d.str(c) != tag
+                    && d.copy_kind(c).is_none()
+                    && holds_no(d, c, tag)
+            }
+            _ => false,
+        })
+    }
+    let literal = |n: NodeId, name: &str| match d.attr_children(d.attr_peek(n, name)?) {
+        &[t] if d.kind(t) == NodeKind::Text => Some(d.str(t).trim()),
+        _ => None,
+    };
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || d.str(n) != "collect" || shown.contains(&n) {
+            continue;
+        }
+        let nothing = |attribute: Option<&str>, message: &str| Diagnostic {
+            attribute: attribute.map(str::to_string),
+            ..Diagnostic::warning(
+                "cells-collect-gathers-nothing",
+                Some(n),
+                message.to_string(),
+            )
+        };
+        if literal(n, "maxNumber").is_some_and(|t| t.parse() == Ok(0.0)) {
+            found.push(nothing(
+                Some("maxNumber"),
+                "this `<collect>` gathers nothing: its `maxNumber` is 0",
+            ));
+            continue;
+        }
+        let Some(tag) = literal(n, "componentType") else {
+            continue;
+        };
+        let Some(tag) = PLAIN.iter().find(|p| p.eq_ignore_ascii_case(tag)) else {
+            continue;
+        };
+        let Some(&[from]) = d.attr_peek(n, "from").map(|a| d.attr_children(a)) else {
+            continue;
+        };
+        if d.kind(from) != NodeKind::Macro || d.macro_has_index(from) {
+            continue;
+        }
+        let &[name] = d.macro_path(from) else {
+            continue;
+        };
+        let Some(source) = names.only(d, d.strings.get(name)) else {
+            continue;
+        };
+        if PLAIN.contains(&d.str(source))
+            && d.copy_kind(source).is_none()
+            && holds_no(d, source, tag)
+        {
+            found.push(nothing(
+                None,
+                &format!(
+                    "this `<collect>` gathers nothing: `${}` holds no `<{tag}>`",
+                    d.strings.get(name)
+                ),
+            ));
+        }
+    }
+    found
+}
+
 /// A `<number>` with a point or a vector written in it, which it leaves
 /// out: a warning at it (`doenet-w0107`), as the current core's.
 fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
@@ -1059,6 +1209,32 @@ fn misplaced_tables_and_descriptions(
             _ => {}
         }
         match t {
+            // A tabular is built row by row: these place a row or a cell in
+            // a spreadsheet, and move nothing here (#4037).
+            "row" | "cell"
+                if o_tag == Some(if t == "row" { "tabular" } else { "row" })
+                    && (t == "row" || o.and_then(owner).and_then(el) == Some("tabular")) =>
+            {
+                let placing: &[&str] = if t == "row" {
+                    &["rowNum"]
+                } else {
+                    &["rowNum", "colNum"]
+                };
+                for name in placing {
+                    if d.attr_peek(n, name).is_some() {
+                        others.push(Diagnostic {
+                            attribute: Some((*name).to_string()),
+                            ..Diagnostic::warning(
+                                "cells-attribute-ignored",
+                                Some(n),
+                                format!(
+                                    "the `{name}` attribute is ignored: a `<tabular>` is built row by row, each `<{t}>` where it is written"
+                                ),
+                            )
+                        });
+                    }
+                }
+            }
             "column"
                 if o_tag == Some("tabular")
                     && d.children(n).iter().any(|&c| el(c) == Some("cell")) =>

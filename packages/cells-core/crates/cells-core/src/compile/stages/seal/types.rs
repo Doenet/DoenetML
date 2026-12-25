@@ -570,7 +570,10 @@ impl<'s, 'a> Types<'s, 'a> {
                 Flow::MathWritten(..) => PortType::Math,
                 Flow::Op(spec, args) => {
                     // A join and an order read text (ADR 0053).
-                    let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
+                    // A coordinate read from a value parses the text it names.
+                    let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
+                        || (matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                            && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]));
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
                     // A follow too: its source and what was written
