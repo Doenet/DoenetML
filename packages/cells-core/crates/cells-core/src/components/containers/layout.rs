@@ -200,7 +200,7 @@ mod sbs_group {
         /// widths, margins and alignments a side-by-side gives none of:
         /// presentation, as written (ADR 0089).
         tags: ["sbsGroup"],
-        flags: [container],
+        flags: [container, gathered_whole],
         structure: Transparent,
         // The layout it gives a row of as many panels as its widest, read
         // back as the current core's.

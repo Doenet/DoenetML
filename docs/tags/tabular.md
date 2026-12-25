@@ -121,14 +121,6 @@ doenetML: |
       <row><collect from="$cells" componentType="cell"/></row>
     </tabular>
 expect: { shows: "a b c d" }
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "componentType row or cell is cells-bad-collect-type, an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"row\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"cell\""'
 ```
 
 ```yaml case

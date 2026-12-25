@@ -6214,3 +6214,76 @@ fn a_reader_of_many_items_at_load_is_drawn() {
         }
     }
 }
+
+#[test]
+fn rows_written_in_a_table_are_drawn_as_one_tabular() {
+    // table.rows (#1335): where the first of them is, the rest of the
+    // table's content around it.
+    let doc = load(
+        r#"<table name="t"><title>F</title><p name="a">x</p><row name="r"><cell>A</cell></row><p name="b">y</p><row name="s"><cell>B</cell><cell>C</cell></row></table>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let kids = |e: &serde_json::Value| -> Vec<u64> {
+        e["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c["id"].as_u64())
+            .collect()
+    };
+    let json = serde_json::to_value(&root).unwrap();
+    let id = |name: &str| u64::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let drawn = kids(&json["elements"][id("t").to_string()]);
+    let tabular = drawn[1];
+    assert_eq!(drawn, [id("a"), tabular, id("b")]);
+    let tabular = &json["elements"][tabular.to_string()];
+    assert_eq!(tabular["name"], "tabular");
+    assert_eq!(kids(tabular), [id("r"), id("s")]);
+}
+
+#[test]
+fn a_collect_gathers_containers_whole() {
+    // collect.component-type (#3846): content of any tag that is what it
+    // holds, with no number or state of its own.
+    for (tag, content, shown) in [
+        (
+            "row",
+            "<tabular><row><cell>$x</cell><cell>b</cell></row></tabular>",
+            "2b",
+        ),
+        (
+            "cell",
+            "<tabular><row><cell>$x</cell><cell>b</cell></row></tabular>",
+            "2b",
+        ),
+        (
+            "tabular",
+            "<tabular><row><cell>$x</cell></row></tabular>",
+            "2",
+        ),
+        ("em", "<em>a $x</em>", "a 2"),
+        ("blockQuote", "<blockQuote><p>$x</p></blockQuote>", "2"),
+        ("md", "<md><mrow>x^{$x}</mrow><mrow>2</mrow></md>", "x^{2}2"),
+        (
+            "sideBySide",
+            "<sideBySide><p>$x</p><p>b</p></sideBySide>",
+            "2b",
+        ),
+        ("graph", "<graph><point>($x,1)</point></graph>", "(2, 1)"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="x" prefill="2"><label>x</label></mathInput><setup><group name="g">{content}</group></setup>
+            <div name="q"><collect from="$g" componentType="{tag}"/></div>"#
+        ))
+        .unwrap();
+        let text = |d: &Document| d.rendered_text(d.resolve_path("q").unwrap());
+        assert_eq!(text(&doc), shown, "{tag}");
+        let x = doc.resolve_path("x").unwrap();
+        let value = doc.parse_math_for(x, "3").unwrap();
+        let cell = doc.prop_cells(x, "expr").unwrap()[0];
+        doc.request(&[Request { cell, value }]);
+        assert_eq!(text(&doc), shown.replacen('2', "3", 1), "{tag}");
+    }
+}

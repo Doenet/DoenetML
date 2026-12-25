@@ -15,7 +15,7 @@ component! {
     /// `<sideBySide>`: its children in columns, `widths` wide, between
     /// `margins`, aligned by `valigns`.
     tags: ["sideBySide"],
-    flags: [container],
+    flags: [container, gathered_whole],
     list_item: Panels,
     sequence: [widths, vAligns] quiet [widths, vAligns],
     props {
