@@ -611,6 +611,7 @@ impl<'c> Stamp<'c> {
             latex: then.latex,
             number: false,
             rounded: false,
+            plain: false,
         });
         let s = self.op(t, spec, inputs);
         self.label(s, node, &label);

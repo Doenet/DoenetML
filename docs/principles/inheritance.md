@@ -5493,8 +5493,7 @@ takes that value's settings: VALUES-2.1.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
-`functionSymbols` don't apply to a text it reads); #4277 (the cells core: a list of maths doesn't
-give its display settings to its entries); #4657 and #4658 (in a list, the usual default digits win
+`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default digits win
 over what a value brings: a tag's own digits on both cores, and its source's written setting on
 the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).

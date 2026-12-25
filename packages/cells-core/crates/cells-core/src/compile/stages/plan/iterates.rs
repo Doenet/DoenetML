@@ -36,6 +36,10 @@ pub(super) fn repeat_values() -> Source {
     })
 }
 
+/// How many functions of functions (`<function>$f</function>`, an extend)
+/// are looked through for the one with a formula.
+const MAX_FUNCTIONS_THROUGH: usize = 32;
+
 /// Planning, `<functionIterates>` and `<repeat for>` over its iterates. Reads
 /// the record and what outlining settled, never another element's plan (ADR
 /// 0029).
@@ -123,14 +127,25 @@ impl<'a> Planning<'a> {
             .rd
             .static_target(&self.ar, t, fp)
             .filter(|&(ft, fe)| {
-                self.rd
-                    .referent_row(ft, fe)
-                    .component_type
-                    .plays(Role::Function)
+                let ty = self.rd.referent_row(ft, fe).component_type;
+                crate::components::FUNCTION_PROPS
+                    .iter()
+                    .all(|name| ty.prop_index(name).is_some())
             })
             .ok_or_else(|| {
                 Error::Unsupported("<functionIterates function> must name a <function>".into())
             })?;
+        if let Some((inputs, outputs)) = self.evaluated_iterates(t, scope, el, ft, fe)? {
+            if inputs.max(outputs) > MAX_TUPLE {
+                return Err(Error::Unsupported(format!(
+                    "iterating a function of {inputs} variables with {outputs} values (at most {MAX_TUPLE})"
+                )));
+            }
+            if self.iterates_mismatch(t, e, sub, inputs, outputs)? {
+                return Ok(());
+            }
+            return self.plan_evaluated_iterates(t, e, sub, fp, inputs);
+        }
         let fnode = self.rd.referent_row(ft, fe).node;
         let vars = self.function_variables(fnode);
         let nodes: Vec<NodeId> = d.children(fnode).to_vec();
@@ -146,31 +161,7 @@ impl<'a> Planning<'a> {
                 n
             )));
         }
-        // As many outputs as inputs, and an initial value written with as
-        // many entries: else an error at `function`, and each iterate a
-        // blank (#4299).
-        let written_initial = self.written_initial_entries(t, scope, el)?;
-        if n != vars.len() || written_initial.is_some_and(|m| m != n) {
-            let why = if n != vars.len() {
-                format!(
-                    "the function has {} inputs and {} outputs, so it can't be iterated: each iterate is a blank",
-                    vars.len(),
-                    n
-                )
-            } else {
-                format!(
-                    "the function has {n} inputs, and the initial value {} entries: each iterate is a blank",
-                    written_initial.unwrap_or(0)
-                )
-            };
-            self.ar.error_at(
-                el,
-                &Error::AtAttr {
-                    attr: "function".into(),
-                    error: Box::new(Error::IteratesCannot(why)),
-                },
-            );
-            self.plan_blank_iterates(t, e, sub, false);
+        if self.iterates_mismatch(t, e, sub, vars.len(), n)? {
             return Ok(());
         }
         // The initial value's entries, in its table.
@@ -291,6 +282,363 @@ impl<'a> Planning<'a> {
             ));
         }
         self.tables[sub.index()].plans[0].props = prop::tuple::props_of(entries);
+        Ok(())
+    }
+
+    /// Whether math tokens `toks`, planned from template `t`, read a math,
+    /// which may hold a symbol.
+    fn reads_a_math(&self, t: TemplateId, toks: &[Token]) -> bool {
+        toks.iter().any(|tok| {
+            matches!(tok, Token::Cell(p)
+                if self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Math))
+        })
+    }
+
+    /// Whether the function of `<functionIterates>` `e` of template `t`,
+    /// of `inputs` inputs and `outputs` outputs, can't be iterated: it must
+    /// have as many of each, and an initial value written with as many
+    /// entries. Else an error at `function`, and each iterate, in body
+    /// `sub`, a blank (#4299).
+    fn iterates_mismatch(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        inputs: usize,
+        outputs: usize,
+    ) -> Result<bool> {
+        let row = self.rd.own_row(t, e);
+        let (el, scope) = (row.node, row.name_scope);
+        let written = self.written_initial_entries(t, scope, el)?;
+        let why = if inputs != outputs {
+            format!(
+                "the function has {inputs} inputs and {outputs} outputs, so it can't be iterated: each iterate is a blank"
+            )
+        } else if let Some(m) = written.filter(|&m| m != outputs) {
+            format!(
+                "the function has {inputs} inputs, and the initial value {m} entries: each iterate is a blank"
+            )
+        } else {
+            return Ok(false);
+        };
+        self.ar.error_at(
+            el,
+            &Error::AtAttr {
+                attr: "function".into(),
+                error: Box::new(Error::IteratesCannot(why)),
+            },
+        );
+        self.plan_blank_iterates(t, e, sub, false);
+        Ok(true)
+    }
+
+    /// How many inputs and outputs the function of `<functionIterates>`
+    /// node `el` of template `t` has, element `fe` of `ft`, when it is not
+    /// one whose formula can be computed as numbers in place: one with a
+    /// domain, with no formula or a free symbol in it, of another function
+    /// or an extend of one, or one that, or whose initial value, holds a
+    /// symbol or reads a math, which may. None for a plain one.
+    fn evaluated_iterates(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        el: NodeId,
+        mut ft: TemplateId,
+        mut fe: ElemId,
+    ) -> Result<Option<(usize, usize)>> {
+        let d = self.rd.dast;
+        let mut plain = true;
+        // The function its formula is written in.
+        for _ in 0..MAX_FUNCTIONS_THROUGH {
+            let row = self.rd.referent_row(ft, fe);
+            if !row.component_type.plays(Role::Function)
+                || !row.planned_as.plays(Role::Function)
+                || row.node == NodeId::NONE
+            {
+                return Ok(Some((1, 1)));
+            }
+            let node = row.node;
+            if ["through", "minima", "maxima", "extrema"]
+                .iter()
+                .any(|a| d.attr_peek(node, a).is_some())
+            {
+                return Ok(Some((1, 1)));
+            }
+            plain &= d.attr_peek(node, "domain").is_none();
+            let of = match row.extend {
+                Some(q) => Some(q),
+                None => {
+                    let nodes: Vec<NodeId> = d.children(node).to_vec();
+                    match self.rd.math_tokens(&mut self.ar, ft, fe, &nodes) {
+                        Ok((toks, _)) => match toks[..] {
+                            [Token::Cell(q)] => Some(q),
+                            _ => None,
+                        },
+                        Err(_) => None,
+                    }
+                }
+            };
+            let next = of
+                .and_then(|q| self.rd.static_target(&self.ar, ft, q))
+                .filter(|&(qt, qe)| {
+                    let ty = self.rd.referent_row(qt, qe).component_type;
+                    crate::components::FUNCTION_PROPS
+                        .iter()
+                        .all(|name| ty.prop_index(name).is_some())
+                });
+            let Some(next) = next else { break };
+            plain = false;
+            (ft, fe) = next;
+        }
+        // An initial value with a symbol in it, which the iterates hold.
+        if let Some(a) = d.attr_peek(el, "initialValue")
+            && self.rd.single_macro(a).is_none()
+        {
+            let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
+            let (toks, src) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
+            let id = self.rd.parse_tokens(&mut self.ar, &toks, src)?;
+            plain &= self.ar.arena.is_numeric(id);
+            plain &= !self.reads_a_math(t, &toks);
+        } else if let Some(m) = d
+            .attr_peek(el, "initialValue")
+            .and_then(|a| self.rd.single_macro(a))
+        {
+            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            plain &= !self.reads_a_math(t, &[Token::Cell(p)]);
+        }
+        // Its formula, a free symbol of which the iterates hold too.
+        let node = self.rd.referent_row(ft, fe).node;
+        let vars = self.function_variables(node);
+        let nodes: Vec<NodeId> = d.children(node).to_vec();
+        let (toks, src) = self.rd.math_tokens(&mut self.ar, ft, fe, &nodes)?;
+        plain &= !self.reads_a_math(ft, &toks);
+        let parts = match expr::tuple_entries(&toks) {
+            Some(entries) if entries.len() > 1 => entries,
+            _ => vec![toks],
+        };
+        for part in &parts {
+            let id = self.rd.parse_tokens(&mut self.ar, part, src)?;
+            let mut syms = Vec::new();
+            self.ar.arena.symbols(id, &mut syms);
+            plain &= syms.iter().all(|s| vars.iter().any(|v| v[..] == s[..]));
+        }
+        Ok((!plain).then_some((vars.len(), parts.len())))
+    }
+
+    /// `<functionIterates>` `e` of template `t`, its body `sub`, whose
+    /// iterates of `n` entries are its function's evaluations, each at the
+    /// one before, as an `<evaluate>` of it computes one (ADR 0081): a
+    /// blank outside its domain, which the next holds, and symbolic as
+    /// the function is.
+    fn plan_evaluated_iterates(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        sub: TemplateId,
+        fp: RefId,
+        n: usize,
+    ) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (el, fi_ty, scope) = (row.node, row.component_type, row.name_scope);
+        let entry = || OpSpec::Sym(SymKind::Entry);
+        // The initial value, one math, and its entries' numbers.
+        let a = d
+            .attr(el, "initialValue")
+            .ok_or_else(|| Error::Unsupported("<functionIterates> needs initialValue".into()))?;
+        let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
+        let (toks, src) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
+        let id = self.rd.parse_tokens(&mut self.ar, &toks, src)?;
+        self.ar
+            .sym_text
+            .insert(id, SymText::Spelled(crate::compile::read::spelled(&toks)));
+        let ports = function_iterates::Props::PORTS;
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props[ports.initialValue.index()] = Source::sym_expr(id, crate::program::Post::None);
+        for (j, port) in [
+            ports.initialEntry1,
+            ports.initialEntry2,
+            ports.initialEntry3,
+            ports.initialEntry4,
+            ports.initialEntry5,
+            ports.initialEntry6,
+            ports.initialEntry7,
+            ports.initialEntry8,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            props[port.index()] = if j >= n {
+                Source::constant(f64::NAN)
+            } else {
+                let mut held = ports.initialValue;
+                if n > 1 {
+                    let k = Port::table(props.len());
+                    props.push(Source::constant((j + 1) as f64));
+                    held = Port::table(props.len());
+                    props.push(Source::computed(entry(), vec![ports.initialValue, k]));
+                }
+                Source::value_of(held, held)
+            };
+        }
+        props[ports.numDimensions.index()] = Source::constant(n as f64);
+        props[ports.iterates.index()] = Source::aggregate(Aggregate {
+            op: AggOp::Values { first: None },
+            over: Collection::Iterations,
+        });
+        props[ports.allIteratesWithInitial.index()] = Source::aggregate(Aggregate {
+            op: AggOp::Values {
+                first: Some(crate::limits::byte(ports.initialValue.index())),
+            },
+            over: Collection::Iterations,
+        });
+        // The value before: the initial one, else the last iterate's.
+        let value_at = Role::Item
+            .ty()
+            .prop_index("value")
+            .expect("an item's value");
+        let initial = self.ar.push_ref(RefPlan {
+            then: None,
+            hops: 1,
+            steps: vec![Step::Elem(e)],
+            prop: Some(RefProp::of(
+                fi_ty,
+                PropSel::At(PropAt::Position(ports.initialValue.index())),
+            )),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(initial value)".into()),
+            node: NodeId::NONE,
+        });
+        let prev = self.ar.push_ref(RefPlan {
+            then: None,
+            hops: 1,
+            steps: vec![
+                Step::Elem(e),
+                Step::Iter(IndexPlan {
+                    terms: vec![IndexTerm::Iter(0), IndexTerm::Const(-1)],
+                }),
+                Step::Elem(ElemId::new(0)),
+            ],
+            prop: Some(item_ref_prop(value_at)),
+            entries: Vec::new(),
+            display: RefDisplay::Spelled("(previous iterate)".into()),
+            node: NodeId::NONE,
+        });
+        // The function's props, as read from an iteration.
+        let base = self.ar.refs[fp.index()].clone();
+        let (rt, re) = self
+            .rd
+            .static_target(&self.ar, t, fp)
+            .expect("the function was found");
+        let ty = self.rd.referent_row(rt, re).component_type;
+        let shown = display_of(d, &base);
+        let mut wiring = ElemWiring::of(Role::Item.ty());
+        let mut of = |wiring: &mut ElemWiring, name: &str| -> Option<Port> {
+            let mut plan = base.clone();
+            plan.prop = Some(RefProp::of(ty, ty.resolve_prop(name)?));
+            plan.hops += 1;
+            plan.display = RefDisplay::Spelled(format!("{shown}.{name}").into());
+            Some(wiring.hidden(Source::reference(self.ar.push_ref(plan))))
+        };
+        let [variable, lo, hi, lo_closed, hi_closed] = crate::components::FUNCTION_PROPS
+            .map(|name| of(&mut wiring, name).expect("a function's prop"));
+        let expr = of(&mut wiring, "expr")
+            .or_else(|| of(&mut wiring, "functionExpr"))
+            .ok_or_else(|| Error::Unsupported("iterating a function of no formula".into()))?;
+        let eval = of(&mut wiring, "evalExpr").unwrap_or(expr);
+        let variables = of(&mut wiring, "variablesExpr").unwrap_or(variable);
+        let domains = of(&mut wiring, "domainsExpr");
+        let post = of(&mut wiring, "substitutePost");
+        let symbolic = of(&mut wiring, "symbolic");
+        let kind = of(&mut wiring, "symbolicExpr");
+        let constant = |wiring: &mut ElemWiring, v: f64| wiring.hidden(Source::constant(v));
+        let input = wiring.hidden(Source::Specialize(
+            ScopePred::FirstIteration,
+            Box::new(Source::reference(initial)),
+            Box::new(Source::reference(prev)),
+        ));
+        let mut at = vec![
+            symbolic.unwrap_or_else(|| constant(&mut wiring, 1.0)),
+            post.unwrap_or_else(|| constant(&mut wiring, 1.0)),
+            lo,
+            hi,
+            lo_closed,
+            hi_closed,
+            domains.unwrap_or_else(|| wiring.hidden(Source::absent())),
+            expr,
+            variables,
+            eval,
+        ];
+        let entry_of = |wiring: &mut ElemWiring, of: Port, j: usize| {
+            let k = constant(wiring, (j + 1) as f64);
+            wiring.hidden(Source::computed(entry(), vec![of, k]))
+        };
+        if n == 1 {
+            at.push(input);
+        } else {
+            for j in 0..n {
+                let x = entry_of(&mut wiring, input, j);
+                at.push(x);
+            }
+        }
+        let substituted = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::SubstituteFunction {
+                k: crate::limits::byte(n),
+            }),
+            at,
+        ));
+        let mut entries = Vec::with_capacity(n);
+        let value = if n == 1 {
+            let number = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Evaluate),
+                vec![input],
+            ));
+            let mut f = vec![number, lo, hi, lo_closed, hi_closed, eval, variable];
+            for v in [f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0] {
+                f.push(constant(&mut wiring, v));
+            }
+            let numeric = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::EvalFunction), f));
+            // No number there is a blank (VALUES-1.2).
+            let numeric = wiring.hidden(Source::computed_k(
+                OpSpec::NanTo,
+                numeric,
+                crate::program::MISSING,
+            ));
+            let as_math = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::NumberAsMath {
+                    writes: false,
+                    symbolic: false,
+                }),
+                vec![numeric],
+            ));
+            match kind {
+                Some(kind) => {
+                    let none = wiring.hidden(Source::absent());
+                    let held = wiring.hidden(Source::held_by(kind, substituted, none));
+                    entries.push(Source::value_of(held, numeric));
+                    Source::held_by(kind, substituted, as_math)
+                }
+                None => {
+                    entries.push(Source::own(numeric));
+                    Source::own(as_math)
+                }
+            }
+        } else {
+            let mut held = Vec::with_capacity(n);
+            for j in 0..n {
+                let x = entry_of(&mut wiring, substituted, j);
+                entries.push(Source::value_of(x, x));
+                held.push(x);
+            }
+            Source::computed(
+                OpSpec::Sym(SymKind::Tuple {
+                    n: crate::limits::byte(n),
+                    kinds: 0,
+                }),
+                held,
+            )
+        };
+        self.tables[sub.index()].plans[0].props = prop::tuple::props_with(wiring, entries, value);
         Ok(())
     }
 
@@ -926,10 +1274,17 @@ impl<'a> Planning<'a> {
         // Over a list of points, one iteration per point, as many as it
         // has now; the item a point whose coordinates are those of entry
         // `i`, as `$pl[$i]` reads them (ADR 0041, #3825).
-        // Over a sort of points, likewise.
-        if (ty.lists_points() || self.rd.orders_only_points(rt, re))
-            && base.prop.is_none()
-            && base.entries.is_empty()
+        // Over a sort of points, likewise; and over a shape's points
+        // (`$pg.vertices`, #2989), each with as many coordinates as the
+        // shape has (ADR 0137).
+        let whole = |sel| base.prop == Some(RefProp::of(ty, sel)) && base.entries.is_empty();
+        // Those of a shape of a fixed few (a segment's endpoints).
+        let table = (ty.table_points()).filter(|_| whole(PropSel::TableList));
+        let shapes = table.is_some() || (ty.lists_points() && whole(PropSel::At(PropAt::List)));
+        if (shapes
+            || (ty.lists_points() || self.rd.orders_only_points(rt, re))
+                && base.prop.is_none()
+                && base.entries.is_empty())
             && let Some(it) = item
             && let [x, y] = it.entry_ports()[..]
             && let Some(len) = ty
@@ -937,16 +1292,32 @@ impl<'a> Planning<'a> {
                 .iter()
                 .position(|d| d.from == PropFrom::ListLen)
                 .or_else(|| ty.live_len())
+                .or(table.map(|_| 0))
         {
+            let sel = match table {
+                None => PropSel::At(PropAt::List),
+                Some(points) => {
+                    let flat: Vec<&str> = points.iter().flatten().copied().collect();
+                    if flat.len() > crate::components::MAX_PARTS {
+                        return None;
+                    }
+                    ty.parts_sel(&flat)
+                }
+            };
             let index = self.iteration_index(body)?;
             crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
-            let mut counted = base.clone();
-            counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
-            let count = Source::reference(self.ar.push_ref(counted));
+            let count = match table {
+                Some(points) => Source::constant(points.len() as f64),
+                None => {
+                    let mut counted = base.clone();
+                    counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
+                    Source::reference(self.ar.push_ref(counted))
+                }
+            };
             let coord = |this: &mut Self, j: usize| {
                 let mut plan = base.clone();
                 plan.hops += 1;
-                plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                plan.prop = Some(RefProp::of(ty, sel));
                 plan.entries = vec![
                     EntryIndex {
                         index: IndexPlan {
@@ -964,9 +1335,22 @@ impl<'a> Planning<'a> {
                 Source::reference(this.ar.push_ref(plan))
             };
             let (cx, cy) = (coord(self, 1), coord(self, 2));
+            // The third of a point of a shape in space, and how many
+            // coordinates it has.
+            let at = IndexPlan {
+                terms: vec![IndexTerm::Cell(index, false)],
+            };
+            let space = shapes
+                .then(|| self.rd.vertex_in_space(&mut self.ar, t, fp, at))
+                .flatten();
             // Of two coordinates, the third the blank; shown, and not
             // dragged where it stands for an entry.
             let fixed = |name: &str| match name {
+                "numDimensions" if let Some([_, dims]) = space => Some(Source::reference(dims)),
+                "z" if let Some([z, _]) = space => Some(Source::op(
+                    OpSpec::Sym(crate::program::SymKind::Evaluate),
+                    vec![Arg::Ref(z, Sel::Whole)],
+                )),
                 "numDimensions" => Some(Source::constant(2.0)),
                 "z" => Some(Source::constant(f64::NAN)),
                 "hide" | "draggable" | "constraintUsed" => Some(Source::constant(0.0)),

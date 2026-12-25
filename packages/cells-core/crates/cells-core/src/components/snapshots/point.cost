@@ -42,7 +42,7 @@ a polygon's edges and interior, and a polyline's edges: cells 61 · essential 24
 constrained to a function, a point rides its graph: cells 230 · essential 6 · constant 22 · instrs 2 · components 4
 over no point of a function's graph, a point goes to the nearest: cells 644 · essential 10 · constant 28 · instrs 6 · components 8
 a curve that is a function's graph is ridden as the function's: cells 452 · essential 8 · constant 26 · instrs 16 · components 6
-attracted to a function's graph, then to a point on it (CORE-REQUESTS row 228): cells 255 · essential 6 · constant 44 · instrs 3 · components 5
+attracted to a function's graph, then to a point on it (CORE-REQUESTS row 228): cells 254 · essential 6 · constant 43 · instrs 3 · components 5
 a function's graph among a constraint's targets, and after another constraint: cells 253 · essential 11 · constant 25 · instrs 7 · components 6
 riding a curve, a point stays in its function's domain: cells 242 · essential 6 · constant 24 · instrs 11 · components 4
 refused: constrained to a parametric curve: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
