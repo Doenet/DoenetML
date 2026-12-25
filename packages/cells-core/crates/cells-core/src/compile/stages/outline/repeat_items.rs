@@ -910,7 +910,7 @@ impl Outlining<'_> {
         // Built in each iteration, hidden: what is shown of it is what
         // `$v` shows again (decision 3).
         self.outlined_mut(sub).children.insert(0, Child::Elem(it));
-        self.register_branch_names(sub, it, &branches);
+        self.register_branch_names(sub, it, &branches, ROOT_SCOPE);
         self.work.to_plan.push((sub, it));
         // A bare `$v` in the body shows the item again: a conditional
         // following it, case `k` linked to branch `k`'s component
