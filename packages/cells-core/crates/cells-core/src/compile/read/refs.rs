@@ -1353,12 +1353,8 @@ impl<'a> SourceReader<'a> {
         depth: u8,
     ) -> Option<SpatialRead> {
         let plan = &ar.refs[r.index()];
-        let Some(rp) = plan.prop else {
-            return None;
-        };
-        let Some(held) = rp.of.prop_index("inSpace") else {
-            return None;
-        };
+        let rp = plan.prop?;
+        let held = rp.of.prop_index("inSpace")?;
         let pair = |sel: PropSel| {
             let parts = sel.parts();
             rp.of
@@ -1389,13 +1385,9 @@ impl<'a> SourceReader<'a> {
                 _ => return None,
             }
         }
-        let Some(e) = target else {
-            return None;
-        };
+        let e = target?;
         let up = self.template_up(t, plan.hops);
-        let Some(always) = self.written_spatial(ar, up, e, depth) else {
-            return None;
-        };
+        let always = self.written_spatial(ar, up, e, depth)?;
         // Entry 1 of what it holds is its points, and entry 2 its center.
         let plan = &ar.refs[r.index()];
         let rest = &plan.entries[..plan.entries.len() - usize::from(third)];
