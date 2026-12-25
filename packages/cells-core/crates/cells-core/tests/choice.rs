@@ -2915,3 +2915,18 @@ fn a_conditional_in_an_option_follows_its_case() {
     set(&mut doc, "d", "value", 1.0);
     assert_eq!(text(&doc, "p"), "x x + 1 x 1, 2, 3");
 }
+
+/// A property after an index past the end of what one case has is nothing
+/// while that case shows, as the index alone is (#4584).
+#[test]
+fn a_property_past_the_end_of_one_case_is_blank_there() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/>
+<graph><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2" valueName="v"><point>($v,1)</point></repeat></case><else><repeat name="r" for="3" valueName="v"><point>($v,7)</point></repeat></else></conditionalContent></graph>
+<p name="p">$cc.r[1].x|$cc.r[2].x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1|2");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "3|＿");
+}

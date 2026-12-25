@@ -229,7 +229,9 @@ impl Boxes<'_> {
         let doomed = subtree(templates, t, e);
         if node != NodeId::NONE {
             self.record(node, &error);
-        } else if !cloned {
+        } else if !cloned && !matches!(error, Error::BoxedReferent(_)) {
+            // One boxed for reading a box reports nothing: its referent's
+            // error was (DIAGNOSTICS-2.4).
             self.fail(error, None);
         }
         for (dt, de) in doomed {

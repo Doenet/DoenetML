@@ -652,8 +652,11 @@ impl Outlining<'_> {
         let planned = self
             .with_clones(|cp| Reader::new(cp.dast, &cp.settled).plan_from(&mut cp.ar, b, x, m, i));
         self.ar.index_given = None;
-        let Ok(p) = planned else {
-            return (Given::Unread, false);
+        let p = match planned {
+            Ok(p) => p,
+            // Past the end of what this case has: nothing, while it shows.
+            Err(Error::NoEntry { .. }) => return (Given::Nothing, false),
+            Err(_) => return (Given::Unread, false),
         };
         self.component_given(b, p, index.is_dynamic())
     }
