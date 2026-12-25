@@ -4064,15 +4064,13 @@ expectedFailures:
             - 'after step 9 (load): no error at "$h[5]"'
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
     cells:
-        ref: "#3853, #4716, #4546, #4584"
-        reason: "a collect of groups is refused, a sort of lists or groups shows blanks where its items are read by index, and an index into a sort's math is a silent blank"
+        ref: "#3853"
+        reason: "a collect of groups is refused"
         fails:
             - "after step 4 (load): p shows"
             - 'after step 4 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
-            - "after step 8 (load): q shows"
-            - 'after step 8 (load): no error at "$sh[1][2]"'
 ```
 
 ```yaml case

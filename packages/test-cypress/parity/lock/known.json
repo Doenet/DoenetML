@@ -379,12 +379,7 @@
         },
         "lock-b25302c6d2": {
             "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-b770a95efd": {
             "origin": "docs/guides/accessible-activities.mdx:179",
