@@ -1193,6 +1193,10 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
+            // One boxed after it was planned has none of its ports.
+            if self.component_type(c).plays(Role::Refused) {
+                continue;
+            }
             let node = plans.templates[t.index()].row(e).node;
             for op in self.component_type(c).echoed_settings() {
                 if let Some(&port) = plans.echoes.get(&(node, op)) {
@@ -2240,7 +2244,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// Whether component `c` has port `port`, public or not.
-    fn has_port(&self, c: Comp, port: usize) -> bool {
+    pub(super) fn has_port(&self, c: Comp, port: usize) -> bool {
         match c {
             Comp::Elem(t, e) => port < self.g.n_ports[t.index()][e.index()] as usize,
             Comp::Made(m) => port < self.g.made[m as usize].n_public,

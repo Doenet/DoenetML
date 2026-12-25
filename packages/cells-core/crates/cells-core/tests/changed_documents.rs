@@ -370,3 +370,30 @@ fn a_collect_of_what_holds_it() {
         "ok",
     );
 }
+
+/// `$r[2].b` as a target is the iteration's component: what stands at its
+/// place in the document around, a group of one, is not looked into, which
+/// stopped the load or wrote another component.
+#[test]
+fn a_target_in_an_iteration_beside_a_group_of_one() {
+    for (before, after) in [("", ""), ("<group>", "</group>")] {
+        let mut doc = shows(
+            &format!(
+                r#"{before}<p><repeat name="r" for="1 2" valueName="v"><number name="b">3</number><number name="c">4</number></repeat><updateValue name="go" target="$r[2].b" newValue="7"/></p>{after}<p name="q">$r[1].b $r[2].b $r[2].c</p>"#
+            ),
+            "3 3 4",
+        );
+        let go = doc.resolve_path("go").unwrap();
+        assert!(doc.act(go, "updateValue", &[]).dropped.is_empty());
+        assert_eq!(text(&doc, "q"), "3 7 4");
+    }
+}
+
+/// An element boxed after it was planned has no echo of what it writes.
+#[test]
+fn a_box_has_no_echo() {
+    shows(
+        r#"<ion name="m"><moduleAttributes/><feedbackDefinition>[$isResponse]</feedbackDefinition></ion><module copy="$m" isResponse=""/><p name="q">ok</p>"#,
+        "ok",
+    );
+}

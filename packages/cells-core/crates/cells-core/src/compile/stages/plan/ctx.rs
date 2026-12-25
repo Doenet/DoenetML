@@ -4347,7 +4347,16 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         let in_cases = self.names_in_cases(p);
-        if in_cases {
+        // In a pick of a select too. One by an index that may name nothing
+        // (`$r[$i]`) is one blank there, which an operator counts.
+        let picked = self.names_by_index(p)
+            && !(self.p.ar.refs[p.index()].steps.iter()).any(|s| {
+                matches!(
+                    s,
+                    Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            });
+        if in_cases || picked {
             self.named_type(p)?.live_len()?;
         } else {
             self.reference_type(p).ok().flatten()?.live_len()?;
@@ -4370,27 +4379,27 @@ impl<'a> PlanCtx<'_, 'a> {
                 if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
-    /// Whether `p` names something whole by an index into a repeat or into
-    /// what a collect gathers (`$r[$i]`, `$c[2]`, `$r[$i].l`).
+    /// Whether `p` names something whole by an index into a repeat, into
+    /// what a collect gathers or into the picks of a select (`$r[$i]`,
+    /// `$c[2]`, `$r[$i].l`, `$s.l`).
     fn names_by_index(&self, p: RefId) -> bool {
+        use crate::components::Collection;
         let r = &self.p.ar.refs[p.index()];
+        let index = |s: &Step| {
+            matches!(
+                s,
+                Step::Iter(_) | Step::Item(Collection::Gathered | Collection::Picks, _)
+            )
+        };
         r.prop.is_none()
             && r.entries.is_empty()
             && r.then.is_none()
-            && r.steps.iter().any(|s| {
-                matches!(
-                    s,
-                    Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
-                )
-            })
-            && r.steps.iter().all(|s| {
-                matches!(
-                    s,
-                    Step::Elem(_)
-                        | Step::Iter(_)
-                        | Step::Item(crate::components::Collection::Gathered, _)
-                )
-            })
+            && r.steps.iter().any(index)
+            // Named in a pick by what every option declares, or in one.
+            && !matches!(r.steps.last(), Some(Step::Item(Collection::Picks, _)))
+            && r.steps
+                .iter()
+                .all(|s| index(s) || matches!(s, Step::Elem(_) | Step::Iface(..)))
     }
 
     /// The type of what [`Self::names_in_cases`] or
