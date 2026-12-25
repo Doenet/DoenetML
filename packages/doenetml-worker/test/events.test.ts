@@ -868,6 +868,8 @@ const DIFFERS: Record<string, string> = {
     referencedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
     inNamedRepeat:
         "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
+    conditionInExtendedSection:
+        "a value and an input in an extended section have paths that name them, `k.n` and `s.mi`; JavaScript says `n` and `mi`, which name nothing outside the sections",
     ...Object.fromEntries(
         ["inNamedParagraph", "inNamedParagraphTwice", "inNamedSection"].map(
             (name) => [
