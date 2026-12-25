@@ -1827,12 +1827,14 @@ impl Engine {
             && Self::list_items(&self.exprs[v as usize]).is_some()
     }
 
-    /// Whether every item of `h`, read as a list's, is a number or blank.
+    /// Whether every item of `h`, read as a list's, is a number; the blank
+    /// alone holds none.
     pub fn holds_numbers(&mut self, h: Handle) -> bool {
-        (1..=self.list_count(h)).all(|k| {
-            self.list_item(h, k as f64)
-                .is_none_or(|item| self.is_the_blank(item) || !self.evaluate(item, None).is_nan())
-        })
+        self.is_the_blank(h)
+            || (1..=self.list_count(h)).all(|k| {
+                self.list_item(h, k as f64)
+                    .is_none_or(|item| !self.evaluate(item, None).is_nan())
+            })
     }
 
     /// The empty list: no entry, read as a list's (ACTIONS-1.4).
