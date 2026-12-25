@@ -31,9 +31,15 @@ pub enum SetRel {
 
 /// Whether `a` stands in relation `rel` to `b`. A side that must be a set
 /// and is a lone value makes it false (`x ∈ x`, `x ⊂ x`), and elements
-/// compare by value as [`check_equality`] does, so `1 ∈ {{1}, 2}` is false
+/// compare as [`check_equality`] does with `opts`, so `1 ∈ {{1}, 2}` is false
 /// (ANSWERS-1.6, amended). A blank operand makes it false (VALUES-1.3).
-pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> bool {
+pub(crate) fn set_relation(
+    a: &Expr,
+    b: &Expr,
+    rel: SetRel,
+    opts: CompareOpts,
+    eq: &EqOptions,
+) -> bool {
     if super::engine::has_blank(a) || super::engine::has_blank(b) {
         return false;
     }
@@ -75,10 +81,7 @@ pub(crate) fn set_relation(a: &Expr, b: &Expr, rel: SetRel, eq: &EqOptions) -> b
         Expr::Seq(SeqKind::Set, xs) => Some(xs.clone()),
         _ => None,
     };
-    let member = |x: &Expr, set: &[Expr]| {
-        set.iter()
-            .any(|y| check_equality(x, y, CompareOpts::default(), eq) == 1.0)
-    };
+    let member = |x: &Expr, set: &[Expr]| set.iter().any(|y| check_equality(x, y, opts, eq) == 1.0);
     let subset = |a: &Expr, b: &Expr| match (elements(a), elements(b)) {
         (Some(xs), Some(ys)) => xs.iter().all(|x| member(x, &ys)),
         _ => false,
@@ -313,7 +316,7 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
         let equal = if opts.sign_errors > 0 && !opts.syntactic {
             me::equal_specified_sign_errors(y, x, eq, u32::from(opts.sign_errors))
         } else if opts.syntactic {
-            me::equals_syntactic(x, y, eq)
+            me::equals_syntactic(x, y, &of_larger(eq))
         } else if let Some(equal) = by_counterparts(x, y, eq) {
             equal
         } else if past_exact_powers(x) || past_exact_powers(y) {
@@ -322,7 +325,9 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
             // as long as an author's exponent makes it.
             by_value(x, y, eq)
         } else {
-            me::equals(x, y, eq)
+            // With an allowed error the engine takes it as a part of the
+            // first one's numbers: either order will do.
+            me::equals(x, y, eq) || (eq.allowed_error_in_numbers > 0.0 && me::equals(y, x, eq))
         };
         if equal { 1.0 } else { 0.0 }
     };
@@ -529,6 +534,23 @@ fn past_exact_powers(e: &Expr) -> bool {
     })
 }
 
+/// `eq` with its relative allowed error as the engine's comparison of two
+/// numbers needs it. An allowed error is a part of the larger number
+/// (`boolean.allowed-error`), the engine's one of the smaller: for numbers
+/// of one sign, differing by at most `t` of the larger is differing by at
+/// most `t / (1 - t)` of the smaller. The last factor keeps a difference of
+/// exactly the allowed error (`99 = 100` within `0.01`) through rounding.
+fn of_larger(eq: &EqOptions) -> std::borrow::Cow<'_, EqOptions> {
+    let t = eq.allowed_error_in_numbers;
+    if eq.allowed_error_is_absolute || t <= 0.0 || t >= 1.0 {
+        return std::borrow::Cow::Borrowed(eq);
+    }
+    std::borrow::Cow::Owned(EqOptions {
+        allowed_error_in_numbers: t / (1.0 - t) * (1.0 + 1e-14),
+        ..eq.clone()
+    })
+}
+
 /// With an allowed error in numbers, `x` and `y` whose canonical forms
 /// differ only in their numbers: each number compared with its
 /// counterpart, an exponent's exactly unless
@@ -558,7 +580,7 @@ fn by_counterparts(x: &Expr, y: &Expr, eq: &EqOptions) -> Option<bool> {
     {
         return None;
     }
-    Some(me::equals_syntactic(&cx, &cy, eq))
+    Some(me::equals_syntactic(&cx, &cy, &of_larger(eq)))
 }
 
 /// `e`'s numbers in order, where it is built of sums, products,

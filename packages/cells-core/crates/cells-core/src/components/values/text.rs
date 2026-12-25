@@ -233,6 +233,11 @@ fn of_reference(
     wiring: &mut ElemWiring,
     p: crate::compile::api::RefId,
 ) -> Wire {
+    if ctx.names_components_in_order(p)
+        && let Some(blank) = valueless_any(ctx, p)
+    {
+        return blank.into();
+    }
     match ctx.reference_entries(p) {
         // An empty list has no items, so its text is empty (LISTS-1.2,
         // #4563).
@@ -305,7 +310,7 @@ fn valueless(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
 /// would otherwise alias, a value its type doesn't have.
 fn valueless_any(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Option<Source> {
     let ty = ctx.reference_type(p).ok().flatten()?;
-    if ty.default_prop().is_some() {
+    if ty.default_prop().is_some() && !ctx.names_components_in_order(p) {
         return None;
     }
     let shown = ctx.ref_shown(p);
@@ -341,6 +346,11 @@ pub(crate) fn shown_text_of(
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(source) = collect_text(ctx, wiring, p) {
         return source;
+    }
+    if ctx.names_components_in_order(p)
+        && let Some(blank) = valueless_any(ctx, p)
+    {
+        return blank;
     }
     if let Some(entries) = ctx.reference_entries(p) {
         if entries.is_empty() {

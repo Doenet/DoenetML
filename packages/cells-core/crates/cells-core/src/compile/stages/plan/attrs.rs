@@ -671,6 +671,14 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.type_mix(node, &message)
             }
+            // A point is no number (#3372): NaN, silently, as in the
+            // current core.
+            ChildValue::Reference(p)
+                if shows_number
+                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Point) =>
+            {
+                Source::constant(f64::NAN)
+            }
             // A list, a repeat, a select of several or a group holding a repeat
             // is several (a list whatever its count, #4458), and so is what a
             // collect gathers, not the one value a `<number>` reads: a type
