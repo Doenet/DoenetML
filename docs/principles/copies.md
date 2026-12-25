@@ -1873,15 +1873,10 @@ expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(9,8)|(7,8)|(1,2)" }] }
 expectedFailures:
     cells:
         ref: "#4358"
-        reason: "a copy of a property that is a point is refused"
+        reason: "a copy of a property that is a vector is refused"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\"'
             - 'after the load: unexpected error cells-unsupported at "<vector name=\"C\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"D\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"E\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"F\"'
 ```
 
 ```yaml case

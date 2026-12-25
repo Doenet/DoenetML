@@ -34,8 +34,12 @@ impl Planning<'_> {
         let this = IndexPlan {
             terms: vec![IndexTerm::Iter(0)],
         };
-        let (count, to_point) = if matches!(self.rd.referent_row(st, se).body, Body::Collect { .. })
-        {
+        // Or entry `i` of a list of points whose length a value gives, two
+        // coordinates each (a cobweb's `vertices`, #2989).
+        let live_list = self.rd.names_live_points(&self.ar, t, source);
+        let (count, to_point) = if live_list {
+            (source_ty.live_len().ok_or_else(internal)?, Vec::new())
+        } else if matches!(self.rd.referent_row(st, se).body, Body::Collect { .. }) {
             let gathered = crate::components::Collection::Gathered;
             (
                 source_ty
@@ -91,6 +95,33 @@ impl Planning<'_> {
         steps.extend(to_point);
         let shown = display_of(self.rd.dast, &base);
         let mut coord = |name: &'static str| {
+            if live_list {
+                let j = match name {
+                    "x" => 1,
+                    "y" => 2,
+                    "z" => return Source::constant(NO_VALUE),
+                    _ => return Source::constant(2.0),
+                };
+                let mut plan = RefPlan::made(
+                    base.hops + 1,
+                    steps.clone(),
+                    Some(RefProp::of(source_ty, PropSel::At(PropAt::List))),
+                    RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
+                );
+                plan.entries = vec![
+                    EntryIndex {
+                        index: IndexPlan {
+                            terms: vec![IndexTerm::Iter(0)],
+                        },
+                        width: 2,
+                    },
+                    EntryIndex {
+                        index: IndexPlan::constant(j),
+                        width: 1,
+                    },
+                ];
+                return Source::reference(self.ar.push_ref(plan));
+            }
             Source::reference(self.ar.push_ref(RefPlan::made(
                 base.hops + 1,
                 steps.clone(),
@@ -99,6 +130,8 @@ impl Planning<'_> {
             )))
         };
         let (x, y) = (coord("x"), coord("y"));
+        // As many coordinates as the source's point has (#2989).
+        let (z, dims) = (coord("z"), coord("numDimensions"));
         let mut wiring = ElemWiring::of(item_ty);
         wiring.set_planned(prop::point::Planned {
             x: Wire::from(x),
@@ -115,9 +148,8 @@ impl Planning<'_> {
             // Unconstrained and draggable (ADR 0080, ADR 0070).
             constraintUsed: Wire::constant(0.0),
             draggable: Wire::constant(1.0),
-            // A point of two coordinates (#2989).
-            z: Wire::missing(),
-            numDimensions: Wire::constant(2.0),
+            z: Wire::from(z),
+            numDimensions: Wire::from(dims),
         });
         self.tables[sub.index()].plans[0].props = wiring.finish().0;
         Ok(())

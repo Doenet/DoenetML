@@ -11,6 +11,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::Result;
 use crate::program::{Figure, VecOp};
 
@@ -160,12 +161,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         match figure(ctx, piece)? {
             Ok(f) => figures.push(f),
             Err(what) => {
-                ctx.warn(
-                    "cells-intersection-unsupported",
+                ctx.warn_with(
+                    LIMIT,
                     &format!(
                         "an intersection of {what} is not supported: only of two lines, \
                          line segments, circles, polygons or polylines"
                     ),
+                    &limit_args(ctx.component_type().tag(), None),
                 );
                 return Ok(none(author_hide));
             }
@@ -178,9 +180,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let op = VecOp::Intersect { a, b };
     let cap = Figure::cap(a, b);
     if op.n_in() > crate::limits::MAX_VEC_IN || op.n_out() > crate::limits::MAX_VEC_IN {
-        ctx.warn(
-            "cells-intersection-unsupported",
+        ctx.warn_with(
+            LIMIT,
             "an intersection of figures this large is not supported",
+            &limit_args(ctx.component_type().tag(), None),
         );
         return Ok(none(author_hide));
     }

@@ -1025,6 +1025,29 @@ impl RequestEngine<'_> {
                     }
                     ok
                 }
+                // A point on a function's graph, whichever coordinate is
+                // asked: the point asked, its parameter held in the domain.
+                Op::Sym(_, _, s, start)
+                    if let SymKind::OnFunction { flipped } = self.program.syms[s.index()].kind =>
+                {
+                    let ops = self.program.operands_at(start, 10);
+                    let domain: Vec<f64> = ops[6..].iter().map(|c| self.cells[c.index()]).collect();
+                    let mut any = false;
+                    for (k, d) in desired.iter().enumerate() {
+                        let Some(d) = d.filter(|d| !d.is_nan()) else {
+                            continue;
+                        };
+                        let along = k == usize::from(flipped);
+                        let d = if along {
+                            crate::program::into_domain(d, &domain)
+                        } else {
+                            d
+                        };
+                        produced.write(ops[k], d);
+                        any = true;
+                    }
+                    any
+                }
                 // A symbolic operator of several outputs asked through
                 // others than its first (a line's coefficients, ADR 0083):
                 // none has an inverse. Every arm below reads the first.

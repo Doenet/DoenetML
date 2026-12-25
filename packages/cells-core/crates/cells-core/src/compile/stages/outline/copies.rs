@@ -1464,10 +1464,15 @@ impl Outlining<'_> {
         rd.own_entry_kind(of.component_type, of.node)
             .and_then(crate::components::entry_item_type)
             .is_some_and(|item| {
-                matches!(
-                    crate::components::types::extend_as(item, to, ""),
-                    ExtendAs::Copy | ExtendAs::Prop(_)
-                )
+                // A condition of a text, a number or a math is no boolean.
+                let boolean = |ty| {
+                    crate::components::PropType::Is(ty).value_kind() == Some(ValueKind::Boolean)
+                };
+                (item == to || !boolean(to))
+                    && matches!(
+                        crate::components::types::extend_as(item, to, ""),
+                        ExtendAs::Copy | ExtendAs::Prop(_)
+                    )
             })
     }
 

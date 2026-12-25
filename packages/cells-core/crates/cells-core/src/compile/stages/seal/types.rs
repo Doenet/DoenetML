@@ -571,7 +571,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         PortType::Num
                     }
                 }
-                Flow::SymExpr(id, _) => {
+                Flow::SymExpr(id, _) | Flow::WrittenEntry(id) => {
                     if check {
                         self.check_leaves(t, e, *id, true)?;
                     }

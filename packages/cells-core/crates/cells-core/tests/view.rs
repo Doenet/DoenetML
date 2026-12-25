@@ -6393,6 +6393,49 @@ fn a_hidden_item_of_a_joined_list_is_not_drawn() {
     }
 }
 
+/// A list an input writes that has a `hide`, a list that is it again, and
+/// a bare reference to one or to a joined list with a hidden item, are
+/// drawn by it (LISTS-1.5); `hide="false"` on an extend shows it
+/// (INHERITANCE-2.4), and an index names an item by its own `hide`.
+#[test]
+fn a_hidden_list_written_whole_is_hidden_in_what_is_it_again() {
+    let e = r#"<setup><list name="e" type="math" hide>x y</list><math name="h" hide>7</math><list name="l" type="math">x y</list><list name="w" type="math">$l $h 5</list></setup><mathInput list>$e</mathInput><mathInput list>$l</mathInput>"#;
+    for (uses, n) in [
+        ("$e", 0),
+        (r#"<list type="math">$e</list>"#, 0),
+        (r#"<list type="math">$e 5</list>"#, 1),
+        (r#"<list extend="$e"/>"#, 0),
+        (r#"<list extend="$e" hide="false"/>"#, 2),
+        (r#"<list type="math"><list extend="$e"/></list>"#, 0),
+        ("$w", 3),
+        ("<group>$w</group>", 3),
+        (r#"<list extend="$w"/>"#, 3),
+        ("$w[3]", 0),
+        ("$e[1]", 1),
+    ] {
+        let doc = load(&format!("{e}<p>{uses}</p>")).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let names = shown(&root);
+        let maths = names.iter().filter(|n| *n == "math").count();
+        assert_eq!(maths, n, "{uses}: {names:?}");
+    }
+}
+
+/// A list input among a list's items gives as many as it holds, each
+/// shown though the input is hidden (INHERITANCE-1.5): the items after it
+/// are hidden by what gives them (LISTS-1.5).
+#[test]
+fn a_hidden_item_after_a_list_input_is_the_one_not_drawn() {
+    let e = r#"<setup><math name="h" hide>7</math></setup><mathInput list hide name="m" prefill="x,y"/><mathInput hide name="n" prefill="z"/>"#;
+    for (items, n) in [("$m $h", 2), ("$h $m $h", 2), ("$m 5 $h", 3), ("$n $m", 3)] {
+        let doc = load(&format!(r#"{e}<p><list type="math">{items}</list></p>"#)).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let names = shown(&root);
+        let maths = names.iter().filter(|n| *n == "math").count();
+        assert_eq!(maths, n, "{items}: {names:?}");
+    }
+}
+
 /// A graph of an interpolated function sends its spline, however the
 /// function is given, as the current core's `fDefinitions` (CORE-REQUESTS
 /// row 191), and is drawn; each coordinate of a parametric curve its own,

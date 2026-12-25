@@ -2736,3 +2736,18 @@ fn a_copy_in_a_case_holds_the_case_shown_when_its_own_is_first_shown() {
     set(&mut doc, "d", "value", 1.0);
     assert_eq!(text(&doc, "p"), "1|1|1|1");
 }
+
+/// A list with a `hide` or a display setting is written whole as one
+/// without is (ACTIONS-1.4): a write of another count reaches it.
+#[test]
+fn a_list_with_a_hide_or_a_setting_takes_a_write_of_another_count() {
+    for attrs in ["hide", r#"displayDecimals="1""#, r#"styleNumber="2""#] {
+        let mut doc = load(&format!(
+            r#"<list name="e" type="math" {attrs}>x y</list><mathInput list name="i">$e</mathInput><p name="p">$e.numItems</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "2", "{attrs}");
+        type_into(&mut doc, "i", "a, b, c");
+        assert_eq!(text(&doc, "p"), "3", "{attrs}");
+    }
+}

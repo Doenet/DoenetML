@@ -1078,7 +1078,8 @@ impl<'a> SourceReader<'a> {
         let Some(entries) = expr::tuple_entries(&toks) else {
             // Arithmetic over pairs and points (ADR 0083).
             if let Some([x, y]) = self.vector_point(ar, t, &toks)? {
-                return Ok([self.plan_from_expr(ar, x), self.plan_from_expr(ar, y)]);
+                // An entry of a math written there may be math (`(2e, x)`).
+                return Ok([x, y].map(|id| self.plan_coord(ar, t, id, &[])));
             }
             return Err(Error::BadMath {
                 text: src.text(self.dast),
