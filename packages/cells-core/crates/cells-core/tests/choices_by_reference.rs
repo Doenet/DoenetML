@@ -37,3 +37,17 @@ fn a_bare_reference_to_a_choice_is_whether_it_was_submitted() {
     assert_eq!(text(&doc, "p"), "true false|a true|true|cat");
     assert_eq!(text(&doc, "q"), "true|true, true");
 }
+
+/// So is one named through a copy of what holds the choice.
+#[test]
+fn a_choice_of_a_copied_section_is_no_copy_either() {
+    let doc = load(
+        r#"<section name="s"><choiceInput name="ci"><choice name="c">cat</choice></choiceInput></section>
+<section name="s2" extend="$s"/><section name="s3" extend="$s2"/>
+<p name="p">$s.c|$s2.c|$s3.c</p><choiceInput name="cj">$s3.c<choice>cow</choice></choiceInput>
+<p name="q">$cj.choiceTexts</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "false|false|false");
+    assert_eq!(text(&doc, "q"), "cow");
+}

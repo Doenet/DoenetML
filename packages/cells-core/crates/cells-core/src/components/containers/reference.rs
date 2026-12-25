@@ -22,7 +22,7 @@ component! {
     text: Text(linkText),
     props {
         url: by_planner { text },
-        linkText: by_planner { text },
+        linkText: by_planner { rendered, text },
         activityId: by_planner { text },
         activityUrlPostfix: by_planner { text },
         // Attributes read back as the current core shows them (ADR 0124).

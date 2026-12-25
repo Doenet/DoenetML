@@ -6347,11 +6347,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "$e"'
-    cells:
-        ref: "#4315"
-        reason: "the blank in an operator's content shows alone, not the expression around it: ＿, not |8 ＿ 0|"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -8840,13 +8835,6 @@ doenetML: |
     <setup><list name="l"/></setup>
     <p><number>($l, 7)</number>|<function name="f">{$l, x}</function>|<math>$$f(2)</math>|<math>(<math>($l, 7)</math>, 1)</math></p>
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 
 ```yaml case
@@ -9844,14 +9832,6 @@ doenetML: |
 expect: { shows: "[6] 2.71828, 3.14 2.71828 3.14 2.71828" }
 steps:
     - { do: typeMath, name: dd, value: "2", expect: { showsOf: [ { name: pl, shows: "2.7, 3.14" }, { name: pi, shows: "2.7 3.14" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4277, #4444"
-        reason: "the copy of the entry as a <math> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
 ```
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
@@ -10511,14 +10491,6 @@ expectedFailures:
         fails:
             - "after the load: cl shows"
             - "after the load: el shows"
-    cells:
-        ref: "#4277, #4444"
-        reason: "the copies of an entry as a <math> are refused"
-        fails:
-            - 'after the load: ce shows'
-            - 'after the load: il shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\" displayDecimals=\"1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" displayDigits=\"5\"><math copy=\"$l[2]\"/></list>"'
 ```
 
 ```yaml case
@@ -10559,15 +10531,12 @@ steps:
       expect: { shows: "[4] [true] 9.123, 10.02, 10.12|2.00, 3.00, 7.00|5, 9.123, 10.02, 10.12|8, 9.5, 10|3, 1, 2|10.02 10.02|2.000|10.02|9.123, 10.02, 10.12" }
 expectedFailures:
     cells:
-        ref: "#3645, #4444"
-        reason: "the cumulativeSum's displayDigits is dropped, and a math made from an entry of it is refused"
+        ref: "#3645"
+        reason: "a sort by a property of a list operator's results keeps their order"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$c[2]\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$c[2]\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copy=\"$c[2]\"/>"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (setBoolean): shows'
 ```
 
 ```yaml case

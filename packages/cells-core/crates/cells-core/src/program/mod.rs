@@ -1520,6 +1520,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 out.fill(f64::NAN);
             }
         }
+        SymKind::Applied => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = match (handle(vals[0]), handle(vals[2])) {
+                (Some(h), _) if vals[1] == 1.0 => h.to_value(),
+                (_, Some(input)) => {
+                    crate::sym::applied::apply(engine, &vals[3..], input).to_value()
+                }
+                _ => f64::NAN,
+            };
+        }
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             eval_function(engine, &vals[1..], &[vals[0]], out);
