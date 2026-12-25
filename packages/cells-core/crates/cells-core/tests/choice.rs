@@ -2700,7 +2700,12 @@ fn a_collect_from_a_container_in_a_case_follows_the_case() {
 <p name="p"><collect from="$c.g" componentType="point" name="k"/> $k.numItems</p>"#,
     )
     .unwrap();
-    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    // Only the accessibility notes on the input and the graph.
+    let said = doc.diagnostics();
+    assert!(
+        said.iter().all(|d| d.code.starts_with("doenet-a")),
+        "{said:?}"
+    );
     assert_eq!(text(&doc, "p").trim(), "0");
     for _ in 0..2 {
         set(&mut doc, "bi", "value", 1.0);
