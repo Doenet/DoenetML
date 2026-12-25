@@ -353,6 +353,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
         self.make_case_lists();
+        self.type_copies_of_substitutes();
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
         self.drop_unlike_case_lists();
@@ -1052,8 +1053,13 @@ impl<'a> Outlining<'a> {
         };
         // math-operators group: a `<substitute type="text">` is its text
         // type, told from its literal `type` (ADR 0032).
-        let component_type =
-            component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
+        let component_type = if d.copy_kind(el) == Some(crate::dast::CopyKind::Extend) {
+            // An extend is of its referent's type, whatever it writes
+            // (`type_copies_of_substitutes`).
+            component_type
+        } else {
+            component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?
+        };
         // A `<slider type="text">` takes the texts in it as its values, and
         // one holding values, as `<number>`s, them (slider.items).
         let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));

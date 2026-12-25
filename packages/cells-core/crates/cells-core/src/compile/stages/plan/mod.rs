@@ -1254,6 +1254,82 @@ impl<'a> Planning<'a> {
         !row.node.is_none() && row.extend.is_none() && self.rd.dast.str(row.node) == "list"
     }
 
+    /// An `extend` of a tag that makes its own content, writing an
+    /// attribute that decides what it makes: `doenet-e0056`
+    /// (REFERENCES-1.9). One of how it looks is the extend's own.
+    fn refuse_extend_attributes(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        const MAKERS: &[&str] = &[
+            "collect",
+            "intersection",
+            "lorem",
+            "samplePrimeNumbers",
+            "sampleRandomNumbers",
+            "selectFromSequence",
+            "selectPrimeNumbers",
+            "selectRandomNumbers",
+            "sequence",
+            "shuffle",
+            "sort",
+            "sortIndices",
+            "split",
+            "substitute",
+        ];
+        const LOOKS: &[&str] = &[
+            "asList",
+            "avoidScientificNotation",
+            "disabled",
+            "displayBlanks",
+            "displayDecimals",
+            "displayDigits",
+            "displaySmallAsZero",
+            "fixed",
+            "fixLocation",
+            "hide",
+            "padZeros",
+            "styleNumber",
+        ];
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let ty = row.planned_as;
+        if row.cloned
+            || row.node == NodeId::NONE
+            || d.kind(row.node) != crate::dast::NodeKind::Element
+            || !MAKERS.contains(&d.str(row.node))
+            || d.copy_kind(row.node) != Some(CopyKind::Extend)
+            || row
+                .extend
+                .is_some_and(|p| self.ar.refs[p.index()].names_nothing())
+        {
+            return Ok(());
+        }
+        let Some(m) = d
+            .attr_peek(row.node, "extend")
+            .and_then(|a| self.rd.single_macro(a))
+        else {
+            return Ok(());
+        };
+        let among = |names: &[&str], n: &str| names.iter().any(|x| crate::dast::same_attr(x, n));
+        // As the tag declares it: one that follows a value may be of a
+        // type that reads it otherwise (a repeat).
+        let of_tag = ComponentType::from_tag(d.str(row.node));
+        for a in d.attrs(row.node) {
+            let n = d.attr_name(a);
+            let declares = |ty: ComponentType| {
+                let mut all = ty.def().attributes.iter();
+                all.any(|x| crate::dast::same_attr(x.name, n))
+            };
+            if (declares(ty) || of_tag.is_some_and(declares)) && !among(LOOKS, n) {
+                return Err(Error::ExtendAttributeChangesContent {
+                    attribute: n.to_string(),
+                    referent: format!("${}", d.macro_written(m)),
+                    tag: d.str(row.node).to_string(),
+                    source_is_list: None,
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -1298,7 +1374,7 @@ impl<'a> Planning<'a> {
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()
                 || (ty.list().is_some() && kind != ChildrenKind::List));
-        if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
+        if !ty.reads_no_text() && !makes_value {
             return Ok(());
         }
         // Text and references: an element child (a `<label>`) is read
@@ -1385,6 +1461,7 @@ impl<'a> Planning<'a> {
         // Content written inside an extend of a value would make another
         // value: an error, and the element boxed (REFERENCES-1.9).
         self.refuse_maker_of_a_choice(t, e)?;
+        self.refuse_extend_attributes(t, e)?;
         self.refuse_extend_children(t, e)?;
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).
