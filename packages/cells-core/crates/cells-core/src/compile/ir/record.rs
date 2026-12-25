@@ -1950,8 +1950,18 @@ impl Reader<'_> {
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
             return Ok(AttrValue::Absent);
         }
-        // A flag is a literal or exactly one reference; an expression was
-        // read as a bare attribute, so always true (ATTRIBUTES-1.3).
+        // An expression is the `<boolean>` the load wrote of it
+        // (`Dast::write_conditions`, ATTRIBUTES-1.3).
+        if matches!(decl.kind, AttrKind::Flag { .. })
+            && let &[made] = d.attr_children(a)
+            && let Some(x) = self.value_elem(t, made)
+        {
+            return Ok(AttrValue::Scalar(Source::reference(
+                self.plan_value_elem(ar, x, made),
+            )));
+        }
+        // A flag is else a literal or exactly one reference; an expression
+        // was read as a bare attribute, so always true.
         if matches!(decl.kind, AttrKind::Flag { .. })
             && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()
@@ -2042,6 +2052,10 @@ impl Reader<'_> {
                 {
                     let display = d.macro_display(m);
                     v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
+                }
+                // True or false is no number (VALUES-1.4, #4541).
+                if !as_held || matches!(decl.name, "x" | "y" | "z") {
+                    v = self.no_boolean(ar, t, v);
                 }
                 if self.several_in_one(ar, t, a, &v) {
                     v = Source::constant(crate::program::MISSING);
@@ -2272,9 +2286,14 @@ impl Reader<'_> {
                 )));
             }
             AttrKind::Ref => {
-                let m = self.single_macro(a).ok_or_else(|| Error::BadValue {
-                    attr: decl.name.into(),
-                    text: self.attr_text(a).unwrap_or_default(),
+                let m = self.single_macro(a).ok_or_else(|| {
+                    let text = self.attr_text(a).unwrap_or_default();
+                    let attr = decl.name.into();
+                    if text.trim().is_empty() {
+                        Error::BadValue { attr, text }
+                    } else {
+                        Error::BadReference { attr, text }
+                    }
                 })?;
                 ar.evaluated = decl.name == "function" && d.str(node) == "evaluate";
                 let p = self.plan_ref(ar, t, scope, m);

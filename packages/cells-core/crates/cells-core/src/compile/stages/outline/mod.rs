@@ -403,6 +403,7 @@ impl<'a> Outlining<'a> {
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
         }
+        self.settle_lists_of_copies();
         self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());
@@ -942,7 +943,8 @@ impl<'a> Outlining<'a> {
         self.add_evaluations_in(t, within, e);
     }
 
-    /// Builds the evaluations among nodes `within`, an attribute's, as
+    /// Builds the evaluations among nodes `within`, an attribute's, and the
+    /// condition a boolean one is (`Dast::write_conditions`), as
     /// values element `e` reads; one built there already is that one.
     fn add_evaluations_in(&mut self, t: TemplateId, mut within: Vec<NodeId>, e: ElemId) {
         let d = self.dast;
@@ -951,7 +953,7 @@ impl<'a> Outlining<'a> {
             if d.kind(c) != NodeKind::Element {
                 continue;
             }
-            if d.str(c) != "evaluate" {
+            if d.str(c) != "evaluate" && !d.is_condition(c) {
                 within.extend(d.children(c));
             } else if self.rd().value_elem(t, c).is_none() {
                 let x = self.add_elem(t, c, e);
@@ -1050,7 +1052,10 @@ impl<'a> Outlining<'a> {
         });
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
-            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+            return Err(Error::UnsupportedFor {
+                reason: "misplaced",
+                message: component_type.free_owned_refusal(),
+            });
         }
         let machinery = component_type.def().machinery;
         let repeats = machinery == Some(Machinery::FunctionIterates)

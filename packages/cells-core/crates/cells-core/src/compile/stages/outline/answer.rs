@@ -883,6 +883,21 @@ impl Outlining<'_> {
                     Some(e) => d.attr_children(e).to_vec(),
                     None => d.children(n).to_vec(),
                 };
+                // A value written with more than one reference, or with
+                // none (`<math isResponse>$m+1</math>`), is the response
+                // itself, not what it refers to (answer.designated-responses).
+                let mut written = from.iter().filter(|&&k| !self.rd().is_blank(k));
+                let one_reference = matches!(
+                    (written.next(), written.next()),
+                    (Some(&k), None) if d.kind(k) == NodeKind::Macro
+                );
+                if !one_reference
+                    && matches!(d.str(n), "math" | "number" | "integer" | "text" | "boolean")
+                    && let Some(x) = self.rd().value_elem(t, n)
+                {
+                    list_responses.push((x, n));
+                    continue;
+                }
                 names.extend(
                     from.into_iter()
                         .filter(|&k| d.kind(k) == NodeKind::Macro)
@@ -1100,7 +1115,8 @@ impl Outlining<'_> {
             });
         // With no response named or read, every value its whens read is
         // one, as the current core makes them its potential responses.
-        let any_response = !inputs.is_empty()
+        let any_response = selects
+            || !inputs.is_empty()
             || iteration_read
             || !for_answer.is_empty()
             || d.attr_peek(el, "response").is_some()
@@ -1138,8 +1154,21 @@ impl Outlining<'_> {
                 self.settled.submitted.insert((t, scope, m), r);
                 continue;
             }
-            let Some(key) = self.value_key(t, p) else {
-                continue;
+            let key = match self.value_key(t, p) {
+                Some(key) => key,
+                // A list is one response holding it (ANSWERS-2.1). The when
+                // reads it as it is, and the credit is the submission's.
+                None if !any_response => match self.rd().considered_key(&self.ar, t, p) {
+                    Some(key) => {
+                        if !values.iter().any(|(k, _)| *k == key) {
+                            let r = self.add_value_response(t, e, p);
+                            values.push((key, r));
+                        }
+                        continue;
+                    }
+                    None => continue,
+                },
+                None => continue,
             };
             if any_response && !named.iter().any(|(k, _, _)| *k == key) {
                 continue;
@@ -1178,6 +1207,8 @@ impl Outlining<'_> {
                 .push((key, r));
         }
         // Each `<list isResponse>` in a when, one response of its values.
+        // In document order, as `considered_key`'s and the inputs are.
+        list_responses.order_by_key(|&(_, n)| n.index());
         for (x, n) in list_responses {
             let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
             self.add_value_response(t, e, p);

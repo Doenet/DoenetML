@@ -1704,15 +1704,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-    cells:
-        ref: "#4099"
-        reason: "the type is unsupported: the whole updateValue is an error box (cells-unsupported)"
-        fails:
-            - 'after the load: no error at "type=\"banana\""'
-            - "after the load: unexpected error cells-unsupported"
-            - "after step 1 (click): shows"
-            - "after step 1 (click): no error at \"type=\\\"banana\\\"\""
-            - "after step 1 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uv\\\" target=\\\"$t\\\" newValue=\\\"f g\\\" type=\\\"banana\\\"/>\""
 ```
 
 ```yaml case
@@ -2086,13 +2077,6 @@ steps:
           shows: "8 9 8, 9 8, 9"
           diagnostics:
               - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$own"/>' }
-expectedFailures:
-    cells:
-        ref: "#4101, #4106"
-        reason: "the refusal is a warning, not an info, and the list of references refuses the same count too"
-        fails:
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
 
 ```yaml case

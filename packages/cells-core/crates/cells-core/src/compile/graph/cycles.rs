@@ -139,9 +139,14 @@ fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
         }
     };
     let mut done: crate::fx::HashSet<(TemplateId, ElemId)> = Default::default();
+    let mut chain = Vec::new();
     for t in TemplateId::below(tpls.len()) {
         for e in ElemId::below(tpls[t.index()].view().rows().count()) {
-            let mut chain = Vec::new();
+            // Most are no copy, and end no chain of one.
+            if source((t, e)).is_none() {
+                continue;
+            }
+            chain.clear();
             let mut at = Some((t, e));
             while let Some(k) = at {
                 if let Some(from) = chain.iter().position(|&x| x == k) {
@@ -157,7 +162,7 @@ fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
                         Some(c.plans.refs[p.index()].node).filter(written)
                     };
                     let mut marks: Vec<NodeId> = on_loop.iter().filter_map(reference).collect();
-                    marks.sort_unstable();
+                    marks.order();
                     marks.dedup();
                     let node = (!boxes.is_empty()).then(|| boxes.remove(0));
                     let error = if marks.is_empty() {
@@ -501,7 +506,7 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
     // The first member made that is a named component's port, else any
     // component's.
     let mut by_order = members.to_vec();
-    by_order.sort_unstable();
+    by_order.order();
     let comp = |n: GraphNode| comp_of_node(g, n);
     let named = |n: &&GraphNode| comp(**n).is_some_and(|(k, _)| comp_name(c, k).is_some());
     let at = by_order
@@ -570,7 +575,7 @@ fn loop_references(
             (Comp::Made(_), _) => None,
         })
         .collect();
-    elems.sort_unstable();
+    elems.order();
     elems.dedup();
     let d = c.dast;
     // Each macro node's plan.
@@ -735,14 +740,14 @@ fn loop_references(
         holders.retain(|&(d, _)| !d);
     }
     let mut marks: Vec<NodeId> = marks.into_iter().map(|(_, m)| m).collect();
-    marks.sort_unstable_by_key(|m| order.get(m).copied().unwrap_or(usize::MAX));
+    marks.order_by_key(|m| order.get(m).copied().unwrap_or(usize::MAX));
     marks.dedup();
     // Where the loop is marked, what the marks are written on is boxed,
     // and the rest renders (NAMES-1.7, DIAGNOSTICS-2.5): a section whose
     // number a case's condition reads is shown, the case boxed.
     if !marks.is_empty() {
         let mut holders: Vec<NodeId> = holders.into_iter().map(|(_, n)| n).collect();
-        holders.sort_unstable_by_key(|n| order.get(n).copied().unwrap_or(usize::MAX));
+        holders.order_by_key(|n| order.get(n).copied().unwrap_or(usize::MAX));
         holders.dedup();
         return (marks, holders);
     }

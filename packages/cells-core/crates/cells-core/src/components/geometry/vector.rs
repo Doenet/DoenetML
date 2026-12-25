@@ -131,6 +131,8 @@ fn angle_brackets(ctx: &mut PlanCtx<'_, '_>) -> Wire {
         Some(source) => Wire::scalar(source, id),
         None => match ctx.extend_prop("displayWithAngleBrackets") {
             Some(r) => Wire::from(Source::reference(r)),
+            // Off, and nothing sets it: round for good.
+            None if !ctx.names_part("displayWithAngleBrackets") => Wire::constant(0.0),
             None => Wire::given(id, 0.0),
         },
     }
@@ -621,7 +623,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
     };
     // The magnitude is a circle's radius about the tail through the head:
-    // a request on it moves the head along the vector.
+    // a request on it moves the head along the vector, and a negative one
+    // is refused.
     let circle = wiring.hidden_vector(
         VecOp::CircleCenterPoint,
         vec![at.tailX, at.tailY, at.headX, at.headY],
@@ -634,7 +637,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let [tail_z, head_z] = axis_pair(&mut wiring, Wire::constant(0.0), at.z);
             let [one, two, three] = [
                 length(&mut wiring, &[at.x]),
-                Source::own(circle[2]),
+                Source::computed(OpSpec::Length, vec![circle[2]]),
                 length(&mut wiring, &[at.x, at.y, at.z]),
             ]
             .map(|source| wiring.hidden(source));
@@ -651,7 +654,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         None => (
             num_dimensions(&mut wiring, 2, blank),
             [Wire::missing(), Wire::missing(), Wire::missing()],
-            Wire::own(circle[2]),
+            Source::computed(OpSpec::Length, vec![circle[2]]).into(),
         ),
     };
     let angle_brackets = angle_brackets(ctx);
@@ -1082,9 +1085,10 @@ fn plan_live(
     );
     let in_space = length(&mut wiring, &[at.x, at.y, at.z]);
     let in_space = wiring.hidden(in_space);
+    let in_plane = wiring.hidden(Source::computed(OpSpec::Length, vec![circle[2]]));
     let magnitude = Source::vector(
         VecOp::Choose { n: 3 },
-        vec![num_dims, blank, circle[2], in_space],
+        vec![num_dims, blank, in_plane, in_space],
     );
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let angle_brackets = angle_brackets(ctx);

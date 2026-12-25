@@ -685,7 +685,6 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
         entry_flags: Vec::new(),
-        step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
         missing: None,
         x: Arena::default(),
@@ -705,6 +704,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         engine: None,
         need: None,
         walk_need: (Vec::new(), false),
+        items: Items::default(),
     };
     // A node per port of every template stamped once, about the slots the
     // plans sealed, with a tenth to spare (the read nodes a reference makes
@@ -789,9 +789,6 @@ pub(super) struct Stamp<'c> {
     /// Each flag a collect holds an entry it gathered by, with the
     /// entry's ports it spares ([`Plans::collect_flags`]).
     pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,
-    /// Each step of a type with a step gate (ADR 0062): the component
-    /// whose step it is, and its gate, as a build has them.
-    pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
@@ -844,6 +841,19 @@ pub(super) struct Stamp<'c> {
     /// The walk being resolved: its conditions so far, and whether it
     /// went through a cell index.
     pub(super) walk_need: (Vec<Cond>, bool),
+    /// The items the walk being resolved names by an iteration's position.
+    pub(super) items: Items,
+}
+
+/// What a walk names by an iteration's position among things written one by
+/// one (a collect's), where one iteration stands for all.
+#[derive(Default)]
+pub(super) struct Items {
+    /// The one to walk to instead of the iteration's own, each in turn
+    /// (`Stamp::over_items`).
+    pub(super) at: Option<usize>,
+    /// How many the walk named one of.
+    pub(super) count: usize,
 }
 
 /// Stamping: every live template stamped once in the abstract, a node per port,
@@ -1540,8 +1550,58 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The stand-ins of choices whose branches hold copies of a list, made
+    /// before a copy had its referent's length, as long as those are, as the
+    /// build has them (`<case><list extend="$l"/></case>`, #4273). Before
+    /// anything names one, as one that grows has other nodes.
+    fn size_choice_lists(&mut self) {
+        let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
+        stand_ins.order();
+        for (_, w) in stand_ins {
+            let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
+                continue;
+            };
+            let ty = self.g.made[w as usize].component_type;
+            let mut copies = false;
+            for &m in &members {
+                if let Comp::Elem(t, e) = m
+                    && self.component_type(m) == ty
+                {
+                    let tpl = &self.c.plans.templates[t.index()];
+                    if tpl.plan(e).list == ListLen::AsReferent {
+                        self.context = tpl.row(e).node;
+                        copies |= self.place_list_copy(t, e, &mut Vec::new());
+                    }
+                }
+            }
+            if !copies || members.iter().any(|&m| self.component_type(m) != ty) {
+                continue;
+            }
+            let n = members.iter().map(|&m| self.n_public(m)).max().unwrap_or(0);
+            let made = &self.g.made[w as usize];
+            if n > made.n_public {
+                let (t, base) = (made.template, GraphNode::from_index(self.g.nodes.len()));
+                for port in 0..n {
+                    let port = port as u32;
+                    self.node(t, NodeKind::Made { made: w, port });
+                }
+                let made = &mut self.g.made[w as usize];
+                let (old, len) = (made.base, made.n_public);
+                (made.base, made.n_public) = (base, n);
+                // What it had is read by nothing.
+                for port in 0..len {
+                    self.set(old.offset(port), Def::Alias(base.offset(port)));
+                }
+            }
+            if let Some(&first) = members.first() {
+                self.copy_shape(Comp::Made(w), first);
+            }
+        }
+    }
+
     /// Everything after stamping, in resolve's order.
     fn resolve_all(&mut self) {
+        self.size_choice_lists();
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
@@ -1597,7 +1657,7 @@ impl<'c> Stamp<'c> {
     /// content's choose by its choice.
     fn choice_sources(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort_unstable();
+        stand_ins.order();
         for ((cid, _), w) in stand_ins {
             let def = &self.c.plans.choices[cid.index()];
             let (t, e) = def.at;
@@ -2029,21 +2089,62 @@ impl<'c> Stamp<'c> {
                 (node, label)
             }
             Arg::Ref(p, Sel::Port(k)) => {
-                let (at, _, label) = self.resolve(p, t);
                 // A referent without the port (one of another type, which
                 // its extend has failed for) gives the missing value.
-                let node = match at {
-                    walk::At::Missing => None,
-                    at => self
-                        .single_component(at)
-                        .filter(|&c| self.has_port(c, k as usize))
-                        .map(|c| self.slot(c, k as usize)),
-                };
+                let (nodes, label) = self.over_items(t, |this| {
+                    let (at, _, label) = this.resolve(p, t);
+                    let node = match at {
+                        walk::At::Missing => None,
+                        at => this
+                            .single_component(at)
+                            .filter(|&c| this.has_port(c, k as usize))
+                            .map(|c| this.slot(c, k as usize)),
+                    };
+                    (vec![node], label)
+                });
+                let node = nodes.first().copied().flatten();
                 (node, label)
             }
         };
         let target = self.or_missing(target);
         (target, Some(label))
+    }
+
+    /// `node`, which port `pi` of element `e` of template `t` reads with
+    /// `label`; or, where the port is the expression of a copy that may be
+    /// of one, and `node` that of a math that is a number: that number as an
+    /// expression, as the build has it (`Expander::as_expr`).
+    pub(super) fn as_expr(
+        &mut self,
+        node: GraphNode,
+        (t, e): (TemplateId, ElemId),
+        pi: usize,
+        label: &Label,
+    ) -> GraphNode {
+        let reader = Comp::Elem(t, e);
+        let expr = |this: &Self, c: Comp| this.component_type(c).prop_index("expr");
+        let Some((of, at)) = self.comp_of(node) else {
+            return node;
+        };
+        if expr(self, reader) != Some(pi)
+            || !self.is_symbolic(reader)
+            || expr(self, of) != Some(at)
+            || self.is_symbolic(of)
+        {
+            return node;
+        }
+        let ty = self.component_type(of);
+        let Some(value) = ty.default_prop().and_then(|dp| ty.prop_index(dp)) else {
+            return node;
+        };
+        let value = self.slot(of, value);
+        let spec = OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic: true,
+        });
+        let math = self.op(t, spec, vec![value]);
+        self.label(math, value, label);
+        math
     }
 
     /// The one node plan `p` names from template `t`, read by port `pi` of
@@ -2356,7 +2457,19 @@ impl<'c> Stamp<'c> {
                     let mut kind = PortType::Num;
                     for &member in members {
                         if let SameCell::At(q) = self.member_cell(Comp::Made(m), member, pi) {
-                            match self.value_type_within(self.slot(member, q), depth - 1) {
+                            let held = match member {
+                                // One in a branch nothing reads has no
+                                // nodes: the type it is planned with.
+                                Comp::Elem(t, e) if !self.has_port(member, q) => {
+                                    let plan = self.c.plans.templates[t.index()].plan(e);
+                                    match q < plan.props.len() {
+                                        true => self.port_type(t, e, q),
+                                        false => PortType::Num,
+                                    }
+                                }
+                                _ => self.value_type_within(self.slot(member, q), depth - 1),
+                            };
+                            match held {
                                 PortType::Num => {}
                                 k => kind = k,
                             }

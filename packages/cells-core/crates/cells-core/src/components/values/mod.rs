@@ -7,6 +7,7 @@
 //! operators and answer are `symbolic`, planned as math cells.
 
 use super::define::*;
+use crate::compile::api::LiveCount;
 use crate::compile::api::{
     ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, Port, RefId, Source,
     ValueKind, Wire,
@@ -341,7 +342,6 @@ fn plan_limited(
             kind,
             EntryKind::Text | EntryKind::Boolean | EntryKind::Number | EntryKind::Math
         );
-        let packs = packs && (counts.len() == 1 || kind == EntryKind::Number);
         if !trailing && packs {
             packed = Some(at);
             trailing = true;
@@ -507,7 +507,7 @@ fn plan_limited(
         };
         let live =
             crate::components::operators::sort::live_count(&mut wiring, cap, others, &counts);
-        let varies = !counts.is_empty() || followed.is_some();
+        let mut varies = !counts.is_empty() || followed.is_some();
         let most = match followed {
             Some(source) => {
                 let (written, most) = limit_followed(&mut wiring, source);
@@ -522,6 +522,23 @@ fn plan_limited(
         let live = match most {
             Some(most) => {
                 let live = wiring.hidden(Source::computed(OpSpec::Min, vec![live, most]));
+                entries = kept(&mut wiring, live, entries, 1);
+                live
+            }
+            None => live,
+        };
+        // A conditional alone in it, none of its cases shown: no items.
+        let live = match ctx.shown_at_times(&pieces) {
+            Some(choice) => {
+                varies = true;
+                let shown = wiring.hidden(Source::reference(choice));
+                let any = wiring.hidden(Source::computed_k(OpSpec::Min, shown, 1.0));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                let none = wiring.hidden(Source::constant(0.0));
+                let live = wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: 2 }),
+                    vec![pick, none, live],
+                ));
                 entries = kept(&mut wiring, live, entries, 1);
                 live
             }
@@ -585,7 +602,7 @@ pub(crate) fn packed_numbers(
     cap: usize,
     entries: Vec<Wire>,
     at: &[usize],
-    counts: &[RefId],
+    counts: &[LiveCount],
 ) -> crate::error::Result<Vec<Wire>> {
     let n = entries.len();
     let most = crate::limits::MAX_WIDE_VEC_IN - 2 * counts.len();
@@ -597,7 +614,7 @@ pub(crate) fn packed_numbers(
     let mut args = Vec::with_capacity(n + 2 * counts.len());
     for (&at, &count) in at.iter().zip(counts) {
         args.push(wiring.hidden(Source::constant(at as f64)));
-        args.push(wiring.hidden(Source::reference(count)));
+        args.push(count.port(wiring));
     }
     args.extend(entries.into_iter().map(|w| wiring.hidden_wire(w)));
     let head = wiring.hidden(Source::computed(
@@ -625,7 +642,7 @@ pub(crate) fn packed_entries(
     cap: usize,
     mut entries: Vec<Wire>,
     at: &[usize],
-    counts: &[RefId],
+    counts: &[LiveCount],
 ) -> crate::error::Result<Vec<Wire>> {
     if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
@@ -640,7 +657,7 @@ pub(crate) fn packed_entries(
             entries.append(&mut items);
             continue;
         }
-        let count = wiring.hidden(Source::reference(count));
+        let count = count.port(wiring);
         let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
         let slots = cap + after.len();
         let items = items
@@ -733,7 +750,7 @@ pub(crate) fn texts_of_attribute(
 /// `live_operands_of`).
 pub(crate) struct AttributeNumbers {
     entries: Vec<ListEntry>,
-    counts: Vec<RefId>,
+    counts: Vec<LiveCount>,
     trailing: bool,
     at: Vec<usize>,
 }
@@ -1940,10 +1957,14 @@ pub mod response {
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
-            submitted: by_planner { written_by_action, expr_of: submitted },
+            submitted: by_planner { written_by_action, infinite, expr_of: submitted },
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },
+            // Of a value the answer records, no input's: the type a host
+            // is told it is, and the name of the component it is the value
+            // of, a space between.
+            recorded: by_planner { text, private, read_by_action },
         }
         actions { submit: submit }
         owner: Answer,

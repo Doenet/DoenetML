@@ -37,16 +37,6 @@ fn math_object(v: f64) -> Value {
     json!({ "math_object": js_number(v) })
 }
 
-/// A number as a tuple's entry: six significant digits, as JavaScript
-/// writes `Number(v.toPrecision(6))`.
-pub(crate) fn math_number(v: f64) -> String {
-    if !v.is_finite() {
-        return js_number(v);
-    }
-    let rounded: f64 = format!("{v:.5e}").parse().unwrap_or(v);
-    js_number(rounded)
-}
-
 /// Where a value is drawn in a graph: its anchor, where it sits against
 /// it (`positionFromAnchor`), and whether a drag moves it. Only a type
 /// with an anchor has these.
@@ -1009,13 +999,15 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let missing = prop_cell(r.doc, c, "numDimensions").is_some_and(|n| r.missing_cell(n))
             || (!cells.is_empty() && cells.iter().all(|&cell| r.missing_cell(cell)));
         // A coordinate that is no number shows its math (#3441).
+        // Its numbers are written as its display settings say (#3435).
+        let display = r.display(c);
         let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| match r.shown_value(cell) {
                 // One missing among others is the blank (VALUES-2.3).
                 _ if r.missing_cell(cell) => BLANK.to_string(),
                 v if crate::program::symbolic_handle(v).is_some() => {
-                    r.number_shown_latex(v, &crate::sym::Display::default())
+                    r.number_shown_latex(v, &display)
                 }
                 // A coordinate held as math (a sequence's entry read
                 // into it): its LaTeX, not the handle as a number.
@@ -1025,7 +1017,7 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                 {
                     r.doc.math_latex(cell)
                 }
-                v => math_number(v),
+                v => r.number_shown_latex(v, &display),
             })
             .collect();
         let latex = match &entries[..] {

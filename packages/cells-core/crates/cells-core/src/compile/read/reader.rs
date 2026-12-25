@@ -345,7 +345,7 @@ impl<'a> SourceReader<'a> {
             .filter(move |(_, (_, owner))| *owner == (t, e))
             .map(|(&(tb, x), &(r, _))| (tb, x, r))
             .collect();
-        found.sort_by_key(|&(tb, x, _)| (tb, x));
+        found.order_by_key(|&(tb, x, _)| (tb, x));
         found.into_iter()
     }
 

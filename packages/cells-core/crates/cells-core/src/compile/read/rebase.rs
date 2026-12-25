@@ -347,7 +347,7 @@ impl<'a> SourceReader<'a> {
     /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
     /// its plan rebased (`rebase_ref`).
     fn rebase_spelled(&self, ar: &mut Arenas, path: RefId, down: u32, text: &str) -> String {
-        respelled(ar, text, |ar, p| self.rebase_ref(ar, path, down, p))
+        respelled(ar, text, &mut |ar, p| self.rebase_ref(ar, path, down, p))
     }
 }
 
@@ -375,7 +375,7 @@ pub(in crate::compile) fn enters_template(step: &Step) -> bool {
 pub(in crate::compile) fn respelled(
     ar: &mut Arenas,
     text: &str,
-    mut to: impl FnMut(&mut Arenas, RefId) -> RefId,
+    to: &mut dyn FnMut(&mut Arenas, RefId) -> RefId,
 ) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;

@@ -39,10 +39,22 @@ pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
-pub(crate) use lists::{ListEntry, Setting, ShownBy};
+pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy};
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
+
+/// A clone planned as its original is where that sits
+/// (`plan_unlinked_clone`): what its containers set, it takes from where it
+/// sits itself (INHERITANCE-1.5, INHERITANCE-1.7).
+struct Placing {
+    /// The original, and the clone.
+    original: (TemplateId, ElemId),
+    clone: (TemplateId, ElemId),
+    /// The references made to the clone's containers, which are not
+    /// rewritten through the copy.
+    refs: Vec<RefId>,
+}
 
 /// Planning's view (ADR 0031, "The planner context"): what outlining
 /// settled and what parsing made, read-only; planning's table and the boxes
@@ -96,6 +108,8 @@ struct Planning<'a> {
     /// The responses of a `<mathInput list>`, whose list of none is
     /// nothing entered (ANSWERS-1.9).
     list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
+    /// The clone being planned from its original, when one is.
+    placing: Option<Placing>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
     /// The `<cell>`s that extend a place of a spreadsheet's grid
@@ -244,6 +258,7 @@ impl<'a> Planning<'a> {
             clones: Clones::default(),
             response_kinds: Vec::new(),
             list_responses: Default::default(),
+            placing: None,
             host: Default::default(),
             place_texts: Default::default(),
             follow_dims: Vec::new(),
@@ -828,13 +843,13 @@ impl<'a> Planning<'a> {
                 self.box_in_place(
                     t,
                     e,
-                    Error::Unsupported(if choice {
+                    Error::UnsupportedFor { reason: "holdsState", message: if choice {
                         "an extend of what holds a conditional, or a bare reference to it, whose cases hold what a reader changes or what is drawn: it would make them anew; reference the conditional's names, or use copy for new ones"
                             .into()
                     } else {
                         "an extend of a repeat, or a bare reference to one, whose iterations hold what a reader changes or what is drawn: it would make them anew; reference the repeat's iterations, or use copy for new ones"
                             .into()
-                    }),
+                    } },
                 );
             }
         }
@@ -1563,7 +1578,10 @@ impl<'a> Planning<'a> {
                 .enclosing_row(t, e)
                 .is_some_and(|(_, _, row)| row.component_type.plays(Role::Award));
         let Some(row) = parent.filter(|_| !award_part) else {
-            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+            return Err(Error::UnsupportedFor {
+                reason: "misplaced",
+                message: component_type.free_owned_refusal(),
+            });
         };
         // What a container that never renders (a `<setup>`) holds is there
         // for references to copy, not placed: nothing to report. Nor is an

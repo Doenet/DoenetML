@@ -352,6 +352,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: true,
                 exact: false,
+                blanks: true,
             }),
             vec![response, x],
         )));

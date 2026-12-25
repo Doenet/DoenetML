@@ -1,5 +1,6 @@
 //! [`PlanCtx`]: what every component planner is given.
 
+use super::LiveCount;
 use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
@@ -677,7 +678,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         parts: &mut Vec<Port>,
     ) -> bool {
         let Some((gt, ge)) = self.p.rd.group_of_several(&self.p.ar, self.t, p) else {
@@ -763,7 +764,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Option<Source> {
         if self.names_hidden(p) {
             return None;
@@ -782,7 +783,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Drawn> {
         let row = self.p.rd.own_row(self.t, k);
         let made = row.node == NodeId::NONE || self.p.rd.dast.kind(row.node) == NodeKind::Macro;
@@ -800,6 +801,25 @@ impl<'a> PlanCtx<'_, 'a> {
         }))
     }
 
+    /// Whether group `k` puts commas between its items (`asList`), written
+    /// on it or on a group it shows again or extends. None where what it
+    /// extends is not known here.
+    fn lists_with_commas(&self, k: ElemId) -> Option<bool> {
+        let d = self.p.rd.dast;
+        let (mut t, mut k) = (self.t, k);
+        for _ in 0..16 {
+            let row = self.p.rd.own_row(t, k);
+            if row.node != NodeId::NONE && d.attr_peek(row.node, "asList").is_some() {
+                return Some(true);
+            }
+            let Some(x) = row.extend else {
+                return Some(false);
+            };
+            (t, k) = self.p.rd.static_target(&self.p.ar, t, x)?;
+        }
+        None
+    }
+
     /// Element `k` of the template, under this element, as it shows in
     /// text (the document's `rendered_text`, ADR 0053), in hidden ports of
     /// `wiring`: a value through `show` (a number as shown, a math as its
@@ -811,7 +831,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
         self.elem_text(k, wiring, show, true)
     }
@@ -822,14 +842,15 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
         // One the core makes, written nowhere (an answer's input): no
-        // reference reads it here.
-        if row.node == NodeId::NONE && row.source == NodeId::NONE {
+        // reference reads it here. What a reference shows again (`$g`, and
+        // what the group holds) is written where its original is.
+        if row.node == NodeId::NONE && row.source == NodeId::NONE && !row.cloned {
             return Ok(None);
         }
         let ty = row.component_type;
@@ -891,8 +912,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 let group = ty.plays(crate::components::Role::Group)
                     && matches!(row.body, Body::Plain)
                     && !row.children.is_empty()
-                    && row.node != NodeId::NONE
-                    && self.p.rd.dast.attr_peek(row.node, "asList").is_none();
+                    && self.lists_with_commas(k) == Some(false);
                 if !def.children.built()
                     || ty.lists_items()
                     || def.machinery.is_some()
@@ -962,7 +982,7 @@ impl<'a> PlanCtx<'_, 'a> {
         k: ElemId,
         cid: ChoiceId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
@@ -2215,6 +2235,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.is_one_argument(q).then_some(q)
     }
 
+    /// The conditional with no else that `pieces`, this list's children, are
+    /// alone: a reference to its `choice`, 0 while it shows nothing.
+    pub(crate) fn shown_at_times(&mut self, pieces: &[ListPiece]) -> Option<RefId> {
+        self.p.shown_at_times(self.t, pieces)
+    }
+
     /// The list the conditional reference `p` names bare shows, each case
     /// holding one, all of a length; None for anything else.
     pub(crate) fn list_shown(&mut self, p: RefId) -> Option<RefId> {
@@ -2249,6 +2275,13 @@ impl<'a> PlanCtx<'_, 'a> {
             maths.push(self.with_prop(q, "math").ok()?);
         }
         (!maths.is_empty()).then_some(maths)
+    }
+
+    /// For a count of what the conditional `p` names or reads shows: a
+    /// reference to its `choice`, 0 while it shows nothing. None where it is
+    /// one whatever is shown, or no conditional.
+    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<RefId>> {
+        self.p.count_shown(self.t, p)
     }
 
     /// Whether reference `p` reads what a conditional with no `<else>`
@@ -2399,18 +2432,9 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Whether `p` names whole what holds several maths, one value here: a
     /// list input, or a repeat or a collect (the reader's
-    /// `holds_several`).
+    /// `names_what_holds_several`).
     pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
-        let r = &self.p.ar.refs[p.index()];
-        let [Step::Elem(x)] = r.steps[..] else {
-            return false;
-        };
-        r.prop.is_none()
-            && r.entries.is_empty()
-            && self
-                .p
-                .rd
-                .holds_several(&self.p.ar, self.p.rd.template_up(self.t, r.hops), x)
+        self.p.rd.names_what_holds_several(&self.p.ar, self.t, p)
     }
 
     /// Reference `p` to a select of one whose pick is one list written
@@ -3299,6 +3323,12 @@ impl<'a> PlanCtx<'_, 'a> {
             x,
             y,
         ]))
+    }
+
+    /// Whether a reference in the source has the part `name`
+    /// (`$g.showBorder`): where none does, nothing sets a value of it.
+    pub(crate) fn names_part(&self, name: &str) -> bool {
+        self.p.rd.dast.mentions_part(name)
     }
 
     /// The canonical string id of `text`.
@@ -4573,6 +4603,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// A reference to how many items the list of components `p` names
+    /// whole holds (`numItems`): None for anything else.
+    pub(crate) fn item_list_count(&mut self, p: RefId) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        self.ref_elem_type(p)
+            .filter(|ty| ty.plays(Role::ItemList))?;
+        self.ref_prop(p, "numItems")
+    }
+
     /// How many items the element reads of each collection whose count only
     /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
     /// (`LiveNeeds`), up to what an operator reads.
@@ -4628,13 +4670,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether `p` names whole what every branch of a choice declares, by
-    /// that name (`$cc.x`).
+    /// that name (`$cc.x`), or the list each case holds, by the choice's.
     fn names_in_cases(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
         r.prop.is_none()
             && r.entries.is_empty()
             && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
-                if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
+                if (!path.is_empty() || self.p.lists_in_cases(p).is_some())
+                    && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
     /// Whether `p` names something whole by an index into a repeat or into
@@ -4671,12 +4714,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// whose count is a cell; ADR 0129, amended): a reference to its live
     /// length and one to each of its first `cap` entries (`$p[k]`), the
     /// missing value past its end. None for anything else.
-    pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(LiveCount, Vec<RefId>)> {
+        let by_index = self.names_by_index(p);
         let r = &self.p.ar.refs[p.index()];
         // One every branch of a choice declares is what stands for them, by
         // the name (ADR 0143).
         // So is one list by an index into a repeat or a collect (`$r[$i]`).
-        if self.names_in_cases(p) || self.names_by_index(p) {
+        if self.names_in_cases(p) || by_index {
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -4685,18 +4729,24 @@ impl<'a> PlanCtx<'_, 'a> {
             ));
             let count = self.p.ar.push_ref(count);
             let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
-            return Some((count, items));
+            return Some((
+                LiveCount {
+                    of: count,
+                    by_index,
+                },
+                items,
+            ));
         }
         // The coordinates of a point (`$pl[2].xs`), as many as it has.
-        if let Some(found) = self.live_coordinates(p, cap) {
-            return Some(found);
+        if let Some((count, items)) = self.live_coordinates(p, cap) {
+            return Some((LiveCount::of(count), items));
         }
         let r = &self.p.ar.refs[p.index()];
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
-        if let Some(found) = self.iterates_items(p, cap) {
-            return Some(found);
+        if let Some((count, items)) = self.iterates_items(p, cap) {
+            return Some((LiveCount::of(count), items));
         }
         if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
             // More than are read is refused where it is one value.
@@ -4710,13 +4760,13 @@ impl<'a> PlanCtx<'_, 'a> {
             let items = (1..=cap)
                 .map(|k| self.p.entry_ref(self.t, whole, k))
                 .collect();
-            return Some((count, items));
+            return Some((LiveCount::of(count), items));
         }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
-        Some((count, items))
+        Some((LiveCount::of(count), items))
     }
 
     /// The coordinates `p` names whole of a point or a vector (`$P.xs` of
@@ -4744,7 +4794,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The pieces of a text `p` names whole (`$t.list`, #2988): a reference
     /// to how many there are and one to each of the first `cap`.
-    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(LiveCount, Vec<RefId>)> {
         let name = self.p.rd.pieces_count(&self.p.ar, p)?;
         let mut count = self.p.ar.refs[p.index()].clone();
         let of = count.prop?.of;
@@ -4760,7 +4810,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.p.ar.push_ref(one)
             })
             .collect();
-        Some((count, items))
+        Some((LiveCount::of(count), items))
     }
 
     /// Whether `p` names whole, by a path of names alone, a collect of
@@ -6094,6 +6144,17 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
                     Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
                     Body::Choice(cid) if !self.p.rd.choice(cid).reactive => Some(*k),
+                    // A shuffle of points, say, is its entries.
+                    Body::Plain
+                        if self
+                            .p
+                            .rd
+                            .own_row(self.t, *k)
+                            .component_type
+                            .reads_literals_as_math() =>
+                    {
+                        Some(*k)
+                    }
                     _ => None,
                 },
                 _ => None,
@@ -6852,7 +6913,12 @@ impl Planning<'_> {
     ) -> Option<Source> {
         let checks =
             |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
-        self.ancestor_prop(t, e, checks, name).flatten()
+        let ((t, e), placed) = self.sits(t, e);
+        let source = self.ancestor_prop(t, e, checks, name).flatten()?;
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = &source {
+            self.keep_placed(*p, placed);
+        }
+        Some(source)
     }
 
     /// Whether element `e` of template `t`, an answer or a container that
@@ -6970,10 +7036,13 @@ impl Planning<'_> {
             let shown = match own {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,
-                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
-                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
-                        .rd
-                        .attr_flag(giver.case.unwrap_or(giver.row.node), "showCorrectness"),
+                None => match self.nearest_setting(t, e, "showCorrectness") {
+                    Some(node)
+                        if d.attr_peek(node, "showCorrectness")
+                            .is_some_and(|a| self.rd.attr_text(a).is_some()) =>
+                    {
+                        self.rd.attr_flag(node, "showCorrectness")
+                    }
                     _ => true,
                 },
             };

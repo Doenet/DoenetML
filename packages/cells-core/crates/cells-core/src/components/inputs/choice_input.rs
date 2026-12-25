@@ -6,6 +6,7 @@ use crate::components::define::*;
 use crate::document::{ActionView, CompIdx};
 use crate::error::{Error, Result};
 use crate::limits::byte;
+use crate::order::InOrder as _;
 use crate::program::{SymKind, VecOp};
 use crate::tick::Request;
 
@@ -571,7 +572,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             };
             let mut run: Vec<usize> = (r.start..r.end).collect();
-            run.sort_by(|&a, &b| texts[a - r.start].cmp(&texts[b - r.start]));
+            run.order_by(|&a, &b| texts[a - r.start].cmp(&texts[b - r.start]));
             for (j, k) in run.into_iter().enumerate() {
                 places[r.start + j] = k + 1;
             }
@@ -611,12 +612,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if multiple
             || shuffled > 1
             || !runs.is_empty()
-            || attrs.bindValueTo.is_some()
             || n >= usize::from(u8::MAX)
             || (attrs.choices.iter()).any(|m| super::choice::Attrs::of(&m.record).preSelect)
         {
             return Err(Error::Unsupported(
-                "a <conditionalContent> among the choices of a <choiceInput> with selectMultiple, bindValueTo, preSelect, or choices shuffled or sorted"
+                "a <conditionalContent> among the choices of a <choiceInput> with selectMultiple, preSelect, or choices shuffled or sorted"
                     .into(),
             ));
         }

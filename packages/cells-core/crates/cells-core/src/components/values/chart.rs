@@ -17,7 +17,7 @@ component! {
     /// `<chart type="bar">4 9 2</chart>`: a chart of the values `4`, `9`
     /// and `2`. Its `type` is one of `bar`, `line`, `scatter`, `pie`,
     /// `box` and `histogram`; without one, or with any other, it has none
-    /// and says so (`cells-chart-no-type`), as the current core draws
+    /// and says so (`doenet-w0146`), as the current core draws
     /// nothing. Its values are `values` (`value1`, ...), `numValues` how
     /// many, and `numSeries` the one series they make, or how many
     /// `<series>` children it has, each a series of its own.
@@ -47,7 +47,7 @@ component! {
         // Its size preset and its width in pixels, as a graph's (the
         // current core's `componentSize`); the preset made only where read
         // (ADR 0127).
-        size: by_planner { derived },
+        size: by_planner { text, derived },
         width: by_planner { rendered },
         // The extents its axes are asked for, NaN where none is written.
         xMinWritten: by_planner { rendered, private },
@@ -171,7 +171,7 @@ fn checked(
 const VALUES_OUTSIDE_SERIES: &str = "doenet-w0147";
 
 /// The warning for a chart with no type it knows.
-const NO_TYPE: &str = "cells-chart-no-type";
+const NO_TYPE: &str = "doenet-w0146";
 
 /// Its values from its children ([`plan_list`]); its type, lower-cased
 /// and trimmed, when it is one of [`TYPES`], else none with a warning.
@@ -331,14 +331,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let named = !matches!(written.as_deref(), Some("box" | "histogram"));
     let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
-    let layout = layout_following(
-        ctx,
-        &mut wiring,
-        attrs.size,
-        attrs.width,
-        attr::size,
-        MEDIUM,
-    )?;
+    let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM)?;
     let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
     let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
     wiring.set_planned(Planned {
