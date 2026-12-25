@@ -250,15 +250,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     } else {
         reading(ctx, attrs.r#type.as_deref())
     };
-    // Among texts and maths a position is its operand's only where one such
-    // collection comes last; and a text made of the missing value is a word.
-    if !counts.is_empty()
-        && (as_boolean
-            || (as_text || as_math) && !trailing
-            || as_text && !super::sort::all_texts(&ops))
+    // Among texts a position is its operand's only where one such collection
+    // comes last; and a text made of the missing value is a word.
+    if !counts.is_empty() && (as_boolean || as_text && !(trailing && super::sort::all_texts(&ops)))
     {
         return Err(Error::Unsupported(format!(
-            "<{}> of a collection whose count a value gives: only of numbers, or of texts or maths with one such collection, last",
+            "<{}> of a collection whose count a value gives: only of numbers or maths, or of texts with one such collection, last",
             ty.tag()
         )));
     }
@@ -307,14 +304,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
             if let Some(target) = target {
                 args.push(target_port(ctx, &mut wiring, target, sym_mode)?);
             }
-            args.extend(operand_ports_read(
-                ctx,
-                &mut wiring,
-                &ops,
-                sym_mode,
-                false,
-                opts.as_ref(),
-            )?);
+            // Maths with a collection among them: the list of every item.
+            let joined = if as_math {
+                super::over_math::joined_items(ctx, &mut wiring, &written)?
+            } else {
+                None
+            };
+            let whole = joined.is_some();
+            match joined {
+                Some(joined) => args.push(joined),
+                None => args.extend(operand_ports_read(
+                    ctx,
+                    &mut wiring,
+                    &ops,
+                    sym_mode,
+                    false,
+                    opts.as_ref(),
+                )?),
+            }
             let find = match find {
                 Find::Least => TextFind::Least,
                 Find::Greatest => TextFind::Greatest,
@@ -329,7 +336,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
                 }),
                 args,
             );
-            if counts.is_empty() {
+            if counts.is_empty() || whole {
                 found.into()
             } else {
                 // None where the collection holds more than are read.
@@ -338,7 +345,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
                 let live = super::sort::live_count(&mut wiring, cap, n, &counts);
                 let zero = wiring.hidden(Source::constant(0.0));
                 let known = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, live]));
-                let found = wiring.hidden(found);
+                let mut found = wiring.hidden(found);
+                // No items for now: no place, 0 (searchSorted.nothing-to-search).
+                if matches!(op, Reduction::SearchSorted { .. }) {
+                    let some = wiring.hidden(Source::computed(OpSpec::Truthy, vec![live]));
+                    found = wiring.hidden(Source::computed(OpSpec::Mul, vec![found, some]));
+                }
                 Source::computed(OpSpec::Add, vec![found, known]).into()
             }
         }
@@ -670,6 +682,7 @@ pub(crate) mod list {
         // capped list read whole), written last: its items, the missing
         // value past its count, which equals no target, as one target
         // reads them (row 175).
+        let written = pieces.clone();
         let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
         let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
         let mut ops = operands_of(ctx, pieces.clone(), read)?;
@@ -679,9 +692,9 @@ pub(crate) mod list {
         let as_math = compared == Mode::Math;
         // A `<searchSorted>` of one places each target among its live
         // items, as above.
-        if !piece_counts.is_empty() && (!piece_trailing || as_text || as_boolean || as_math) {
+        if !piece_counts.is_empty() && !as_math && (!piece_trailing || as_text || as_boolean) {
             return Err(Error::Unsupported(format!(
-                "<{tag}> of a collection whose count a value gives: only numbers, one collection written last"
+                "<{tag}> of a collection whose count a value gives: only maths, or numbers with one collection, written last"
             )));
         }
         if place && !unsorted {
@@ -713,7 +726,14 @@ pub(crate) mod list {
         }
         let n = targets.len();
         let mut wiring = ElemWiring::with_list(ty, n);
+        // Maths with a collection among them: the list of every item.
+        let joined = match mode {
+            Mode::Math => super::super::over_math::joined_items(ctx, &mut wiring, &written)?,
+            _ => None,
+        };
+        let whole = joined.is_some();
         let operand_args = match mode {
+            _ if whole => joined.into_iter().collect(),
             Mode::Number => operands(ctx, &mut wiring, pieces, PieceKind::Number, false)?,
             _ => operand_ports(ctx, &mut wiring, &ops, mode, false)?,
         };
@@ -782,9 +802,17 @@ pub(crate) mod list {
         }
         // Operands past what it reads of them: no position, not that of
         // some.
-        if !piece_counts.is_empty() {
+        if !piece_counts.is_empty() && !whole {
             let cap = ctx.live_cap();
             let live = super::super::sort::live_count(&mut wiring, cap, 0, &piece_counts);
+            // No items for now: no place, 0 (searchSorted.nothing-to-search).
+            if place {
+                let some = wiring.hidden(Source::computed(OpSpec::Truthy, vec![live]));
+                for entry in &mut entries {
+                    let found = wiring.hidden_wire(std::mem::replace(entry, Wire::absent()));
+                    *entry = Source::computed(OpSpec::Mul, vec![found, some]).into();
+                }
+            }
             entries = super::super::sort::none_past_cap(&mut wiring, live, entries);
         }
         let live = if counts.is_empty() {

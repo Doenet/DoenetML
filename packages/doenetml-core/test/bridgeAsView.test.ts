@@ -1999,7 +1999,7 @@ describe("step 3 components", () => {
         expect(square).toHaveLength(4);
         expect(square[0]).toEqual([2, 0]);
         expect(all("angle").map((e) => (e.data as any).props)).toMatchObject([
-            { latex: String(Number((Math.PI / 2).toPrecision(10))) },
+            { latex: "1.57" },
             { latex: "45^\\circ" },
         ]);
 
