@@ -8,6 +8,7 @@
 
 use super::Planning;
 use crate::compile::*;
+use crate::program::TextMatch;
 
 mod counted;
 
@@ -645,7 +646,7 @@ impl<'a> Planning<'a> {
         };
         let text_eq = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: compare.case_insensitive,
-            exact: true,
+            matching: TextMatch::Whole,
             blanks: compare.match_blanks,
         });
         let mut all: Option<Port> = None;
@@ -829,7 +830,19 @@ impl<'a> Planning<'a> {
                 "{what}: a text value compares only as `$t = text`, `$t != text` or `$t = $u`"
             ),
         };
-        let Some((lhs, rhs, negate)) = split_equality(spelled) else {
+        // One `=` or `!=`, or one membership or containment: in a text, one
+        // entry, `within` asks whether the left side occurs in it.
+        let relation = match split_equality(spelled) {
+            Some((l, r, negate)) => Some((l, r, negate, TextMatch::Whole)),
+            None => split_set_relation(spelled).map(|(l, rel, r)| {
+                let matching = match rel.ends_with("elementof") {
+                    true => TextMatch::Within,
+                    false => TextMatch::Whole,
+                };
+                (l, r, rel.starts_with("not"), matching)
+            }),
+        };
+        let Some((lhs, rhs, negate, matching)) = relation else {
             let lone = spelled
                 .trim()
                 .strip_prefix('\u{0}')
@@ -880,7 +893,7 @@ impl<'a> Planning<'a> {
                             })
                 })
         });
-        if mixed && !negate {
+        if mixed && !negate && split_equality(spelled).is_some() {
             return Ok(wiring.hidden(Source::constant(0.0)));
         }
         let mut side = |cp: &mut Self, s: &str| -> Result<Port> {
@@ -898,8 +911,41 @@ impl<'a> Planning<'a> {
                     Ok(wiring.hidden(Source::reference(p)))
                 }
                 Some(_) => Err(refuse("a text value compared with a number")),
+                // Texts side by side: one text, joined as written.
                 None if s.contains('\u{0}') => {
-                    Err(refuse("a text value inside a larger expression"))
+                    if !placeholders(s).all(|k| cp.rd.node_reads_text(t, scope, refs[k])) {
+                        return Err(refuse("a text value inside a larger expression"));
+                    }
+                    let mut parts = Vec::new();
+                    for (i, piece) in s.split('\u{0}').enumerate() {
+                        let source = if i % 2 == 1 {
+                            let k: usize = piece.parse().expect("a placeholder's index");
+                            Source::reference(cp.rd.plan_value_ref(
+                                &mut cp.ar,
+                                t,
+                                scope,
+                                refs[k],
+                                "a condition",
+                            )?)
+                        } else if piece.is_empty() {
+                            continue;
+                        } else {
+                            let id = cp.ar.intern_literal(cp.rd.dast, piece);
+                            Source::Leaf(Leaf::GivenText(Some(id)))
+                        };
+                        parts.push(wiring.hidden(source));
+                    }
+                    if parts.len() > usize::from(u8::MAX) {
+                        return Err(Error::Unsupported(
+                            "more than 255 texts side by side in a condition".into(),
+                        ));
+                    }
+                    let join = SymKind::JoinWith {
+                        n: crate::limits::byte(parts.len()),
+                        kinds: 0,
+                        sep: crate::program::texts::Sep::Empty,
+                    };
+                    Ok(wiring.hidden(Source::computed(OpSpec::Sym(join), parts)))
                 }
                 None => {
                     let id = cp.ar.intern_literal(cp.rd.dast, s);
@@ -914,7 +960,7 @@ impl<'a> Planning<'a> {
         let eq = wiring.hidden(Source::computed(
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: c.compare.case_insensitive,
-                exact: true,
+                matching,
                 blanks: c.compare.match_blanks,
             }),
             vec![a, b],
@@ -1816,13 +1862,22 @@ impl<'t> CondParser<'t> {
             }
             // A side naming a list is the set of its entries
             // (boolean.lists, #3536).
+            let post = match self.compare.syntactic {
+                true => self.compare.post,
+                false => Post::None,
+            };
             let lists = u8::from(self.names_list(&a)) | (u8::from(self.names_list(&b)) << 1);
             let (a, b) = (
-                self.symbolic(cp, wiring, &a, Post::None),
-                self.symbolic(cp, wiring, &b, Post::None),
+                self.symbolic(cp, wiring, &a, post),
+                self.symbolic(cp, wiring, &b, post),
             );
+            // An element matches as the comparison's settings say, whole.
+            let opts = crate::sym::CompareOpts {
+                partial: false,
+                ..self.compare.opts()
+            };
             let holds = wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::SetRelation { rel, lists }),
+                OpSpec::Sym(SymKind::SetRelation { rel, lists, opts }),
                 vec![a, b],
             ));
             return Ok(if negated {
@@ -1849,7 +1904,7 @@ impl<'t> CondParser<'t> {
                     return Ok(wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
-                            exact: false,
+                            matching: TextMatch::Answer,
                             blanks: true,
                         }),
                         vec![text, empty],

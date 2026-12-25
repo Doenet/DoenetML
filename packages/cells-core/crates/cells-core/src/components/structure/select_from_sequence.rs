@@ -356,7 +356,8 @@ fn avoid_numbers(
 
 /// Its excludes, each piece a number or a reference, as a list writes
 /// them (with spaces), a reference to a static sequence its entries (ADR
-/// 0041, decision 9). Math (`2+1`, `2,`) is refused.
+/// 0041, decision 9), or math of references (`2$n`). Math without one
+/// (`2+1`, `2,`) is refused.
 fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Source>> {
     ctx.list_entries(pieces, f64::INFINITY)?
         .into_iter()
@@ -370,10 +371,7 @@ fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<
                         text,
                     })
             }
-            ListEntry::Math(_) => Err(Error::BadValue {
-                attr: "exclude".into(),
-                text: "math with a reference".into(),
-            }),
+            ListEntry::Math(id) => Ok(ctx.plan_expr(id)),
         })
         .collect()
 }

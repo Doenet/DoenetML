@@ -23,12 +23,12 @@ fn shown(doc: &Document) -> String {
     doc.rendered_text(doc.resolve_path("q").unwrap())
 }
 
-const POINTS: &str = r#"<graph name="g" shortDescription="g"><point name="A">(1,2)</point><group><point>(3,4)</point></group><point>(5,0)</point></graph><collect name="c" from="$g" componentType="point"/>"#;
+const POINTS: &str = r#"<graph name="g" decorative><point name="A">(1,2)</point><group><point>(3,4)</point></group><point>(5,0)</point></graph><collect name="c" from="$g" componentType="point"/>"#;
 
 #[test]
 fn a_polygons_vertices_are_the_points_a_collect_gathers() {
     let mut doc = clean(&format!(
-        r#"{POINTS}<graph shortDescription="h"><polygon name="p" vertices="$c"/></graph><p name="q">$p.numVertices $p.vertices[2] $p.vertices[3]</p>"#
+        r#"{POINTS}<graph decorative><polygon name="p" vertices="$c"/></graph><p name="q">$p.numVertices $p.vertices[2] $p.vertices[3]</p>"#
     ));
     assert_eq!(shown(&doc), "3 (3, 4) (5, 0)");
     set(&mut doc, "A", "x", 7.0);
@@ -38,7 +38,7 @@ fn a_polygons_vertices_are_the_points_a_collect_gathers() {
 #[test]
 fn the_points_go_among_others_and_a_maximum_cuts_them() {
     let doc = clean(&format!(
-        r#"{POINTS}<collect name="two" from="$g" componentType="point" maxNumber="2"/><graph shortDescription="h"><polyline name="p" vertices="(0,0) $two (9,9)"/></graph><p name="q">$p.numVertices $p.vertices[3] $p.vertices[4]</p>"#
+        r#"{POINTS}<collect name="two" from="$g" componentType="point" maxNumber="2"/><graph decorative><polyline name="p" vertices="(0,0) $two (9,9)"/></graph><p name="q">$p.numVertices $p.vertices[3] $p.vertices[4]</p>"#
     ));
     assert_eq!(shown(&doc), "4 (3, 4) (9, 9)");
 }
@@ -46,7 +46,7 @@ fn the_points_go_among_others_and_a_maximum_cuts_them() {
 #[test]
 fn a_reference_shown_in_the_source_is_gathered_as_a_point() {
     let doc = clean(
-        r#"<graph shortDescription="f"><point name="A">(1,2)</point></graph><graph name="g" shortDescription="g"><point>(3,4)</point>$A</graph><collect name="c" from="$g" componentType="point"/><graph shortDescription="h"><polyline name="p" vertices="$c"/></graph><p name="q">$p.numVertices $p.vertices[2]</p>"#,
+        r#"<graph decorative><point name="A">(1,2)</point></graph><graph name="g" decorative><point>(3,4)</point>$A</graph><collect name="c" from="$g" componentType="point"/><graph decorative><polyline name="p" vertices="$c"/></graph><p name="q">$p.numVertices $p.vertices[2]</p>"#,
     );
     assert_eq!(shown(&doc), "2 (1, 2)");
 }
@@ -62,13 +62,13 @@ fn a_list_of_points_reads_a_collect_as_its_entries() {
 #[test]
 fn a_fit_reads_the_points_a_collect_gathers() {
     let doc = clean(
-        r#"<graph name="g" shortDescription="g"><point>(1,2)</point><point>(3,6)</point><bestFitLine name="b" data="$c"/></graph><collect name="c" componentType="point" from="$g"/><p name="q">$b.slope</p>"#,
+        r#"<graph name="g" decorative><point>(1,2)</point><point>(3,6)</point><bestFitLine name="b" data="$c"/></graph><collect name="c" componentType="point" from="$g"/><p name="q">$b.slope</p>"#,
     );
     assert_eq!(shown(&doc), "2");
 }
 
 /// Points a repeat makes, as many as an input says.
-const COUNTED: &str = r#"<mathInput name="n" prefill="3"/><graph name="g" shortDescription="g"><repeatForSequence from="1" to="$n" valueName="v"><point>($v, 2$v)</point></repeatForSequence>SHAPE</graph><collect name="c" from="$g" componentType="point"/>"#;
+const COUNTED: &str = r#"<mathInput name="n" prefill="3"/><graph name="g" decorative><repeatForSequence from="1" to="$n" valueName="v"><point>($v, 2$v)</point></repeatForSequence>SHAPE</graph><collect name="c" from="$g" componentType="point"/>"#;
 
 #[test]
 fn a_shape_follows_a_collect_whose_count_changes() {
