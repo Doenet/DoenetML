@@ -450,11 +450,8 @@ impl<'c> Builder<'c> {
     fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
-            let parse = match self.compiled.plans.latex_texts.contains(&plan) {
-                true => SymKind::LatexAsMath,
-                false => SymKind::TextAsMath,
-            };
-            let parsed = self.op_slot(OpSpec::Sym(parse), &[slot], scope);
+            let parse = self.compiled.plans.parse_of_text(plan);
+            let parsed = self.op_slot(parse, &[slot], scope);
             return Ok((parsed, true));
         }
         if let Some(m) = self.math_target(slot) {
