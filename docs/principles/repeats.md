@@ -420,13 +420,11 @@ steps:
       expect: { shows: "[5] 1, 2, 3, 4, 5 x = 5" }
 expectedFailures:
     cells:
-        ref: "#3794"
-        reason: "$r[$n] outside a math is cells-unsupported: the m shows x = alone"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input, decided at compile and kept (#3949)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$n]"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$n]"'
 ```
 
 ```yaml case
