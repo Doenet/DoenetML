@@ -292,6 +292,23 @@ impl Defined {
     /// cell needs, a seed's source included.
     fn live_nodes(&self, g: &TemplateGraph) -> Vec<bool> {
         let mut stack: Vec<GraphNode> = g.view_reads.iter().map(|&n| self.cell_of(n)).collect();
+        // The display settings a stand-in chooses among its members', where
+        // one writes them, which the view reads through a copy of it.
+        for made in &g.made {
+            if !matches!(made.kind, MadeKind::StandIn { .. }) || made.base.is_none() {
+                continue;
+            }
+            for pi in crate::document::DISPLAY_SETTINGS
+                .iter()
+                .filter_map(|name| made.component_type.prop_index(name))
+                .filter(|&pi| pi < made.n_public)
+            {
+                let cell = self.cell_of(made.base.offset(pi));
+                if self.chooses_a_written(g, cell, 16) {
+                    stack.push(cell);
+                }
+            }
+        }
         for comp in &g.comps {
             let (ty, np) = (comp.component_type, comp.n_public as usize);
             // Snapping reads a sticky group's settings and every point of
@@ -351,6 +368,29 @@ impl Defined {
         (0..g.nodes.len())
             .map(|s| live[self.cell_of[s].index()])
             .collect()
+    }
+
+    /// Whether `cell` chooses among values one of which is given, as the
+    /// build's `chooses_a_written` tells.
+    fn chooses_a_written(&self, g: &TemplateGraph, cell: GraphNode, depth: u32) -> bool {
+        let choose = |cell: GraphNode| match &g.defs[self.def(cell).index()] {
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))) => {
+                Some(op)
+            }
+            _ => None,
+        };
+        choose(cell).is_some_and(|op| {
+            op.inputs()[1..].iter().any(|&n| {
+                let n = self.cell_of(n);
+                match &g.defs[self.def(n).index()] {
+                    Def::Const(v) => !v.get().is_some_and(f64::is_nan),
+                    _ if depth > 0 && choose(n).is_some() => {
+                        self.chooses_a_written(g, n, depth - 1)
+                    }
+                    _ => true,
+                }
+            })
+        })
     }
 
     /// The prefill rule (ADR 0012): a prefill reference must name a cell
