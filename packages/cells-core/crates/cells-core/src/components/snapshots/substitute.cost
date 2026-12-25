@@ -8,3 +8,4 @@ its settings follow what a reference names: cells 30 · essential 6 · constant 
 a text that follows a value: cells 31 · essential 12 · constant 12 · instrs 7 · components 4
 a type it does not take is math: cells 11 · essential 0 · constant 11 · instrs 0 · components 2
 a math one takes matchCase, matchWholeWord and preserveCase and changes nothing: cells 13 · essential 0 · constant 13 · instrs 0 · components 3
+a copy or an extend of a text one is of text: cells 11 · essential 0 · constant 11 · instrs 0 · components 5

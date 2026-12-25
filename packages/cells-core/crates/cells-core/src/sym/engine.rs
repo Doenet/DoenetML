@@ -1807,6 +1807,16 @@ impl Engine {
         rows_of(e).is_some() || Self::entries_of(e).is_some()
     }
 
+    /// Whether `h` may be a point's coordinates: not an array, a set or an
+    /// interval, which only `( )` and `⟨ ⟩` make (LISTS-2.9).
+    pub fn is_coordinates(&self, h: Handle) -> bool {
+        use me::expr::SeqKind;
+        !matches!(
+            self.exprs[h.index()],
+            Expr::Seq(SeqKind::Array | SeqKind::Set, _) | Expr::Interval { .. }
+        )
+    }
+
     /// Whether `h` holds a scalar that is not the blank: a value an
     /// author's index names nothing of, so none is written through it. The
     /// blank takes what is typed as its first entry.
