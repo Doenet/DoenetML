@@ -70,12 +70,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "[6, 12, ＿, 2 ＿] [2 ＿]" }
-expectedFailures:
-    cells:
-        ref: "#4297"
-        reason: "the domain is ignored"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -93,11 +87,6 @@ expectedFailures:
     js:
         ref: "#3210"
         reason: "a numerical function evaluated at a blank is NaN"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#4297"
-        reason: "the domain is ignored"
         fails:
             - "after the load: p shows"
 ```
@@ -119,12 +108,6 @@ expectedFailures:
     js:
         ref: "#3210"
         reason: "a number computed from a blank is NaN"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-    cells:
-        ref: "#4297"
-        reason: "the domain is ignored"
         fails:
             - "after the load: p shows"
             - "after the load: q shows"
@@ -880,9 +863,7 @@ expectedFailures:
         reason: "one variable is read from the reference, and the iterates are blank with no info"
         fails:
             - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - "after step 2 (typeMath): p shows"
             - 'after step 2 (typeMath): no info at "function=\"$f\""'
             - "after step 3 (typeMath): p shows"
 ```

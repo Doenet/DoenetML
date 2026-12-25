@@ -2,6 +2,7 @@
 //! or a polygon's `vertices` (bare references, tuples, and list props, one
 //! point per item), and how many a list holds, known at compile time.
 
+use super::Numbers;
 use crate::compile::*;
 
 /// What a point list keeps of a point written with three coordinates.
@@ -327,8 +328,18 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         depth: u8,
     ) -> bool {
-        // A point of a shape whose own points are such entries.
-        if depth < 32 && self.live_vertex(ar, t, p, depth + 1).is_some() {
+        if depth >= 32 {
+            return false;
+        }
+        // A point of a shape whose own points are such; a math; a point
+        // whose coordinates are one reference to any of these.
+        if self.names_live_math(ar, t, p) || self.live_vertex(ar, t, p, depth + 1).is_some() {
+            return true;
+        }
+        if let Some((rt, e)) = self.whole_coords(ar, t, p)
+            && (self.follows_dims(ar, rt, e, depth + 1)
+                || self.is_item_of_a_value(ar, rt, e, depth + 1))
+        {
             return true;
         }
         let plan = &ar.refs[p.index()];
@@ -348,6 +359,118 @@ impl<'a> SourceReader<'a> {
             .component_type;
         crate::components::values::over_value::point_entry(ty).is_some()
             && self.entry_of_three(ar, t, p, 0).is_none()
+    }
+
+    /// Whether `e` of template `t` is a repeat's item, and what its `for`
+    /// names holds points of other than two coordinates, or of as many as
+    /// a value's: the item has those of its iteration's.
+    pub(in crate::compile) fn is_item_of_a_value(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+    ) -> bool {
+        let el = self.elem(t, e);
+        let Some((rt, re)) = self.outlined(t).parent else {
+            return false;
+        };
+        if el.node != NodeId::NONE || e.index() != 0 {
+            return false;
+        }
+        let of = self.elem(rt, re);
+        if !matches!(of.body, Body::Repeat { .. }) {
+            return false;
+        }
+        let d = self.dast;
+        let Some(a) = d.attr_peek(of.attr_node(d, "for"), "for") else {
+            return false;
+        };
+        self.lone_macros(d.attr_children(a)).iter().any(|&m| {
+            let Ok(q) = self.plan_ref_naming(ar, rt, of.name_scope, m) else {
+                return false;
+            };
+            self.is_in_space(ar, rt, q)
+                || self.names_three(ar, rt, q, 0)
+                || self.names_live_entry(ar, rt, q, depth)
+                || self.static_target(ar, rt, q).is_some_and(|(lt, le)| {
+                    ar.refs[q.index()].prop.is_none()
+                        && crate::components::values::over_value::point_entry(
+                            self.elem(lt, le).component_type,
+                        )
+                        .is_some()
+                })
+        })
+    }
+
+    /// Whether the coordinates of point or vector `e` of template `t` are
+    /// one reference to what has as many as a value
+    /// ([`names_live_entry`](Self::names_live_entry)), or it is an
+    /// extension of such a one that writes none of its own.
+    fn follows_dims(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
+        let (d, el) = (self.dast, self.elem(t, e));
+        if el.node == NodeId::NONE || d.attr_peek(el.node, "z").is_some() {
+            return false;
+        }
+        let one = |nodes: &[NodeId]| {
+            let mut said = nodes.iter().copied().filter(|&n| {
+                !self.is_not_content(n)
+                    && (d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+            });
+            (said.next(), said.next().is_some())
+        };
+        let given = ["coords", "displacement", "head", "tail", "xs"]
+            .iter()
+            .find_map(|a| d.attr_peek(el.node, a));
+        match one(given.map_or_else(|| d.children(el.node), |a| d.attr_children(a))) {
+            (Some(m), false) if d.kind(m) == NodeKind::Macro => self
+                .plan_ref_naming(ar, t, el.name_scope, m)
+                .is_ok_and(|q| self.names_live_entry(ar, t, q, depth)),
+            (Some(_), _) => false,
+            (None, _) => el
+                .extend
+                .is_some_and(|q| self.names_live_entry(ar, t, q, depth)),
+        }
+    }
+
+    /// Whether reference `p`, planned from `t`, names one math whose value
+    /// may be a point of any number of coordinates: a math input's, a
+    /// math's that isn't written as one tuple of two (#2989).
+    pub(in crate::compile) fn names_live_math(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let d = self.dast;
+        if self.ref_value_kind(ar, t, p) != Some(ValueKind::Math) || self.names_a_list(ar, t, p) {
+            return false;
+        }
+        let Some((mt, me)) = self.static_target(ar, t, p) else {
+            return true;
+        };
+        let node = self.elem(mt, me).node;
+        if node == NodeId::NONE {
+            return true;
+        }
+        // One number is one coordinate, and has no entries to read.
+        if d.str(node) == "math" && self.content_one_number(mt, me, node, Numbers::Lowered, 8) {
+            return false;
+        }
+        // A list input's value is its items.
+        let listed = d.attr_peek(node, "list").is_some_and(|a| {
+            !self
+                .attr_text(a)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        });
+        // Its tuple's written entries, a reference or a tag inside one of
+        // them no more than part of it, unless a list is among them.
+        let text: String = (d.children(node).iter().copied())
+            .filter(|&n| !self.is_not_content(n))
+            .map(|n| match d.kind(n) {
+                NodeKind::Text => d.str(n),
+                _ => "\u{ff3f}",
+            })
+            .collect();
+        // Two fixed coordinates, or more than a point has.
+        let fixed = crate::compile::tuple_dims(&text).is_some_and(|n| n != 3)
+            && !self.holds_a_listed_tuple(mt, me);
+        !listed && !fixed
     }
 
     /// Whether reference `p`, planned from `t`, names whole a point or a
@@ -500,7 +623,8 @@ impl<'a> SourceReader<'a> {
                 matches!(rp.sel, PropSel::Parts { list: false, .. })
                     && rp.sel.parts().len() == crate::limits::MAX_POINT_DIMS
             });
-        let (t, e) = self.static_target(ar, t, p).filter(|_| whole)?;
+        let whole = whole && plan.entries.is_empty();
+        let (t, e) = self.target_in_iterations(ar, t, p).filter(|_| whole)?;
         let ty = self.elem(t, e).component_type;
         matches!(
             ty.text_kind(),
@@ -567,6 +691,16 @@ impl<'a> SourceReader<'a> {
         self.settled.gathered.get(&at).copied()
     }
 
+    /// The lists collect `e` of template `t` gathers, where its source says
+    /// ([`Settled::gathered_lists`]).
+    pub(in crate::compile) fn gathered_lists(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<&[(TemplateId, ElemId)]> {
+        self.settled.gathered_lists.get(&(t, e)).map(Vec::as_slice)
+    }
+
     /// How many components collect `e` of template `t` gathers, where its
     /// source alone says: none for one whose `from` holds a repeat, a
     /// choice or children an action adds, or whose `maxNumber` is no
@@ -577,6 +711,18 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
     ) -> Option<usize> {
+        self.gathered_members(ar, t, e).map(|found| found.len())
+    }
+
+    /// The components collect `e` of template `t` gathers, in order, as
+    /// [`Self::gathered_count`] counts them: each where it is written, that
+    /// of a `$ref` what it names.
+    pub(in crate::compile) fn gathered_members(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let Body::Collect { component_type } = el.body else {
@@ -604,15 +750,18 @@ impl<'a> SourceReader<'a> {
             }
         };
         let m = self.single_macro(d.attr_peek(node, attr)?)?;
-        let n = self.speculatively(ar, |ar| {
+        let mut found = self.speculatively(ar, |ar| {
             let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
             if ar.refs[from.index()].prop.is_some() {
                 return None;
             }
             let (ft, fe) = self.static_target(ar, t, from)?;
-            self.count_under(ar, ft, fe, component_type)
+            let mut found = Vec::new();
+            self.found_under(ar, ft, fe, component_type, &mut found)?;
+            Some(found)
         })?;
-        Some(n.min(max)).filter(|&n| n <= crate::limits::MAX_VEC_IN)
+        found.truncate(max);
+        Some(found).filter(|found| found.len() <= crate::limits::MAX_VEC_IN)
     }
 
     /// `f`, with the references it plans dropped after.
@@ -623,21 +772,21 @@ impl<'a> SourceReader<'a> {
         out
     }
 
-    /// How many components of type `ty` are under element `e` of template
-    /// `t`, not entering one, as a collect gathers them; None where what a
-    /// build makes decides it.
-    fn count_under(
+    /// Adds to `found` the components of type `ty` under element `e` of
+    /// template `t`, not entering one, as a collect gathers them; None where
+    /// what a build makes decides it.
+    fn found_under(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
         ty: ComponentType,
-    ) -> Option<usize> {
+        found: &mut Vec<(TemplateId, ElemId)>,
+    ) -> Option<()> {
         let el = &self.outlined(t).elems[e.index()];
         if !matches!(el.body, Body::Plain) || el.component_type.holds_list_points() {
             return None;
         }
-        let mut n = 0;
         for ch in &el.children {
             match *ch {
                 Child::Elem(x) => {
@@ -646,7 +795,7 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if row.component_type == ty {
-                        n += 1;
+                        found.push((t, x));
                     } else if ty != crate::components::Role::ListPoint.ty()
                         && !ty.container()
                         && (row.component_type.lists_entries()
@@ -657,12 +806,16 @@ impl<'a> SourceReader<'a> {
                         // yet.
                         return None;
                     } else if row.component_type.collected_through() {
-                        n += self.count_under(ar, t, x, ty)?;
+                        self.found_under(ar, t, x, ty, found)?;
                     }
                 }
                 // A copy of what it names: one of the type is one.
                 Child::Macro(id) => {
                     let m = self.outlined(t).ref_children[id.index()].node;
+                    // One made in place of what is written there.
+                    if m == NodeId::NONE {
+                        return None;
+                    }
                     let p = self.plan_ref_naming(ar, t, e, m).ok()?;
                     // A property or an entry of what it names (`$n.value`,
                     // `$l[2]`) shows as a component of its own type.
@@ -676,7 +829,7 @@ impl<'a> SourceReader<'a> {
                     let (rt, re) = self.static_target(ar, t, p)?;
                     let named = &self.outlined(rt).elems[re.index()];
                     if named.component_type == ty {
-                        n += 1;
+                        found.push((rt, re));
                     } else if !matches!(named.body, Body::Plain)
                         || !named.children.is_empty()
                         || named.component_type.lists_entries()
@@ -688,7 +841,7 @@ impl<'a> SourceReader<'a> {
                 Child::Text(_) => {}
             }
         }
-        Some(n)
+        Some(())
     }
 
     /// The points reference `p`, planned from `t`, gives among a point

@@ -86,6 +86,10 @@ pub(in crate::compile) struct Arenas {
     /// planning checks them once every element is planned
     /// (DIAGNOSTICS-2.7).
     pub(in crate::compile) literal_indices: Vec<(TemplateId, RefId)>,
+    /// Whether each shape the question being answered has asked of writes
+    /// points of three coordinates (`written_spatial`): none, while it is
+    /// being asked.
+    pub(in crate::compile) spatial_asked: HashMap<(TemplateId, ElemId), Option<bool>>,
     /// A graphical object's `styleNumber` given by a reference, as the
     /// style walk found it: its node, its template and the reference.
     pub(in crate::compile) style_refs: Vec<(NodeId, TemplateId, RefId)>,

@@ -679,6 +679,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collected: FxMap::default(),
         collects_done: false,
         waiting: Vec::new(),
+        rows_waiting: Vec::new(),
         picked: Vec::new(),
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
@@ -762,6 +763,9 @@ pub(super) struct Stamp<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
+    /// The lists with an entry that names an item a collect gathers
+    /// (`gathered_row_givers`).
+    pub(super) rows_waiting: Vec<(TemplateId, ElemId)>,
     /// The choices whose pick a `$ref` child names (`$s` of a select): the
     /// build hides the copy with the choice, so it reads its `hide`.
     pub(super) picked: Vec<Comp>,
@@ -1016,6 +1020,16 @@ impl<'c> Stamp<'c> {
             let sticky = sticky || ty.is_sticky_group();
             for k in self.children(c) {
                 stack.push((k, in_graph, sticky));
+            }
+            // A collect's copy of a container holds copies of what its
+            // original does, which the build makes: they are drawn, reading
+            // the original's, though it may be in a `<setup>`.
+            if ty.def().flags.gathered_whole
+                && let Some(&of) = self.copy_origin.get(&c)
+            {
+                for k in self.children(of) {
+                    stack.push((k, in_graph, sticky));
+                }
             }
         }
         let order = std::mem::take(&mut self.order);
@@ -1506,6 +1520,7 @@ impl<'c> Stamp<'c> {
         for (t, id) in waiting_refs {
             self.place(t, id);
         }
+        self.gathered_row_givers();
         for i in 0..self.point_lists.len() {
             let (t, e) = self.point_lists[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;

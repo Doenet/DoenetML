@@ -20,7 +20,7 @@
 
 use std::rc::Rc;
 
-use super::{Instr, InstrIdx, Op, Program, SymEntry, VecOp};
+use super::{Entries, Instr, InstrIdx, Op, Program, SymEntry, VecOp};
 use crate::index::CellIdx;
 use crate::index::Idx;
 
@@ -92,6 +92,8 @@ pub(crate) trait Graph {
     fn first_only(&self, _node: Self::Node) -> bool {
         false
     }
+    /// What `node` does with the entries of a value.
+    fn entries(&self, node: Self::Node) -> Entries;
     /// Of the inputs symbolic node `node` reads, those its inverse writes
     /// when the inputs a request can change are `lands`: a formula's one
     /// changeable value, reached through `+ − × ÷`, and each entry's of a
@@ -242,10 +244,22 @@ impl Graph for ProgramGraph<'_> {
 
     fn first_only(&self, node: InstrIdx) -> bool {
         match self.instrs[node.index()].op {
-            Op::Sym(_, _, s, _) => self.syms[s.index()].kind.reads_fallback(),
+            Op::Sym(_, _, s, _) => {
+                let kind = self.syms[s.index()].kind;
+                // A point in space reads after its math how many
+                // coordinates it has, which no write changes.
+                kind.reads_fallback() || kind == super::SymKind::PointInSpace
+            }
             // A coordinate's math shows it; its number is written.
             Op::NumberOrMath(..) => true,
             _ => false,
+        }
+    }
+
+    fn entries(&self, node: InstrIdx) -> Entries {
+        match self.instrs[node.index()].op {
+            Op::Sym(_, _, s, _) => self.syms[s.index()].kind.entries(),
+            _ => Entries::None,
         }
     }
 
@@ -354,7 +368,7 @@ fn count_groups<G: Graph>(
     let (n_cells, n_nodes) = (walker.graph.n_cells(), walker.graph.n_nodes());
     // Paths from each written cell, into one scratch array.
     let mut scratch = Scratch {
-        count: vec![0; n_cells],
+        count: vec![[0; DEPTHS]; n_cells],
         touched: Vec::new(),
         seen: vec![false; n_nodes],
         seen_list: Vec::new(),
@@ -370,7 +384,7 @@ fn count_groups<G: Graph>(
             }
             walker.count_from(*e, memo, &mut scratch);
             for &a in group {
-                if twice[a].is_none() && scratch.count[asked[a].index()] > 1 {
+                if twice[a].is_none() && scratch.count[asked[a].index()][0] > 1 {
                     twice[a] = Some(*e);
                 }
             }
@@ -445,9 +459,17 @@ impl<C> Memo<C> {
     }
 }
 
+/// How deep an entry of an entry is told apart: a coordinate of one of a
+/// shape's points, among its points, an item of a list. Deeper ones count
+/// as the last.
+const DEPTHS: usize = 5;
+
 /// Path counts from one written cell, and what to clear after it.
 struct Scratch<C, N> {
-    count: Vec<u8>,
+    /// Per cell, at `d` the paths of a request that changes one entry of
+    /// one entry, `d` deep, of its value; at 0, of any request. Never more
+    /// at a deeper one.
+    count: Vec<[u8; DEPTHS]>,
     touched: Vec<C>,
     seen: Vec<bool>,
     seen_list: Vec<N>,
@@ -462,7 +484,7 @@ struct Scratch<C, N> {
 impl<C: Idx, N: Idx> Scratch<C, N> {
     fn reset(&mut self) {
         for &c in &self.touched {
-            self.count[c.index()] = 0;
+            self.count[c.index()] = [0; DEPTHS];
         }
         for &i in &self.seen_list {
             self.seen[i.index()] = false;
@@ -695,7 +717,7 @@ impl<G: Graph> Walker<'_, G> {
         scratch: &mut Scratch<G::Cell, G::Node>,
     ) {
         let graph = self.graph;
-        scratch.count[e.index()] = 1;
+        scratch.count[e.index()] = [1; DEPTHS];
         scratch.touched.push(e);
         // The nodes downstream of `e`, then in schedule order.
         let mut todo = vec![e];
@@ -730,7 +752,7 @@ impl<G: Graph> Walker<'_, G> {
         while let Some(node) = ready.pop() {
             let counts: Vec<u32> = graph
                 .inputs(node)
-                .map(|c| scratch.count[c.index()] as u32)
+                .map(|c| scratch.count[c.index()][0] as u32)
                 .collect();
             let vector = graph.kind(node) == NodeKind::Vector;
             // Distinct outputs of one joint vector node (a point's
@@ -782,10 +804,47 @@ impl<G: Graph> Walker<'_, G> {
                 }
             }
             let sum = sum + joint.iter().map(|&(_, _, k)| k).sum::<u32>();
+            // The count for a request that changes one entry, deeper and
+            // deeper (ADR 0026, amended): an entry taken of a value made of
+            // its entries is that entry's, the largest here.
+            let at = |c: G::Cell, d: usize| scratch.count[c.index()][d.min(DEPTHS - 1)] as u32;
+            let mut by_depth = [0u32; DEPTHS];
+            by_depth.fill(sum);
+            let entries = graph.entries(node);
+            for (d, by) in by_depth.iter_mut().enumerate() {
+                let mut inputs = graph.inputs(node);
+                match entries {
+                    Entries::None => {}
+                    Entries::Makes { from, .. } if d > 0 => {
+                        let other: u32 = inputs.by_ref().take(from).map(|c| at(c, 0)).sum();
+                        *by = other + inputs.map(|c| at(c, d - 1)).max().unwrap_or(0);
+                    }
+                    Entries::Makes { .. } => {}
+                    Entries::Keeps => {
+                        *by = inputs.next().map_or(0, |c| at(c, d));
+                    }
+                    Entries::Takes { item } => {
+                        let Some(of) = inputs.next() else { continue };
+                        // An item of a value that isn't made as a list is
+                        // the value, whole.
+                        let mut made = graph.producer(of);
+                        while let Some(p) = made
+                            && graph.entries(p) == Entries::Keeps
+                        {
+                            made = graph.inputs(p).next().and_then(|c| graph.producer(c));
+                        }
+                        let of_list = made.is_some_and(|p| {
+                            matches!(graph.entries(p), Entries::Makes { list: true, .. })
+                        });
+                        let deeper = if !item || of_list { d + 1 } else { d };
+                        *by = at(of, deeper) + inputs.map(|c| at(c, 0)).sum::<u32>();
+                    }
+                }
+            }
             for (out, reads) in graph.output_reads(node) {
                 // A vector node's output takes the largest count of the
                 // inputs it reads; another node's, their sum.
-                let k = if vector {
+                let vector_k = vector.then(|| {
                     counts
                         .iter()
                         .enumerate()
@@ -793,14 +852,14 @@ impl<G: Graph> Walker<'_, G> {
                         .map(|(_, &c)| c)
                         .max()
                         .unwrap_or(0)
-                } else {
-                    sum
-                };
+                });
                 let o = out.index();
-                if scratch.count[o] == 0 {
+                if scratch.count[o][0] == 0 {
                     scratch.touched.push(out);
                 }
-                scratch.count[o] = scratch.count[o].max(k.min(2) as u8);
+                for (have, by) in scratch.count[o].iter_mut().zip(by_depth) {
+                    *have = (*have).max(vector_k.unwrap_or(by).min(2) as u8);
+                }
                 for &j in self.readers(out) {
                     if j != node && scratch.seen[j.index()] {
                         scratch.waiting[j.index()] -= 1;

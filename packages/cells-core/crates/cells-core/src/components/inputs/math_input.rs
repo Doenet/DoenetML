@@ -84,13 +84,20 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Its `text` writes scripts as they are typed (`x^2`); a text of
+        // the input itself shows them raised (`x²`), as of any math.
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: true }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
+        shownText: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { private, text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false, plain: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
@@ -439,6 +446,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         union_from_u: attrs.unionFromU,
         split: attrs.splitSymbols,
     };
+    // A boolean, which it is bound to or starts as, is no number: a blank,
+    // with a warning, and an entry is the input's own, the boolean left as
+    // it is (VALUES-1.4, INTERACTION-1.1, #4317).
+    let from_prefill = match attrs.prefill.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Reference(p)) => Some(*p),
+        _ => None,
+    };
+    if let Some(p) = bound_by.or(from_prefill)
+        && ctx.names_booleans(p)
+        && ctx.list_as_one_value(p).is_none()
+    {
+        let message = if bound_by.is_some() {
+            let shown = ctx.ref_written(p);
+            format!(
+                "A `<mathInput>` can't edit `{shown}`, which is true or false, not a number, so it is bound to a blank. To edit it, write `<booleanInput>{shown}</booleanInput>`"
+            )
+        } else {
+            ctx.boolean_as_number(p)
+        };
+        let _ = ctx.type_mix(Some(p), &message);
+        let expr = Wire::given_math(GivenId::Children(0), None);
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
+        return Ok(wiring);
+    }
     // A prefill naming a value is followed until a value is written to the
     // input (ADR 0012, amended; #3602): the value's expression, a number's
     // as math, is the input's until the reader enters one, and an entry is
@@ -1213,6 +1244,7 @@ fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, bla
             latex: true,
             number: false,
             rounded: false,
+            plain: false,
         }),
         vec![
             at.expr,

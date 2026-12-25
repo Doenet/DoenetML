@@ -160,6 +160,18 @@ impl Document {
                 {
                     chain.push(of);
                 }
+                // An item of another type written in the list (a `<math>` in
+                // a list of numbers), whose value a made row holds: what is
+                // written on it, before the list's (#4277).
+                let written: Vec<CompIdx> = rows
+                    .iter()
+                    .filter_map(|&row| {
+                        self.entry_source(row).filter(|&item| {
+                            self.parent(item) == self.parent(row) && !chain.contains(&item)
+                        })
+                    })
+                    .collect();
+                chain.extend_from_slice(&written);
                 from_each(Some(list), &mut chain);
                 // A list or a sequence that is an item of a list: what is
                 // written on it, nearer the value, then on that list.
@@ -174,7 +186,7 @@ impl Document {
                 if let Some(source) = rows
                     .iter()
                     .find_map(|&row| self.entry_source(row))
-                    .filter(|source| !chain.contains(source))
+                    .filter(|source| written.contains(source) || !chain.contains(source))
                 {
                     chain.extend(self.settings_chain(source, reads));
                 }
@@ -507,6 +519,27 @@ impl Document {
                 == Some(v)
     }
 
+    /// Whether `cell`, prop `pi` of `k`, is its referent's, where `k` is
+    /// what a collect gathered or is made from it: its source gives that
+    /// setting, after the collect does (LISTS-1.5, #3851), not `k`.
+    fn shares_gathered(&self, k: CompIdx, pi: usize, cell: CellIdx) -> bool {
+        let same = self.components.referent(k).is_some_and(|of| {
+            self.component_type(of) == self.component_type(k)
+                && self.comp_cells(of).get(pi) == Some(&cell)
+        });
+        let mut at = same.then_some(k);
+        while let Some(c) = at {
+            if self
+                .parent(c)
+                .is_some_and(|p| self.component_type(p).gathers_components())
+            {
+                return true;
+            }
+            at = self.components.referent(c);
+        }
+        false
+    }
+
     /// Setting `name` as `k` writes it, or none. When `k`'s type has a
     /// cell for it (ADR 0058), that cell, not given while NaN (a
     /// reference is no literal attribute, so the cell is what says `k`
@@ -524,7 +557,7 @@ impl Document {
         {
             reads.push(cell);
             let v = self.cells[cell.index()];
-            if !v.is_nan() {
+            if !v.is_nan() && !self.shares_gathered(k, pi, cell) {
                 return Some(v);
             }
             // Not given, but written on it as a literal: one whose props
@@ -635,6 +668,32 @@ mod tests {
         assert!(!doc.hidden_value(doc.resolve_path("p").unwrap()));
         // Its own text is still its text.
         assert_eq!(text(src, "hidden"), "secret");
+    }
+
+    #[test]
+    fn a_collects_settings_come_before_its_sources() {
+        // LISTS-1.5, #3851: written on the entry, then on the collect,
+        // then what its source brings; a reference is followed, and a copy
+        // or an extend of what holds the collect has them too.
+        let src = r#"<section name="s"><math displayDigits="2">3.14159265</math><math>2.718281828</math></section>
+<number name="k">4</number>
+<p name="p"><collect componentType="math" from="$s"/></p>
+<group name="g"><p name="q"><collect componentType="math" from="$s" displayDigits="5" name="c"/></p></group>
+<p name="r"><collect componentType="math" from="$s" displayDigits="$k"/></p>
+<p name="e"><math extend="$c[1]"/> <math extend="$c[2]" displayDigits="1"/></p>
+<p name="l"><list displayDigits="4">$c</list></p>
+<group extend="$g" name="g2"/><group copy="$g" name="g3"/>"#;
+        for (name, shows) in [
+            ("p", "3.1, 2.72"),
+            ("q", "3.1416, 2.7183"),
+            ("r", "3.142, 2.718"),
+            ("e", "3.1416 3"),
+            ("l", "3.142, 2.718"),
+            ("g2.q", "3.1416, 2.7183"),
+            ("g3.q", "3.1416, 2.7183"),
+        ] {
+            assert_eq!(text(src, name), shows, "{name}");
+        }
     }
 
     #[test]

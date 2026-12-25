@@ -60,24 +60,56 @@ impl<'c> Builder<'c> {
                 })
                 .collect();
             self.rows_of(comp, &rows);
-            // The place of a row among the entries its reference gives:
-            // how many rows before it the same reference gave in a run.
-            let mut run: Option<(RefId, u32, u32)> = None;
-            for &(k, x) in &elems {
-                match x {
-                    EntryOf::StyleOf(p) => self.row_style(comp, k as usize, p, inst.scope),
-                    EntryOf::HiddenWith(p) => {
-                        let j = match run {
-                            Some((q, last, j)) if q == p && last + 1 == k => j + 1,
-                            _ => 0,
-                        };
-                        run = Some((p, k, j));
-                        self.row_hidden_with(comp, k as usize, j, p, inst.scope);
-                    }
-                    EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
-                    EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
-                    EntryOf::Elem(_) => {}
+            self.row_givers(inst, false);
+        }
+    }
+
+    /// What gives the rows of the lists that name an item a collect gathers
+    /// (`<list>$c[1] 7</list>`), once the collects have gathered.
+    pub(in crate::build) fn gathered_row_givers(&mut self) {
+        for inst in std::mem::take(&mut self.rows_waiting) {
+            self.row_givers(inst, true);
+        }
+    }
+
+    /// The style, the hide, the pieces and the operands of the rows of
+    /// `inst`, a list, by the references its entries are: those naming what
+    /// a collect gathers (`gathered`), or the others, the list then kept
+    /// where it has any of those.
+    fn row_givers(&mut self, inst: Instance, gathered: bool) {
+        let comp = inst.comp;
+        let elems = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .entry_elems
+            .clone();
+        // The place of a row among the entries its reference gives:
+        // how many rows before it the same reference gave in a run.
+        let mut run: Option<(RefId, u32, u32)> = None;
+        for &(k, x) in &elems {
+            if let EntryOf::StyleOf(p)
+            | EntryOf::HiddenWith(p)
+            | EntryOf::Piece(p)
+            | EntryOf::Operand(p) = x
+                && self.compiled.plans.refs[p.index()].names_gathered() != gathered
+            {
+                if !gathered && self.rows_waiting.last().is_none_or(|w| w.comp != comp) {
+                    self.rows_waiting.push(inst);
                 }
+                continue;
+            }
+            match x {
+                EntryOf::StyleOf(p) => self.row_style(comp, k as usize, p, inst.scope),
+                EntryOf::HiddenWith(p) => {
+                    let j = match run {
+                        Some((q, last, j)) if q == p && last + 1 == k => j + 1,
+                        _ => 0,
+                    };
+                    run = Some((p, k, j));
+                    self.row_hidden_with(comp, k as usize, j, p, inst.scope);
+                }
+                EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
+                EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
+                EntryOf::Elem(_) => {}
             }
         }
     }

@@ -5,8 +5,8 @@
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
-    self as function, FunctionParts, evaluated_as, first_variable, function_curve, plan_domain,
-    referenced_function, whole_line,
+    self as function, FunctionParts, evaluated_named, first_variable, function_curve, plan_domain,
+    read_as_applied, whole_line,
 };
 use crate::components::{ComponentType, ConstrainTarget, OrRef};
 use crate::dast::NodeId;
@@ -70,6 +70,13 @@ component! {
         // (`evalExpr`): the pieces of one with no formula, an interpolated
         // or a piecewise function, else its expression.
         evalExpr: by_planner,
+        // The spline of an interpolated function it is the graph of, as the
+        // function's own (`splineKnots`), what the PreFigure drawing reads
+        // (CORE-REQUESTS row 191); then a parametric curve's second's.
+        splineKnots: by_planner { rendered, private },
+        splineCoefficients: by_planner { rendered, private },
+        splineKnots2: by_planner { rendered, private },
+        splineCoefficients2: by_planner { rendered, private },
         // 1 when its `<bezierControls>` writes `alwaysVisible`: its
         // controls drawn whether or not it is selected, which the
         // renderer reads (CORE-REQUESTS row 22).
@@ -294,17 +301,23 @@ fn spline_tension(wiring: &mut ElemWiring, given: Option<Source>) -> Port {
 
 /// How a parametric or function curve's pieces were given: their
 /// expressions and parts, and what an evaluation of a function with no
-/// formula reads, its pieces (`evalExpr`); none for its expression.
-type Coordinate = (Source, FunctionParts, Option<Source>);
+/// formula reads, its pieces, with its spline (`evalExpr`,
+/// [`EvaluatedAs`](function::EvaluatedAs)); none for its expression.
+type Coordinate = (Source, FunctionParts, Option<Evaluated>);
 
-/// The function `$f` that `nodes` are, as a coordinate: none for what is
-/// no reference to a function.
-fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, nodes: &[NodeId]) -> Result<Option<Coordinate>> {
-    let Some((expr, parts)) = referenced_function(ctx, nodes)? else {
+/// What an evaluation of a named function reads, and its spline.
+type Evaluated = (Wire, [Wire; 2]);
+
+/// The function `$f` that the math tokens `toks` are, as a coordinate: none
+/// for what is no reference to a function.
+fn named_coordinate(ctx: &mut PlanCtx<'_, '_>, toks: &[Token]) -> Result<Option<Coordinate>> {
+    let [Token::Cell(p)] = toks else {
         return Ok(None);
     };
-    let eval = evaluated_as(ctx, nodes)?.map(|e| e.eval);
-    Ok(Some((expr, parts, eval)))
+    Ok(evaluated_named(ctx, *p)?.map(|(expr, parts, e)| {
+        let spline = e.spline.map_or_else(no_spline, |s| s.map(Wire::from));
+        (expr, parts, Some((Wire::from(e.eval), spline)))
+    }))
 }
 
 /// The variable a curve gives its children (`variableForChild`): `x`,
@@ -349,7 +362,7 @@ fn coordinates(
     if let Some(nodes) = attrs.children.as_deref() {
         let pieces = piecewise_children(ctx, nodes);
         if pieces.len() + attrs.functions.len() < 2 || pieces.is_empty() {
-            return children_coordinates(ctx, nodes, &variable, in_variable);
+            return children_coordinates(ctx, wiring, nodes, &variable, in_variable);
         }
         for n in pieces {
             let (toks, _) = ctx.math_tokens(&[n])?;
@@ -362,7 +375,8 @@ fn coordinates(
     for member in &attrs.functions {
         let f = function::Attrs::of(&member.record);
         let nodes = f.children.clone().unwrap_or_default();
-        if let Some(f) = named_coordinate(ctx, &nodes)? {
+        let (toks, _) = ctx.math_tokens(&nodes)?;
+        if let Some(f) = named_coordinate(ctx, &toks)? {
             written.push((member.node, vec![f]));
             continue;
         }
@@ -371,19 +385,45 @@ fn coordinates(
             None => variable.clone().into(),
         };
         let (domain, _) = plan_domain(ctx, wiring, f.domain.as_deref())?;
-        let (toks, _) = ctx.math_tokens(&nodes)?;
+        if function::is_interpolated(&f) {
+            // No formula, as the function's own table (ADR 0061).
+            let given = [
+                f.xscale.clone().map_or(Wire::constant(1.0), Wire::from),
+                f.yscale.clone().map_or(Wire::constant(1.0), Wire::from),
+                var.clone(),
+            ]
+            .map(|w| wiring.hidden_wire(w));
+            let spline = function::plan_spline(ctx, wiring, &f, given)?;
+            written.push((
+                member.node,
+                vec![(
+                    Source::constant(crate::program::MISSING),
+                    FunctionParts {
+                        variable: var,
+                        domain,
+                        plain: false,
+                    },
+                    Some((
+                        Wire::own(spline.pieces),
+                        [Wire::own(spline.knots), Wire::own(spline.coefficients)],
+                    )),
+                )],
+            ));
+            continue;
+        }
         // A function returning a tuple gives both coordinates.
         let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
         let mut out = Vec::new();
         for entry in entries {
+            let (expr, eval) = formula(ctx, wiring, entry)?;
             out.push((
-                ctx.sym_tokens(&entry)?,
+                expr,
                 FunctionParts {
                     variable: var.clone(),
                     domain: domain.clone(),
                     plain: false,
                 },
-                None,
+                eval,
             ));
         }
         written.push((member.node, out));
@@ -411,23 +451,44 @@ fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
 /// names, or each entry of a tuple written as math in `variable`.
 fn children_coordinates(
     ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
     nodes: &[NodeId],
     variable: &Source,
     in_variable: impl Fn(&Source) -> FunctionParts,
 ) -> Result<Vec<Coordinate>> {
     let mut out = Vec::new();
     {
-        // `$f`: the function it names.
-        if let Some(f) = named_coordinate(ctx, nodes)? {
-            return Ok(vec![f]);
-        }
+        // The function each entry names, `$f` alone or in `($f, $g)`, else
+        // its formula.
         let (toks, _) = ctx.math_tokens(nodes)?;
         let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
         for entry in entries {
-            out.push((ctx.sym_tokens(&entry)?, in_variable(variable), None));
+            out.push(match named_coordinate(ctx, &entry)? {
+                Some(f) => f,
+                None => {
+                    let (expr, eval) = formula(ctx, wiring, entry)?;
+                    (expr, in_variable(variable), eval)
+                }
+            });
         }
     }
     Ok(out)
+}
+
+/// A coordinate's formula `toks`, and what an evaluation of it reads where
+/// it applies a function (`$$h(x)+1`), as a `<function>` holds one.
+fn formula(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    mut toks: Vec<Token>,
+) -> Result<(Source, Option<Evaluated>)> {
+    if !read_as_applied(ctx, &mut toks)? {
+        return Ok((ctx.sym_tokens(&toks)?, None));
+    }
+    let applied = ctx.sym_tokens(&toks)?;
+    let port = wiring.hidden(applied.clone());
+    let shown = Source::computed(OpSpec::Sym(SymKind::Unapplied), vec![port]);
+    Ok((shown, Some((applied.into(), no_spline()))))
 }
 
 /// Control vectors as written: the point they are for (when named), their
@@ -688,7 +749,7 @@ pub(crate) fn constrain_target(
 
 /// The wires of a curve's table, in order, and its through points.
 pub(crate) struct CurveWires {
-    props: [Wire; 26],
+    props: [Wire; 30],
     points: Vec<[Wire; 2]>,
     /// A spline's [`SymKind::SampleBezier`] inputs and form; none for
     /// another curve.
@@ -790,25 +851,41 @@ fn no_function() -> [Wire; 6] {
     std::array::from_fn(|_| Wire::absent())
 }
 
+/// No spline: what a coordinate no interpolated function gives has.
+fn no_spline() -> [Wire; 2] {
+    [Wire::absent(), Wire::absent()]
+}
+
+/// The port an evaluation of the coordinate of expression `expr` reads,
+/// and its spline.
+fn evaluated_by(wiring: &mut ElemWiring, expr: Port, eval: Option<Evaluated>) -> (Port, [Wire; 2]) {
+    let Some((eval, spline)) = eval else {
+        return (expr, no_spline());
+    };
+    (wiring.hidden_wire(eval), spline)
+}
+
 /// A curve's table: its first nine props, then its function's (a
 /// parametric curve's first coordinate's), then whether it is flipped,
 /// its children's variable, its spline form and tension, and a parametric
 /// curve's second coordinate's function, then what an evaluation of the
-/// one it is the graph of reads.
+/// one it is the graph of reads, and each coordinate's spline.
 fn table(
     first: [Wire; 9],
     function: [Wire; 6],
     extra: [Wire; 4],
     second: [Wire; 6],
     eval: Wire,
-) -> [Wire; 26] {
+    splines: [[Wire; 2]; 2],
+) -> [Wire; 30] {
     let mut all = first
         .into_iter()
         .chain(function)
         .chain(extra)
         .chain(second)
-        .chain([eval]);
-    std::array::from_fn(|_| all.next().expect("twenty-six props"))
+        .chain([eval])
+        .chain(splines.into_iter().flatten());
+    std::array::from_fn(|_| all.next().expect("thirty props"))
 }
 
 /// The graph's y-range, as [`function::graph_range`] its x-range: what a
@@ -977,6 +1054,7 @@ pub(crate) fn plan_curve(
             extra(&mut wiring),
             no_function(),
             Wire::absent(),
+            [no_spline(), no_spline()],
         );
         return Ok((
             wiring,
@@ -999,7 +1077,7 @@ pub(crate) fn plan_curve(
         1 => {
             let (expr, parts, eval) = coords.into_iter().next().unwrap();
             let expr = wiring.hidden(expr);
-            let eval = eval.map_or(expr, |e| wiring.hidden(e));
+            let (eval, spline) = evaluated_by(&mut wiring, expr, eval);
             let variable = wiring.hidden_wire(parts.variable);
             let domain = parts.domain.map(|w| wiring.hidden_wire(w));
             let [lo, hi, lo_closed, hi_closed] = domain;
@@ -1067,6 +1145,7 @@ pub(crate) fn plan_curve(
                 extra(&mut wiring),
                 no_function(),
                 Wire::own(eval),
+                [spline, no_spline()],
             );
             Ok((
                 wiring,
@@ -1087,7 +1166,7 @@ pub(crate) fn plan_curve(
             // it (ADR 0092).
             let mut sample = |(expr, parts, eval): Coordinate| {
                 let expr = wiring.hidden(expr);
-                let eval = eval.map_or(expr, |e| wiring.hidden(e));
+                let (eval, spline) = evaluated_by(&mut wiring, expr, eval);
                 let variable = wiring.hidden_wire(parts.variable);
                 let domain = parts.domain.map(|w| wiring.hidden_wire(w));
                 let mut inputs = vec![at.parMin, at.parMax];
@@ -1101,11 +1180,12 @@ pub(crate) fn plan_curve(
                 (
                     Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
                     function,
+                    spline,
                 )
             };
             let mut coords = coords.into_iter();
             let (x, y) = (coords.next().unwrap(), coords.next().unwrap());
-            let ((xs, fx), (ys, fy)) = (sample(x), sample(y));
+            let ((xs, fx, sx), (ys, fy, sy)) = (sample(x), sample(y));
             let extra = extra(&mut wiring);
             let props = table(
                 [
@@ -1123,6 +1203,7 @@ pub(crate) fn plan_curve(
                 extra,
                 fy,
                 Wire::absent(),
+                [sx, sy],
             );
             Ok((
                 wiring,

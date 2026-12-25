@@ -146,11 +146,27 @@ fn plan_over(
         let base = wiring.hidden_wire(wire);
         Wire::computed(OpSpec::Sym(SymKind::ListAtMost { max }), vec![base])
     };
+    // Each point of a shape whose dimension is a value's a piece (ADR 0137).
+    let mut pieces = Vec::new();
+    let mut spliced = false;
+    for piece in (extend.map(ListPiece::Reference).as_ref().into_iter()).chain(children) {
+        match piece {
+            ListPiece::Reference(p) if let Some(points) = ctx.live_shape_points(*p) => {
+                spliced = true;
+                pieces.extend(points.into_iter().map(ListPiece::Reference));
+            }
+            piece => pieces.push(piece.clone()),
+        }
+    }
+    let (extend, children) = match spliced {
+        true => (None, &pieces[..]),
+        false => (extend, children),
+    };
     let p = match (extend, children) {
         (Some(p), []) => p,
         // A point alone is one entry, below.
         (None, [ListPiece::Reference(p) | ListPiece::Element(p)])
-            if ctx.ref_kind(*p) != Some(ValueKind::Point) =>
+            if !spliced && ctx.ref_kind(*p) != Some(ValueKind::Point) =>
         {
             // Its items are that one's, each hidden with it (LISTS-1.5).
             ctx.piece_rows(children);

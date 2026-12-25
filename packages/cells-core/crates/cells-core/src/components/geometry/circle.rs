@@ -16,7 +16,7 @@ component! {
     /// `through` the author gave. The through points are its list, after
     /// these props.
     tags: ["circle"],
-    flags: [copyable, located],
+    flags: [copyable, located, center_in_numbers],
     renders: InGraph,
     props {
         // A whole-circle drag requests the center.

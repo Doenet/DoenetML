@@ -111,6 +111,7 @@ fn written(
                         latex: false,
                         number: false,
                         rounded: false,
+                        plain: false,
                     };
                     return Ok(Source::op(OpSpec::Sym(kind), args).into());
                 }

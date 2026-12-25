@@ -42,53 +42,62 @@ impl<'c> Stamp<'c> {
                     | EntryOf::Operand(_) => None,
                 })
                 .collect();
-            let styles: Vec<(u32, RefId)> = entries
-                .iter()
-                .filter_map(|&(k, x)| match x {
-                    EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_)
-                    | EntryOf::HiddenWith(_)
-                    | EntryOf::Piece(_)
-                    | EntryOf::Operand(_) => None,
-                })
-                .collect();
-            let hiders: Vec<RefId> = entries
-                .iter()
-                .filter_map(|&(_, x)| match x {
-                    EntryOf::HiddenWith(p) => Some(p),
-                    EntryOf::Elem(_)
-                    | EntryOf::StyleOf(_)
-                    | EntryOf::Piece(_)
-                    | EntryOf::Operand(_) => None,
-                })
-                .collect();
-            for (i, &p) in hiders.iter().enumerate() {
-                if (i == 0 || hiders[i - 1] != p)
+            let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
+            self.elem_children.insert((t, e), kids);
+            self.row_givers(t, e, false);
+        }
+    }
+
+    /// What gives the rows of the lists that name an item a collect gathers
+    /// (`<list>$c[1] 7</list>`), once the collects have gathered.
+    pub(super) fn gathered_row_givers(&mut self) {
+        for (t, e) in std::mem::take(&mut self.rows_waiting) {
+            self.context = self.c.plans.templates[t.index()].row(e).node;
+            self.row_givers(t, e, true);
+        }
+    }
+
+    /// The hides and the styles of the rows of list `e` of template `t`, by
+    /// the references its entries are: those naming what a collect gathers
+    /// (`gathered`), or the others, the list then kept where it has any of
+    /// those.
+    fn row_givers(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
+        let c = self.c;
+        let mut last = None;
+        for &(k, x) in &c.plans.templates[t.index()].plan(e).entry_elems {
+            let (EntryOf::StyleOf(p) | EntryOf::HiddenWith(p)) = x else {
+                continue;
+            };
+            if c.plans.refs[p.index()].names_gathered() != gathered {
+                if !gathered && self.rows_waiting.last() != Some(&(t, e)) {
+                    self.rows_waiting.push((t, e));
+                }
+                continue;
+            }
+            if let EntryOf::HiddenWith(_) = x {
+                if last.replace(p) != Some(p)
                     && let (At::Comp(of), None, _) = self.resolve(p, t)
                 {
                     self.view_reads_hides(of);
                 }
+                continue;
             }
-            let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
             // A row a reference gives takes the style of what it names
             // (`EntryOf::StyleOf`), as the build gives it.
-            for (k, p) in styles {
-                let Some(&row) = kids.get(k as usize) else {
-                    continue;
-                };
-                let (At::Comp(of), None, _) = self.resolve(p, t) else {
-                    continue;
-                };
-                let ty = self.component_type(row);
-                if self.component_type(of) != ty {
-                    continue;
-                }
-                if let Some(pi) = ty.style_prop() {
-                    let (s, from) = (self.slot(row, pi), self.slot(of, pi));
-                    self.set(s, Def::Alias(from));
-                }
+            let Some(&row) = self.elem_children[&(t, e)].get(k as usize) else {
+                continue;
+            };
+            let (At::Comp(of), None, _) = self.resolve(p, t) else {
+                continue;
+            };
+            let ty = self.component_type(row);
+            if self.component_type(of) != ty {
+                continue;
             }
-            self.elem_children.insert((t, e), kids);
+            if let Some(pi) = ty.style_prop() {
+                let (s, from) = (self.slot(row, pi), self.slot(of, pi));
+                self.set(s, Def::Alias(from));
+            }
         }
     }
 

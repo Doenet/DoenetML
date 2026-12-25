@@ -6215,6 +6215,108 @@ fn a_reader_of_many_items_at_load_is_drawn() {
     }
 }
 
+#[test]
+fn rows_written_in_a_table_are_drawn_as_one_tabular() {
+    // table.rows (#1335): where the first of them is, the rest of the
+    // table's content around it.
+    let doc = load(
+        r#"<table name="t"><title>F</title><p name="a">x</p><row name="r"><cell>A</cell></row><p name="b">y</p><row name="s"><cell>B</cell><cell>C</cell></row></table>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let kids = |e: &serde_json::Value| -> Vec<u64> {
+        e["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c["id"].as_u64())
+            .collect()
+    };
+    let json = serde_json::to_value(&root).unwrap();
+    let id = |name: &str| u64::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let drawn = kids(&json["elements"][id("t").to_string()]);
+    let tabular = drawn[1];
+    assert_eq!(drawn, [id("a"), tabular, id("b")]);
+    let tabular = &json["elements"][tabular.to_string()];
+    assert_eq!(tabular["name"], "tabular");
+    assert_eq!(kids(tabular), [id("r"), id("s")]);
+}
+
+#[test]
+fn a_collect_gathers_containers_whole() {
+    // collect.component-type (#3846): content of any tag that is what it
+    // holds, with no number or state of its own.
+    for (tag, content, shown) in [
+        (
+            "row",
+            "<tabular><row><cell>$x</cell><cell>b</cell></row></tabular>",
+            "2b",
+        ),
+        (
+            "cell",
+            "<tabular><row><cell>$x</cell><cell>b</cell></row></tabular>",
+            "2b",
+        ),
+        (
+            "tabular",
+            "<tabular><row><cell>$x</cell></row></tabular>",
+            "2",
+        ),
+        ("em", "<em>a $x</em>", "a 2"),
+        ("blockQuote", "<blockQuote><p>$x</p></blockQuote>", "2"),
+        ("md", "<md><mrow>x^{$x}</mrow><mrow>2</mrow></md>", "x^{2}2"),
+        (
+            "sideBySide",
+            "<sideBySide><p>$x</p><p>b</p></sideBySide>",
+            "2b",
+        ),
+        ("graph", "<graph><point>($x,1)</point></graph>", "(2, 1)"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="x" prefill="2"><label>x</label></mathInput><setup><group name="g">{content}</group></setup>
+            <div name="q"><collect from="$g" componentType="{tag}"/></div>"#
+        ))
+        .unwrap();
+        let text = |d: &Document| d.rendered_text(d.resolve_path("q").unwrap());
+        assert_eq!(text(&doc), shown, "{tag}");
+        let x = doc.resolve_path("x").unwrap();
+        let value = doc.parse_math_for(x, "3").unwrap();
+        let cell = doc.prop_cells(x, "expr").unwrap()[0];
+        doc.request(&[Request { cell, value }]);
+        assert_eq!(text(&doc), shown.replacen('2', "3", 1), "{tag}");
+    }
+}
+
+#[test]
+fn what_a_collect_gathers_from_a_setup_is_drawn_as_unpruned() {
+    // What a gathered container holds is read by its copy alone.
+    for (tag, content) in [
+        (
+            "p",
+            r#"<p><mathInput name="i" prefill="2"/> <number>$i+1</number> <text styleNumber="$i">t</text></p>"#,
+        ),
+        (
+            "graph",
+            r#"<numberInput name="n" prefill="2"/><graph xMax="$n"><point>($n,1)</point><line labelIsName through="(1,$n) (3,4)"><label>l</label></line></graph>"#,
+        ),
+        (
+            "p",
+            r#"<p><group name="h"><em>a</em></group><collect from="$h" componentType="em"/></p>"#,
+        ),
+    ] {
+        let src = format!(
+            r#"<setup><group name="g">{content}</group></setup><div><collect from="$g" componentType="{tag}"/></div>"#
+        );
+        let sent = |doc: Document| serde_json::to_value(view(&doc, DisplayFlags::default()).1);
+        assert_eq!(
+            sent(load(&src).unwrap()).unwrap(),
+            sent(load_unpruned(&src).unwrap()).unwrap(),
+            "{content}"
+        );
+    }
+}
+
 /// A curve of any kind of function sends the PreFigure conversion its
 /// formula, which its samples don't read where the function is evaluated by
 /// its pieces: kept when the document is pruned. One with no formula at all
@@ -6332,4 +6434,96 @@ fn a_hidden_item_after_a_list_input_is_the_one_not_drawn() {
         let maths = names.iter().filter(|n| *n == "math").count();
         assert_eq!(maths, n, "{items}: {names:?}");
     }
+}
+
+/// A graph of an interpolated function sends its spline, however the
+/// function is given, as the current core's `fDefinitions` (CORE-REQUESTS
+/// row 191), and is drawn; each coordinate of a parametric curve its own,
+/// with its domain.
+#[test]
+fn a_curve_of_an_interpolated_function_sends_its_spline() {
+    let src = r#"<setup><function name="f" through="(0,0) (1,2) (3,1)"/>
+        <function name="d" through="(0,0) (1,2)" domain="[0,1]"/></setup>
+        <graph><function name="own" through="(0,0) (1,2) (3,1)"/>
+        <function name="extended" extend="$f"/>
+        <function name="wrapped">$f</function>
+        <curve name="named">$f</curve>
+        <curve name="flipped" flipFunction>$f</curve>
+        <curve name="inside"><function>$f</function></curve>
+        <curve name="written"><function through="(0,0) (1,2) (3,1)"/></curve>
+        <equilibriumCurve name="equilibrium">$f</equilibriumCurve>
+        <curve name="tuple">($f,$d)</curve>
+        <curve name="two"><function>$f</function><function through="(0,0) (1,2)" domain="[0,1]"/></curve>
+        <curve name="scaled"><function through="(0,0) (1,2) (3,1)" xScale="2"/></curve></graph>"#;
+    // The JS core's.
+    let spline = serde_json::json!({
+        "functionType": "interpolated",
+        "xs": [-1, 0, 1, 3, 4],
+        "coeffs": [[-4, 4, 0, 0], [0, 4, -2, 0], [2, 0, -0.25, 0], [1, -1, 0, 0]],
+        "domain": null,
+    });
+    let line = serde_json::json!({
+        "functionType": "interpolated",
+        "xs": [-1, 0, 1, 2],
+        "coeffs": [[-2, 2, 0, 0], [0, 2, 0, 0], [2, 2, 0, 0]],
+        "domain": [["interval", ["tuple", 0.0, 1.0], ["tuple", true, true]]],
+    });
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let sent = |name: &str| props(element(&root, &view, &doc, name)).clone();
+        for name in [
+            "own",
+            "extended",
+            "wrapped",
+            "named",
+            "flipped",
+            "inside",
+            "written",
+            "equilibrium",
+        ] {
+            assert_eq!(
+                sent(name)["fDefinitions"],
+                serde_json::json!([spline]),
+                "{name}"
+            );
+        }
+        for name in ["tuple", "two"] {
+            let p = sent(name);
+            assert_eq!(p["curveType"], "parameterization", "{name}");
+            assert_eq!(
+                p["fDefinitions"],
+                serde_json::json!([spline, line]),
+                "{name}"
+            );
+        }
+        assert_eq!(
+            sent("scaled")["fDefinitions"][0]["xs"],
+            serde_json::json!([-2, 0, 1, 3, 5])
+        );
+        for name in ["named", "flipped", "inside", "written", "tuple", "two"] {
+            let p = sent(name);
+            let vertices = p["numericalVertices"].as_array().unwrap();
+            assert!(
+                vertices
+                    .iter()
+                    .any(|v| v[0].is_number() && v[1].is_number()),
+                "{name}: no sample has a value"
+            );
+        }
+    }
+}
+
+/// A domain with one end is sent with its infinite end as the math tree
+/// writes it, which the PreFigure drawing reads.
+#[test]
+fn a_curve_sends_a_domain_with_one_end() {
+    let doc = load(
+        r#"<graph><curve name="c"><function domain="[0,infinity)">x^2</function></curve></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "c"))["fDefinitions"][0]["domain"],
+        serde_json::json!([["interval", ["tuple", 0.0, {"$": "Inf"}], ["tuple", true, false]]])
+    );
 }

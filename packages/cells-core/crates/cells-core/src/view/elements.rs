@@ -878,7 +878,9 @@ fn container_tag(division_type: &str) -> &'static str {
 /// the current core's `titleColor`: its heading color for the state its
 /// credit puts it in, `completed` at full credit, `inProgress` above none,
 /// else `notStarted`; in the light theme and the dark one. Its credit is
-/// its progress, or its credit with `completedColorRequiresCredit`.
+/// its progress, or its credit with `completedColorRequiresCredit`; none,
+/// whatever is inside it, unless it keeps track of its own: it aggregates
+/// its scores, or is a step of a cascade (`tracksProgress`).
 fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let Some(colors) = r
         .doc
@@ -887,15 +889,27 @@ fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     else {
         return;
     };
-    let credit_prop = if flag(r.doc, c, "completedColorRequiresCredit") {
+    // As written, else as on the nearest section around it that writes it.
+    let requires_credit = std::iter::successors(Some(c), |&at| r.doc.parent(at))
+        .find(|&at| {
+            r.doc
+                .attr_text(at, "completedColorRequiresCredit")
+                .is_some()
+        })
+        .is_some_and(|at| flag(r.doc, at, "completedColorRequiresCredit"));
+    let credit_prop = if requires_credit {
         "creditAchieved"
     } else {
         "creditAchievedForProgress"
     };
-    let credit = if prop_cell(r.doc, c, credit_prop).is_some() {
-        r.num(c, credit_prop)
-    } else {
-        0.0
+    let step = shown_parent(r.doc, c).is_some_and(|p| is_tag(r.doc, p, "cascade"));
+    let mut given = |prop: &str| prop_cell(r.doc, c, prop).map_or(0.0, |_| r.num(c, prop));
+    let tracks = step || given("aggregateScores") == 1.0;
+    // One with nothing to score has all its credit, though no progress; its
+    // progress is never below its credit otherwise.
+    let credit = match tracks {
+        true => given(credit_prop).max(given("creditAchieved")),
+        false => 0.0,
     };
     // The states in the order of the colors (`style/headings.rs`).
     let state = if credit == 1.0 {

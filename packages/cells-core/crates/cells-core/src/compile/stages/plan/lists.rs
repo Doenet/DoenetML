@@ -74,8 +74,19 @@ impl<'a> Planning<'a> {
     /// contributes among a list's children. A read of a sequence is
     /// recorded, so a box it names boxes `e` (ADR 0032).
     pub(super) fn splice(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Splice {
-        let points = self.rd.own_row(t, e).component_type.lists_points();
-        let splice = self.splice_within(t, p, &mut Vec::new(), points);
+        let ty = self.rd.own_row(t, e).component_type;
+        let points = ty.lists_points();
+        let mut splice = self.splice_within(t, p, &mut Vec::new(), points);
+        // One list by an index that may name none (`$r[$i]`): of a missing
+        // one each entry is missing, and so is their sum; how many it lists
+        // is what an index past the end changes, so nothing else splices it.
+        if splice == Splice::Value
+            && ty.reduces()
+            && let Some(at) = self.indexed_list(t, p, false)
+            && let Some(n) = self.indexed_len(at, &mut Vec::new(), false)
+        {
+            splice = Splice::Entries(n);
+        }
         if splice != Splice::Value {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
@@ -499,11 +510,113 @@ impl<'a> Planning<'a> {
         if let ChoiceItem::Entries(n) = self.choice_entries(t, p, visiting, points) {
             return Splice::Entries(n);
         }
+        // One iteration's list, or one list gathered, is that list
+        // (LISTS-2.4).
+        if let Some(at) = self.indexed_list(t, p, true)
+            && let Some(n) = self.indexed_len(at, visiting, points)
+        {
+            return Splice::Entries(n);
+        }
         // A reference that names nothing is one missing entry.
         match self.fixed_target(t, p) {
             Some(at) => self.splice_at(p, at, visiting, points),
             None => Splice::Value,
         }
+    }
+
+    /// The element reference `p` of template `t` names whole through an
+    /// index into a repeat (`$r[2]`, `$r[$i].l`), the same DoenetML in every
+    /// iteration, or a literal one into what a collect gathers (`$c[2]`),
+    /// where the DoenetML fixes it. None for any other reference, and,
+    /// where `certain`, for an index into a repeat that is no literal within
+    /// the count written.
+    fn indexed_list(&self, t: TemplateId, p: RefId, certain: bool) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        let mut at = self.rd.template_up(t, plan.hops);
+        let (mut last, mut indexed) = (None, false);
+        for step in &plan.steps {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                Step::Iter(ip) => {
+                    let Body::Repeat { template } = self.rd.own_row(at, last?).body else {
+                        return None;
+                    };
+                    if certain {
+                        let k = usize::try_from(ip.constant_value()?).ok()?;
+                        let n = self.items_written(at, last?, &mut Vec::new(), false)?;
+                        if !(1..=n).contains(&k) {
+                            return None;
+                        }
+                    }
+                    (at, last, indexed) = (template, None, true);
+                }
+                Step::Item(Collection::Gathered, ip) => {
+                    let k = usize::try_from(ip.constant_value()?).ok()?;
+                    let found = self.rd.gathered_lists(at, last?)?;
+                    let (bt, x) = *found.get(k.checked_sub(1)?)?;
+                    (at, last, indexed) = (bt, Some(x), true);
+                }
+                _ => return None,
+            }
+        }
+        if !indexed {
+            return None;
+        }
+        match last {
+            Some(x) => Some((at, x)),
+            None => Some((at, self.rd.one_elem(at)?)),
+        }
+    }
+
+    /// The type of the one list reference `p` of template `t` names whole
+    /// by an index into a repeat ([`Self::indexed_list`]).
+    pub(super) fn names_indexed_list(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let (rt, x) = self.indexed_list(t, p, false)?;
+        let ty = self.rd.referent_row(rt, x).component_type;
+        (is_value_list(ty, false) || is_value_list(ty, true)).then_some(ty)
+    }
+
+    /// Reference `p` of template `t` by an index into a repeat whose
+    /// iterations each hold one repeat or collect (`$r[2]`): that one, named
+    /// after the index, so what reads its items does.
+    fn name_held_collection(&mut self, t: TemplateId, p: RefId) {
+        if matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iter(_)))
+            && let Some((rt, x)) = self.indexed_list(t, p, false)
+            && matches!(
+                self.rd.referent_row(rt, x).body,
+                Body::Repeat { .. } | Body::Collect { .. }
+            )
+        {
+            self.ar.refs[p.index()].steps.push(Step::Elem(x));
+        }
+    }
+
+    /// The template and the element reference `p` of template `t` names
+    /// whole, by names alone or through an index into a repeat.
+    pub(super) fn whole_elem(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        if plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return Some((self.rd.template_up(t, plan.hops), x));
+        }
+        self.indexed_list(t, p, false)
+    }
+
+    /// How many entries value list `at` ([`Self::indexed_list`]) has.
+    fn indexed_len(
+        &self,
+        (rt, x): (TemplateId, ElemId),
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Option<usize> {
+        is_value_list(self.rd.referent_row(rt, x).component_type, points)
+            .then(|| self.list_len(rt, x, visiting, points))
+            .flatten()
     }
 
     /// The list reference `p` of template `t` stands for, where it names
@@ -725,7 +838,8 @@ impl<'a> Planning<'a> {
         let ty = self.rd.referent_row(rt, x).component_type;
         // A choice input's `choiceTexts` (or `choiceOrder`), one per
         // choice: as many entries as the choices written in it, when
-        // nothing else (a repeat, a shuffle) gives it choices (#2995).
+        // nothing else (a repeat, a shuffle) gives it choices (#2995); its
+        // label and descriptions give none.
         if let Some(rp) = plan.prop
             && rp.of == ty
             && plan.entries.is_empty()
@@ -733,10 +847,12 @@ impl<'a> Planning<'a> {
                 if matches!(ty.response(), Some(crate::components::ResponseKind::Index(_)))
                     && crate::components::ListShape::new(ty, None).sequence_is_full(i))
         {
-            let kids = self.rd.elem_children(rt, x);
+            let type_of = |k: ElemId| self.rd.own_row(rt, k).component_type;
+            let mut kids = self.rd.elem_children(rt, x);
+            kids.retain(|&k| !crate::components::DESCRIBING.contains(&type_of(k)));
             let choices = kids
                 .iter()
-                .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == "choice")
+                .filter(|&&k| type_of(k).tag() == "choice")
                 .count();
             return if choices == kids.len() && choices > 0 {
                 Splice::Entries(choices)
@@ -951,9 +1067,18 @@ impl<'a> Planning<'a> {
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return None;
         };
-        let (rt, x) = self
-            .rd
-            .linked_member(&self.ar, self.rd.template_up(t, plan.hops), x);
+        self.items_written(self.rd.template_up(t, plan.hops), x, visiting, points)
+    }
+
+    /// [`Self::written_items`] of repeat `x` of template `t`.
+    fn items_written(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> Option<usize> {
+        let (rt, x) = self.rd.linked_member(&self.ar, t, x);
         // One in error is the one blank (DIAGNOSTICS-2.5).
         if self.tables[rt.index()].is_box(x) {
             return Some(1);
@@ -987,7 +1112,8 @@ impl<'a> Planning<'a> {
     ) -> Option<usize> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, x);
-        if !tag_of(d, row).is_some_and(|tag| tag == "repeat") {
+        // One the compile makes itself writes no `for`.
+        if row.node == NodeId::NONE || !tag_of(d, row).is_some_and(|tag| tag == "repeat") {
             return None;
         }
         let [m] = super::repeat_literal::refs_of_for(d, row.attr_node(d, "for"))?[..] else {
@@ -1284,6 +1410,7 @@ impl<'a> Planning<'a> {
             if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece {
                 if matches!(piece, ListPiece::Reference(_)) {
                     self.rd.name_chosen(&mut self.ar, t, p);
+                    self.name_held_collection(t, p);
                 }
                 if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);
@@ -1432,11 +1559,14 @@ impl<'a> Planning<'a> {
                     // A reference to a repeat whose iterations each hold a
                     // collection would make its items lists: an error at
                     // the reference, which shows the blank (LISTS-2.11).
-                    None if self.repeat_of_collections(t, p) => {
-                        let plan = &self.ar.refs[p.index()];
-                        if plan.node != NodeId::NONE {
-                            let shown = format!("`${}`", display_of(self.rd.dast, plan));
-                            self.ar.error_at(plan.node, &Error::RepeatOfLists(shown));
+                    // So would a collect of lists, but in a typed list,
+                    // which joins what each lists.
+                    None if let Some(error) = self.list_of_lists(t, p)
+                        && (!converts || matches!(error, Error::RepeatOfLists(_))) =>
+                    {
+                        let node = self.ar.refs[p.index()].node;
+                        if node != NodeId::NONE {
+                            self.ar.error_at(node, &error);
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
@@ -1800,12 +1930,39 @@ impl<'a> Planning<'a> {
             .filter(|_| ty.entry_row().is_some() || ty.lists_items())
     }
 
+    /// The error of reading one by one the items of what reference `p` of
+    /// template `t` names by its path alone, where each is a list: a repeat
+    /// ([`Self::repeat_of_collections`]) or a collect of lists (LISTS-2.11).
+    pub(super) fn list_of_lists(&self, t: TemplateId, p: RefId) -> Option<Error> {
+        let plan = &self.ar.refs[p.index()];
+        let shown = || format!("${}", display_of(self.rd.dast, plan));
+        if self.repeat_of_collections(t, p) {
+            return Some(Error::RepeatOfLists(format!("`{}`", shown())));
+        }
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let Body::Collect { component_type } = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        (is_value_list(component_type, false) || is_value_list(component_type, true))
+            .then(|| Error::CollectOfLists(format!("`{}`", shown()), shown()))
+    }
+
     /// Whether reference `p`, planned from template `t`, names a repeat
     /// by its path alone whose iterations each hold a collection
     /// ([`Self::is_collection`]): its items would be lists (LISTS-2.11).
     fn repeat_of_collections(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        // Through an index (`$r[2].l`) it names one component.
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return false;
         }
         let Some(&Step::Elem(x)) = plan.steps.last() else {
@@ -2496,6 +2653,17 @@ impl<'a> Planning<'a> {
         // Entry `k` of an answer's whole record is its response `k`.
         if let Some(one) = self.rd.record_entry(&self.ar, t, p, k) {
             return self.ar.push_ref(one);
+        }
+        // Entry `k` of one iteration's list, or of one gathered.
+        if let Some((rt, x)) = self.indexed_list(t, p, false) {
+            let ty = self.rd.referent_row(rt, x).component_type;
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width: ty.list_width().max(1) as u8,
+            });
+            return self.ar.push_ref(plan);
         }
         // An entry of a wrapper of one is its component's (LISTS-2.4).
         let p = self.through_one(t, p).unwrap_or(p);

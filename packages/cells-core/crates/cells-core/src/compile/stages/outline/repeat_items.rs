@@ -221,6 +221,31 @@ impl Outlining<'_> {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
             };
+            // One list by an index, an iteration's or a gathered one
+            // (`$r[2]`): each of its entries, as beside others.
+            let plan = &self.ar.refs[p.index()];
+            let indexed_list = plan.prop.is_none()
+                && plan.entries.is_empty()
+                && plan.steps.iter().any(|s| {
+                    matches!(
+                        s,
+                        Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                    )
+                })
+                && rd
+                    .ref_target_type(&self.ar, t, p)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|ty| crate::compile::stages::plan::is_value_list(ty, false));
+            if indexed_list {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                }
+                continue;
+            }
             let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
                 continue;
             };
@@ -392,8 +417,18 @@ impl Outlining<'_> {
             };
             let names_list = match self.ar.refs[p.index()].prop {
                 None => true,
-                Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
+                Some(rp) => {
+                    rp.of == ty && matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+                }
             };
+            // Over a shape's points, a point each (#2989).
+            let points = self.ar.refs[p.index()].prop.is_some_and(|rp| {
+                rp.of == ty
+                    && match rp.sel {
+                        PropSel::TableList => ty.table_points().is_some(),
+                        sel => ty.lists_points() && sel == PropSel::At(PropAt::List),
+                    }
+            });
             if !names_list && !live_sequence {
                 continue;
             }
@@ -436,7 +471,9 @@ impl Outlining<'_> {
             if ordered == Some(Role::ListPoint.ty()) {
                 self.settled.point_orders.insert((rt, re));
             }
-            let item = if ordered.is_some() {
+            let item = if points {
+                Some(Role::ListPoint.ty())
+            } else if ordered.is_some() {
                 ordered
             } else if live_sequence {
                 let entry = self.ar.refs[p.index()]

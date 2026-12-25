@@ -1193,7 +1193,9 @@ impl Reader<'_> {
                 continue;
             }
             if d.kind(n) != NodeKind::Element || decl.groups.is_empty() {
-                content.push(n);
+                if !self.adds_no_choice(ar, t, scope, n, decl, tag) {
+                    content.push(n);
+                }
                 continue;
             }
             let tag = d.str(n);
@@ -1301,6 +1303,63 @@ impl Reader<'_> {
             }
         };
         Ok(children)
+    }
+
+    /// Whether `n`, a child of an input of choices (`decl`, written as
+    /// `tag`), is a bare reference to a choice: whether that one was
+    /// submitted, not the choice, so it adds none to the input, a warning
+    /// at it (`doenet-w0210`, choiceInput.choice-reference, #2097).
+    fn adds_no_choice(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+        decl: &ChildrenDecl,
+        tag: &str,
+    ) -> bool {
+        let d = self.dast;
+        let Some(choice) = choice_of(decl).filter(|_| self.names_a_choice(ar, t, scope, n)) else {
+            return false;
+        };
+        let choice = choice.tag();
+        let reference = format!("${}", d.macro_display(n));
+        let message = format!(
+            "`{reference}` is whether that `<{choice}>` was submitted, not the choice, so it \
+             adds no choice to this `<{tag}>`. To include the choice, write \
+             `<{choice} copy=\"{reference}\"/>`."
+        );
+        ar.warn_with(
+            n,
+            "doenet-w0210",
+            &message,
+            [("reference", reference)].into(),
+        );
+        true
+    }
+
+    /// Whether `n`, planned from `scope` of `t`, is a bare reference to a
+    /// `<choice>`, and not to a property of one (`$c.selected`).
+    pub(in crate::compile) fn names_a_choice(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        n: NodeId,
+    ) -> bool {
+        let d = self.dast;
+        if d.kind(n) != NodeKind::Macro || d.macro_has_index(n) {
+            return false;
+        }
+        let Ok(p) = self.plan_ref_naming(ar, t, scope, n) else {
+            return false;
+        };
+        self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+            let el = &self.outlined(rt).elems[re.index()];
+            el.component_type.plays(Role::Choice)
+                && el.name != StrId::NONE
+                && d.macro_path(n).last() == Some(&el.name)
+        })
     }
 
     /// The members a `<group>` (a type looked through, choosing nothing)
@@ -2154,9 +2213,9 @@ impl Reader<'_> {
                 let p = self.plan_ref(ar, t, scope, m)?;
                 if ar.refs[p.index()].prop.is_some() {
                     return Err(Error::Unsupported(format!(
-                        "{}=\"{}\" must name a component, not a prop of one",
+                        "{}=\"${}\" must name a component, not a property of one",
                         decl.name,
-                        self.attr_text(a).unwrap_or_default()
+                        d.macro_written(m)
                     )));
                 }
                 AttrValue::Ref(p)
@@ -2167,9 +2226,9 @@ impl Reader<'_> {
                     let p = self.plan_ref(ar, t, scope, m)?;
                     if ar.refs[p.index()].prop.is_some() {
                         return Err(Error::Unsupported(format!(
-                            "{}=\"{}\" must name a component, not a prop of one",
+                            "{}=\"${}\" must name a component, not a property of one",
                             decl.name,
-                            self.attr_text(a).unwrap_or_default()
+                            d.macro_written(m)
                         )));
                     }
                     AttrValue::Ref(p)
@@ -2428,6 +2487,12 @@ impl SourceReader<'_> {
             },
         }
     }
+}
+
+/// The type of the choices children `decl` holds, a choice input's.
+pub(in crate::compile) fn choice_of(decl: &ChildrenDecl) -> Option<ComponentType> {
+    let mut types = decl.groups.iter().flat_map(|g| g.types.iter().copied());
+    types.find(|k| k.plays(Role::Choice))
 }
 
 /// Whether element `node` is made with `extend` or `copyWithState`: an

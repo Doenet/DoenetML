@@ -9,7 +9,7 @@ mod choice;
 mod condition;
 mod copies;
 mod ctx;
-mod display;
+pub(in crate::compile) mod display;
 mod entries;
 pub(in crate::compile) mod fix;
 mod items;
@@ -28,9 +28,9 @@ use crate::compile::*;
 use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
+pub(crate) use crate::compile::read::Numbers;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
-pub(crate) use ctx::Numbers;
 pub(crate) use ctx::PlanCtx;
 pub(crate) use ctx::Reached;
 pub(crate) use ctx::math_latex;
@@ -1502,10 +1502,15 @@ impl<'a> Planning<'a> {
             None => "only what owns it makes it".to_string(),
         };
         if !held {
-            self.ar.warn(
+            self.ar.warn_with(
                 row.node,
                 "doenet-w0107",
                 &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
+                std::collections::BTreeMap::from([
+                    ("componentType", parent_tag.to_string()),
+                    ("children", format!("`<{tag}>`")),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
             );
         }
         // It does nothing, so what it accepts reads as nothing too: its
@@ -1705,6 +1710,9 @@ impl<'a> Planning<'a> {
                     continue;
                 }
                 let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                // Past an end the DoenetML fixes, it names nothing to act on
+                // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
+                self.error_past_fixed_end(t, p);
                 links.push((i as u16, p));
                 if decl.kind == crate::components::AttrKind::Component {
                     break;

@@ -22,9 +22,9 @@ mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx, ODE_FIXED,
-    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
-    SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
+    BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
+    ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
+    SymIdx, SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -616,7 +616,7 @@ impl Program {
     ) {
         for ins in &self.instrs {
             self.step(ins, sym, cells, Some(changed));
-            if !sym.state.exact.is_empty() {
+            if self.has_exact(ins, sym.state) {
                 self.carry_exact(ins, sym, cells, Some(changed));
             }
         }
@@ -627,10 +627,17 @@ impl Program {
     pub fn run_all(&self, sym: &mut SymRun, cells: &mut [f64]) {
         for ins in &self.instrs {
             self.step(ins, sym, cells, None);
-            if !sym.state.exact.is_empty() {
+            if self.has_exact(ins, sym.state) {
                 self.carry_exact(ins, sym, cells, None);
             }
         }
+    }
+
+    /// Whether what `ins` wrote may have an exact number: some cell has one,
+    /// or `ins` reads a coordinate from a math, which may hold one (`2e`).
+    #[inline(always)]
+    pub(crate) fn has_exact(&self, ins: &Instr, state: &SymState) -> bool {
+        !state.exact.is_empty() || matches!(self.sym_kind(&ins.op), Some(SymKind::Coordinate))
     }
 
     /// The exact number of what `ins`, just run, wrote (ADR 0141): scalar
@@ -662,9 +669,24 @@ impl Program {
         };
         let out = ins.out;
         let ops = ops.filter(|_| !state.decimal.contains(&out));
+        // A coordinate read from a math that is no plain number (`2e`,
+        // `1/3`) is that math, simplified, beside its number.
+        let of_math = (matches!(self.sym_kind(&ins.op), Some(SymKind::Coordinate))
+            && !state.decimal.contains(&out)
+            && cells[out.index()].is_finite())
+        .then(|| ins.op.inputs(&self.operands).next())
+        .flatten()
+        .and_then(|c| handle(cells[c.index()]));
         let now = ops.and_then(|(op, a, b)| {
+            let x = exact_at(exact, engine, cells, a);
             let (x, y) = (
-                exact_at(exact, engine, cells, a),
+                // A coordinate computed from a math (`$k+1`): the math.
+                match ins.op {
+                    Op::NumberOrMath(_, math) if x.is_none() => {
+                        exact_at(exact, engine, cells, math)
+                    }
+                    _ => x,
+                },
                 b.and_then(|b| exact_at(exact, engine, cells, b)),
             );
             if x.is_none() && y.is_none() {
@@ -679,6 +701,7 @@ impl Program {
             }?;
             close(engine.evaluate(h, None), number(out)).then_some(h.get())
         });
+        let now = now.or_else(|| Some(engine.exact_of(of_math?)?.get()));
         for k in 1..ins.op.n_out() {
             exact.remove(&out.offset(k));
         }
@@ -1050,6 +1073,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0))
                 .and_then(|h| engine.list_item(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::PointInSpace => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::point_in_space(engine, h, v(1)).to_value(),
+                None => v(0),
+            }
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
@@ -1523,13 +1552,18 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::Applied => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            out[0] = match (handle(vals[0]), handle(vals[2])) {
-                (Some(h), _) if vals[1] == 1.0 => h.to_value(),
+            let formula = handle(vals[0]).filter(|_| vals[1] == 1.0);
+            out[0] = match (formula, handle(vals[2])) {
                 (_, Some(input)) => {
-                    crate::sym::applied::apply(engine, &vals[3..], input).to_value()
+                    crate::sym::applied::apply(engine, &vals[3..], input, formula).to_value()
                 }
-                _ => f64::NAN,
+                (Some(h), None) => h.to_value(),
+                (None, None) => f64::NAN,
             };
+        }
+        SymKind::Unapplied => {
+            out[0] =
+                handle(v(0)).map_or(v(0), |h| crate::sym::applied::shown(engine, h).to_value());
         }
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -1596,14 +1630,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::SubstituteFunction { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            out[0] = eval_function_at(
+            // What applies another function (`sym::applied`) is evaluated
+            // as that has it, a domain's end among it, and shown as its
+            // formula where the input is no number.
+            let applied = handle(vals[9]).is_some_and(|h| crate::sym::applied::has(engine.expr(h)));
+            let expr = if applied { vals[9] } else { vals[7] };
+            let h = eval_function_at(
                 engine,
                 vals[0] == 1.0,
                 substitute_post(vals[1]),
                 &vals[2..6],
-                [vals[6], vals[7], vals[8]],
-                &vals[9..],
-            )
+                [vals[6], expr, vals[8]],
+                &vals[10..],
+            );
+            out[0] = match applied {
+                true => crate::sym::applied::shown(engine, h),
+                false => h,
+            }
             .to_value();
         }
         SymKind::LineCoeffs => {
@@ -1760,6 +1803,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
+                // A function with no formula has no derivative.
+                (Some(h), Some(_)) if engine.is_the_blank(h) => f64::NAN,
                 (Some(h), Some(var)) => engine
                     .over_pieces(h, &mut |engine, h| engine.derivative(h, &var))
                     .to_value(),
@@ -1874,12 +1919,26 @@ fn run_text(
             let n = n as usize;
             let mut order: Vec<usize> = (0..n).collect();
             let t = texts.as_deref();
+            // Blanks go after every value, in the order written (LISTS-2.5).
+            let blank: Vec<bool> = (0..n)
+                .map(|i| {
+                    is_missing(v(i))
+                        || kinds.at(i) == KIND_MATH
+                            && handle(v(i)).is_none_or(|h| engine.is_blank(h))
+                })
+                .collect();
             if (0..n).any(|i| kinds.at(i) == KIND_TEXT) {
                 // A text among them: every one by its text.
                 let words: Vec<String> = (0..n)
                     .map(|i| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     .collect();
-                order.sort_by(|&a, &b| words[a].cmp(&words[b]));
+                order.sort_by(|&a, &b| {
+                    if blank[a] || blank[b] {
+                        blank[a].cmp(&blank[b])
+                    } else {
+                        words[a].cmp(&words[b])
+                    }
+                });
             } else {
                 // Numbers and maths (LISTS-2.5): those with a numerical
                 // value first, by value, a NaN number after them; those
@@ -1900,7 +1959,7 @@ fn run_text(
                             .then(|| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     })
                     .collect();
-                order.sort_by(|&a, &b| match (value[a], value[b]) {
+                let compare = |a: usize, b: usize| match (value[a], value[b]) {
                     (Some(a), Some(b)) => a
                         .is_nan()
                         .cmp(&b.is_nan())
@@ -1908,6 +1967,13 @@ fn run_text(
                     (Some(_), None) => std::cmp::Ordering::Less,
                     (None, Some(_)) => std::cmp::Ordering::Greater,
                     (None, None) => words[a].cmp(&words[b]),
+                };
+                order.sort_by(|&a, &b| {
+                    if blank[a] || blank[b] {
+                        blank[a].cmp(&blank[b])
+                    } else {
+                        compare(a, b)
+                    }
                 });
             }
             for (o, k) in out.iter_mut().zip(order) {
@@ -2487,6 +2553,7 @@ fn run_text(
             latex,
             number,
             rounded,
+            plain,
         } => {
             // As `Document::display_settings` reads one component's own
             // settings: digits and decimals together when either is given.
@@ -2525,6 +2592,7 @@ fn run_text(
                 .filter(|_| !number)
             {
                 Some(h) if latex => engine.display_latex(h, &d),
+                Some(h) if plain => engine.display_plain_text(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
                     if d.show_blanks {
@@ -2536,7 +2604,7 @@ fn run_text(
                 None if latex => d.number_latex(v(1)),
                 // A math's numbers' scripts in Unicode (`1.54 * 10⁻¹⁷`), as
                 // its expression's are; a number's as written.
-                None if number => d.number_text(v(1)),
+                None if number || plain => d.number_text(v(1)),
                 None => crate::sym::display::super_subscripts_to_unicode(&d.number_text(v(1))),
             };
             out[0] = match texts {
@@ -2787,6 +2855,13 @@ pub fn eval_function_at(
         };
     }
     if symbolic {
+        let Some(xs) = xs
+            .into_iter()
+            .map(|x| engine.bounded_input(x))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return blank;
+        };
         let h = engine.substitute_all(e, &names, &xs);
         post.apply(engine, h)
     } else {
