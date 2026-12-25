@@ -530,12 +530,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "<boolean>$u != \"x\"</boolean>"'
             - 'after the load: no info at "<boolean>$u = \"ab\"</boolean>"'
-    cells:
-        ref: "#4370"
-        reason: "no info at a quoted text compared with a text"
-        fails:
-            - 'after the load: no info at "<boolean>$u != \"x\"</boolean>"'
-            - 'after the load: no info at "<boolean>$u = \"ab\"</boolean>"'
 ```
 
 ```yaml case
@@ -552,13 +546,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4369"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'
-            - 'after the load: no info at "<boolean>\"ab\" = $u</boolean>"'
-            - 'after the load: no info at "<boolean>''ab'' = $u</boolean>"'
-    cells:
-        ref: "#4370"
         reason: "no info"
         fails:
             - 'after the load: no info at "<boolean>$u = ''ab''</boolean>"'

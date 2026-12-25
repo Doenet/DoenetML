@@ -590,7 +590,8 @@ fn lists_of_different_lengths_in_the_branches_follow_the_case_shown() {
 
 /// Its items are items of a list or an operator that holds it by that name,
 /// whether the branches' lists are as long or not (LISTS-2.4, #4584); two
-/// of changing lengths in a list are refused, not counted as one item each.
+/// of changing lengths in a list of numbers are packed together, and in one of
+/// another type refused, not counted as one item each.
 #[test]
 fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     let cases = |ty: &str, one: &str| {
@@ -636,7 +637,16 @@ fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
         };
         assert_eq!(text(&doc, "p"), shown);
     }
-    for ty in ["math", "number", "text"] {
+    let mut doc = load(&format!(
+        r#"{}<p name="p"><list type="number" name="w">$cc.x 5 $cc.x</list>|$w.numItems|$w[4]|<sum>$w</sum></p>"#,
+        cases("number", "1")
+    ))
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "2, 3, 5, 2, 3|5|2|15");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1, 5, 1|3|\u{ff3f}|7");
+    for ty in ["math", "text"] {
         let doc = load(&format!(
             r#"{}<p name="p"><list type="{ty}">$cc.x $cc.x</list></p>"#,
             cases(ty, "1")

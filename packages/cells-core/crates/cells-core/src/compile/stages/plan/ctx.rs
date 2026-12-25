@@ -1382,6 +1382,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_with_args(node, code, message, all)
     }
 
+    /// That the element's content isn't used, its attributes giving all it
+    /// would: a warning, or an info where the content reads an input, which
+    /// decides how much it would give (VALUES-2.6, DIAGNOSTICS-2.2, #4608).
+    pub(crate) fn report_unused_content(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        let rd = &self.p.rd;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        if node == NodeId::NONE || !rd.reads_an_input(self.t, scope, rd.dast.children(node)) {
+            self.warn_listing(None, code, message, args, lists);
+            return;
+        }
+        let mut d = Diagnostic::info(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        let lists = lists.into_iter();
+        (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
+        self.p.ar.report(d);
+    }
+
     /// Parameters written as literals that describe no distribution: an
     /// error with the current core's `code` at attribute `attr` when the
     /// element writes it, at the tag otherwise, boxing nothing: what it
@@ -4001,11 +4025,12 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans `p` names whole by a path of
-    /// names alone, as a capped list's items (#3847): a reference to how
-    /// many it gathers, one to each of its first `cap` (`$c[k]`), the
-    /// missing value past its end, and one to each one's `hide`. None for
-    /// anything else.
+    /// The `<collect>` of texts or booleans, or the repeat or sequence of
+    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// items (#3847): a reference to how many it holds; one to each of its
+    /// first `cap` (`$c[k]`), the missing value past its end, or to as many
+    /// as the DoenetML writes, up to what a join reads; and one to each
+    /// one's `hide`, where it has one. None for anything else.
     #[allow(clippy::type_complexity)]
     pub(crate) fn collect_value_items(
         &mut self,
@@ -4023,8 +4048,10 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
-            return None;
+        let component_type = match self.p.rd.referent_row(rt, x).body {
+            Body::Collect { component_type } => component_type,
+            Body::Repeat { .. } => return self.repeat_value_items(p, cap),
+            _ => return None,
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
@@ -4046,6 +4073,48 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.p.ar.push_ref(plan)
             })
             .collect();
+        Some((count, items, hides))
+    }
+
+    /// [`Self::collect_value_items`] of a repeat or a sequence `p` whose
+    /// iterations are each one value.
+    #[allow(clippy::type_complexity)]
+    fn repeat_value_items(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        let count = self.items_count(p)?;
+        let n = self
+            .written_items(p)
+            .filter(|&n| n < crate::limits::MAX_VEC_IN)
+            .unwrap_or(cap);
+        let first = self.item_ref(p, 1)?;
+        if !matches!(
+            self.entry_kind(&ListEntry::Ref(first)),
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
+        ) {
+            return None;
+        }
+        let items = (1..=n)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<Vec<_>>>()?;
+        // The component of each iteration, read for its `hide`.
+        let hides = match self.p.first_repeat_objects(self.t, p, n) {
+            Some((ty, refs)) => ty
+                .resolve_prop("hide")
+                .map(|hide| {
+                    refs.into_iter()
+                        .map(|q| {
+                            let mut plan = self.p.ar.refs[q.index()].clone();
+                            plan.prop = Some(RefProp::of(ty, hide));
+                            self.p.ar.push_ref(plan)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
         Some((count, items, hides))
     }
 
