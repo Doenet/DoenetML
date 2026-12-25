@@ -1331,14 +1331,26 @@ impl<'a> Planning<'a> {
         let mut by_value = Vec::new();
         for tok in toks {
             let Token::Cell(p) = tok else { continue };
-            let Some((tt, e)) = self.rd.static_target(&self.ar, t, *p) else {
-                continue;
+            let (written, ty) = match self.rd.static_target(&self.ar, t, *p) {
+                Some((tt, e)) => (
+                    self.unordered_as_written(tt, e),
+                    self.rd.referent_row(tt, e).component_type,
+                ),
+                // A list by an index is so as the one named is.
+                None if self.rd.names_list_by_index(&self.ar, t, *p)
+                    && self.ar.refs[p.index()].prop.is_none() =>
+                {
+                    match self.rd.ref_target_type(&self.ar, t, *p) {
+                        Ok(Some(ty)) => (None, ty),
+                        _ => continue,
+                    }
+                }
+                None => continue,
             };
-            match self.unordered_as_written(tt, e) {
+            match written {
                 Some(true) => fixed.push(*p),
                 Some(false) => {}
                 None => {
-                    let ty = self.rd.referent_row(tt, e).component_type;
                     if let Some(sel) = ty.resolve_prop("unordered") {
                         let mut plan = self.ar.refs[p.index()].clone();
                         plan.prop = Some(RefProp::of(ty, sel));
@@ -1410,6 +1422,10 @@ impl<'a> Planning<'a> {
                     .rd
                     .attr_text(a)
                     .map(|_| self.rd.attr_on(node, "unordered"));
+            }
+            // An extend of a list by an index is so as the one named is.
+            if self.rd.extends_as_content(t, e) {
+                return None;
             }
             // A type with the setting takes a sole child's (a `<math>`).
             if row.component_type.prop_index("unordered").is_none() {

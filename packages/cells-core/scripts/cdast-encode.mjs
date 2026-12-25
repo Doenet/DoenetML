@@ -13,6 +13,9 @@
 //
 //   optional: u32 nDocs; u32[nDocs] node, sourceDoc (the elements another
 //   document gave, NAMES-1.6; written only when there are some)
+//   optional, after nDocs (then written even when 0): u32 nContents;
+//   u32[nContents] node, string (the source an element's content was
+//   written as, `contentSource`)
 //
 // Node 0 is a synthetic root element whose children are the top-level nodes.
 // Macros use attrStart/attrCount to index the path array. Version 2 added
@@ -68,6 +71,39 @@ class Column {
     }
 }
 
+/** The tags whose content is DoenetML to show or edit, not to
+ * make (the flags `source_content` and `shows_source`). */
+const SOURCE_TAGS = new Set(["codeEditor", "displayDoenetML"]);
+
+/**
+ * The DoenetML the content of element `n` was written as, from its first
+ * child's start to its last one's end, as the JavaScript core reads it
+ * (`childrenPosition`); undefined for an element that isn't one of
+ * `SOURCE_TAGS`, has no child or whose source isn't at hand.
+ * `Dast::from_json` reads the same.
+ */
+function contentSource(n, sources) {
+    if (!SOURCE_TAGS.has(n.name)) return undefined;
+    const placed = (n.children ?? []).filter(
+        (c) =>
+            typeof c.position?.start?.offset === "number" &&
+            typeof c.position?.end?.offset === "number",
+    );
+    const doc = n.source_doc ?? 0;
+    const source = sources?.[doc];
+    if (
+        placed.length === 0 ||
+        typeof source !== "string" ||
+        placed.some((c) => (c.source_doc ?? 0) !== doc)
+    ) {
+        return undefined;
+    }
+    return source.slice(
+        placed[0].position.start.offset,
+        placed[placed.length - 1].position.end.offset,
+    );
+}
+
 /** Thrown by a walk under `refuseParserErrors` at the first error node. */
 const PARSER_ERROR = Symbol("parser error");
 
@@ -118,6 +154,8 @@ function encode(dast, refuseParserErrors) {
     const stack = [];
     /** (element, source document) pairs, in element order. */
     const sourceDocs = [];
+    /** (element, its content's source) pairs, in element order. */
+    const contents = [];
     function pushNode(k, s) {
         kind.push(k);
         nstr.push(s);
@@ -233,6 +271,8 @@ function encode(dast, refuseParserErrors) {
                 if (typeof n.source_doc === "number" && n.source_doc > 0) {
                     sourceDocs.push(id, n.source_doc);
                 }
+                const content = contentSource(n, dast.sources);
+                if (content !== undefined) contents.push(id, content);
                 return id;
             }
             case "text":
@@ -290,6 +330,8 @@ function encode(dast, refuseParserErrors) {
     }
     const root = pushNode(0, str(""));
     setChildren(root, (dast.children ?? []).map(node));
+    // Interned after every other string, as `Dast::from_json` does.
+    for (let i = 1; i < contents.length; i += 2) contents[i] = str(contents[i]);
 
     // The strings' UTF-8 lengths, then the strings themselves encoded in
     // one call into their place in the buffer: a `TextEncoder.encode` per
@@ -314,7 +356,8 @@ function encode(dast, refuseParserErrors) {
         children.length * 4 +
         path.length * 4 * 3 +
         idxCStart.length * 4 * 2 +
-        (sourceDocs.length ? 4 + sourceDocs.length * 4 : 0);
+        (sourceDocs.length || contents.length ? 4 + sourceDocs.length * 4 : 0) +
+        (contents.length ? 4 + contents.length * 4 : 0);
     const buf = new ArrayBuffer(size);
     const u8 = new Uint8Array(buf);
     // Every u32 run starts at a multiple of 4, so a `Uint32Array` over the
@@ -378,11 +421,18 @@ function encode(dast, refuseParserErrors) {
         pos += arr.length * 4;
     }
     // The elements another document gave, only when there are some.
-    if (sourceDocs.length) {
+    if (sourceDocs.length || contents.length) {
         put([sourceDocs.length / 2], pos);
         pos += 4;
         put(sourceDocs, pos);
         pos += sourceDocs.length * 4;
+    }
+    // The content some elements were written as, only when there is some.
+    if (contents.length) {
+        put([contents.length / 2], pos);
+        pos += 4;
+        put(contents, pos);
+        pos += contents.length * 4;
     }
     return u8;
 }
