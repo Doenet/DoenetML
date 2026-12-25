@@ -1957,16 +1957,19 @@ pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::Node
     let is_macro = |c: &NodeId| dast.kind(*c) == NodeKind::Macro;
     let mut given = Vec::new();
     let mut writes = false;
-    let mut types: Vec<ComponentType> = Vec::new();
-    for n in NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element) {
+    let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
+    let by_reference = |a: &crate::dast::AttrId| dast.attr_children(*a).iter().any(is_macro);
+    for n in elements() {
+        // Most elements write no reference, and give nothing.
+        let holds_one = dast.children(n).iter().any(is_macro);
+        if !holds_one && !dast.attrs(n).any(|a| by_reference(&a)) {
+            continue;
+        }
         let Some(ty) = ComponentType::from_tag(dast.str(n)) else {
             continue;
         };
-        if !types.contains(&ty) {
-            types.push(ty);
-        }
-        writes |= ty.is_input() && dast.children(n).iter().any(is_macro);
-        for a in (dast.attrs(n)).filter(|&a| dast.attr_children(a).iter().any(is_macro)) {
+        writes |= ty.is_input() && holds_one;
+        for a in dast.attrs(n).filter(by_reference) {
             let written = dast.attr_name(a);
             writes |= ["target", "bindValueTo"]
                 .iter()
@@ -1976,6 +1979,12 @@ pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::Node
         }
     }
     if writes {
+        let mut types: Vec<ComponentType> = Vec::new();
+        for ty in elements().filter_map(|n| ComponentType::from_tag(dast.str(n))) {
+            if !types.contains(&ty) {
+                types.push(ty);
+            }
+        }
         let mut named: Vec<&'static str> = Vec::new();
         for n in NodeId::below(dast.len()).filter(is_macro) {
             for &part in dast.macro_path(n) {
@@ -2262,8 +2271,6 @@ pub(crate) const CLOSED: &[ComponentType] = {
 mod anchored_tests {
     use super::*;
 
-    /// [`ANCHORED`] is each type a graph draws at its anchor that has no
-    /// `draggable` of its own.
     /// A name is this type's own derived prop, drawn echoes aside, before
     /// one every type has: in each type, for each name of the table.
     #[test]
@@ -2286,6 +2293,8 @@ mod anchored_tests {
         }
     }
 
+    /// [`ANCHORED`] is each type a graph draws at its anchor that has no
+    /// `draggable` of its own.
     #[test]
     fn anchored_is_each_anchored_type_with_no_drag_flag() {
         let want: Vec<_> = ComponentType::ALL
