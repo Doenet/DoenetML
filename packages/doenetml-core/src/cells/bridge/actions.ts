@@ -1049,11 +1049,11 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
     ]),
     // graph-regions viewer group
     // A cobweb vertex's drag (the current core's `movePolyline`, which its
-    // `draggable` gates): the vertex asked for where it was dropped, which
-    // the core attracts to where it belongs.
+    // `draggable` and `verticesDraggable` gate): the vertex asked for where
+    // it was dropped, which the core attracts to where it belongs.
     cobwebPolyline: {
         movePolyline: (t, c, { pointCoords }) =>
-            allows(t, c, "draggable")
+            allows(t, c, "draggable") && allows(t, c, "verticesDraggable")
                 ? movePoints(
                       vertexMoves(cobwebVertexCells(t, c), pointCoords ?? {}),
                   )

@@ -568,3 +568,91 @@ fn a_running_sum_over_a_list_reads_each_entry_at_its_place() {
         sums.join(", ")
     );
 }
+
+/// A `<searchSorted>` whose items a reader empties finds no place, 0, for
+/// one target and for several (searchSorted.nothing-to-search).
+#[test]
+fn a_search_among_no_items_for_now_finds_no_place() {
+    let mut doc = load(
+        r#"<mathInput name="mi" list prefill="1"/><numberInput name="n" value="1"/>
+           <sequence name="s" length="$n"/>
+           <p name="a"><searchSorted target="2">$mi</searchSorted></p>
+           <p name="b"><searchSorted target="0 2">$s</searchSorted></p>
+           <p name="c"><searchSorted target="2">$s</searchSorted></p>
+           <p name="d"><searchSorted target="2" allowUnsorted>$mi</searchSorted></p><p name="e"><count>$mi</count></p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document| ["a", "b", "c", "d", "e"].map(|p| common::text(doc, p));
+    assert_eq!(shown(&doc), ["2", "1, 2", "2", "2", "1"]);
+    type_into(&mut doc, "mi", "");
+    common::set(&mut doc, "n", "value", 0.0);
+    assert_eq!(shown(&doc), ["0", "0, 0", "0", "0", "0"]);
+}
+
+/// An operator that finds a position among a list input's entries finds it
+/// among them, however many are entered, not among one value that is their
+/// list.
+#[test]
+fn a_position_is_found_among_what_a_list_input_holds() {
+    let mut doc = load(
+        r#"<mathInput name="ml" list prefill="1,3,5"/>
+           <p name="p"><indexOf target="3">$ml</indexOf>|<searchSorted target="4">$ml</searchSorted>|<argMax>$ml</argMax>|<argMin>$ml</argMin>|<indexOf target="3 5">$ml</indexOf>|<indexOf target="7">9 $ml 7</indexOf></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2|3|3|1|2, 3|5");
+    type_into(&mut doc, "ml", "3,x,7");
+    assert_eq!(common::text(&doc, "p"), "1|0|2|1|1, 0|4");
+    type_into(&mut doc, "ml", "");
+    assert_eq!(common::text(&doc, "p"), "0|0|0|0|0, 0|2");
+}
+
+/// What a list input holds is a list's items to every operator that takes
+/// one, alone or beside others, however many are entered (LISTS-2.5).
+#[test]
+fn a_list_input_s_entries_are_an_operator_s_items() {
+    for (op, shows) in [
+        ("<sort>$ml</sort>", ["1, 3, 5", "3, x", "", "2, 4, 9, 9"]),
+        (
+            "<sort>$ml 4</sort>",
+            ["1, 3, 4, 5", "3, 4, x", "4", "2, 4, 4, 9, 9"],
+        ),
+        ("<sum>$ml 4</sum>", ["13", "3 + x + 4", "4", "28"]),
+        ("<max>$ml 4</max>", ["5", "max(3, x, 4)", "4", "9"]),
+        ("<median>$ml 4</median>", ["3.5", "NaN", "4", "4"]),
+        ("<count>$ml</count>", ["3", "2", "0", "4"]),
+        ("<count>$ml 4</count>", ["4", "3", "1", "5"]),
+        ("<tally>$ml</tally>", ["1, 1, 1", "1, 1", "", "1, 1, 2"]),
+        (
+            r#"<tally categories="3 9">$ml</tally>"#,
+            ["1, 0", "1, 0", "0, 0", "0, 2"],
+        ),
+        (
+            "<sortIndices>$ml</sortIndices>",
+            ["3, 2, 1", "1, 2", "", "1, 4, 2, 3"],
+        ),
+        (
+            "<cumulativeSum>$ml</cumulativeSum>",
+            ["5, 8, 9", "3, 3 + x", "", "2, 11, 20, 24"],
+        ),
+        (
+            r#"<indexOf target="$ml">5 3 1</indexOf>"#,
+            ["1, 2, 3", "2, 0", "", "0, 0, 0, 0"],
+        ),
+        (
+            r#"<searchSorted target="$ml">1 3 5</searchSorted>"#,
+            ["3, 2, 1", "2, 0", "", "2, 4, 4, 3"],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="ml" list prefill="5,3,1"/><p name="p">{op}</p>"#
+        ))
+        .unwrap();
+        let mut out = vec![common::text(&doc, "p")];
+        for typed in ["3,x", "", "2,9,9,4"] {
+            type_into(&mut doc, "ml", typed);
+            out.push(common::text(&doc, "p"));
+        }
+        assert_eq!(out, shows, "{op}");
+        assert_eq!(errors(&doc), Vec::<String>::new(), "{op}");
+    }
+}

@@ -3056,6 +3056,13 @@ impl Engine {
         }
     }
 
+    /// Whether `h` may be nothing at all: the blank, or one cell's number,
+    /// which may be.
+    pub(crate) fn may_be_nothing(&self, h: Handle) -> bool {
+        let one_cell = || matches!(self.exprs[h.index()], Expr::Sym(_));
+        self.is_the_blank(h) || (self.leaves.contains_key(&h) && one_cell())
+    }
+
     /// Whether `h` is the blank expression, and nothing else.
     pub fn is_the_blank(&self, h: Handle) -> bool {
         matches!(self.exprs[h.index()], Expr::Blank)

@@ -385,8 +385,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                             if let Some((count, _)) = ctx.piece_items(*p, 0) {
                                 return Some(count.of);
                             }
-                            // Or a point's coordinates.
-                            if !ctx.ref_list_parts(*p) {
+                            // Or a point's coordinates, or a list input's
+                            // entries.
+                            if !ctx.ref_list_parts(*p) && !ctx.names_list_input(*p) {
                                 ctx.names_capped(*p)?;
                             }
                             ctx.capped_items(*p, 0).map(|(count, _)| count.of)
@@ -395,7 +396,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                         // `<list>`): as many as its `numItems`.
                         .or_else(|| ctx.item_list_count(*p))
                     {
-                        Some(q) => counts.push(wiring.hidden(Source::reference(q))),
+                        Some(q) => {
+                            let mut n = wiring.hidden(Source::reference(q));
+                            // Of what a conditional shows, none while it
+                            // shows no case (CHOICES-1.8).
+                            if let Some(c) = ctx.shown_at_times(&[ListPiece::Reference(*p)]) {
+                                let choice = wiring.hidden(Source::reference(c));
+                                let any =
+                                    wiring.hidden(Source::computed_k(OpSpec::Min, choice, 1.0));
+                                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                                let none = wiring.hidden(Source::constant(0.0));
+                                let args = vec![pick, none, n];
+                                n = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, args));
+                            }
+                            counts.push(n);
+                        }
                         // A list of points, a shape's among them, counts
                         // each point (LISTS-1.3).
                         None => match ctx.static_points(*p) {

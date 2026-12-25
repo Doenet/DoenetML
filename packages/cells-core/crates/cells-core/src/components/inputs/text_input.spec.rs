@@ -44,9 +44,23 @@ spec! {
         expect { "t1.value" = "bye", "ignored.value" = "ignore me" }
     }
 
-    case "content other than one reference is refused" {
-        doenet r#"<textInput name="ti">hello</textInput>"#;
-        diagnostics["cells-unsupported"]
+    // INTERACTION-1.1, #3634.
+    case "text written in place is a value it is bound to, before bindValueTo" {
+        doenet r#"<text name="k">ignore</text><textInput name="ti" bindValueTo="$k" prefill="no"> hello  there </textInput>
+                  <textInput name="x" extend="$ti"/><textInput name="c" copy="$ti"/>"#;
+        expect { "ti.value" = " hello  there ", "x.value" = " hello  there ", "c.value" = " hello  there " }
+        request { "x.value" = "bye" }
+        expect { "ti.value" = "bye", "c.value" = " hello  there ", "k.value" = "ignore" }
+    }
+
+    case "text and references written in place are what they show, which takes no entry" {
+        doenet r#"<textInput name="t" prefill="ab"/><textInput name="ti">hello $t</textInput>"#;
+        diagnostics["cells-request-lands-nowhere"]
+        expect { "ti.value" = "hello ab" }
+        request { "ti.value" = "bye" } dropped(1)
+        expect { "ti.value" = "hello ab" }
+        request { "t.value" = "c" }
+        expect { "ti.value" = "hello c" }
     }
 
     // `text` is its value, as the current core's (no port of its own).

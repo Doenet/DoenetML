@@ -590,6 +590,9 @@ impl Emit<'_> {
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
             .map(|s| slot_to_cell[s.index()])
             .collect();
+        let simplified: crate::fx::HashSet<CellIdx> = (self.x.simplified_slots.iter())
+            .map(|s| slot_to_cell[s.index()])
+            .collect();
         // The strings every later build appends to its own table, which a
         // folded join adds to (ADR 0053), so a string it makes keeps its id.
         let mut runtime_strings = self.x.session.runtime_strings.clone();
@@ -609,6 +612,7 @@ impl Emit<'_> {
             let mut state = crate::program::SymState::new(&once);
             state.exact = std::mem::take(&mut exact);
             state.decimal = decimal.clone();
+            state.simplified = simplified.clone();
             // The table the document will have: the build's own strings,
             // then those added since load.
             let mut strings = self.x.compiled.dast.strings.clone();
@@ -898,6 +902,7 @@ impl Emit<'_> {
             live,
             exact,
             decimal,
+            simplified,
         })
     }
 
@@ -962,7 +967,8 @@ impl Emit<'_> {
     /// The expression a slot will hold as a template over numeric cell
     /// leaves, when its shape is constant at build time: a constant handle, an
     /// instantiated template, or the derivative of one (taken here, once).
-    /// `None` when it depends on a math cell whose shape can change.
+    /// `None` when it depends on a math cell whose shape can change, and for
+    /// the derivative of what may be nothing, which is nothing.
     fn constant_shape(
         &mut self,
         slot: SlotId,
@@ -1001,6 +1007,7 @@ impl Emit<'_> {
             Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 self.constant_shape(input, slot_to_cell, memo)
+                    .filter(|&h| !self.x.engine.may_be_nothing(h))
                     .map(|h| self.x.engine.derivative(h, "x"))
             }
             Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start) => {
@@ -1008,6 +1015,7 @@ impl Emit<'_> {
                 match self.const_symbol(self.x.op_inputs[start.index() + 1]) {
                     Some(var) => self
                         .constant_shape(input, slot_to_cell, memo)
+                        .filter(|&h| !self.x.engine.may_be_nothing(h))
                         .map(|h| self.x.engine.derivative(h, &var)),
                     None => None,
                 }

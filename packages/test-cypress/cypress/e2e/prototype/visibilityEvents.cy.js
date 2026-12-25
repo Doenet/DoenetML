@@ -8,8 +8,6 @@
  * (`doenetml-core/src/cells/bridge/visibility.test.ts`), the worker's timers
  * being out of `cy.clock`'s reach.
  */
-import { knownFailure } from "./prototype";
-
 const doenetML = `<p name="p1">Hello</p>
 <section name="s"><title>S</title><p name="p2">There</p></section>
 <m>x</m>`;
@@ -73,7 +71,7 @@ describe("Prototype visibility events", { tags: ["@group3"] }, function () {
         cy.visit("/");
     });
 
-    it("the page hidden sends the time the document and its paragraphs were on screen, as the current core does", () => {
+    it("the page hidden sends the time the document, its paragraphs and its section were on screen, as the current core does", () => {
         let current;
         isVisibleEvents(false, 3).then((events) => {
             current = events[0];
@@ -99,21 +97,20 @@ describe("Prototype visibility events", { tags: ["@group3"] }, function () {
             expect(named.document).within(3, 5);
             expect(named.p1).within(3, 5);
             expect(named.p2).within(3, 5);
-            // No component the current core doesn't measure.
-            for (const key of Object.keys(named)) {
-                expect(["document", "p1", "p2", "s"]).to.include(key);
-            }
+            // The same components as the current core's: the section too
+            // (CORE-REQUESTS row 249), and nothing it doesn't measure.
+            expect(Object.keys(named).sort()).eql([
+                "document",
+                "p1",
+                "p2",
+                "s",
+            ]);
         });
     });
 
-    knownFailure(
-        "#2862",
-        "the cells core measures only the types that declare recordVisibilityChange themselves (current_actions.rs), not section, div, ol, li, problem and the rest that inherit it from the current core's SectioningComponent, Div and Lists",
-        "a section on screen is measured, as the current core measures it",
-        () => {
-            isVisibleEvents(true, 2).then((events) => {
-                expect(byName(events[0]).s).within(2, 4);
-            });
-        },
-    );
+    it("a section on screen is measured, as the current core measures it", () => {
+        isVisibleEvents(true, 2).then((events) => {
+            expect(byName(events[0]).s).within(2, 4);
+        });
+    });
 });
