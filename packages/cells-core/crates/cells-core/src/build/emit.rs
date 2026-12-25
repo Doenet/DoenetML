@@ -758,16 +758,21 @@ impl Emit<'_> {
         if !overrides.is_empty() {
             let slots = self.x.slots();
             let mut style_cells = crate::fx::HashMap::default();
+            let mut scope_cells = std::collections::BTreeMap::new();
             for c in CompIdx::below(n_comps) {
                 let node = self.x.components.dast_node[c.index()];
-                for k in 0..crate::style::OVERRIDES.len() as u8 {
-                    if let Some(&port) = overrides.get(&(node, k)) {
-                        let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                for &(k, port) in overrides.get(&node).into_iter().flatten() {
+                    let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                    if crate::style::is_scope_setting(k) {
+                        // One of several copies: they share the values.
+                        scope_cells.entry((node, k)).or_insert(cell);
+                    } else {
                         style_cells.insert((c, k), cell);
                     }
                 }
             }
             self.x.components.style_cells = style_cells;
+            self.x.components.scope_style_cells = scope_cells;
         }
         // What each element that reads the first items of a collection
         // counts them by.

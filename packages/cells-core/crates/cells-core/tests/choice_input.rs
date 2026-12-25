@@ -594,6 +594,7 @@ fn a_repeat_that_cannot_be_written_out_is_refused() {
     for repeat in [
         r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
+        r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice><choice>k</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,
         r#"<choiceInput><repeat for="(1,2)" valueName="v"><choice>$v.x</choice></repeat></choiceInput>"#,
         r#"<choiceInput><repeat for="1 2" valueName="v"><choice credit="0$v">$v</choice></repeat></choiceInput>"#,

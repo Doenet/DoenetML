@@ -208,7 +208,7 @@ impl<'a> SourceReader<'a> {
     /// Whether element `x` of template `t` holds several maths, of a count a
     /// value gives, that a reference to it reads as one list: a `<mathInput
     /// list>`, a repeat or a collect, no list over a value.
-    pub(in crate::compile) fn holds_several(&self, t: TemplateId, x: ElemId) -> bool {
+    pub(in crate::compile) fn holds_several(&self, ar: &Arenas, t: TemplateId, x: ElemId) -> bool {
         let el = &self.outlined(t).elems[x.index()];
         match el.body {
             Body::Repeat { .. } | Body::Collect { .. } => {
@@ -216,11 +216,7 @@ impl<'a> SourceReader<'a> {
                     && !el.component_type.plays(Role::WrittenTexts)
                     && !el.component_type.plays(Role::WrittenBooleans)
             }
-            _ => {
-                el.node != NodeId::NONE
-                    && self.dast.str(el.node) == "mathInput"
-                    && self.is_list_input(el.node)
-            }
+            _ => self.input_holds_a_list(ar, t, x) == Some(true),
         }
     }
 
@@ -4045,7 +4041,15 @@ impl<'a> SourceReader<'a> {
                     At::SelectPick(cid) => Some(cid),
                     _ => None,
                 };
-                if let Some(cid) = choice_here {
+                // A name in a `<setup>` among the branches is the choice's own,
+                // not one a branch gives (#3899).
+                let beside = match at {
+                    At::Elem(e) => self.child_named(cur_t, e, names[i])?.is_some(),
+                    _ => false,
+                };
+                if let Some(cid) = choice_here
+                    && !(beside && self.iface_step(cid, name, display).is_err())
+                {
                     if matches!(at, At::Elem(_)) && !self.choice(cid).reactive {
                         // `$s.x` is `$s[1].x` when the select picks one option.
                         // Of one that picks several, `x` is a property of

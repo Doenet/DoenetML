@@ -204,10 +204,7 @@ impl<'a> SourceReader<'a> {
         let Some((cur_t, e)) = self.static_target(ar, t, p) else {
             return false;
         };
-        let el = &self.outlined(cur_t).elems[e.index()];
-        crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
-            && el.node != NodeId::NONE
-            && self.written_list(el.node) == Some(true)
+        self.input_holds_a_list(ar, cur_t, e) == Some(true)
     }
 
     /// Whether the input written at `node` says it holds a list (`list`),
@@ -229,27 +226,36 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
     ) -> bool {
+        self.input_holds_a_list(ar, t, e) == Some(false)
+    }
+
+    /// Whether element `e` of template `t`, an input that could hold a list,
+    /// holds one: as it says, else as what it extends does (LISTS-1.7,
+    /// #4680). None for anything else.
+    pub(in crate::compile) fn input_holds_a_list(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<bool> {
         let (mut t, mut e) = (t, e);
         // As many links as a chain of extends is followed elsewhere.
         for _ in 0..16 {
             let el = &self.outlined(t).elems[e.index()];
             if !crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type) {
-                return false;
+                return None;
             }
             if el.node != NodeId::NONE
                 && let Some(list) = self.written_list(el.node)
             {
-                return !list;
+                return Some(list);
             }
             let Some(p) = el.extend else {
-                return true;
+                return Some(false);
             };
-            let Some(next) = self.static_target(ar, t, p) else {
-                return false;
-            };
-            (t, e) = next;
+            (t, e) = self.static_target(ar, t, p)?;
         }
-        false
+        None
     }
 
     pub(in crate::compile) fn ref_value_kind(

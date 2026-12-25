@@ -1,11 +1,9 @@
 {
     "reference/polyline.mdx#36459f8186": {
-        "ref": "#4065",
-        "reason": "reflectPolyline isn't an action of a polyline (a warning at each callAction, at the load and at each click), so a click reflects nothing",
+        "ref": "#4120",
+        "reason": "reflecting a shape with allowReflection=\"false\" written can never act: an error at load; the page shows it as a click that does nothing",
         "fails": [
-            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly1\\\"",
-            "unexpected warning doenet-w0102 at \"<callAction target=\\\"$poly2\\\"",
-            "after step 2 (click): renders poly1: vertices is"
+            "unexpected error cells-action-never-acts at \"<callAction target=\\\"$poly2\\\""
         ]
     }
 }

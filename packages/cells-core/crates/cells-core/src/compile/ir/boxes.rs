@@ -247,16 +247,11 @@ impl Boxes<'_> {
         e: ElemId,
         error: Error,
     ) {
-        let Elem {
-            node,
-            cloned,
-            source,
-            ..
-        } = templates[t.index()].elems[e.index()];
+        let Elem { node, cloned, .. } = templates[t.index()].elems[e.index()];
         let doomed = subtree(templates, t, e);
-        // One made again in a copied container from what is in error: that
-        // has the error.
-        let told = source != NodeId::NONE && matches!(error, Error::BoxedReferent(_));
+        // One boxed for reading a box: that has the error
+        // (DIAGNOSTICS-2.4).
+        let told = matches!(error, Error::BoxedReferent(_));
         if node != NodeId::NONE {
             self.record(node, &error);
         } else if !cloned && !told {
