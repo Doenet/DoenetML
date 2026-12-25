@@ -327,13 +327,6 @@ expect:
         g: { tail: [0, 0], head: [-4, 2] }
         h: { tail: [0, 0], head: [-4, 2] }
         i: { tail: [0, 0], head: [0, 2] }
-expectedFailures:
-    cells:
-        ref: "#3429"
-        reason: "an extend of a coords as content is an error, cells-bad-math"
-        fails:
-            - "after the load: renders f:"
-            - "after the load: unexpected error cells-bad-math at"
 ```
 
 ```yaml case
@@ -380,11 +373,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3429"
-        reason: "an extend of a coords as content is an error, cells-bad-math, so it can't be dragged"
+        reason: "the drag changes the coords, which the check reads as a number, NaN"
         fails:
-            - "renders f:"
-            - "unexpected error cells-bad-math at"
-            - "after step 4 (drag): Error: no drag for a <_error>"
+            - "after step 4 (drag): $c is"
 ```
 
 ```yaml case
