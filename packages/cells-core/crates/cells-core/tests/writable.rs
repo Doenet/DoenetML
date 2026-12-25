@@ -147,7 +147,10 @@ fn census() {
     // default, as its `threshold` is: `sticky.doenet`'s two count one each.
     // A polygon's `allowReflection` (#4065) is an author's value at its
     // default: the four polygons of `polygons.doenet` count one each here.
-    assert_eq!(golden.0, 632, "the golden set as Context counted it");
+    // A graph's `size` is its layout, which no reader writes
+    // (ATTRIBUTES-2.1, #4076): a constant, so the golden set's thirteen
+    // graphs no longer count theirs here.
+    assert_eq!(golden.0, 619, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a
@@ -165,7 +168,8 @@ fn census() {
     // ten, one each.
     // Its ten math inputs' `focused` (e5531971b), one each.
     // Its one legend's `position` (#3989), one.
-    assert_eq!(sir.0, 2808, "sir.doenet as Context counted it");
+    // Its one graph's `size` is a constant (#4076).
+    assert_eq!(sir.0, 2807, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed
