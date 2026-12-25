@@ -16,13 +16,11 @@
         ]
     },
     "reference/repeat.mdx#e3cc8ee8b1": {
-        "ref": "#3015, #3794",
-        "reason": "$randomPoints[$n] in a <p> is refused: an error box",
+        "ref": "#3949 (decided 2026-12-21; ADR 0013)",
+        "reason": "the info at an index from an input, decided at compile and kept (#3949)",
         "fails": [
-            "after the load: shows",
-            "after the load: unexpected error cells-unsupported at \"$randomPoints[$n]\"",
-            "after step 1 (typeMath): shows",
-            "after step 1 (typeMath): unexpected error cells-unsupported at \"$randomPoints[$n]\""
+            "after the load: unexpected info doenet-i0054 at \"$randomPoints[$n]\"",
+            "after step 1 (typeMath): unexpected info doenet-i0054 at \"$randomPoints[$n]\""
         ]
     },
     "reference/repeat.mdx#fa4317cee1": {
