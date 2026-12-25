@@ -16,7 +16,7 @@ spec! {
     // items' names nothing, with an error suggesting an item or the count.
     case "a property of its items after it names nothing" {
         doenet r#"<repeatForSequence name="Ps" to="2" valueName="v"><point name="P">($v, 1)</point></repeatForSequence><p>$Ps.x</p>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-w0200"]
     }
 
     case "from 1 by 1 by default" {

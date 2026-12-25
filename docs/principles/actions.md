@@ -2334,13 +2334,13 @@ expectedFailures:
         ref: "#3854"
         reason: "after a click, the errors at $r.mi (cells-unknown-prop) and $r.mi.value (cells-path-too-deep) are not the ones expected"
         fails:
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 1 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 2 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 2 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 3 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 3 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 4 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 4 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
 ```
 
@@ -3358,9 +3358,9 @@ expectedFailures:
         reason: "a list has no append action: an error at actionName, an error box in place of the button"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
+            - 'after the load: unexpected error doenet-w0102 at "actionName=\"append\""'
             - "after step 1 (click): shows"
-            - "after step 1 (click): unexpected error cells-no-such-action at \"actionName=\\\"append\\\"\""
+            - "after step 1 (click): unexpected error doenet-w0102 at \"actionName=\\\"append\\\"\""
 ```
 
 ```yaml case

@@ -1682,7 +1682,7 @@ mod tests {
         // A reference the DoenetML proves names nothing is an error at the
         // reference, which boxes nothing (DIAGNOSTICS-2.7).
         assert_eq!(err["kind"], "error");
-        assert_eq!(err["code"], "doenet-w0104");
+        assert_eq!(err["code"], "doenet-e0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
         assert!(err.get("level").is_none());
         assert_eq!(err["args"]["reference"], "$nope");

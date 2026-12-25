@@ -88,7 +88,10 @@ impl Linking<'_, '_> {
                 return Some(Misfit::Refused(Error::ValueDoesNotFit {
                     referent: self.ar.ref_display(self.rd.dast, *p),
                     have: "a list".into(),
-                    place: format!("the `{}` of a <{}>", def.name, ty.tag()),
+                    list: true,
+                    wants_text: true,
+                    prop: def.name.into(),
+                    tag: ty.tag().into(),
                     want: want.described(),
                 }));
             }
@@ -110,7 +113,10 @@ impl Linking<'_, '_> {
             return Some(Misfit::Refused(Error::ValueDoesNotFit {
                 referent: self.ar.ref_display(self.rd.dast, *p),
                 have: have.described(),
-                place: format!("the `{}` of a <{}>", def.name, ty.tag()),
+                list: false,
+                wants_text: want_text,
+                prop: def.name.into(),
+                tag: ty.tag().into(),
                 want: want.described(),
             }));
         }

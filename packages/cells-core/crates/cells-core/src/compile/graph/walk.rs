@@ -1227,6 +1227,7 @@ impl<'c> Stamp<'c> {
             None => {
                 self.fail(Error::UnknownProp {
                     name: self.comp_label(c),
+                    tag: ty.tag().into(),
                     prop: match prop {
                         Some(p) => p.name().into_owned(),
                         None => ty.default_prop().unwrap_or_default().into(),
@@ -1417,6 +1418,7 @@ impl<'c> Stamp<'c> {
         if sel != Some(PropSel::TableList) {
             self.fail(Error::UnknownProp {
                 name: self.comp_label(c),
+                tag: component_type.tag().into(),
                 prop: prop.name().into_owned(),
             });
             return Vec::new();

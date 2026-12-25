@@ -650,7 +650,7 @@ fn what_inherits_a_boxed_containers_fixed_is_boxed_with_it() {
         <group name="c" fixed="$f"><point name="P" x="1"/></group>
         <point name="Q" extend="$P"/><number name="k">5</number>"#;
     let (codes, plans) = error_codes_and_plans(src);
-    assert_eq!(codes, ["cells-arity-mismatch", "doenet-w0104"]);
+    assert_eq!(codes, ["cells-arity-mismatch", "doenet-e0104"]);
     assert_eq!(plans, 2);
     let doc = load(src).unwrap();
     assert_eq!(doc.value("k", "value"), Some(5.0));

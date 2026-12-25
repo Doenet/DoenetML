@@ -1055,7 +1055,7 @@ expectedFailures:
             - "after the load: $f.numItems is"
             - "after the load: $f[1] is"
             - 'after the load: unexpected error cells-unsupported at "<sequence name=\"f\" to=\"1000+0.3\" step=\"0.1\" hide/>"'
-            - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
+            - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
 ```
 
 ```yaml case
@@ -4513,9 +4513,9 @@ expectedFailures:
         reason: "$h.x.y is cells-unknown-prop (x has no prop y), not e0093 naming the else that lacks x"
         fails:
             - 'after the load: no error at "$h.x.y"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.x.y"'
+            - 'after the load: unexpected error doenet-e0106 at "$h.x.y"'
             - 'after step 1 (setBoolean): no error at "$h.x.y"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$h.x.y"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0106 at "$h.x.y"'
 ```
 
 ```yaml case
@@ -4628,7 +4628,7 @@ expectedFailures:
         reason: "$P.x is cells-unknown-prop (the nested <conditionalContent> has no prop x): a blank and an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.x"'
+            - 'after the load: unexpected error doenet-e0106 at "$P.x"'
 ```
 
 ```yaml case

@@ -130,9 +130,6 @@ pub enum Error {
         /// The attribute written.
         attr: String,
     },
-    /// Two siblings in one name scope carry the same `name`.
-    #[error("duplicate name '{0}'")]
-    DuplicateName(String),
     /// A reference's name matches several components visible where it stands.
     #[error("reference '${0}' is ambiguous: several components with that name are visible")]
     AmbiguousName(String),
@@ -146,6 +143,8 @@ pub enum Error {
         name: String,
         /// The prop it lacks.
         prop: String,
+        /// The component's tag.
+        tag: String,
     },
     /// `$name.prop` on a collection (a repeat's iterations, a collect's
     /// components) naming a prop of its items, not its own: a property
@@ -158,6 +157,8 @@ pub enum Error {
     CollectionHasNoProp {
         /// The collection the reference names.
         name: String,
+        /// Its tag.
+        tag: String,
         /// The prop it lacks.
         prop: String,
     },
@@ -324,15 +325,21 @@ pub enum Error {
     /// `<textInput bindValueTo="$n"/>` of a number (ADR 0076 §4, ADR 0105).
     /// What a conversion would make of it is not run there.
     #[error(
-        "`${referent}` is {have}, and {place} takes {want}: it is not converted here, so it is refused"
+        "`${referent}` is {have}, and the `{prop}` of a <{tag}> takes {want}: it is not converted here, so it is refused"
     )]
     ValueDoesNotFit {
         /// The reference, as written.
         referent: String,
         /// Its type, in an author's words ("a `<number>`").
         have: String,
-        /// The prop it is given to: "the `value` of a `<textInput>`".
-        place: String,
+        /// Whether that is a list, where the prop takes one value.
+        list: bool,
+        /// Whether the prop takes a text.
+        wants_text: bool,
+        /// The prop it is given to.
+        prop: String,
+        /// The tag of the component whose prop that is.
+        tag: String,
         /// The prop's type, in an author's words.
         want: String,
     },
@@ -536,15 +543,23 @@ pub enum Error {
     /// entries, so the index names nothing, an error that says to name the
     /// component (LISTS-2.4, DIAGNOSTICS-2.7, #3811, #4713).
     #[error(
-        "'${written}' names nothing: {holds}, and an index does not pick one of them. Name the component you mean, as in '${instead}'"
+        "'${written}' names nothing: {} `<{tag}>` holds {count} components, and an index does not pick one of them. Name the component you mean, as in '${base}.{}'", if *.iteration { "an iteration of the" } else { "the" }, .child.as_deref().unwrap_or("x")
     )]
     IndexIntoSeveral {
         /// The reference as written.
         written: String,
-        /// What holds them: "the `<group>` holds 2 components".
-        holds: String,
-        /// The reference by a name.
-        instead: String,
+        /// It before the index.
+        base: String,
+        /// The tag of the group, or of the repeat an iteration of which it
+        /// is.
+        tag: String,
+        /// Whether an iteration of a repeat holds them.
+        iteration: bool,
+        /// How many components it holds.
+        count: usize,
+        /// The name of the one the index would pick: none where that has
+        /// none.
+        child: Option<String>,
     },
     /// An index on a component whose entries are reached through a prop
     /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
@@ -564,8 +579,8 @@ pub enum Error {
         entry: i64,
         /// What it indexes, as written.
         referent: String,
-        /// How many entries that has: "has 2 entries", "has no entries".
-        has: String,
+        /// How many entries that has.
+        has: Holds,
     },
     /// A reference names one iteration of a repeat whose template has several
     /// component children, without naming which.
@@ -676,7 +691,7 @@ pub enum Error {
     MathCommas(String),
     /// Places that each take their type from the next, in a cycle (ADR
     /// 0076 §4): the chain.
-    #[error("a type that depends on itself: {0}")]
+    #[error("The type of this depends on itself, so it can't be decided. It depends on: {0}")]
     TypeCycle(String),
     /// A cell of a spreadsheet by its address, read before the
     /// spreadsheet's grid is made (a container copy, `<cell
@@ -1056,6 +1071,50 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
         None => format!(
             "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
         ),
+    }
+}
+
+/// How many things something an index reads into holds
+/// ([`Error::NoEntry`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holds {
+    /// It is one value.
+    OneValue,
+    /// Entries it is written with.
+    Entries(usize),
+    /// Items of a list or a collect.
+    Items(usize),
+    /// Iterations a repeat makes.
+    Iterations(usize),
+    /// Picks a select makes.
+    Picks(usize),
+}
+
+impl Holds {
+    /// How many.
+    pub(crate) fn count(self) -> usize {
+        match self {
+            Holds::OneValue => 0,
+            Holds::Entries(n) | Holds::Items(n) | Holds::Iterations(n) | Holds::Picks(n) => n,
+        }
+    }
+}
+
+impl std::fmt::Display for Holds {
+    /// "has 2 entries", "makes no iterations".
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (verb, one, many) = match self {
+            Holds::OneValue => return f.write_str("is one value, with no entries"),
+            Holds::Entries(_) => ("has", "entry", "entries"),
+            Holds::Items(_) => ("has", "item", "items"),
+            Holds::Iterations(_) => ("makes", "iteration", "iterations"),
+            Holds::Picks(_) => ("makes", "pick", "picks"),
+        };
+        match self.count() {
+            0 => write!(f, "{verb} no {many}"),
+            1 => write!(f, "{verb} 1 {one}"),
+            n => write!(f, "{verb} {n} {many}"),
+        }
     }
 }
 

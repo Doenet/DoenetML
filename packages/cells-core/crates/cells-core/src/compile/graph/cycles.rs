@@ -289,11 +289,15 @@ fn check_counts(
         };
         if !adj[ri].is_empty() && node != NodeId::NONE {
             let name = comp_label(c, g, Comp::Elem(rt, re));
-            findings.warnings.push(Diagnostic::warning(
+            let mut warning = Diagnostic::warning(
                 "cells-repeat-count-reads-iterations",
                 Some(node),
-                format!("repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"),
-            ));
+                format!(
+                    "repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"
+                ),
+            );
+            warning.args = crate::diagnostics::texts([("depth", d.to_string())]);
+            findings.warnings.push(warning);
         }
     }
     Ok(findings)
