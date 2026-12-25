@@ -201,4 +201,40 @@ spec! {
         diagnostics["doenet-w0203", "doenet-w0203"]
         expect { "l.value" = crate::program::MISSING, "c.value" = 3 }
     }
+
+    // A conditional given to a function is what it shows, no input while it
+    // shows nothing (LISTS-1.7, CHOICES-1.8, #4581): the hidden value never
+    // reaches the function.
+    case "a conditional given to a function is what it shows" {
+        doenet r#"<number name="b">0</number><function name="f" variables="x y">x+y</function>
+                  <conditionalContent name="c"><case condition="$b = 1"><math>1</math></case></conditionalContent>
+                  <conditionalContent name="d"><case condition="$b = 1"><math>1</math></case><case condition="$b = 0"><math>7</math></case></conditionalContent>
+                  <conditionalContent name="l"><case condition="$b = 1"><list>1 2</list></case><case condition="$b = 0"><list>3 4</list></case></conditionalContent>
+                  <evaluate name="h" function="$f" input="$c 4"/><evaluate name="i" function="$f" input="$d 4"/>
+                  <evaluate name="j" function="$f" input="$l"/>"#;
+        expect { "h.expr" = "＿", "i.value" = 11, "j.value" = 7 }
+    }
+
+    // A function and an interval are no arguments (#4655); a list of `<m>`s
+    // is their maths (REFERENCES-2.2).
+    case "a function or an interval given to a function is a blank, and a list of m's its maths" {
+        doenet r#"<function name="f" variables="x y">x+y</function><function name="g">10x</function>
+                  <interval name="iv">(1,2)</interval><list name="il"><interval>(1,2)</interval><interval>(3,4)</interval></list>
+                  <list name="ml"><m>x</m><m>y</m></list>
+                  <evaluate name="a" function="$g" input="$f"/><evaluate name="b" function="$g" input="$iv"/>
+                  <evaluate name="c" function="$f" input="$il"/><evaluate name="d" function="$f" input="$ml"/>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "a.expr" = "10 ＿", "b.expr" = "10 ＿", "c.expr" = "＿", "d.expr" = "x + y" }
+    }
+
+    // A point, an entry and a value are each one argument, and a list its
+    // items (LISTS-1.7): a wrong count of them is a warning.
+    case "a wrong count of referenced arguments is a warning" {
+        doenet r#"<function name="f" variables="x y">x+y</function><function name="g">x^2</function>
+                  <point name="P">(1,2)</point><list name="l">2 5</list>
+                  <evaluate name="a" function="$f" input="$P"/><evaluate name="b" function="$g" input="$l"/>
+                  <evaluate name="c" function="$f" input="$l[1]"/><evaluate name="d" function="$f" input="$l"/>"#;
+        diagnostics["doenet-w0249", "doenet-w0249", "doenet-w0249"]
+        expect { "a.expr" = "＿", "b.expr" = "＿", "c.expr" = "＿", "d.value" = 7 }
+    }
 }

@@ -2946,6 +2946,9 @@ mod tests {
         // `argument_not_a_value`, `names_nothing`: a reference given to a
         // function that names what is no value it takes is a blank with a
         // warning (#4581).
+        // `value_shown`, `list_shown`, `is_one_argument`,
+        // `maths_shown_by_items`: a conditional given to a function is the
+        // value or the list it shows, and a list of `<m>`s their maths (LISTS-1.7, #4581).
         // `text_math_as`: an `<evaluate>`'s input text read with its
         // `splitSymbols`, `functionSymbols` and `parseScientificNotation`
         // (#2866).
@@ -2994,7 +2997,7 @@ mod tests {
         // of a list input (#2989).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
-        const PLAN_CTX_METHODS: usize = 215;
+        const PLAN_CTX_METHODS: usize = 219;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
