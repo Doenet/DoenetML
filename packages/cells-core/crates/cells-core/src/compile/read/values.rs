@@ -1754,7 +1754,7 @@ impl SourceReader<'_> {
 
 /// Whether a component of type `ty` named whole in brackets in math is the
 /// items of a list there (LISTS-2.9).
-pub(super) fn is_a_list(ty: crate::components::ComponentType) -> bool {
+pub(in crate::compile) fn is_a_list(ty: crate::components::ComponentType) -> bool {
     matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
         || crate::components::values::over_value::is_over_value(ty)
         || crate::components::values::list::is_list(ty)

@@ -188,7 +188,7 @@ macro_rules! component_types {
 /// it, as the current core's (`returnNumberDisplayStateVariableDefinitions`):
 /// 3 digits, 2 decimals and 10^(-14) as zero; 14 digits on a `<round>`, which
 /// shows what it computes; 10 digits and no small number as zero on the
-/// math inputs. None for any other prop.
+/// math inputs. A math's `unordered` is `false`. None for any other prop.
 pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
     let def = ty.prop_defs().get(i)?;
     if def.from != PropFrom::Display {
@@ -202,6 +202,8 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
         "displayDecimals" => 2.0,
         "displaySmallAsZero" if input => 0.0,
         "displaySmallAsZero" => 1e-14,
+        // A math is compared in order unless it says otherwise.
+        "unordered" => 0.0,
         _ => return None,
     })
 }

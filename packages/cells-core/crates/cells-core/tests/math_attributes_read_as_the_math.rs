@@ -25,3 +25,12 @@ fn unordered_is_true_or_false() {
         assert_eq!(text(&doc, "p"), "true|false|false|true|true|false");
     }
 }
+
+#[test]
+fn unordered_not_written_reads_false() {
+    let src = r#"<math name="o">(2,3)</math><math name="u" unordered>(2,3)</math><math name="t">$u</math><math name="b">4<math unordered>(2,3)</math></math><sum name="s">1 2</sum>
+        <p name="p">$o.unordered|$u.unordered|$t.unordered|$b.unordered|$s.unordered</p>"#;
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        assert_eq!(text(&doc, "p"), "false|true|true|false|false");
+    }
+}
