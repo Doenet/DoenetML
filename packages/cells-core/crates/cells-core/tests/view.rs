@@ -6392,3 +6392,95 @@ fn a_hidden_item_of_a_joined_list_is_not_drawn() {
         assert_eq!(maths, n, "{source}: {names:?}");
     }
 }
+
+/// A graph of an interpolated function sends its spline, however the
+/// function is given, as the current core's `fDefinitions` (CORE-REQUESTS
+/// row 191), and is drawn; each coordinate of a parametric curve its own,
+/// with its domain.
+#[test]
+fn a_curve_of_an_interpolated_function_sends_its_spline() {
+    let src = r#"<setup><function name="f" through="(0,0) (1,2) (3,1)"/>
+        <function name="d" through="(0,0) (1,2)" domain="[0,1]"/></setup>
+        <graph><function name="own" through="(0,0) (1,2) (3,1)"/>
+        <function name="extended" extend="$f"/>
+        <function name="wrapped">$f</function>
+        <curve name="named">$f</curve>
+        <curve name="flipped" flipFunction>$f</curve>
+        <curve name="inside"><function>$f</function></curve>
+        <curve name="written"><function through="(0,0) (1,2) (3,1)"/></curve>
+        <equilibriumCurve name="equilibrium">$f</equilibriumCurve>
+        <curve name="tuple">($f,$d)</curve>
+        <curve name="two"><function>$f</function><function through="(0,0) (1,2)" domain="[0,1]"/></curve>
+        <curve name="scaled"><function through="(0,0) (1,2) (3,1)" xScale="2"/></curve></graph>"#;
+    // The JS core's.
+    let spline = serde_json::json!({
+        "functionType": "interpolated",
+        "xs": [-1, 0, 1, 3, 4],
+        "coeffs": [[-4, 4, 0, 0], [0, 4, -2, 0], [2, 0, -0.25, 0], [1, -1, 0, 0]],
+        "domain": null,
+    });
+    let line = serde_json::json!({
+        "functionType": "interpolated",
+        "xs": [-1, 0, 1, 2],
+        "coeffs": [[-2, 2, 0, 0], [0, 2, 0, 0], [2, 2, 0, 0]],
+        "domain": [["interval", ["tuple", 0.0, 1.0], ["tuple", true, true]]],
+    });
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let sent = |name: &str| props(element(&root, &view, &doc, name)).clone();
+        for name in [
+            "own",
+            "extended",
+            "wrapped",
+            "named",
+            "flipped",
+            "inside",
+            "written",
+            "equilibrium",
+        ] {
+            assert_eq!(
+                sent(name)["fDefinitions"],
+                serde_json::json!([spline]),
+                "{name}"
+            );
+        }
+        for name in ["tuple", "two"] {
+            let p = sent(name);
+            assert_eq!(p["curveType"], "parameterization", "{name}");
+            assert_eq!(
+                p["fDefinitions"],
+                serde_json::json!([spline, line]),
+                "{name}"
+            );
+        }
+        assert_eq!(
+            sent("scaled")["fDefinitions"][0]["xs"],
+            serde_json::json!([-2, 0, 1, 3, 5])
+        );
+        for name in ["named", "flipped", "inside", "written", "tuple", "two"] {
+            let p = sent(name);
+            let vertices = p["numericalVertices"].as_array().unwrap();
+            assert!(
+                vertices
+                    .iter()
+                    .any(|v| v[0].is_number() && v[1].is_number()),
+                "{name}: no sample has a value"
+            );
+        }
+    }
+}
+
+/// A domain with one end is sent with its infinite end as the math tree
+/// writes it, which the PreFigure drawing reads.
+#[test]
+fn a_curve_sends_a_domain_with_one_end() {
+    let doc = load(
+        r#"<graph><curve name="c"><function domain="[0,infinity)">x^2</function></curve></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(
+        props(element(&root, &view, &doc, "c"))["fDefinitions"][0]["domain"],
+        serde_json::json!([["interval", ["tuple", 0.0, {"$": "Inf"}], ["tuple", true, false]]])
+    );
+}
