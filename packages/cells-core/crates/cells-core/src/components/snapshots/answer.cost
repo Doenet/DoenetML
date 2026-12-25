@@ -2,7 +2,7 @@ a designated value is the singular response, a function by its formula: cells 74
 response names the input; a submit checks it: cells 40 · essential 12 · constant 15 · instrs 12 · components 3
 nothing entered earns no credit (ANSWERS-1.9): cells 112 · essential 36 · constant 28 · instrs 46 · components 16
 matchBlanks (ANSWERS-1.9): cells 95 · essential 31 · constant 24 · instrs 38 · components 18
-an outside input is no response of an answer with an input: cells 188 · essential 63 · constant 44 · instrs 79 · components 30
+an outside input is no response of an answer with an input: cells 189 · essential 63 · constant 45 · instrs 79 · components 30
 a response no award reads leaves justSubmitted true: cells 103 · essential 39 · constant 24 · instrs 38 · components 13
 a container's disableAfterCorrect passes to the answers in it: cells 197 · essential 61 · constant 43 · instrs 86 · components 19
 a container's disableAfterCorrect written with a reference is refused: cells 19 · essential 4 · constant 15 · instrs 0 · components 4

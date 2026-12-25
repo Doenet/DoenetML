@@ -400,8 +400,7 @@ other change moves it, and everything else about it still takes a change.
 
 **Related.** INHERITANCE-1.1, INHERITANCE-2.1, INHERITANCE-1.3.
 
-**Status.** Known violation: #4237 (the cells core: in a graph, a text or a number with `fixLocation`
-is drawn as movable, and a drag moves it).
+**Status.** Holds.
 
 **Cases.**
 

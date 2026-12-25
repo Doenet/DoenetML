@@ -45,7 +45,6 @@ cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.hasAuthorAnnotations             #2866
-*.items                            #2866
 *.maxNumber                        #2866
 *.numComponents                    #2866
 *.numSubmittedResponses            #2866

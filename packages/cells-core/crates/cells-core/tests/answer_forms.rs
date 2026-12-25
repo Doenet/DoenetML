@@ -25,7 +25,7 @@ fn a_shuffled_choice_input_says_which_choice_is_chosen() {
         .collect();
     let names = ["cat", "dog", "mouse"];
     let value = |doc: &Document| doc.text_value(doc.cell("ci", "selectedValue").unwrap());
-    assert_eq!(value(&doc), "");
+    assert_eq!(value(&doc), "＿");
     assert_eq!(doc.value("ci", "selectedChoice"), Some(0.0));
     for place in 1..=3 {
         set(&mut doc, "ci", "selectedIndex", place as f64);
