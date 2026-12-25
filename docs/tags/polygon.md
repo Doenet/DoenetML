@@ -1190,6 +1190,19 @@ expectedFailures:
             - 'after the load: no error at "<callAction name=\"flipQ\""'
             - 'after the load: no error at "<callAction name=\"flipR\""'
             - 'after the load: no error at "<callAction name=\"flipS\""'
+    cells:
+        ref: "#4120"
+        reason: "the diagnostics are given, at the whole tag: `marks` here is only its start, which the runner compares whole"
+        fails:
+            - 'after the load: no error at "<callAction name=\"flipQ\""'
+            - 'after the load: no error at "<callAction name=\"flipR\""'
+            - 'after the load: no error at "<callAction name=\"flipS\""'
+            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipQ\"'
+            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipR\"'
+            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipS\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipQ\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipR\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipS\"'
 ```
 
 ```yaml case
@@ -1243,4 +1256,20 @@ expectedFailures:
             - 'after step 1 (click): no info at "<callAction name=\"flipP\""'
             - 'after step 2 (click): no info at "<callAction name=\"flipP\""'
             - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
+    cells:
+        ref: "#4189"
+        reason: "the diagnostics are given, at the whole tag: `marks` here is only its start, which the runner compares whole"
+        fails:
+            - 'after step 1 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 1 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 2 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
+            - 'after step 2 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 2 (click): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
+            - 'after step 3 (setBoolean): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 3 (setBoolean): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
+            - 'after step 4 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 4 (click): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
+            - 'after step 5 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 5 (click): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
 ```
