@@ -1232,12 +1232,7 @@ impl<'a> Planning<'a> {
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
-        let index = (1..body.len()).find(|&i| {
-            let x = &body[i];
-            x.node == NodeId::NONE
-                && x.source == NodeId::NONE
-                && x.component_type.plays(Role::Index)
-        })?;
+        let index = (1..body.len()).find(|&i| body[i].is_iteration_index())?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
             then: None,
@@ -1631,12 +1626,7 @@ impl<'a> Planning<'a> {
                 }
                 // By the iteration's index, a cell (as `$l[$i]` is): the
                 // index outlining made beside the item.
-                let index = (1..body.len()).find(|&i| {
-                    let x = &body[i];
-                    x.node == NodeId::NONE
-                        && x.source == NodeId::NONE
-                        && x.component_type.plays(Role::Index)
-                })?;
+                let index = (1..body.len()).find(|&i| body[i].is_iteration_index())?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
                     then: None,

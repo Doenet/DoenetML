@@ -234,3 +234,38 @@ fn two_answers_each_the_others_value() {
         "＿ ＿",
     );
 }
+
+/// A copy of a number written in the iteration has no node of its own, as
+/// the iteration's index has none: it is not that index. Read as it, every
+/// item was entry 2, and a copy of a number that reads the item a cycle.
+#[test]
+fn a_repeat_over_a_list_beside_a_copied_number() {
+    shows(
+        r#"<list type="math" name="l">7 8 9</list>
+           <p name="q"><repeat for="$l" valueName="v"><group name="g"><number>2</number></group><group extend="$g"/>[$v]</repeat></p>"#,
+        "22[7], 22[8], 22[9]",
+    );
+    shows(
+        r#"<list type="math" name="l">1 2</list>
+           <p name="q"><repeat for="$l" valueName="v"><group name="g"><number>1+$v</number></group><group extend="$g"/></repeat></p>"#,
+        "22, 33",
+    );
+}
+
+/// The lists in a choice a copied group holds are of their source's type:
+/// they were left unsettled, a core bug at each.
+#[test]
+fn a_copied_group_whose_option_holds_a_list() {
+    for copy in ["copy", "extend"] {
+        shows(
+            &format!(
+                r#"<p name="q"><group name="g"><select><option><list type="math" name="l">1 2</list> $l[1] $l.numItems</option></select></group>|<group {copy}="$g"/></p>"#
+            ),
+            "1, 2 1 2|1, 2 1 2",
+        );
+    }
+    shows(
+        r#"<p name="q"><group name="g"><repeat for="5 6"><list type="math" name="l">1 2</list><repeat for="$l" valueName="v">[$v]</repeat></repeat></group>|<group extend="$g"/></p>"#,
+        "1, 2[1], [2], 1, 2[1], [2]|1, 2[1], [2], 1, 2[1], [2]",
+    );
+}

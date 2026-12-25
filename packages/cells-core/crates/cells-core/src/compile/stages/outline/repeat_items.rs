@@ -544,11 +544,9 @@ impl Outlining<'_> {
     /// The iteration's index beside the item of body `sub`, a cell the
     /// item reads its entry by: the one `indexName` names, else one made.
     fn index_beside_item(&mut self, sub: TemplateId) {
-        let indexed = self.outlined(sub).elems[1..].iter().any(|x| {
-            x.node == NodeId::NONE
-                && x.source == NodeId::NONE
-                && x.component_type.plays(Role::Index)
-        });
+        let indexed = self.outlined(sub).elems[1..]
+            .iter()
+            .any(Elem::is_iteration_index);
         if !indexed {
             self.add_synthetic(sub, Role::Index.ty(), StrId::NONE);
         }
