@@ -991,6 +991,7 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+        self.view_reads_echoes(&placed, &as_value);
         let mut parent: FxMap<Comp, u32> = FxMap::default();
         if self.parents {
             let at: FxMap<Comp, u32> = order
@@ -1052,6 +1053,38 @@ impl<'c> Stamp<'c> {
             })
             .collect();
         self.g.comps = comps;
+    }
+
+    /// The view reads the echoes of what is drawn that are given
+    /// (`ComponentType::echoes_sent_if_given`).
+    fn view_reads_echoes(
+        &mut self,
+        placed: &FxMap<Comp, (bool, bool)>,
+        as_value: &FxMap<Comp, bool>,
+    ) {
+        let plans = self.c.plans;
+        if plans.echoes.is_empty() {
+            return;
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            if !placed.contains_key(&c) && !as_value.contains_key(&c) {
+                continue;
+            }
+            let node = plans.templates[t.index()].row(e).node;
+            for (op, when) in self.component_type(c).echoes_sent_if_given() {
+                if let Some(&port) = plans.echoes.get(&(node, op)) {
+                    let echo = self.g.port(t, e, port.index());
+                    if when.is_output(match &self.g.defs[echo.index()] {
+                        Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
+                        _ => None,
+                    }) {
+                        self.g.view_reads.push(echo);
+                    }
+                }
+            }
+        }
     }
 
     /// Ports for element `e` of template `t`: `n` new nodes.

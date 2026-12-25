@@ -1625,6 +1625,19 @@ impl ComponentType {
         (self.prop_index("positionFromAnchor") == Some(pi)).then_some(SentIfGiven::Computed)
     }
 
+    /// As [`sent_if_given`](Self::sent_if_given), the settings a type with
+    /// an anchor has as echoes in ports of no table (`draggable="$d"` on a
+    /// `<number>`, ADR 0124): the echo rows the view reads.
+    pub(crate) fn echoes_sent_if_given(self) -> impl Iterator<Item = (u8, SentIfGiven)> {
+        derived::echoes_of(self)
+            .filter(move |_| self.anchor_props().is_some())
+            .filter_map(|(op, row)| match row.name {
+                "draggable" => Some((op, SentIfGiven::Unless(1.0))),
+                "positionFromAnchor" => Some((op, SentIfGiven::Computed)),
+                _ => None,
+            })
+    }
+
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
     /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held

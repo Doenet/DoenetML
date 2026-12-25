@@ -137,9 +137,23 @@ impl SlotCells {
                 }
             }
         }
+        let echoes = &x.compiled.plans.echoes;
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
+            // The echoes of what is drawn that are given
+            // (`Stamp::view_reads_echoes`).
+            if !echoes.is_empty() && (rendered[c.index()] || as_value[c.index()]) {
+                let node = x.components.dast_node[c.index()];
+                stack.extend(ty.echoes_sent_if_given().filter_map(|(op, when)| {
+                    let slot = x.slots().slot(c, echoes.get(&(node, op))?.index());
+                    when.is_output(match &x.sources[slot.index()] {
+                        BuiltSource::Const(v) => Some(*v),
+                        _ => None,
+                    })
+                    .then(|| self.cell_of(slot))
+                }));
+            }
             // Snapping reads a sticky group's settings and every point of
             // its members (`document/sticky.rs`); a member is rendered, so
             // in a sticky group is in a rendered one.

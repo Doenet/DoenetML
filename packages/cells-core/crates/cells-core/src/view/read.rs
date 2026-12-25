@@ -103,7 +103,7 @@ impl<'d> Reader<'d> {
     /// it doesn't, and the caller says what stands for it: the default, or
     /// what is written.
     pub(crate) fn kept(&mut self, cell: CellIdx) -> Option<f64> {
-        self.doc.is_live(cell).then(|| self.cell(cell))
+        self.doc.keeps(cell).then(|| self.cell(cell))
     }
 
     /// [`kept`](Self::kept) of the prop `name` of `c`, none too when its
@@ -644,7 +644,7 @@ pub mod unkept {
     /// Record a read of `cell` where the load doesn't keep it.
     #[track_caller]
     pub(super) fn note(doc: &Document, cell: CellIdx) {
-        if !doc.is_live(cell) {
+        if !doc.keeps(cell) {
             let at = Location::caller();
             READS.with_borrow_mut(|r| r.push(format!("{}:{}", at.file(), at.line())));
         }
