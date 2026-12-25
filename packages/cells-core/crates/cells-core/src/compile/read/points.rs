@@ -1376,7 +1376,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether the input at `node` is written `list`: its value its items.
-    fn is_list_input(&self, node: NodeId) -> bool {
+    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
         self.dast.attr_peek(node, "list").is_some_and(|a| {
             !self
                 .attr_text(a)
