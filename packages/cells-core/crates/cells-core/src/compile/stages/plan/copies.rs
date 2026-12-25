@@ -838,8 +838,26 @@ impl<'a> Planning<'a> {
             Some(Referent::Path(_, rt, re)) => Some(self.rd.referent_row(rt, re)),
             None => None,
         };
+        // A clone in a copied container sits where its original does, in
+        // the copy (an inline answer's choice input).
+        let cloned = self.rd.own_row(t, e).cloned;
+        // One the copy itself writes is that flag there (`<answer
+        // extend="$a" inline/>`).
+        let holder = cloned
+            .then(|| self.rd.enclosing_row(t, e))
+            .flatten()
+            .map(|(_, _, row)| row.node)
+            .filter(|&n| n != NodeId::NONE);
+        let sited_written = |d: &crate::components::PropDef| {
+            let n = holder.filter(|&n| d.sited && self.rd.dast.attr_peek(n, d.name).is_some())?;
+            let own = referent_row.is_some_and(|row| {
+                row.node != NodeId::NONE && self.rd.dast.attr_peek(row.node, d.name).is_some()
+            });
+            (!own).then(|| f64::from(u8::from(self.rd.attr_flag(n, d.name))))
+        };
         let sited_default = |d: &crate::components::PropDef| {
             d.sited
+                && !cloned
                 && referent_row.is_some_and(|row| {
                     row.extend.is_none()
                         && (row.node == NodeId::NONE
@@ -861,6 +879,7 @@ impl<'a> Planning<'a> {
                 }
                 _ if when == Some(i) => Source::constant(0.0),
                 _ if sited_default(d) => Source::constant(0.0),
+                _ if let Some(v) = sited_written(d) => Source::constant(v),
                 // An extend of a component of another type is refused
                 // (doenet-e0065): its ports are another type's, which no
                 // prop aliases by position; each is the missing value
@@ -890,7 +909,7 @@ impl<'a> Planning<'a> {
         mark_aggregates(component_type, &mut props);
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
-        if component_type.given_coords().is_some() {
+        if component_type.has_list_ports() {
             plan.list = ListLen::AsReferent;
         }
     }

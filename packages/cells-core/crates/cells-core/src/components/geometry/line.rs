@@ -5,8 +5,8 @@ use super::{DEFAULT_FIRST_POINT, DEFAULT_SECOND_POINT};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::error::Result;
-use crate::program::{SymKind, VecOp};
+use crate::error::{Error, Result};
+use crate::program::{MISSING, SymKind, VecOp};
 
 component! {
     /// `<line>`: its own two points are derived cells; slope,
@@ -73,9 +73,6 @@ component! {
         // 0137, amended); read by a reference to one whole or to its
         // third coordinate, never planned in the plane.
         inSpace: by_planner { unnamed },
-        // Its equation's variables, as `variables` names them, `x` and
-        // `y` unless two are written.
-        variables: by_planner,
     }
     list {
         names: [points, endpoints],
@@ -83,6 +80,9 @@ component! {
         points: [[x1, y1], [x2, y2]],
         // A whole-line drag requests both points.
         interactive: true,
+        // Its equation's variables, as `variables` names them, `x` and
+        // `y` unless two are written.
+        sequences: [variables],
     }
     // A point constrained to a line is projected onto it.
     // Its style overrides (ADR 0084), over its style's.
@@ -170,16 +170,12 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
     )
 }
 
-/// Its variables at `port`, a list of two symbols: `variables`'s, else
-/// `x` and `y`. A line's, and an equilibrium line's.
-pub(crate) fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, port: Port) {
+/// Its variables, a list of two symbols: `variables`'s, else `x` and `y`.
+/// A line's, and an equilibrium line's.
+fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
     let (vx, vy) = variables(Attrs::of(ctx.record()).variables.as_deref());
-    let mut args = Vec::with_capacity(4);
-    for name in [vx, vy] {
-        args.push(wiring.hidden(ctx.symbol(&name)));
-        args.push(wiring.hidden(Source::constant(NO_VALUE)));
-    }
-    wiring.set_prop(port, Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args));
+    let symbols = [vx, vy].map(|name| ctx.symbol(&name).into());
+    wiring.set_sequence("variables", symbols.to_vec());
 }
 
 /// Plans a line from its equation, or its `through` points and a
@@ -189,7 +185,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
-    plan_variables(ctx, &mut wiring, Props::PORTS.variables);
     // In space (ADR 0137): three coordinates, its points held as math.
     let through = Attrs::of(ctx.record()).through;
     let at = Props::PORTS;
@@ -228,7 +223,9 @@ pub(super) fn plan_as(
     extra: Vec<Wire>,
 ) -> Result<ElemWiring> {
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::of(component_type);
+    // Two variables, in the ports after its table's.
+    let mut wiring = ElemWiring::with_list(component_type, 2);
+    plan_variables(ctx, &mut wiring);
     let attrs = Attrs::of(ctx.record());
     let through = attrs.through.clone();
     let by_direction =
@@ -288,12 +285,20 @@ pub(super) fn plan_as(
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.
         let (vx, vy) = variables(attrs.variables.as_deref());
-        let value = ctx.equation_value(&equation, &vx, &vy)?;
+        // Math that doesn't parse, or is no equation: the line is blank, a
+        // warning where it is written (DIAGNOSTICS-2.1, #4170).
+        let value = match ctx.equation_value(&equation, &vx, &vy) {
+            Err(Error::BadMath { .. }) => None,
+            value => value?,
+        };
         // The equation as written: the math value a reference names, else
         // the text.
         let written = match &value {
             Some([eq, ..]) => eq.clone(),
-            None => Source::sym_expr(ctx.lenient_math(&equation)?, crate::program::Post::None),
+            None => match ctx.lenient_math(&equation) {
+                Err(Error::BadMath { .. }) => Source::constant(MISSING),
+                math => Source::sym_expr(math?, crate::program::Post::None),
+            },
         };
         let read = match value {
             // An equation that is a math value (`$mathInput`): its
@@ -308,22 +313,24 @@ pub(super) fn plan_as(
                 let c = wiring.hidden(Source::Flow(Flow::VecOut(head, 2)));
                 Some([Source::own(head), Source::own(b), Source::own(c)])
             }
-            None => ctx.linear_equation(&equation, &vx, &vy)?,
+            None => match ctx.linear_equation(&equation, &vx, &vy) {
+                Err(Error::BadMath { .. }) => None,
+                coeffs => coeffs?,
+            },
         };
         let [a, b, c] = match read {
             Some(coeffs) => coeffs,
             // A symbolic or nonlinear equation is not a line here.
             None => {
-                let w = ctx.warn_with(
-                    "doenet-w0004",
-                    &format!("Invalid format for equation of line in variables {vx} and {vy}."),
-                    &[("variable1", vx.to_string()), ("variable2", vy.to_string())],
-                );
-                [
-                    Source::undefined(w),
-                    Source::undefined(w),
-                    Source::undefined(w),
-                ]
+                let message =
+                    format!("Invalid format for equation of line in variables {vx} and {vy}.");
+                let args = [("variable1", vx.to_string()), ("variable2", vy.to_string())];
+                if attrs.equation.is_some() {
+                    ctx.warn_at_attribute("equation", "doenet-w0004", &message, &args);
+                } else {
+                    ctx.warn_with("doenet-w0004", &message, &args);
+                }
+                [MISSING; 3].map(Source::constant)
             }
         };
         let [x1, y1, x2, y2] = ElemWiring::vector(
@@ -391,7 +398,6 @@ pub(super) fn plan_as(
                 text: Wire::absent(),
                 latex: Wire::absent(),
                 inSpace: Wire::absent(),
-                variables: Wire::absent(),
             }
             .into_iter()
             .enumerate()
@@ -500,7 +506,6 @@ pub(super) fn plan_as(
             text: Wire::absent(),
             latex: Wire::absent(),
             inSpace: Wire::absent(),
-            variables: Wire::absent(),
         }
         .into_iter()
         .enumerate()

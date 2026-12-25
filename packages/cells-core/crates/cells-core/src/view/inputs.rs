@@ -10,7 +10,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
 use super::read::{
-    Reader, children_of_type, flag, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+    Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
 };
 use super::values::{is_display_math, js_number};
 
@@ -47,8 +47,14 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Written `inline`, it flows with the sentence whatever input it holds,
     // as the current core's answer does (answerChecksTag: an inline answer
     // holding a block choice input).
-    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    out.insert("inline".into(), flag_through(r.doc, c, "inline").into());
     out
+}
+
+/// Flag `name` as written on `c`, else on what it shows again: an extend
+/// or a copy is drawn as its source is, unless it says otherwise.
+fn flag_through(doc: &Document, c: CompIdx, name: &str) -> bool {
+    super::graph::flag_or(doc, c, name, false)
 }
 
 /// The label an answer's button shows where correctness is hidden: its
@@ -58,8 +64,8 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// hiding correctness (a display flag) wants the other default.
 fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     let label = r.text(c, "submitLabel");
-    let written = r.doc.attr_text(c, "submitLabel").is_some()
-        || r.doc.attr_text(c, "submitLabelNoCorrectness").is_some();
+    let written = r.doc.attr_through(c, "submitLabel").is_some()
+        || r.doc.attr_through(c, "submitLabelNoCorrectness").is_some();
     if !written && label == r.word("answer-submit-label", "Check Work") {
         r.word("answer-submit-label-no-correctness", "Submit Response")
     } else {
@@ -101,11 +107,11 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ),
         (
             "forceFullCheckWorkButton",
-            flag(r.doc, c, "forceFullCheckWorkButton").into(),
+            flag_through(r.doc, c, "forceFullCheckWorkButton").into(),
         ),
         (
             "forceSmallCheckWorkButton",
-            flag(r.doc, c, "forceSmallCheckWorkButton").into(),
+            flag_through(r.doc, c, "forceSmallCheckWorkButton").into(),
         ),
     ])
 }
@@ -414,7 +420,10 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = props([
         ("immediateValue", r.bool(c, "value").into()),
-        ("asToggleButton", flag(r.doc, c, "asToggleButton").into()),
+        (
+            "asToggleButton",
+            flag_through(r.doc, c, "asToggleButton").into(),
+        ),
     ]);
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
@@ -432,13 +441,8 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "selectMultiple".into(),
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
-    // The choice input an answer made takes the answer's `inline`.
-    let made_by = (r.doc.components.dast_node[c.index()] == NodeId::NONE)
-        .then(|| r.doc.parent(c))
-        .flatten()
-        .filter(|&a| r.doc.component_type(a).tag() == "answer");
-    let inline = flag(r.doc, c, "inline") || made_by.is_some_and(|a| flag(r.doc, a, "inline"));
-    out.insert("inline".into(), inline.into());
+    // Its own, its source's or its answer's (choiceInput.inline).
+    out.insert("inline".into(), r.bool(c, "inline").into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,
@@ -463,7 +467,10 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("choiceTexts".into(), texts.into());
     out.insert(
         "placeHolder".into(),
-        r.doc.attr_text(c, "placeHolder").unwrap_or_default().into(),
+        r.doc
+            .attr_through(c, "placeHolder")
+            .unwrap_or_default()
+            .into(),
     );
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
@@ -531,7 +538,7 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // is colored once it was just submitted (#3877).
     if let Some(at) = checking_container(r, a)
         && !doc
-            .attr_text(at, "colorAnswersSeparately")
+            .attr_through(at, "colorAnswersSeparately")
             .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
     {
         let for_check_work = r.num(at, "creditAchievedForCheckWork");
@@ -1010,9 +1017,24 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
     crate::program::text_ops::name_as_label(&name)
 }
 
+/// What names input `c` for a screen reader: its own short description,
+/// or its answer's, else that of the input it extends (REFERENCES-1.5).
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let own = own_short_description(r, c);
+    let doc = r.doc;
+    match doc.components.referent(c) {
+        Some(referent)
+            if own.is_empty() && doc.component_type(referent) == doc.component_type(c) =>
+        {
+            input_short_description(r, referent)
+        }
+        _ => own,
+    }
+}
+
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927), else its attribute.

@@ -38,8 +38,9 @@ component! {
         renderMode: echo_choice(&["inline", "display"]),
         createVectors: echo("false"),
         createIntervals: echo("false"),
-        // Its entries are ordered, as the current core's matrix (#2866).
-        unordered: echo("false"),
+        // Its entries are ordered, whatever is written, as the current
+        // core's matrix (#2866).
+        unordered: computed(OpSpec::Copy, [(0.0)]) { boolean, derived },
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
         displayBlanks: echo("true"),

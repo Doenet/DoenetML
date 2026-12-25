@@ -22,7 +22,7 @@ fn a_reference_boxed_on_a_later_compile_loads() {
   <polygon name="pg" vertices="($a, 1) (3, $a) ($P0.x, $P0.y)" />
   <vector name="v">($a, $P0.y)</vector>
 </graph>
-<repeatForSequence name="r" from="1" to="2" valueName="i">
+<repeatForSequence name="r" from="1" to="$a" valueName="i">
   <graph><polygon vertices="($i, 0) (0, $i) (1, 1)" /></graph>
 </repeatForSequence>
 <p name="p">$pg.vertices $v $r[1] $r[2] $a</p>

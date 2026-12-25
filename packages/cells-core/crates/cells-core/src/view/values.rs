@@ -563,7 +563,7 @@ impl Reader<'_> {
     /// none when no row holds an input to draw. One with no rows (an
     /// `<me>`) is its children's.
     pub(crate) fn md_template(&mut self, c: CompIdx) -> Option<(String, Vec<u32>)> {
-        let rows = md_rows(self.doc, c);
+        let rows = md_rows(self, c);
         if rows.is_empty() {
             return self.children_template(c);
         }
@@ -592,7 +592,7 @@ impl Reader<'_> {
     /// LaTeX of an `<m>`, `<md>` and the like: its rows, each tagged or
     /// not, or its children (the bridge's `mdLatex`).
     pub(crate) fn md_latex(&mut self, c: CompIdx) -> String {
-        let rows = md_rows(self.doc, c);
+        let rows = md_rows(self, c);
         if rows.is_empty() {
             return self.children_latex(c, " ");
         }
@@ -628,24 +628,36 @@ pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
     ) && doc.components.referent(k).is_none()
 }
 
-/// An `<md>`'s rows: its `<mrow>`s, and those of what stands as its
-/// children (a repeat's), in order, as the current core's rows are (#156).
-fn md_rows(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
-    fn under(doc: &Document, c: CompIdx, out: &mut Vec<CompIdx>) {
+/// Whether `k` stands as its children (a repeat, a group) and shows them:
+/// it isn't hidden, nor a case not chosen.
+pub(crate) fn stands_as_shown(r: &mut Reader<'_>, k: CompIdx) -> bool {
+    let ty = r.doc.component_type(k);
+    is(ty, TRANSPARENT)
+        && !(ty.tag() == "case" && r.num(k, "active") != 1.0)
+        && !hidden_by_hide(r, k)
+}
+
+/// An `<md>`'s rows as shown: its `<mrow>`s, and those of what stands as
+/// its children (a repeat's, the case shown of a conditional), in order, as
+/// the current core's rows are (#156), without a hidden one's.
+pub(crate) fn md_rows(r: &mut Reader<'_>, c: CompIdx) -> Vec<CompIdx> {
+    fn under(r: &mut Reader<'_>, c: CompIdx, out: &mut Vec<CompIdx>) {
+        let doc = r.doc;
         for child in doc.children(c) {
             let Child::Component(k) = child else {
                 continue;
             };
-            let ty = doc.component_type(k);
-            if ty.tag() == "mrow" {
-                out.push(k);
-            } else if is(ty, TRANSPARENT) {
-                under(doc, k, out);
+            if doc.component_type(k).tag() == "mrow" {
+                if !hidden_by_hide(r, k) {
+                    out.push(k);
+                }
+            } else if stands_as_shown(r, k) {
+                under(r, k, out);
             }
         }
     }
     let mut rows = Vec::new();
-    under(doc, c, &mut rows);
+    under(r, c, &mut rows);
     rows
 }
 

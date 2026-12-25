@@ -235,8 +235,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // With `fixed` written (`fixed="false"`, `fixed="$f"`), a value drawn
     // takes a write, which its hold decides (INHERITANCE-2.3, #3892).
-    if ctx.written_attr_nodes("fixed").is_some() {
-        wiring.written_over_entries();
+    if ctx.fixed_written() {
+        wiring.written_over_entries(Leaf::Given(NO_VALUE, crate::dast::StrId::NONE));
     }
     let value = if n == 0 {
         Wire::absent()
@@ -503,6 +503,13 @@ fn plan_typed(
         Wire::absent()
     } else {
         wiring.set_entries(entries);
+        // As a number drawn does (INHERITANCE-2.3, #3892).
+        if ctx.fixed_written() {
+            wiring.written_over_entries(match kind {
+                SeqKind::Letters => Leaf::missing_text(),
+                _ => Leaf::given_math(None),
+            });
+        }
         Wire::own(wiring.entry(0))
     };
     wiring.set_planned(Planned { value, hide });

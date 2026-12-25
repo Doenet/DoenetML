@@ -11,6 +11,7 @@ use super::kinds::{
     BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is, shows_items,
 };
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
+use super::values::stands_as_shown;
 use super::{View, element_ref};
 
 impl View {
@@ -67,7 +68,7 @@ impl View {
         r.typed = self.typed.get(&c).cloned();
         let mut children = Vec::new();
         let element = if tag == "_error" {
-            let node = doc.components.dast_node[c.index()];
+            let node = doc.original_node(doc.components.dast_node[c.index()]);
             let found = self
                 .diagnostics
                 .iter()
@@ -248,8 +249,16 @@ impl View {
         }
         if let Some(keep) = contract(doc.component_type(owner)).and_then(|k| k.only_children) {
             for child in self.in_order(r, c) {
-                if matches!(child, Child::Component(k) if keep(doc, k)) {
+                let Child::Component(k) = child else {
+                    continue;
+                };
+                if keep(doc, k) {
                     self.child(r, child, out, owner);
+                } else if matches!(doc.component_type(owner).tag(), "md" | "mdn")
+                    && stands_as_shown(r, k)
+                {
+                    // The rows a repeat, a group or a case gives a display.
+                    self.children(r, k, out, owner);
                 }
             }
             return;
@@ -937,10 +946,10 @@ fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
     for _ in 0..64 {
         let node = doc.components.dast_node[at.index()];
         if node != none {
-            return Some(node.index() as u32);
+            return Some(doc.original_node(node).index() as u32);
         }
         if let Some(&node) = doc.components.ref_node.get(&at) {
-            return Some(node.index() as u32);
+            return Some(doc.original_node(node).index() as u32);
         }
         at = doc.components.referent(at)?;
     }

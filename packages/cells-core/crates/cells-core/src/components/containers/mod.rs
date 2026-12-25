@@ -548,12 +548,16 @@ containers! {
         // read (ADR 0127), as its labels are its entries.
         props {
             label: display { text, derived },
+            // The corner it is drawn in, lower-cased as the current core's
+            // legend reads it.
+            position: choice(&["upperright", "upperleft", "lowerright", "lowerleft"]) { rendered },
         }
-        // Where it sits, a box behind it, and a rectangle swatch for a
-        // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
-        // row 21): the renderer reads the first two, the view the third.
-        // A reference reads each as its echo (`derived.rs`).
-        presentation { position, boxed, displayClosedSwatches, maskLabel, applyStyleToLabel }
+        // A box behind it, and a rectangle swatch for a closed shape, as
+        // the current core's `Legend.js` (CORE-REQUESTS row 21): the
+        // renderer reads the first, the view the second. A reference reads
+        // each as its echo (`derived.rs`), as the view does where one is
+        // written as a reference.
+        presentation { boxed, displayClosedSwatches, maskLabel, applyStyleToLabel }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }

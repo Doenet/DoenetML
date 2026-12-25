@@ -1055,17 +1055,20 @@ fn plan_live(
         }
     };
     let has_third = wiring.hidden(Source::computed(OpSpec::Eq, vec![num_dims, three]));
-    let gate = wiring.hidden(Source::computed_k(OpSpec::ZeroTo, has_third, BLANK));
     // One-way: a change of it would reach the value through the coordinate
     // and the count both.
     let [tail_z, head_z, z] = [tail_z, head_z, z].map(|c| {
-        let shown = wiring.hidden(Source::computed(OpSpec::Mul, vec![c, gate]));
+        let shown = wiring.hidden(Source::vector(VecOp::Choose { n: 1 }, vec![has_third, c]));
+        // With the symbol that shows it, one of a math (`(a, b, c)`).
         let as_math = SymKind::NumberAsMath {
             writes: false,
-            symbolic: false,
+            symbolic: true,
         };
         let math = wiring.hidden(Source::computed(OpSpec::Sym(as_math), vec![shown]));
-        Wire::from(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![math]))
+        Wire::from(Source::computed(
+            OpSpec::Sym(SymKind::Coordinate),
+            vec![math],
+        ))
     });
     let circle = wiring.hidden_vector(
         VecOp::CircleCenterPoint,

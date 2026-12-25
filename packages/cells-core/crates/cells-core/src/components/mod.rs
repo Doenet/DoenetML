@@ -1052,6 +1052,13 @@ impl ComponentType {
         self.given_list().map(|(_, coords, _)| coords)
     }
 
+    /// Whether an element of the type has public ports after its table's:
+    /// a given list's entries, or the named sequences of any list (a line's
+    /// `variables`, its points being table props).
+    pub fn has_list_ports(self) -> bool {
+        self.given_coords().is_some() || self.shape().n_sequences() > 0
+    }
+
     /// How many cells an entry of the type's given list is: two for a
     /// point, one for a value (ADR 0041); 0 without a given list.
     pub fn list_width(self) -> usize {
@@ -1494,12 +1501,13 @@ impl ComponentType {
         if let Some(i) = self.prop_index(name) {
             return Some(PropAt::Position(i));
         }
+        // A named sequence, of a table list too (a line's `variables`).
+        if let Some(i) = self.shape().sequence_position(name) {
+            return Some(PropAt::Sequence(i));
+        }
         let (list, coords, alternate_name) = self.given_list()?;
         if list.names.contains(&name) {
             return Some(PropAt::List);
-        }
-        if let Some(i) = self.shape().sequence_position(name) {
-            return Some(PropAt::Sequence(i));
         }
         let index = |s: &str| s.parse::<usize>().ok().filter(|&k| k >= 1);
         if let Some(k) = name.strip_prefix(list.item).and_then(index) {
@@ -1687,13 +1695,15 @@ impl ComponentType {
     /// an anchor has as echoes in ports of no table (`draggable="$d"` on a
     /// `<number>`, ADR 0124): the echo rows the view reads.
     pub(crate) fn echoes_sent_if_given(self) -> impl Iterator<Item = (u8, SentIfGiven)> {
-        derived::echoes_of(self)
-            .filter(move |_| self.anchor_props().is_some())
-            .filter_map(|(op, row)| match row.name {
-                "draggable" => Some((op, SentIfGiven::Unless(1.0))),
-                "positionFromAnchor" => Some((op, SentIfGiven::Computed)),
-                _ => None,
-            })
+        derived::echoes_of(self).filter_map(move |(op, row)| match row.name {
+            "draggable" if self.anchor_props().is_some() => Some((op, SentIfGiven::Unless(1.0))),
+            "positionFromAnchor" if self.anchor_props().is_some() => {
+                Some((op, SentIfGiven::Computed))
+            }
+            // A legend's (ADR 0124).
+            "boxed" | "displayClosedSwatches" => Some((op, SentIfGiven::Unless(0.0))),
+            _ => None,
+        })
     }
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
@@ -3233,15 +3243,22 @@ mod tests {
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
         // passed on to (#3581).
+        // `target_writes_false`: a `<callAction>` of an action its target
+        // is written to refuse (`allowReflection="false"`, #4120).
         // `piece_items`: a text's items in a list or an operator (#2988).
         // `shown_by` and `operands_kind`: the display settings a number in a
         // list shows by in a text, and whether a sort's are numbers
         // (LISTS-1.5).
         // `held_copy`: a copy of a list written whole is a list of its own,
         // holding what that loads with (COPIES-1.1).
+        // `fixed_written`: a draw takes a write where `fixed` is written on
+        // it or on what it copies (#3861).
+        // `function_chosen`: an evaluation of a function a choice picks is by
+        // that one's own variables and domain (CHOICES-1.8).
+        // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
-        const PLAN_CTX_METHODS: usize = 251;
+        const PLAN_CTX_METHODS: usize = 255;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
