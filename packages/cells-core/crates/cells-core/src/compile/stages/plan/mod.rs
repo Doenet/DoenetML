@@ -1216,7 +1216,10 @@ impl<'a> Planning<'a> {
             ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings_from = Some(p);
+                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                    from: p,
+                    entry: None,
+                }));
                 // A structure planned from a prop (a text's pieces, #2988)
                 // has the item its type declares.
                 if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {
