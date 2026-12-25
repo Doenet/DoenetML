@@ -488,8 +488,12 @@ impl<'c> Builder<'c> {
         if !def.for_variants.is_empty()
             && let Some(name) = self.variant_name(scope, t, e)
         {
+            // One as many times as it names the variant (#3902).
             let mut options: Vec<usize> = (0..n)
-                .filter(|&b| def.for_variants[b].contains(&name))
+                .flat_map(|b| {
+                    let named = def.for_variants[b].iter().filter(|&v| *v == name);
+                    named.map(move |_| b)
+                })
                 .collect();
             if !options.is_empty() {
                 if num_to_select > 1 {

@@ -1911,7 +1911,21 @@ impl Outlining<'_> {
         self.ar.whole_grid = false;
         self.ar.whole_select = false;
         self.ar.case_copy = false;
-        let p = p?;
+        // One thing made from a select of several, or of a count not
+        // written as 1, is the error a list is (LISTS-1.3, CHOICES-1.8).
+        let p = p.map_err(|error| match error {
+            Error::BannedFor {
+                reason: "needsIndex",
+                ..
+            } if !self.dast.macro_has_index(m) && self.dast.macro_parts(m).len() == 1 => {
+                Error::ExtendsSeveral {
+                    referent: self.dast.macro_written(m),
+                    kind: "`<select>`".into(),
+                    component_type: self.dast.str(node).into(),
+                }
+            }
+            error => error,
+        })?;
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,
         // as `<list>$r</list>` reads it (names.md, #3015).

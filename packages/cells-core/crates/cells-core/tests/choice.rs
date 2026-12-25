@@ -3736,3 +3736,21 @@ fn an_answer_whose_response_is_itself_loads() {
         assert_eq!(text(&doc, "q"), "\u{ff3f}|0", "{src}");
     }
 }
+
+/// A select whose `numToSelect` is written other than `1` is a collection,
+/// though it picks one (CHOICES-1.8, #3860).
+#[test]
+fn a_count_written_other_than_1_makes_a_collection() {
+    let codes = |count: &str| {
+        let doc = load(&format!(
+            r#"<select name="s" numToSelect="{count}"><option><math>1</math></option><option><math>1</math></option></select><math extend="$s"/>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(codes("1"), Vec::<&str>::new());
+    assert_eq!(codes("01"), ["doenet-e0064"]);
+}
