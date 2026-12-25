@@ -475,6 +475,24 @@ impl Planning<'_> {
         scope: ElemId,
         node: NodeId,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
+        // One planned through a choice's names to find no owner would have
+        // them built, though nothing reads it.
+        let n = self.ar.refs.len();
+        let owner = self.entry_owner(t, scope, node)?;
+        let named = |plan: &RefPlan| plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
+        if owner.is_none() && self.ar.refs[n..].iter().any(named) {
+            self.ar.truncate_refs(n);
+        }
+        Ok(owner)
+    }
+
+    /// [`Self::sole_entry_owner`], leaving the references it planned.
+    fn entry_owner(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+    ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
         for &n in d.children(node) {
@@ -492,10 +510,8 @@ impl Planning<'_> {
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
-        let n = self.ar.refs.len();
         // One that can't be planned is refused where the content reads it.
         let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
-            self.ar.truncate_refs(n);
             return Ok(None);
         };
         // An index into what every case of a conditional declares is each
@@ -504,13 +520,18 @@ impl Planning<'_> {
         if !self.ar.refs[p.index()].entries.is_empty()
             && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
         {
-            self.ar.truncate_refs(n);
             return Ok(None);
         }
         // A property (`<number>$P.x</number>`), an entry of one, or a
         // component named through others (`$g.n`, `$r[1].n`): as the
         // component it is of shows (PROPERTIES-1.1, VALUES-2.1, #4450).
-        if let Some(rp) = self.ar.refs[p.index()].prop {
+        // An entry of a list shows by what is written on it too, below.
+        let of_list = !self.ar.refs[p.index()].entries.is_empty()
+            && self
+                .rd
+                .ref_target_type(&self.ar, t, p)?
+                .is_some_and(|ty| ty.list().is_some());
+        if let Some(rp) = self.ar.refs[p.index()].prop.filter(|_| !of_list) {
             // A count is a whole number, shown whole.
             let counts = self
                 .rd
@@ -523,7 +544,6 @@ impl Planning<'_> {
                     Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
                 );
             if !shows {
-                self.ar.truncate_refs(n);
                 return Ok(None);
             }
             let mut owner = self.ar.refs[p.index()].clone();
@@ -531,7 +551,15 @@ impl Planning<'_> {
             owner.prop = None;
             return Ok(Some((self.ar.push_ref(owner), None)));
         }
-        if self.ar.refs[p.index()].entries.is_empty()
+        // Of what a case shows, only one value: a group or a repeat there is
+        // copied case by case.
+        let one_value = !matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
+            || matches!(
+                self.rd.ref_value_kind(&self.ar, t, p),
+                Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+            );
+        if one_value
+            && self.ar.refs[p.index()].entries.is_empty()
             && matches!(
                 self.ar.refs[p.index()].steps.last(),
                 Some(Step::Elem(_) | Step::Item(..) | Step::Iface(..) | Step::Named(_))

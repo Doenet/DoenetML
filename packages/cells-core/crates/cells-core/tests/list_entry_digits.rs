@@ -236,13 +236,14 @@ fn a_repeat_s_value_and_an_index_show_by_the_entry_s_settings() {
     }
 }
 
-/// The items a list input gives show by the settings the input writes, not
-/// its type's own, and those after it by what gives them (#3630, #4658).
+/// The items a list input gives show by the settings the input writes, else
+/// by its type's own 10 digits, which a value brings with it (LISTS-1.5
+/// item 5, decided on #4658), and those after it by what gives them.
 #[test]
 fn entries_after_a_list_input_show_by_their_own_settings() {
     let m = r#"<math name="h" displayDigits="2">5.4321</math>"#;
     for (attrs, entries) in [
-        ("", "9.88, 1.23, 5.4"),
+        ("", "9.87654, 1.23456, 5.4"),
         (r#"displayDigits="2""#, "9.9, 1.2, 5.4"),
     ] {
         let source = format!(
