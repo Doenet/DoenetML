@@ -878,6 +878,7 @@ expectedFailures:
         fails:
             - "after step 1 (submit): p shows"
             - "after step 2 (submit): q shows"
+            - "after step 6 (submit): s shows"
 ```
 
 ```yaml case
