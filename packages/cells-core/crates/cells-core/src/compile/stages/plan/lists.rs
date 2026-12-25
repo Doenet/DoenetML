@@ -478,8 +478,14 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return ChoiceItem::Other;
         }
+        // A name every branch declares (`$cc.x`): the list each names.
+        if let Some(Step::Iface(cid, path)) = plan.steps.last()
+            && !path.is_empty()
+        {
+            return self.named_entries(*cid, path, visiting, points);
+        }
         let cid = match plan.steps[..] {
-            [.., Step::Iface(cid, ref path)] if path.is_empty() => cid,
+            [.., Step::Iface(cid, _)] => cid,
             [.., Step::Elem(_)] | [.., Step::Elem(_), Step::Item(Collection::Picks, _)] => {
                 let Some((rt, x)) = self.choice_named(t, p) else {
                     return ChoiceItem::Other;
@@ -512,6 +518,39 @@ impl<'a> Planning<'a> {
         match lens[0] {
             Some(n) if lens.iter().all(|&k| k == Some(n)) => ChoiceItem::Entries(n),
             _ => ChoiceItem::Uneven,
+        }
+    }
+
+    /// How many entries interface name `path` of choice `cid` stands for,
+    /// where every branch names a list of as many and one is always shown.
+    /// Lists of other lengths get live ones when sealing finds a reference
+    /// that reads them (ADR 0143), which is no fixed number of entries.
+    fn named_entries(
+        &self,
+        cid: ChoiceId,
+        path: &[NameId],
+        visiting: &mut Vec<(TemplateId, ElemId)>,
+        points: bool,
+    ) -> ChoiceItem {
+        let def = self.rd.choice(cid);
+        let always = match def.reactive {
+            true => def.conditions.iter().any(Option::is_none),
+            false => def.num_to_select == Some(1),
+        };
+        if !always {
+            return ChoiceItem::Other;
+        }
+        let mut lens = def.branches.iter().map(|&b| {
+            let x = self.rd.iface_member(b, path)?;
+            let ty = self.rd.referent_row(b, x).component_type;
+            if !is_value_list(ty, points) || ty.live_len().is_some() {
+                return None;
+            }
+            self.list_len(b, x, visiting, points)
+        });
+        match lens.next().flatten() {
+            Some(n) if lens.all(|k| k == Some(n)) => ChoiceItem::Entries(n),
+            _ => ChoiceItem::Other,
         }
     }
 
@@ -886,6 +925,22 @@ impl<'a> Planning<'a> {
                 && self.live_collection(t, q)
                 && !self.counted_collection(t, q)
                 && matches!(self.splice_within(t, q, visiting, points), Splice::Value)
+            || lists && self.live_in_cases(q)
+    }
+
+    /// Whether reference `q` names whole a list of a live length every
+    /// branch of a choice declares (ADR 0143): as many as the shown one's.
+    fn live_in_cases(&self, q: RefId) -> bool {
+        let plan = &self.ar.refs[q.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && matches!(plan.steps.last(), Some(Step::Iface(cid, path))
+            if !path.is_empty()
+                && self.rd.choice(*cid).branches.iter().any(|&b| {
+                    self.rd.iface_member(b, path).is_some_and(|x| {
+                        self.rd.referent_row(b, x).component_type.live_len().is_some()
+                    })
+                }))
     }
 
     /// How many entries value list `x` of template `t` has, when its
@@ -2065,7 +2120,42 @@ impl<'a> Planning<'a> {
         p: RefId,
         cap: usize,
     ) -> Option<(ComponentType, Option<Vec<RefId>>)> {
-        let plan = self.ar.refs[p.index()].clone();
+        let (row, x, ty) = self.repeat_object(t, p)?;
+        let d = self.rd.dast;
+        // Its count, written literally and within `cap`; else no count
+        // known to fit, and no references.
+        let n = match tag_of(d, row) {
+            Some("repeatForSequence") => self
+                .rd
+                .literal_sequence_count(row)
+                .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
+            _ => None,
+        };
+        let Some(n) = n else {
+            return Some((ty, None));
+        };
+        let refs = self.object_of_each(p, x, n as usize);
+        Some((ty, Some(refs)))
+    }
+
+    /// The first `n` of the one component each iteration of the repeat
+    /// reference `p` names holds, whatever its count, with its type: past
+    /// the count, the missing value. None as for
+    /// [`Self::repeat_object_refs`].
+    pub(super) fn first_repeat_objects(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<(ComponentType, Vec<RefId>)> {
+        let (_, x, ty) = self.repeat_object(t, p)?;
+        Some((ty, self.object_of_each(p, x, n)))
+    }
+
+    /// The repeat reference `p` names, and the one component each of its
+    /// iterations holds, with its type.
+    fn repeat_object(&self, t: TemplateId, p: RefId) -> Option<(&'a Elem, ElemId, ComponentType)> {
+        let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
@@ -2090,28 +2180,21 @@ impl<'a> Planning<'a> {
             }
         }
         let x = one?;
-        let ty = self.rd.own_row(template, x).component_type;
-        // Its count, written literally and within `cap`; else no count
-        // known to fit, and no references.
-        let n = match tag_of(d, row) {
-            Some("repeatForSequence") => self
-                .rd
-                .literal_sequence_count(row)
-                .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
-            _ => None,
-        };
-        let Some(n) = n else {
-            return Some((ty, None));
-        };
-        let refs = (1..=n as i64)
+        Some((row, x, self.rd.own_row(template, x).component_type))
+    }
+
+    /// A reference to component `x` of each of the first `n` iterations of
+    /// the repeat `p` names.
+    fn object_of_each(&mut self, p: RefId, x: ElemId, n: usize) -> Vec<RefId> {
+        let plan = self.ar.refs[p.index()].clone();
+        (1..=n as i64)
             .map(|k| {
                 let mut q = plan.clone();
                 q.steps.push(Step::Iter(IndexPlan::constant(k)));
                 q.steps.push(Step::Elem(x));
                 self.ar.push_ref(q)
             })
-            .collect();
-        Some((ty, Some(refs)))
+            .collect()
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.
@@ -2176,13 +2259,19 @@ impl<'a> Planning<'a> {
     }
 
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
-        // Entry `k` of the list a choice shows.
-        if [false, true].into_iter().any(|points| {
-            matches!(
-                self.choice_entries(t, p, &mut Vec::new(), points),
-                ChoiceItem::Entries(_)
-            )
-        }) {
+        // Entry `k` of the list a choice shows, or its branches name.
+        let whole = &self.ar.refs[p.index()];
+        let named = whole.prop.is_none()
+            && whole.entries.is_empty()
+            && matches!(whole.steps.last(), Some(Step::Iface(_, path)) if !path.is_empty());
+        if named
+            || [false, true].into_iter().any(|points| {
+                matches!(
+                    self.choice_entries(t, p, &mut Vec::new(), points),
+                    ChoiceItem::Entries(_)
+                )
+            })
+        {
             let whole = self.shown_list(t, p);
             if let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, whole) {
                 let mut plan = self.ar.refs[whole.index()].clone();

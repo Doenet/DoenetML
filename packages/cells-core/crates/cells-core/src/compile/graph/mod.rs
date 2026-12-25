@@ -30,6 +30,7 @@
 
 use super::*;
 use crate::compile::FxMap;
+use crate::components::SameCell;
 use crate::components::{Collection, PropAt, PropSel};
 use crate::error::Error;
 use crate::program::{OpSpec, SymKind, VecOp};
@@ -1331,13 +1332,26 @@ impl<'c> Stamp<'c> {
                             None => self.missing(),
                         };
                     }
-                    match self.member_port(ty, m, port) {
-                        Some(q) => self.slot(m, q),
-                        None => self.missing(),
+                    match self.member_cell(Comp::Made(w), m, port) {
+                        SameCell::At(q) => self.slot(m, q),
+                        SameCell::PastHidden => self.constant(1.0),
+                        SameCell::Past => self.missing(),
                     }
                 })
                 .collect();
             let first = branch[0];
+            // One kind of value in every branch, which the stand-in holds:
+            // a text, or a math held as an expression (a math list's
+            // entries), else it is read as a number ("0, 1" for "1, 2").
+            // One past the shorter list's end is the missing value.
+            let holds = |k: PortType| branch.iter().any(|&b| self.value_type(b) == k);
+            let kind = if holds(PortType::Text) {
+                PortType::Text
+            } else if holds(PortType::Math) {
+                PortType::Math
+            } else {
+                self.value_type(first)
+            };
             let def = match choice {
                 None => {
                     let s = self.slot(Comp::Made(w), port);
@@ -1350,10 +1364,6 @@ impl<'c> Stamp<'c> {
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
                 }
             };
-            // One kind of value in every branch, which the stand-in holds:
-            // a text, or a math held as an expression (a math list's
-            // entries), else it is read as a number ("0, 1" for "1, 2").
-            let kind = self.value_type(first);
             if matches!(kind, PortType::Text | PortType::Math) {
                 self.g
                     .typed
@@ -2144,9 +2154,8 @@ impl<'c> Stamp<'c> {
             Some((Comp::Made(m), pi)) => match &self.g.made[m as usize].kind {
                 MadeKind::StandIn { members } => {
                     let mut kind = PortType::Num;
-                    let ty = self.g.made[m as usize].component_type;
                     for &member in members {
-                        if let Some(q) = self.member_port(ty, member, pi) {
+                        if let SameCell::At(q) = self.member_cell(Comp::Made(m), member, pi) {
                             match self.value_type_within(self.slot(member, q), depth - 1) {
                                 PortType::Num => {}
                                 k => kind = k,
@@ -2189,11 +2198,23 @@ impl<'c> Stamp<'c> {
         }
     }
 
-    /// The port of `member` a stand-in of type `ty` reads at its port
-    /// `pi` ([`ComponentType::stand_in_prop`]), if the member has it.
-    fn member_port(&self, ty: ComponentType, member: Comp, pi: usize) -> Option<usize> {
-        ty.stand_in_prop(self.component_type(member), pi)
-            .filter(|&q| q < self.n_public(member))
+    /// The cell of stand-in `w`'s member `member` that is `w`'s port `pi`:
+    /// a list's entry at the same place, wherever the two lists' lengths
+    /// put it, as the build has it; of a member of another type, the prop
+    /// of the same name ([`ComponentType::stand_in_prop`]).
+    fn member_cell(&self, w: Comp, member: Comp, pi: usize) -> SameCell {
+        let (ty, of) = (self.component_type(w), self.component_type(member));
+        let n = self.n_public(member);
+        let cell = if ty == of {
+            (self.shape(w)).same_cell(self.n_public(w), pi, self.shape(member), n)
+        } else {
+            ty.stand_in_prop(of, pi)
+                .map_or(SameCell::Past, SameCell::At)
+        };
+        match cell {
+            SameCell::At(q) if q >= n => SameCell::Past,
+            cell => cell,
+        }
     }
 
     /// Whether component `c`'s `expr` is a math cell.

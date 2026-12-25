@@ -2,10 +2,12 @@
 //! its endpoint, a point it passes through and its direction (`pair.rs`).
 
 use super::pair::{PairGiven, plan_pair};
+use super::polygon::{held_point, live_third};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::Result;
+use crate::program::{SymKind, VecOp};
 
 component! {
     /// `<ray endpoint="(1,2)" through="(3,4)"/>`, or with a `direction`:
@@ -33,11 +35,16 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        // Its points' coordinates: two, as its points' are here (#2989).
-        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // How many coordinates its points have, a constant in the plane;
+        // three for a ray given by points of three (ADR 0137).
+        numDimensions: by_planner,
         // Whether a reader may drag it (ADR 0070): true unless written
         // false, or false on a container around it.
         draggable: by_planner { rendered, boolean },
+        // Its endpoint, its through point and its direction in space, as
+        // math (ADR 0137, amended); read by a reference to one whole or to
+        // its third coordinate, never planned in the plane.
+        inSpace: by_planner { unnamed },
     }
     combined_props {
         endpoint: [endpointX, endpointY],
@@ -82,13 +89,26 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let attrs = Attrs::of(ctx.record());
-    let mut point = |p: Option<PointAttr>, name, a: Attr| -> Result<Option<[Wire; 2]>> {
-        Ok(super::in_plane(ctx, name, p)?.map(|p| Wire::point(&p, a, 0)))
-    };
+    let points = [attrs.endpoint, attrs.through, attrs.direction].map(|p| {
+        p.map(|p| match p {
+            PointAttr::OtherDims(coords, e) => match <[Source; 3]>::try_from(coords) {
+                Ok(three) => Ok(GivenPoint::Tuple3(three)),
+                Err(_) => Err(e),
+            },
+            p => p.point(),
+        })
+        .transpose()
+    });
+    let [endpoint, through, direction] = points;
+    let points = [endpoint?, through?, direction?];
+    let mut wiring = ElemWiring::of(ComponentType::Ray);
+    let thirds = thirds(ctx, &mut wiring, &points)?;
+    let mismatch = mismatch(ctx, &thirds);
+    let point = |k: usize, a| points[k].as_ref().map(|p| Wire::point(p, a, 0));
     let given = PairGiven {
-        start: point(attrs.endpoint, "endpoint", attr::endpoint)?,
-        end: point(attrs.through, "through", attr::through)?,
-        offset: point(attrs.direction, "direction", attr::direction)?,
+        start: point(0, attr::endpoint),
+        end: point(1, attr::through),
+        offset: point(2, attr::direction),
         start_default: Wire::point_or_default(
             None,
             attr::endpoint,
@@ -102,8 +122,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ([param::DIRECTIONX, param::DIRECTIONY], [1.0, 0.0]),
         ),
     };
-    let mut wiring = ElemWiring::of(ComponentType::Ray);
-    let [ex, ey, tx, ty, dx, dy] = plan_pair(
+    let mut planned = plan_pair(
         ctx,
         &mut wiring,
         [
@@ -121,7 +140,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "through",
         ),
     );
+    // Two that disagree on their coordinates leave the third of the three
+    // blank, and each given one as it is.
+    if let Some((first, second)) = mismatch {
+        let attr = [attr::endpoint, attr::through, attr::direction];
+        let of = |k: usize| match &points[k] {
+            Some(p) if k == first || k == second => Wire::point(p, attr[k], 0),
+            _ => [Wire::missing(), Wire::missing()],
+        };
+        let [[ex, ey], [tx, ty], [dx, dy]] = [0, 1, 2].map(of);
+        planned = [ex, ey, tx, ty, dx, dy];
+    }
+    let [ex, ey, tx, ty, dx, dy] = planned;
+    let (num_dimensions, in_space) = in_space(&mut wiring, thirds, mismatch.is_some());
     wiring.set_planned(Planned {
+        numDimensions: num_dimensions,
+        inSpace: in_space,
         endpointX: ex,
         endpointY: ey,
         throughX: tx,
@@ -134,6 +168,165 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ),
     });
     Ok(wiring)
+}
+
+/// What a point of the ray has for a third coordinate.
+enum Third {
+    /// None: it is in the plane.
+    None,
+    /// The one the DoenetML gives.
+    Given(Source),
+    /// A list input's: 0 while its point has two, and whether it has three.
+    Live([Port; 2]),
+}
+
+/// What the ray's endpoint, through point and direction, as given, have for
+/// a third coordinate; None for one not given, or ignored (a through point
+/// beside the other two).
+fn thirds(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    points: &[Option<GivenPoint>; 3],
+) -> Result<[Option<Third>; 3]> {
+    let mut thirds = [None, None, None];
+    let ignored = points[0].is_some() && points[2].is_some();
+    for (k, p) in points.iter().enumerate() {
+        let Some(p) = p else { continue };
+        if k == 1 && ignored {
+            continue;
+        }
+        thirds[k] = Some(match p {
+            GivenPoint::Tuple3([_, _, z]) => Third::Given(z.clone()),
+            GivenPoint::Ref(p) if ctx.names_three(*p) => {
+                Third::Given(Source::reference(ctx.with_prop(*p, "z")?))
+            }
+            GivenPoint::Ref(p) if let Some(third) = ctx.live_point(*p)? => {
+                Third::Live(live_third(wiring, third))
+            }
+            _ => Third::None,
+        });
+    }
+    Ok(thirds)
+}
+
+/// The two of the ray's `thirds` the DoenetML gives different numbers of
+/// coordinates, so it has no value, with a warning (`doenet-w0006`), as a
+/// vector (ADR 0137).
+fn mismatch(ctx: &mut PlanCtx<'_, '_>, thirds: &[Option<Third>; 3]) -> Option<(usize, usize)> {
+    let (first, second) = if thirds[2].is_some() {
+        (2, if thirds[0].is_some() { 0 } else { 1 })
+    } else {
+        (0, 1)
+    };
+    let count = |k: usize| match thirds[k] {
+        Some(Third::None) => Some(2),
+        Some(Third::Given(_)) => Some(3),
+        _ => None,
+    };
+    let (a, b) = (count(first)?, count(second)?);
+    if a == b {
+        return None;
+    }
+    let names = ["endpoint", "through", "direction"];
+    let message = format!(
+        "`{}` gives this `<ray>` {a} coordinates, and its `{}` has {b}, so the ray has no value. Give them the same number of coordinates.",
+        names[first], names[second]
+    );
+    let args = [
+        ("first", names[first].to_string()),
+        ("firstCount", a.to_string()),
+        ("second", names[second].to_string()),
+        ("secondCount", b.to_string()),
+    ];
+    let _ = ctx.warn_with("doenet-w0006", &message, &args);
+    Some((first, second))
+}
+
+/// The ray's `numDimensions` and `inSpace` (ADR 0137): in the plane, two
+/// and nothing. Those that give it its value have as many coordinates each,
+/// or it has none.
+fn in_space(wiring: &mut ElemWiring, thirds: [Option<Third>; 3], mismatched: bool) -> (Wire, Wire) {
+    let at = Props::PORTS;
+    if !thirds.iter().flatten().any(|t| !matches!(t, Third::None)) {
+        return (Wire::constant(2.0), Wire::absent());
+    }
+    let xy = [
+        [at.endpointX, at.endpointY],
+        [at.throughX, at.throughY],
+        [at.directionX, at.directionY],
+    ];
+    let whole =
+        |held: Vec<Port>| Wire::computed(OpSpec::Sym(SymKind::Tuple { n: 4, kinds: 0 }), held);
+    if mismatched {
+        let mut held = vec![wiring.hidden(Source::absent())];
+        for (xy, third) in xy.into_iter().zip(thirds) {
+            held.push(match third {
+                Some(Third::Given(z)) => {
+                    let z = wiring.hidden(z);
+                    held_point(wiring, None, xy, z)
+                }
+                Some(_) => wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
+                    xy.to_vec(),
+                )),
+                None => wiring.hidden_wire(Wire::missing()),
+            });
+        }
+        return (Wire::missing(), whole(held));
+    }
+    // Whether each that gives it its value has three coordinates.
+    let mut threes = Vec::new();
+    let mut zs = [None; 3];
+    for (k, third) in thirds.into_iter().enumerate() {
+        let Some(third) = third else { continue };
+        let [z, three] = match third {
+            Third::None => [0.0, 0.0].map(|v| wiring.hidden(Source::constant(v))),
+            Third::Given(z) => [wiring.hidden(z), wiring.hidden(Source::constant(1.0))],
+            Third::Live(third) => third,
+        };
+        zs[k] = Some(z);
+        threes.push(three);
+    }
+    // Two, three, or no value while they disagree.
+    let n = threes.len() as f64;
+    let sum = threes
+        .into_iter()
+        .reduce(|a, b| wiring.hidden(Source::computed(OpSpec::Add, vec![a, b])))
+        .expect("a point in space: checked above");
+    let [none, all] = [0.0, n].map(|v| {
+        let v = wiring.hidden(Source::constant(v));
+        wiring.hidden(Source::computed(OpSpec::Eq, vec![sum, v]))
+    });
+    let all = wiring.hidden(Source::computed(OpSpec::Add, vec![all, all]));
+    let which = wiring.hidden(Source::computed(OpSpec::Add, vec![none, all]));
+    let dims = [2.0, 3.0].map(|v| wiring.hidden(Source::constant(v)));
+    let count = wiring.hidden(Source::vector(
+        VecOp::Choose { n: 2 },
+        vec![which, dims[0], dims[1]],
+    ));
+    // The third of each, from two as the first two are (`plan_pair`).
+    let zero = wiring.hidden(Source::constant(0.0));
+    let mut by = |op, a, b| wiring.hidden(Source::computed(op, vec![a, b]));
+    let zs = match zs {
+        [_, Some(t), Some(d)] => [by(OpSpec::Sub, t, d), t, d],
+        [e, _, Some(d)] => {
+            let e = e.unwrap_or(zero);
+            [e, by(OpSpec::Add, e, d), d]
+        }
+        [e, Some(t), None] => {
+            let e = e.unwrap_or(zero);
+            [e, t, by(OpSpec::Sub, t, e)]
+        }
+        [e, None, None] => {
+            let e = e.unwrap_or(zero);
+            [e, e, zero]
+        }
+    };
+    let mut held = vec![wiring.hidden(Source::absent())];
+    for (xy, z) in xy.into_iter().zip(zs) {
+        held.push(held_point(wiring, Some(count), xy, z));
+    }
+    (Wire::own(count), whole(held))
 }
 
 #[cfg(all(test, feature = "testing"))]
