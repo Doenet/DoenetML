@@ -2661,3 +2661,18 @@ fn a_list_in_an_iteration_is_the_list_written_whole_around_it() {
         "a;1;1,a;2,a;1;2,a;2"
     );
 }
+
+/// A list with a `hide` or a display setting is written whole as one
+/// without is (ACTIONS-1.4): a write of another count reaches it.
+#[test]
+fn a_list_with_a_hide_or_a_setting_takes_a_write_of_another_count() {
+    for attrs in ["hide", r#"displayDecimals="1""#, r#"styleNumber="2""#] {
+        let mut doc = load(&format!(
+            r#"<list name="e" type="math" {attrs}>x y</list><mathInput list name="i">$e</mathInput><p name="p">$e.numItems</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "2", "{attrs}");
+        type_into(&mut doc, "i", "a, b, c");
+        assert_eq!(text(&doc, "p"), "3", "{attrs}");
+    }
+}
