@@ -1471,20 +1471,10 @@ impl<'c> Stamp<'c> {
         members: Vec<Comp>,
         owner: Comp,
     ) -> u32 {
-        // Members of other types (a choice's cases joined, ADR 0076 §5)
-        // are read by prop name, so the stand-in has its type's props.
-        let n = if members
-            .iter()
-            .all(|&m| self.component_type(m) == component_type)
-        {
-            members
-                .iter()
-                .map(|&m| self.n_public(m))
-                .max()
-                .unwrap_or(component_type.prop_defs().len())
-        } else {
-            component_type.prop_defs().len()
-        };
+        let of: Vec<_> = (members.iter())
+            .map(|&m| (self.shape(m), self.n_public(m)))
+            .collect();
+        let n = ListShape::new(component_type, None).stand_in_props(&of);
         let first = members.first().copied();
         let w = self.make(component_type, t, n, MadeKind::StandIn { members });
         self.g.made[w as usize].owner = Some(owner);

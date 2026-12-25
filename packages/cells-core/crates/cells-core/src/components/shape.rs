@@ -369,6 +369,27 @@ impl ListShape {
         }
     }
 
+    /// How many public props a stand-in of this shape for `members`, each
+    /// with its count of them, has: as many as the most any has; for
+    /// members of other types, read by prop name, its type's props, and
+    /// where it is as long as a value says and each of them is a list of
+    /// what it lists, the entries of the longest too.
+    pub(crate) fn stand_in_props(self, members: &[(ListShape, usize)]) -> usize {
+        let table = self.ty.prop_defs().len();
+        if members.iter().all(|(of, _)| of.ty == self.ty) {
+            return members.iter().map(|m| m.1).max().unwrap_or(table);
+        }
+        let lists = self.ty.live_len().is_some()
+            && members
+                .iter()
+                .all(|(of, _)| of.any_length() == Some(self.ty));
+        if !lists {
+            return table;
+        }
+        let longest = members.iter().map(|&(of, n)| of.list_len(n)).max();
+        table + self.list_props(longest.unwrap_or(0))
+    }
+
     /// The type that shows whichever of several lists of this shape an
     /// index from a value names, each as long as it is: the capped list of
     /// its entries. None for what is no list to show, or a sort whose kind

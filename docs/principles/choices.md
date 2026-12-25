@@ -5000,25 +5000,15 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #3894, #3015, #4672"
-        reason: "names in branches are compared by tag where the item type is not known when outlining (e0094 for a group of a sort, of a one-option select, or of a math, and for a sort or a shuffle beside a list), an index after the name is refused, and an index after a repeat name is banned"
+        reason: "a group of a one-option select or of a math is compared by its tag (e0094), and an index after a name that is a group of a conditional is refused"
         fails:
-            - 'after step 1 (load): shows'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
             - 'after step 4 (load): shows'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
             - 'after step 5 (load): shows'
             - 'after step 5 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1]\"/>"'
             - 'after step 6 (load): shows'
-            - 'after step 7 (load): shows'
-            - 'after step 8 (load): shows'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 8 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case

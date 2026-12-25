@@ -306,20 +306,10 @@ impl<'c> Builder<'c> {
     /// has, and the entries it decides.
     fn size_as(&mut self, w: CompIdx, members: &[CompIdx]) {
         let component_type = self.components.component_type[w.index()];
-        // Members of other types (a choice's cases joined, ADR 0076 §5)
-        // are read by prop name, so the stand-in has its type's props.
-        let n = if members
-            .iter()
-            .all(|&m| self.components.component_type[m.index()] == component_type)
-        {
-            members
-                .iter()
-                .map(|&m| self.slots().n_public(m))
-                .max()
-                .unwrap_or(component_type.prop_defs().len())
-        } else {
-            component_type.prop_defs().len()
-        };
+        let of: Vec<_> = (members.iter())
+            .map(|&m| (self.components.shape(m), self.slots().n_public(m)))
+            .collect();
+        let n = self.components.shape(w).stand_in_props(&of);
         self.allocate_slots(w, n);
         if n != component_type.prop_defs().len() {
             self.n_public[w.index()] = n as u32;
