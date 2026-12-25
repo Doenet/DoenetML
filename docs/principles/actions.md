@@ -2550,16 +2550,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"xsMore\"'
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
-    cells:
-        ref: "#2989, #4106"
-        reason: "a list of $P.xs holds the point as one entry, so it shows (6, 7) and takes no write"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (click): shows"
-            - "after step 1 (click): renders P: coords"
-            - "after step 2 (reload): shows"
-            - "after step 2 (reload): renders P: coords"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"xsSame\" target=\"$xs\" newValue=\"3 4\"/>"'
 ```
 
 ```yaml case

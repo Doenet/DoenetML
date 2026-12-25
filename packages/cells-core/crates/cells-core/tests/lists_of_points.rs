@@ -110,3 +110,21 @@ fn the_xs_of_a_vertex_of_a_live_count_are_refused() {
         doc.diagnostics()
     );
 }
+
+/// A point's `xs` among the entries of a list or a matrix's row, or what a
+/// repeat goes over, is each of its coordinates (#2989).
+#[test]
+fn a_points_xs_are_the_entries_of_what_reads_them() {
+    let doc = load(
+        r#"<graph decorative><point name="P">(5,2,9)</point><vector name="V" head="(4,6)" tail="(1,2)"/>
+        <polygon name="g" vertices="(1,2) (4,5) (7,8)"/></graph>
+        <p name="p"><matrix><row>$P.xs</row></matrix>|<matrix><row>$P.x $P.y</row><row>$V.head.xs</row></matrix>|<matrix><column>$P.xs</column></matrix></p>
+        <p name="q"><list name="L">$P.xs</list>|<count>$L</count>|$L[2]</p>
+        <p name="r"><repeat for="$P.xs" valueName="v">$v;</repeat>|<repeat for="$g.vertices[2].xs $V.head.xs 7" valueName="v" indexName="i">$i=$v;</repeat></p>"#,
+    )
+    .unwrap();
+    let text = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(text("p"), "[[5, 2, 9]]|[[5, 2], [4, 6]]|[[5], [2], [9]]");
+    assert_eq!(text("q"), "5, 2, 9|3|2");
+    assert_eq!(text("r"), "5;, 2;, 9;|1=4;, 2=5;, 3=4;, 4=6;, 5=7;");
+}
