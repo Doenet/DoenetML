@@ -546,7 +546,7 @@ reload/host cases, which move to family 7.
        (a catalog gap), math islands not pinned left-to-right (#2930), the lineSegment
        ignored-attribute warning untranslated for a Spanish reader (#3997), no math input
        preview (#2928). Its diagnostics cases assert the spec's warnings (code
-       `cells-ignored-attribute`, one at each ignored attribute; docs/tags/lineSegment.md,
+       `cells-attribute-ignored`, one at each ignored attribute; docs/tags/lineSegment.md,
        #4071), not the JS core's info doenet-i0001;
      - `errorsTag.cy.js` (`errorsAndWarnings/errors.cy.js`): the graph's drawn points
        stand for `graphicalDescendants`; all 4 cases are known failures (CORE-REQUESTS rows 59–61, and

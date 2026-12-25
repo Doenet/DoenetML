@@ -102,8 +102,6 @@ const TOO_FEW: &str = "doenet-w0139";
 const NOT_NUMERIC: &str = "doenet-w0140";
 /// The cut points do not ascend (`doenet-w0141`).
 const DECREASING: &str = "doenet-w0141";
-/// `closed` names neither end.
-const INVALID_CLOSED: &str = "cells-invalid-closed";
 
 /// One count per bin, the outputs of [`VecOp::BinCounts`] over the cut
 /// points and the operands; none, with a warning, where `bins` describes
@@ -120,10 +118,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(s) if s == "left" => false,
         Some(s) if s == "right" => true,
         Some(s) => {
-            ctx.warn(
-                INVALID_CLOSED,
-                &format!("Invalid closed {s} for binCounts component: counting as closed=\"left\""),
-            );
+            ctx.error_not_boxing(&crate::error::Error::BadKeyword {
+                attr: "closed".into(),
+                text: s,
+                allowed: "left, right".into(),
+            });
             false
         }
     };

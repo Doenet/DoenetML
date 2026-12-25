@@ -395,6 +395,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &format!(
                     "`tail` is read from an input: while it gives this `<vector>` a number of coordinates other than {n}, the vector has no value."
                 ),
+                &[],
             );
             Some((p, n))
         }
@@ -578,6 +579,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Err(_) => unreachable!("every piece of a vector of two has two"),
         })
     };
+    // A head beside a tail and a displacement isn't used, whatever its
+    // count: one of another is still told of.
+    let head = head.map(|head| match (&tail, &displacement) {
+        (Some(_), Some(_)) if head.len() != 2 => vec![Wire::missing(), Wire::missing()],
+        _ => head,
+    });
     let given = PairGiven {
         start: two(tail),
         end: two(head),

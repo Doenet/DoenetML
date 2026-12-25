@@ -12,7 +12,7 @@
 
 use crate::compile::api::{Arg, ElemWiring, Leaf, PlanCtx, Port, RefId, Source};
 use crate::components::EntryKind;
-use crate::error::{Error, Result};
+use crate::error::{Error, Result, Wanted};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{MAX_SEQUENCE, OpSpec, SymKind, VecOp};
 use crate::sym::{Engine, Handle, Tree};
@@ -247,12 +247,10 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
         .filter(|&s| {
             let zero = s == 0.0;
             if zero {
-                ignored = Some(Error::AttributeIgnored {
+                ignored = Some(Error::BadParameter {
                     attr: "step".into(),
-                    message: format!(
-                        "step=\"{}\" rounds to 0, and a sequence of letters steps by a whole number other than 0, so it is made as if step were not written",
-                        p.step.as_deref().unwrap_or("").trim()
-                    ),
+                    text: p.step.as_deref().unwrap_or("").trim().into(),
+                    wanted: Wanted::LetterStep,
                 });
             }
             !zero
@@ -288,11 +286,10 @@ pub(crate) fn letter_run(p: &TypedParams) -> Result<LetterRun> {
             (None, Some(length)) => {
                 let step = ((to - from) / (length - 1.0)).trunc();
                 if step == 0.0 && from != to {
-                    ignored = Some(Error::AttributeIgnored {
+                    ignored = Some(Error::BadParameter {
                         attr: "length".into(),
-                        message: format!(
-                            "no whole step makes {length} letters from the from to the to, so the sequence is made as if length were not written"
-                        ),
+                        text: length.to_string(),
+                        wanted: Wanted::LetterLength,
                     });
                     (from, 1.0, count(from, to, 1.0))
                 } else {

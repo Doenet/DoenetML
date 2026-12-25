@@ -45,7 +45,7 @@ spec! {
                   <functionIterates name="a" function="$f" initialValue="0" numIterates="2.7"/>
                   <functionIterates name="b" function="$f" initialValue="0" numIterates="-1"/>
                   <functionIterates name="c" function="$f" initialValue="0"/>"#;
-        diagnostics ["cells-bad-number", "cells-iterates-cannot"]
+        diagnostics ["doenet-i0051", "cells-iterates-cannot"]
         expect {
             "a.numItems" = 3, "a.numItemsWithInitial" = 4,
             "b.numItems" = 0, "b.numItemsWithInitial" = 1,
