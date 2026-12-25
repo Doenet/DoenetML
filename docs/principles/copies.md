@@ -1981,11 +1981,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
-    cells:
-        ref: "#4632"
-        reason: "the points are constrained, but a warning says the constraint is an invalid child"
-        fails:
-            - 'after the load: unexpected warning doenet-w0107 at "<list name=\"plg\"'
 ```
 
 ```yaml case

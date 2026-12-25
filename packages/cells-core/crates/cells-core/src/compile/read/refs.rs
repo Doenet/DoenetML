@@ -1679,15 +1679,19 @@ impl<'a> SourceReader<'a> {
                 // The attributes a count follows: a repeat's, or what a
                 // type whose count is structural declares (a sequence's).
                 let length = match (&plan.steps[..], plan.entries.is_empty()) {
+                    // The first of a repeat for the list that a repeat
+                    // around the reference is for: there while it is read.
+                    ([Step::Elem(x), Step::Iter(ip), ..], _)
+                        if ip.constant_value() == Some(1) && self.within_same_for(t, rt, *x) =>
+                    {
+                        None
+                    }
                     ([Step::Elem(x), Step::Iter(_), ..], _) => {
                         self.length_from_input(rt, *x, REPEAT_COUNT_ATTRS)
                     }
                     ([Step::Elem(x)], false) => self
-                        .elem(rt, *x)
-                        .component_type
-                        .def()
-                        .structural
-                        .and_then(|st| self.length_from_input(rt, *x, st.when)),
+                        .count_attrs(self.elem(rt, *x).component_type)
+                        .and_then(|count| self.length_from_input(rt, *x, count)),
                     _ => None,
                 };
                 let Some(length) = length else {
@@ -1711,6 +1715,45 @@ impl<'a> SourceReader<'a> {
         ar.warn(at, "doenet-i0054", &message);
     }
 
+    /// The one list that repeat `x` of template `t` is `for`, when it names
+    /// it whole.
+    fn for_named(&self, t: TemplateId, x: ElemId) -> Option<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        let &[k] = d.attr_children(d.attr_peek(el.node, "for")?) else {
+            return None;
+        };
+        if d.kind(k) != NodeKind::Macro || d.macro_has_index(k) {
+            return None;
+        }
+        let &[name] = d.macro_path(k) else {
+            return None;
+        };
+        let (hops, e) = self
+            .lookup_in_doc(t, el.name_scope, name, 0)
+            .ok()
+            .flatten()?;
+        Some((self.template_up(t, hops), e))
+    }
+
+    /// Whether template `t` is inside a repeat `for` the same list as
+    /// repeat `x` of template `rt`.
+    fn within_same_for(&self, mut t: TemplateId, rt: TemplateId, x: ElemId) -> bool {
+        let Some(list) = self.for_named(rt, x) else {
+            return false;
+        };
+        while let Some((up, repeat)) = self.outlined(t).parent {
+            if self.for_named(up, repeat) == Some(list) {
+                return true;
+            }
+            t = up;
+        }
+        false
+    }
+
     /// The input, as written, that the count of the list or the repeat
     /// reference `p` names whole is read from, as
     /// [`length_from_input`](Self::length_from_input) finds it.
@@ -1722,11 +1765,17 @@ impl<'a> SourceReader<'a> {
     ) -> Option<String> {
         let (rt, x) = self.static_target(ar, t, p)?;
         let ty = self.elem(rt, x).component_type;
-        let count = match ty.structure_kind() {
-            Some(crate::components::StructureKind::Repeat { .. }) => REPEAT_COUNT_ATTRS,
-            _ => ty.def().structural?.when,
-        };
-        self.length_from_input(rt, x, count)
+        self.length_from_input(rt, x, self.count_attrs(ty)?)
+    }
+
+    /// The attributes that say how many items an element of type `ty` has:
+    /// a repeat's, or what a type whose count is structural declares (a
+    /// sequence's).
+    fn count_attrs(&self, ty: ComponentType) -> Option<&'static [&'static str]> {
+        match ty.structure_kind() {
+            Some(crate::components::StructureKind::Repeat { .. }) => Some(REPEAT_COUNT_ATTRS),
+            _ => Some(ty.def().structural?.when),
+        }
     }
 
     /// The reference, as written, by which element `x` of template `t`
@@ -1787,23 +1836,49 @@ impl<'a> SourceReader<'a> {
     }
 
     fn length_from_input(&self, t: TemplateId, x: ElemId, count: &[&str]) -> Option<String> {
+        self.length_from_input_within(t, x, count, 0)
+    }
+
+    /// [`Self::length_from_input`], `depth` lists read through: a repeat
+    /// `for` a sequence, or for another repeat, has as many as that has
+    /// (#4642).
+    fn length_from_input_within(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        count: &[&str],
+        depth: u32,
+    ) -> Option<String> {
         let d = self.dast;
         let el = self.elem(t, x);
-        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+        if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element || depth > 32 {
             return None;
         }
         d.attrs(el.node)
-            .filter(|&a| count.iter().any(|c| crate::dast::same_attr(c, d.attr_name(a))))
-            .flat_map(|a| d.attr_children(a).iter().copied())
-            .filter(|&k| d.kind(k) == NodeKind::Macro)
-            .find(|&k| {
-                let names = d.macro_path(k);
-                matches!(
-                    self.lookup_in_doc(t, el.name_scope, names[0], 0),
-                    Ok(Some((hops, e))) if self.elem(self.template_up(t, hops), e).component_type.is_input()
-                )
+            .filter(|&a| {
+                count
+                    .iter()
+                    .any(|c| crate::dast::same_attr(c, d.attr_name(a)))
             })
-            .map(|k| d.macro_written(k))
+            .flat_map(|a| d.attr_children(a).iter().map(move |&k| (a, k)))
+            .filter(|&(_, k)| d.kind(k) == NodeKind::Macro)
+            .find_map(|(a, k)| {
+                let names = d.macro_path(k);
+                let (hops, e) = self
+                    .lookup_in_doc(t, el.name_scope, names[0], 0)
+                    .ok()
+                    .flatten()?;
+                if self
+                    .elem(self.template_up(t, hops), e)
+                    .component_type
+                    .is_input()
+                {
+                    return Some(d.macro_written(k));
+                }
+                let (at, e) = (d.attr_name(a) == "for").then(|| self.for_named(t, x))??;
+                let count = self.count_attrs(self.elem(at, e).component_type)?;
+                self.length_from_input_within(at, e, count, depth + 1)
+            })
     }
 
     /// `plan_ref`, failing on a reference that names nothing. Once the
@@ -3563,7 +3638,16 @@ impl<'a> SourceReader<'a> {
                 if let Some(cid) = choice_here {
                     if matches!(at, At::Elem(_)) && !self.choice(cid).reactive {
                         // `$s.x` is `$s[1].x` when the select picks one option.
-                        self.picks_one(cid, &display.to_string())?;
+                        // Of one that picks several, `x` is a property of
+                        // the collection, which has none (LISTS-2.3).
+                        if let At::Elem(e) = at
+                            && self.choice(cid).num_to_select != Some(1)
+                        {
+                            return Err(Error::CollectionHasNoProp {
+                                name: self.written_or_label(m, first + i, cur_t, e),
+                                prop: name.into(),
+                            });
+                        }
                         steps.push(Step::Item(
                             Collection::Picks,
                             IndexPlan {
@@ -3677,7 +3761,14 @@ impl<'a> SourceReader<'a> {
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
                             // pick: indexed as written (#3901).
-                            Body::Repeat { .. } => !iface_single,
+                            // So is a list over a value in every option: an
+                            // entry of the pick's value (#4531).
+                            Body::Repeat { .. } => {
+                                !iface_single
+                                    && !crate::components::values::over_value::is_over_value(
+                                        self.outlined(cur_t).elems[x.index()].component_type,
+                                    )
+                            }
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => self.elem(cur_t, x).component_type.holds_list_points(),
                         }
@@ -3775,7 +3866,14 @@ impl<'a> SourceReader<'a> {
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
                             // pick: indexed as written (#3901).
-                            Body::Repeat { .. } => !iface_single,
+                            // So is a list over a value in every option: an
+                            // entry of the pick's value (#4531).
+                            Body::Repeat { .. } => {
+                                !iface_single
+                                    && !crate::components::values::over_value::is_over_value(
+                                        self.outlined(cur_t).elems[x.index()].component_type,
+                                    )
+                            }
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => self.elem(cur_t, x).component_type.holds_list_points(),
                         }
@@ -4218,6 +4316,21 @@ impl<'a> SourceReader<'a> {
                                 let items = items.unwrap_or(&[]);
                                 let mut indices = d.part_indices(part);
                                 let Some(first) = indices.next() else {
+                                    // `$poly.vertices.numItems`: how many
+                                    // points, which the list counts itself
+                                    // (`numVertices`, #3852).
+                                    if let Some(&next) = parts.get(i + 1)
+                                        && i + 2 == parts.len()
+                                        && d.strings.get(names[i + 1]).trim() == "numItems"
+                                        && d.part_indices(next).next().is_none()
+                                        && let Some(len) = component_type
+                                            .list_len_prop()
+                                            .filter(|_| list.is_some())
+                                            .and_then(|n| RefProp::named(component_type, n))
+                                    {
+                                        prop = Some(len);
+                                        break;
+                                    }
                                     if i + 1 != parts.len() {
                                         return Err(Error::PathTooDeep(display.to_string()));
                                     }
@@ -4668,7 +4781,7 @@ impl<'a> SourceReader<'a> {
                             });
                             let Some(sel) = sel else {
                                 let (name, prop) = (
-                                    self.elem_label(cur_t, e),
+                                    self.written_or_label(m, first + i, cur_t, e),
                                     component_type.canonical_prop(name).into(),
                                 );
                                 if component_type.plays(Role::Group)
@@ -5785,8 +5898,8 @@ impl<'a> SourceReader<'a> {
         if indices.len() < 2 {
             return Err(Error::Unsupported(format!(
                 "'${display}': both of a curve's control vectors or points at a through point, \
-                 or all of them: name a side's ({})",
-                members.join(", ")
+                 or all of them: name one by a second index, 1 for the side before the point \
+                 and 2 for the side after (`$c.{written}[2][1]`)"
             )));
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
@@ -6287,6 +6400,34 @@ impl<'a> SourceReader<'a> {
             .iter()
             .map(|&b| self.single_child_type(b))
             .collect()
+    }
+
+    /// What an error calls element `e`, which the first `parts` parts of
+    /// reference `m` name: its label, or, of one with no name (a repeat a
+    /// group holds, `$g.x`), those parts as written, `g`, so what the error
+    /// suggests (`$g[1].x`) can be written.
+    fn written_or_label(&self, m: NodeId, parts: usize, t: TemplateId, e: ElemId) -> String {
+        let label = self.elem_label(t, e);
+        if !label.starts_with('<') || !self.dast.is_macro(m) {
+            return label;
+        }
+        let written = self.dast.macro_written(m);
+        let mut depth = 0usize;
+        let mut dots = 0usize;
+        for (at, c) in written.char_indices() {
+            match c {
+                '[' | '(' => depth += 1,
+                ']' | ')' => depth = depth.saturating_sub(1),
+                '.' if depth == 0 => {
+                    dots += 1;
+                    if dots == parts {
+                        return written[..at].to_string();
+                    }
+                }
+                _ => {}
+            }
+        }
+        label
     }
 
     /// A reference `display` naming the one option select `cid` picks
@@ -8794,6 +8935,15 @@ impl<'a> SourceReader<'a> {
             .entry_itself()
     }
 
+    /// Whether template `t` holds a component and text beside it.
+    pub(in crate::compile) fn holds_text_beside(&self, t: TemplateId) -> bool {
+        let held = &self.outlined(t).children;
+        held.iter().any(|c| matches!(c, Child::Elem(_)))
+            && held.iter().any(
+                |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
+            )
+    }
+
     /// The one element template `t` holds, a setup aside (LISTS-2.4).
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
@@ -9397,7 +9547,15 @@ impl SourceReader<'_> {
 }
 
 /// The attributes a repeat's count follows.
-const REPEAT_COUNT_ATTRS: &[&str] = &["for", "from", "to", "step", "length", "exclude"];
+const REPEAT_COUNT_ATTRS: &[&str] = &[
+    "for",
+    "from",
+    "to",
+    "step",
+    "length",
+    "exclude",
+    "numIterates",
+];
 
 #[cfg(test)]
 mod tests {

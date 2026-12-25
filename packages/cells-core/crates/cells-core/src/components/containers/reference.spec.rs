@@ -47,6 +47,7 @@ spec! {
                   <setup><sequence name="s" length="$n"/></setup>
                   <men>x</men><repeat for="$s" name="r"><men name="eq">y</men></repeat>
                   <p><ref to="$r[2].eq" name="a"/></p>"#;
+        diagnostics["doenet-i0054"]
         expect { "a.linkText" = "(3)" }
         request { "n.value" = 1 }
         expect { "a.linkText" = "(＿)" }

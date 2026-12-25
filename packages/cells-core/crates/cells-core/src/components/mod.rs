@@ -1664,8 +1664,9 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is one the core reads whether or not the
-    /// component is rendered: a score, an input, what an action reads, or
-    /// a repeat's count.
+    /// component is rendered: a score, an input, what an action reads, a
+    /// repeat's count, or what the view reads of it for its parent, whose
+    /// tree need not hold it (a chart's `<series>`).
     pub fn is_root_prop(self, n_props: usize, pi: usize) -> bool {
         self.marks(n_props, pi).root
     }
@@ -1676,6 +1677,7 @@ impl ComponentType {
             || self.finds_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
+            || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
     }
 
     /// Whether prop `pi` is marked: its table entry by `prop`, or a point
@@ -1848,6 +1850,11 @@ impl ComponentType {
     /// a Parsons problem, a paginator's controls.
     pub fn reader_works(self) -> bool {
         self.def().flags.worked
+    }
+
+    /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
+    pub(crate) fn reads_no_text(self) -> bool {
+        self.def().flags.reads_no_text
     }
 
     /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
@@ -3059,9 +3066,19 @@ mod tests {
         // of a list input (#2989).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
+        // `one_pick_whole`: a select of one whose pick is a list written
+        // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
-        const PLAN_CTX_METHODS: usize = 220;
+        // `is_nothing`: the blank of an item in error is of no type among a
+        // sort's items (LISTS-2.8, #4575).
+        // `repeats_with_text`: iterations a sort would read the first
+        // component of alone are refused.
+        // `names_ordered_value`: a value of a sort of what the load can't
+        // tell is refused, not read as a number.
+        // `most_held_by`: an sbsGroup's panels per row, its widest
+        // side-by-side's (#2866).
+        const PLAN_CTX_METHODS: usize = 225;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

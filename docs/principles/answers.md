@@ -542,6 +542,12 @@ expect:
         - { level: error, marks: $a.currentResponses.mi.value, code: doenet-e0101 }
         - { level: error, marks: $a.currentResponses.nothing, code: doenet-e0101 }
         - { level: error, marks: "$a.currentResponses.ci[2]", code: doenet-e0101 }
+expectedFailures:
+    cells:
+        ref: "#4806"
+        reason: "a warning at the choice's credit, which its answer's award makes do nothing, as answer.choice-credit says; the case expects none"
+        fails:
+            - 'unexpected warning cells-attribute-ignored at "credit=\"1\""'
 ```
 
 ```yaml case

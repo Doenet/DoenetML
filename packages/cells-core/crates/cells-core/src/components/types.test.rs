@@ -2,7 +2,7 @@
 //! step 1), and [`fit`] gives REFERENCES-2.2's answers and ADR 0064's (step 2).
 
 use super::*;
-use crate::components::{ChildrenKind, EntryKind, PropAt, PropSel, ResponseKind, TextKind};
+use crate::components::{ChildrenKind, EntryKind, PropAt, PropSel, ResponseKind, Role, TextKind};
 use ComponentType as C;
 
 fn tag(t: ComponentType) -> AuthorType {
@@ -57,7 +57,10 @@ fn a_stand_in_is_what_reads_as_says() {
                 // a fact about the list it presents.
                 // A list the core computes (a `<functionIterates>`' iterates)
                 // reads as the math value holding them.
+                // A list over a text reads as that text, likewise (#4531).
                 let over_value = t.is_over_value()
+                    || t.plays(Role::WrittenTexts)
+                    || t.plays(Role::WrittenBooleans)
                     || (t.reads_as() == Some(ComponentType::MathValue)
                         && t.default_prop().and_then(|p| t.prop_type(p))
                             == Some(PropType::Is(ComponentType::Math)));
