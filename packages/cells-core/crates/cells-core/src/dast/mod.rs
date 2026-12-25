@@ -167,6 +167,12 @@ impl StringTable {
         }
     }
 
+    /// The length of string `id`, in bytes.
+    #[inline(always)]
+    fn len_of(&self, id: StrId) -> usize {
+        (self.offsets[id.index() + 1] - self.offsets[id.index()]) as usize
+    }
+
     /// The number of strings.
     pub fn len(&self) -> usize {
         self.offsets.len() - 1
@@ -522,9 +528,7 @@ impl Dast {
     /// Whether any element writes attribute `name`; DoenetML attribute
     /// names ignore case. Records no read.
     pub fn writes_attr(&self, name: &str) -> bool {
-        self.attr_name
-            .iter()
-            .any(|&s| self.strings.get(s).eq_ignore_ascii_case(name))
+        self.attr_name.iter().any(|&s| self.is_named(s, name))
     }
 
     /// The name of attribute `a`, as written.
@@ -592,23 +596,47 @@ impl Dast {
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
     /// A component the core made (`n` none) writes no attribute.
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
-        if n == NodeId::NONE {
+        if n == NodeId::NONE || self.kind(n) != NodeKind::Element {
             return None;
         }
-        if name.eq_ignore_ascii_case("extend") {
-            return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        // Asked of each element for many names, so over the names at once,
+        // and first whether there are any: most elements write none.
+        let start = self.a_start[n.index()];
+        let names = &self.attr_name[start as usize..][..self.a_count[n.index()] as usize];
+        if names.is_empty() {
+            return None;
         }
-        if let Some(&(new, old)) = renamed(name) {
-            return self
-                .attrs(n)
-                .find(|&a| self.attr_name(a).eq_ignore_ascii_case(new))
-                .or_else(|| {
-                    self.attrs(n)
-                        .find(|&a| self.attr_name(a).eq_ignore_ascii_case(old))
-                });
+        // Few names have another spelling, and their lengths say which can.
+        let at = if OTHER_SPELLINGS >> name.len().min(63) & 1 == 0 {
+            self.named_among(names, name)
+        } else if name.eq_ignore_ascii_case("extend") {
+            names
+                .iter()
+                .position(|&s| is_extend_attr(self.strings.get(s)))
+        } else if let Some(&(new, old)) = renamed(name) {
+            self.named_among(names, new)
+                .or_else(|| self.named_among(names, old))
+        } else {
+            self.named_among(names, name)
+        };
+        Some(AttrId::from_index(start as usize + at?))
+    }
+
+    /// Where among `names` the first is `name`, ignoring case.
+    fn named_among(&self, names: &[StrId], name: &str) -> Option<usize> {
+        for (i, &s) in names.iter().enumerate() {
+            if self.is_named(s, name) {
+                return Some(i);
+            }
         }
-        self.attrs(n)
-            .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
+        None
+    }
+
+    /// Whether string `id` is `name`, ignoring case. The lengths are
+    /// compared first, which settles most without reading the string.
+    #[inline(always)]
+    fn is_named(&self, id: StrId, name: &str) -> bool {
+        self.strings.len_of(id) == name.len() && self.strings.get(id).eq_ignore_ascii_case(name)
     }
 
     /// What element `n` is made from its referent as (ADR 0056): an
@@ -720,9 +748,7 @@ impl Dast {
     /// nothing of the document.
     pub fn mentions_part(&self, name: &str) -> bool {
         let end = self.document.map_or(self.path.len(), |part| part.path);
-        self.path[..end]
-            .iter()
-            .any(|&p| self.strings.get(p).eq_ignore_ascii_case(name))
+        self.path[..end].iter().any(|&p| self.is_named(p, name))
     }
 
     /// A macro's path parts joined by `.`, without the `$` or indices: for
@@ -1479,6 +1505,18 @@ pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
 /// (LISTS-1.1). The `<asList>` tag, and the `asList` prop a renderer
 /// reads, change with the current core's rename (#2845).
 pub const RENAMED_ATTRS: &[(&str, &str)] = &[("displayWithCommas", "asList")];
+
+/// The lengths of the names [`Dast::attr_peek`] finds by another spelling
+/// too, `extend` and [`RENAMED_ATTRS`]', a bit each.
+const OTHER_SPELLINGS: u64 = {
+    let mut lengths = 1 << "extend".len();
+    let mut i = 0;
+    while i < RENAMED_ATTRS.len() {
+        lengths |= 1 << RENAMED_ATTRS[i].0.len() | 1 << RENAMED_ATTRS[i].1.len();
+        i += 1;
+    }
+    lengths
+};
 
 /// The rename attribute name `name` is either spelling of, if any.
 pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {

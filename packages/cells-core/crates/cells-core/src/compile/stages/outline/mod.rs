@@ -617,6 +617,7 @@ impl<'a> Outlining<'a> {
     }
 
     /// Outlining's part of template `t`, as made so far.
+    #[inline(always)]
     fn outlined(&self, t: TemplateId) -> &Outlined {
         &self.settled.templates[t.index()]
     }

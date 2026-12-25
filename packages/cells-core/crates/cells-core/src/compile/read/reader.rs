@@ -262,6 +262,7 @@ impl<'a> Reader<'a> {
     }
 
     /// Outlining's part of template `t`.
+    #[inline(always)]
     pub(in crate::compile) fn outlined(&self, t: TemplateId) -> &'a Outlined {
         self.0.outlined(t)
     }
@@ -277,6 +278,7 @@ impl<'a> Reader<'a> {
 impl<'a> SourceReader<'a> {
     /// Outlining's part of template `t`: for the readers. A stage reads it
     /// through [`Reader::outlined`].
+    #[inline(always)]
     pub(in crate::compile::read) fn outlined(&self, t: TemplateId) -> &'a Outlined {
         &self.settled.templates[t.index()]
     }
