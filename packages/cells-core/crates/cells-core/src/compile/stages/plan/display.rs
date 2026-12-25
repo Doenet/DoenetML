@@ -775,7 +775,7 @@ impl Planning<'_> {
                 Some(ShownBy::Itself(item)) => {
                     let item = self.ar.refs[item.index()].clone();
                     let item = self.ar.push_ref(item);
-                    self.setting_of(t, item, name, true)
+                    self.setting_of(t, item, name, true, false)
                 }
                 _ => Ok(None),
             };
@@ -818,7 +818,7 @@ impl Planning<'_> {
             if ty.prop_defs()[pi].unnamed {
                 return Ok(None);
             }
-            return self.setting_of(t, owner, name, true);
+            return self.setting_of(t, owner, name, true, false);
         }
         let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
             return Ok(None);
