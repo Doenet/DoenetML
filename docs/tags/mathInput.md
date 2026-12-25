@@ -791,6 +791,12 @@ steps:
       name: mi
       value: xyz
       expect: { shows: "[xyz] 1; x y z; ＿; x y z; x y z" }
+expectedFailures:
+    cells:
+        ref: "#4823"
+        reason: "x of a scalar names nothing, as LISTS-1.3 says, where the case expects the scalar"
+        fails:
+            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

@@ -1763,8 +1763,8 @@ steps:
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
 expectedFailures:
     cells:
-        ref: "#4437, #4663"
-        reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet), and the copy of the list in the case shows nothing"
+        ref: "#4437"
+        reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0106 at "$cc.d.h"'

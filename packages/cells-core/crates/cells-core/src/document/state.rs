@@ -12,10 +12,12 @@
 //! is the cell's scope, one level per repeat iteration (`[repeat, k]`),
 //! conditional branch (`[choice, branch]`) or select pick (`[select,
 //! option, m]`); `element` is the element's stable key and `prop` the
-//! prop's name. `kind` is `"n"` (a number; `null` is NaN, and an infinite
-//! one the text `"Infinity"` or `"-Infinity"`), `"t"` (text) or
-//! `"m"` (an expression as text), and a value is restored only into a cell
-//! of its kind.
+//! prop's name. `kind` is `"n"` (a number; an infinite one the text
+//! `"Infinity"` or `"-Infinity"`), `"t"` (text) or `"m"` (an expression as
+//! text), and a value is restored only into a cell of its kind. `null` is
+//! no value: in a number or a text the blank, what an emptied input
+//! leaves, and in a math NaN. A number or a text that is NaN, computed
+//! with no result, is `{"nan": true}`.
 //!
 //! What a student changed in an iteration or a branch the document no longer
 //! holds is saved as it was when it was dropped, after the entries of the
@@ -188,7 +190,17 @@ impl Document {
                     .engine
                     .saved_form(crate::sym::Handle::new(h), scratch),
             ),
-            _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
+            // What was computed with no value is told from the blank, which
+            // shows another way; an older save's `null` was either.
+            ty if v.is_nan() => {
+                let blank = crate::program::is_missing(v) || ty == ValueType::Math;
+                let value = if blank {
+                    Value::Null
+                } else {
+                    json!({ "nan": true })
+                };
+                (kind_of(ty), value)
+            }
             // A number with the exact number a reader typed beside it
             // (ADR 0141): both.
             ValueType::Number if let Some(&h) = self.sym.exact.get(&cell) => (
@@ -405,19 +417,9 @@ impl Document {
                 }
                 continue;
             }
-            // `null` is NaN for every kind: an emptied input; a number or a
-            // text whose cell starts as the missing value (an unsubmitted
-            // response, #4604) is that again, which shows the blank.
-            let starts_missing = live.is_some_and(|cell| {
-                crate::program::is_missing(
-                    self.structure.essential_defaults[cell.index() - self.n_const],
-                )
-            });
             let value = match ty {
-                ValueType::Text | ValueType::Number if raw.is_null() && starts_missing => {
-                    crate::program::MISSING
-                }
-                _ if raw.is_null() => f64::NAN,
+                ValueType::Text | ValueType::Number if raw.is_null() => crate::program::MISSING,
+                _ if raw.is_null() || raw.get("nan").is_some() => f64::NAN,
                 // A symbolic number, from the math it stands for.
                 // A number with its exact form beside it (ADR 0141).
                 _ if kind == "x" => {
@@ -575,7 +577,7 @@ fn kind_of(ty: ValueType) -> &'static str {
     }
 }
 
-/// The infinite numbers as text: JSON has none, and `null` is NaN.
+/// The infinite numbers as text: JSON has none, and `null` is no value.
 const INFINITE: [(&str, f64); 2] = [
     ("Infinity", f64::INFINITY),
     ("-Infinity", f64::NEG_INFINITY),

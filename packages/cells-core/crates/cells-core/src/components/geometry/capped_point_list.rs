@@ -88,9 +88,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let last = at
         .and_then(|_| pieces.pop())
         .and_then(|piece| live_piece(ctx, &piece));
-    // One of points alone has a live length for its `maxNumber`'s.
-    let alone = last.is_none() && followed.is_none();
-    if alone || after.iter().any(|p| live_piece(ctx, p).is_some()) {
+    // One of points alone has a live length for its `maxNumber`'s, or for
+    // what names it by an index only the run knows.
+    if after.iter().any(|p| live_piece(ctx, p).is_some()) {
         return Err(Error::Unsupported(
             "several lists of points whose length a value gives in one list of points: write one"
                 .into(),

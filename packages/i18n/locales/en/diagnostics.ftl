@@ -3885,6 +3885,10 @@ reference-goes-too-far =
 reference-entry-by-made-name =
     `{ $reference }` reads an entry by the name made for it, `{ $name }`, which is deprecated. Read it by an index instead, such as `$P.xs[2]` for the second coordinate of a point or `$g.vertices[2]` for the second vertex of a polygon.
 
+# $name and $to are property names: the one written, and the one to write.
+reference-renamed-property =
+    `{ $reference }` reads the property `{ $name }`, which is deprecated. Use `{ $to }` instead.
+
 reference-has-no-value =
     `{ $reference }` has no value to read here. To read one of its properties, write the property's name after a `.`.
 
@@ -4257,6 +4261,7 @@ not-supported-yet =
         [constrainTarget] A point can't be constrained to this. Name something that is drawn, such as a line, a circle or the graph of a function.
         [cells] A whole row, column or range of a spreadsheet can't be used here. Refer to one cell, such as `$s.cells[1][2]`.
         [holdsState] This can't be shown again by an `extend` or a bare reference yet, because it holds an input or something drawn. Use `copy` for a new one, or refer to an item in it.
+        [tagsElsewhere] An `extend` or a `copy` that writes attributes of its own can't be made here, because what it names has tags in its content. Write the content again in this `<{ $componentType }>`.
         [property] This attribute must name a component, not one of its properties.
         [textCompared] A text can be compared only with `=` or `!=`, and only with another text.
         [textInMath] A text can't be used inside math.
