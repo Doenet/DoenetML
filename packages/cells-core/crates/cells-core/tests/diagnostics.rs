@@ -1280,8 +1280,22 @@ fn rarely_seen_messages_send_their_values() {
             &[
                 ("attribute", "renameTo"),
                 ("componentType", "problem"),
-                ("reason", "attribute"),
+                ("reason", "renameTo"),
             ][..],
+        ),
+        (
+            r#"<mathInput bindValueTo="3" />"#,
+            "cells-bad-attribute-value",
+            &[
+                ("attribute", "bindValueTo"),
+                ("value", "3"),
+                ("wanted", "reference"),
+            ],
+        ),
+        (
+            r#"<spreadsheet name="s"><cell>3</cell></spreadsheet><p>$s.cells</p>"#,
+            "cells-unsupported",
+            &[("reason", "cells"), ("reference", "$s.cells")],
         ),
         (
             r#"<select name="s" numToSelect="2"><option><math>x</math></option><option><math>y</math></option></select><math extend="$s" />"#,

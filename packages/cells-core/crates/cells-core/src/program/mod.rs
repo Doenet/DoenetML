@@ -1,6 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
+use crate::order::InOrder as _;
 use crate::sym::engine::too_long;
 use crate::sym::{Bracketed, Engine, Handle};
 
@@ -2057,7 +2058,7 @@ fn run_text(
                 let words: Vec<String> = (0..n)
                     .map(|i| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     .collect();
-                order.sort_by(|&a, &b| {
+                order.order_by(|&a, &b| {
                     if blank[a] || blank[b] {
                         blank[a].cmp(&blank[b])
                     } else {
@@ -2093,7 +2094,7 @@ fn run_text(
                     (None, Some(_)) => std::cmp::Ordering::Greater,
                     (None, None) => words[a].cmp(&words[b]),
                 };
-                order.sort_by(|&a, &b| {
+                order.order_by(|&a, &b| {
                     if blank[a] || blank[b] {
                         blank[a].cmp(&blank[b])
                     } else {

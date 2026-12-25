@@ -3,6 +3,7 @@
 //! only on one of these.
 
 use super::*;
+use crate::order::InOrder as _;
 
 /// Interactive cells: which cells a renderer may request, and which a hold
 /// refuses.
@@ -74,7 +75,7 @@ impl Built {
                 }
             }
         }
-        out.sort_unstable();
+        out.order();
         out
     }
 

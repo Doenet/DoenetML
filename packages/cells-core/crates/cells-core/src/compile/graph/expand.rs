@@ -1282,7 +1282,7 @@ impl<'c> Stamp<'c> {
                 held.push((self.slot(comp, pi), comp, pi));
             }
         }
-        held.sort_unstable_by_key(|h| h.0);
+        held.order_by_key(|h| h.0);
         // Whose a target is: that of the end of its aliases, as the build
         // resolves a reference straight to the port it names (#4557: a
         // `fixed` extend's alias through a reference node to its source's

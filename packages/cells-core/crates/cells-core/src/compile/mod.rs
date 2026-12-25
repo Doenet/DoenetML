@@ -36,6 +36,7 @@
 //! - [`compare`]: whether an edited document may keep its saved state.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::InOrder as _;
 use std::sync::{Arc, OnceLock};
 
 use crate::components::{
@@ -296,8 +297,13 @@ pub(crate) fn compile(
 }
 
 /// What is wrong with a choice a repeat gives is told at what the author
-/// wrote, once for all the choices written for it.
+/// wrote, once for all the choices written for it; with a condition an
+/// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    for d in list.iter_mut() {
+        let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
+        d.node = of.or(d.node);
+    }
     if dast.choice_copies().is_none() {
         return;
     }
@@ -1182,7 +1188,7 @@ fn derived_names() -> &'static [&'static str] {
             // number makes math where a reference reads it.
             .chain(std::iter::once("immediateValue"))
             .collect();
-        names.sort_unstable();
+        names.order();
         names.dedup();
         names
     })
@@ -1195,7 +1201,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     let mut read = Vec::new();
     let mut by_path = Vec::new();
     // A collection's list of its items' values (`values`, #3822) is read
-    // where a bare reference names it whole, or where it is written inside
+    // where a reference's last name names it whole (`$r`, `$s.r` of a
+    // section's), or where it is written inside
     // an element that reads values, as a `<sum>` does.
     // A `<sequence>` is one too where its count follows a value (a
     // structural sequence, #4176), which its tag doesn't tell.
@@ -1248,7 +1255,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if !values_read
             && dast.kind(n) == crate::dast::NodeKind::Macro
-            && let [part] = dast.macro_path(n)
+            && let [.., part] = dast.macro_path(n)
             && collections.contains(&dast.strings.get(*part))
         {
             values_read = true;
@@ -1546,7 +1553,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 .map(crate::dast::NodeId::from_index)
                 .any(|n| {
                     dast.kind(n) == crate::dast::NodeKind::Macro
-                        && matches!(dast.macro_path(n), [part]
+                        && matches!(dast.macro_path(n), [.., part]
                             if named.contains(&dast.strings.get(*part).trim()))
                 }))
     {

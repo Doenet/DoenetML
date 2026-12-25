@@ -512,6 +512,14 @@ scalar_ops! {
         eval: a.sqrt(),
         exact |d| (d >= 0.0).then_some((A, d * d)),
     }
+    /// `a`, a length: a request for a negative one is dropped (a vector's
+    /// magnitude, #3427), where `VecOp::CircleCenterPoint` alone would
+    /// reverse what it measures.
+    Length(a) {
+        eval: a,
+        exact |d| (d >= 0.0).then_some((A, d)),
+        range: a,
+    }
     /// `a`: a held element's own cell for a value it reads from another
     /// element's, so the hold is on its cell and not on the other's.
     Copy(a) {

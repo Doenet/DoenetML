@@ -232,6 +232,32 @@ fn a_number_math_reached_by_a_choice_takes_a_symbol() {
             false,
         ),
         (r#"<list name="l" type="number">3 2</list>"#, "$l[1]", false),
+        // Nor does an entry of a list of numbers that a math shows.
+        (
+            r#"<list name="l" type="number">3 2</list><repeat name="r" for="$l" valueName="v"><math name="q">$v</math></repeat>"#,
+            "$r[1].q",
+            false,
+        ),
+        (
+            r#"<list name="l" type="number">3 2</list><math name="q">$l[1]</math>"#,
+            "$q",
+            false,
+        ),
+        (
+            r#"<repeat name="r" for="3 2" valueName="v"><math name="q">$v</math></repeat>"#,
+            "$r[1].q",
+            true,
+        ),
+        (
+            r#"<select name="s"><option><math name="z">3</math></option></select><math name="q" simplify>$s.z</math>"#,
+            "$q",
+            true,
+        ),
+        (
+            r#"<graph><circle name="c" radius="3"/></graph><math name="q">$c.radius</math>"#,
+            "$q",
+            false,
+        ),
         // `$n+1` runs back no math that is no number.
         (
             r#"<number name="n">2</number><select name="s"><option><math name="q" simplify>$n+1</math></option></select>"#,

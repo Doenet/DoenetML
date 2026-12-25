@@ -190,6 +190,9 @@ the spec is silent (#4803).
   at load, a gap to close; one that a value gives three coordinates leaves
   a line in the plane without a second point. Each had lost its third
   coordinate with nothing said.
+- A `<list>` holding `$P.xs` of a point whose coordinates a value, an
+  iteration or a vertex gives is a list of a live length (ADR 0129):
+  `<count>` counts each coordinate, and an index reads one.
 - `<sum>$l[2].xs</sum>`, a `<count>` and the like read each coordinate of
   the point, as many as it has, wherever an index finds it: an entry of a
   list, a vertex, a point in an iteration. The `xs` of a vertex of a shape

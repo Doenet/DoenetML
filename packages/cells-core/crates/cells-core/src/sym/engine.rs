@@ -4,6 +4,7 @@
 //! nor grows the engine. Handles stay valid for the life of the engine. Cell
 //! leaves are symbols named `cellN<i>` (numeric) or `cellM<i>` (math).
 
+use crate::order::InOrder as _;
 use std::collections::HashMap;
 use std::hash::{BuildHasher, RandomState};
 
@@ -2082,7 +2083,7 @@ impl Engine {
                 Reduction::Min => vs.iter().copied().fold(f64::INFINITY, f64::min),
                 Reduction::Max => vs.iter().copied().fold(f64::NEG_INFINITY, f64::max),
                 Reduction::Median => {
-                    vs.sort_by(f64::total_cmp);
+                    vs.order_by(f64::total_cmp);
                     if n % 2 == 1 {
                         vs[n / 2]
                     } else {
@@ -2774,7 +2775,7 @@ impl Engine {
             let s = me::simplify(&minus(o, Expr::Mul(vec![number(k), period_e.clone()])));
             shifted.push((at, s));
         }
-        shifted.sort_by(|a, b| a.0.total_cmp(&b.0));
+        shifted.order_by(|a, b| a.0.total_cmp(&b.0));
         let lo = if min.is_finite() { min.ceil() } else { -1.0 };
         let hi = if max.is_finite() { max.floor() } else { 1.0 };
         let mut items = vec![Expr::Ldots];
