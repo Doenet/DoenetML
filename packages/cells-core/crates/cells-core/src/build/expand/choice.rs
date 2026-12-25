@@ -640,6 +640,14 @@ impl<'c> Builder<'c> {
         let Some(&u) = def.used_at.get(id) else {
             return (Resolved::Missing, ScopeId::DOCUMENT);
         };
+        // What an element in error holds is not made.
+        let made = |c: CompIdx| {
+            if c == CompIdx::NONE {
+                Resolved::Missing
+            } else {
+                Resolved::Comp(c)
+            }
+        };
         match cur {
             Resolved::Iter(c, s) => {
                 let elems = &def.iface[&def.used[u.index()]].1;
@@ -654,12 +662,12 @@ impl<'c> Builder<'c> {
                 // stand-in has it (`picked`): a one-pick select is what it
                 // picked (CORE-REQUESTS row 71).
                 let m = self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()];
-                (Resolved::Comp(self.picked_now(m)), s)
+                (made(self.picked_now(m)), s)
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];
                 (
-                    Resolved::Comp(inst.iface_comps[u.index()]),
+                    made(inst.iface_comps[u.index()]),
                     self.components.scope[c.index()],
                 )
             }
@@ -714,24 +722,47 @@ impl<'c> Builder<'c> {
     }
 
     /// The element reference `p`, read from template `t` in `scope`, names:
-    /// its scope, template and place. By its names alone, whether it is
-    /// built yet or not; through an index, once it is.
+    /// its scope, template and place. By its names and iterations alone,
+    /// whether it is built yet or not; through a pick, once it is.
     fn site_of(
         &mut self,
         p: RefId,
         scope: ScopeId,
         t: TemplateId,
     ) -> Result<(ScopeId, TemplateId, ElemId)> {
-        let plan = &self.compiled.plans.refs[p.index()];
-        let named = plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
-        if named && let Some(&Step::Elem(x)) = plan.steps.last() {
+        let plans = self.compiled.plans;
+        let plan = &plans.refs[p.index()];
+        let indexed = |s: &Step| matches!(s, Step::Iter(ip) if !ip.is_dynamic());
+        let named = plan
+            .steps
+            .iter()
+            .all(|s| matches!(s, Step::Elem(_)) || indexed(s));
+        if named && matches!(plan.steps.last(), Some(Step::Elem(_))) {
             let (mut s, mut at) = (scope, t);
             for _ in 0..plan.hops {
                 s = self.scopes[s].0;
-                at = self.compiled.plans.templates[at.index()]
+                at = plans.templates[at.index()]
                     .parent
                     .ok_or_else(Self::draws_unknown)?
                     .0;
+            }
+            let mut x = ElemId::new(0);
+            for step in &plan.steps {
+                match step {
+                    Step::Elem(e) => x = *e,
+                    // The scope of that iteration, made or not.
+                    Step::Iter(ip) => {
+                        let k = u32::try_from(self.index_value(ip, scope))
+                            .map_err(|_| Self::draws_unknown())?;
+                        let Body::Repeat { template } = plans.templates[at.index()].row(x).body
+                        else {
+                            return Err(Self::draws_unknown());
+                        };
+                        s = self.scope_for(s, self.repeat_node(at, x), k);
+                        at = template;
+                    }
+                    _ => unreachable!("only names and iterations"),
+                }
             }
             return Ok((s, at, x));
         }

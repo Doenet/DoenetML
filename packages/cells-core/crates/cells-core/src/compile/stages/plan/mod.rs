@@ -79,6 +79,8 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 3],
+    /// The components whose flag of [`HOLD_PROPS`] a reference may name.
+    flag_holders: [std::collections::HashSet<String>; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
@@ -103,7 +105,7 @@ struct Planning<'a> {
     /// style number is its type's default (ADR 0126).
     style_written: bool,
     /// The components whose `styleNumber` a reference may name
-    /// (`style::named_styles`).
+    /// (`style::named_with`).
     style_named: std::collections::HashSet<String>,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
@@ -246,8 +248,9 @@ impl<'a> Planning<'a> {
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
-            style_named: style::named_styles(rd.dast),
+            style_named: style::named_with(rd.dast, "styleNumber"),
             flags_named,
+            flag_holders: HOLD_PROPS.map(|name| style::named_with(rd.dast, name)),
             hide_named,
             hidden_named,
             hide_written,

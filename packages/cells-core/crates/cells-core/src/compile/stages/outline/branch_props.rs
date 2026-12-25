@@ -571,6 +571,10 @@ impl Outlining<'_> {
         expr: &[NodeId],
         rest: &str,
     ) {
+        // An index with nothing in it (`$x[]`) reads no item.
+        if expr.is_empty() {
+            return;
+        }
         let (at, branches) = {
             let def = &self.settled.choices[cid.index()];
             (def.at.0, def.branches.clone())

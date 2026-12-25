@@ -446,6 +446,17 @@ pub struct Submission {
     pub response_sources: Vec<Option<String>>,
     /// The type of each response.
     pub component_types: Vec<String>,
+    /// Which of its submissions this was, where the same call submitted it
+    /// again after, by an extend of it: else the answer's
+    /// `num_submissions`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub num_submissions: Option<u32>,
+    /// The attempts it left then, where that is not the answer's
+    /// `num_attempts_left`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "tsify", tsify(optional))]
+    pub num_attempts_left: Option<u32>,
 }
 
 /// An external reference a load could not resolve.
