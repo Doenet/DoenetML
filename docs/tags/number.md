@@ -690,10 +690,4 @@ expect:
     references:
         - { ref: $i, value: 12345 }
         - { ref: $i.displayDigits, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3507"
-        reason: "an integer is shown with every digit, and has no displayDigits value"
-        fails:
-            - "after the load: shows"
 ```

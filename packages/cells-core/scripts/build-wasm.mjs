@@ -98,7 +98,7 @@ function findWasmBindgen(version) {
 
 /** The Cargo profile of the shipped binding: the release profile, but
  * optimized for size (`[profile.wasm-release]` in Cargo.toml, which says
- * why). wasm-pack runs its default wasm-opt `-O` on it as on `--release`. */
+ * why). wasm-pack runs wasm-opt on it as crates/cells-wasm/Cargo.toml says. */
 const WASM_PROFILE = "wasm-release";
 
 /** Build the binding into `outDir` with `features`: wasm-pack, then its

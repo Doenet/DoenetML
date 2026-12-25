@@ -2687,12 +2687,11 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
 
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
-/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
-/// a text, a list or a keyword written empty is a value of its own, but a
-/// style's setting on what it styles. One
-/// holding only `spaces` is written empty, a boolean's too
-/// (ATTRIBUTES-1.1, #4588).
-pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
+/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, but
+/// `quoted` with nothing or spaces in it, it is written empty too
+/// (ATTRIBUTES-1.1, #4588, #4615); a text, a list or a keyword written
+/// empty is a value of its own, but a style's setting on what it styles.
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool {
     use crate::compile::api::ValueKind as K;
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
@@ -2706,8 +2705,9 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
         return true;
     }
     let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
-    if spaces
+    if quoted
         && (attr.eq_ignore_ascii_case("isResponse")
+            || attr.eq_ignore_ascii_case("convertBoolean")
             || ty
                 .prop_defs()
                 .iter()
@@ -3440,11 +3440,14 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
+        // `live_cap_up_to`: a sampler holds more than an operator reads (#4348).
         // `is_a_list_given`: a list given to a function is its items, none
         // for an empty one (#4581).
         // `ref_written_items`: an update of a list of points with a sum of a
         // reference, whose count is fixed (#4389).
-        const PLAN_CTX_METHODS: usize = 284;
+        // `never_shows`: a conditional whose conditions are written false
+        // gives a function no input (#4581).
+        const PLAN_CTX_METHODS: usize = 287;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

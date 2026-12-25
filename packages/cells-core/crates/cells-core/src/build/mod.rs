@@ -204,6 +204,8 @@ pub struct BuildOutput {
     exact: crate::fx::FxMap<CellIdx, crate::program::Exact>,
     /// `SymState::decimal`.
     decimal: crate::fx::HashSet<CellIdx>,
+    /// `SymState::simplified`.
+    simplified: crate::fx::HashSet<CellIdx>,
 }
 
 /// Which cells a build computes: a bit per cell, set for one some output
@@ -270,6 +272,7 @@ impl BuildOutput {
         );
         built.sym.exact = self.exact;
         built.sym.decimal = self.decimal;
+        built.sym.simplified = self.simplified;
         Ok((built, self.session))
     }
 }

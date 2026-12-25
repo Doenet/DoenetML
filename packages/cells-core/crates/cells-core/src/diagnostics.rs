@@ -811,7 +811,7 @@ impl Error {
             Error::SliderEmptyRange { from, to } => {
                 Vec::from([("from", from.clone()), ("to", to.clone())])
             }
-            Error::ClampEmptyRange { lower, upper } => {
+            Error::ClampEmptyRange { lower, upper } | Error::WrapEmptyRange { lower, upper } => {
                 Vec::from([("lower", lower.clone()), ("upper", upper.clone())])
             }
             Error::UnsupportedAttribute { tag, attr } => Vec::from([
@@ -943,6 +943,7 @@ impl Error {
             BadNumber { .. } => "doenet-i0051",
             SliderEmptyRange { .. } => "cells-slider-empty-range",
             ClampEmptyRange { .. } => "cells-clamp-empty-range",
+            WrapEmptyRange { .. } => "cells-wrap-empty-range",
             BadStyleValue { .. } => "cells-bad-style-value",
             BadVariable { .. } => "doenet-w0017",
             BadDomain { .. } => "doenet-w0039",

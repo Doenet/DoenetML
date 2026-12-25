@@ -934,7 +934,7 @@ fn values_and_math_are_sent_as_drawn() {
     let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
     assert_eq!(prop("n", "text"), "1.23");
     assert_eq!(prop("n", "clickTarget"), false);
-    assert_eq!(prop("i", "text"), "7.0");
+    assert_eq!(prop("i", "text"), "7");
     assert_eq!(prop("ic", "text"), "1,234,567");
     assert_eq!(prop("b", "value"), true);
     assert_eq!(prop("mt", "latex"), "x + 1");
@@ -1413,6 +1413,39 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
         "not started"
     );
     assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
+}
+
+/// An item's marker is of the style its list's `marker` picks, else of its
+/// `level`, which a list in a `<part>` starts at 2, the same level the list
+/// sends; a bullet no `<ul>` has is an error (#4123).
+#[test]
+fn an_items_marker_follows_its_lists_marker_and_level() {
+    let doc = load(
+        r#"<ol marker="a)"><li>x</li><li name="d">y</li></ol>
+<ol marker="I"><li>x</li><li name="i">y<ol><li name="in">z</li></ol></li></ol>
+<ol level="6"><li name="l6">x</li></ol>
+<ul marker="SQUARE"><li name="s">x</li></ul>
+<ul marker="lower-greek"><li name="g">x</li></ul>
+<problem><part><ol name="p"><li name="pi">x</li></ol></part></problem>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    for (name, label) in [
+        ("d", "b."),
+        ("i", "II."),
+        ("in", "a."),
+        ("l6", "1."),
+        ("s", "▪"),
+        ("g", "•"),
+        ("pi", "a."),
+    ] {
+        assert_eq!(prop(name, "label"), Some(label.into()), "{name}");
+    }
+    assert_eq!(prop("p", "level"), Some(2.into()));
+    let said: Vec<_> = doc.diagnostics().iter().map(|d| &d.message).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("lower-greek"), "{said:?}");
 }
 
 /// A `<label for>` in a `<setup>` is never drawn, so it names no input
@@ -7106,6 +7139,25 @@ fn a_buttons_label_with_math_says_it_has_latex() {
     }
 }
 
+/// A missing point in a label is `＿`, as in a text (VALUES-1.3); a blank
+/// math there is math still.
+#[test]
+fn a_missing_point_in_a_label_is_a_blank() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><point name="P">(3,4)</point></case></conditionalContent></setup><graph><shortDescription>g</shortDescription><point name="P1"><label>A $cc.P B</label></point><point name="P2"><label>A $cc.m B</label></point></graph>"#,
+    )
+    .unwrap();
+    let sent = |doc: &Document| {
+        let (_, root) = view(doc, DisplayFlags::default());
+        serde_json::to_string(&root).unwrap()
+    };
+    assert!(sent(&doc).contains(r#""A ＿ B""#));
+    assert!(sent(&doc).contains(r#""A \\(＿\\) B""#));
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+    assert!(sent(&doc).contains("3, 4"));
+}
+
 /// A reference to a list that extends a shape's points shows them, as the
 /// list does: it showed nothing.
 #[test]
@@ -7168,4 +7220,28 @@ fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
     let o = doc.resolve_path("o").unwrap();
     doc.act(o, "removeRow", &[]);
     assert_eq!(drawn(&doc)[2], *written);
+}
+
+/// An `<integer>` is shown rounded by its display settings, as a
+/// `<number>` is (#3507).
+#[test]
+fn an_integer_is_shown_rounded_as_a_number_is() {
+    let doc = load(
+        r#"<p><integer displayDigits="2">12345</integer><integer displayDecimals="-2">12345</integer><integer padZeros displayDecimals="1">3.6</integer><integer>12345</integer><integer>$zz</integer></p>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut shown: Vec<(u32, String)> = root
+        .elements
+        .iter()
+        .filter_map(|(id, e)| match e {
+            FlatDastElement::Element { name, data, .. } if name == "integer" => {
+                Some((*id, data.props["text"].as_str().unwrap().to_string()))
+            }
+            _ => None,
+        })
+        .collect();
+    shown.sort_unstable();
+    let shown: Vec<&str> = shown.iter().map(|(_, t)| &t[..]).collect();
+    assert_eq!(shown, ["12000", "12300", "4.0", "12345", "＿"]);
 }

@@ -2869,6 +2869,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.shows_nothing_at_times(p)
     }
 
+    /// Whether reference `p` names bare a conditional that never shows a
+    /// case: each one's condition is written `false`.
+    pub(crate) fn never_shows(&self, p: RefId) -> bool {
+        self.p.never_shows(self.t, p)
+    }
+
     /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
     pub(crate) fn may_be_missing(&self, p: RefId) -> bool {
         self.p.may_be_missing(p)
@@ -5321,13 +5327,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`live_cap`](Self::live_cap) for one that reads `least` where the
     /// load finds no more.
     pub(crate) fn live_cap_from(&self, least: usize) -> usize {
-        use crate::components::operators::sort::MAX_READ_ITEMS;
+        self.live_cap_up_to(least, crate::components::operators::sort::MAX_READ_ITEMS)
+    }
+
+    /// [`live_cap_from`](Self::live_cap_from) for one that no operator's
+    /// width bounds, but `most`.
+    pub(crate) fn live_cap_up_to(&self, least: usize, most: usize) -> usize {
         (self.p.host.live_needs.items)
             .get(&self.node())
             .map_or(least, |&n| {
-                usize::try_from(n)
-                    .unwrap_or(usize::MAX)
-                    .clamp(least, MAX_READ_ITEMS)
+                usize::try_from(n).unwrap_or(usize::MAX).clamp(least, most)
             })
     }
 
@@ -5415,6 +5424,11 @@ impl<'a> PlanCtx<'_, 'a> {
         (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
 
+    /// Whether `p` names whole a math input holding a list.
+    pub(crate) fn names_list_input(&self, p: RefId) -> bool {
+        self.p.rd.names_list_input(&self.p.ar, self.t, p)
+    }
+
     /// The capped list `p` names whole by a path of names alone (a
     /// selection of a computed count, a list operator over a collection
     /// whose count is a cell; ADR 0129, amended): a reference to its live
@@ -5468,11 +5482,31 @@ impl<'a> PlanCtx<'_, 'a> {
                 .collect();
             return Some((LiveCount::of(count), items));
         }
+        // A math input holding a list, whose entries are its value's.
+        if self.names_list_input(p) {
+            let count = LiveCount::of(self.ref_prop(p, "numListItems")?);
+            return Some((count, self.entries_in_handle(p, cap)));
+        }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
         Some((LiveCount::of(count), items))
+    }
+
+    /// A reference to each of the first `cap` entries of the list value `p`
+    /// names whole (`$p[k]`), the missing value past its end.
+    fn entries_in_handle(&mut self, p: RefId, cap: usize) -> Vec<RefId> {
+        (1..=cap)
+            .map(|k| {
+                let mut one = self.p.ar.refs[p.index()].clone();
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: EntryIndex::IN_HANDLE,
+                });
+                self.p.ar.push_ref(one)
+            })
+            .collect()
     }
 
     /// The coordinates `p` names whole of a point or a vector (`$P.xs` of
@@ -5506,16 +5540,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let of = count.prop?.of;
         count.prop = Some(RefProp::of(of, of.resolve_prop(name)?));
         let count = self.p.ar.push_ref(count);
-        let items = (1..=cap)
-            .map(|k| {
-                let mut one = self.p.ar.refs[p.index()].clone();
-                one.entries.push(EntryIndex {
-                    index: IndexPlan::constant(k as i64),
-                    width: EntryIndex::IN_HANDLE,
-                });
-                self.p.ar.push_ref(one)
-            })
-            .collect();
+        let items = self.entries_in_handle(p, cap);
         Some((LiveCount::of(count), items))
     }
 

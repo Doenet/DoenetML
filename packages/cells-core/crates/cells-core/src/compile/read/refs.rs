@@ -297,8 +297,9 @@ impl<'a> SourceReader<'a> {
         let Some(e) = last else { return p };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
         // One that shows whole, with its own display settings, stays the
-        // component (`Expander::chosen_component`).
-        if crate::components::types::chosen_by_index(ty) {
+        // component (`Expander::chosen_component`). An input named is its
+        // value (REFERENCES-1.3).
+        if !ty.is_input() && crate::components::types::chosen_by_index(ty) {
             return p;
         }
         let Some(prop) = ty
@@ -7310,10 +7311,21 @@ impl<'a> SourceReader<'a> {
                         // the repeat (a `<math>`'s, when parsing) finds it
                         // too.
                         let is_index = self.outlined(tt).elems[e.index()].is_iteration_index();
-                        if is_index {
+                        // Its value, where the sequence counts by ones: the
+                        // position too, moved (#4470).
+                        let from = match is_index || neg {
+                            true => None,
+                            false => self.counts_from(tt, e),
+                        };
+                        if is_index || from.is_some() {
                             terms.push(IndexTerm::Iter(hops));
                         }
-                        is_index
+                        if let Some(from) = from
+                            && from != 1
+                        {
+                            terms.push(IndexTerm::Const(from - 1));
+                        }
+                        is_index || from.is_some()
                     };
                     // An iteration's position subtracted is unsupported.
                     if index_name && neg {

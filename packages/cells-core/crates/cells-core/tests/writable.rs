@@ -150,7 +150,10 @@ fn census() {
     // A graph's `size` is its layout, which no reader writes
     // (ATTRIBUTES-2.1, #4076): a constant, so the golden set's thirteen
     // graphs no longer count theirs here.
-    assert_eq!(golden.0, 619, "the golden set as Context counted it");
+    // A `<repeatForSequence>` with no `to` has none of its own, but the one
+    // its other parameters give: `repeats.doenet`'s four no longer count
+    // it here.
+    assert_eq!(golden.0, 615, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a

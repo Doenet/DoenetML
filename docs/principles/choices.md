@@ -4821,13 +4821,6 @@ expect:
     shows: "[false] 2 [⟦e0093⟧]"
     diagnostics:
         - { level: error, marks: $x, quotes: ["$x", "<else>", "<conditionalContent>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#3860"
-        reason: "numToSelect=\"01\" is read as a literal 1, so the select's x counts and $x is the shown one, with no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$x"'
 ```
 
 ```yaml case
@@ -5740,13 +5733,6 @@ expect:
   diagnostics:
     - { level: error, marks: <math extend="$s"/>, code: doenet-e0064 }
     - { level: error, marks: <math extend="$t"/>, code: doenet-e0064 }
-expectedFailures:
-  cells:
-    ref: "#3860"
-    reason: 'numToSelect="01" picks one: the math made from it takes the pick, with no error'
-    fails:
-      - "after the load: shows"
-      - 'after the load: no error at "<math extend=\"$s\"/>"'
 ```
 
 ```yaml case
@@ -5946,13 +5932,6 @@ expect:
         - { level: warning, marks: "$$f($none, 4)", code: doenet-w0249 }
         - { level: warning, marks: "<evaluate function=\"$f\" input=\"$none 4\"/>", code: doenet-w0249 }
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "no warning at a function given a conditionalContent whose literal condition never holds"
-        fails:
-            - 'after the load: no warning at "$$f($none, 4)"'
-            - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
 ```
 
 ```yaml case

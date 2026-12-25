@@ -150,12 +150,6 @@ steps:
     - do: load
       variant: 2
       expect: { shows: "«≠a»" }
-expectedFailures:
-    cells:
-        ref: "#4183"
-        reason: "the same order in every variant"
-        fails:
-            - "after step 1 (load): shows"
 ```
 
 ```yaml case
