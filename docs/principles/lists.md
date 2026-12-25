@@ -6587,9 +6587,8 @@ expectedFailures:
             - 'no warning at "<sum>$mi</sum>"'
     cells:
         ref: "#4458, #4315"
-        reason: "an empty list input is a blank, a list input in a math outside brackets is its items with no warning, and in brackets it shows no brackets"
+        reason: "a list input in a math outside brackets is its items with no warning, and in brackets it shows no brackets"
         fails:
-            - "after the load: p shows"
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
             - "after step 2 (typeMath): p shows"
@@ -8504,10 +8503,9 @@ steps:
     - { do: typeMath, name: mi, value: "1, 2", expect: { shows: "[1, 2] ( 1, 2 )|[ 1, 2 ]|\\{ 1, 2 \\}|( 1, 2, 7 )|\\{ 1, 2, 7 \\}|\\langle 1, 2 \\rangle|\\langle 1, 2, 7 \\rangle" } }
 expectedFailures:
     cells:
-        ref: "#3796"
-        reason: "a repeat in a math is refused"
+        ref: "#4315"
+        reason: "no info while the input is empty, which it is until something is entered (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after the load: shows"
             - 'no info at "$l"'
 ```
 
