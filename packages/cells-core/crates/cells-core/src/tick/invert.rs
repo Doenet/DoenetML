@@ -707,9 +707,10 @@ impl RequestEngine<'_> {
         if drag.allows(&landed) {
             return true;
         }
+        let shift = shifted(&asked, &landed).filter(|_| opts.translate);
         let mut seen = vec![landed];
         let mut kept = None;
-        if let Some(to) = shifted(&asked, &seen[0]).filter(|_| opts.translate) {
+        if let Some(to) = shift {
             let landed = lands(&to);
             if drag.allows(&landed) {
                 kept = Some(to);
