@@ -4,8 +4,6 @@
 //! its references name, else math (the type declares how:
 //! [`Settle::ListByEntry`]).
 
-use std::collections::BTreeMap;
-
 use super::Outlining;
 use crate::compile::*;
 use crate::components::values::list::Settled;
@@ -229,7 +227,7 @@ impl Outlining<'_> {
                     if let Some((t, written)) = s.case_warning {
                         self.ar.warnings.push(Diagnostic {
                             attribute: Some("type".into()),
-                            args: crate::diagnostics::texts([
+                            args: crate::diagnostics::texts(vec![
                                 ("kind", "value".to_string()),
                                 ("attribute", "type".to_string()),
                                 ("suggestion", t.clone()),
@@ -509,7 +507,7 @@ impl Outlining<'_> {
                     &format!(
                         "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
                     ),
-                    BTreeMap::from([("piece", w.to_string())]),
+                    Vec::from([("piece", w.to_string())]),
                 );
             }
             Some(Hint::Tuples(p)) if self.under_graph(t, e) => {
@@ -519,7 +517,7 @@ impl Outlining<'_> {
                     &format!(
                         "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
                     ),
-                    BTreeMap::from([("piece", p.to_string())]),
+                    Vec::from([("piece", p.to_string())]),
                 );
             }
             _ => {}
@@ -547,7 +545,7 @@ impl Outlining<'_> {
             "The brackets in the list of `<{}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.",
             d.str(node)
         );
-        let args = BTreeMap::from([("componentType", d.str(node).to_string())]);
+        let args = Vec::from([("componentType", d.str(node).to_string())]);
         if ty.list_entry() == Some(crate::components::EntryKind::Text) {
             self.ar.warn_with(node, "doenet-i0058", &message, args);
         } else {

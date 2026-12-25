@@ -331,7 +331,7 @@ fn unread_attributes(
                 }
                 renamed.push(Diagnostic {
                     attribute: Some(dast.attr_name(a).to_string()),
-                    args: crate::diagnostics::texts([("componentType", tag.to_string())]),
+                    args: crate::diagnostics::texts(vec![("componentType", tag.to_string())]),
                     ..Diagnostic::warning(
                         "cells-is-response-outside-award",
                         Some(n),
@@ -434,7 +434,7 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
         let mut d = Diagnostic::warning(code, Some(n), message);
         // At the old attribute (DIAGNOSTICS-2.4).
         d.attribute = Some(name.to_string());
-        d.args = crate::diagnostics::texts([
+        d.args = crate::diagnostics::texts(vec![
             ("from", old.to_string()),
             ("to", new.to_string()),
             ("component", tag.to_string()),

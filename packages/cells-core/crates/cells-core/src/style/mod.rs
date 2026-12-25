@@ -282,7 +282,7 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
             if lower.is_empty() {
                 diags.push(Diagnostic {
                     attribute: Some("palette".to_string()),
-                    args: crate::diagnostics::texts([("attribute", "palette".to_string())]),
+                    args: crate::diagnostics::texts(vec![("attribute", "palette".to_string())]),
                     ..Diagnostic::warning(
                         "doenet-e0072",
                         Some(p),
@@ -341,10 +341,8 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
                             ),
                         )
                     };
-                    e.args = crate::diagnostics::texts(BTreeMap::from([(
-                        "styleNumber",
-                        shown.to_string(),
-                    )]));
+                    e.args =
+                        crate::diagnostics::texts(Vec::from([("styleNumber", shown.to_string())]));
                     e.attribute = Some("styleNumber".into());
                     diags.push(e);
                     continue;
@@ -412,9 +410,9 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
     }
     for (&k, s) in &styles {
         for f in table::contrast_findings(k, s) {
-            let mut args = BTreeMap::new();
+            let mut args = Vec::new();
             for (name, v) in f.args {
-                args.insert(name, v);
+                args.push((name, v));
             }
             // The attribute that sets it, written last in the document
             // (#4611): an element's attributes in the order written.
@@ -669,8 +667,10 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                             "{subject}: marker style '{marker}' mapped to PreFigure style 'diamond'."
                         ),
                     );
-                    w.args =
-                        crate::diagnostics::texts([("subject", subject), ("markerStyle", marker)]);
+                    w.args = crate::diagnostics::texts(vec![
+                        ("subject", subject),
+                        ("markerStyle", marker),
+                    ]);
                     out.push(w);
                 }
             }
@@ -703,7 +703,8 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                             "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
                         ),
                     );
-                    w.args = crate::diagnostics::texts([("subject", subject), ("lineStyle", line)]);
+                    w.args =
+                        crate::diagnostics::texts(vec![("subject", subject), ("lineStyle", line)]);
                     out.push(w);
                 }
             }

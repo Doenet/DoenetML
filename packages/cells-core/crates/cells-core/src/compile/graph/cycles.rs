@@ -296,7 +296,7 @@ fn check_counts(
                     "repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"
                 ),
             );
-            warning.args = crate::diagnostics::texts([("depth", d.to_string())]);
+            warning.args = crate::diagnostics::texts(vec![("depth", d.to_string())]);
             findings.warnings.push(warning);
         }
     }

@@ -1164,7 +1164,7 @@ impl Document {
             .map(|(c, action)| {
                 let node = self.components.dast_node[c.index()];
                 crate::Diagnostic {
-                    args: crate::diagnostics::texts([("action", action.to_string())]),
+                    args: crate::diagnostics::texts(vec![("action", action.to_string())]),
                     ..crate::Diagnostic::info(
                         "cells-action-refused",
                         (node != NodeId::NONE).then_some(node),

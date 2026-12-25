@@ -766,7 +766,7 @@ impl Reader<'_> {
                     ),
                 );
                 warning.attribute = Some(written.clone());
-                warning.args = crate::diagnostics::texts([
+                warning.args = crate::diagnostics::texts(vec![
                     ("attribute", written),
                     ("suggestion", declared.to_string()),
                     ("componentType", "module".to_string()),
@@ -2053,8 +2053,10 @@ impl Reader<'_> {
                             ),
                         );
                         warning.attribute = Some("credit".to_string());
-                        warning.args =
-                            crate::diagnostics::texts([("value", text), ("componentType", tag)]);
+                        warning.args = crate::diagnostics::texts(vec![
+                            ("value", text),
+                            ("componentType", tag),
+                        ]);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar

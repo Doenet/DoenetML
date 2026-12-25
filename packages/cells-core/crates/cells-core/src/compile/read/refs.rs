@@ -4130,7 +4130,7 @@ impl<'a> SourceReader<'a> {
                                 d.macro_written(m),
                                 name.trim(),
                             ),
-                            std::collections::BTreeMap::from([
+                            Vec::from([
                                 ("reference", format!("${}", d.macro_written(m))),
                                 ("lackingType", lacking.to_string()),
                                 ("hasName", named.to_string()),
@@ -4659,7 +4659,7 @@ impl<'a> SourceReader<'a> {
                                     &format!(
                                         "`${display}` reads an entry by the name made for it, `{name}`, which is deprecated: read it by an index instead (as `$P[2]` or `$P.xs[2]` for a point's second coordinate, `$g.vertices[2]` for a polygon's second vertex)"
                                     ),
-                                    std::collections::BTreeMap::from([
+                                    Vec::from([
                                         ("reference", format!("${display}")),
                                         ("name", name.to_string()),
                                     ]),

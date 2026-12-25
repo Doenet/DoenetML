@@ -1268,7 +1268,7 @@ impl Planning<'_> {
                         self.rd.dast.macro_display(m)
                     ),
                     node: Some(node),
-                    args: crate::diagnostics::texts([
+                    args: crate::diagnostics::texts(vec![
                         ("attribute", attr.clone()),
                         ("componentType", tag),
                     ]),

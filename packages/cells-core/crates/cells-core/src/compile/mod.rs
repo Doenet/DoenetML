@@ -322,7 +322,7 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
-        d.args = crate::diagnostics::texts([
+        d.args = crate::diagnostics::texts(vec![
             ("value", "0".to_string()),
             ("attribute", "styleNumber".to_string()),
             ("default", "1".to_string()),

@@ -1429,7 +1429,7 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(m) if m.node != NodeId::NONE => m.node,
             _ => self.node(),
         };
-        let mut all = crate::diagnostics::texts(args.iter().cloned());
+        let mut all = crate::diagnostics::texts(args.to_vec());
         all.extend(
             lists
                 .into_iter()
@@ -1456,7 +1456,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return;
         }
         let mut d = Diagnostic::info(code, Some(node), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         let lists = lists.into_iter();
         (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
         self.p.ar.report(d);
@@ -5208,7 +5208,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let source = self.ref_shown(p);
         let message = what.message(&source);
-        let args = std::collections::BTreeMap::from([
+        let args = Vec::from([
             ("reason", "functionGivenNotValues".to_string()),
             ("source", source),
             ("itemType", what.item_type),
@@ -5279,7 +5279,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) -> Warned {
         let node = self.node();
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         self.p.ar.warn_with(node, code, message, args)
     }
 
@@ -5293,7 +5293,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) -> Warned {
         let node = self.node();
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
@@ -5308,7 +5308,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         self.p.ar.report(d);
     }
 
@@ -5324,7 +5324,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
@@ -5440,7 +5440,7 @@ impl<'a> PlanCtx<'_, 'a> {
         message: &str,
         args: &[(&'static str, String)],
     ) -> Warned {
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }

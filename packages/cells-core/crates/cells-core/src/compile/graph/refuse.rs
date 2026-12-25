@@ -744,7 +744,7 @@ pub(crate) fn refuse_warnings(
             Finding::Twice { source } => {
                 let source = slot_label(g, c, d.def(source));
                 Diagnostic {
-                    args: crate::diagnostics::texts([
+                    args: crate::diagnostics::texts(vec![
                         ("property", prop.clone()),
                         ("source", source.clone()),
                     ]),
