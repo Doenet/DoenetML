@@ -1462,6 +1462,12 @@ impl<'a> PlanCtx<'_, 'a> {
                         texts,
                     });
                 }
+                // Those of its cases come between (#4447).
+                "conditionalContent" => {
+                    at += (d.choice_cases(k).iter().flatten())
+                        .map(|c| c.choices.len())
+                        .sum::<usize>();
+                }
                 _ => {}
             }
         }
@@ -1505,10 +1511,28 @@ impl<'a> PlanCtx<'_, 'a> {
                     at += cases.iter().map(|c| c.choices.len()).sum::<usize>();
                     out.push((start, cases));
                 }
+                "shuffle" | "sort" => {
+                    at += (d.children(k).iter())
+                        .filter(|&&c| d.kind(c) == NodeKind::Element && d.str(c) == "choice")
+                        .count();
+                }
                 _ => {}
             }
         }
         Ok(out)
+    }
+
+    /// Whether some of the choices this `<choice>` is among come and go, a
+    /// `<conditionalContent>` its input holds (#4447).
+    pub(crate) fn among_live_choices(&self) -> bool {
+        let Some((at, ae, _)) = self.p.rd.enclosing_row(self.t, self.e) else {
+            return false;
+        };
+        let (d, node) = (self.p.rd.dast, self.p.rd.own_row(at, ae).written());
+        node != NodeId::NONE
+            && d.children(node)
+                .iter()
+                .any(|&k| d.choice_cases(k).is_some())
     }
 
     /// The error of an element whose written content is an input and
