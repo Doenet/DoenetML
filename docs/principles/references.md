@@ -2840,8 +2840,8 @@ steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|i1, i7|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|a1, a2, a3|1|3" }, { name: q2, shows: "a1, a2, a3|a2|a2|a1, a2, a3" }] } }
 expectedFailures:
     cells:
-        ref: "#3881, #3893, #4584, #4742, #4745"
-        reason: "an extend of a repeat in an iteration that a value's index names, and of one in a copy of a section that holds a select, are refused (cells-banned)"
+        ref: "#3881, #3893, #4742, #4745"
+        reason: "a repeat made through an index a reader enters, or from one in a copy of a section holding a select, is refused (cells-banned)"
         fails:
             - 'after the load: q shows'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
