@@ -26,6 +26,22 @@ fn computed_or_absent(ty: ComponentType, pi: usize) -> Source {
     }
 }
 
+/// The prop of a `ty` a value it is made from gives, where `value` is the
+/// prop it shows: the one its children give, when `value` is computed from
+/// it (an `<integer>`'s before it is rounded).
+fn given_value(ty: ComponentType, value: usize) -> usize {
+    use crate::components::PropFrom;
+    let defs = ty.prop_defs();
+    let children = || {
+        defs.iter()
+            .position(|d| matches!(d.from, PropFrom::Children))
+    };
+    match defs[value].from {
+        PropFrom::Computed { .. } => children().unwrap_or(value),
+        _ => value,
+    }
+}
+
 impl<'a> Planning<'a> {
     /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
@@ -272,7 +288,7 @@ impl<'a> Planning<'a> {
                 Some(ExtendValue::Expr(_))
             ) && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number);
             let scalar = match component_type.def().extend_value {
-                Some(ExtendValue::Scalar(value)) => Some(value),
+                Some(ExtendValue::Scalar(value)) => Some(given_value(component_type, value)),
                 _ if as_number => component_type.prop_index("value"),
                 _ => None,
             };
@@ -519,6 +535,7 @@ impl<'a> Planning<'a> {
         let props = match component_type.def().extend_value {
             Some(ExtendValue::Scalar(value)) => {
                 // A number reads what may be a math cell as its number.
+                let value = given_value(component_type, value);
                 let mut hidden = Vec::new();
                 let read = self.read_as_number(
                     t,
@@ -591,6 +608,76 @@ impl<'a> Planning<'a> {
             None => return Err(Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p))),
         };
         self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
+    }
+
+    /// The `valueOnBlank` and `valueOnNaN` element `e` writes, given the
+    /// value reference `p` names by its `extend` or `copy` (VALUES-2.5,
+    /// #4491): the value, unless it would be `＿` or no number. A text, a
+    /// boolean and a list are planned with the reference as their content,
+    /// and read them there.
+    pub(super) fn extended_on_blank(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (ty, node, scope) = (row.component_type, row.node, row.name_scope);
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        for (name, number_op) in [
+            ("valueOnBlank", OpSpec::BlankTo),
+            ("valueOnNaN", OpSpec::NanTo),
+        ] {
+            let Some(a) = d
+                .attr_peek(node, name)
+                .filter(|_| ty.def().attributes.iter().any(|k| k.name == name))
+            else {
+                continue;
+            };
+            let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
+            let (at, fallback, op) = match ty.def().extend_value {
+                Some(ExtendValue::Scalar(value))
+                    if ty
+                        .prop_type(ty.prop_defs()[value].name)
+                        .is_some_and(crate::components::PropType::is_number) =>
+                {
+                    let read = self
+                        .rd
+                        .plan_value(&mut self.ar, t, scope, name, &nodes, None)?;
+                    let read = self.rd.number_of_text_ref(&self.ar, t, read);
+                    (given_value(ty, value), read, number_op)
+                }
+                Some(ExtendValue::Expr(_)) => {
+                    let Some(expr) = ty.prop_index("expr") else {
+                        continue;
+                    };
+                    let (toks, src) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
+                    let id = self.rd.parse_tokens(&mut self.ar, &toks, src)?;
+                    self.ar
+                        .sym_text
+                        .insert(id, SymText::Spelled(crate::compile::read::spelled(&toks)));
+                    (
+                        expr,
+                        Source::sym_expr(id, crate::program::Post::None),
+                        OpSpec::Sym(crate::program::SymKind::MathOnBlank),
+                    )
+                }
+                _ => continue,
+            };
+            d.attr(node, name);
+            let may_be_nan = matches!(op, OpSpec::Sym(_)).then(|| {
+                let math = self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math);
+                Source::constant(f64::from(u8::from(math)))
+            });
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            let mut args = vec![Port::table(props.len()), Port::table(props.len() + 1)];
+            if may_be_nan.is_some() {
+                args.push(Port::table(props.len() + 2));
+            }
+            let held = std::mem::replace(&mut props[at], Source::computed(op, args));
+            props.push(held);
+            props.push(fallback);
+            props.extend(may_be_nan);
+        }
         Ok(())
     }
 

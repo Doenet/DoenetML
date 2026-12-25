@@ -811,15 +811,6 @@ steps:
     - { do: typeMath, name: im, value: y, expect: { showsOf: [{ name: hm, shows: "y" }], renders: { m: { text: y } } } }
     - { do: typeMath, name: it2, value: b, expect: { showsOf: [{ name: ht2, shows: "b" }], renders: { t2: { text: b } } } }
     - { do: typeMath, name: im2, value: y, expect: { showsOf: [{ name: hm2, shows: "y" }], renders: { m2: { text: y } } } }
-expectedFailures:
-    cells:
-        ref: "#4267"
-        reason: "an m has no value where a math reads it"
-        fails:
-            - "after step 2 (typeMath): hm shows"
-            - "after step 2 (typeMath): renders m: text"
-            - "after step 4 (typeMath): hm2 shows"
-            - "after step 4 (typeMath): renders m2: text"
 ```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
