@@ -559,6 +559,8 @@ pub enum Machinery {
     Answer,
     /// A choice, reactive or at load.
     Choice,
+    /// What a named case tells about its condition.
+    CaseCondition,
     /// A repeat over a list.
     RepeatFor,
     /// A function's iterates, built as a repeat.
@@ -632,6 +634,8 @@ pub enum Role {
     IndexPositions,
     /// One built branch of a reactive choice.
     Case,
+    /// What a named case tells about its condition.
+    CaseCondition,
     /// An answer's record of one input's submitted value.
     Response,
     /// The input an answer makes when it names none.
@@ -722,6 +726,7 @@ impl Role {
         Role::CappedPointValues,
         Role::IndexPositions,
         Role::Case,
+        Role::CaseCondition,
         Role::Response,
         Role::ImplicitInput,
         Role::Value,

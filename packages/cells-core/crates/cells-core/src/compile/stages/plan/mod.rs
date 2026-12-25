@@ -1763,6 +1763,7 @@ impl<'a> Planning<'a> {
                 Ok(())
             }
             Machinery::Choice => self.plan_choice(t, e),
+            Machinery::CaseCondition => self.plan_case_condition(t, e),
             Machinery::RepeatFor => {
                 self.plan_iteration_names(t, e);
                 self.plan_repeat_for(t, e)
