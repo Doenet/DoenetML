@@ -278,13 +278,6 @@ expect:
         - { ref: "$t.list[2]", value: friend! }
         - { ref: $l.numItems, value: 2 }
         - { ref: "$l[2]", value: friend! }
-expectedFailures:
-    cells:
-        ref: "#2988"
-        reason: "a typed list splicing a structure's items (LISTS-2.5 decision 9): $t.list in a <list> is read as one item"
-        fails:
-            - "after the load: $l.numItems is"
-            - "after the load: $l[2] is"
 ```
 
 ```yaml case

@@ -128,6 +128,8 @@ impl<'a> Boxes<'a> {
                 self.errors.push(Diagnostic::error(Some(*mark), error));
                 self.marked.insert(*mark);
             }
+            // Compiled again, its lists with live lengths.
+            Error::NeedLiveLists { .. } => self.fail(error.clone(), Some(node)),
             // A node outlined in two places (a branch, and a copy of its
             // conditional) fails once for the author.
             _ => {

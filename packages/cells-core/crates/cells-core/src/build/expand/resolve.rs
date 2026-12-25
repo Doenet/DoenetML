@@ -499,6 +499,7 @@ impl<'c> Builder<'c> {
             .and_then(|sel| self.sel_slots(comp, sel))
             .ok_or_else(|| Error::UnknownProp {
                 name: self.slots().comp_label(comp),
+                tag: component_type.tag().into(),
                 prop: match prop {
                     Some(p) => p.name().into_owned(),
                     None => component_type.default_prop().unwrap_or_default().into(),
@@ -518,6 +519,12 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        // Lists read whole, each with a live length: a shorter one is
+        // missing past its entries, as the template graph has it.
+        let live = items
+            .iter()
+            .filter_map(|item| self.component_named(item))
+            .all(|c| self.components.component_type[c.index()].lists_live(prop));
         let mut columns = Vec::with_capacity(items.len());
         for item in items {
             columns.push(self.targets_of(item, prop, plan, expected, scope)?);
@@ -533,7 +540,7 @@ impl<'c> Builder<'c> {
         for col in &mut columns {
             if col.len() != n {
                 // A missing item named `expected` slots: as many as the rest.
-                if col.iter().all(|&s| s == missing) {
+                if live || col.iter().all(|&s| s == missing) {
                     col.resize(n, missing);
                 } else {
                     return Err(Error::Unsupported(format!(
@@ -594,7 +601,7 @@ impl<'c> Builder<'c> {
     /// `scope`: NaN past them. More items than one choose reads are read
     /// in chunks, a choose over the chunks by the index's chunk number.
     /// `second` for the second coordinates of points (`VecOp::ChooseY`).
-    fn choose_over(
+    pub(super) fn choose_over(
         &mut self,
         index: SlotId,
         items: &[SlotId],

@@ -2031,7 +2031,7 @@ impl<'s, 'a> Types<'s, 'a> {
                             let n_m = n_public(m);
                             return match whole.same_cell(n, pi, shape(m), n_m) {
                                 SameCell::At(q) => Some(q).filter(|&q| q < n_m),
-                                SameCell::Past | SameCell::PastHidden => None,
+                                SameCell::Past | SameCell::PastHidden | SameCell::Is(_) => None,
                             };
                         }
                         component_type

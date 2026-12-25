@@ -418,6 +418,13 @@ steps:
       name: n
       value: "5"
       expect: { shows: "[5] 1, 2, 3, 4, 5 x = 5" }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input, decided at compile and kept (#3949)"
+        fails:
+            - 'after the load: unexpected info doenet-i0054 at "$r[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$n]"'
 ```
 
 ```yaml case

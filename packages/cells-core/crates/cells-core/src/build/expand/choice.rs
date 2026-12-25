@@ -325,13 +325,27 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// The cell of member `m` that prop `pi` of its stand-in `w` reads. A
+    /// list's cells sit where its length puts them, which may be another in
+    /// each member.
+    pub(super) fn member_cell(&self, w: CompIdx, m: CompIdx, pi: usize) -> SameCell {
+        let n = |c: CompIdx| self.slots().n_public(c);
+        (self.components.shape(w)).cell_in(n(w), pi, self.components.shape(m), n(m))
+    }
+
     /// Sources and kinds of stand-in `w` for `members`: each prop chooses
-    /// among theirs by `choice`. The members hold one kind of value per
+    /// among theirs by `choice`; an index from a value, with `none`,
+    /// whether it names no member: a list is then one blank. The members hold one kind of value per
     /// prop, which the stand-in holds too.
-    fn stand_in_sources(&mut self, w: CompIdx, members: &[CompIdx], choice: SlotId) {
+    fn stand_in_sources(
+        &mut self,
+        w: CompIdx,
+        members: &[CompIdx],
+        choice: SlotId,
+        none: Option<SlotId>,
+    ) {
         let component_type = self.components.component_type[w.index()];
         let symbolic = members.iter().any(|&m| self.is_symbolic(m));
-        let n = byte(members.len());
         let expr = component_type.prop_index("expr");
         let scope = self.components.scope[w.index()];
         for pi in 0..self.slots().n_public(w) {
@@ -363,20 +377,11 @@ impl<'c> Builder<'c> {
                             None => self.missing_slot(),
                         };
                     }
-                    // A list's cells sit where its length puts them, which
-                    // may be another in each branch.
-                    let at = if mt == component_type {
-                        let (ws, ms) = (self.components.shape(w), self.components.shape(m));
-                        ws.same_cell(self.slots().n_public(w), pi, ms, n_m)
-                    } else {
-                        component_type
-                            .stand_in_prop(mt, pi)
-                            .map_or(SameCell::Past, SameCell::At)
-                    };
-                    match at {
-                        SameCell::At(q) if q < n_m => self.slot(m, q),
+                    match self.member_cell(w, m, pi) {
+                        SameCell::At(q) => self.slot(m, q),
                         SameCell::PastHidden => self.const_slot(1.0),
-                        _ => self.missing_slot(),
+                        SameCell::Is(v) => self.const_slot(v as f64),
+                        SameCell::Past => self.missing_slot(),
                     }
                 })
                 .collect();
@@ -393,8 +398,31 @@ impl<'c> Builder<'c> {
                 self.value_type(branch_slots[0])
             };
             let s = self.slot(w, pi);
-            let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
-            let source = self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs);
+            // By an index from a value: in chunks where it chooses among
+            // more than one choose reads, and what it names nothing by.
+            let source = if let Some(none) = none {
+                let chosen = self.choose_over(choice, &branch_slots, false, scope);
+                BuiltSource::Alias(if component_type.live_len() == Some(pi) {
+                    let one = self.const_slot(1.0);
+                    let which = self.op_slot(OpSpec::Add, &[none, one], scope);
+                    self.choose_over(which, &[chosen, one], false, scope)
+                } else if self
+                    .components
+                    .shape(w)
+                    .hide_slots(self.slots().n_public(w))
+                    .skip(1)
+                    .any(|h| h == pi)
+                {
+                    let hidden = self.op_slot(OpSpec::Truthy, &[chosen], scope);
+                    self.op_slot(OpSpec::Max, &[hidden, none], scope)
+                } else {
+                    chosen
+                })
+            } else {
+                let n = byte(branch_slots.len());
+                let inputs: Vec<SlotId> = std::iter::once(choice).chain(branch_slots).collect();
+                self.op_source(OpSpec::Vec(VecOp::Choose { n }), &inputs)
+            };
             self.set_source(s, source);
             // A text, and a math the members hold as an expression (a math
             // list's entries): the stand-in holds the same kind, else its
@@ -503,9 +531,91 @@ impl<'c> Builder<'c> {
             let choice = self.slot(inst.comp, choice);
             for &ic in &inst.iface_comps {
                 let members = self.stand_ins[&ic].clone();
-                self.stand_in_sources(ic, &members, choice);
+                self.stand_in_sources(ic, &members, choice, None);
             }
         }
+        for (w, index) in std::mem::take(&mut self.index_stand_ins) {
+            let members = self.stand_ins[&w].clone();
+            let scope = self.components.scope[w.index()];
+            let ones = vec![self.const_slot(1.0); members.len()];
+            let one = self.choose_over(index, &ones, false, scope);
+            let some = self.op_slot(OpSpec::IsFinite, &[one], scope);
+            let none = self.op_slot(OpSpec::Not, &[some], scope);
+            self.stand_in_sources(w, &members, index, Some(none));
+        }
+    }
+
+    /// The stand-in for whichever of `items` the cell `index` names, whole
+    /// (`$r[$i]`, REFERENCES-1.3), made for `parent`; nothing among none.
+    /// Refused where they are not each one component of one type whose
+    /// props are all it shows.
+    pub(super) fn chosen_component(
+        &mut self,
+        index: SlotId,
+        items: Vec<Resolved>,
+        plan: RefId,
+        parent: CompIdx,
+        scope: ScopeId,
+    ) -> Result<Resolved> {
+        let mut members = Vec::with_capacity(items.len());
+        // Where each item stands among the members: nowhere for one that is
+        // missing, an iteration's own repeat not having made it, or not yet
+        // (`$r[$i][2]`), which is a blank when chosen.
+        let mut places = Vec::with_capacity(items.len());
+        for item in &items {
+            match item {
+                Resolved::Missing => places.push(f64::NAN),
+                Resolved::Chosen { .. } => return Ok(Resolved::Chosen { index, items }),
+                item => {
+                    members.push(self.single_component(item.clone(), plan)?);
+                    places.push(members.len() as f64);
+                }
+            }
+        }
+        let Some(&first) = members.first() else {
+            return Ok(Resolved::Missing);
+        };
+        let ty = self.components.component_type[first.index()];
+        if !crate::components::types::chosen_by_index(ty)
+            || members
+                .iter()
+                .any(|&m| self.components.component_type[m.index()] != ty)
+        {
+            return Ok(Resolved::Chosen { index, items });
+        }
+        if members.iter().any(|&m| self.unsized_list_copy(m)) {
+            return Ok(Resolved::Chosen { index, items });
+        }
+        let lens: Vec<usize> = members
+            .iter()
+            .map(|&m| self.components.shape(m).list_len(self.slots().n_public(m)))
+            .collect();
+        let shape = self.components.shape(first);
+        let same = members.iter().all(|&m| self.components.shape(m) == shape);
+        let w = match shape.any_length().filter(|_| same) {
+            // A list, as long as whichever it is.
+            Some(ty) => {
+                let w = self.new_component(ty, StrId::NONE, parent, NodeId::NONE, scope, 0);
+                let longest = lens.iter().copied().max().unwrap_or(0);
+                let n = ty.prop_defs().len() + ty.list_props(longest);
+                self.allocate_slots(w, n);
+                self.n_public[w.index()] = n as u32;
+                w
+            }
+            None if same && lens.iter().all(|&n| n == lens[0]) => {
+                self.stand_in(ty, &members, parent, scope)
+            }
+            None => return Ok(Resolved::Chosen { index, items }),
+        };
+        let index = if members.len() < places.len() {
+            let places: Vec<SlotId> = places.into_iter().map(|k| self.const_slot(k)).collect();
+            self.choose_over(index, &places, false, scope)
+        } else {
+            index
+        };
+        self.stand_ins.insert(w, members);
+        self.index_stand_ins.push((w, index));
+        Ok(Resolved::Comp(w))
     }
 
     /// Where the interface name with name-table id `id` of choice `cid`

@@ -420,7 +420,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The component [`type_named`](Self::type_named) reads the type of.
-    fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
+    pub(super) fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
         match target {
             Resolved::Comp(c) => Some(*c),
             Resolved::Iter(repeat, s) => match self.iteration_components(*repeat, *s)[..] {
@@ -715,8 +715,8 @@ impl<'c> Builder<'c> {
         let pi = self.slots().port_of(comp, slot) as u32;
         let mut kind = ValueType::Number;
         for &m in members {
-            if (pi as usize) < self.slots().n_public(m) {
-                let t = self.slot(m, pi as usize);
+            if let crate::components::SameCell::At(q) = self.member_cell(comp, m, pi as usize) {
+                let t = self.slot(m, q);
                 match self.value_type_within(t, depth - 1) {
                     ValueType::Number => {}
                     k => kind = k,

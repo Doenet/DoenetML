@@ -197,20 +197,14 @@ fn an_inputs_edit_bookkeeping_is_no_prop() {
         for prop in ["immediateEdit", "immediateBase"] {
             let src = format!(r#"<{tag} name="i"/><p>$i.{prop}</p>"#);
             let doc = load(&src).unwrap();
-            let unknown = doc
-                .diagnostics()
-                .iter()
-                .any(|d| d.code == "cells-unknown-prop");
+            let unknown = doc.diagnostics().iter().any(|d| d.code == "doenet-e0106");
             assert!(unknown, "{src}: {:?}", doc.diagnostics());
         }
         let src = format!(
             r#"<{tag} name="i"/><p>$i.immediateValue $i.immediateValueChanged $i.value $i.valueChanged</p>"#
         );
         let doc = load(&src).unwrap();
-        let unknown = doc
-            .diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unknown-prop");
+        let unknown = doc.diagnostics().iter().any(|d| d.code == "doenet-e0106");
         assert!(!unknown, "{src}: {:?}", doc.diagnostics());
     }
 }

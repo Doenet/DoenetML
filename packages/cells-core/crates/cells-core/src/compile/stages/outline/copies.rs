@@ -597,41 +597,12 @@ impl Outlining<'_> {
             .is_none_or(|k| self.surely_iterates(st, x, k))
     }
 
-    /// Whether repeat `x` of template `st` surely has an iteration `k`.
+    /// Whether repeat `x` of template `st` surely has an iteration `k`: one
+    /// of those its DoenetML fixes.
     fn surely_iterates(&self, st: TemplateId, x: ElemId, k: i64) -> bool {
-        let row = &self.outlined(st).elems[x.index()];
-        if row.node == NodeId::NONE {
-            return false;
-        }
-        let d = self.dast;
-        let count = if let Some(a) = d.attr_peek(row.node, "for") {
-            let pieces = d.attr_children(a);
-            let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
-            pieces
-                .iter()
-                .all(|&n| d.kind(n) == NodeKind::Element || blank(n))
-                .then(|| {
-                    pieces
-                        .iter()
-                        .filter(|&&n| d.kind(n) == NodeKind::Element)
-                        .count()
-                })
-        } else {
-            let int = |name: &str| {
-                let a = d.attr_peek(row.node, name)?;
-                self.rd().attr_text(a)?.trim().parse::<i64>().ok()
-            };
-            let plain = ["step", "length", "exclude"]
-                .iter()
-                .all(|&a| d.attr_peek(row.node, a).is_none());
-            match (int("from"), int("to")) {
-                (Some(from), Some(to)) if plain && to >= from => {
-                    usize::try_from(to - from + 1).ok()
-                }
-                _ => None,
-            }
-        };
-        count.is_some_and(|count| k >= 1 && k as usize <= count)
+        self.rd()
+            .written_iterations(st, x)
+            .is_some_and(|n| (1..=n).contains(&k))
     }
 
     fn one_option_pick(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
@@ -1948,9 +1919,9 @@ impl Outlining<'_> {
                 // a point or a vector of as many, as one with the math as
                 // its content is (#2989).
                 ExtendAs::Prop("entries")
-                    if held != Some(2)
-                        && !self.outlined(t).elems[e.index()].copy.unlinked()
-                        && self.rd().names_live_math(&self.ar, t, p)
+                    if (held != Some(2) && self.rd().names_live_math(&self.ar, t, p)
+                        || held == Some(2)
+                            && self.outlined(t).elems[e.index()].copy.unlinked())
                         && at.is_none_or(|(rt, re)| {
                             // One written as no tuple (`x+1`) is no point.
                             self.rd().written_entries(&self.ar, rt, re) != Some(0)

@@ -2681,17 +2681,23 @@ impl<'a> PlanCtx<'_, 'a> {
         if notation && plan_prop_none {
             return self.with_prop(p, "text").ok();
         }
-        // Its `text` is made only where read (ADR 0127): else its value.
         let shown = shown_text(ty)?;
-        if let crate::components::PropSel::At(crate::components::PropAt::Position(i)) = shown.sel
-            && crate::compile::unread_derived(&ty.prop_defs()[i])
-        {
-            return None;
-        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         plan.prop = Some(shown);
         plan.display = RefDisplay::Prop(Box::new(plan.display), "text");
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// The kind of the entry `p` names in a list that orders its operands
+    /// ([`Planning::operands_kind`]).
+    pub(crate) fn operands_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        self.p.operands_kind(self.t, p)
+    }
+
+    /// Whose display settings the value `p` names shows by in a text
+    /// ([`Planning::shown_by`]); None for the usual ones.
+    pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
+        self.p.shown_by(self.t, p)
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -4199,7 +4205,31 @@ impl<'a> PlanCtx<'_, 'a> {
                 if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
-    /// The type of what [`Self::names_in_cases`] finds `p` names.
+    /// Whether `p` names something whole by an index into a repeat or into
+    /// what a collect gathers (`$r[$i]`, `$c[2]`, `$r[$i].l`).
+    fn names_by_index(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && r.then.is_none()
+            && r.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            })
+            && r.steps.iter().all(|s| {
+                matches!(
+                    s,
+                    Step::Elem(_)
+                        | Step::Iter(_)
+                        | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            })
+    }
+
+    /// The type of what [`Self::names_in_cases`] or
+    /// [`Self::names_by_index`] finds `p` names.
     fn named_type(&self, p: RefId) -> Option<ComponentType> {
         (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
@@ -4213,7 +4243,8 @@ impl<'a> PlanCtx<'_, 'a> {
         let r = &self.p.ar.refs[p.index()];
         // One every branch of a choice declares is what stands for them, by
         // the name (ADR 0143).
-        if self.names_in_cases(p) {
+        // So is one list by an index into a repeat or a collect (`$r[$i]`).
+        if self.names_in_cases(p) || self.names_by_index(p) {
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -4248,6 +4279,27 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The pieces of a text `p` names whole (`$t.list`, #2988): a reference
+    /// to how many there are and one to each of the first `cap`.
+    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let name = self.p.rd.pieces_count(&self.p.ar, p)?;
+        let mut count = self.p.ar.refs[p.index()].clone();
+        let of = count.prop?.of;
+        count.prop = Some(RefProp::of(of, of.resolve_prop(name)?));
+        let count = self.p.ar.push_ref(count);
+        let items = (1..=cap)
+            .map(|k| {
+                let mut one = self.p.ar.refs[p.index()].clone();
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: EntryIndex::IN_HANDLE,
+                });
+                self.p.ar.push_ref(one)
+            })
+            .collect();
         Some((count, items))
     }
 
@@ -4611,8 +4663,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.static_points(self.t, p)
     }
 
+    /// `otherwise`, or the need for live lengths of the lists `p` names one
+    /// of by an index only the run knows (`Planning::need_live_lists`).
+    pub(crate) fn need_live_lists(&self, p: RefId, otherwise: Error) -> Error {
+        self.p.need_live_lists(self.t, p, otherwise)
+    }
+
     /// A reference to how many entries the one list `p` names by an index
-    /// into a repeat has (`$r[$i]`), missing where the index names none.
+    /// into a repeat or a collect has (`$r[$i]`, `$c[$i]`), missing where the index names none.
     pub(crate) fn indexed_list_count(&mut self, p: RefId) -> Option<RefId> {
         let ty = self.p.names_indexed_list(self.t, p)?;
         let mut plan = self.p.ar.refs[p.index()].clone();
@@ -6476,12 +6534,19 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
 
 /// The prop holding what a text of a value of type `ty` shows: its `text`,
 /// or a math input's private `shownText`, its scripts in Unicode where its
-/// `text` writes them with `_` and `^` (#3603).
-fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
+/// `text` writes them with `_` and `^` (#3603). None where it is not made:
+/// one no reference names (ADR 0127), whose value is read instead.
+pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
     use crate::compile::ir::RefProp;
     use crate::components::{PropAt, PropSel};
-    match ty.prop_index("shownText") {
-        Some(i) => Some(RefProp::of(ty, PropSel::At(PropAt::Position(i)))),
-        None => RefProp::named(ty, "text"),
+    let shown = match ty.prop_index("shownText") {
+        Some(i) => RefProp::of(ty, PropSel::At(PropAt::Position(i))),
+        None => RefProp::named(ty, "text")?,
+    };
+    match shown.sel {
+        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(&ty.prop_defs()[i]) => {
+            None
+        }
+        _ => Some(shown),
     }
 }

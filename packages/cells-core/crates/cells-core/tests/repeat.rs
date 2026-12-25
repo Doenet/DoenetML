@@ -642,7 +642,7 @@ fn a_for_naming_nothing_gives_only_the_references_error() {
         let doc = load(src).unwrap();
         assert_eq!(shown(&doc, "p"), shows, "{src}");
         let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert_eq!(codes, ["doenet-w0104"], "{src}");
+        assert_eq!(codes, ["doenet-e0104"], "{src}");
     }
 }
 
@@ -805,7 +805,7 @@ fn an_index_past_an_iteration_or_into_a_group_of_it_says_what_it_holds() {
     let said = |at: &str| {
         doc.diagnostics()
             .iter()
-            .find(|d| d.code == "cells-not-indexable" && d.message.contains(at))
+            .find(|d| d.code == "doenet-w0188" && d.message.contains(at))
             .unwrap_or_else(|| panic!("{at}: {:?}", doc.diagnostics()))
             .message
             .clone()
@@ -938,9 +938,9 @@ fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
     assert_eq!(
         said,
         [
-            ("cells-bad-index", false),
             ("cells-no-entry", true),
-            ("cells-no-entry", true)
+            ("cells-no-entry", true),
+            ("doenet-e0104", false)
         ],
         "{:?}",
         doc.diagnostics()
@@ -1074,7 +1074,7 @@ fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
         &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.width</repeat></p>"#),
         "p",
     );
-    assert_eq!(codes, ["cells-unknown-prop"]);
+    assert_eq!(codes, ["doenet-e0106"]);
     let (_, codes) = shows_and_codes(
         &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
         "p",
@@ -1176,4 +1176,28 @@ fn an_iteration_holding_a_repeat_or_a_paragraph_is_shown_by_its_index() {
     )
     .unwrap();
     assert!(!doc.diagnostics().is_empty());
+    let sequence = r#"<repeatForSequence type="letters" from="a" to="c" valueName="i" name="r"><repeatForSequence type="letters" from="a" to="b" valueName="j"><text>$i$j</text></repeatForSequence></repeatForSequence>"#;
+    let doc = load(&format!(r#"{sequence}<p name="p">$r[2] $r[3][2]</p>"#)).unwrap();
+    assert_eq!(text(&doc, "p"), "ba, bb cb");
+    assert!(doc.diagnostics().is_empty());
+    let doc = load(&format!(r#"{sequence}<p name="p">$r[4]</p>"#)).unwrap();
+    assert!(!doc.diagnostics().is_empty());
+}
+
+/// An index a cell gives, then one within that iteration's own repeat: a
+/// blank where that repeat makes fewer (REPEATS-1.2), and the component's
+/// own display settings, by a name too.
+#[test]
+fn a_cell_index_reaches_into_repeats_of_different_lengths() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/>
+<repeatForSequence from="1" to="3" valueName="i" name="r"><repeatForSequence from="1" to="$i" valueName="j" name="q"><number name="m" displayDigits="5">$i+$j/7</number></repeatForSequence></repeatForSequence>
+<p name="p">[$r[$n].q[2]] [$r[$n][3]] [$r[$n][1].m]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[2.2857] [＿] [2.1429]");
+    type_into(&mut doc, "n", "3");
+    assert_eq!(text(&doc, "p"), "[3.2857] [3.4286] [3.1429]");
+    type_into(&mut doc, "n", "7");
+    assert_eq!(text(&doc, "p"), "[＿] [＿] [＿]");
 }
