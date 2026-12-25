@@ -1294,9 +1294,16 @@ impl<'a> SourceReader<'a> {
         if depth >= 32 || ar.refs[p.index()].prop.is_some() {
             return false;
         }
-        let Some((rt, x)) = self.static_target(ar, t, p) else {
+        self.static_target(ar, t, p)
+            .is_some_and(|(rt, x)| self.holds_pairs(ar, rt, x, depth))
+    }
+
+    /// [`names_pairs`](Self::names_pairs) of list `x` of template `rt`; an
+    /// empty one holds none that is not. A list in it is its entries.
+    fn holds_pairs(&self, ar: &mut Arenas, rt: TemplateId, x: ElemId, depth: u8) -> bool {
+        if depth >= 32 {
             return false;
-        };
+        }
         let (d, el) = (self.dast, self.elem(rt, x));
         if !is_list_of_maths(el.component_type) || el.node == NodeId::NONE {
             return false;
@@ -1312,12 +1319,11 @@ impl<'a> SourceReader<'a> {
         for &n in d.children(el.node) {
             match d.kind(n) {
                 NodeKind::Text => text.push_str(d.str(n)),
-                NodeKind::Macro => {
+                _ if self.is_not_content(n) => {}
+                _ => {
                     text.push_str(HELD);
                     held.push(n);
                 }
-                _ if self.is_not_content(n) => {}
-                _ => return false,
             }
         }
         let mut held = held.into_iter();
@@ -1328,6 +1334,14 @@ impl<'a> SourceReader<'a> {
                 let first = held.by_ref().take(piece.matches(HELD).count()).last();
                 if !alone {
                     return crate::compile::tuple_dims(piece) == Some(2);
+                }
+                if let Some(n) = first
+                    && d.kind(n) == NodeKind::Element
+                {
+                    let elems = &self.outlined(rt).elems;
+                    return (elems.iter().position(|x| x.node == n)).is_some_and(|k| {
+                        self.holds_pairs(ar, rt, ElemId::from_index(k), depth + 1)
+                    });
                 }
                 first
                     .and_then(|m| self.plan_ref_naming(ar, rt, el.name_scope, m).ok())

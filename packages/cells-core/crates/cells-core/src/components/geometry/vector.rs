@@ -962,6 +962,7 @@ fn plan_live(
     lives: [Option<[Source; 2]>; 3],
     draggable_flags: impl Fn(&mut ElemWiring) -> (Wire, Wire, Wire),
 ) -> Result<ElemWiring> {
+    use crate::program::SymKind;
     const BLANK: f64 = crate::program::MISSING;
     let at = Props::PORTS;
     // A head beside a tail and a displacement isn't used.
@@ -1048,8 +1049,17 @@ fn plan_live(
     };
     let has_third = wiring.hidden(Source::computed(OpSpec::Eq, vec![num_dims, three]));
     let gate = wiring.hidden(Source::computed_k(OpSpec::ZeroTo, has_third, BLANK));
-    let [tail_z, head_z, z] =
-        [tail_z, head_z, z].map(|c| Wire::from(Source::computed(OpSpec::Mul, vec![c, gate])));
+    // One-way: a change of it would reach the value through the coordinate
+    // and the count both.
+    let [tail_z, head_z, z] = [tail_z, head_z, z].map(|c| {
+        let shown = wiring.hidden(Source::computed(OpSpec::Mul, vec![c, gate]));
+        let as_math = SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        };
+        let math = wiring.hidden(Source::computed(OpSpec::Sym(as_math), vec![shown]));
+        Wire::from(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![math]))
+    });
     let circle = wiring.hidden_vector(
         VecOp::CircleCenterPoint,
         vec![at.tailX, at.tailY, at.headX, at.headY],

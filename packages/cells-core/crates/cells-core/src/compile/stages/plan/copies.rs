@@ -308,6 +308,26 @@ impl<'a> Planning<'a> {
                     || !self.rd.names_three(&mut self.ar, t, p, 0)
                         && !self.rd.names_live_entry(&mut self.ar, t, p, 0))
             {
+                // Coordinates written in the copy replace its (COPIES-1.5);
+                // one beside the others it copied isn't made yet.
+                let (d, node) = (self.rd.dast, self.rd.own_row(t, e).node);
+                let writes = |name| node != NodeId::NONE && d.attr_peek(node, name).is_some();
+                let content = node != NodeId::NONE
+                    && d.children(node).iter().any(|&n| {
+                        !self.rd.is_not_content(n)
+                            && (d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+                    });
+                if content || writes("coords") || writes("xs") {
+                    let record = self.parsed.record(t, e)?;
+                    return self.plan_record(t, e, component_type, record);
+                }
+                if ["x", "y", "z"].into_iter().any(writes) {
+                    return Err(Error::Unsupported(format!(
+                        "a copy of '${}' with a coordinate of its own, as a <{}>: write them all, as its content",
+                        self.ar.ref_display(d, p),
+                        component_type.tag()
+                    )));
+                }
                 let seed = |arg| Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
                 let [x, y] = [0, 1].map(|j| seed(Arg::Ref(p, Sel::Coord(j))));
                 let mut props = wire(x, y);

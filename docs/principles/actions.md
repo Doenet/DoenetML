@@ -3011,12 +3011,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "(1, 1), (2, 2)" }
-expectedFailures:
-    cells:
-        ref: "#4389"
-        reason: "a list of points from a list of maths is split wrongly"
-        fails:
-            - "after the load: s shows"
 ```
 
 ```yaml case

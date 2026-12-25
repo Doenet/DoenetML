@@ -383,3 +383,26 @@ fn a_vector_between_two_vertices_writes_them() {
         "(8, 4)|(1, 2), (9, 6), (7, 8)|(4, 6)"
     );
 }
+
+/// Coordinates written in a copy of a point's prop are the copy's
+/// (COPIES-1.5); one beside the others it copied is refused, not dropped.
+#[test]
+fn coordinates_written_in_a_copy_of_a_prop_replace_its() {
+    let doc = load(
+        r#"<graph decorative><polygon name="s" vertices="(1,2) (4,6) (7,8)"/>
+        <point name="A" copy="$s.vertices[2]">(7,8)</point>
+        <point name="B" copy="$s.vertices[2]" x="9">(7,8)</point>
+        <point name="C" copy="$s.vertices[2]"><label>L</label></point></graph>
+        <p name="p">$A|$B|$C</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(7, 8)|(9, 8)|(4, 6)");
+    let doc = load(
+        r#"<graph decorative><polygon name="s" vertices="(1,2) (4,6) (7,8)"/>
+        <point name="A" copy="$s.vertices[2]" x="9"/></graph>"#,
+    )
+    .unwrap();
+    let said = format!("{:?}", doc.diagnostics());
+    assert!(said.contains("a coordinate of its own"), "{said}");
+}
