@@ -42,6 +42,7 @@
 
 use super::scalar::js_round;
 use crate::fmath;
+use crate::order::InOrder as _;
 
 /// The codes of a constraint program: a constraint's, then a target's.
 pub mod code {
@@ -593,7 +594,7 @@ fn cardano(b: f64, c: f64, d: f64, eps: f64) -> Vec<f64> {
             fmath::cos(arg / 3.0 + third),
             fmath::cos(arg / 3.0 - third),
         ];
-        r.sort_by(f64::total_cmp);
+        r.order_by(f64::total_cmp);
         return r.iter().map(|x| m * x - b / 3.0).collect();
     }
     let dd = (-disc / 108.0).sqrt();

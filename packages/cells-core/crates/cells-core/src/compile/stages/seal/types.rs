@@ -107,7 +107,7 @@ impl Seal<'_> {
                     // Each once: an entry of a list by a live index
                     // reads every entry's port, and a running sum's many
                     // such entries the same ones.
-                    pass.reads.sort_unstable();
+                    pass.reads.order();
                     pass.reads.dedup();
                     for &(rt, rs) in &pass.reads {
                         readers[rt.index()][rs.index()].push((t, slot));
@@ -2022,7 +2022,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         marks.push(self.seal.ar.refs[from.index()].node);
                     }
                 }
-                marks.sort_unstable();
+                marks.order();
                 marks.dedup();
                 let nodes = on.iter().map(|&(t, e)| self.row(t, e).node);
                 return Err(Failure {

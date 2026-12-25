@@ -6,6 +6,7 @@ use crate::components::define::*;
 use crate::document::{ActionView, CompIdx};
 use crate::error::{Error, Result};
 use crate::limits::byte;
+use crate::order::InOrder as _;
 use crate::program::{SymKind, VecOp};
 use crate::tick::Request;
 
@@ -571,7 +572,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 ));
             };
             let mut run: Vec<usize> = (r.start..r.end).collect();
-            run.sort_by(|&a, &b| texts[a - r.start].cmp(&texts[b - r.start]));
+            run.order_by(|&a, &b| texts[a - r.start].cmp(&texts[b - r.start]));
             for (j, k) in run.into_iter().enumerate() {
                 places[r.start + j] = k + 1;
             }

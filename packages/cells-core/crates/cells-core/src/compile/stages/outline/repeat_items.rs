@@ -167,7 +167,7 @@ impl Outlining<'_> {
                     .iter()
                     .map(|ty| ty.map_or("content", |ty| ty.tag()))
                     .collect();
-                distinct.sort_unstable();
+                distinct.order();
                 distinct.dedup();
                 match types[..] {
                     [Some(first), ..]
@@ -1275,7 +1275,7 @@ impl Outlining<'_> {
                         ItemTy::Other(s, _) => s,
                     }))
                     .collect();
-                kinds.sort_unstable();
+                kinds.order();
                 kinds.dedup();
                 self.boxes.box_in_place(
                     &self.settled.templates,
@@ -1316,7 +1316,7 @@ impl Outlining<'_> {
                 ItemTy::Other(s, _) => s,
             })
             .collect();
-        distinct.sort_unstable();
+        distinct.order();
         distinct.dedup();
         // Values of one kind returned above (integer, number and math are
         // one type); anything else of more than one type is an error.

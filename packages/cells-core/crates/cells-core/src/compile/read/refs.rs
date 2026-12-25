@@ -10428,7 +10428,7 @@ impl SourceReader<'_> {
             .collect();
         let inputs = self.answer_responses_of(t, e);
         let named = self.for_answer(t, e);
-        made.sort_by_key(|&r| {
+        made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
                 return (2, NodeId::NONE);
             };

@@ -782,7 +782,7 @@ pub(crate) fn check_choices(
             node: None,
         });
     }
-    picks.sort_by_key(|p| p.0);
+    picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     Ok(picks)
 }
@@ -1439,7 +1439,7 @@ fn check_primes(
             _ => unsure += 1,
         }
     }
-    exact.sort_unstable();
+    exact.order();
     exact.dedup();
     let left = primes.len() as f64 - (exact.len() + unsure) as f64;
     if left < need {
