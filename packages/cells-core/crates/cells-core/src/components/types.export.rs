@@ -153,6 +153,7 @@ const COMPARE_SETTINGS: &[&str] = &[
     "allowedErrorIsAbsolute",
     "includeErrorInNumberExponents",
     "numSignErrorsMatched",
+    "numPeriodicSetMatchesRequired",
     "caseInsensitiveMatch",
     "matchBlanks",
 ];
@@ -214,8 +215,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "splitSymbols",
             "parseScientificNotation",
             "feedbackText",
+            "feedbackCodes",
         ],
     ),
+    ("choice", &["feedbackCodes"]),
     ("award", COMPARE_SETTINGS),
     ("when", &["matchPartial"]),
     ("when", COMPARE_SETTINGS),
@@ -519,7 +522,12 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     // An answer's responses, records a reference reaches by name
     // (ANSWERS-1.2), not props of its table.
     let records: &[&'static str] = if def.machinery == Some(crate::components::Machinery::Answer) {
-        &["currentResponses", "submittedResponses"]
+        &[
+            "currentResponses",
+            "submittedResponses",
+            "currentResponse",
+            "submittedResponse",
+        ]
     } else {
         &[]
     };

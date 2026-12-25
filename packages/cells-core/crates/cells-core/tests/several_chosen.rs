@@ -61,6 +61,7 @@ fn bare_it_is_the_list_of_what_is_chosen() {
             (r#"<list type="text">$ci z</list>"#, "z", "cat, monkey, z"),
             ("<count>$ci</count>", "0", "2"),
             ("<count>$ci.selectedValues</count>", "0", "2"),
+            (r#"<sort type="text">$ci</sort>"#, "", "cat, monkey"),
             ("<sum>$ci.selectedIndices</sum>", "0", "4"),
             ("<sum>$ci.selectedIndices 10</sum>", "10", "14"),
             ("<math>$ci.selectedIndices</math>", "＿", "1, 3"),
@@ -93,7 +94,6 @@ fn what_cannot_take_the_list_is_an_error() {
     for content in [
         "<math>$ci</math>",
         r#"<repeat for="$ci" valueName="v">$v</repeat>"#,
-        r#"<sort type="text">$ci</sort>"#,
     ] {
         let doc = load(&format!(r#"{CI}<p name="p">{content}</p>"#)).unwrap();
         assert!(

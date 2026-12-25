@@ -304,4 +304,16 @@ spec! {
         request { "mi.expr" = "3y" }
         expect { "mi.expr" = "3 y" }
     }
+
+    // VALUES-1.4, INTERACTION-1.1 (#4317): the input is bound to a blank, and
+    // an entry is its own.
+    case "bound to a boolean, or starting as one, it is a blank with a warning" {
+        doenet r#"<list name="bl" type="boolean">true false</list><boolean name="b">true</boolean>
+                  <mathInput name="i" bindValueTo="$bl[1]"/><mathInput name="j">$b</mathInput><mathInput name="k" prefill="$b"/>"#;
+        diagnostics ["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "i.expr" = "", "j.expr" = "", "k.expr" = "" }
+        request { "i.expr" = "0" }
+        request { "j.expr" = "x" }
+        expect { "i.expr" = "0", "j.expr" = "x", "k.expr" = "", "bl[1].value" = 1, "b.value" = 1 }
+    }
 }
