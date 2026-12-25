@@ -6564,11 +6564,26 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ADR 0095).
     pub(crate) fn may_be_number(&self, id: ExprId) -> bool {
         let arena = &self.p.ar.arena;
+        // `6/2` is folded to its number, its text kept.
+        let as_written = || {
+            self.p.ar.sym_text.get(&id).is_none_or(|text| {
+                let text = text.spell(self.p.rd.dast);
+                text.trim().parse::<f64>().is_ok()
+            })
+        };
         match arena.get(id) {
-            Expr::Num(_) | Expr::Cell(_) => true,
-            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
+            Expr::Cell(_) => true,
+            Expr::Num(_) => as_written(),
+            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)) && as_written(),
             _ => false,
         }
+    }
+
+    /// Whether math `id` reads a reference.
+    pub(crate) fn reads_a_cell(&self, id: ExprId) -> bool {
+        let mut leaves = Vec::new();
+        self.p.ar.arena.cell_leaves(id, &mut leaves);
+        !leaves.is_empty()
     }
 
     /// Whether math `id` is an expression around a reference that names
