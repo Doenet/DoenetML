@@ -489,6 +489,7 @@ impl Outlining<'_> {
             .then(|| {
                 let operands = self.list_refs(rt, re);
                 self.order_items(rt, re, &operands)
+                    .filter(|ty| !ty.plays(Role::Group))
             })
             .flatten();
             if ordered == Some(Role::ListPoint.ty()) {

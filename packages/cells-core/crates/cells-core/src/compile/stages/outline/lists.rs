@@ -768,7 +768,8 @@ impl Outlining<'_> {
                 }
             }
         }
-        self.order_items(rt, x, &refs).is_some_and(is_component)
+        self.order_items(rt, x, &refs)
+            .is_some_and(|ty| is_component(ty) || ty.plays(Role::Group))
     }
 
     /// Each reference written in a list of components that names a repeat
@@ -1518,7 +1519,9 @@ impl Outlining<'_> {
         let mut first = None;
         for (at, x) in held {
             let ty = self.outlined(at).elems[x.index()].component_type;
-            if !is_component(ty) {
+            // A group of several is one item (LISTS-2.11).
+            let group = ty.plays(Role::Group) && self.rd().elem_children(at, x).len() > 1;
+            if !is_component(ty) && !group {
                 return None;
             }
             let item = match ty.plays(Role::ItemList) {

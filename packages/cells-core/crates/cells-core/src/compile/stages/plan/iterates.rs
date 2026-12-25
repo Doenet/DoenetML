@@ -1010,7 +1010,14 @@ impl<'a> Planning<'a> {
                 .ok()
                 .filter(|p| self.ar.refs[p.index()].prop.is_none())
                 .and_then(|p| self.rd.static_target(&self.ar, t, p))
-                .is_some_and(|(rt, x)| self.rd.orders_components(rt, x).is_some());
+                .is_some_and(|(rt, x)| {
+                    // Of groups, a name after the item is an error at each
+                    // reference instead (CHOICES-1.5).
+                    let groups = (self.rd.elem_children(rt, x).iter())
+                        .any(|&k| self.rd.own_row(rt, k).component_type.plays(Role::Group));
+                    self.rd.orders_components(rt, x).is_some()
+                        && !(groups && self.names_only_past_item(el))
+                });
             self.ar.truncate_refs(n);
             if ordered {
                 return Err(Error::Unsupported(
@@ -2114,6 +2121,35 @@ impl<'a> Planning<'a> {
             self.tables[sub.index()].plans[0].props = vec![Source::absent(); it.prop_defs().len()];
         }
         Ok(())
+    }
+
+    /// Whether every reference written in the repeat at `el` to its item goes
+    /// on past it to a name (`$d.P`), and there is one.
+    fn names_only_past_item(&self, el: NodeId) -> bool {
+        let d = self.rd.dast;
+        let Some(item) = (d.attr_peek(el, "valueName")).and_then(|a| self.rd.attr_text(a)) else {
+            return false;
+        };
+        let mut past = false;
+        let mut stack = d.children(el).to_vec();
+        while let Some(n) = stack.pop() {
+            if d.is_macro(n) {
+                match d.macro_path(n) {
+                    [first, rest @ ..] if d.strings.get(*first).eq_ignore_ascii_case(&item) => {
+                        if rest.is_empty() {
+                            return false;
+                        }
+                        past = true;
+                    }
+                    _ => {}
+                }
+            }
+            stack.extend_from_slice(d.children(n));
+            for a in d.attrs(n) {
+                stack.extend_from_slice(d.attr_children(a));
+            }
+        }
+        past
     }
 
     /// Repeat `e` of template `t` whose item, element 0 of its body
