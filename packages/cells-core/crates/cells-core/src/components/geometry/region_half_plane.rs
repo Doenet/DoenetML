@@ -15,6 +15,7 @@ component! {
     /// constrained to it is left alone inside it and moved onto its
     /// boundary from outside.
     tags: ["regionHalfPlane"],
+    flags: [copyable],
     renders: Never,
     props {
         horizontal: by_planner { boolean },

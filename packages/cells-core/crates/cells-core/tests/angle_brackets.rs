@@ -65,3 +65,19 @@ fn what_is_typed_into_a_bound_input_moves_it() {
     assert_eq!((v(&doc, "v", "x"), v(&doc, "v", "y")), (5.0, 7.0));
     assert_eq!(cells(&doc, "v", "displacement").len(), 2);
 }
+
+/// A vector's magnitude takes a change, and refuses a negative one, which
+/// would reverse the vector (#3427).
+#[test]
+fn a_negative_magnitude_is_refused() {
+    let mut doc = load(
+        r#"<graph><vector name="v" head="(5,4)" tail="(1,1)"/></graph>
+           <mathInput name="m" bindValueTo="$v.magnitude"/>"#,
+    )
+    .unwrap();
+    set(&mut doc, "m", "value", 10.0);
+    assert_eq!(v(&doc, "v", "headX"), 9.0);
+    set(&mut doc, "m", "value", -3.0);
+    assert_eq!(v(&doc, "v", "headX"), 9.0);
+    assert_eq!(v(&doc, "v", "magnitude"), 10.0);
+}

@@ -801,6 +801,25 @@ impl<'a> PlanCtx<'_, 'a> {
         }))
     }
 
+    /// Whether group `k` puts commas between its items (`asList`), written
+    /// on it or on a group it shows again or extends. None where what it
+    /// extends is not known here.
+    fn lists_with_commas(&self, k: ElemId) -> Option<bool> {
+        let d = self.p.rd.dast;
+        let (mut t, mut k) = (self.t, k);
+        for _ in 0..16 {
+            let row = self.p.rd.own_row(t, k);
+            if row.node != NodeId::NONE && d.attr_peek(row.node, "asList").is_some() {
+                return Some(true);
+            }
+            let Some(x) = row.extend else {
+                return Some(false);
+            };
+            (t, k) = self.p.rd.static_target(&self.p.ar, t, x)?;
+        }
+        None
+    }
+
     /// Element `k` of the template, under this element, as it shows in
     /// text (the document's `rendered_text`, ADR 0053), in hidden ports of
     /// `wiring`: a value through `show` (a number as shown, a math as its
@@ -829,8 +848,9 @@ impl<'a> PlanCtx<'_, 'a> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
         // One the core makes, written nowhere (an answer's input): no
-        // reference reads it here.
-        if row.node == NodeId::NONE && row.source == NodeId::NONE {
+        // reference reads it here. What a reference shows again (`$g`, and
+        // what the group holds) is written where its original is.
+        if row.node == NodeId::NONE && row.source == NodeId::NONE && !row.cloned {
             return Ok(None);
         }
         let ty = row.component_type;
@@ -892,8 +912,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 let group = ty.plays(crate::components::Role::Group)
                     && matches!(row.body, Body::Plain)
                     && !row.children.is_empty()
-                    && row.node != NodeId::NONE
-                    && self.p.rd.dast.attr_peek(row.node, "asList").is_none();
+                    && self.lists_with_commas(k) == Some(false);
                 if !def.children.built()
                     || ty.lists_items()
                     || def.machinery.is_some()

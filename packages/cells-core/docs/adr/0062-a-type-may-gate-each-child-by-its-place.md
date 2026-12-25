@@ -1,6 +1,7 @@
 # A type may gate each of its children by its place
 
-Status: proposed 2026-11-24. Settles the open `<cascade>` item of ADR
+Status: proposed 2026-11-24. Amended 2026-12-25: a held-back step is scored
+(decision 2, ANSWERS-1.5). Settles the open `<cascade>` item of ADR
 0058 by the decision the user took there: a declared per-child gate.
 Generalizes ADR 0040's decision 1 (a gate is its own declaration), and
 follows ADR 0054 (a cascade passes both numbering sequences) and ADR 0009
@@ -10,7 +11,7 @@ A `<cascade>` reveals its steps one at a time, each once the steps before
 it are complete. The type declares the gate it sets on each of its
 children by its place, from a prop it derives; a step the gate holds back
 is, to everything the core reads through a gate, what a child of an
-inactive case is: not shown, not scored, not in the text. Numbers count
+inactive case is: not shown, not in the text. Numbers and scores count
 every step, so they stay put as the steps reveal.
 
 ## Context
@@ -44,12 +45,14 @@ credit apart from `creditAchieved`.
 
 2. **Through a step gate as through a case.** Each walk that looks through
    a case's gate looks through a step's:
-   - *Scoring* (`build/expand/aggregate.rs`, mirrored in
-     `compile/graph/aggregate.rs`): the build makes each step's gate a cell
-     (`Le(place, completed)`, then `Max` with `all`) and multiplies the
-     step's weight by it, as a case's `active` multiplies what it holds;
-     not when the credit being made is the gated type's own progress, which
-     counts every step.
+   - *Scoring does not.* **Superseded 2026-12-25 by ANSWERS-1.5 (amended by
+     #2808; #4057):** a cascade reveals its steps without changing how the
+     document is scored, so every credit (the document's, a section's, a
+     check work's, a nested cascade's progress) and `justSubmitted` count a
+     held-back step as any other, as the current core does. With three
+     steps of one answer each, the first right, the document has 1/3. (The
+     build made each step's gate a cell and multiplied the step's weight by
+     it, which gave 1/2.) A case's `active` still gates what it holds.
    - *What is shown and the text*: read when asked
      (`Document::revealed`, `document/cascade.rs`), from the gated type's
      three settings and the cases' `active` cells, as the counters and a
@@ -104,17 +107,13 @@ credit apart from `creditAchieved`.
 
 - `<cascade>` and `<cascadeMessage>` are types; the core names neither
   (the declaration says what a step, a message and a heading are).
-- **Scoring differs from the current core's while a step is held back:**
-  there a held-back step is scored (a section around a cascade of two
-  steps, the first half right, has credit 1/6 there and 1/4 here); here it
-  counts once revealed. `cascade.test.ts`'s "a section around a cascade is
-  scored on the cascade's steps" and "a cascade nested in a cascade is
-  scored on its own steps" read the current core's values at those points.
+- Scoring is the current core's: a held-back step is scored (amended
+  2026-12-25; it counted only once revealed).
 - A step is looked through by the document's credit unless its author
   makes it aggregate (ANSWERS-1.5, amended): a step of two answers counts as two
   answers, a `<p>` step as a section step does.
 - `tests/cascade.rs`, `cascade.spec.rs`; `tests/load_check_is_sound.rs` checks the
-  gates and `numCompleted` against the template graph.
+  `numCompleted` and the credits against the template graph.
 
 ## Migration
 

@@ -154,6 +154,13 @@ them has a count that is a cell, so they listed NaN or one entry
   way: its first [`MAX_LIVE_ITEMS`] entries (`capped_items`), its live
   length its count. This replaces the "not done" above for these
   operators and the typed lists.
+- Several capped lists in a typed list, and other items after one
+  (`<list>$l 9 $l</list>`, `<list>$r $s</list>` of two repeats,
+  `<list>$P.xs $P.xs</list>` of a point a value gives), are the entries
+  of each in turn, whatever their type (`packed_entries`): each moved up
+  to follow the live ones before it. More than its limit of items is
+  refused. This replaces "read as one value each" above for a list
+  settled as capped.
 
 Not done: a tally with no categories and no such collection still
 splices at its operands' count, so `<sum>$t</sum>` of

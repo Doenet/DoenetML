@@ -143,6 +143,20 @@ a reference can't reach what a case holds. Such a choice, and a choice
 among other content (`<math>1 + <conditionalContent>…</conditionalContent></math>`),
 are refused as before.
 
+## Amendment: any boolean attribute (2026-12-25)
+
+Point 6 left out the boolean attributes a type reads by its own declaration
+(`AttrKind::Flag`: `draggable`, `displayXAxis`, `filled`,
+`displayWithAngleBrackets`), which refused an expression and with it the
+whole component. Now loading writes the expression as the content of a
+`<boolean>` the attribute holds, after the document's nodes
+(`Dast::write_conditions`), and the attribute reads that element as a number
+attribute reads the `<evaluate>` in `radius="$$f(1)"` (#3428). So a copy, an
+iteration and a case each have their own, and it takes no write. What is
+wrong with it is told at the attribute's element. An attribute read when the
+document loads (`selectMultiple`, a polygon's `rigid`) still takes no
+reference at all.
+
 ## Open questions
 
 - **A composite inside a typed container.** Upstream PLACEMENT-1.1 shows its

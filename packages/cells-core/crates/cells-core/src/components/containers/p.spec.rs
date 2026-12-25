@@ -50,15 +50,15 @@ spec! {
         expect { "a.text" = "x 1  z y", "b.text" = "x  y" }
     }
 
-    case "a group with asList, or one by reference, is a text only a build knows" {
-        doenet r#"<p name="a"><group asList><number>1</number><number>2</number></group></p>
-                  <group name="g"><number>1</number></group><p name="b">$g</p>
+    case "a group with asList, written or by reference, is a text only a build knows, with a warning" {
+        doenet r#"<p name="a"><group asList name="g"><number>1</number><number>2</number></group></p>
+                  <p name="b">$g</p>
                   <p>$a.text $b.text</p>"#;
         diagnostics["doenet-w0108", "cells-unsupported", "cells-unsupported"]
     }
 
-    case "a text only a build knows is not made, with a warning" {
-        doenet r#"<group name="g"><text>b</text><text>c</text></group><p name="a">a$g</p><p>$a.text</p>"#;
-        diagnostics["cells-unsupported"]
+    case "a group by reference is its content" {
+        doenet r#"<group name="g"><text>b</text><text>c</text></group><p name="a">a$g</p><p name="t">$a.text</p>"#;
+        expect { "a.text" = "abc" }
     }
 }
