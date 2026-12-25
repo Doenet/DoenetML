@@ -631,3 +631,33 @@ pub(crate) fn type_change_args(
         (k2, t2.to_string()),
     ]
 }
+
+/// The values of `doenet-e0093`'s entry, but the reference, for branch `k`
+/// of choice `choice` (its name, or `<tag>` when it has none), a case of a
+/// conditional (`reactive`) or an option of a select, or the `<else>`,
+/// that has no `name`.
+pub(crate) fn missing_name_args(
+    name: &str,
+    else_branch: bool,
+    reactive: bool,
+    k: usize,
+    choice: &str,
+) -> Vec<(&'static str, String)> {
+    let (has_name, container) = match choice.strip_prefix('<').and_then(|c| c.strip_suffix('>')) {
+        Some(tag) => ("other", tag.to_string()),
+        None => ("true", choice.to_string()),
+    };
+    let branch = match (else_branch, reactive) {
+        (true, _) => "else",
+        (false, true) => "case",
+        (false, false) => "option",
+    };
+    vec![
+        ("name", name.to_string()),
+        ("kind", "name".to_string()),
+        ("branch", branch.to_string()),
+        ("ordinal", (k + 1).to_string()),
+        ("hasName", has_name.to_string()),
+        ("container", container),
+    ]
+}
