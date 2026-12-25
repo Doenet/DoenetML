@@ -91,4 +91,18 @@ spec! {
         dropped(1)
         expect { "mk.expr" = "7" }
     }
+
+    // It is the math as written, until a change (#4026).
+    case "a cell's math is the exact math it holds, and takes a change" {
+        doenet r#"<number name="n">3</number>
+                  <tabular><row><cell name="c"><math name="m">pi/4</math></cell><cell name="d">$n+1</cell></row></tabular>
+                  <mathInput name="mi" bindValueTo="$c.math"><label>a</label></mathInput>
+                  <mathInput name="mj" bindValueTo="$d.math"><label>b</label></mathInput>
+                  <number name="k">$d.number</number>"#;
+        expect { "c.math" = "π/4", "mi.expr" = "π/4", "d.math" = "3 + 1" }
+        request { "mj.expr" = "8" }
+        expect { "n.value" = 7, "k.value" = 8 }
+        request { "mi.expr" = "2" }
+        expect { "m.value" = 2, "c.math" = "2" }
+    }
 }

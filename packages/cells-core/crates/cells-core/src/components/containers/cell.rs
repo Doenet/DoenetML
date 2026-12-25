@@ -152,25 +152,28 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.math]),
             )
         }
-        // One number, a `<math>3</math>` it holds: its number as math, which
-        // a change to the cell's math writes through (#4026).
-        Some(expr)
-            if crate::compile::name_read("math")
-                && ctx.expr_is_numeric(expr)
-                && (ctx.own_one_number(&nodes, Numbers::Lowered)
-                    || matches!(ctx.plan_expr(expr), Source::Flow(Flow::Alias(Arg::Ref(p, _)))
-                        if ctx.ref_content_one_number(p, Numbers::Literal))) =>
-        {
+        // One number, a `<math>3</math>` it holds: that math, as written,
+        // which a change to the cell's math writes through (#4026).
+        Some(expr) if crate::compile::name_read("math") && ctx.expr_is_numeric(expr) => {
             let number = ctx.plan_expr(expr);
-            let number = wiring.hidden(number);
-            let as_math = OpSpec::Sym(SymKind::NumberAsMath {
-                writes: true,
-                symbolic: true,
-            });
-            (
-                Wire::computed(as_math, vec![number]),
-                Wire::from(Source::own(number)),
-            )
+            let lowered = match number {
+                Source::Flow(Flow::Alias(Arg::Ref(p, _))) => ctx.lowered_math(p),
+                _ => None,
+            };
+            let hidden = wiring.hidden(number);
+            let math = match lowered {
+                Some(math) => math,
+                // A formula of numbers (`$n+1`), as a math input's.
+                None if ctx.own_one_number(&nodes, Numbers::Lowered) => {
+                    let written = wiring.hidden(Source::sym_expr(expr, Post::None));
+                    Source::computed(
+                        OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
+                        vec![hidden, written, written],
+                    )
+                }
+                None => Source::sym_expr(expr, Post::None),
+            };
+            (Wire::from(math), Wire::from(Source::own(hidden)))
         }
         Some(expr) => (
             Wire::from(Source::sym_expr(expr, Post::None)),
