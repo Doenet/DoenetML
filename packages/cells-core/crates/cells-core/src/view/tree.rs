@@ -590,72 +590,7 @@ impl View {
         if is_tag(doc, k, "matching") || is_tag(doc, k, "cardSort") {
             return super::matching::shown_children(r, k);
         }
-        if prop_cell(doc, k, "inOrderOfComponents").is_none()
-            || r.num(k, "inOrderOfComponents") != 1.0
-        {
-            return children;
-        }
-        // A copied list of components among them is its items, each
-        // whole; a group of one is its component; a group of several is
-        // one operand, kept whole (LISTS-2.5).
-        fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
-            for ch in kids {
-                match ch {
-                    Child::Component(g)
-                        if doc
-                            .component_type(g)
-                            .plays(crate::components::Role::ItemList) =>
-                    {
-                        out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
-                    }
-                    Child::Component(g)
-                        if is_tag(doc, g, "group")
-                            && doc
-                                .children(g)
-                                .filter(|c| matches!(c, Child::Component(_)))
-                                .count()
-                                <= 1 =>
-                    {
-                        flat(doc, doc.children(g).collect(), out)
-                    }
-                    Child::Component(_) => out.push(ch),
-                    Child::Text(_) => {}
-                }
-            }
-        }
-        let mut items = Vec::new();
-        flat(doc, children.clone(), &mut items);
-        let cells = list_cells(doc, k);
-        // A capped list's hide sequence comes after its named sequences
-        // (ADR 0086), and its own-hide sequence after that (#2982): the
-        // order is before them.
-        let shape = crate::components::ListShape::new(doc.component_type(k), None);
-        let n_cells = doc.comp_cells(k).len();
-        let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
-        let cells = &cells[..cells.len().saturating_sub(hides)];
-        let n = items.len();
-        // As JavaScript's `slice(cells.length - n)`.
-        let len = cells.len();
-        let start = if len >= n {
-            len - n
-        } else {
-            (2 * len).saturating_sub(n)
-        };
-        let order: Vec<f64> = cells
-            .get(start..)
-            .unwrap_or(&[])
-            .iter()
-            .map(|&cell| r.cell(cell))
-            .collect();
-        let shown: Vec<Child<'d>> = order
-            .into_iter()
-            .filter_map(|at| {
-                (at.fract() == 0.0 && at >= 1.0)
-                    .then(|| items.get(at as usize - 1).copied())
-                    .flatten()
-            })
-            .collect();
-        if shown.len() == n { shown } else { children }
+        components_in_order(r, k, children)
     }
 
     /// Whether `c` is the first and the last of the items of the list it
@@ -1067,4 +1002,79 @@ fn wraps_in(doc: &Document, owner: CompIdx) -> bool {
             | "matching"
             | "cardSort"
     )
+}
+
+/// `children`, those of `k`, in its `componentOrder` where it is a
+/// `<sort>` or a `<shuffle>` of components (LISTS-2.5); else as they are.
+pub(super) fn components_in_order<'d>(
+    r: &mut Reader<'d>,
+    k: CompIdx,
+    children: Vec<Child<'d>>,
+) -> Vec<Child<'d>> {
+    let doc = r.doc;
+    if prop_cell(doc, k, "inOrderOfComponents").is_none() || r.num(k, "inOrderOfComponents") != 1.0
+    {
+        return children;
+    }
+    // A copied list of components among them is its items, each
+    // whole; a group of one is its component; a group of several is
+    // one operand, kept whole (LISTS-2.5).
+    fn flat<'d>(doc: &'d Document, kids: Vec<Child<'d>>, out: &mut Vec<Child<'d>>) {
+        for ch in kids {
+            match ch {
+                Child::Component(g)
+                    if doc
+                        .component_type(g)
+                        .plays(crate::components::Role::ItemList) =>
+                {
+                    out.extend(doc.children(g).filter(|c| matches!(c, Child::Component(_))))
+                }
+                Child::Component(g)
+                    if is_tag(doc, g, "group")
+                        && doc
+                            .children(g)
+                            .filter(|c| matches!(c, Child::Component(_)))
+                            .count()
+                            <= 1 =>
+                {
+                    flat(doc, doc.children(g).collect(), out)
+                }
+                Child::Component(_) => out.push(ch),
+                Child::Text(_) => {}
+            }
+        }
+    }
+    let mut items = Vec::new();
+    flat(doc, children.clone(), &mut items);
+    let cells = list_cells(doc, k);
+    // A capped list's hide sequence comes after its named sequences
+    // (ADR 0086), and its own-hide sequence after that (#2982): the
+    // order is before them.
+    let shape = crate::components::ListShape::new(doc.component_type(k), None);
+    let n_cells = doc.comp_cells(k).len();
+    let hides = shape.hide_slots(n_cells).len() + shape.own_hide_slots(n_cells).len();
+    let cells = &cells[..cells.len().saturating_sub(hides)];
+    let n = items.len();
+    // As JavaScript's `slice(cells.length - n)`.
+    let len = cells.len();
+    let start = if len >= n {
+        len - n
+    } else {
+        (2 * len).saturating_sub(n)
+    };
+    let order: Vec<f64> = cells
+        .get(start..)
+        .unwrap_or(&[])
+        .iter()
+        .map(|&cell| r.cell(cell))
+        .collect();
+    let shown: Vec<Child<'d>> = order
+        .into_iter()
+        .filter_map(|at| {
+            (at.fract() == 0.0 && at >= 1.0)
+                .then(|| items.get(at as usize - 1).copied())
+                .flatten()
+        })
+        .collect();
+    if shown.len() == n { shown } else { children }
 }

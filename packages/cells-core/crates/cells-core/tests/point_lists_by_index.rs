@@ -102,6 +102,62 @@ fn a_list_sorts_by_a_prop_of_its_entries() {
     );
 }
 
+#[test]
+fn an_extend_adds_to_the_one_named() {
+    let got = shows(
+        r#"<list extend="$c[$n]"> (7,8)</list>|<list extend="$r[$n].l"/>|<list extend="$r[$n].l"><point>(7,8)</point></list>|<list extend="$r[$n].P.vertices"/>"#,
+        &["2", "1"],
+    );
+    assert_eq!(
+        got[0],
+        [
+            "(2, 2), (3, 4), (0, 2), (7, 8)",
+            "(2, 2), (3, 4)",
+            "(2, 2), (3, 4), (7, 8)",
+            "(2, 0), (5, 0), (0, 1)"
+        ]
+    );
+    assert_eq!(got[1][2], "(1, 2), (3, 4), (7, 8)");
+}
+
+#[test]
+fn a_repeat_over_one_has_an_iteration_for_each_point() {
+    let got = shows(
+        r#"<repeat for="$c[$n]" valueName="v" indexName="j">$v.x:$j</repeat>|<repeat for="$r[$n].P.vertices" valueName="v">$v</repeat>|<repeat for="$c[2]" valueName="v">$v.y</repeat>"#,
+        &["2", "1", "5"],
+    );
+    assert_eq!(
+        got[0],
+        ["2:1, 3:2, 0:3", "(2, 0), (5, 0), (0, 1)", "2, 4, 2"]
+    );
+    assert_eq!(
+        got[1],
+        ["1:1, 3:2, 0:3", "(1, 0), (5, 0), (0, 1)", "2, 4, 2"]
+    );
+    // One blank iteration while it names none.
+    assert_eq!(got[2][0], "＿:1");
+}
+
+/// Lists of different lengths, gathered.
+#[test]
+fn a_gathered_one_is_as_long_as_it_is() {
+    let got = shows(
+        r#"<setup><group name="g"><list type="point">(1,2)</list><list type="point">(5,6) (7,8)</list></group><collect name="k" componentType="pointList" from="$g"/></setup><list>$k[$n]</list>|<repeat for="$k[$n]" valueName="v">$v</repeat>"#,
+        &["1", "2"],
+    );
+    assert_eq!(got[0], ["(1, 2)", "(1, 2)"]);
+    assert_eq!(got[1], ["(5, 6), (7, 8)", "(5, 6), (7, 8)"]);
+}
+
+#[test]
+fn a_list_of_maths_sorts_by_value_and_by_number() {
+    let got = shows(
+        r#"<sort sortByProp="value"><list type="math" name="m">z 5 b 2</list></sort>|<sort sortByProp="number">$m</sort>|<sortIndices sortByProp="number">$m</sortIndices>"#,
+        &["1"],
+    );
+    assert_eq!(got[0], ["2, 5, b, z", "2, 5, z, b", "4, 2, 1, 3"]);
+}
+
 /// Where a fixed number of points is read, one is refused, not read as its
 /// first point.
 #[test]
@@ -115,6 +171,61 @@ fn a_shape_made_from_one_is_refused() {
         doc.diagnostics().iter().any(|d| d
             .message
             .contains("a list of points whose length a value gives")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A list by a name every case of a conditional declares is the shown
+/// case's, as long as that is.
+#[test]
+fn a_list_every_case_declares_is_the_shown_ones() {
+    let got = shows(
+        r#"<setup><conditionalContent name="cc"><case condition="$n=1"><list type="point" name="x">(1,2)</list><list type="math" name="m">z</list><list type="math" name="q">5 6</list><polygon name="P" vertices="(1,2) (3,4) (5,6)"/></case><else><list type="point" name="x">(1,2) (3,4)</list><list type="math" name="m">a b</list><list type="math" name="q">7 8</list><polygon name="P" vertices="(0,0) (1,1)"/></else></conditionalContent></setup>$cc.x|<list>$cc.x (7,8)</list>|<list extend="$cc.x"/>|<repeat for="$cc.x" valueName="v">$v</repeat>|<count>$cc.x</count>|<count>$cc.P.vertices</count>|<repeat for="$cc.m" valueName="v">$v!</repeat>|<repeat for="$cc.m 7" valueName="v">$v!</repeat>|<repeat for="$cc.q" valueName="v">$v!</repeat>"#,
+        &["1", "2"],
+    );
+    let one = "(1, 2)";
+    assert_eq!(
+        got[0],
+        [
+            one,
+            "(1, 2), (7, 8)",
+            one,
+            one,
+            "1",
+            "3",
+            "z!",
+            "z!, 7!",
+            "5!, 6!"
+        ]
+    );
+    let two = "(1, 2), (3, 4)";
+    let and = "(1, 2), (3, 4), (7, 8)";
+    assert_eq!(
+        got[1],
+        [
+            two,
+            and,
+            two,
+            two,
+            "2",
+            "2",
+            "a!, b!",
+            "a!, b!, 7!",
+            "7!, 8!"
+        ]
+    );
+}
+
+/// As a shape's vertices it is refused, not read as its first point.
+#[test]
+fn a_shape_of_one_every_case_declares_is_refused() {
+    let doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><list type="point" name="x">(1,2)</list></case><else><list type="point" name="x">(1,2) (3,4)</list></else></conditionalContent></setup><graph><polygon name="P" vertices="$cc.x (0,0)"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).any(|d| d.kind == cells_core::DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
