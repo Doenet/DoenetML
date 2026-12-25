@@ -5557,13 +5557,6 @@ name: a repeat over an empty list of maths makes no iterations, and a list made 
 principle: LISTS-2.5
 doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
 expect: { shows: "0 0" }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise

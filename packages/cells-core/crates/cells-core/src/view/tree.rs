@@ -7,7 +7,9 @@ use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastEle
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
-use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is};
+use super::kinds::{
+    BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is, shows_items,
+};
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::{View, element_ref};
 
@@ -652,7 +654,7 @@ impl View {
         if let Some(as_list) = doc.attr_through(k, "asList") {
             return !as_list.trim().eq_ignore_ascii_case("false");
         }
-        is(doc.component_type(k), LIST_LIKE)
+        shows_items(doc.component_type(k))
     }
 
     /// The items of a list-like `k` into `out`, comma-separated: each

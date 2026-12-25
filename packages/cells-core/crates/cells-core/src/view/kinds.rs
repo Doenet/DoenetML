@@ -39,6 +39,13 @@ pub(crate) fn is(ty: ComponentType, kind: u8) -> bool {
     kinds(ty) & kind != 0
 }
 
+/// Whether a component of type `ty` shows its items separated by commas
+/// (LISTS-1.1) unless `asList` says otherwise: the list-like tags, and a
+/// `<list>` of components, whose tag is a group's.
+pub(crate) fn shows_items(ty: ComponentType) -> bool {
+    is(ty, LIST_LIKE) || ty.plays(crate::components::Role::ItemList)
+}
+
 fn of_tag(tag: &str) -> u8 {
     let mut k = 0;
     if TRANSPARENT_TAGS.contains(&tag) {

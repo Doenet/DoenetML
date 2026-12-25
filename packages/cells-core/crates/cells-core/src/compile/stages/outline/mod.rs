@@ -333,7 +333,11 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
+        self.make_case_lists();
+        let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
+        self.drop_unlike_case_lists();
+        self.copy_collections_in_lists(waiting);
         // Once lists are settled, an `<indexOf>` of a list target is a list
         // too (#3984), before any reference reads its props.
         self.settle_index_of_lists();

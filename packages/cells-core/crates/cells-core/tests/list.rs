@@ -1020,3 +1020,52 @@ fn a_point_of_a_shape_of_a_list_inputs_points_has_its_dimension() {
     common::set(&mut doc, "x", "value", 9.0);
     assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5), (7, 0)");
 }
+
+/// A repeat, a select or a collect written in a list of components is its
+/// items: `numItems` counts them, an index finds each (LISTS-2.5), and
+/// commas separate them (LISTS-1.1).
+#[test]
+fn a_collection_in_a_list_of_components_is_its_items() {
+    let atoms = r#"<repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat>"#;
+    let carbon = r#"<atom symbol="C"/>"#;
+    for (content, expected) in [
+        (atoms.to_string(), "2|Hydrogen|Helium"),
+        (format!("{carbon}{atoms}{carbon}"), "4|Carbon|Hydrogen"),
+        (
+            format!(
+                r#"<select numToSelect="2"><option>{carbon}</option><option>{carbon}</option></select>"#
+            ),
+            "2|Carbon|Carbon",
+        ),
+        (
+            r#"<collect componentType="atom" from="$s"/>"#.into(),
+            "2|Carbon|Oxygen",
+        ),
+    ] {
+        let src = format!(
+            r#"<section name="s">{carbon}<atom symbol="O"/></section><list name="l">{content}</list><p name="p">$l.numItems|$l[1].name|$l[2].name</p>"#
+        );
+        let doc = load(&src).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), expected, "{src}");
+    }
+    let doc = load(&format!(
+        r#"{atoms}<list name="l" extend="$r"/><p name="p">$l.numItems|$l[2].name</p><p name="q"><list>{carbon}{carbon}</list></p>"#
+    ))
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2|Helium");
+    assert_eq!(text(&doc, "q"), r"\text{C}, \text{C}");
+}
+
+/// A list made from a repeat or a select of texts or booleans is a list of
+/// those, not of maths (LISTS-1.8).
+#[test]
+fn a_list_of_a_repeat_of_texts_is_of_texts() {
+    let doc = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><text>a b$v</text></repeat><list name="l" extend="$r"/>
+<repeat name="s" for="1 2" valueName="v"><boolean>$v=1</boolean></repeat><list name="k">$s</list>
+<p name="p">$l|$l[2]|$k|$k[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a b1, a b2|a b2|true, false|false");
+}
