@@ -5158,6 +5158,12 @@ impl<'a> PlanCtx<'_, 'a> {
         ]))
     }
 
+    /// Whether `p` names whole a point of a shape that is in space only
+    /// while a value's points are (ADR 0137).
+    pub(crate) fn names_live_shape(&mut self, p: RefId) -> bool {
+        self.p.rd.names_live_shape(&mut self.p.ar, self.t, p)
+    }
+
     /// The first two entries of the math `p` names whole, where it is
     /// written with three (#2989).
     pub(crate) fn pair_of_a_triple(&mut self, p: RefId) -> Option<[RefId; 2]> {
