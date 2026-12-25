@@ -989,10 +989,11 @@ expectedFailures:
             - 'after the load: p3 shows'
             - 'after the load: p4 shows'
     cells:
-        ref: "#4575"
-        reason: "an input in a case makes the list a type mix (e0076 at the list)"
+        ref: "#4575, #3312"
+        reason: "an input in a case makes the list a type mix (e0076 at the list); commas separate p5's two items (LISTS-1.1), where the case expects none"
         fails:
             - 'after the load: p3 shows'
+            - 'after the load: p5 shows'
             - 'after the load: no error at "<textInput/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
 ```
@@ -3643,12 +3644,6 @@ steps:
               - { level: error, marks: <p extend="$sg"/>, quotes: [$sg, <p>, <shuffle>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pl"/>, quotes: [$pl, <text>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pr"/>, quotes: [$pr, <text>], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3846, #4583, #4176"
-        reason: "a collect of paragraphs is refused, and a shuffle of groups of several is refused"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

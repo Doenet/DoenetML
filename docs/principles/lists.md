@@ -4724,11 +4724,6 @@ expectedFailures:
         reason: "no commas between the groups: `1x1x`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3312"
-        reason: "no commas between the groups: `1x1x`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6448,6 +6443,12 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `12, 34` for the list of groups and `a, b` for the list of labels, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6496,6 +6497,12 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `x, y` for the list of m's, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -7278,12 +7285,6 @@ expect:
         - { level: warning, marks: <numberList/>, code: doenet-w0267 }
         - { level: warning, marks: <numberList name="nl"/>, code: doenet-w0267 }
         - { level: warning, marks: <mathList name="ml"/>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4580"
-        reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

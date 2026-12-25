@@ -348,10 +348,13 @@ impl Outlining<'_> {
     fn make_case_list(&mut self, cid: ChoiceId, path: Box<[NameId]>) {
         let d = self.dast;
         let branches = self.settled.choices[cid.index()].branches.clone();
-        // A `<list>` is of a type only once the lists settle.
+        // A `<list>` is of a type only once the lists settle. A repeat's
+        // points and vectors would be a list of maths, which draws none:
+        // refused at the reference.
+        let drawn = |ty: ComponentType| matches!(ty, ComponentType::Point | ComponentType::Vector);
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
-                if self.rd().collection_item(b, x).is_some()
+                if self.rd().collection_item(b, x).is_some_and(|ty| !drawn(ty))
                     || crate::components::values::list::is_list(
                         self.outlined(b).elems[x.index()].component_type))
         });

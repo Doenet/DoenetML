@@ -749,10 +749,17 @@ impl View {
         if !pieces {
             items.retain(|item| !item.is_empty());
         }
+        let shapes = doc
+            .component_type(k)
+            .plays(crate::components::Role::ItemList);
         let block = items.iter().flatten().any(|e| match e {
-            FlatDastContent::Element(e) => self
-                .component_of(e.id)
-                .is_some_and(|c| is(doc.component_type(c), BLOCK)),
+            FlatDastContent::Element(e) => self.component_of(e.id).is_some_and(|c| {
+                let ty = doc.component_type(c);
+                // Shapes, drawn only in a graph, show nothing in text to
+                // put a comma between.
+                is(ty, BLOCK)
+                    || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
+            }),
             FlatDastContent::Text(_) => false,
         });
         out.extend(lead);
