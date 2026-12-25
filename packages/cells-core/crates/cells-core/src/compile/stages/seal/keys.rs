@@ -310,6 +310,25 @@ impl Keys {
             .map(|n| n.into_owned())
     }
 
+    /// How many of the ports of `key` are public.
+    pub(crate) fn public_ports(&self, key: ElemKey) -> u32 {
+        self.n_public[key.index()]
+    }
+
+    /// Each key's hidden ports that have a name, in order, with it.
+    pub(crate) fn hidden_names(&self) -> HashMap<ElemKey, Vec<(u32, &str)>> {
+        let mut out: HashMap<ElemKey, Vec<(u32, &str)>> = HashMap::default();
+        #[allow(clippy::iter_over_hash_type, reason = "each key's are sorted below")]
+        for (&(key, port), name) in &self.hidden {
+            out.entry(key).or_default().push((port, name));
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "each is sorted by itself")]
+        for ports in out.values_mut() {
+            ports.sort_unstable();
+        }
+        out
+    }
+
     /// Whether the slot of `key` saved as `prop` is view state: a graph's
     /// own bounds, which only pan and zoom write.
     pub(crate) fn is_view(&self, key: ElemKey, prop: &str) -> bool {

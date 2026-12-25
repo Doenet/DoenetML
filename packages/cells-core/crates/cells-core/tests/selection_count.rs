@@ -99,7 +99,8 @@ fn a_sampler_excludes_the_entries_of_a_list_static_or_live() {
 #[test]
 fn a_sampler_excludes_every_entry_of_a_long_list() {
     // #3847: a list input of more than 32 entries as the document loads is
-    // read whole, and more than is read of it is refused.
+    // read whole, as is one a reader makes longer, up to what a sampler can
+    // be made to read.
     let to = |n: usize| {
         (1..=n)
             .map(|k| k.to_string())
@@ -117,6 +118,9 @@ fn a_sampler_excludes_every_entry_of_a_long_list() {
     assert_eq!(common::text(&doc, "r"), "41, 41");
     assert_eq!(common::text(&doc, "m"), "41");
     let tick = common::type_into(&mut doc, "ex", &format!("{}, 50", to(40)));
+    assert!(tick.rebuild_failure.is_none());
+    assert_eq!(common::text(&doc, "m"), "41");
+    let tick = common::type_into(&mut doc, "ex", &to(300));
     assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
     common::type_into(&mut doc, "ex", &to(39));
     assert_eq!(common::text(&doc, "m"), "40.5");
