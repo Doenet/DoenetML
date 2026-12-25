@@ -911,7 +911,7 @@ pub(crate) mod slider {
                 .and_then(|nodes| ctx.content_math(&nodes)),
         };
         let preliminary = match (attrs.bindValueTo, expression) {
-            (Some(p), _) => ctx.entry_number(&mut wiring, p).into(),
+            (Some(p), _) => super::item_slider::bound(ctx, &mut wiring, p).into(),
             (None, Some(id)) => Source::math(id).into(),
             (None, None) => starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
         };

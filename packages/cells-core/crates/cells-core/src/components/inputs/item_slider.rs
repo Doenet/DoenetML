@@ -181,6 +181,18 @@ pub(super) fn warn_text(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
     Ok(())
 }
 
+/// The number a slider is bound to by `p`: a text's is the one it writes,
+/// and a move writes the number as its text (INTERACTION-1.1, #4262).
+pub(super) fn bound(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    if ctx.ref_kind(p) == Some(ValueKind::Text) {
+        let text = wiring.hidden(Source::reference(p));
+        let number = crate::program::SymKind::TextAsNumber { nan: false };
+        Source::computed(OpSpec::Sym(number), vec![text])
+    } else {
+        ctx.entry_number(wiring, p)
+    }
+}
+
 /// Its items, sorted, and the one nearest `preliminaryValue`. `from`,
 /// `to` and `step` are each a warning at the attribute (DIAGNOSTICS-2.8).
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -242,7 +254,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Where it starts: its own cell, given its `initialValue`, or the
     // value it is bound to.
     let preliminary: Wire = match attrs.bindValueTo {
-        Some(p) => Source::reference(p).into(),
+        Some(p) => bound(ctx, &mut wiring, p).into(),
         None => super::slider::starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
     };
     let at = Props::PORTS;

@@ -253,3 +253,28 @@ fn a_reference_to_a_text_is_one_of_a_sliders_texts() {
     .unwrap();
     assert_eq!(common::text(&doc, "p"), "b|b, a, c");
 }
+
+/// Bound to a text, a slider is at the number it writes, and a move writes
+/// the number as the text (INTERACTION-1.1, #4262); a text that is none
+/// leaves it at its start, and stays as it is until a move.
+#[test]
+fn a_slider_bound_to_a_text_reads_and_writes_its_number() {
+    let items = "<number>1</number><number>5</number>";
+    for (text, attrs, held, at, to, then) in [
+        ("4", "", "", "4|4", 6.0, "6|6"),
+        ("1/2", r#"step="0.5""#, "", "1/2|0.5", 1.5, "1.5|1.5"),
+        ("dog", r#"from="2""#, "", "dog|2", 6.0, "6|6"),
+        ("", r#"from="2""#, "", "|2", 6.0, "6|6"),
+        ("4", "", items, "4|5", 1.0, "1|1"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<text name="t">{text}</text><slider name="s" bindValueTo="$t" {attrs}>{held}</slider><p name="p">$t|$s</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), at, "{text}");
+        let s = doc.resolve_path("s").unwrap();
+        let cell = doc.cell("s", doc.write_prop(s, "value")).unwrap();
+        doc.request(&[cells_core::Request { cell, value: to }]);
+        assert_eq!(common::text(&doc, "p"), then, "{text}");
+    }
+}
