@@ -607,6 +607,13 @@ impl Outlining<'_> {
         let Some(a) = d.attr(n, "extend").or_else(|| d.attr(n, "copy")) else {
             return Ok(None);
         };
+        self.named_by(n, a, tag)
+    }
+
+    /// The `<tag>` that `n`'s attribute `a` names by its names; an error
+    /// when it names no one such element.
+    pub(super) fn named_by(&self, n: NodeId, a: AttrId, tag: &str) -> Result<Option<NodeId>> {
+        let d = self.dast;
         let refused = || {
             Error::Unsupported(format!(
                 "<{tag} {}=\"{}\"> that names no one <{tag}> by its names",

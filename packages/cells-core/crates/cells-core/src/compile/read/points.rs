@@ -664,11 +664,24 @@ impl<'a> SourceReader<'a> {
                 Child::Macro(id) => {
                     let m = self.outlined(t).ref_children[id.index()].node;
                     let p = self.plan_ref_naming(ar, t, e, m).ok()?;
+                    // A property or an entry of what it names (`$n.value`,
+                    // `$l[2]`) shows as a component of its own type.
+                    let plan = &ar.refs[p.index()];
+                    if plan.prop.is_some()
+                        || !plan.entries.is_empty()
+                        || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                    {
+                        return None;
+                    }
                     let (rt, re) = self.static_target(ar, t, p)?;
                     let named = &self.outlined(rt).elems[re.index()];
-                    if ar.refs[p.index()].prop.is_none() && named.component_type == ty {
+                    if named.component_type == ty {
                         n += 1;
-                    } else if !matches!(named.body, Body::Plain) || !named.children.is_empty() {
+                    } else if !matches!(named.body, Body::Plain)
+                        || !named.children.is_empty()
+                        || named.component_type.lists_entries()
+                        || crate::components::types::is_a(named.component_type, ty)
+                    {
                         return None;
                     }
                 }
