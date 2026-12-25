@@ -222,6 +222,10 @@ pub(crate) enum EntryOf {
     /// are is known as the document runs; each shows by the display
     /// settings of its own (LISTS-1.5, #4658).
     Piece(RefId),
+    /// A made row, a point a reference gives that may be none (a point of
+    /// a case, while it isn't shown): it has no coordinates then, so it is
+    /// the blank (VALUES-1.3, #4592).
+    MayBeNone,
     /// Not a row but an operand, by its place among them, of a list that
     /// puts its operands in an order of its own (a `<sort>`): the
     /// reference naming it. The row that shows it, which the order says as

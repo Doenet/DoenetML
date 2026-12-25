@@ -510,6 +510,10 @@ fn direction(view: &ActionView<'_>) -> f64 {
     }
 }
 
+/// The most values it goes through, which each step lists: as many as a
+/// document has components.
+const MAX_VALUES: usize = crate::limits::MAX_COMPONENTS;
+
 /// Its sequence's values, as numbers (a letter's number for letters).
 fn values(view: &ActionView<'_>) -> Vec<f64> {
     let at = Props::AT;
@@ -520,7 +524,7 @@ fn values(view: &ActionView<'_>) -> Vec<f64> {
         view.value(at.length),
         &ex,
     )
-    .take(crate::program::MAX_SEQUENCE)
+    .take(MAX_VALUES)
     .collect()
 }
 
