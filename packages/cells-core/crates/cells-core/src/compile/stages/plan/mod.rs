@@ -785,6 +785,17 @@ impl<'a> Planning<'a> {
                 };
                 self.error_past_fixed_end(t, p);
             }
+            // The one a tag is made from (`<number extend="$l[5]"/>`): the
+            // tag is made without it.
+            let row = self.rd.own_row(t, e);
+            if let Some(p) = row.extend
+                && !row.node.is_none()
+                && self.rd.dast.kind(row.node) == NodeKind::Element
+                && self.error_past_fixed_end(t, p)
+            {
+                let node = self.ar.refs[p.index()].node;
+                *self.ar.ref_mut(p) = RefPlan::nothing(node);
+            }
         }
         let mut r = self
             .plan_elem_body(t, e)

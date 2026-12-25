@@ -5638,26 +5638,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "[2] [2]" }
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "lists of different lengths named alike in the branches, read in the iteration, are refused (cells-unsupported)"
-        fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 1 (setBoolean): p shows'
-            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 2 (setBoolean): p shows'
-            - "after step 2 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 3 (setBoolean): p shows'
-            - "after step 3 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 4 (reload): p shows'
-            - "after step 4 (reload): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 4 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
 ```
 
 ```yaml case

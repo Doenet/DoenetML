@@ -3537,7 +3537,7 @@ impl<'a> SourceReader<'a> {
                             // pick: indexed as written (#3901).
                             Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
-                            _ => false,
+                            _ => self.elem(cur_t, x).component_type.holds_list_points(),
                         }
                     {
                         // An index into collections of one item type: the
@@ -3635,7 +3635,7 @@ impl<'a> SourceReader<'a> {
                             // pick: indexed as written (#3901).
                             Body::Repeat { .. } => !iface_single,
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
-                            _ => false,
+                            _ => self.elem(cur_t, x).component_type.holds_list_points(),
                         }
                     {
                         // An index into collections of one item type: the
@@ -4614,6 +4614,7 @@ impl<'a> SourceReader<'a> {
                                 && let Some(to) = self.through_sole_ref(ar, cur_t, *id)? =>
                         {
                             hops += to.hops - 1;
+                            after_iface = to.after_iface;
                             (steps, cur_t, at) = (to.steps, to.t, At::Elem(to.e));
                         }
                         [_, _, ..] => {
@@ -4665,6 +4666,7 @@ impl<'a> SourceReader<'a> {
                     && let Some(to) = self.through_sole_ref(ar, b, id)?
                 {
                     hops += to.hops - 1;
+                    after_iface = to.after_iface;
                     (steps, cur_t, at) = (to.steps, to.t, At::Elem(to.e));
                 }
                 // `$g[2]`: a group holding one component, a setup aside,
@@ -4724,6 +4726,17 @@ impl<'a> SourceReader<'a> {
                     && let Some(x) = self.through_group_of_one_ref(ar, cur_t, e, &mut steps)?
                 {
                     at = x;
+                }
+                // Or a list each case declares by that name.
+                if let At::Elem(e) = at
+                    && !after_iface
+                    && prop.is_none()
+                    && entries.is_empty()
+                    && steps.iter().all(|s| matches!(s, Step::Elem(_)))
+                    && let Some(to) = self.branches_list_in_group(ar, cur_t, e)?
+                {
+                    after_iface = true;
+                    (steps, cur_t, at) = (to.steps, to.t, At::Elem(to.e));
                 }
                 if let At::Elem(e) = at
                     && self.select_of_nothing(ar, cur_t, e)
@@ -7963,8 +7976,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether an index into interface name `id` of choice `cid` is read
-    /// case by case: every branch's element a repeat or a select of
-    /// several, of item types that join (ADR 0143, decision 3).
+    /// case by case: every branch's element a repeat, a select of several
+    /// or a list of points, of item types that join (ADR 0143, decision 3).
     pub(in crate::compile) fn iface_indexable(&self, cid: ChoiceId, id: &[NameId]) -> bool {
         self.choice(cid).reactive
             && self.iface_collection(cid, id).is_some()
@@ -7976,7 +7989,8 @@ impl<'a> SourceReader<'a> {
                     Some(x) => match self.outlined(b).elems[x.index()].body {
                         Body::Repeat { .. } => true,
                         Body::Choice(c) => !self.choice(c).reactive,
-                        _ => false,
+                        // A list of points: each is a point of its own.
+                        _ => self.elem(b, x).component_type.holds_list_points(),
                     },
                     None => false,
                 })
@@ -8088,6 +8102,13 @@ impl<'a> SourceReader<'a> {
             out.push_str(d.strings.get(name).trim());
         }
         Some(out)
+    }
+
+    /// Whether interface path `path` of choice `cid` is one made for an
+    /// index into what its branches declare ([`Self::branch_item`]).
+    pub(in crate::compile) fn is_branch_item(&self, cid: ChoiceId, path: &[NameId]) -> bool {
+        let items = self.settled.branch_items.get(&cid);
+        matches!(path[..], [id] if items.is_some_and(|items| items.iter().any(|x| x.id == id)))
     }
 
     /// The name of the elements made in the cases of `cid` for `index`,
@@ -8352,34 +8373,119 @@ impl<'a> SourceReader<'a> {
     ) -> Result<Option<Reached>> {
         let node = self.outlined(b).ref_children[id.index()].node;
         let q = self.plan_ref_naming(ar, b, ROOT_SCOPE, node)?;
-        let plan = &ar.refs[q.index()];
-        if plan.hops == 0 || plan.then.is_some() || plan.prop.is_some() || !plan.entries.is_empty()
-        {
+        if ar.refs[q.index()].hops == 0 {
             return Ok(None);
+        }
+        Ok(self.reached_by(ar, b, q))
+    }
+
+    /// Where reference `q` of template `b` ends, when it is reached by names
+    /// and literal indices alone.
+    fn reached_by(&self, ar: &Arenas, b: TemplateId, q: RefId) -> Option<Reached> {
+        let plan = &ar.refs[q.index()];
+        if plan.then.is_some() || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
         }
         let mut t = self.template_up(b, plan.hops);
         let mut at = None;
+        let mut after_iface = false;
         for step in &plan.steps {
             match step {
                 Step::Elem(x) => at = Some(*x),
+                // `$cc.x`: the value list each branch gives that name, the
+                // shown one's (#3811).
+                Step::Iface(cid, path) if !path.is_empty() => {
+                    let of = |b: TemplateId| {
+                        self.iface_member(b, path).filter(|&x| {
+                            let ty = self.elem(b, x).component_type;
+                            // Of points, its items are components.
+                            ty.list().is_some() && !ty.lists_points()
+                        })
+                    };
+                    let branches = &self.choice(*cid).branches;
+                    if !branches.iter().all(|&b| of(b).is_some()) {
+                        return None;
+                    }
+                    t = branches[0];
+                    at = of(t);
+                    after_iface = true;
+                }
                 Step::Iter(ip) if ip.constant_value().is_some() => {
                     let Some(x) = at.take() else {
-                        return Ok(None);
+                        return None;
                     };
                     let Body::Repeat { template } = self.outlined(t).elems[x.index()].body else {
-                        return Ok(None);
+                        return None;
                     };
                     t = template;
                 }
-                _ => return Ok(None),
+                _ => return None,
             }
         }
-        Ok(at.map(|e| Reached {
+        at.map(|e| Reached {
             hops: plan.hops,
             steps: plan.steps.clone(),
             t,
             e,
-        }))
+            after_iface,
+        })
+    }
+
+    /// The value list every branch of a choice gives a name that a group
+    /// stands for, `e` of template `t`: one holding only its reference
+    /// (`<group>$cc.x</group>`), a copy of one, or one made from an
+    /// iteration that does (LISTS-2.4, #3811).
+    fn branches_list_in_group(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        mut e: ElemId,
+    ) -> Result<Option<Reached>> {
+        let macro_of = |children: &[Child]| match self.components(t, children)[..] {
+            [&Child::Macro(id)] => Some(id),
+            _ => None,
+        };
+        for _ in 0..16 {
+            let el = self.outlined(t).elems[e.index()].clone();
+            if !el.component_type.plays(Role::Group) || !matches!(el.body, Body::Plain) {
+                return Ok(None);
+            }
+            if let Some(&q) = self.settled.iteration_copies.get(&(t, e)) {
+                let steps = ar.refs[q.index()].steps.clone();
+                let [names @ .., Step::Elem(r), Step::Iter(_)] = &steps[..] else {
+                    return Ok(None);
+                };
+                let Body::Repeat { template } = self.outlined(t).elems[r.index()].body else {
+                    return Ok(None);
+                };
+                if ar.refs[q.index()].hops != 0
+                    || !names.iter().all(|s| matches!(s, Step::Elem(_)))
+                    || !self.within_written_iterations(template, &steps)
+                {
+                    return Ok(None);
+                }
+                let [&Child::Macro(id)] =
+                    self.components(template, &self.outlined(template).children)[..]
+                else {
+                    return Ok(None);
+                };
+                let to = self.through_sole_ref(ar, template, id)?;
+                return Ok(to
+                    .filter(|to| to.after_iface && to.hops == 1)
+                    .map(|to| Reached { hops: 0, ..to }));
+            }
+            if let Some(id) = macro_of(&el.children) {
+                let node = self.outlined(t).ref_children[id.index()].node;
+                let q = self.plan_ref_naming(ar, t, e, node)?;
+                let to = self.reached_by(ar, t, q);
+                return Ok(to.filter(|to| to.after_iface && to.hops == 0));
+            }
+            match self.extended_original(ar, t, e)? {
+                Some((ot, oe)) if ot == t && oe != e => e = oe,
+                _ => return Ok(None),
+            }
+        }
+        Ok(None)
     }
 
     /// Whether `steps`, names and then an index into the repeat whose
@@ -8584,6 +8690,9 @@ struct Reached {
     steps: Vec<Step>,
     t: TemplateId,
     e: ElemId,
+    /// Whether `steps` end with a name every branch of a choice declares
+    /// (`$cc.x`), `e` the first branch's.
+    after_iface: bool,
 }
 
 /// Whether planning a reference failed because it names nothing, which is an

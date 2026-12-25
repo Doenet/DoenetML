@@ -646,6 +646,89 @@ fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     }
 }
 
+/// A list every branch gives a name is indexed through an iteration or a
+/// group that holds only that name, in each of its forms, and a literal
+/// index past every branch's is an error (LISTS-2.4, DIAGNOSTICS-2.7, #3811).
+#[test]
+fn a_list_named_in_the_branches_is_indexed_through_what_holds_it() {
+    for ty in ["math", "number", "text"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="{ty}">1 2 3</list></case><else><list name="x" type="{ty}">4 5</list></else></conditionalContent><repeat name="r" for="1 2">$cc.x</repeat><group name="e" extend="$r[1]"/><group name="g">$cc.x</group><group name="h">$g</group><group name="gg" extend="$g"/><p name="p">$r[2][2]|$e[2]|$g[2]|$h[2]|$gg[2]|$g[3]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), Vec::<String>::new(), "{ty}");
+        assert_eq!(text(&doc, "p"), "5|5|5|5|5|\u{ff3f}", "{ty}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "2|2|2|2|2|3", "{ty}");
+        assert_eq!(reference::check(&doc), None);
+    }
+    for past in ["$cc.x[4]", "$r[1][4]", "$e[4]", "$g[4]"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="math">1 2 3</list></case><else><list name="x" type="math">4 5</list></else></conditionalContent><repeat name="r" for="1 2">$cc.x</repeat><group name="e" extend="$r[1]"/><group name="g">$cc.x</group><p name="p">{past}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), ["cells-bad-index"], "{past}");
+        assert_eq!(text(&doc, "p"), "\u{ff3f}", "{past}");
+    }
+}
+
+/// A literal index past an end the DoenetML fixes is an error on a tag made
+/// from it, which is made without it, and through an iteration or a pick of
+/// several, as it is bare; one that a value decides is not
+/// (DIAGNOSTICS-2.7).
+#[test]
+fn an_index_past_a_fixed_end_is_an_error_wherever_it_is_written() {
+    let source = r#"<list name="l" type="number">4 5</list><list name="m">4 5</list><list type="point" name="q">(1,2)</list><repeat name="r" for="1 2">$m</repeat><repeat name="u" for="1 2"><list>7 8</list></repeat><select name="s" numToSelect="2"><option><list>1 2</list></option><option><list>1 2</list></option></select>"#;
+    for past in [
+        r#"<number extend="$l[7]"/>"#,
+        r#"<math extend="$m[7]"/>"#,
+        r#"<math copy="$m[7]"/>"#,
+        r#"<point extend="$q[7]"/>"#,
+        r#"<math extend="$r[1][3]"/>"#,
+        "$r[1][3]",
+        "$u[2][3]",
+        "$s[1][3]",
+    ] {
+        let doc = load(&format!(r#"{source}<p name="p">{past}</p>"#)).unwrap();
+        assert_eq!(told(&doc), ["cells-bad-index"], "{past}");
+        assert_eq!(text(&doc, "p"), "\u{ff3f}", "{past}");
+    }
+    let doc = load(
+        r#"<repeat name="r" for="1 2" indexName="i"><list><sequence to="$i"/> 5</list></repeat><p name="p">$r[1][2]|$r[2][3]|$r[1][3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "5|5|\u{ff3f}");
+}
+
+/// An index into a list of points every branch gives a name is the point
+/// of the case shown, and one past every branch's is an error; through an
+/// iteration it is refused, never blank with nothing said (LISTS-2.3).
+#[test]
+fn a_point_of_a_list_named_in_the_branches_is_the_shown_case_s() {
+    let cases = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list type="point" name="q">(1,2) (3,4) (9,9)</list></case><else><list type="point" name="q">(5,6) (7,8)</list></else></conditionalContent>"#;
+    let mut doc = load(&format!(
+        r#"{cases}<p name="p">$cc.q[2]|$cc.q[1].x|<point extend="$cc.q[1]"/>|$cc.q[3]</p>"#
+    ))
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "(7, 8)|5|(5, 6)|\u{ff3f}");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(3, 4)|1|(1, 2)|(9, 9)");
+    assert_eq!(reference::check(&doc), None);
+    for (at, code) in [
+        ("$cc.q[4]", "cells-bad-index"),
+        ("$r[1][2]", "cells-not-indexable"),
+    ] {
+        let even = cases.replace(" (9,9)", "");
+        let doc = load(&format!(
+            r#"{even}<repeat name="r" for="1">$cc.q</repeat><p>{at}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), [code], "{at}");
+    }
+}
+
 /// A tag that makes its own content isn't made from what a choice shows,
 /// however the branches' lists compare, by an extend or a copy: an error at
 /// load at it, where a reference to what is shown and a new tag that holds
