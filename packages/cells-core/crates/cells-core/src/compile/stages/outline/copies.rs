@@ -2530,6 +2530,62 @@ impl Outlining<'_> {
         self.rd().one_component_each_case(cid)
     }
 
+    /// Queue each `<sort>` or `<shuffle>` written as an extend or a copy of
+    /// one of components (`<sort extend="$s"/>`, LISTS-2.5), known once the
+    /// lists settle, to be given its clones as a container copy is: it
+    /// shows those components, in the order its source puts them in.
+    pub(super) fn queue_order_copies(&mut self) {
+        let mut waiting = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                if el.node != NodeId::NONE
+                    && !el.cloned
+                    && el.component_type.resolve_prop("componentOrder").is_some()
+                    && !self.ref_copies.contains(&(t, e))
+                    && self.dast.kind(el.node) == NodeKind::Element
+                    && let Some(a) = self.dast.attr_peek(el.node, "extend")
+                    && let Some(m) = self.rd().single_macro(a)
+                {
+                    waiting.push((t, e, el.name_scope, m));
+                }
+            }
+        }
+        // One that extends another such copy is found once that one is.
+        loop {
+            let before = waiting.len();
+            waiting.retain(|&(t, e, scope, m)| {
+                let n = self.ar.refs.len();
+                let named = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, m)
+                    .ok()
+                    .filter(|p| self.ar.refs[p.index()].prop.is_none())
+                    .and_then(|p| self.rd().static_target(&self.ar, t, p));
+                self.ar.truncate_refs(n);
+                let found = named.is_some_and(|(rt, r)| self.holds_components_in_order(rt, r));
+                if found {
+                    self.ref_copies.insert((t, e));
+                    self.container_copies.push((t, e));
+                    self.outlined_mut(t).elems[e.index()].clones_pending = true;
+                }
+                !found
+            });
+            if waiting.is_empty() || waiting.len() == before {
+                break;
+            }
+        }
+    }
+
+    /// Whether element `e` of template `t` is a sort or a shuffle of
+    /// components, or a copy of one (its clones made or not).
+    fn holds_components_in_order(&self, t: TemplateId, e: ElemId) -> bool {
+        self.outlined(t).elems[e.index()]
+            .component_type
+            .resolve_prop("componentOrder")
+            .is_some()
+            && (self.ref_copies.contains(&(t, e)) || self.rd().orders_components(t, e).is_some())
+    }
+
     /// Make each bare `$ref` child that names a container element of its
     /// own template (`$p` of a `<p>`, `$g` of a `<graph>`) a container
     /// copy of it, as `<p extend="$p"/>` is: an element of the referent's
@@ -2541,6 +2597,7 @@ impl Outlining<'_> {
     /// where its owner shows its children, and stays a `$ref` child where
     /// a value is read.
     pub(super) fn make_container_refs(&mut self) {
+        self.queue_order_copies();
         let macros = std::mem::take(&mut self.work.macros);
         for (t, id) in macros {
             // A reference site stays a `$ref` child: one that names a
@@ -2893,12 +2950,16 @@ impl Outlining<'_> {
             // (REFERENCES-1.3): it shows what the group shows. Where a
             // value is read, it stays a `$ref` child, a group of one
             // standing in as its component (ADR 0076 §5).
-            let group_shown = matches!(el.body, Body::Plain)
-                && owner.is_none_or(|o| {
-                    let ty = self.outlined(t).elems[o.index()].component_type;
-                    // The document shows its children too (REFERENCES-1.2).
-                    ty.container() || ty.plays(Role::Root)
-                });
+            let owner_shows = owner.is_none_or(|o| {
+                let ty = self.outlined(t).elems[o.index()].component_type;
+                // The document shows its children too (REFERENCES-1.2).
+                ty.container() || ty.plays(Role::Root)
+            });
+            let group_shown = matches!(el.body, Body::Plain) && owner_shows;
+            // A sort of components is copied with them (LISTS-2.5).
+            if owner_shows && self.holds_components_in_order(rt, r) {
+                return Some((p, ty));
+            }
             (el.node != NodeId::NONE
                 && ty.container()
                 && !ty.copyable()

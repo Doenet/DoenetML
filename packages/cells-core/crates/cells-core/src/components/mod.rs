@@ -30,6 +30,7 @@ pub(crate) mod values;
 // chemistry group
 pub(crate) mod chemistry;
 
+pub(crate) use containers::DESCRIBED_THROUGH;
 pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::{ListShape, Live};

@@ -13,7 +13,7 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props};
 use super::graph::{curve_props, run};
 use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
-use super::read::{Reader, children_of_type, flag, is_tag, list_cells, prop_cell};
+use super::read::{Reader, children_of_type, described_by, flag, is_tag, list_cells, prop_cell};
 use super::values::num;
 
 /// The components of type `tag` whose parent is `c`, in order: those a
@@ -220,7 +220,7 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     // and a chart, whose children are its values, holds its apart.
     let mut at = c;
     let child = loop {
-        let mut own = children_of_type(doc, at, "shortDescription").pop();
+        let mut own = described_by(r, at, "shortDescription");
         if own.is_none() && is_tag(doc, at, "chart") {
             own = held_of_type(doc, at, "shortDescription").pop();
         }

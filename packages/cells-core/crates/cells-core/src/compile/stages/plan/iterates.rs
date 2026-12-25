@@ -1000,6 +1000,24 @@ impl<'a> Planning<'a> {
         if let Some(set) = self.rd.record_set(sub) {
             return self.plan_record_items(t, e, el, sub, set, body);
         }
+        // Over a `<sort>` or `<shuffle>` of components (LISTS-2.5): which one
+        // an iteration holds is the run's, and no item follows it yet.
+        {
+            let n = self.ar.refs.len();
+            let ordered = self
+                .rd
+                .plan_ref_naming(&mut self.ar, t, scope, m)
+                .ok()
+                .filter(|p| self.ar.refs[p.index()].prop.is_none())
+                .and_then(|p| self.rd.static_target(&self.ar, t, p))
+                .is_some_and(|(rt, x)| self.rd.orders_components(rt, x).is_some());
+            self.ar.truncate_refs(n);
+            if ordered {
+                return Err(Error::Unsupported(
+                    "<repeat for> over a <sort> or <shuffle> of components".into(),
+                ));
+            }
+        }
         // Over a `<select>`, its picks: the item is a bare copy of the
         // component pick `i` holds (REPEATS-2.1).
         if let Some((p, cid)) = self.rd.plan_whole_select(&mut self.ar, t, scope, m) {
