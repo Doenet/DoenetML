@@ -2212,9 +2212,10 @@ impl LegacyCheck {
             LegacyCheck::TextAsNumber(display) => {
                 Error::Unsupported(format!("a text value (${display}) used as a number"))
             }
-            LegacyCheck::TextInMath(display) => {
-                Error::Unsupported(format!("a text value (${display}) inside math"))
-            }
+            LegacyCheck::TextInMath(display) => Error::UnsupportedFor {
+                reason: "textInMath",
+                message: format!("a text value (${display}) inside math"),
+            },
             LegacyCheck::MixedShapes(display) => Error::BadMath {
                 text: display,
                 reason: crate::error::MIXED_SHAPES.into(),

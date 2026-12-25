@@ -2282,10 +2282,13 @@ impl<'c> Builder<'c> {
                 if component_type.def().flags.not_extendable
                     && (through_iteration || reads_as.is_none())
                 {
-                    return Err(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        component_type.tag()
-                    )));
+                    return Err(Error::BannedFor {
+                        reason: "names",
+                        message: format!(
+                            "copying a whole <{}>: reference its interface names instead",
+                            component_type.tag()
+                        ),
+                    });
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.

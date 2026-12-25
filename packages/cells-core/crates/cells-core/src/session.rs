@@ -49,6 +49,11 @@ pub struct Session {
     /// Every copy with state that is made (ADR 0056), by its scope and
     /// element key: it took its referent's state when it was first shown.
     pub made: Arc<HashSet<(ScopeId, ElemKey)>>,
+    /// The answers just submitted when the tick being made rebuilds, by
+    /// their `justSubmitted`'s (scope, template slot): for each, how many
+    /// cells its credit read before, or none for one the tick submits
+    /// (`Document::credit_stores`). Empty between ticks.
+    pub(crate) submitted: Arc<HashMap<(ScopeId, TemplateSlot), Option<usize>>>,
     /// Strings interned since load, appended after every build's own
     /// table.
     pub runtime_strings: Vec<String>,

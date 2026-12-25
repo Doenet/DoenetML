@@ -488,9 +488,10 @@ impl<'c> Builder<'c> {
         let slots = self.resolve_ref(plan, scope, None)?;
         if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
             let display = self.compiled.ref_display(plan);
-            return Err(Error::Unsupported(format!(
-                "a text value (${display}) inside math"
-            )));
+            return Err(Error::UnsupportedFor {
+                reason: "textInMath",
+                message: format!("a text value (${display}) inside math"),
+            });
         }
         Ok(slots)
     }

@@ -370,9 +370,10 @@ impl<'a> Planning<'a> {
             && !own_ignored
             && !self.rd.hand_graded(el)?
         {
-            return Err(Error::Unsupported(
-                "an <answer> with nothing to check".into(),
-            ));
+            return Err(Error::UnsupportedFor {
+                reason: "nothingToCheck",
+                message: "an <answer> with nothing to check".into(),
+            });
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -1216,6 +1217,7 @@ impl<'a> Planning<'a> {
                     OpSpec::Sym(SymKind::TextEquals {
                         case_insensitive: false,
                         exact: false,
+                        blanks: true,
                     }),
                     vec![ports.submitted, empty],
                 ));
@@ -1281,6 +1283,7 @@ impl<'a> Planning<'a> {
                             OpSpec::Sym(SymKind::TextEquals {
                                 case_insensitive: false,
                                 exact: false,
+                                blanks: true,
                             }),
                             vec![sub, empty],
                         ));
@@ -2333,17 +2336,14 @@ impl<'a> Planning<'a> {
                 .parsed
                 .record_ref(t, ci)
                 .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
-        // A place submitted names the choice shown there then, which one
-        // that comes and goes would change (#4447).
-        if ci_node != NodeId::NONE
+        // Of choices that come and go (#4447), the response is the choice,
+        // by its place among them all, not its place as shown: one
+        // submitted stays the one it was, and earns what it earned, while
+        // others come and go (ANSWERS-1.1). `submittedChoice` reads it so.
+        let come_and_go = ci_node != NodeId::NONE
             && d.children(ci_node)
                 .iter()
-                .any(|&k| d.choice_cases(k).is_some())
-        {
-            return Err(Error::Unsupported(
-                "a <conditionalContent> among the choices of an <answer>'s <choiceInput>".into(),
-            ));
-        }
+                .any(|&k| d.choice_cases(k).is_some());
         let multiple = self
             .parsed
             .record_ref(t, ci)
@@ -2448,7 +2448,7 @@ impl<'a> Planning<'a> {
             plan.list = list;
             return Ok(());
         }
-        let submitted = if shuffled {
+        let submitted = if shuffled && !come_and_go {
             let first = self.rd.owned_row(t, e, ci).component_type.prop_defs().len();
             let mut order = vec![Arg::Own(ports.submitted)];
             order.extend((0..choices.len()).map(|k| Arg::Elem(ci, Port::table(first + k))));
@@ -2479,7 +2479,14 @@ impl<'a> Planning<'a> {
             el,
             &mut wiring,
             Formed {
-                response: Source::alias(Arg::Elem(ci, choice_input::Props::PORTS.selectedIndex)),
+                response: Source::alias(Arg::Elem(
+                    ci,
+                    if come_and_go {
+                        choice_input::Props::PORTS.selectedChoice
+                    } else {
+                        choice_input::Props::PORTS.selectedIndex
+                    },
+                )),
                 correct: Source::absent(),
                 submitted: Source::given(0.0),
                 credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
@@ -2692,6 +2699,7 @@ impl<'a> Planning<'a> {
         let equals = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
             exact: false,
+            blanks: true,
         });
         // A `<text>` child's content is the answer's (ADR 0067).
         let content_el = text_child.unwrap_or(el);
@@ -2706,9 +2714,10 @@ impl<'a> Planning<'a> {
             // So may one holding an input, which earns nothing (#2928).
             let nothing = content.is_empty() && text_child.is_none();
             if nothing && inputs.is_empty() && !self.rd.hand_graded(el)? {
-                return Err(Error::Unsupported(
-                    "an <answer type=\"text\"> with nothing to check".into(),
-                ));
+                return Err(Error::UnsupportedFor {
+                    reason: "nothingToCheck",
+                    message: "an <answer type=\"text\"> with nothing to check".into(),
+                });
             }
             let ports = answer::Props::PORTS;
             let credit = if nothing {
@@ -2843,6 +2852,7 @@ impl<'a> Planning<'a> {
                         let equals = OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: self.compare_attrs(&els)?.case_insensitive,
                             exact: false,
+                            blanks: true,
                         });
                         award_wiring.hidden(Source::op(
                             equals,
@@ -3049,9 +3059,10 @@ impl<'a> Planning<'a> {
                     ));
                 }
                 None if content.is_empty() => {
-                    return Err(Error::Unsupported(
-                        "an <answer type=\"boolean\"> with nothing to check".into(),
-                    ));
+                    return Err(Error::UnsupportedFor {
+                        reason: "nothingToCheck",
+                        message: "an <answer type=\"boolean\"> with nothing to check".into(),
+                    });
                 }
                 None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };

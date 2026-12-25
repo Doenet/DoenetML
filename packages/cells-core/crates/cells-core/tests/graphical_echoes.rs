@@ -632,3 +632,33 @@ fn a_graphs_settings_take_a_bound_inputs_change() {
     set(&mut d, "lo", "value", -7.0);
     assert_eq!(d.value("g", "xmin"), Some(-7.0));
 }
+
+/// A `fixed` button keeps its `disabled` as an input does, and still acts;
+/// one held by `fixLocation` alone may change it (INHERITANCE-1.1, 1.2,
+/// 1.4, #4252).
+#[test]
+fn a_fixed_buttons_disabled_holds() {
+    let buttons = [
+        r#"<updateValue name="b" target="$n" newValue="$n+1" HOLD/>"#,
+        r#"<callAction name="b" target="$b2" actionName="updateValue" HOLD/><updateValue name="b2" target="$n" newValue="$n+1"/>"#,
+        r#"<triggerSet name="b" HOLD><updateValue target="$n" newValue="$n+1"/></triggerSet>"#,
+    ];
+    for button in buttons {
+        for (hold, disabled) in [("fixed", 0.0), ("fixLocation", 1.0), ("", 1.0)] {
+            let button = button.replace("HOLD", hold);
+            let mut doc = load(&format!(
+                r#"<number name="n">1</number><graph>{button}</graph><booleanInput name="d" bindValueTo="$b.disabled"/>"#
+            ))
+            .unwrap();
+            set(&mut doc, "d", "value", 1.0);
+            assert_eq!(doc.value("b", "disabled"), Some(disabled), "{button}");
+        }
+    }
+    let mut doc = load(
+        r#"<number name="n">1</number><updateValue name="b" target="$n" newValue="$n+1" fixed/>"#,
+    )
+    .unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    doc.act(b, "updateValue", &[]);
+    assert_eq!(doc.value("n", "value"), Some(2.0));
+}

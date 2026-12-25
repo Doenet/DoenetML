@@ -318,9 +318,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.length.take(),
     ];
     if given.iter().all(Option::is_some) {
-        return Err(Error::Unsupported(
-            "<animateFromSequence> with from, to, step and length all given".into(),
-        ));
+        return Err(Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<animateFromSequence> with from, to, step and length all given".into(),
+        });
     }
     let mut mask = 0u8;
     let mut inputs = Vec::new();

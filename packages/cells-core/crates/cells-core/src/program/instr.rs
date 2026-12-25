@@ -536,6 +536,10 @@ pub enum SymKind {
         case_insensitive: bool,
         /// Compare the texts as written (a condition's `=`).
         exact: bool,
+        /// When `exact`, whether a text holding a blank (`＿`) may equal
+        /// another: it equals nothing, itself included, unless a condition
+        /// matches blanks (VALUES-2.4, #4486).
+        blanks: bool,
     },
     /// A presentation setting written as a text (ADR 0089): of the `n`
     /// pairs after input 1, the second text of the first pair whose first
@@ -1204,7 +1208,9 @@ pub enum SymKind {
         /// [`Flags::shows_rounded_digits`]: crate::components::Flags::shows_rounded_digits
         rounded: bool,
         /// Its text writes scripts with `_` and `^`, not in Unicode: a
-        /// math input's `text` (`x^2`, `7 * 10^(-10)`, #3603).
+        /// math input's `text` (`x^2`, `7 * 10^(-10)`, #3603). Its LaTeX
+        /// leaves a blank empty, as an editor holds it: a math input's
+        /// `latex` (`\frac{}{x}`).
         plain: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
@@ -2739,6 +2745,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
                 exact: false,
+                blanks: true,
             }),
             OpSpec::Sym(SymKind::TextListEquals {
                 typed: 0,
