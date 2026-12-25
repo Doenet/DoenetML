@@ -441,10 +441,11 @@ fn what_names_a_response_never_writes_it() {
         r#"<answer name="a"><mathInput name="mi"/>x</answer><math name="z" extend="$a.submittedResponse"/><mathInput name="b" bindValueTo="$a.submittedResponse"/><mathInput name="c" bindValueTo="$a.currentResponse"/><mathInput name="d" bindValueTo="$z"/><mathInput name="e" bindValueTo="$a.submittedResponse+1"/><p name="p"><math>$a.submittedResponse</math> <math>$a.currentResponse</math> <math>$b</math> <math>$c</math> <math>$e</math></p>"#,
     )
     .unwrap();
-    let lands_nowhere = (doc.diagnostics().iter())
+    let marked: Vec<_> = (doc.diagnostics().iter())
         .filter(|d| d.code == "cells-request-lands-nowhere")
-        .count();
-    assert_eq!(lands_nowhere, 3);
+        .map(|d| d.attribute.as_deref())
+        .collect();
+    assert_eq!(marked, [Some("bindValueTo"); 3]);
     let shown = |doc: &Document| {
         let p = doc.resolve_path("p").unwrap();
         doc.rendered_text(p)

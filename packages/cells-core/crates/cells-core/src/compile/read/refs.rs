@@ -5598,7 +5598,11 @@ impl<'a> SourceReader<'a> {
                                 if self.group_of_an_error(ar, cur_t, e) {
                                     return Ok(ar.push_ref(RefPlan::nothing(m)));
                                 }
-                                return Err(if component_type.lists_items() {
+                                // An input that repeats its cells is one
+                                // component, not a collection of them.
+                                let collection =
+                                    component_type.lists_items() && !component_type.is_input();
+                                return Err(if collection {
                                     Error::CollectionHasNoProp { name, tag, prop }
                                 } else {
                                     Error::UnknownProp { name, tag, prop }
