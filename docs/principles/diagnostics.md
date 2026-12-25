@@ -1019,15 +1019,11 @@ steps:
                 code: doenet-w0072
 expectedFailures:
     cells:
-        ref: "#3075"
-        reason: "a collect from a section in a branch interface isn't supported: an error at the collect, where the principle says an info"
+        ref: "#3075 (decided 2026-12-21; ADR 0013)"
+        reason: "a collect that finds nothing gives no info: what it finds is known only as the document runs"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$cc.S\" componentType='
-            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
             - 'after step 2 (setBoolean): no info at "<collect from=\"$cc.S\" componentType='
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$cc.S\" componentType='
 ```
 
 ```yaml case

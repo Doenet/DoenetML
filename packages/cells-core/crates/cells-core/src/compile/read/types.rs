@@ -47,6 +47,22 @@ impl SourceReader<'_> {
         ty.entry_by_type(written.as_deref())
     }
 
+    /// The node element `e` of template `t` is written at: its own, else
+    /// for a clone, made of none, that of what it was made from.
+    fn written_node(&self, ar: &Arenas, mut t: TemplateId, mut e: ElemId) -> Option<NodeId> {
+        for _ in 0..16 {
+            let el = self.elem(t, e);
+            if let Some(n) = [el.node, el.source]
+                .into_iter()
+                .find(|&n| n != NodeId::NONE)
+            {
+                return Some(n);
+            }
+            (t, e) = self.static_target(ar, t, el.extend?)?;
+        }
+        None
+    }
+
     /// The type of element `e` of template `t` (ADR 0076 §5): its
     /// declared type, or for a composite the type of what is written in
     /// it. `None` where that is no one type.
@@ -394,7 +410,8 @@ impl SourceReader<'_> {
         let read = match read {
             Some(PropType::ByElement) if ty.entries_by_type() => {
                 let written = cur
-                    .and_then(|c| self.dast.attr_peek(self.elem(t, c).node, "type"))
+                    .and_then(|c| self.written_node(ar, t, c))
+                    .and_then(|n| self.dast.attr_peek(n, "type"))
                     .and_then(|a| self.attr_text(a));
                 match ty
                     .entry_by_type(written.as_deref())

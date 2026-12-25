@@ -209,7 +209,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.warn_at_attribute(
             "coprime",
             COPRIME_ONE,
-            "coprime ignored since selecting only one number",
+            "`coprime` is ignored, because only one number is selected.",
             &[],
         );
         coprime = false;

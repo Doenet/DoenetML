@@ -403,3 +403,22 @@ fn a_math_sequence_leaves_out_a_term_equal_to_an_exclude_read_from_a_value() {
     type_into(&mut doc, "e", "12x");
     assert_eq!(text(&doc, "s"), "x, 3 x, 4 x, 5 x");
 }
+
+/// A count past 1000 that follows a value is made whole, at load and in a
+/// change: it was cut at 1000 numbers, in silence, a sum of 500500.
+#[test]
+fn a_count_past_1000_that_follows_a_value_is_made_whole() {
+    let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="n" prefill="1010"/>
+           <setup><sequence name="s" length="$n"/><sequence name="x" to="$n" exclude="3 1009"/></setup>
+           <p name="p">$s.numItems <sum>$s</sum> $x.numItems <sum>$x</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc), "1010 510555 1008 509543");
+    for (n, shows) in [(4.0, "4 10 3 7"), (2000.0, "2000 2001000 1998 1999988")] {
+        let cell = doc.cell("n", "value").unwrap();
+        doc.request(&[cells_core::Request { cell, value: n }]);
+        assert_eq!(shown(&doc), shows);
+    }
+}

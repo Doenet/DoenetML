@@ -3215,6 +3215,7 @@ mod tests {
         // boolean, which it doesn't edit (#4317).
         // `with_private_prop`: a curve reads a function's spline, which no
         // reference names.
+        // `answer_setting`: what an input takes from its answer (#3740).
         // `names_intervals`: a function's domain given as a reference to an
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
@@ -3223,7 +3224,7 @@ mod tests {
         // `shown_by` and `operands_kind`: the display settings a number in a
         // list shows by in a text, and whether a sort's are numbers
         // (LISTS-1.5).
-        const PLAN_CTX_METHODS: usize = 247;
+        const PLAN_CTX_METHODS: usize = 248;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

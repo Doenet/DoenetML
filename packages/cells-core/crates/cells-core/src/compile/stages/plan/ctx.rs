@@ -2868,6 +2868,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The literal text of attribute `name` of the answer the element is a
+    /// child of, which an input that writes none of its own takes
+    /// (`splitSymbols`, #3740).
+    pub(crate) fn answer_setting(&self, name: &str) -> Option<String> {
+        let (_, _, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if !row.component_type.takes_submissions() || row.node == NodeId::NONE {
+            return None;
+        }
+        let a = self.p.rd.dast.attr(row.node, name)?;
+        self.p.rd.attr_text(a)
+    }
+
     /// Whether the element's parent writes flag `name` on (`<row header>`):
     /// presentation as written (ADR 0089), which a child's prop may read.
     pub(crate) fn parent_flag(&self, name: &str) -> bool {
