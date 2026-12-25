@@ -2103,7 +2103,7 @@ expect:
     references:
         - { ref: $d.creditAchieved, value: 0 }
 steps:
-    - { do: typeMath, name: ma, value: x }
+    - { do: typeMath, name: ma, value: x, expect: { references: [{ ref: $d.creditAchieved, value: 0 }] } }
     - do: submit
       name: a
       expect:
