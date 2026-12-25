@@ -1657,13 +1657,15 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is one the core reads whether or not the
-    /// component is rendered: a score, an input, what an action reads, or
-    /// a repeat's count.
+    /// component is rendered: a score, an input, what an action reads, a
+    /// repeat's count, or what the view reads of it for its parent, whose
+    /// tree need not hold it (a chart's `<series>`).
     pub fn is_root_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_score_prop(pi)
             || self.is_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
+            || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
     }
 
     /// Whether prop `pi` is marked: its table entry by `prop`, or a point
@@ -3002,7 +3004,9 @@ mod tests {
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
         // `sym_tokens_id`: `sym_tokens`, for a formula planned further.
-        const PLAN_CTX_METHODS: usize = 222;
+        // `most_held_by`: an sbsGroup's panels per row, its widest
+        // side-by-side's (#2866).
+        const PLAN_CTX_METHODS: usize = 223;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
