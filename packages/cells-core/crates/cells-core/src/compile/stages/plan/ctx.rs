@@ -1323,7 +1323,6 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
-        use crate::components::TextKind;
         let Some(&Step::Elem(k)) = whole.steps.last() else {
             return Ok(None);
         };
@@ -1332,6 +1331,30 @@ impl<'a> PlanCtx<'_, 'a> {
         if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
             return Ok(None);
         }
+        // One a case of it shows again has no text: the build reports the
+        // reference.
+        if self.p.showing.contains(&cid) {
+            return Ok(None);
+        }
+        self.p.showing.push(cid);
+        let shown = self.cases_shown(whole, (at, k), cid, wiring, show, drawn);
+        self.p.showing.pop();
+        shown
+    }
+
+    /// [`Self::choice_shown`]'s text of choice `cid`, component `k` of
+    /// template `at`, case by case.
+    fn cases_shown(
+        &mut self,
+        whole: &RefPlan,
+        (at, k): (TemplateId, ElemId),
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        drawn: bool,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let def = self.p.rd.choice(cid);
         let d = self.p.rd.dast;
         let empty = self.p.ar.intern_literal(d, "");
         let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
