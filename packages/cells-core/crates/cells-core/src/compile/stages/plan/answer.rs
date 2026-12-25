@@ -798,16 +798,19 @@ impl<'a> Planning<'a> {
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
             own_list = self.list_responses.contains(&(t, r));
         } else if !needs_input
-            && let Some((_, r)) = self
-                .rd
-                .one_outside_input(t, e)
-                .filter(|(kind, _)| matches!(kind, ResponseKind::Text(_)))
+            && let Some((input, r)) = self.rd.one_outside_input(t, e)
+            && !matches!(input, ResponseKind::Index(_))
         {
-            // The one text input it reads, elsewhere: its response
-            // (ANSWERS-1.2).
+            // The one input it reads, elsewhere, a text or through a tag's
+            // `extend`: its response (ANSWERS-1.2).
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
-            kind = Kind::Text;
+            own_list = self.list_responses.contains(&(t, r));
+            kind = match input {
+                ResponseKind::Text(_) => Kind::Text,
+                ResponseKind::Boolean(_) => Kind::Other,
+                _ => kind,
+            };
         } else if !needs_input && let Some((p, r)) = self.rd.one_value_response(t, e) {
             // The one value it records is its response (ANSWERS-1.2).
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));

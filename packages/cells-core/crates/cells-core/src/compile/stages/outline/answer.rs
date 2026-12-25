@@ -444,6 +444,44 @@ impl Outlining<'_> {
         Ok(out)
     }
 
+    /// What each value tag in the `<when>`s of `forms` extends, outside a
+    /// repeat's or a choice's body, in document order.
+    fn extended_in_whens(&mut self, t: TemplateId, forms: &[AwardForm]) -> Result<Vec<RefId>> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for form in forms {
+            let Some((w, w_el)) = form.when.filter(|_| !form.copied_when()) else {
+                continue;
+            };
+            let mut stack = vec![(w_el, w)];
+            while let Some((n, scope)) = stack.pop() {
+                if n != w_el
+                    && let Some(a) = d.attr_peek(n, "extend").or_else(|| d.attr_peek(n, "copy"))
+                    && let [m] = d.attr_children(a)
+                    && d.kind(*m) == NodeKind::Macro
+                {
+                    out.push(Reader::new(self.dast, &self.settled).plan_ref(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        *m,
+                    )?);
+                }
+                for &c in d.children(n).iter().rev() {
+                    let own_body = ComponentType::from_tag(d.str(c)).is_some_and(|ty| {
+                        matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+                            || ty.def().machinery == Some(Machinery::Choice)
+                    });
+                    if d.kind(c) == NodeKind::Element && !own_body {
+                        let at = self.settled.elem_at.get(&(t, c)).copied();
+                        stack.push((c, at.unwrap_or(scope)));
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// Record the award each award copy in answer `e` is made from, an
     /// award of the same template, followed through copies of copies
     /// ([`Settled::award_sources`], #3705).
@@ -1206,6 +1244,20 @@ impl Outlining<'_> {
             // The `$P` stands for the submitted copy of its value.
             self.settled.submitted.insert((t, scope, m), r);
             self.settled.value_reads.insert((t, scope, m));
+        }
+        // A tag in a when made from an input or a value (`<math
+        // extend="$m"/>`) reads it as a reference would (ANSWERS-2.1).
+        if !any_response {
+            for p in self.extended_in_whens(t, &forms)? {
+                let input = self.rd().input_named(&self.ar, t, p);
+                let one = match input {
+                    Some((key, _)) => Some(Held::Input(key)),
+                    None => (self.rd().considered_key(&self.ar, t, p)).map(|k| Held::Value(k, p)),
+                };
+                if let Some(one) = one {
+                    self.hold_response(t, e, one, &mut keys, &mut values);
+                }
+            }
         }
         // An input `<considerAsResponses>` names is a response all the
         // same, after those its whens read; so is one `referencesAreResponses`
