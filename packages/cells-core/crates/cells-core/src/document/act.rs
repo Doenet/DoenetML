@@ -420,6 +420,12 @@ impl ActionView<'_> {
         self.doc.comp_disabled(self.comp)
     }
 
+    /// Whether what holds the component (its `fixed`) refuses a request on
+    /// its prop `prop` now.
+    pub fn holds(&self, prop: usize) -> bool {
+        self.doc.is_held(self.doc.comp_cells(self.comp)[prop])
+    }
+
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
     pub fn target(&self) -> Option<CompIdx> {
