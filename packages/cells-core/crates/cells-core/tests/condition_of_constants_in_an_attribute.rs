@@ -60,9 +60,7 @@ fn a_mix_in_a_condition_is_warned_of_at_what_holds_it() {
     ] {
         let doc = load(src).unwrap();
         let said = doc.diagnostics();
-        let [d] = &said[..] else {
-            panic!("{src}: {said:?}")
-        };
+        let [d] = said else { panic!("{src}: {said:?}") };
         assert_eq!(d.code, "doenet-w0203");
         assert_eq!(d.attribute.as_deref(), attribute, "{src}");
     }

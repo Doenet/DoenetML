@@ -612,7 +612,11 @@ pub mod choice {
             attrs.feedbackCodes.as_deref(),
             attrs.feedbackText.as_deref(),
         );
-        let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
+        // Not written, a blank (VALUES-2.3, #4555).
+        let feedback_text = match &attrs.feedbackText {
+            Some(text) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))),
+            None => Source::constant(crate::program::MISSING),
+        };
         let reads_entries = crate::compile::reads_name("feedbacks");
         let (feedbacks, entries, num_feedbacks) = if texts.is_empty() {
             (
@@ -673,7 +677,7 @@ pub mod choice {
             } else {
                 Wire::constant(0.0)
             },
-            feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
+            feedbackText: feedback_text.into(),
             feedbacks,
             feedbackEntries: entries,
             numFeedbacks: num_feedbacks,
