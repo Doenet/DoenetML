@@ -2704,6 +2704,9 @@ fn run_text(
             if let Some(x) = (inputs.len() > 7).then(|| v(7)).and_then(given) {
                 d.show_blanks = x != 0.0;
             }
+            if latex && plain {
+                d.show_blanks = false;
+            }
             // A math lowered to numbers shows its text as written, its
             // input 8 where it has one (#3471).
             let written = (inputs.len() > 8 && !is_missing(v(1)))

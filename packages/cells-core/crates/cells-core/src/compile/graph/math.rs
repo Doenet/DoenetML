@@ -402,10 +402,13 @@ impl<'c> Stamp<'c> {
                             .iter()
                             .any(|&(n, _)| self.value_type(n) == PortType::Text)
                         {
-                            self.fail(Error::Unsupported(format!(
-                                "a text value (${}) inside math",
-                                self.c.ref_display(p)
-                            )));
+                            self.fail(Error::UnsupportedFor {
+                                reason: "textInMath",
+                                message: format!(
+                                    "a text value (${}) inside math",
+                                    self.c.ref_display(p)
+                                ),
+                            });
                         }
                         targets
                     }
