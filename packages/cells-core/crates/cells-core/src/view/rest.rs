@@ -1014,7 +1014,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             Some(&l) => super::inputs::label_value(r, l),
                             None => String::new(),
                         };
-                        let mut one = serde_json::Map::from_iter(props([
+                        Value::Object(serde_json::Map::from_iter(props([
                             (
                                 "labelHasLatex",
                                 super::inputs::label_has_latex(&label).into(),
@@ -1023,20 +1023,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("values", values.into()),
                             ("styleNumber", n.into()),
                             ("selectedStyle", Value::Object(style)),
-                        ]));
-                        // Its `x`, the numbers written, where written: none
-                        // is no `x`, which an empty one is not (the current
-                        // core's `x`, null when absent). A reference in it is
-                        // refused at compile.
-                        if let Some(text) = r.doc.attr_through(k, "x") {
-                            let x: Vec<Value> = text
-                                .split(|ch: char| ch.is_whitespace() || ch == ',')
-                                .filter(|t| !t.is_empty())
-                                .map(|t| num(t.parse::<f64>().unwrap_or(f64::NAN)))
-                                .collect();
-                            one.insert("x".into(), x.into());
-                        }
-                        Value::Object(one)
+                        ])))
                     })
                     .collect();
                 if !series.is_empty() {
@@ -1049,24 +1036,6 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             super::graph::flag_or(r.doc, c, name, true).into(),
                         );
                     }
-                }
-                // Its border and its place on the page, which the current
-                // core sends its renderer always (`forRenderer`): a border
-                // unless `showBorder="false"`, as a block, centered.
-                out.insert(
-                    "showBorder".into(),
-                    super::graph::flag_or(r.doc, c, "showBorder", true).into(),
-                );
-                for (name, default, values) in [
-                    ("displayMode", "block", &["block", "inline"][..]),
-                    ("horizontalAlign", "center", &["center", "left", "right"][..]),
-                ] {
-                    let written = r
-                        .doc
-                        .attr_through(c, name)
-                        .map(|t| t.trim().to_lowercase())
-                        .filter(|t| values.contains(&t.as_str()));
-                    out.insert(name.into(), written.as_deref().unwrap_or(default).into());
                 }
                 for name in ["legendPosition", "layout", "closed"] {
                     if let Some(text) = r.doc.attr_through(c, name) {

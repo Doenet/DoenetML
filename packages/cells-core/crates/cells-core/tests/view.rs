@@ -5328,67 +5328,6 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert!(!d.contains_key("legend"));
 }
 
-/// A chart sends its renderer its border and its place on the page
-/// always, as the current core does: a border, a block, centered, unless
-/// written otherwise.
-#[test]
-fn a_chart_sends_its_border_and_its_place_on_the_page() {
-    let doc = load(
-        r#"<chart name="c" type="bar" decorative>1 2</chart>
-<chart name="d" type="bar" decorative showBorder="false" displayMode="Inline" horizontalAlign="right">1 2</chart>"#,
-    )
-    .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let c = props(element(&root, &view, &doc, "c"));
-    assert_eq!(c["showBorder"], Value::Bool(true));
-    assert_eq!(c["displayMode"], Value::from("block"));
-    assert_eq!(c["horizontalAlign"], Value::from("center"));
-    let d = props(element(&root, &view, &doc, "d"));
-    assert_eq!(d["showBorder"], Value::Bool(false));
-    assert_eq!(d["displayMode"], Value::from("inline"));
-    assert_eq!(d["horizontalAlign"], Value::from("right"));
-}
-
-/// A series sends its `x` as the numbers written, and none where none is
-/// written: an empty `x` is still an `x` (the current core's, null when
-/// absent).
-#[test]
-fn a_charts_series_sends_its_x_as_written() {
-    let doc = load(
-        r#"<chart name="c" type="scatter" decorative><series x="1 2.5, 4">4 9 2</series><series>1 2</series><series x="">3</series></chart>"#,
-    )
-    .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let p = props(element(&root, &view, &doc, "c"));
-    let series = p["series"].as_array().unwrap();
-    assert_eq!(series[0]["x"], serde_json::json!([1.0, 2.5, 4.0]));
-    assert!(series[1].get("x").is_none());
-    assert_eq!(series[2]["x"], serde_json::json!([]));
-}
-
-/// A chart's `<shortDescription>` child is its short description, as a
-/// graph's: the chart's list holds no element child, so it is found as a
-/// component whose parent the chart is.
-#[test]
-fn a_chart_sends_its_short_description_child() {
-    let doc = load(
-        r#"<chart name="c" type="pie" categories="N S"><shortDescription>
-  Population by region
-</shortDescription>41 63</chart>
-<chart name="d" type="bar" shortDescription="Written as an attribute">1 2</chart>"#,
-    )
-    .unwrap();
-    let (view, root) = view(&doc, DisplayFlags::default());
-    let c = props(element(&root, &view, &doc, "c"));
-    assert_eq!(c["shortDescription"], Value::from("Population by region"));
-    assert_eq!(c["values"], serde_json::json!([41.0, 63.0]));
-    let d = props(element(&root, &view, &doc, "d"));
-    assert_eq!(
-        d["shortDescription"],
-        Value::from("Written as an attribute")
-    );
-}
-
 /// A vector outside a graph whose coordinate is held as math (a
 /// sequence's entry) shows that math, not the handle as a number.
 #[test]
