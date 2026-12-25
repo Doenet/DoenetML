@@ -1044,6 +1044,22 @@ fn symbolic_difference(engine: &mut Engine, a: f64, b: f64, nan: f64) -> f64 {
     }
 }
 
+/// The entry a cell of value `x` gives a tuple or a list, `math` where the
+/// cell holds a math: a coordinate that is no number is its math (ADR
+/// 0139), a missing value or a math cell's none the blank, and a number with
+/// no value `NaN` (VALUES-2.3).
+fn entry_math(engine: &mut Engine, x: f64, math: bool) -> Handle {
+    if let Some(h) = symbolic_handle(x) {
+        Handle::new(h)
+    } else if is_missing(x) || math && x.is_nan() {
+        engine.blank()
+    } else if math {
+        Handle::from_value(x)
+    } else {
+        engine.num(x)
+    }
+}
+
 fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
@@ -1854,20 +1870,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
-                .map(|(i, c)| {
-                    let x = cells[c.index()];
-                    if let Some(h) = scalar::symbolic_handle(x) {
-                        // A coordinate that is no number is its math (ADR
-                        // 0139).
-                        Handle::new(h)
-                    } else if x.is_nan() {
-                        engine.blank()
-                    } else if kinds.at(i) == texts::KIND_MATH {
-                        Handle::from_value(x)
-                    } else {
-                        engine.num(x)
-                    }
-                })
+                .map(|(i, c)| entry_math(engine, cells[c.index()], kinds.at(i) == texts::KIND_MATH))
                 .collect();
             // An iterate's entries, of one too long: it is that too.
             if matches!(kind, SymKind::Tuple { .. })
@@ -1923,15 +1926,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 for j in 0..w {
                     let i = 1 + k * w + j;
                     let x = cells[inputs[i].index()];
-                    hs.push(if let Some(h) = symbolic_handle(x) {
-                        Handle::new(h)
-                    } else if x.is_nan() {
-                        engine.blank()
-                    } else if kinds.at(i) == texts::KIND_MATH {
-                        Handle::from_value(x)
-                    } else {
-                        engine.num(x)
-                    });
+                    hs.push(entry_math(engine, x, kinds.at(i) == texts::KIND_MATH));
                 }
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
