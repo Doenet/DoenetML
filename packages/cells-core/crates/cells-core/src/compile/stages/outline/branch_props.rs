@@ -348,18 +348,23 @@ impl Outlining<'_> {
     fn make_case_list(&mut self, cid: ChoiceId, path: Box<[NameId]>) {
         let d = self.dast;
         let branches = self.settled.choices[cid.index()].branches.clone();
-        // A `<list>` is of a type only once the lists settle. A repeat's
-        // points and vectors would be a list of maths, which draws none:
-        // refused at the reference.
-        let drawn =
-            |ty: ComponentType| ty.is_graphical() && PropType::Is(ty).value_kind().is_some();
+        // A `<list>` is of a type only once the lists settle.
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
-                if self.rd().collection_item(b, x).is_some_and(|ty| !drawn(ty))
+                if self.rd().collection_item(b, x).is_some()
                     || crate::components::values::list::is_list(
                         self.outlined(b).elems[x.index()].component_type))
         });
-        if !all {
+        // Points a repeat makes beside a list of points: lists of two types.
+        let of = |b: TemplateId| match self.rd().iface_hit(b, &path) {
+            NameHit::One(x) => self.rd().collection_item(b, x),
+            _ => None,
+        };
+        let unlike = branches.iter().any(|&b| of(b).is_none())
+            && branches
+                .iter()
+                .any(|&b| of(b).is_some_and(super::lists::is_drawn));
+        if !all || unlike {
             return;
         }
         let structural = branches.iter().any(|&b| {
@@ -506,12 +511,21 @@ impl Outlining<'_> {
     }
 
     /// The names of the plain groups that hold one choice and nothing else,
-    /// each with that choice: a group of one stands for it (LISTS-2.4).
+    /// each with that choice: a group of one stands for it (LISTS-2.4); and
+    /// of the lists of components made from what a choice's cases name.
     fn groups_of_a_choice(&self) -> crate::fx::HashSet<(ChoiceId, NameId)> {
         let mut out = crate::fx::HashSet::default();
         for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
             for (i, el) in self.outlined(t).elems.iter().enumerate() {
-                if el.name == StrId::NONE || !el.component_type.plays(Role::Group) {
+                if el.name == StrId::NONE {
+                    continue;
+                }
+                if let Some((_, cid)) = self.rd().cases_listed(t, ElemId::from_index(i))
+                    && let Some(id) = self.settled.names.id_of(self.dast, el.name)
+                {
+                    out.insert((cid, id));
+                }
+                if !el.component_type.plays(Role::Group) {
                     continue;
                 }
                 let x = self.rd().stood_for(t, ElemId::from_index(i));
@@ -777,7 +791,7 @@ impl Outlining<'_> {
     /// Make reference `p`, planned to see what it reads and read by nothing,
     /// name nothing, so no later stage reports it. It keeps its place: a
     /// clone made as it was planned may hold a reference planned before it.
-    fn unplan(&mut self, p: RefId) {
+    pub(super) fn unplan(&mut self, p: RefId) {
         let plan = &mut self.ar.refs[p.index()];
         plan.steps = vec![Step::Nothing];
         plan.prop = None;

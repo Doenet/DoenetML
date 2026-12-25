@@ -582,7 +582,7 @@ fn a_selects_num_to_select_is_a_document_constant() {
     refused(
         r#"<number name="n">3</number>
 <select numToSelect="$n"><option><number>1</number></option><option><number>2</number></option></select>"#,
-        "cells-unsupported",
+        "doenet-e0035",
         "numToSelect=3 is more than the 2 options",
     );
 }

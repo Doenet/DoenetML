@@ -324,7 +324,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // In space (ADR 0137): three coordinates, its ends and its midpoint
     // held as math, and its length over all three.
     let xy = [[at.x1, at.y1], [at.x2, at.y2]];
-    let space = super::polygon::in_space(ctx, &mut wiring, &given, &xy, Some([at.mx, at.my]))?;
+    let space =
+        super::polygon::in_space(ctx, &mut wiring, &given, &xy, Some([at.mx, at.my]), None)?;
     if let Some(space) = &space {
         let (z1, z2) = (space.zs[0], space.zs[1]);
         let mut sum = None;

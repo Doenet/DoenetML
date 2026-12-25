@@ -157,10 +157,12 @@ pub(super) fn picks(
     n: Result<f64>,
 ) -> Result<(usize, Option<Source>)> {
     match n {
-        Err(Error::Banned(why)) => match ctx.written_attr_nodes(attr) {
-            Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
-            None => Err(Error::Banned(why)),
-        },
+        Err(error @ (Error::Banned(_) | Error::BannedFor { .. })) => {
+            match ctx.written_attr_nodes(attr) {
+                Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
+                None => Err(error),
+            }
+        }
         n => Ok((draw_count(attr, n)?, None)),
     }
 }
