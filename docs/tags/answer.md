@@ -8148,8 +8148,8 @@ expectedFailures:
         fails:
             - 'after step 1 (load): no error at "<text extend=\"$a.colorCorrectnessPreliminary\"/>"'
             - 'after step 1 (load): no error at "<text extend=\"$a.showCorrectnessPreliminary\"/>"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.colorCorrectnessPreliminary"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$a.showCorrectnessPreliminary"'
+            - 'after step 1 (load): unexpected error doenet-e0106 at "$a.colorCorrectnessPreliminary"'
+            - 'after step 1 (load): unexpected error doenet-e0106 at "$a.showCorrectnessPreliminary"'
 ```
 
 ```yaml case

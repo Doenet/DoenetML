@@ -666,4 +666,27 @@ spec! {
         expect { "q.value" = "(1, 2)|(3, 4)|(5, 6)" }
         diagnostics []
     }
+
+    // LISTS-1.7: a property of several values is a list, as `$l` is.
+    case "a property of several values alone in a math or a number is a blank" {
+        doenet r#"<sideBySide name="s"><p>a</p><p>b</p></sideBySide>
+                  <graph><polygon name="g" vertices="(3,4) (1,2)"/></graph>
+                  <math name="m">$s.widths</math><math name="k">($s.widths)</math>
+                  <math name="v">$g.vertices</math><number name="n">$s.widths</number>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "m.expr" = "＿", "k.expr" = "(50, 50)", "v.expr" = "＿" }
+    }
+
+    // An extend is its source shown another way, so a write to either is one
+    // to both (REFERENCES-1.1); one that simplifies still does.
+    case "an extend with display settings of its own shares what is written" {
+        doenet r#"<math name="m">x</math><math name="c" extend="$m" displayDigits="5"/><math name="d" extend="$m" hide="false"/>
+                  <math name="e">x+x</math><math name="f" extend="$e" simplify/>
+                  <updateValue name="u" target="$c" newValue="1.23456"/><updateValue name="v" target="$m" newValue="y"/><text name="s">$m, $c, $d, $f</text>"#;
+        expect { "s.value" = "x, x, x, 2 x" }
+        act("u", "updateValue")
+        expect { "s.value" = "1.23, 1.2346, 1.23, 2 x" }
+        act("v", "updateValue")
+        expect { "s.value" = "y, y, y, 2 x" }
+    }
 }

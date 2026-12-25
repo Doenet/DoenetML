@@ -542,6 +542,7 @@ pub(super) const fn definition(
             takes_no_whole_write: false,
             value_is_list: false,
             drawn_extend_is_bare: false,
+            shown_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
             hide_condition: false,
@@ -970,6 +971,12 @@ impl ComponentDef {
     /// ([`super::Flags::drawn_extend_is_bare`]).
     pub(super) const fn drawn_extend_is_bare(mut self) -> Self {
         self.flags.drawn_extend_is_bare = true;
+        self
+    }
+
+    /// ([`super::Flags::shown_extend_is_bare`]).
+    pub(super) const fn shown_extend_is_bare(mut self) -> Self {
+        self.flags.shown_extend_is_bare = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).

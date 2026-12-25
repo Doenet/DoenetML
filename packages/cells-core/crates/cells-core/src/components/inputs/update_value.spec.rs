@@ -430,4 +430,19 @@ spec! {
         act("w", "updateValue")
         expect { "c.radius" = 3.0 }
     }
+
+    // A list of numbers takes numbers alone, all of them or none
+    // (INTERACTION-1.1, ACTIONS-1.4).
+    case "a list of numbers refuses a value with an entry that is no number" {
+        doenet r#"<list name="l" type="number">1 2 3</list><number name="a">1</number><list name="k" type="number">$a 2 3</list>
+                  <updateValue name="u" target="$l" newValue="z"/><updateValue name="v" target="$l" newValue="4 z"/><updateValue name="w" target="$l" newValue="4 5"/>
+                  <updateValue name="x" target="$k" newValue="4 z 5"/><updateValue name="y" target="$k" newValue="4 5 6"/><text name="s">$l | $k</text>"#;
+        act("u", "updateValue")
+        act("v", "updateValue")
+        act("x", "updateValue")
+        expect { "s.value" = "1, 2, 3 | 1, 2, 3", "a.value" = 1.0 }
+        act("w", "updateValue")
+        act("y", "updateValue")
+        expect { "s.value" = "4, 5 | 4, 5, 6", "a.value" = 4.0 }
+    }
 }
