@@ -1483,7 +1483,10 @@ impl Document {
     /// a reference written as a macro (`$t`), which a click on stands for
     /// a click on what it shows. An element of its own, an extend
     /// (`<point extend="$P"/>`), is a component a click on is its own
-    /// (REFERENCES-2.3), and the chain stops there.
+    /// (REFERENCES-2.3), and the chain stops there. So is one inside a
+    /// copied container (`<group copy="$g"/>`), which is apart from its
+    /// original (COPIES-1.1), while one inside an extended container
+    /// stands for its original.
     fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
         let mut at = Some(c);
         std::iter::from_fn(move || {
@@ -1492,10 +1495,26 @@ impl Document {
                 return None;
             }
             let next = self.components.referent(cur)?;
+            if self.in_unlinked_copy(cur) {
+                return None;
+            }
             at = Some(next);
             Some(next)
         })
         .take(64)
+    }
+
+    /// Whether `c`, made for no element of its own, was made for a copied
+    /// container (`copy`, `copyWithState`): the nearest around it that an
+    /// element made is one.
+    fn in_unlinked_copy(&self, c: CompIdx) -> bool {
+        let copies = &self.loaded.unlinked;
+        let node = |c: CompIdx| self.components.dast_node[c.index()];
+        !copies.is_empty()
+            && std::iter::successors(Some(c), |&c| self.parent(c))
+                .map(node)
+                .find(|&n| n != crate::dast::NodeId::NONE)
+                .is_some_and(|n| copies.binary_search(&n).is_ok())
     }
 }
 
