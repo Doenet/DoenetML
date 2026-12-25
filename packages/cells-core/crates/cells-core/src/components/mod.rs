@@ -3070,6 +3070,8 @@ mod tests {
         // display settings.
         // `reads_as_list`: a list input or a repeat among a list's items
         // joins them, as a list written whole does.
+        // `coords_of_items`: a list in `xs` is its items; `around_nothing`: an
+        // operator on one value shows the blank an empty list is (#4315).
         // `sym_tokens_id`: `sym_tokens`, for a formula planned further.
         // `live_cap`: how many items of a collection an element reads, by
         // what the load finds there (#3847).
@@ -3081,7 +3083,7 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 229;
+        const PLAN_CTX_METHODS: usize = 231;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
