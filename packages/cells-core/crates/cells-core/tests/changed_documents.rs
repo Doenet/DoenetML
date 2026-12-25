@@ -453,3 +453,36 @@ fn an_index_after_a_select_of_one_in_a_pick() {
     assert!(has(&doc, "cells-not-indexable"));
     shows(&select(r#"numToSelect="2""#), "a");
 }
+
+/// What an option holds, a choice input or an answer with one, extended as
+/// another type or in a `<group>`.
+#[test]
+fn an_extend_of_a_pick_with_a_choice_input() {
+    let select = |two: &str| {
+        format!(
+            r#"<select name="o" numToSelect="2"><option>{two}</option><option><p>hi</p></option></select>"#
+        )
+    };
+    let input = "<choiceInput><choice>x</choice></choiceInput>";
+    shows(
+        &format!(r#"{}<p name="q" extend="$o[2]"/>"#, select(input)),
+        "hi",
+    );
+    let answer = r#"<answer><choice credit="1">x</choice><choice>y</choice></answer>"#;
+    shows(
+        &format!(
+            r#"{}<p name="q"><group extend="$o[1]"/>|<group extend="$o[2]"/></p>"#,
+            select(answer)
+        ),
+        "xy|hi",
+    );
+}
+
+/// A section holding an extend of a pick has no DoenetML of the pick to be
+/// made from again: refused, not a stop.
+#[test]
+fn an_extend_of_a_section_with_an_extended_pick() {
+    let src = r#"<select name="o" numToSelect="2"><option><p>c</p></option><option><p>d</p></option></select>
+        <section name="g"><group extend="$o[2]"/></section><section extend="$g"/>"#;
+    assert!(has(&load(src).unwrap(), "cells-unsupported"));
+}
