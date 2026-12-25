@@ -2675,20 +2675,8 @@ impl<'c> Builder<'c> {
             } else if ty.collected_through() {
                 let before = out.len();
                 self.collect_descendants(e, component_type, out);
-                if out.len() > before
-                    && let Some(scope) = self.case_scope(e)
-                {
-                    let open = self.counts.gathers_through(scope);
-                    if !self.gates.iter().any(|g| g.scope == scope) {
-                        self.gates.push(Gate {
-                            case: e,
-                            scope,
-                            open,
-                        });
-                    }
-                    if !open {
-                        out.truncate(before);
-                    }
+                if out.len() > before {
+                    self.gather_in_case(e, before, out);
                 }
             }
         }
@@ -2705,6 +2693,27 @@ impl<'c> Builder<'c> {
                 });
             }
             out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// Keeps what was gathered in `case` from `before` on only while the
+    /// case is shown, and the case in `gates`; nothing for a component that
+    /// is no case.
+    pub(in crate::build) fn gather_in_case(
+        &mut self,
+        case: CompIdx,
+        before: usize,
+        out: &mut Vec<CompIdx>,
+    ) {
+        let Some(scope) = self.case_scope(case) else {
+            return;
+        };
+        let open = self.counts.gathers_through(scope);
+        if !self.gates.iter().any(|g| g.scope == scope) {
+            self.gates.push(Gate { case, scope, open });
+        }
+        if !open {
+            out.truncate(before);
         }
     }
 

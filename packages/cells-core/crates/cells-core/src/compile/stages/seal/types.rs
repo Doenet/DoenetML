@@ -2007,8 +2007,14 @@ impl<'s, 'a> Types<'s, 'a> {
         };
         // A list's cells sit where its length puts them, another in each
         // branch where the lengths differ.
-        let shape =
-            |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).plan(me).shape(component_type);
+        // A selection of one read as its value is no list.
+        let shape = |m: &(TemplateId, ElemId)| {
+            if ty_of(m) == component_type {
+                self.seal.view(m.0).plan(m.1).shape(component_type)
+            } else {
+                component_type.shape()
+            }
+        };
         let whole = members
             .iter()
             .max_by_key(|m| n_public(m))

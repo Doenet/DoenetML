@@ -288,6 +288,15 @@ impl<'a> SourceReader<'a> {
                 // An object with no value of its own to a reference (a
                 // vector, which its reader reads by its displacement).
                 None => return None,
+                // A selection or a sample of one is the value it picks
+                // (CHOICES-1.8), a math or a text as much as a number.
+                Some(_)
+                    if let PropType::ListOf(item) = ty
+                        && plan.prop.is_none()
+                        && self.makes_one_value(ar, cur_t, e, 0) =>
+                {
+                    return PropType::Is(item).value_kind();
+                }
                 Some(_) => {}
             }
         }

@@ -1573,7 +1573,10 @@ impl<'a> Planning<'a> {
             .attr(node, attr)
             .and_then(|a| self.rd.single_macro(a))
             .ok_or(Error::BadCollect)?;
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let p = match self.container_in_one_case(t, scope, m) {
+            Some(p) => p,
+            None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+        };
         if self.ar.refs[p.index()].prop.is_some() {
             return Err(Error::BadCollect);
         }
@@ -1593,6 +1596,47 @@ impl<'a> Planning<'a> {
         plan.from = Some(p);
         plan.props = props;
         Ok(())
+    }
+
+    /// The container reference `m` names in the only case of a conditional
+    /// (`from="$cc.g"` of a graph), read through that case: nothing while
+    /// it isn't shown. None for any other reference.
+    fn container_in_one_case(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<RefId> {
+        let n = self.ar.refs.len();
+        let warned = self.ar.warnings.len();
+        self.ar.case_copy = true;
+        let planned = self.rd.plan_ref(&mut self.ar, t, scope, m);
+        self.ar.case_copy = false;
+        let through = planned.ok().and_then(|p| {
+            let plan = &self.ar.refs[p.index()];
+            let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+                return None;
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let def = self.rd.choice(*cid);
+            let [b] = def.branches[..] else { return None };
+            let NameHit::One(x) = self.rd.iface_hit(b, path) else {
+                return None;
+            };
+            let ty = self.rd.own_row(b, x).component_type;
+            if !def.reactive || !ty.container() || ty.structure_kind().is_some() {
+                return None;
+            }
+            Some((p, b, x))
+        });
+        let Some((p, b, x)) = through else {
+            self.ar.warnings.truncate(warned);
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let steps = &mut self.ar.ref_mut(p).steps;
+        steps.pop();
+        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        steps.push(Step::InOption(b));
+        steps.push(Step::Elem(x));
+        Some(p)
     }
 
     /// A collect's `hide`, which each copy it makes takes as its own when

@@ -543,7 +543,13 @@ impl<'a> SourceReader<'a> {
     /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
     /// a scalar, with no entries (CHOICES-1.5, NAMES-1.3, #4547). An extend
     /// or a copy of one is as its source.
-    fn makes_one_value(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
+    pub(in crate::compile) fn makes_one_value(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: usize,
+    ) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let tag = el.component_type.tag();
         // A multivariate sample is a tuple, which has entries.

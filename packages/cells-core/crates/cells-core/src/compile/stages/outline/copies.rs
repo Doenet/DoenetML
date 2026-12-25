@@ -1460,6 +1460,42 @@ impl Outlining<'_> {
             )
     }
 
+    /// Whether element `e` of template `t`, a value written as nothing but
+    /// `extend` of what reference `p` names, is made from a selection or a
+    /// sample of one of a type its own can be made from.
+    fn value_of_one_pick(&self, t: TemplateId, e: ElemId, p: RefId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let to = el.component_type;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !self.dast.children(el.node).is_empty()
+            || crate::components::PropType::Is(to).value_kind().is_none()
+            || !matches!(
+                to.def().extend_value,
+                Some(ExtendValue::Scalar(_) | ExtendValue::Expr(_))
+            )
+        {
+            return false;
+        }
+        let rd = self.rd();
+        let Some((rt, x)) = rd.static_target(&self.ar, t, p) else {
+            return false;
+        };
+        if !rd.makes_one_value(&self.ar, rt, x, 0) {
+            return false;
+        }
+        let of = &self.outlined(rt).elems[x.index()];
+        rd.own_entry_kind(of.component_type, of.node)
+            .and_then(crate::components::entry_item_type)
+            .is_some_and(|item| {
+                matches!(
+                    crate::components::types::extend_as(item, to, ""),
+                    ExtendAs::Copy | ExtendAs::Prop(_)
+                )
+            })
+    }
+
     /// The reference in `e`'s `extend`, planned once, when outlining, from
     /// where `e` sits.
     pub(super) fn plan_extend(&mut self, t: TemplateId, e: ElemId) -> Result<Option<RefId>> {
@@ -1524,6 +1560,44 @@ impl Outlining<'_> {
                 let kids =
                     self.add_children(t, Some(e), name_scope, self.dast.attr_children(a), false);
                 self.outlined_mut(t).elems[e.index()].children.extend(kids);
+            }
+            return Ok(None);
+        }
+        // A value of a selection or a sample of one, which stands for the
+        // value it picks (CHOICES-1.8): that value, the reference its
+        // content, as `<text>$r</text>` reads it.
+        if self.value_of_one_pick(t, e, p) {
+            // A copy holds what is picked when it is made: not made yet.
+            if self.outlined(t).elems[e.index()].copy.unlinked() {
+                let picked = self.rd().static_target(&self.ar, t, p);
+                return Err(Error::ExtendTypeMismatch {
+                    referent: self.dast.macro_written(m),
+                    referent_type: picked.map_or_else(String::new, |(rt, x)| {
+                        self.outlined(rt).elems[x.index()]
+                            .component_type
+                            .tag()
+                            .into()
+                    }),
+                    component_type: self.outlined(t).elems[e.index()]
+                        .component_type
+                        .tag()
+                        .into(),
+                });
+            }
+            self.settled.extend_as_content.insert((t, e));
+            // A math's text was read from its content, which is this.
+            let nodes = self.dast.attr_children(a);
+            if let Some(k) = self
+                .work
+                .math_texts
+                .iter()
+                .position(|(at, _)| *at == (t, e))
+            {
+                let read = match &self.work.math_texts[k].1 {
+                    Ok(mt) => mt.read.clone().unwrap_or_default(),
+                    Err(_) => MathRead::default(),
+                };
+                self.work.math_texts[k].1 = self.rd().own_math_text(nodes, read);
             }
             return Ok(None);
         }

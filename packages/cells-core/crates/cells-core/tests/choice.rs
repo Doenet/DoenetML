@@ -2661,3 +2661,51 @@ fn a_list_in_an_iteration_is_the_list_written_whole_around_it() {
         "a;1;1,a;2,a;1;2,a;2"
     );
 }
+
+/// A value made by `extend` from a selection or a sample of one is what is
+/// picked (CHOICES-1.8), as `<text>$r</text>` of it is: in an option, a
+/// case and a copied container too, and a number of a math that is none is
+/// no number.
+#[test]
+fn a_value_made_from_a_selection_of_one_is_its_pick() {
+    let letter = r#"<selectFromSequence type="letters" name="r" from="a" to="t"/>"#;
+    let doc = load(&format!(
+        r#"<p name="k">{letter}|<text name="n" extend="$r"/>|<text>$r</text></p>
+<p name="e" extend="$k"/><p name="c" copy="$k"/>
+<select name="s"><option><p>{letter}<text name="t" extend="$r"/></p></option></select><p name="o">$s.r|$s.t|$s.t</p>
+<selectRandomNumbers name="q" from="3" to="3"/><sampleRandomNumbers name="u" type="discreteUniform" from="4" to="4"/>
+<p name="p"><number extend="$q"/>|<math extend="$q"/>|<text extend="$q"/>|<number extend="$u"/></p>
+<selectFromSequence type="math" name="m" from="x" step="y" length="1"/>
+<number name="v" extend="$m"/><number name="w">$m</number><p name="x"><math extend="$m"/></p>"#
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    for p in ["k", "e", "c", "o"] {
+        let shown = text(&doc, p);
+        let picks: Vec<&str> = shown.split('|').collect();
+        assert!(picks.len() == 3 && picks[0].len() == 1, "{p}: {shown}");
+        assert!(picks.iter().all(|x| *x == picks[0]), "{p}: {shown}");
+    }
+    assert_eq!(text(&doc, "p"), "3|3|3|4");
+    assert_eq!(text(&doc, "x"), "x");
+    assert!(v(&doc, "v", "value").is_nan() && v(&doc, "w", "value").is_nan());
+}
+
+/// A collect from a container a case names (`from="$c.g"`) gathers what it
+/// holds while the case is shown, and nothing while it is not (#3840).
+#[test]
+fn a_collect_from_a_container_in_a_case_follows_the_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/><conditionalContent name="c" condition="$bi"><graph name="g"><point>(1,2)</point><point>(3,4)</point></graph></conditionalContent>
+<p name="p"><collect from="$c.g" componentType="point" name="k"/> $k.numItems</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p").trim(), "0");
+    for _ in 0..2 {
+        set(&mut doc, "bi", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "(1, 2), (3, 4) 2");
+        set(&mut doc, "bi", "value", 0.0);
+        assert_eq!(text(&doc, "p").trim(), "0");
+    }
+}
