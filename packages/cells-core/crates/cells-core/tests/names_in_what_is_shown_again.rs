@@ -125,3 +125,15 @@ fn one_named_in_a_copied_repeat_is_shown_again() {
     assert_eq!(text(&d, "k2.r[1].q"), "y5;y5");
     assert_eq!(text(&d, "k3.r[1].q"), "y5;y5");
 }
+
+/// A reference to a copy of a spreadsheet's place, whose clones wait for
+/// the grids, doesn't hold up the load.
+#[test]
+fn a_reference_to_a_copied_cell_loads() {
+    let d = load(
+        r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2"><row><cell>a</cell><cell name="b">2</cell></row></spreadsheet>
+        <cell name="e" extend="$s.cellB1"/><p name="p">[$b.text] [$e.text]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&d, "p"), "[2] [2]");
+}

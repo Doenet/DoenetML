@@ -1032,8 +1032,8 @@ impl Outlining<'_> {
 
     /// Give the container copies reference `m`, read from `scope` of
     /// template `t`, goes through their clones. An error is a copy that is
-    /// being made, or an answer's, which has its clones only once the
-    /// answers' own children are made.
+    /// being made, or one that has its clones later: an answer's, once the
+    /// answers' own children are made, or one of a spreadsheet's place.
     fn await_clones_of(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<()> {
         loop {
             let n = self.ar.refs.len();
@@ -1051,6 +1051,10 @@ impl Outlining<'_> {
                 return Err(awaits);
             }
             self.expand_container_copy(at, e)?;
+            // A copy of a spreadsheet's place still waits, for the grids.
+            if self.outlined(at).elems[e.index()].clones_pending {
+                return Err(awaits);
+            }
         }
     }
 
