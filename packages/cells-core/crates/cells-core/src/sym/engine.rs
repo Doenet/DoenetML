@@ -235,6 +235,20 @@ fn join_whole(e: &mut Expr) {
     }
 }
 
+/// The blank an iterate of a function is once it is too long an expression
+/// ([`crate::limits::MAX_INPUT_NODES`]), as is every iterate after it and
+/// each of its entries: a handle of its own, since a function of any other
+/// blank is an expression of the blank, which would grow again.
+pub(crate) fn too_long() -> Handle {
+    Handle::from_index(0)
+}
+
+/// Whether `e` has fewer nodes than `left`.
+fn nodes_under(e: &Expr, left: &mut usize) -> bool {
+    *left = left.saturating_sub(1);
+    *left > 0 && e.children().into_iter().all(|k| nodes_under(k, left))
+}
+
 /// The operator a list in brackets among other entries is while the math
 /// around it is made, over its entries ([`Engine::list_among`]): never in
 /// a math a reader gets.
@@ -333,7 +347,8 @@ impl Engine {
     pub fn new() -> Self {
         math_expressions::resource_limits::set_current(limits());
         Engine {
-            exprs: Vec::new(),
+            // [`too_long`], in no index: `push` never finds it.
+            exprs: vec![Expr::Blank],
             leaves: HashMap::new(),
             index: HashMap::new(),
             hasher: RandomState::new(),
@@ -1638,7 +1653,7 @@ impl Engine {
     pub fn entry(&mut self, h: Handle, k: f64) -> Option<Handle> {
         let e = &self.exprs[h.index()];
         if matches!(e, Expr::Blank) {
-            return None;
+            return (h == too_long()).then_some(h);
         }
         if let Some(rows) = rows_of(e) {
             let x = rows.get(Self::entry_at(k, rows.len())?)?.clone();
@@ -2205,10 +2220,6 @@ impl Engine {
     /// too, is its number, and none where a symbol leaves it without one.
     pub(crate) fn bounded_input(&mut self, h: Handle) -> Option<Handle> {
         use me::num::BigNumber;
-        fn nodes(e: &Expr, left: &mut usize) -> bool {
-            *left = left.saturating_sub(1);
-            *left > 0 && e.children().into_iter().all(|k| nodes(k, left))
-        }
         let e = &self.exprs[h.index()];
         if let Expr::Num(Number::Big(n)) = e {
             let bits = match &**n {
@@ -2221,11 +2232,18 @@ impl Engine {
             }
             return Some(h);
         }
-        if nodes(e, &mut { crate::limits::MAX_INPUT_NODES }) {
+        if self.is_bounded(h) {
             return Some(h);
         }
         let v = self.evaluate(h, None);
         v.is_finite().then(|| self.num(v))
+    }
+
+    /// Whether `h` has at most [`crate::limits::MAX_INPUT_NODES`] nodes.
+    pub(crate) fn is_bounded(&self, h: Handle) -> bool {
+        nodes_under(&self.exprs[h.index()], &mut {
+            crate::limits::MAX_INPUT_NODES
+        })
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at
