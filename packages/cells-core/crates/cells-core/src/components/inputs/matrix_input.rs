@@ -321,10 +321,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && (n_columns.is_some() || columns.is_none())
         && boxes > MAX_MATRIX_BOXES
     {
-        return Err(Error::TooLarge(format!(
-            "a <matrixInput> of {boxes} boxes is larger than the core builds: more than \
-             {MAX_MATRIX_BOXES} boxes"
-        )));
+        return Err(crate::limits::too_many_boxes(boxes));
     }
     let mut size = |source: Option<Source>, a: Attr, v: u32| {
         let raw = Wire::attr(a, source).unwrap_or_else(|| Wire::given_by(a, f64::from(v)));

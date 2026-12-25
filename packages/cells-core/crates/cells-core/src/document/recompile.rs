@@ -407,7 +407,7 @@ impl Document {
                 Ok(settled) => settled,
                 Err(e) => {
                     self.math.constants = constants;
-                    return Err(e);
+                    return Err(e.error);
                 }
             };
             total += passes;

@@ -238,7 +238,10 @@ impl ComponentType {
         }
 
         /// Every type's row, indexed by discriminant.
-        pub const COMPONENT_DEFS: &[ComponentDef] = &[
+        /// A `static`, not a `const`: each crate that reads a `const` table
+        /// holds its own copy of it and of all it points to, and the wasm
+        /// then carries every type's props twice (331 kB of it).
+        pub static COMPONENT_DEFS: &[ComponentDef] = &[
             $($def $(.get($tag))?,)*
             $(#[cfg(test)] $tdef,)*
         ];
@@ -3258,7 +3261,7 @@ mod tests {
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
-        const PLAN_CTX_METHODS: usize = 255;
+        const PLAN_CTX_METHODS: usize = 257;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

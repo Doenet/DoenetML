@@ -454,7 +454,8 @@ impl Error {
             Error::NameMissingInBranch { args, .. }
             | Error::NameTypeChangesWithBranch { args, .. }
             | Error::IndexIntoBranches { args, .. }
-            | Error::NotInInterface { args, .. } => args.iter().cloned().collect(),
+            | Error::NotInInterface { args, .. }
+            | Error::ListKindsMix { args, .. } => args.iter().cloned().collect(),
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {
@@ -1029,5 +1030,46 @@ pub(crate) fn missing_name_args(
         ("ordinal", (k + 1).to_string()),
         ("hasName", has_name.to_string()),
         ("container", container),
+    ]
+}
+
+/// The values of `doenet-e0076`'s entry for a `<{component}>` of items of
+/// type `first` (the `type` written on it when `first_written`, else a
+/// component's) and `second`, a component's: none where either is a group,
+/// a collection or a choice, which the entry words by what the core does
+/// not keep.
+pub(crate) fn list_mix_args(
+    component: &str,
+    first_written: bool,
+    first: &str,
+    second: &str,
+) -> Vec<(&'static str, String)> {
+    let one = |tag: &str| {
+        let not_one = [
+            "group",
+            "sequence",
+            "repeat",
+            "conditionalContent",
+            "select",
+            "list",
+        ];
+        crate::components::ComponentType::from_tag(tag).is_some()
+            && !not_one.contains(&tag)
+            && !tag.ends_with("List")
+    };
+    if !one(second) || !(first_written || one(first)) {
+        return Vec::new();
+    }
+    vec![
+        ("component", component.to_string()),
+        (
+            "firstKind",
+            if first_written { "type" } else { "one" }.to_string(),
+        ),
+        ("first", first.to_string()),
+        ("secondKind", "one".to_string()),
+        ("second", second.to_string()),
+        ("suggestType", "other".to_string()),
+        ("wrap", "other".to_string()),
     ]
 }
