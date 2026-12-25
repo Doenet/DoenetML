@@ -407,8 +407,8 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
     Some(live_joined(ctx, wiring, p, count, items, &[]))
 }
 
-/// The text of reference `p` to a `<collect>` of texts or booleans, a
-/// repeat of values or a sequence whole: its items joined, as a capped
+/// The text of reference `p` to a `<collect>` of values, a repeat of them
+/// or a sequence whole: its items joined, as a capped
 /// list's (#3847). None for anything else.
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
     let (count, items, hides) = ctx.collect_value_items(p, ctx.live_cap().min(MAX_JOINED))?;

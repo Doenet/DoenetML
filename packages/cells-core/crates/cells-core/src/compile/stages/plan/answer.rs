@@ -242,22 +242,50 @@ impl<'a> Planning<'a> {
         // of them (ANSWERS-1.3): only `<when>`s read them, as a math
         // answer's do, whatever their type.
         let several = inputs.len() >= 2;
+        // Content beside a `forAnswer` input is compared with the input the
+        // answer adds, of its content's type (ANSWERS-1.3, #3667).
+        if (text_answer || boolean_answer)
+            && inputs.is_empty()
+            && considered.is_empty()
+            && !self.rd.for_answer(t, e).is_empty()
+        {
+            let added = if text_answer {
+                "textInput"
+            } else {
+                "booleanInput"
+            };
+            for &a in &awards {
+                if let Ok(form) = self.rd.award_form(&self.ar, t, a)
+                    && form.when.is_none()
+                {
+                    self.warn_for_answer_content_of(form.el, true, false, added);
+                }
+            }
+            let is_when = |k: ElemId| {
+                let row = self.rd.owned_row(t, e, k);
+                row.component_type.plays(Role::When)
+            };
+            let kids = self.rd.elem_children(t, e);
+            let typed = kids.iter().any(|&k| {
+                let node = self.rd.owned_row(t, e, k).written();
+                node != NodeId::NONE && !self.rd.is_presentation_child(node)
+            });
+            let content = typed || text_nodes.iter().any(|&n| !self.rd.is_blank(n));
+            if awards.is_empty()
+                && !boxed_awards
+                && content
+                && !kids.into_iter().any(is_when)
+                && !text_nodes.iter().any(|&n| self.rd.is_when_node(n))
+            {
+                self.warn_for_answer_content_of(el, true, true, added);
+            }
+        }
         if text_answer && !several {
             let forms: Vec<_> = awards
                 .iter()
                 .filter_map(|&a| self.rd.award_form(&self.ar, t, a).ok())
                 .collect();
             self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
-            // Content beside a `forAnswer` input is compared with the
-            // `<textInput>` the answer adds (ANSWERS-1.3, #3667).
-            if inputs.is_empty() && !self.rd.for_answer(t, e).is_empty() && considered.is_empty() {
-                for form in forms.iter().filter(|f| f.when.is_none()) {
-                    self.warn_for_answer_content_of(form.el, true, false, "textInput");
-                }
-                if !text_nodes.is_empty() && !text_nodes.iter().any(|&n| self.rd.is_when_node(n)) {
-                    self.warn_for_answer_content_of(el, true, true, "textInput");
-                }
-            }
             return self.plan_text_answer(t, e, el, text_child, &inputs, &awards);
         }
         if boolean_answer && !several {
@@ -1552,12 +1580,13 @@ impl<'a> Planning<'a> {
                 .find_map(|&el| d.attr(el, name).map(|at| (el, at)))?;
             let text = self.rd.attr_text(at);
             if text.is_none() {
-                self.ar.warn(
+                self.ar.warn_with(
                     el,
                     "cells-unsupported-attribute",
                     &format!(
                         "attribute '{name}' given by a reference is not supported on <award> in this core: feedback is read when the document is compiled, so the award shows none"
                     ),
+                    crate::diagnostics::given_by_reference(name, "award").into(),
                 );
             }
             text

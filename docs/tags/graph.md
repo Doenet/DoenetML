@@ -95,8 +95,8 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
 ```
 
 ```yaml case
@@ -159,8 +159,8 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
 ```
 
 ### graph.crossed-bounds: bounds that cross are kept as written, with a warning at the graph
@@ -253,9 +253,9 @@ expectedFailures:
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<graph name=\"g\" xMin=\"$n\"/>"'
-            - 'after the load: unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
-            - 'after step 2 (typeMath): unexpected info cells-bound-default at "xMin=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "xMin=\"$n\""'
 ```
 
 ## Navigation
@@ -1352,7 +1352,7 @@ expectedFailures:
         reason: "the grid is split at spaces only: no grid, with a warning"
         fails:
             - "after the load: renders g: grid"
-            - 'after the load: unexpected error cells-bad-keyword at "grid=\"1,2\""'
+            - 'after the load: unexpected error doenet-w0119 at "grid=\"1,2\""'
 ```
 
 ```yaml case
@@ -1545,10 +1545,10 @@ expectedFailures:
         reason: "a grid with a comma is not read"
         fails:
             - "after the load: renders k: grid"
-            - 'after the load: unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
-            - 'after step 1 (setBoolean): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
-            - 'after step 2 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
-            - 'after step 3 (typeText): unexpected error cells-bad-keyword at "grid=\"pi / 2, 1\""'
+            - 'after the load: unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
+            - 'after step 1 (setBoolean): unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
+            - 'after step 2 (typeText): unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
+            - 'after step 3 (typeText): unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
             - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
             - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
@@ -2015,8 +2015,8 @@ expectedFailures:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
         reason: "the info is decided at compile and there from the start for good (ADR 0013), not only while the input isn't a number"
         fails:
-            - 'after the load: unexpected info cells-bound-default at "xMax=\"$n\""'
-            - 'after step 1 (typeMath): unexpected info cells-bound-default at "xMax=\"$n\""'
+            - 'after the load: unexpected info cells-setting-default at "xMax=\"$n\""'
+            - 'after step 1 (typeMath): unexpected info cells-setting-default at "xMax=\"$n\""'
 ```
 
 ### graph.layout: `displayMode` and `horizontalAlign` place a graph on the page
