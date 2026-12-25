@@ -1019,9 +1019,10 @@ pub(crate) fn operands_of(
                     None => ValueKind::Number,
                 },
                 Some(ValueKind::List) => {
-                    return Err(Error::Unsupported(format!(
+                    let error = Error::Unsupported(format!(
                         "a whole list as one operand of a <{tag}>: its entries are not spliced"
-                    )));
+                    ));
+                    return Err(ctx.need_live_lists(*p, error));
                 }
                 Some(k) => k,
             },

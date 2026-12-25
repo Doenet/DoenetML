@@ -9,10 +9,10 @@
     },
     "reference/curve.mdx#b459bbc9c7": {
         "ref": "#3163",
-        "reason": "doenet-w0104: unknown reference '$_curve1'"
+        "reason": "doenet-e0104: unknown reference '$_curve1'"
     },
     "reference/curve.mdx#bdd0bba1ef": {
         "ref": "#3163",
-        "reason": "doenet-w0104: unknown reference '$_curve1'"
+        "reason": "doenet-e0104: unknown reference '$_curve1'"
     }
 }

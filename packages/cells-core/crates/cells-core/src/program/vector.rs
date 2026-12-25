@@ -2811,6 +2811,12 @@ impl VecOp {
         matches!(self, VecOp::Choose { .. } | VecOp::ChooseY { .. })
     }
 
+    /// Whether it is a point's constraints: a coordinate that is no number
+    /// stays as it is, a symbolic number too, forward and back (ADR 0139).
+    pub fn constrains(&self) -> bool {
+        matches!(self, VecOp::Constrain { .. })
+    }
+
     /// The input a `Choose` picks while its choice cell holds `choice`, by
     /// position among its inputs; none for any other operator, or a
     /// choice that picks no branch.
@@ -3537,8 +3543,9 @@ impl VecOp {
                 let (x, y) = if axis == 3 {
                     (x, y)
                 } else {
-                    let (x, y, _) = super::constrain::apply(x, y, &inp[2..n_in as usize]);
-                    (x, y)
+                    let (to_x, to_y, _) = super::constrain::apply(x, y, &inp[2..n_in as usize]);
+                    let kept = |asked: f64, to: f64| if to.is_nan() { asked } else { to };
+                    (kept(x, to_x), kept(y, to_y))
                 };
                 if axis != 2 {
                     out.write(inputs[0], x);

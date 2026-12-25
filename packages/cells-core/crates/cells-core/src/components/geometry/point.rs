@@ -437,6 +437,8 @@ pub(super) fn plan_as(
                 None => Wire::own(dims),
             };
             let z = if overrides_given[2] {
+                // Read all the same: a triple is read at its three.
+                wiring.hidden(Source::coord(p, 2));
                 z
             } else {
                 Wire::from(Source::coord(p, 2))

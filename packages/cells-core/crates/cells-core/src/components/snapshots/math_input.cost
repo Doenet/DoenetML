@@ -27,3 +27,6 @@ list written with a reference is an error, and the input is plain: cells 27 · e
 a prefill of math with references is followed until an entry: cells 50 · essential 23 · constant 11 · instrs 16 · components 4
 bound to a symbolic coordinate, typing writes it: cells 26 · essential 8 · constant 14 · instrs 4 · components 3
 bound to a boolean, or starting as one, it is a blank with a warning: cells 47 · essential 21 · constant 14 · instrs 12 · components 8
+bound to a point over a number, an entry that is no number is refused whole: cells 48 · essential 20 · constant 14 · instrs 14 · components 7
+bound to a coordinate on a grid, an entry that is no number is taken: cells 35 · essential 8 · constant 14 · instrs 9 · components 4
+bound to an extend or a copy of a math that is a number, an entry is written: cells 38 · essential 14 · constant 13 · instrs 11 · components 7

@@ -108,6 +108,15 @@ impl<'a> Planning<'a> {
         {
             splice = Splice::Entries(n);
         }
+        // Among a list's or an operator's children the entries are as many
+        // as the one named has: its list has a live length then.
+        if splice == Splice::Value && (ty.list_entry().is_some() || ty.reduces()) && !points {
+            let error = self.need_live_lists(t, p, Error::Unsupported(String::new()));
+            if matches!(error, Error::NeedLiveLists { .. }) {
+                let node = self.rd.own_row(t, e).node;
+                self.boxes.fail(error, Some(node));
+            }
+        }
         if splice != Splice::Value {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
@@ -191,12 +200,11 @@ impl<'a> Planning<'a> {
         if k <= n as i64 {
             return None;
         }
-        let has = match n {
-            0 => "has no items".to_string(),
-            1 => "has 1 item".to_string(),
-            n => format!("has {n} items"),
-        };
-        Some((node, self.rd.past_made(node, rt, x, k, has)))
+        Some((
+            node,
+            self.rd
+                .past_made(node, rt, x, k, crate::error::Holds::Items(n)),
+        ))
     }
 
     /// Whether reference `p` of template `t` is a literal index past the
@@ -593,11 +601,58 @@ impl<'a> Planning<'a> {
     }
 
     /// The type of the one list reference `p` of template `t` names whole
-    /// by an index into a repeat ([`Self::indexed_list`]).
+    /// by an index into a repeat ([`Self::indexed_list`]), or by any into
+    /// what a collect gathers.
     pub(super) fn names_indexed_list(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
-        let (rt, x) = self.indexed_list(t, p, false)?;
-        let ty = self.rd.referent_row(rt, x).component_type;
+        let ty = match self.indexed_list(t, p, false) {
+            Some((rt, x)) => self.rd.referent_row(rt, x).component_type,
+            None => self.gathered_type(t, p)?,
+        };
         (is_value_list(ty, false) || is_value_list(ty, true)).then_some(ty)
+    }
+
+    /// The type of the component reference `p` of template `t` names whole
+    /// by an index into a collect, last (`$c[$i]`).
+    fn gathered_type(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        (plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && matches!(plan.steps.last(), Some(Step::Item(Collection::Gathered, _))))
+        .then(|| self.rd.ref_target_type(&self.ar, t, p).ok().flatten())?
+    }
+
+    /// The lists an index only the run knows names one of, by reference
+    /// `p` of template `t`, for the next compile to give a live length
+    /// ([`Error::NeedLiveLists`]); `otherwise` where it names no such, or
+    /// one can't have one.
+    pub(super) fn need_live_lists(&self, t: TemplateId, p: RefId, otherwise: Error) -> Error {
+        let plan = &self.ar.refs[p.index()];
+        let lists = match (self.indexed_list(t, p, false), &plan.steps[..]) {
+            (Some(at), _) => vec![at],
+            (None, [Step::Elem(x), Step::Item(Collection::Gathered, _)]) => self
+                .rd
+                .gathered_lists(self.rd.template_up(t, plan.hops), *x)
+                .map_or_else(Vec::new, <[_]>::to_vec),
+            _ => Vec::new(),
+        };
+        let cap: Option<Vec<NodeId>> = lists
+            .into_iter()
+            .map(|(rt, x)| self.rd.referent_row(rt, x))
+            .filter(|row| row.component_type.live_len().is_none())
+            .map(|row| {
+                (row.node != NodeId::NONE
+                    && crate::components::values::list::capped_of(row.component_type).is_some())
+                .then_some(row.node)
+            })
+            .collect();
+        match cap {
+            Some(cap) if !cap.is_empty() => Error::NeedLiveLists {
+                cap,
+                otherwise: Box::new(otherwise),
+            },
+            _ => otherwise,
+        }
     }
 
     /// Reference `p` of template `t` by an index into a repeat whose
@@ -2965,8 +3020,13 @@ impl<'a> Planning<'a> {
             return self.ar.push_ref(one);
         }
         // Entry `k` of one iteration's list, or of one gathered.
-        if let Some((rt, x)) = self.indexed_list(t, p, false) {
-            let ty = self.rd.referent_row(rt, x).component_type;
+        let ty = match self.indexed_list(t, p, false) {
+            Some((rt, x)) => Some(self.rd.referent_row(rt, x).component_type),
+            None => self
+                .gathered_type(t, p)
+                .filter(|ty| ty.live_len().is_some()),
+        };
+        if let Some(ty) = ty {
             let mut plan = self.ar.refs[p.index()].clone();
             plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
             plan.entries.push(EntryIndex {

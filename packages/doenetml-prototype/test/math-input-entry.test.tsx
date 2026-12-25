@@ -143,8 +143,10 @@ test("an entry x2x^2/3 keeps x2x one symbol, as DoenetViewer's core reads it", a
     await act(async () => writeAndEnter("\\frac{x2x^{2}}{3}"));
     await settle();
     const text = container.querySelector("#t")!.textContent!.trim();
-    // One symbol `x2x`, squared, over 3; not `x·2·x²/3`.
-    expect(text.replace(/\s+/g, "")).toBe("x2x²/3");
+    // One symbol `x2x`, squared, over 3; not `x * 2 x^2/3`. A math input's
+    // text writes its scripts with `^`, as the JS core's `toString()` does
+    // (#3603, docs/tags/mathInput.md).
+    expect(text.replace(/\s+/g, "")).toBe("x2x^2/3");
 });
 
 test("after an entry the core takes, the next keystrokes edit it (a backspace isn't lost)", async () => {

@@ -1704,7 +1704,7 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list>'
-            - 'after the load: unexpected error doenet-w0104 at "$m2"'
+            - 'after the load: unexpected error doenet-e0104 at "$m2"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
@@ -3335,12 +3335,12 @@ expectedFailures:
         fails:
             - "after the load: renders M3: it is"
             - "after the load: renders M4: it is"
-            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M3\"'
-            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M4\"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
+            - 'after the load: unexpected error doenet-e0106 at "<point name=\"M3\"'
+            - 'after the load: unexpected error doenet-e0106 at "<point name=\"M4\"'
+            - 'after step 1 (drag): unexpected error doenet-e0106 at "<point name=\"M3\"'
+            - 'after step 1 (drag): unexpected error doenet-e0106 at "<point name=\"M4\"'
+            - 'after step 2 (drag): unexpected error doenet-e0106 at "<point name=\"M3\"'
+            - 'after step 2 (drag): unexpected error doenet-e0106 at "<point name=\"M4\"'
             - "after step 3 (drag): Error"
 ```
 
