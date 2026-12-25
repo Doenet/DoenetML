@@ -797,12 +797,20 @@ impl<'a> Planning<'a> {
             .steps
             .iter()
             .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
-        let other_type = plain_path
-            && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
-                ty != component_type
-                    && ty.structure_kind().is_none()
-                    && ty.type_decl() != crate::components::TypeDecl::ByElement
-            })
+        // A list extending a whole repeat, whose iterations may hold lists,
+        // is refused there too: a repeat stands for no one component.
+        let list_of_repeat = component_type.entry_row().is_some()
+            && self
+                .rd
+                .static_target(&self.ar, t, extend)
+                .is_some_and(|(rt, x)| matches!(self.rd.own_row(rt, x).body, Body::Repeat { .. }));
+        let other_type = (list_of_repeat
+            || plain_path
+                && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
+                    ty != component_type
+                        && ty.structure_kind().is_none()
+                        && ty.type_decl() != crate::components::TypeDecl::ByElement
+                }))
             && !of_prop;
         // A referent typed from what is written in it that holds no
         // components (a `<selectFromSequence>`, a `<sort>`): its props are
