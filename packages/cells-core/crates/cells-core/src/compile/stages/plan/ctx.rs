@@ -1258,14 +1258,22 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether a reference to the element alone (`$m`, or an extend of
-    /// it) is written anywhere: one with its name as its whole path. Over
-    /// the document, not resolved, so it may plan what no one reads.
+    /// it), or to the list of components it is an item of, is written
+    /// anywhere: one with its name as its whole path. Over the document,
+    /// not resolved, so it may plan what no one reads.
     pub(crate) fn named_by_bare_reference(&self) -> bool {
-        let name = self.elem().name;
+        let list = self
+            .p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .map(|(_, _, row)| row)
+            .filter(|row| row.component_type.plays(Role::ItemList));
+        let names = [Some(self.elem().name), list.map(|row| row.name)];
+        let named = |name: StrId| name != StrId::NONE && names.contains(&Some(name));
         let d = self.p.rd.dast;
-        name != StrId::NONE
+        names.iter().flatten().any(|&name| name != StrId::NONE)
             && (0..d.len()).map(NodeId::from_index).any(|n| {
-                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if *part == name)
+                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if named(*part))
             })
     }
 
@@ -1931,6 +1939,49 @@ impl<'a> PlanCtx<'_, 'a> {
     /// case. None for any other reference.
     pub(crate) fn stand_in(&mut self, p: RefId) -> Option<RefId> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
+    }
+
+    /// The one value the conditional reference `p` names bare shows, no
+    /// list, whichever case is shown (CHOICES-1.8).
+    pub(crate) fn value_shown(&mut self, p: RefId) -> Option<RefId> {
+        let q = self.p.rd.shown_by_choice(&mut self.p.ar, self.t, p)?;
+        self.is_one_argument(q).then_some(q)
+    }
+
+    /// The list the conditional reference `p` names bare shows, each case
+    /// holding one, all of a length; None for anything else.
+    pub(crate) fn list_shown(&mut self, p: RefId) -> Option<RefId> {
+        self.p.list_shown(self.t, p)
+    }
+
+    /// Whether reference `p`, given to a function, is one argument: an
+    /// entry, a value or a point, no list or collection (LISTS-1.7).
+    pub(crate) fn is_one_argument(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        let ar = &self.p.ar;
+        matches!(
+            rd.ref_value_kind(ar, self.t, p),
+            Some(k) if k != ValueKind::List
+        ) && !rd.names_a_list_value(ar, self.t, p)
+            && !rd.names_iterations(ar, self.t, p, false)
+            && !rd.names_a_collect(ar, self.t, p)
+    }
+
+    /// The items of the list of `<m>`s reference `p` names whole, each a
+    /// math (REFERENCES-2.2); None for anything else.
+    pub(crate) fn maths_shown_by_items(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        use crate::components::types::StandsIn;
+        let items = self.p.item_refs(self.t, p)?;
+        let mut maths = Vec::with_capacity(items.len());
+        for q in items {
+            let ty = self.reference_type(q).ok()??;
+            let stands_in = ty.typing()?.stands_in?;
+            if !matches!(stands_in, StandsIn::Shows { prop: "math", .. }) {
+                return None;
+            }
+            maths.push(self.with_prop(q, "math").ok()?);
+        }
+        (!maths.is_empty()).then_some(maths)
     }
 
     /// Whether reference `p` reads what a conditional with no `<else>`
