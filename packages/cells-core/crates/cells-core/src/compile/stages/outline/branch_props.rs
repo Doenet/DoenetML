@@ -284,11 +284,12 @@ impl Outlining<'_> {
     /// names, where a list reads that name whole (`<list extend="$cc.x"/>`,
     /// LISTS-1.8, #3840): `<list extend="$x"/>` in each, not shown. Where
     /// each names a list of values, those are read as they are.
-    pub(super) fn make_case_lists(&mut self) {
+    pub(super) fn make_case_lists(&mut self, from: usize) {
         let d = self.dast;
         let Some(made) = d.case_lists() else {
             return;
         };
+        self.make_whole_lists(&made.wholes, from);
         let single: Vec<StrId> = (made.lists.iter())
             .filter_map(|(path, _)| match path[..] {
                 [name] => Some(name),
@@ -296,11 +297,12 @@ impl Outlining<'_> {
             })
             .collect();
         for name in single {
-            for cid in (0..self.settled.choices.len()).map(ChoiceId::from_index) {
+            for cid in (from..self.settled.choices.len()).map(ChoiceId::from_index) {
                 self.make_ordered_list(cid, name);
                 self.make_named_value(cid, name);
             }
         }
+        self.make_lists_of_copies(from);
         let refused = self.refused_refs();
         // Where each reference a list reads is written.
         let mut readers = Vec::new();
@@ -339,7 +341,88 @@ impl Outlining<'_> {
             self.ar.truncate_refs(n);
             let Some((cid, path)) = named else { continue };
             if !self.settled.case_lists.contains_key(&(cid, path.clone())) {
-                self.make_case_list(cid, path);
+                self.make_case_list(cid, path, false);
+            }
+        }
+    }
+
+    /// Make in each choice from `from` on, a copy of one before it (a module
+    /// copy's), the lists made in that one's cases.
+    fn make_lists_of_copies(&mut self, from: usize) {
+        for k in from..self.settled.choices.len() {
+            let node_of = |cid: usize| {
+                let (t, e) = self.settled.choices[cid].at;
+                let el = &self.outlined(t).elems[e.index()];
+                match el.source {
+                    NodeId::NONE => el.node,
+                    of => of,
+                }
+            };
+            let node = node_of(k);
+            let mut paths: Vec<Box<[NameId]>> = (self.settled.case_lists.keys())
+                .filter(|(cid, path)| {
+                    !path.is_empty() && cid.index() < from && node_of(cid.index()) == node
+                })
+                .map(|(_, path)| path.clone())
+                .collect();
+            paths.order();
+            paths.dedup();
+            for path in paths {
+                self.make_case_list(ChoiceId::from_index(k), path, true);
+            }
+        }
+    }
+
+    /// Make in each case of the conditionals `wholes`, read whole as lists,
+    /// the list of what it holds, under one name; in each choice made of one
+    /// (a repeat's, a module copy's).
+    fn make_whole_lists(&mut self, wholes: &[crate::dast::WholeCases], from: usize) {
+        for whole in wholes {
+            let mut choices = Vec::new();
+            for tpl in &self.settled.templates {
+                let made_of = |el: &&Elem| [el.node, el.source].contains(&whole.choice);
+                for el in tpl.elems.iter().filter(made_of) {
+                    if let Body::Choice(cid) = el.body
+                        && cid.index() >= from
+                        && !choices.contains(&cid)
+                    {
+                        choices.push(cid);
+                    }
+                }
+            }
+            for cid in choices {
+                let def = &self.settled.choices[cid.index()];
+                if !def.reactive || def.branches.len() != whole.cases.len() {
+                    continue;
+                }
+                let branches = def.branches.clone();
+                let rd = self.rd();
+                let held: Option<Vec<Option<ElemId>>> = (branches.iter().zip(&whole.cases))
+                    .map(|(&b, &(_, by_name))| {
+                        if !by_name {
+                            return Some(None);
+                        }
+                        let mut x = rd.one_elem(b)?;
+                        // The group the parser puts it in.
+                        while let Some(k) = rd.one_held(b, x) {
+                            x = k;
+                        }
+                        Some(Some(x))
+                    })
+                    .collect();
+                let Some(held) = held else { continue };
+                let name = self.made_name(whole.held.clone());
+                let list = self.made_name(format!("..{}", whole.held));
+                for ((&b, x), &(node, _)) in branches.iter().zip(held).zip(&whole.cases) {
+                    if let Some(x) = x {
+                        let by_scope = &mut self.settled.names.by_scope;
+                        by_scope.insert((b, ROOT_SCOPE, name), x);
+                    }
+                    let l = self.add_elem(b, node, ROOT_SCOPE);
+                    let by_scope = &mut self.settled.names.by_scope;
+                    by_scope.insert((b, ROOT_SCOPE, list), l);
+                }
+                self.settled.case_lists.insert((cid, Box::new([])), list);
             }
         }
     }
@@ -359,8 +442,21 @@ impl Outlining<'_> {
         let made = std::mem::take(&mut self.settled.case_lists);
         #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
         for ((cid, path), id) in made {
-            if self.rd().iface_collection(cid, &path).is_some() {
+            let kept = match path.is_empty() {
+                // What the cases hold: lists of values of types that join.
+                true => self.rd().lists_of_one_type(cid, id),
+                false => self.rd().iface_collection(cid, &path).is_some(),
+            };
+            if kept {
                 self.settled.case_lists.insert((cid, path), id);
+            } else if path.is_empty() {
+                // What was planned to those names the conditional.
+                for plan in &mut self.ar.refs {
+                    if matches!(plan.steps.last(), Some(Step::Iface(c, p)) if *c == cid && **p == [id])
+                    {
+                        plan.steps.pop();
+                    }
+                }
             }
         }
     }
@@ -516,8 +612,9 @@ impl Outlining<'_> {
         );
     }
 
-    /// [`Self::make_case_lists`] for interface path `path` of choice `cid`.
-    fn make_case_list(&mut self, cid: ChoiceId, path: Box<[NameId]>) {
+    /// [`Self::make_case_lists`] for interface path `path` of choice `cid`,
+    /// `copied` from one they are made in.
+    fn make_case_list(&mut self, cid: ChoiceId, path: Box<[NameId]>, copied: bool) {
         let d = self.dast;
         let branches = self.settled.choices[cid.index()].branches.clone();
         // A `<list>` is of a type only once the lists settle.
@@ -539,10 +636,11 @@ impl Outlining<'_> {
         if !all || unlike {
             return;
         }
-        let structural = branches.iter().any(|&b| {
-            matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
+        let structural = copied
+            || branches.iter().any(|&b| {
+                matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
                 if !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
-        });
+            });
         let list = d.case_lists().and_then(|made| {
             made.lists.iter().find(|(names, _)| {
                 names.len() == path.len()

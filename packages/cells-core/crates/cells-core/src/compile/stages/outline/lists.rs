@@ -67,8 +67,21 @@ impl Outlining<'_> {
         let type_of = |&(b, x): &(TemplateId, ElemId)| -> ComponentType {
             self.outlined(b).elems[x.index()].component_type
         };
-        let types: Vec<ComponentType> = lists.iter().map(type_of).collect();
-        let Some(j) = crate::components::types::join_lists(&types) else {
+        // One made for a case that holds nothing is of the others' type.
+        let empty = |&(b, x): &(TemplateId, ElemId)| {
+            let node = self.outlined(b).elems[x.index()].node;
+            self.dast.is_case_list_node(node)
+                && self.dast.children(node).is_empty()
+                && self.dast.attrs(node).next().is_none()
+        };
+        let some = lists.iter().any(&empty);
+        let types: Vec<ComponentType> =
+            (lists.iter().filter(|at| !empty(at)).map(type_of)).collect();
+        let j = match types[..] {
+            [first, ..] if some && types.iter().all(|&ty| ty == first) => Some(first),
+            _ => crate::components::types::join_lists(&types),
+        };
+        let Some(j) = j else {
             return Vec::new();
         };
         let unlike = lists.into_iter().filter(|at| type_of(at) != j);
