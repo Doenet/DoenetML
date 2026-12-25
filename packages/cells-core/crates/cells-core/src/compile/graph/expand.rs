@@ -751,7 +751,17 @@ impl<'c> Stamp<'c> {
         // The cases what it gathers sits in, by whether each is shown.
         let mut gates: Vec<GraphNode> = Vec::new();
         match at {
-            At::Comp(root) => self.descendants(root, component_type, &mut found, &mut gates),
+            At::Comp(root) => {
+                self.descendants(root, component_type, &mut found, &mut gates);
+                // A container named in a case (`$cc.g`) is gathered from
+                // while the case is shown.
+                if !found.is_empty()
+                    && let Some(case) = self.case_naming(from, root)
+                    && !gates.contains(&case)
+                {
+                    gates.push(case);
+                }
+            }
             At::Iter(s) => {
                 for root in self.root_children(s) {
                     if self.component_type(root) == component_type {
@@ -875,6 +885,24 @@ impl<'c> Stamp<'c> {
             .gates
             .extend(gates.into_iter().map(|g| (g, made.clone())));
         self.collected.insert((t, e), (copies, follows));
+    }
+
+    /// Whether the case reference `from` reads `root` in is shown, when it
+    /// reads it through one ([`Step::InOption`]).
+    fn case_naming(&self, from: RefId, root: Comp) -> Option<GraphNode> {
+        let c = self.c;
+        let steps = &c.plans.refs[from.index()].steps;
+        let b = steps.iter().rev().find_map(|s| match s {
+            Step::InOption(b) => Some(*b),
+            _ => None,
+        })?;
+        let (ct, ce) = c.plans.templates[b.index()].parent?;
+        self.children(Comp::Elem(ct, ce)).into_iter().find_map(|k| {
+            let active = self.component_type(k).gate_prop()?;
+            self.children(k)
+                .contains(&root)
+                .then(|| self.slot(k, active))
+        })
     }
 
     /// Refuses each element that read collect `e` of template `t` as a
