@@ -1620,6 +1620,10 @@ pub struct Flags {
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
     /// (`symbolic` false).
     pub evaluated_numerically: bool,
+    /// Text or a reference written in it is read as nothing, though its
+    /// definition doesn't show it: a value is entered in it, or its items
+    /// are its children. So an extend with either is refused (#4518).
+    pub reads_no_text: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

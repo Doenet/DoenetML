@@ -823,12 +823,6 @@ expectedFailures:
         fails:
             - 'no warning at "triggerWith=\"$a\""'
             - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
-    cells:
-        ref: "#4114"
-        reason: "the ignored triggers are silent: no warning"
-        fails:
-            - 'no warning at "triggerWith=\"$a\""'
-            - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
 ```
 
 ```yaml case
@@ -870,14 +864,6 @@ steps:
           diagnostics: *w
 expectedFailures:
     js:
-        ref: "#4114"
-        reason: "the ignored triggers are silent: no warning"
-        fails:
-            - 'after the load: no warning at "triggerWith=\"$a\""'
-            - 'after step 1 (click): no warning at "triggerWith=\"$a\""'
-            - 'after step 2 (setBoolean): no warning at "triggerWith=\"$a\""'
-            - 'after step 3 (click): no warning at "triggerWith=\"$a\""'
-    cells:
         ref: "#4114"
         reason: "the ignored triggers are silent: no warning"
         fails:

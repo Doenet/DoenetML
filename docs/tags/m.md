@@ -111,14 +111,6 @@ expectedFailures:
             - 'after the load: no warning at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
             - 'after the load: no warning at "<me>z = <answer>1</answer></me>"'
             - 'after the load: no warning at "<mrow>w = <answer>2</answer></mrow>"'
-    cells:
-        ref: "#4413"
-        reason: "nothing of the answer is drawn, but there is no warning"
-        fails:
-            - 'after the load: no warning at "<m>x = <answer>5</answer></m>"'
-            - 'after the load: no warning at "<m>y = <answer><mathInput/><award>5</award></answer></m>"'
-            - 'after the load: no warning at "<me>z = <answer>1</answer></me>"'
-            - 'after the load: no warning at "<mrow>w = <answer>2</answer></mrow>"'
 ```
 
 ```yaml case

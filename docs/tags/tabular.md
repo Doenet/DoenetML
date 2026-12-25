@@ -706,7 +706,7 @@ expectedFailures:
             - 'after step 1 (setBoolean): no info at "<column><conditionalContent'
             - 'after step 1 (setBoolean): unexpected warning doenet-w0266 at "<column><conditionalContent'
     cells:
-        ref: "#4024"
+        ref: "#4024, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no diagnostic for the cells of a column"
         fails:
             - 'after step 1 (setBoolean): no info at "<column><conditionalContent'

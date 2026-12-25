@@ -1871,6 +1871,23 @@ impl<'a> Outlining<'a> {
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
     }
 
+    /// The literal `type` of list element `n`, or, when it writes none, of
+    /// the list it is a copy or an extend of, by its names (COPIES-1.1).
+    fn list_type_written(&self, n: NodeId) -> Option<String> {
+        let d = self.dast;
+        let mut at = n;
+        for _ in 0..32 {
+            if let Some(a) = d.attr_peek(at, "type") {
+                return self.rd().attr_text(a);
+            }
+            let a = ["extend", "copy", "copyWithState"]
+                .iter()
+                .find_map(|name| d.attr_peek(at, name))?;
+            at = self.named_by(at, a, d.str(at)).ok()??;
+        }
+        None
+    }
+
     /// Whether `n` is written, with a name, in a child only `parent`
     /// reads ([`Self::named_in_members`]).
     fn in_a_member(&self, t: TemplateId, parent: ElemId, n: NodeId) -> bool {
@@ -1945,9 +1962,7 @@ impl<'a> Outlining<'a> {
             // A `<list>` settles later as the list of its literal `type`.
             if let Some(crate::components::Settle::ListByEntry(settle)) = holder.def().settle
                 && el.node != NodeId::NONE
-                && let Some(written) = d
-                    .attr_peek(el.node, "type")
-                    .and_then(|a| self.rd().attr_text(a))
+                && let Some(written) = self.list_type_written(el.node)
                 && let Ok(settled) = settle(Some(&written), &[])
             {
                 holder = settled.ty;
