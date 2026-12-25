@@ -1410,7 +1410,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::Substitute { post } => {
-            out[0] = match (handle(v(0)), handle(v(1)), handle(v(2))) {
+            // A blank replacement, an empty input's, takes the match's
+            // place as one written does (VALUES-2.3).
+            let with = handle(v(2)).or_else(|| handle(v(1)).map(|_| engine.math_of_text("")));
+            out[0] = match (handle(v(0)), handle(v(1)), with) {
                 (Some(h), Some(m), Some(r)) => {
                     let h = crate::sym::math_ops::substitute(engine, h, m, r);
                     post.apply(engine, h).to_value()
