@@ -86,3 +86,19 @@ fn a_pie_sends_a_style_for_each_slice() {
     assert_eq!(styles.len(), 3);
     assert_ne!(styles[0]["lineColor"], styles[1]["lineColor"]);
 }
+
+/// Framed as the current core frames it, whatever is written.
+#[test]
+fn a_chart_of_a_type_sends_its_frame() {
+    let c = sent(r#"<chart type="bar" decorative>1 2</chart>"#);
+    assert_eq!(c["width"]["size"], json!(425.0));
+    assert_eq!(c["aspectRatio"], json!(1.5));
+    assert_eq!(c["showBorder"], json!(true));
+    assert_eq!(c["displayMode"], json!("block"));
+    assert_eq!(c["horizontalAlign"], json!("center"));
+    assert_eq!(c.get("barWidth"), None);
+    let c =
+        sent(r#"<chart type="bar" displayMode="Inline" horizontalAlign="q" decorative>1</chart>"#);
+    assert_eq!(c["displayMode"], json!("inline"));
+    assert_eq!(c["horizontalAlign"], json!("center"));
+}

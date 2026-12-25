@@ -81,18 +81,35 @@ fn chart_styles(r: &mut Reader<'_>, c: CompIdx, n: f64, series: &[Value], out: &
     }
 }
 
-/// What a chart's drawing reads beside its data, each only where it is not
-/// the current core's default, which the drawing has too.
+/// What a chart's drawing reads beside its data: how it is framed, as a
+/// graph's, and, only where written, the rest. The drawing has the current
+/// core's defaults; its frame has none of a chart's.
 fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
-    for (name, default) in [("aspectRatio", 1.5), ("barWidth", 0.8)] {
-        let v = r.num(c, name);
-        if v.is_finite() && v != default {
-            out.insert(name.into(), num(v));
-        }
+    if out["chartType"].is_null() {
+        return;
     }
-    let width = r.num(c, "width");
-    if width.is_finite() && width != 425.0 {
-        out.insert("width".into(), json!({ "size": width, "isAbsolute": true }));
+    out.insert(
+        "width".into(),
+        json!({ "size": r.num(c, "width"), "isAbsolute": true }),
+    );
+    out.insert("aspectRatio".into(), r.num(c, "aspectRatio").into());
+    let show = super::graph::flag_or(r.doc, c, "showBorder", true);
+    out.insert("showBorder".into(), show.into());
+    let modes: [(&str, &[&str]); 2] = [
+        ("displayMode", &["block", "inline"]),
+        ("horizontalAlign", &["center", "left", "right"]),
+    ];
+    for (name, valid) in modes {
+        let written = r.doc.attr_through(c, name).unwrap_or_default();
+        let mode = valid
+            .iter()
+            .find(|v| written.trim().eq_ignore_ascii_case(v))
+            .unwrap_or(&valid[0]);
+        out.insert(name.into(), (*mode).into());
+    }
+    let bar_width = r.num(c, "barWidth");
+    if bar_width.is_finite() && bar_width != 0.8 {
+        out.insert("barWidth".into(), bar_width.into());
     }
     for (name, cell) in [
         ("xMin", "xMinWritten"),
@@ -131,15 +148,6 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             let latex = super::inputs::label_has_latex(&text);
             out.insert(format!("{tag}HasLatex"), latex.into());
             out.insert(tag.into(), text.into());
-        }
-    }
-    if r.doc.attr_through(c, "showBorder").is_some() {
-        let show = super::graph::flag_or(r.doc, c, "showBorder", true);
-        out.insert("showBorder".into(), show.into());
-    }
-    for name in ["displayMode", "horizontalAlign"] {
-        if let Some(text) = r.doc.attr_through(c, name) {
-            out.insert(name.into(), text.trim().to_lowercase().into());
         }
     }
     let title = r.text(c, "title");

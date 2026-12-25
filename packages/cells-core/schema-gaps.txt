@@ -179,8 +179,6 @@ pretzel@displayDigitsForResponses  #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #4191
-series@x                           #2866
-series.x                           #2866
 slider@type                        #2866
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
