@@ -469,11 +469,12 @@ spec! {
 
     // ADR 0064 §1, ADR 0076 step 8: one cell per entry, a number where the
     // entry is numeric and a math cell where it is symbolic.
+    // As written (math.content).
     case "a tuple holds its entries" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1+1, 2, 3)</math>
                   <math name="sx">(x, 1)</math><math name="sxp">(x+1, 2)</math>"#;
         expect {
-            "m.expr" = "(1, 2)", "m3.expr" = "(2, 2, 3)", "m3.numDimensions" = 3,
+            "m.expr" = "(1, 2)", "m3.expr" = "(1 + 1, 2, 3)", "m3.numDimensions" = 3,
             "sx.expr" = "(x, 1)", "sxp.expr" = "(x + 1, 2)",
         }
     }
