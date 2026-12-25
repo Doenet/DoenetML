@@ -2200,9 +2200,9 @@ impl Engine {
     /// `h` as a function applied again and again takes it (a
     /// `<functionIterates>`): an exact number of over
     /// [`MAX_EXACT_BITS`] bits its decimal, as the current core's is once
-    /// it is that large, since `x(1-x)` doubles its digits each time; none
-    /// for an expression of over [`MAX_INPUT_NODES`] nodes, which `x(1-x)`
-    /// doubles too.
+    /// it is that large, since `x(1-x)` doubles its digits each time. An
+    /// expression of over [`crate::limits::MAX_INPUT_NODES`] nodes, which `x(1-x)` doubles
+    /// too, is its number, and none where a symbol leaves it without one.
     pub(crate) fn bounded_input(&mut self, h: Handle) -> Option<Handle> {
         use me::num::BigNumber;
         fn nodes(e: &Expr, left: &mut usize) -> bool {
@@ -2221,7 +2221,11 @@ impl Engine {
             }
             return Some(h);
         }
-        nodes(e, &mut { MAX_INPUT_NODES }).then_some(h)
+        if nodes(e, &mut { crate::limits::MAX_INPUT_NODES }) {
+            return Some(h);
+        }
+        let v = self.evaluate(h, None);
+        v.is_finite().then(|| self.num(v))
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at
@@ -3261,9 +3265,6 @@ pub(crate) fn number_text(v: f64) -> String {
 
 /// The most bits an exact number a function is evaluated at has.
 const MAX_EXACT_BITS: u64 = 128;
-
-/// The most nodes an expression a function is evaluated at has.
-const MAX_INPUT_NODES: usize = 4096;
 
 /// The symbol a cell leaf becomes: `cellN<i>` for a numeric cell, `cellM<i>`
 /// for a math cell.

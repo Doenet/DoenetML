@@ -670,6 +670,54 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
+    /// How many nodes expression `id` has, and in `uses` how many of them
+    /// are each of the symbols `of`.
+    pub(crate) fn size(&self, id: ExprId, of: &[String], uses: &mut [usize]) -> usize {
+        1 + match self.get(id) {
+            Expr::Sym(s) => {
+                if let Some(j) = of.iter().position(|v| v == s) {
+                    uses[j] += 1;
+                }
+                0
+            }
+            Expr::Num(_) | Expr::Cell(_) => 0,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => self.size(*a, of, uses) + self.size(*b, of, uses),
+            Expr::Neg(a) => self.size(*a, of, uses),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().map(|&a| self.size(a, of, uses)).sum(),
+        }
+    }
+
+    /// Whether expression `id` is linear in the symbols `of`, its
+    /// coefficients numbers, so that it put in for them is linear too.
+    pub(crate) fn is_linear(&self, id: ExprId, of: &[String]) -> bool {
+        let number = |id: ExprId| {
+            let mut syms = Vec::new();
+            self.symbols(id, &mut syms);
+            syms.is_empty()
+        };
+        match self.get(id) {
+            Expr::Num(_) | Expr::Cell(_) | Expr::Sym(_) => true,
+            Expr::Add(a, b) | Expr::Sub(a, b) => self.is_linear(*a, of) && self.is_linear(*b, of),
+            Expr::Mul(a, b) => {
+                number(*a) && self.is_linear(*b, of) || number(*b) && self.is_linear(*a, of)
+            }
+            Expr::Div(a, b) => number(*b) && self.is_linear(*a, of),
+            Expr::Neg(a) => self.is_linear(*a, of),
+            _ => {
+                let mut uses = vec![0; of.len()];
+                self.size(id, of, &mut uses);
+                uses.iter().all(|&n| n == 0)
+            }
+        }
+    }
+
     /// Whether expression `id` reads no cell: math text with no reference.
     pub(crate) fn no_cells(&self, id: ExprId) -> bool {
         !self.any_cell(id, &|_| true)
@@ -1262,6 +1310,24 @@ pub(crate) fn bracket_parts(toks: &[Token]) -> Option<(Brackets, Vec<Vec<Token>>
     }
     let inner = toks.get(1..toks.len() - 1)?;
     Some((brackets, split_top(inner, &Token::Comma)))
+}
+
+/// Whether math text `toks` is a polynomial in `vars` with decimal
+/// coefficients as it is written, whose value at a decimal is that
+/// decimal's: no fraction, root, function or constant (`1/3`, `pi`), which
+/// math keeps as it is.
+pub(crate) fn is_decimal_polynomial(toks: &[Token], vars: &[String]) -> bool {
+    let after_power = |i: usize| i > 0 && toks[i - 1] == Token::Op('^');
+    toks.iter().enumerate().all(|(i, tok)| match tok {
+        // Read as a number already.
+        Token::Num(n) if *n == std::f64::consts::PI => false,
+        Token::Num(n) => !after_power(i) || n.fract() == 0.0,
+        _ if after_power(i) => false,
+        Token::Ident(name) => vars.contains(name),
+        Token::Op(op) => matches!(op, '+' | '-' | '*' | '^'),
+        Token::Cell(_) | Token::LParen | Token::RParen | Token::Comma => true,
+        Token::Eq | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
+    })
 }
 
 /// Strip one pair of enclosing parentheses, if the whole token run is
