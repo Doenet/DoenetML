@@ -211,6 +211,7 @@ fn component_operands(
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
+    let mut text = false;
     for piece in children {
         match piece {
             ListPiece::Element(p) => written.push(*p),
@@ -219,12 +220,20 @@ fn component_operands(
                 Some(items) => written.extend(items),
                 None => written.push(*p),
             },
-            _ => return Ok(None),
+            _ => text = true,
         }
     }
     let mut refs = Vec::with_capacity(written.len());
+    // The tags of those with a value, and of content, where both are there.
+    let mut values: Vec<&'static str> = Vec::new();
+    let mut content: Vec<&'static str> = Vec::new();
     for p in written.iter() {
         let ty = ctx.reference_type(*p)?;
+        // Content is no value though it has one to read (an `<m>`'s math).
+        let is_content = ty.is_some_and(is_content);
+        if is_content {
+            content.extend(ty.map(|ty| ty.tag()));
+        }
         let component = ty.is_some_and(|ty| {
             ty.response().is_none()
                 && ty
@@ -239,16 +248,55 @@ fn component_operands(
             || (drawn
                 && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
         // A group of several is one component, kept whole (LISTS-2.5).
-        if drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p) {
+        let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p);
+        if kept || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none()) {
             refs.push(*p);
-            continue;
+        } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {
+            values.push(kind.named());
         }
-        if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
-            return Ok(None);
+    }
+    if text {
+        values.push("text");
+    }
+    // Content among values: items of more than one type.
+    if !content.is_empty() && !values.is_empty() {
+        let mut kinds = Vec::new();
+        for tag in values.into_iter().chain(content) {
+            let tag = format!("<{tag}>");
+            if !kinds.contains(&tag) {
+                kinds.push(tag);
+            }
         }
-        refs.push(*p);
+        return Err(Error::ListKindsMix {
+            tag: ctx.component_type().tag().into(),
+            kinds: kinds.join(", "),
+            args: Box::default(),
+        });
+    }
+    if text || refs.len() < written.len() {
+        return Ok(None);
     }
     Ok((!refs.is_empty()).then_some(refs))
+}
+
+/// Whether `ty` is content (LISTS-2.5), which a sort compares no value of,
+/// though one may be read of it (an `<m>`'s math).
+fn is_content(ty: ComponentType) -> bool {
+    ty.typing()
+        .is_some_and(|t| matches!(t.kind, crate::components::types::TypeKind::Content))
+        && ty.response().is_none()
+        && ty.list_entry().is_none()
+}
+
+/// The error of a `ty` of components without `sortByProp`.
+fn needs_a_prop(ty: ComponentType) -> Error {
+    Error::UnsupportedFor {
+        reason: "sortByProp",
+        message: format!(
+            "a <{}> of components without `sortByProp`: name the prop to sort them by",
+            ty.tag()
+        ),
+    }
 }
 
 /// A `<sort>` or `<shuffle>` of components (LISTS-2.5): no entries of
@@ -279,13 +327,7 @@ fn wire_components(
             .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
             .collect(),
         (false, None) => {
-            return Err(Error::UnsupportedFor {
-                reason: "sortByProp",
-                message: format!(
-                    "a <{}> of components without `sortByProp`: name the prop to sort them by",
-                    ty.tag()
-                ),
-            });
+            return Err(needs_a_prop(ty));
         }
     };
     if refs.len() > crate::limits::MAX_VEC_IN - 1 {
@@ -537,6 +579,16 @@ pub(crate) fn wire_order(
     let n = entries.len();
     let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
+    // Positions of content (an `<m>`), which has no value to sort by.
+    if out == Out::Indices && by_prop.is_none() {
+        for e in &entries {
+            if let ListEntry::Ref(p) = e
+                && ctx.reference_type(*p)?.is_some_and(is_content)
+            {
+                return Err(needs_a_prop(ty));
+            }
+        }
+    }
     let mut ops = operands_of(ctx, entries, pieces)?;
     let converted = how
         .r#type
