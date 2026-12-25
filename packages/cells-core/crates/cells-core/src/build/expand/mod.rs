@@ -1440,7 +1440,11 @@ impl<'c> Builder<'c> {
                     .holds_list_points()
                     && self.compiled.plans.templates[t.index()]
                         .plan(ElemId::from_index(e))
-                        .points_from_elsewhere() =>
+                        .points_from_elsewhere(
+                            self.compiled.plans.templates[t.index()]
+                                .row(ElemId::from_index(e))
+                                .copy,
+                        ) =>
                 {
                     // A point list that extends a list prop, whose points
                     // are synthesized, or a copy of a point list, whose

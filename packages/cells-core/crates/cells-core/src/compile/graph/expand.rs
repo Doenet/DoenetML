@@ -624,6 +624,12 @@ impl<'c> Stamp<'c> {
                     return;
                 }
                 // Its value is no copy of it (REFERENCES-1.3).
+                // A case is no component (REFERENCES-1.9): its name alone names
+                // nothing, whatever it tells about its condition.
+                if rt.plays(Role::CaseCondition) {
+                    self.fail(Error::UnknownName(self.display()));
+                    return;
+                }
                 if rt.def().flags.not_extendable && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::BannedFor {
                         reason: "names",

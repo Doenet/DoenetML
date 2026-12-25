@@ -1683,15 +1683,6 @@ steps:
       value: "2"
       expect:
           shows: "[2] 3.1416 2 2 2 2 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 1, 3 1, 3 a, 2 a, 2 (1, 2) (1, 2) 2, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 3 2 (1, 2) 3.1416 (1, 2) 2, 3.1416 3.1416, 2, 3.1416 3.1416 3.1416 3.1416 x x x x x"
-expectedFailures:
-    cells:
-        ref: "#4437, #3015"
-        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0106 at "$r[2].d.h"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$r[2].d.h"'
 ```
 
 ```yaml case
@@ -1744,17 +1735,6 @@ expect: { shows: "[false] x, 2 x ＿ | ＿" }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] x, 2 x x, 2 x x | x" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
-expectedFailures:
-    cells:
-        ref: "#4437"
-        reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0106 at "$cc.d.h"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0106 at "$cc.d.h"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0106 at "$cc.d.h"'
 ```
 
 ```yaml case
@@ -1818,43 +1798,24 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[3].d.h"'
             - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
     cells:
-        ref: "#4437, principles-alignment.md §4.3"
-        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
+        ref: "principles-alignment.md §4.3"
+        reason: "no value-driven diagnostic: an index that may pass a repeat's end says so while it does not"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$r[3].d.h"'
-            - 'after the load: no info at "$r[3].dd.h"'
-            - 'after the load: unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after the load: unexpected error doenet-e0106 at "$r[3].dd.h"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "$r[3].d.h"'
-            - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after step 3 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): no info at "$r[3].d.h"'
-            - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 4 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after step 4 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after step 5 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - "after step 6 (reload): shows"
-            - 'after step 6 (reload): unexpected error doenet-e0106 at "$r[3].d.h"'
-            - 'after step 6 (reload): unexpected error doenet-e0106 at "$r[3].dd.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].dd.h"'
 ```
 

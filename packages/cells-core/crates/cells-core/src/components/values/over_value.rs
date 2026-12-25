@@ -168,6 +168,9 @@ fn plan_over(
         true => (None, &pieces[..]),
         false => (extend, children),
     };
+    // A copy of a list with components written in it holds its clones of
+    // them (#4438), so it is a list of its pieces.
+    let extend = extend.filter(|_| children.is_empty());
     if let Some(p) = ctx.held_copy() {
         let list = match whole_list(ctx, wiring, p) {
             Some(list) => list,
