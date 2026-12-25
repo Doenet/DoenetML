@@ -340,6 +340,27 @@ impl Record {
         }
     }
 
+    /// A `Limit`: the number written, or the value followed, or the error
+    /// reading it met.
+    pub(crate) fn limit(&self, attr: Attr) -> Result<crate::components::Limit> {
+        use crate::components::Limit;
+        match self.get(attr) {
+            AttrValue::Literal(v) => v.clone().map(Limit::Written),
+            AttrValue::Scalar(v) => Ok(Limit::Live(v.clone())),
+            _ => Ok(Limit::Written(f64::INFINITY)),
+        }
+    }
+
+    /// Whether a `Limit` among the attributes of type `ty`, this record's,
+    /// follows a value.
+    pub(in crate::compile) fn limit_is_live(&self, ty: ComponentType) -> bool {
+        ty.def()
+            .attributes
+            .iter()
+            .zip(&self.values)
+            .any(|(decl, v)| matches!((decl.kind, v), (AttrKind::Limit, AttrValue::Scalar(_))))
+    }
+
     /// A `LiteralFlag`: none when absent, `Some(None)` when it is no
     /// literal.
     pub(crate) fn literal_flag(&self, attr: Attr) -> Option<Option<bool>> {
@@ -927,7 +948,7 @@ impl Reader<'_> {
         // A count written is its original's; only one read through a
         // reference may differ.
         let referenced = el.planned_as.def().attributes.iter().any(|decl| {
-            matches!(decl.kind, AttrKind::Literal { .. })
+            matches!(decl.kind, AttrKind::Literal { .. } | AttrKind::Limit)
                 && self
                     .dast
                     .attr_peek(node, decl.name)
@@ -986,7 +1007,7 @@ impl Reader<'_> {
     /// before any value is computed.
     fn literal_count(
         &self,
-        ar: &mut Arenas,
+        ar: &Arenas,
         t: TemplateId,
         scope: ElemId,
         a: AttrId,
@@ -1004,6 +1025,18 @@ impl Reader<'_> {
         let (tt, target) = self.literal_target(t, scope, m).ok_or_else(refused)?;
         let text = self.count_text(ar, tt, target).ok_or_else(refused)?;
         text.trim().parse::<f64>().map_err(|_| refused())
+    }
+
+    /// Whether attribute `a`, a list's `maxNumber`, follows a value: it is
+    /// no number written, nor a reference to one.
+    pub(in crate::compile) fn limit_follows(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        a: AttrId,
+    ) -> bool {
+        self.attr_text(a).is_none() && self.literal_count(ar, t, scope, a, "maxNumber").is_err()
     }
 
     /// The component the reference `m` names, read from `scope`, and the
@@ -1925,7 +1958,20 @@ impl Reader<'_> {
         };
         Ok(match decl.kind {
             AttrKind::Scalar => {
-                let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
+                // What an `<indexOf>` looks for among texts, and what a
+                // sequence of letters or maths runs from, by and to, are no
+                // numbers: their planners read the text. A coordinate is
+                // the math it writes, below.
+                let as_held = matches!(decl.name, "target" | "x" | "y" | "z")
+                    || matches!(decl.name, "from" | "to" | "step")
+                        && d.attr_peek(node, "type")
+                            .and_then(|a| self.attr_text(a))
+                            .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("number"));
+                let r = if as_held {
+                    self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))
+                } else {
+                    self.plan_scalar(ar, t, scope, d.attr_children(a))
+                };
                 let mut v = blank_on_bad_math(ar, r)?;
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
@@ -2044,7 +2090,12 @@ impl Reader<'_> {
                     {
                         AttrValue::Absent
                     }
-                    r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
+                    // An action's target is what it writes, no number.
+                    r if decl.name == "target" => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
+                    r => {
+                        let v = blank_on_bad_math(ar, r)?;
+                        AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
+                    }
                 }
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
@@ -2082,7 +2133,7 @@ impl Reader<'_> {
             AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
                 // A reference is bound, where it fits (ADR 0076 §4).
                 Some(_) => {
-                    let source = self.plan_scalar(ar, t, scope, d.attr_children(a))?;
+                    let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
                     self.fitted(ar, t, decl, source)
                 }
                 // A literal: a bare attribute is true; text that is no
@@ -2138,7 +2189,11 @@ impl Reader<'_> {
                     }
                 }
             }
-            AttrKind::Literal { .. } => {
+            AttrKind::Limit if self.limit_follows(ar, t, scope, a) => {
+                let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
+                AttrValue::Scalar(blank_on_bad_math(ar, r)?)
+            }
+            AttrKind::Literal { .. } | AttrKind::Limit => {
                 match self.literal_count(ar, t, scope, a, decl.name) {
                     // `NaN` written is no count (DIAGNOSTICS-2.8).
                     Ok(v) if v.is_nan() => {

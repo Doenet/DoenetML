@@ -3238,6 +3238,7 @@ impl<'a> SourceReader<'a> {
                             k + 1
                         ),
                         mark: m,
+                        args: Box::default(),
                     });
                 };
                 let ty = self.outlined(st).elems[x.index()].component_type;
@@ -3245,6 +3246,13 @@ impl<'a> SourceReader<'a> {
                     None => first = Some(ty),
                     Some(f) if f != ty => {
                         return Err(Error::NameTypeChangesWithBranch {
+                            args: Box::new(crate::diagnostics::type_change_args(
+                                &format!("${display}"),
+                                name,
+                                "item",
+                                "<repeat>",
+                                ("tags", "firstType", f.tag(), "secondType", ty.tag()),
+                            )),
                             written: format!("${display}"),
                             choice: "the items of <repeat for>".into(),
                             name: name.into(),
@@ -3951,6 +3959,7 @@ impl<'a> SourceReader<'a> {
                                     name.trim()
                                 ),
                                 mark: m,
+                                args: Box::default(),
                             });
                         }
                         let container = {
@@ -8058,6 +8067,7 @@ impl<'a> SourceReader<'a> {
                 name,
                 reason,
                 mark: m,
+                args: Box::default(),
             });
         }
         let (def, type0) = (self.choice(cid), *types.first()?);
@@ -8066,6 +8076,13 @@ impl<'a> SourceReader<'a> {
         {
             let choice = self.elem_label(def.at.0, def.at.1);
             let what = if def.reactive { "case" } else { "option" };
+            let args = Box::new(crate::diagnostics::type_change_args(
+                &written,
+                &name,
+                what,
+                &choice,
+                ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
+            ));
             return Some(Error::NameTypeChangesWithBranch {
                 written,
                 reason: format!(
@@ -8076,6 +8093,7 @@ impl<'a> SourceReader<'a> {
                 choice,
                 name,
                 mark: m,
+                args,
             });
         }
         Some(Error::Unsupported(format!(
@@ -8168,8 +8186,16 @@ impl<'a> SourceReader<'a> {
         let what = if def.reactive { "case" } else { "option" };
         let choice = self.elem_label(def.at.0, def.at.1);
         let name = self.names().path_text(id);
+        let written = format!("${}", self.dast.macro_written(m));
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            ("tags", "firstType", "group", "secondType", one.tag()),
+        ));
         Some(Error::NameTypeChangesWithBranch {
-            written: format!("${}", self.dast.macro_written(m)),
+            written,
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
@@ -8177,6 +8203,7 @@ impl<'a> SourceReader<'a> {
                 one.tag(),
             ),
             mark: m,
+            args,
         })
     }
 
@@ -8221,6 +8248,7 @@ impl<'a> SourceReader<'a> {
                         choice,
                         name,
                         mark: m,
+                        args: Box::default(),
                     });
                 }
             }
@@ -8233,6 +8261,13 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            ("tags", "firstType", first.tag(), "secondType", other.tag()),
+        ));
         Some(Error::NameTypeChangesWithBranch {
             written,
             reason: format!(
@@ -8243,6 +8278,7 @@ impl<'a> SourceReader<'a> {
             choice,
             name,
             mark: m,
+            args,
         })
     }
 
@@ -8746,6 +8782,7 @@ impl<'a> SourceReader<'a> {
                 who_holds(def, &several),
             ),
             mark: m,
+            args: Box::default(),
         })
     }
 
@@ -8933,6 +8970,7 @@ impl<'a> SourceReader<'a> {
                 "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
+            args: Box::default(),
         }
     }
 
@@ -8991,6 +9029,7 @@ impl<'a> SourceReader<'a> {
                 b.tag(),
             ),
             mark,
+            args: Box::default(),
         })
     }
 
@@ -9279,8 +9318,22 @@ impl<'a> SourceReader<'a> {
         let what = if def.reactive { "case" } else { "option" };
         let choice = self.elem_label(def.at.0, def.at.1);
         let name = self.names().path_text(id);
+        let written = format!("${display}");
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            (
+                "items",
+                "firstItemType",
+                i0.tag(),
+                "secondItemType",
+                i1.tag(),
+            ),
+        ));
         Some(Error::NameTypeChangesWithBranch {
-            written: format!("${display}"),
+            written,
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
@@ -9289,6 +9342,7 @@ impl<'a> SourceReader<'a> {
                 i1.tag(),
             ),
             mark: m,
+            args,
         })
     }
 

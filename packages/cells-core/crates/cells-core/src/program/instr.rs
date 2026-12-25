@@ -1783,6 +1783,11 @@ impl SymKind {
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
+            // The value written, to what is shown where it isn't blank
+            // (VALUES-2.5, #4492).
+            SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
+            // The text the number written shows as (#4452).
+            SymKind::TextAsNumber { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
             // A number's text writes its value, input 1 (#3613).

@@ -90,7 +90,11 @@ impl Outlining<'_> {
                 }
             }
         }
-        let inherited = self.types_of_sources(&lists, &refs);
+        let inherited: SourceTypes = lists
+            .iter()
+            .zip(self.types_of_sources(&lists, &refs))
+            .filter_map(|(&(t, e, _), ty)| Some(((t, e), ty?)))
+            .collect();
         // Each list's groups that are lists themselves, which type nothing
         // (LISTS-2.11): planning makes each an error.
         let list_groups: Vec<Vec<ElemId>> = lists
@@ -105,15 +109,8 @@ impl Outlining<'_> {
         for _ in 0..=lists.len() {
             let mut changed = false;
             for (k, &(t, e, settle)) in lists.iter().enumerate() {
-                let mut r = self.list_settled(
-                    t,
-                    e,
-                    &refs[k],
-                    inherited[k].as_deref(),
-                    &list_groups[k],
-                    settle,
-                    &orders,
-                );
+                let mut r =
+                    self.list_settled(t, e, &refs[k], &inherited, &list_groups[k], settle, &orders);
                 if let (Ok(s), Some(&ty)) = (&mut r, joined.get(&(t, e))) {
                     s.ty = ty;
                 }
@@ -141,18 +138,20 @@ impl Outlining<'_> {
                 self.settled.point_orders.insert((t, e));
             }
         }
+        // A list whose `maxNumber` follows a value has a live length
+        // (list.max-number, #4284), as has one that extends it and writes
+        // none.
+        let limited = self.limits_followed(&lists, &refs);
         // The lists an earlier compile found need a live length (ADR 0143),
         // first: what reads one is capped too.
-        if let Some(live) = self.boxes.live_lists.filter(|l| !l.is_empty()) {
-            for &(t, e, _) in &lists {
-                let el = &mut self.outlined_mut(t).elems[e.index()];
-                if live.contains(&el.node)
-                    && let Some(capped) =
-                        crate::components::values::list::capped_of(el.component_type)
-                {
-                    el.component_type = capped;
-                    el.planned_as = capped;
-                }
+        let live = self.boxes.live_lists;
+        for (k, &(t, e, _)) in lists.iter().enumerate() {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            if (limited[k] || live.is_some_and(|l| l.contains(&el.node)))
+                && let Some(capped) = crate::components::values::list::capped_of(el.component_type)
+            {
+                el.component_type = capped;
+                el.planned_as = capped;
             }
         }
         for (k, &(t, e, settle)) in lists.iter().enumerate() {
@@ -164,9 +163,10 @@ impl Outlining<'_> {
                     // Among points, a list of points of one (a cobweb's
                     // `vertices`).
                     if s.ty == Role::PointValues.ty()
-                        && refs[k]
-                            .iter()
-                            .any(|&p| self.rd().names_live_points(&self.ar, t, p))
+                        && (limited[k]
+                            || refs[k]
+                                .iter()
+                                .any(|&p| self.rd().names_live_points(&self.ar, t, p)))
                     {
                         let el = &mut self.outlined_mut(t).elems[e.index()];
                         el.component_type = Role::CappedPointValues.ty();
@@ -176,7 +176,8 @@ impl Outlining<'_> {
                         // A module's attribute too (ADR 0117, amended): a
                         // copy of the module may give it as many entries as
                         // it writes, so what reads it reads its live ones.
-                        if self.holds_live_collection(t, e, &refs[k])
+                        if limited[k]
+                            || self.holds_live_collection(t, e, &refs[k])
                             || self.rd().declares_module_attr(&self.ar, t, e)
                             || self.boxes.live_lists.is_some_and(|l| l.contains(&node))
                             // One made in each case of what the case names,
@@ -700,40 +701,19 @@ impl Outlining<'_> {
         })
     }
 
-    /// For each of `lists`, whose references are `refs`, the `type` its
-    /// added children are read with when it is an `extend` of a `<list>`
-    /// with no `type` of its own: its source's literal `type`, where that
-    /// names a type whose list converts its entries (LISTS-2.8), also
-    /// through an extend of an extend, spelled as its tag, so that only
-    /// the source warns of another letter case. `None` for a source whose type is
-    /// decided from its items, whose items and the extend's own are
-    /// typed together (`<list>$ml <point/></list>`).
-    fn types_of_sources(
+    /// The list each of `lists` extends, of them: its `extend` names that
+    /// list itself (not a `copy`, a list of its own).
+    fn lists_extended(
         &self,
         lists: &[(TemplateId, ElemId, super::ListSettle)],
         refs: &[Vec<RefId>],
-    ) -> Vec<Option<String>> {
+    ) -> Vec<Option<usize>> {
         let d = self.dast;
         let rd = self.rd();
         let node = |&(t, e, _): &(TemplateId, ElemId, super::ListSettle)| {
             self.outlined(t).elems[e.index()].node
         };
-        let mut written: Vec<Option<String>> = lists
-            .iter()
-            .map(|l| {
-                d.attr_peek(node(l), "type")
-                    .and_then(|a| rd.attr_text(a))
-                    .and_then(|w| crate::components::values::list::type_converting_entries(&w))
-                    .map(str::to_owned)
-            })
-            .collect();
-        let own: Vec<bool> = lists
-            .iter()
-            .map(|l| d.attr_peek(node(l), "type").is_some())
-            .collect();
-        // The list each extends: its `extend` names that list itself (not
-        // a `copy`, a list of its own).
-        let source: Vec<Option<usize>> = lists
+        lists
             .iter()
             .enumerate()
             .map(|(k, l)| {
@@ -752,7 +732,79 @@ impl Outlining<'_> {
                 let target = rd.static_target(&self.ar, l.0, p)?;
                 lists.iter().position(|&(t2, e2, _)| (t2, e2) == target)
             })
+            .collect()
+    }
+
+    /// Whether the `maxNumber` of each of `lists` follows a value
+    /// (list.max-number): its own, or that of the list it extends where it
+    /// writes none.
+    fn limits_followed(
+        &self,
+        lists: &[(TemplateId, ElemId, super::ListSettle)],
+        refs: &[Vec<RefId>],
+    ) -> Vec<bool> {
+        let written: Vec<Option<bool>> = lists
+            .iter()
+            .map(|&(t, e, _)| {
+                let el = &self.outlined(t).elems[e.index()];
+                let a = self.dast.attr_peek(el.node, "maxNumber")?;
+                Some(self.rd().limit_follows(&self.ar, t, el.name_scope, a))
+            })
             .collect();
+        if !written.contains(&Some(true)) {
+            return vec![false; lists.len()];
+        }
+        let source = self.lists_extended(lists, refs);
+        (0..lists.len())
+            .map(|k| {
+                let mut at = Some(k);
+                for _ in 0..lists.len() {
+                    match at {
+                        Some(k) if written[k].is_none() => at = source[k],
+                        _ => break,
+                    }
+                }
+                at.and_then(|k| written[k]).unwrap_or(false)
+            })
+            .collect()
+    }
+
+    /// For each of `lists`, whose references are `refs`, the `type` its
+    /// added children are read with when it is an `extend` of a `<list>`
+    /// with no `type` of its own: its source's literal `type`, where that
+    /// names a type whose list converts its entries, an object or
+    /// `content` (LISTS-2.8), also through an extend of an extend, spelled as its tag, so that only
+    /// the source warns of another letter case. `None` for a source whose type is
+    /// decided from its items, whose items and the extend's own are
+    /// typed together (`<list>$ml <point/></list>`).
+    fn types_of_sources(
+        &self,
+        lists: &[(TemplateId, ElemId, super::ListSettle)],
+        refs: &[Vec<RefId>],
+    ) -> Vec<Option<String>> {
+        let d = self.dast;
+        let rd = self.rd();
+        let node = |&(t, e, _): &(TemplateId, ElemId, super::ListSettle)| {
+            self.outlined(t).elems[e.index()].node
+        };
+        let mut written: Vec<Option<String>> = lists
+            .iter()
+            .map(|l| {
+                d.attr_peek(node(l), "type")
+                    .and_then(|a| rd.attr_text(a))
+                    .and_then(|w| {
+                        use crate::components::values::list;
+                        list::type_converting_entries(&w)
+                            .or_else(|| list::type_of_components(&w))
+                            .map(str::to_owned)
+                    })
+            })
+            .collect();
+        let own: Vec<bool> = lists
+            .iter()
+            .map(|l| d.attr_peek(node(l), "type").is_some())
+            .collect();
+        let source = self.lists_extended(lists, refs);
         for _ in 0..lists.len() {
             let mut changed = false;
             for k in 0..lists.len() {
@@ -784,7 +836,7 @@ impl Outlining<'_> {
         t: TemplateId,
         e: ElemId,
         refs: &[RefId],
-        inherited: Option<&str>,
+        inherited: &SourceTypes,
         list_groups: &[ElemId],
         settle: super::ListSettle,
         orders: &SortOperands,
@@ -795,7 +847,7 @@ impl Outlining<'_> {
             .dast
             .attr(el.node, "type")
             .and_then(|a| rd.attr_text(a))
-            .or_else(|| inherited.map(str::to_owned));
+            .or_else(|| inherited.get(&(t, e)).cloned());
         let entry = |ty: ComponentType| match AuthorType::of(ty) {
             Some(AuthorType::Tag(x) | AuthorType::List(x)) => Some(x),
             _ => None,
@@ -827,6 +879,7 @@ impl Outlining<'_> {
             items: &mut Vec<ComponentType>,
             inputs: &mut Vec<ComponentType>,
             empties: &mut usize,
+            inherited: &SourceTypes,
         ) {
             for c in children {
                 if let Child::Elem(c) = c {
@@ -858,8 +911,29 @@ impl Outlining<'_> {
                         inputs.push(entry(value).unwrap_or(value));
                         continue;
                     }
+                    // One whose `type` is written is of that type
+                    // (TYPES-2.1), empty too.
+                    if kid.component_type.plays(Role::ItemList)
+                        && let Some(x) = components_written(rd, kid).or_else(|| {
+                            crate::components::values::list::components_named(
+                                inherited.get(&(t, *c))?,
+                            )
+                        })
+                    {
+                        items.push(x);
+                        continue;
+                    }
                     if kid.component_type.plays(Role::ItemList) || only_inputs(rd, t, kid) {
-                        elem_items(rd, t, &kid.children, entry, items, inputs, empties);
+                        elem_items(
+                            rd,
+                            t,
+                            &kid.children,
+                            entry,
+                            items,
+                            inputs,
+                            empties,
+                            inherited,
+                        );
                         continue;
                     }
                     // A composite of several is one item, of its own tag
@@ -893,6 +967,7 @@ impl Outlining<'_> {
             &mut items,
             &mut inputs,
             &mut empties,
+            inherited,
         );
         // A component written in it that its literal `type`'s tag can't
         // read is an error (LISTS-2.8); the parser has wrapped a point in
@@ -906,6 +981,35 @@ impl Outlining<'_> {
             return Err(error);
         }
         for &p in refs {
+            // A list of components named whole: its items (#4694).
+            if let Some((rt, x)) = self.item_list_named(t, p) {
+                let list = &self.outlined(rt).elems[x.index()];
+                if let Some(x) = components_written(rd, list).or_else(|| {
+                    crate::components::values::list::components_named(inherited.get(&(rt, x))?)
+                }) {
+                    items.push(x);
+                    continue;
+                }
+                let mut held = Vec::new();
+                if list.children.iter().all(|c| matches!(c, Child::Elem(_))) {
+                    let (mut inputs, mut empties) = (Vec::new(), 0);
+                    let kids = &list.children;
+                    elem_items(
+                        rd,
+                        rt,
+                        kids,
+                        &entry,
+                        &mut held,
+                        &mut inputs,
+                        &mut empties,
+                        inherited,
+                    );
+                }
+                if !held.is_empty() {
+                    items.append(&mut held);
+                    continue;
+                }
+            }
             // A collect named whole: its items are of the type it gathers
             // (a collect of texts makes a list of texts), not the list of
             // maths its values are read as elsewhere (#3847).
@@ -1066,6 +1170,15 @@ impl Outlining<'_> {
                         .str(n)
                         .contains(|c: char| c != ',' && !c.is_whitespace())
             });
+        // Nor does a `type` that is an object's tag read text (#4693).
+        let of_objects = written
+            .as_deref()
+            .and_then(crate::components::values::list::components_named)
+            .is_some();
+        if text && of_objects {
+            let math = settle(None, &[]).map(|s| s.ty)?;
+            items.push(entry(math).unwrap_or(math));
+        }
         if text
             && written.is_none()
             && !items
@@ -1077,6 +1190,25 @@ impl Outlining<'_> {
             items.push(entry(math).unwrap_or(math));
         }
         settle(written.as_deref(), &items)
+    }
+
+    /// The list of components reference `p` of template `t` names whole, by
+    /// names alone, and its template.
+    fn item_list_named(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd().template_up(t, plan.hops);
+        let row = &self.outlined(rt).elems[x.index()];
+        (row.component_type.plays(Role::ItemList) && self.dast.str(row.node) == "list")
+            .then_some((rt, x))
     }
 
     /// What each sort, shuffle and tally whose record doesn't tell it orders
@@ -1353,6 +1485,27 @@ impl Outlining<'_> {
         let values = !own.plays(Role::ItemList) && own.list_entry().is_some();
         for k in kids {
             let row = &self.outlined(t).elems[k.index()];
+            // A collect of lists likewise (LISTS-2.11).
+            if let Body::Collect { component_type } = row.body
+                && row.node != NodeId::NONE
+                && component_type.def().children.kind == crate::components::ChildrenKind::List
+                && crate::components::values::list::is_settled_list(component_type)
+            {
+                let shown = format!("`<{}>`", self.dast.str(row.node));
+                let name = match row.name {
+                    StrId::NONE => "name",
+                    name => self.dast.strings.get(name).trim(),
+                }
+                .to_string();
+                self.boxes.box_in_place(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    k,
+                    Error::CollectOfLists(shown, format!("${name}")),
+                );
+                continue;
+            }
             let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
                 continue;
             };
@@ -1729,3 +1882,13 @@ fn numeric(ty: ComponentType) -> bool {
     use crate::components::EntryKind;
     matches!(ty.list_entry(), Some(EntryKind::Number | EntryKind::Math))
 }
+
+/// What the items of list of components `el` are by the `type` written on
+/// it.
+fn components_written(rd: Reader<'_>, el: &Elem) -> Option<ComponentType> {
+    let a = rd.dast.attr_peek(el.attr_node(rd.dast, "type"), "type")?;
+    crate::components::values::list::components_named(&rd.attr_text(a)?)
+}
+
+/// The `type` each list that extends another takes from it.
+type SourceTypes = HashMap<(TemplateId, ElemId), String>;

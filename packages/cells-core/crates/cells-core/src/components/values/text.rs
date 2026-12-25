@@ -208,6 +208,11 @@ pub(crate) fn text_of_children(
             }
         }
         ChildValue::Reference(p) => of_reference(ctx, wiring, p),
+        // One text written in it and nothing else: that text, which a
+        // change is passed on to (INTERACTION-2.2, #3581).
+        ChildValue::Math if let Some(p) = ctx.sole_text_child(children) => {
+            text_of(ctx, wiring, p).into()
+        }
         // Text, references and elements: their concatenation (ADR 0053),
         // as a text answer's content and a label's children are joined.
         ChildValue::Text { id: None, .. } | ChildValue::Math => ctx

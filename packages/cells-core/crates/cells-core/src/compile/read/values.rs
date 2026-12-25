@@ -525,7 +525,7 @@ impl<'a> SourceReader<'a> {
                 ar.error_at(node, &Error::BadNumber { attr, text });
                 Ok(None)
             }
-            r => r.map(Some),
+            r => r.map(|v| Some(self.number_of_text_ref(ar, t, v))),
         }
     }
 
@@ -669,8 +669,23 @@ impl<'a> SourceReader<'a> {
         self.parse_math_text(ar, t, scope, &mt)
     }
 
-    /// The source for one scalar attribute value: literal, reference, or math.
+    /// The source for one scalar attribute value: literal, reference, or
+    /// math; a reference to a text the number it writes
+    /// ([`number_of_text_ref`](Self::number_of_text_ref)).
     pub(in crate::compile) fn plan_scalar(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> Result<Source> {
+        let source = self.plan_scalar_as_held(ar, t, scope, nodes)?;
+        Ok(self.number_of_text_ref(ar, t, source))
+    }
+
+    /// [`plan_scalar`](Self::plan_scalar), a reference to a text left as it
+    /// is, for a planner that reads the text.
+    pub(in crate::compile) fn plan_scalar_as_held(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -695,6 +710,29 @@ impl<'a> SourceReader<'a> {
                 let id = self.plan_math(ar, t, scope, nodes)?;
                 Ok(self.plan_from_expr(ar, id))
             }
+        }
+    }
+
+    /// `source`, read where a number is: one reference to a text is the
+    /// number the text writes, NaN where it writes none, as a `<number>`
+    /// of it reads it (REFERENCES-2.2, VALUES-2.8), never the string's id
+    /// read as a number. Anything else is `source` itself.
+    pub(in crate::compile) fn number_of_text_ref(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        source: Source,
+    ) -> Source {
+        match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text) =>
+            {
+                Source::op(
+                    OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                    vec![Arg::Ref(p, Sel::Whole)],
+                )
+            }
+            source => source,
         }
     }
 
@@ -748,6 +786,12 @@ impl<'a> SourceReader<'a> {
                         flush(&mut cur, &mut atoms);
                     }
                 }
+                // An evaluation (`$$f(1)`), read as math reads one.
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    cur.toks.push(Token::Cell(RefId::NONE));
+                    cur.macros.push(n);
+                    cur.word = None;
+                }
                 _ => {}
             }
         }
@@ -784,7 +828,7 @@ impl<'a> SourceReader<'a> {
                 (Some(word), _) if word.parse::<f64>().is_ok() => {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
-                (_, [Token::Cell(_)]) => {
+                (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).

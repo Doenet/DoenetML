@@ -350,13 +350,6 @@ expect: { shows: "3 5 [3] [5]" }
 steps:
     - { do: typeMath, name: mi, value: "4", expect: { shows: "4 5 [4] [5]" } }
     - { do: typeMath, name: mj, value: "6", expect: { shows: "4 6 [4] [6]" } }
-expectedFailures:
-    cells:
-        ref: "#4026"
-        reason: "a change to a cell's math lands nowhere, and the input goes back"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
