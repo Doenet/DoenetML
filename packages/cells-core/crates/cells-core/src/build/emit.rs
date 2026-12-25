@@ -825,6 +825,7 @@ impl Emit<'_> {
             withheld: self.x.session.withheld.clone(),
             touched,
             made: self.x.session.made.clone(),
+            submitted: self.x.session.submitted.clone(),
             runtime_strings,
             typed: self.x.session.typed.clone(),
             pool,

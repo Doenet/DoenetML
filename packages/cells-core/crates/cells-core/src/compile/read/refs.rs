@@ -34,7 +34,7 @@ enum WrittenEntry {
 
 /// The item of a list of components an index reads, where a repeat or a
 /// select among what is written in the list makes several of them.
-enum ItemMade {
+pub(in crate::compile) enum ItemMade {
     /// None there makes several: each is one item.
     NoneMade,
     /// The one written at this place, 1 the first.
@@ -4239,7 +4239,10 @@ impl<'a> SourceReader<'a> {
                                     )
                             }
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
-                            _ => self.elem(cur_t, x).component_type.holds_list_points(),
+                            _ => {
+                                let ty = self.elem(cur_t, x).component_type;
+                                ty.holds_list_points() || ty.plays(Role::ItemList)
+                            }
                         }
                     {
                         // An index into collections of one item type: the
@@ -4344,7 +4347,10 @@ impl<'a> SourceReader<'a> {
                                     )
                             }
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
-                            _ => self.elem(cur_t, x).component_type.holds_list_points(),
+                            _ => {
+                                let ty = self.elem(cur_t, x).component_type;
+                                ty.holds_list_points() || ty.plays(Role::ItemList)
+                            }
                         }
                     {
                         // An index into collections of one item type: the
@@ -5975,6 +5981,18 @@ impl<'a> SourceReader<'a> {
                 // at that place, a list of components in it flattened
                 // (LISTS-2.5); a literal index only.
                 if prop.is_none() && ek.plays(Role::ItemList) {
+                    // Of one made from a name the cases of a conditional
+                    // declare: that item of the case shown (#3840).
+                    if let Some((x, cid)) = self.cases_listed(cur_t, e) {
+                        let mut steps = steps.clone();
+                        steps.push(Step::Elem(x));
+                        steps.push(Step::Iface(cid, Box::new([])));
+                        if let Some(p) =
+                            self.index_each_case(ar, t, scope, hops, &steps, m, first + i, display)?
+                        {
+                            return Ok(p);
+                        }
+                    }
                     let mut index = self.plan_index(ar, t, scope, expr, display)?;
                     let items = self.list_items(cur_t, e);
                     // An item a repeat or a select among them makes: its
@@ -6464,11 +6482,14 @@ impl<'a> SourceReader<'a> {
         };
         let mut indices: Vec<&[NodeId]> = d.part_indices(part).collect();
         if indices.len() < 2 {
-            return Err(Error::Unsupported(format!(
-                "'${display}': both of a curve's control vectors or points at a through point, \
+            return Err(Error::UnsupportedFor {
+                reason: "bothControls",
+                message: format!(
+                    "'${display}': both of a curve's control vectors or points at a through point, \
                  or all of them: name one by a second index, 1 for the side before the point \
                  and 2 for the side after (`$c.{written}[2][1]`)"
-            )));
+                ),
+            });
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
         let Some(j) = side.entry_in(members.len()) else {
@@ -7007,12 +7028,16 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn picks_one(&self, cid: ChoiceId, display: &str) -> Result<()> {
         match self.choice(cid).num_to_select {
             Some(1) => Ok(()),
-            Some(n) => Err(Error::Banned(format!(
-                "'${display}' needs an index: the select picks {n} options"
-            ))),
-            None => Err(Error::Banned(format!(
-                "'${display}' needs an index: the select's numToSelect is not a literal 1"
-            ))),
+            Some(n) => Err(Error::BannedFor {
+                reason: "needsIndex",
+                message: format!("'${display}' needs an index: the select picks {n} options"),
+            }),
+            None => Err(Error::BannedFor {
+                reason: "needsIndex",
+                message: format!(
+                    "'${display}' needs an index: the select's numToSelect is not a literal 1"
+                ),
+            }),
         }
     }
 
@@ -7691,10 +7716,44 @@ impl<'a> SourceReader<'a> {
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
     }
 
+    /// The conditional that is all list of components `e` of template `t`
+    /// holds, each case one list of components: what a list made from a
+    /// name the cases declare copies (LISTS-1.8, #3840).
+    pub(in crate::compile) fn cases_listed(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(ElemId, ChoiceId)> {
+        if !self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::ItemList)
+        {
+            return None;
+        }
+        let [Child::Elem(x)] = self.list_items(t, e)[..] else {
+            return None;
+        };
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        (def.reactive
+            && def
+                .branches
+                .iter()
+                .all(|&b| self.list_of_components_in(b).is_some()))
+        .then_some((x, cid))
+    }
+
     /// Which of `items`, a list of components' in template `t`, index
     /// `index` reads, where a repeat or a select among them makes several
     /// (LISTS-2.5).
-    fn item_made_by(&self, t: TemplateId, items: &[Child], index: &IndexPlan) -> ItemMade {
+    pub(in crate::compile) fn item_made_by(
+        &self,
+        t: TemplateId,
+        items: &[Child],
+        index: &IndexPlan,
+    ) -> ItemMade {
         let body = |c: &Child| match c {
             Child::Elem(x) => Some((*x, &self.outlined(t).elems[x.index()].body)),
             _ => None,
@@ -8801,6 +8860,20 @@ impl<'a> SourceReader<'a> {
         if let Some(i) = el.component_type.list_item_type() {
             return Some(i);
         }
+        // A list of components: the type its items join at (LISTS-2.5).
+        if el.component_type.plays(Role::ItemList) {
+            let types: Vec<ComponentType> = self
+                .list_items(t, x)
+                .iter()
+                .map(|c| match *c {
+                    Child::Elem(k) => self
+                        .collection_item(t, k)
+                        .or_else(|| Some(self.outlined(t).elems[k.index()].component_type)),
+                    _ => None,
+                })
+                .collect::<Option<_>>()?;
+            return crate::components::types::join(&types);
+        }
         // A sequence, or a selection from one of several picks: the type
         // its `type` lists (ADR 0074).
         if el.component_type.entries_by_type() {
@@ -9354,7 +9427,11 @@ impl<'a> SourceReader<'a> {
                         Body::Repeat { .. } => true,
                         Body::Choice(c) => !self.choice(c).reactive,
                         // A list of points: each is a point of its own.
-                        _ => self.elem(b, x).component_type.holds_list_points(),
+                        // One of components: each is one (LISTS-2.5).
+                        _ => {
+                            let ty = self.elem(b, x).component_type;
+                            ty.holds_list_points() || ty.plays(Role::ItemList)
+                        }
                     },
                     None => false,
                 })
@@ -9505,6 +9582,23 @@ impl<'a> SourceReader<'a> {
             .map(|item| item.id)
     }
 
+    /// How many items `c`, an item of a list of components in template `t`,
+    /// makes, where the DoenetML fixes it.
+    fn items_made(&self, t: TemplateId, c: &Child) -> Option<i64> {
+        let Child::Elem(x) = *c else {
+            return None;
+        };
+        match self.outlined(t).elems[x.index()].body {
+            Body::Repeat { .. } => self.written_iterations(t, x),
+            Body::Collect { .. } => None,
+            Body::Choice(cid) if !self.choice(cid).reactive => {
+                self.choice(cid).num_to_select.map(i64::from)
+            }
+            Body::Choice(_) => None,
+            _ => Some(1),
+        }
+    }
+
     /// The error of literal `index`, written in reference `m`, into
     /// interface name `id` of choice `cid` ([`Self::iface_indexable`]) when
     /// it is past what each branch's collection makes, as their DoenetML
@@ -9535,6 +9629,18 @@ impl<'a> SourceReader<'a> {
                     i64::from(self.choice(c).num_to_select?),
                     crate::error::Holds::Picks as fn(usize) -> crate::error::Holds,
                 ),
+                // A list of components: as many as each of its items makes.
+                _ if self.outlined(t).elems[e.index()]
+                    .component_type
+                    .plays(Role::ItemList) =>
+                {
+                    let items = self.list_items(t, e);
+                    let counts = items.iter().map(|c| self.items_made(t, c));
+                    (
+                        counts.sum::<Option<i64>>()?,
+                        crate::error::Holds::Items as fn(usize) -> crate::error::Holds,
+                    )
+                }
                 _ => return None,
             };
             if k <= n {

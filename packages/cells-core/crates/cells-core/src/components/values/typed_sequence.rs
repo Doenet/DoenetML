@@ -209,7 +209,10 @@ fn count(a: f64, b: f64, s: f64) -> f64 {
 }
 
 fn all_four() -> Error {
-    Error::Unsupported("<sequence> with from, to, step and length all given".into())
+    Error::UnsupportedFor {
+        reason: "allFour",
+        message: "<sequence> with from, to, step and length all given".into(),
+    }
 }
 
 /// The number of letters `s` (`a` 1, `z` 26, `aa` 27, in either case), as
