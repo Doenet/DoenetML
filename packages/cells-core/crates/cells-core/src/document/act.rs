@@ -534,6 +534,7 @@ impl Document {
         let refusals = self.refusals(refused);
         let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
+        let requests = self.counted_together(requests, &fired);
         // Read before the tick, which may rebuild and number the
         // components anew.
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
@@ -826,7 +827,9 @@ impl Document {
             if self.read_only && !self.is_navigation(&requests) {
                 continue;
             }
-            let acted = self.keyed(&acted.into_inner());
+            let acted = acted.into_inner();
+            let requests = self.counted_together(requests, &acted);
+            let acted = self.keyed(&acted);
             let mut tick = self.tick(&requests, &[], false);
             self.make_shown_copies(&mut tick);
             out.follow_ups += 1;
@@ -1134,6 +1137,17 @@ impl Document {
         {
             return None;
         }
+        // An answer and its extends are one, whose submissions one press
+        // may be several of: each counts, and takes an attempt, after
+        // those before it.
+        let earlier = match action.name {
+            "submitAnswer" => self.submitted_with(comp, &fired.borrow()).count() as f64,
+            _ => 0.0,
+        };
+        let left = self.own_attempts_left(comp).map(|n| n - earlier);
+        if earlier > 0.0 && left.is_some_and(|n| n < 1.0) {
+            return None;
+        }
         let at = fired.borrow().len();
         fired.borrow_mut().push((comp, action.event));
         let n_math = math.borrow().len();
@@ -1146,12 +1160,21 @@ impl Document {
             refused,
         };
         let n_submitters = self.submitters.borrow().len();
-        let requests = (action.run)(&view, args);
+        let mut requests = (action.run)(&view, args);
         // Before those it submits, a check work's answers. One with no
         // attempt left submits nothing.
         if matches!(action.name, "submitAnswer" | "submitAllAnswers") && !requests.is_empty() {
+            let count = ty
+                .prop_index("numSubmissions")
+                .map(|pi| self.comp_cells(comp)[pi]);
+            let mut number = f64::NAN;
+            for r in requests.iter_mut().filter(|r| Some(r.cell) == count) {
+                r.value += earlier;
+                number = r.value;
+            }
+            let left = left.map_or(f64::NAN, |n| n - 1.0);
             let mut submitters = self.submitters.borrow_mut();
-            submitters.insert(n_submitters, self.key(comp));
+            submitters.insert(n_submitters, (self.key(comp), number, left));
         }
         // An input's act that changes nothing (a value entered again, the
         // blur after an Enter) is no act: nothing waiting on it is

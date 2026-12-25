@@ -1027,6 +1027,14 @@ const PRESSED: Record<string, [string, [string, number][]]> = {
         [["copy", 1]],
     ],
     "the whole document": [SHOWN_AGAIN + SHOWN, []],
+    "the whole document, with a check work": [
+        `<section sectionWideCheckWork>${SHOWN + SHOWN_AGAIN}</section>`,
+        [],
+    ],
+    "the whole document, with fewer attempts": [
+        SHOWN.replace("><", ` maxNumAttempts="1"><`) + SHOWN_AGAIN,
+        [],
+    ],
 };
 describe("the answer a submission names", () => {
     it.each(Object.keys(PRESSED))("%s pressed", async (name) => {
@@ -1064,7 +1072,11 @@ describe("the answer a submission names", () => {
                     args: {},
                 });
             }
-            if (presses.length === 0) await w.submitAllAnswers();
+            if (presses.length === 0) {
+                await w.submitAllAnswers();
+                // Each is just submitted, so this submits none.
+                await w.submitAllAnswers();
+            }
             await new Promise((ok) => setTimeout(ok, 50));
             const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
             sent[kind] = events
@@ -1074,16 +1086,13 @@ describe("the answer a submission names", () => {
                 .map((e) => [
                     e.object.rootName.split(".").at(-1),
                     e.result.numSubmissions,
+                    e.result.numAttemptsLeft,
                 ]);
         }
-        const names = (events: any[]) => events.map(([name]) => name);
-        expect(names(sent.cells)).toEqual(names(sent.javascript));
-        // Submitted together, each says the count after both here; the
-        // JavaScript core's first says 1.
+        expect(sent.cells).toEqual(sent.javascript);
         if (presses.length > 0) {
-            expect(sent.cells).toEqual(sent.javascript);
             expect(sent.cells).toEqual(
-                presses.map(([name], k) => [name, k + 1]),
+                presses.map(([name], k) => [name, k + 1, null]),
             );
         }
     });

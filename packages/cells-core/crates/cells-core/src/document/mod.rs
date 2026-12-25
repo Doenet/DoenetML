@@ -36,6 +36,7 @@ mod recompile;
 pub use paths::RootPath;
 mod request;
 mod sections;
+pub use sections::Submitted;
 mod state;
 mod sticky;
 mod styles;
@@ -93,8 +94,9 @@ pub struct Document {
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
     /// What submitted since a host last asked
-    /// ([`Self::take_submitters`]), in turn.
-    submitters: std::cell::RefCell<Vec<act::Key>>,
+    /// ([`Self::take_submitters`]), in turn, each with its
+    /// [`Submitted::number`] and `left`.
+    submitters: std::cell::RefCell<Vec<(act::Key, f64, f64)>>,
     /// How long each component has been on the reader's screen
     /// (CORE-REQUESTS row 136), which no cell follows.
     visibility: visibility::Visibility,

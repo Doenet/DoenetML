@@ -4,6 +4,7 @@
 //! INHERITANCE-1.7).
 
 use cells_core::testing::test_utils::{load, load_unpruned};
+use cells_core::{CompIdx, Document};
 
 const ANSWER: &str = r#"<answer name="a"><mathInput/><award>1</award></answer>"#;
 
@@ -153,6 +154,10 @@ fn an_extended_answer_shows_correctness_as_where_it_sits() {
     );
 }
 
+fn told(doc: &mut Document) -> Vec<CompIdx> {
+    doc.take_submitters().iter().map(|s| s.comp).collect()
+}
+
 /// Of an answer and its extends, which count their submissions together,
 /// the one pressed is told, once, and none before a press or when the
 /// document takes none.
@@ -166,7 +171,7 @@ fn a_submission_tells_which_of_an_answer_and_its_extends_was_pressed() {
         for name in ["c", "a", "e", "c"] {
             let pressed = doc.resolve_path(name).unwrap();
             doc.submit(pressed);
-            assert_eq!(doc.take_submitters(), [pressed], "{name}");
+            assert_eq!(told(&mut doc), [pressed], "{name}");
             assert!(doc.take_submitters().is_empty());
         }
         let pressed = doc.resolve_path("c").unwrap();
@@ -186,7 +191,7 @@ fn a_check_work_is_told_before_the_answers_it_submits() {
     for mut doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
         let [s, a, b] = ["s", "a", "t.b"].map(|n| doc.resolve_path(n).unwrap());
         doc.act(s, "submitAllAnswers", &[]);
-        assert_eq!(doc.take_submitters(), [s, a, b]);
+        assert_eq!(told(&mut doc), [s, a, b]);
         doc.act(s, "submitAllAnswers", &[]);
         assert!(doc.take_submitters().is_empty());
         // What a host records of it.
@@ -197,6 +202,51 @@ fn a_check_work_is_told_before_the_answers_it_submits() {
             ("numAttemptsLeft", 0.0),
         ] {
             assert_eq!(doc.value("s", prop), Some(value), "{prop}");
+        }
+    }
+}
+
+/// An answer and its extends submitted by one check work are submitted in
+/// turn: each counts, and takes an attempt, while one is left.
+#[test]
+fn a_check_work_submits_an_answer_and_its_extends_in_turn() {
+    let of = |max: &str, wide: &str| {
+        format!(
+            r#"<document name="d"{wide}><answer name="a"{max}><mathInput/><award>1</award></answer>
+               <answer extend="$a" name="b"/><answer extend="$a" name="c"/></document>"#
+        )
+    };
+    let nan = f64::NAN;
+    for (max, wide, left, count) in [
+        (r#" maxNumAttempts="5""#, "", &[4.0, 3.0, 2.0][..], 3.0),
+        (r#" maxNumAttempts="2""#, "", &[1.0, 0.0], 2.0),
+        // The container's presses take its attempts.
+        (
+            "",
+            r#" sectionWideCheckWork maxNumAttempts="2""#,
+            &[nan, nan, nan],
+            3.0,
+        ),
+    ] {
+        let src = of(max, wide);
+        for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+            let root = doc.resolve_path("d").unwrap();
+            let [a, b, c] = ["a", "b", "c"].map(|n| doc.resolve_path(n).unwrap());
+            doc.act(root, "submitAllAnswers", &[]);
+            let told: Vec<_> = (doc.take_submitters().iter().skip(1))
+                .map(|s| (s.comp, s.number, s.left.to_string()))
+                .collect();
+            let expected: Vec<_> = (left.iter().zip([a, b, c]).zip([1.0, 2.0, 3.0]))
+                .map(|((left, comp), number)| (comp, number, left.to_string()))
+                .collect();
+            assert_eq!(told, expected, "{src}");
+            for n in ["a", "b", "c"] {
+                assert_eq!(doc.value(n, "numSubmissions"), Some(count), "{src}");
+            }
+            // Each is just submitted, so a second press submits none.
+            doc.act(root, "submitAllAnswers", &[]);
+            assert_eq!(doc.take_submitters().len(), 1, "{src}");
+            assert_eq!(doc.value("a", "numSubmissions"), Some(count), "{src}");
         }
     }
 }

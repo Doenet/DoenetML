@@ -681,13 +681,15 @@ export class CellsDocument implements DoenetDocument {
     submit(answer?: ComponentIdx): CallResult {
         return this._verb((bridge) => {
             if (answer === undefined) {
-                // Every answer, one tick each, as the bridge's
-                // `submitAllAnswers`.
-                for (let c = 0; c < bridge.table.length; c++) {
-                    if (bridge.table.componentType(c) === "answer") {
-                        this._tick(bridge, bridge.core.submit(c));
-                    }
-                }
+                // Every answer not just submitted, as the document's
+                // check-work button.
+                this._tick(
+                    bridge,
+                    bridge.core.act_by_name(
+                        bridge.table.root(),
+                        "submitAllAnswers",
+                    ),
+                );
                 return true;
             }
             const c = this._componentOf(bridge, answer);
