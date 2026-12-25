@@ -25,11 +25,23 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| doenetml-core `bridgeAsView.test.ts`, "a line in text" ×2: the expectations are out of date. The JS core shows `0 = -3.25 x + 1.5 y + 1.88` and, for the best-fit line, `y = x`, as cells does now | 98b111fb5 (#3808) | the orchestrator (a TS test) | routed | 2026-12-25, 01c91c9d2 |
-| Perf gate counts, symrepeat-10000: `load_allocs` 3 more for each element (3801906 → 3831920), `tick_bytes` 479986961 → 480626945; symbolic-10000: `tick_bytes` 515173067 → 515824499 (its `load_allocs` are below the record now). Not re-recorded | 4be12d429 (row 190, `mod` in math), bisected natively | MX (the orchestrator) | routed | 2026-12-25, 01c91c9d2 |
-| Perf gate counts, `load_peak_bytes`: 32 bytes more for each element on breadth, depth and poly, 33 on coords, 64 on refs; `load_bytes` 46 to 122 more for each element. Not re-recorded | bf470fecc for peak bytes, as stream 6 measured on an earlier tip; `load_bytes` not bisected | stream 6 | owned | 2026-12-25, 01c91c9d2 |
+| `tests/valueless_in_value_tag.rs`, `a_text_of_a_valueless_component_loads_with_an_error`: a `<text>` of a repeat is its items now (`1, 2`), where the test wants a blank with `doenet-w0203`. It looks intended, and the test out of date | 46b4b3f74 (#3847, #4563), checked against its parent | its session, session_019Xq7C4iHidgyort2H8j3ev | routed | 2026-12-25 03:15, a334e65c8 |
+| Parity lock, `docs/reference/tally.mdx:160`, 5 style differences: no chart has its border. The core doesn't send `showBorder`, whose default is true | an older gap, which shows since the tally's chart has its data (ab415bd90, by reading) | that commit's session, session_019Xq7C2P5kFwKE5HxdSeb8W | routed | 2026-12-25 03:15, a334e65c8 |
+| Perf gate counts, for each element: `load_peak_bytes` 24 more on breadth, 25 on coords, 48 on refs; `load_bytes` 60 more on breadth, 38 on coords, 106 on refs. Not re-recorded | stream 6's table: 89806c95e (`capped`); a4aafff95 and 5efa33c9b (`load_bytes`, accepted) | 18b for `capped`; stream 6 re-records the accepted ones | owned | 2026-12-25 03:15, a334e65c8 |
 
 A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
+
+**The viewer loads pruned, the spec runner unpruned.** So a case that passes doesn't show that the viewer draws the same. Stream 19's comparison of the two on a334e65c8: 171 of the 7308 cases and docs examples differ. 73 are real (48 cases, 25 docs examples), 97 are probably harmless (a slider's `numItems`, html id hashes, a legend label's whitespace), and 1 is no pruning difference. Stream 19 is fixing them.
+
+## Pass 25 (a334e65c8)
+
+Cargo 2441/1 (above) in the `wasm-release` profile, fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts; JS cases 5473/5473; docs examples 5002/5002 with 7 drifts, cleared since; PreTeXt 1838/1838 once 2 records were removed; i18n 2470/2470; doenetml-core 270/271 (a triangle's new `vertexIndicesDraggable`, in the test since); parity lock 5 new differences (above) and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit. No known failure hides a stop of the core.
+
+This is the first pass to run every file in `src/test/principles`, not only `cases.test.ts`: 8856 passed, 2 failed, both in visibility.test.ts (#3307), whose rule f35b72692 changed since.
+
+Two drifts were regressions or a new form of a gap, fixed before the pass ended: `<isBlank>` of a boolean, true from 4feee043d (54499ef45), and an index into an iteration that holds a list from the branches, which passes on 76194e3a5. The other three were markers with failures that no longer happen, cleared.
+
+Fixed since pass 24: "a line in text" ×2 in doenetml-core (the test was updated); the symbolic and symrepeat growth of 4be12d429 (858b580ed); the panic at load of a boolean answer whose award reads another input, from 54701d908 (25d74fe9b); a drag of a copyWithState in an added iteration is kept at a reload (#3800, 4e0148fb9).
 
 ## Pass 24 (01c91c9d2)
 

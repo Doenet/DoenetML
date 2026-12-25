@@ -224,7 +224,7 @@ impl BuildOutput {
         compiled: Arc<Compiled>,
         math: MathStore,
     ) -> std::result::Result<Document, BuildError> {
-        let (built, session) = self.schedule_built()?;
+        let (built, session) = self.schedule_built(&math)?;
         Ok(Document::new(
             built,
             session,
@@ -235,9 +235,10 @@ impl BuildOutput {
 
     /// Schedule the program: what the build made, as a document holds it,
     /// and the session the build returned. For a caller that keeps the
-    /// math it lent the build itself, rather than in a document.
+    /// math it lent the build itself, rather than in a document, given here.
     pub fn schedule_built(
         self,
+        math: &MathStore,
     ) -> std::result::Result<(crate::document::Built, Session), BuildError> {
         let n = self.cells.len();
         let program = match Program::schedule(self.instrs, n, self.operands) {
@@ -265,6 +266,7 @@ impl BuildOutput {
             self.structure,
             &self.session,
             self.live,
+            &math.engine,
         );
         built.sym.exact = self.exact;
         built.sym.decimal = self.decimal;

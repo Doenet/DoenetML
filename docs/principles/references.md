@@ -990,9 +990,8 @@ expectedFailures:
             - 'after the load: p4 shows'
     cells:
         ref: "#4575"
-        reason: "a repeat of inputs is one blank among the items, not one each; an input in a case makes the list a type mix (e0076 at the list)"
+        reason: "an input in a case makes the list a type mix (e0076 at the list)"
         fails:
-            - 'after the load: p2 shows'
             - 'after the load: p3 shows'
             - 'after the load: no error at "<textInput/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'

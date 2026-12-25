@@ -124,7 +124,7 @@ macro_rules! scalar_ops {
                     $(Op::$name($($in),+) => {
                         $(let $in = cells[$in.index()];)+
                         if scalar_ops!(@strict $($miss)?)
-                            && ($(crate::program::is_missing($in))||+)
+                            && ($(crate::program::is_blank_number($in))||+)
                         {
                             return crate::program::MISSING;
                         }

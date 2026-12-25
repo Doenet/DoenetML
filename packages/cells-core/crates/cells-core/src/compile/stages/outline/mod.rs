@@ -424,6 +424,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.count_gathered();
+        self.settle_order_kinds();
     }
 
     /// How many each collect of points gathers, where its source says

@@ -2076,7 +2076,11 @@ impl<'c> Builder<'c> {
                     }
                     live => live,
                 };
-                self.place_value_list(idx, prop, &targets, live, scope);
+                let role = match self.compiled.plans.boolean_refs.contains(&plan) {
+                    true => Some(Role::BooleanValue),
+                    false => prop.of.shows_as(prop.sel),
+                };
+                self.place_value_list(idx, role, &targets, live, scope);
             }
             (target, Some(prop)) => {
                 // A prop its element types, of an element planning decided
@@ -2100,7 +2104,7 @@ impl<'c> Builder<'c> {
                                     == Some(crate::components::EntryKind::Boolean)
                     }
                     _ => false,
-                };
+                } || self.compiled.plans.boolean_refs.contains(&plan);
                 // A label's value, shown, is drawn as the label is: its math
                 // typeset (#4375), as the current core makes a label of it.
                 let label_value = match &target {
@@ -2335,15 +2339,12 @@ impl<'c> Builder<'c> {
     fn place_value_list(
         &mut self,
         idx: CompIdx,
-        prop: RefProp,
+        role: Option<Role>,
         targets: &[SlotId],
         live: Option<SlotId>,
         scope: ScopeId,
     ) {
-        let ty = value_list_type(
-            prop.of.shows_as(prop.sel),
-            targets.first().map(|&t| self.value_type(t)),
-        );
+        let ty = value_list_type(role, targets.first().map(|&t| self.value_type(t)));
         let ty = if live.is_some() {
             capped_list_type(ty)
         } else {
@@ -3233,10 +3234,11 @@ impl<'c> Builder<'c> {
                 Flow::Symbol(expr) => match self.sym_source(*expr, Post::None, inst.scope) {
                     Ok(BuiltSource::Const(h)) if !h.is_nan() => {
                         let h = crate::sym::Handle::new(h as u32);
-                        BuiltSource::Given(if self.engine.is_blank(h) {
+                        BuiltSource::Given(if self.engine.is_the_blank(h) {
                             crate::program::MISSING
                         } else {
-                            crate::program::symbolic(self.engine.simplify(h).get())
+                            let h = self.engine.simplify(h);
+                            self.engine.symbolic_number(h)
                         })
                     }
                     _ => BuiltSource::Const(f64::NAN),

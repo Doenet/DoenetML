@@ -175,6 +175,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
     let k = cats.len();
+    let any_text = cats.iter().any(|c| matches!(c, ListEntry::Text(..)));
     if n + k > 64 {
         return Err(Error::Unsupported(format!(
             "<{}> of more than 64 operands and categories together",
@@ -228,6 +229,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let s = wiring.hidden(Source::reference(p));
                 keys.push(s);
                 written.push(None);
+                // Beside one written, which is a text, it is listed as its
+                // text: its entries are read as of one kind.
+                let kind = ctx.entry_kind(&c).filter(|_| any_text);
+                let text = kind
+                    .filter(|&k| k != ValueKind::Text)
+                    .and_then(|k| crate::components::values::text::shown(ctx, &mut wiring, p, k));
+                let s = text.map_or(s, |text| wiring.hidden(text));
                 shown.push(Wire::own(s));
             }
             ListEntry::Math(_) => {

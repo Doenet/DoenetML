@@ -902,6 +902,8 @@ impl Document {
                     // which the current core holds as math (#3441).
                     let display = self.display_settings(c).0;
                     out.push_str(&self.math.engine.display_text(h, &display));
+                } else if crate::program::is_blank_number(v) {
+                    out.push_str(BLANK);
                 } else {
                     out.push_str(&self.display_settings(c).0.number_text(v));
                 }
@@ -911,6 +913,7 @@ impl Document {
                 match self.number_shown_math(c, shown(pi)) {
                     // A coordinate that is no number (#3441).
                     Some(h) => out.push_str(&self.math.engine.text(h)),
+                    None if crate::program::is_blank_number(v) => out.push_str(BLANK),
                     None => out.push_str(&format_number(v)),
                 }
             }

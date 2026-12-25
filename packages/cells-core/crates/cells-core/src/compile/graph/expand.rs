@@ -251,6 +251,7 @@ impl<'c> Stamp<'c> {
                     .flatten()
                     .map(|n| self.value_type(n));
                 let ty = match (prop.of.shows_as(prop.sel), held) {
+                    _ if self.c.plans.boolean_refs.contains(&p) => Role::BooleanValues.ty(),
                     (Some(Role::BooleanValue), _) => Role::BooleanValues.ty(),
                     (_, Some(PortType::Text)) => Role::TextValues.ty(),
                     (_, Some(PortType::Math)) => Role::MathValues.ty(),
@@ -391,7 +392,8 @@ impl<'c> Stamp<'c> {
                 } || matches!(&at, At::Comp(c)
                     if prop.sel == PropSel::At(PropAt::List)
                         && !self.c.plans.refs[p.index()].entries.is_empty()
-                        && self.shape(*c).own == Some(crate::components::EntryKind::Boolean));
+                        && self.shape(*c).own == Some(crate::components::EntryKind::Boolean))
+                    || self.c.plans.boolean_refs.contains(&p);
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
                 // where it holds one, a lowered math its text as written, as
