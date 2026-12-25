@@ -407,3 +407,49 @@ fn a_tally_of_no_categories_has_no_counts() {
         "[] 0",
     );
 }
+
+/// What `$b` was made from is what a case holds, which no DoenetML is
+/// written for: a component of another type made from it is an error at it.
+#[test]
+fn a_component_made_from_a_copy_out_of_a_case_is_refused() {
+    for made in [
+        r#"<endpoint copy="$b"/>"#,
+        r#"<text copy="$b"/>"#,
+        r#"<text copy="$b.text"/>"#,
+    ] {
+        let doc = shows(
+            &format!(
+                r#"<conditionalContent condition="true"><p name="a">x</p></conditionalContent><p copy="$a" name="b"/>{made}<p name="q">$b.text</p>"#
+            ),
+            "x",
+        );
+        assert!(has(&doc, "cells-unsupported"), "{made}");
+    }
+}
+
+/// A power too large for any number is no wait: it was worked out digit by
+/// digit, for seven seconds and for half a minute.
+#[test]
+fn a_huge_power_is_quick() {
+    let start = std::time::Instant::now();
+    shows(r#"<math name="m">5^57755.5</math><p name="q">ok</p>"#, "ok");
+    shows(
+        r#"<math name="m" simplify>arctan(33^2333)</math><p name="q">ok</p>"#,
+        "ok",
+    );
+    assert!(start.elapsed().as_secs() < 20);
+}
+
+/// A select of one named in a pick stands for what it shows, which an index
+/// after it reads into: a text has nothing to index.
+#[test]
+fn an_index_after_a_select_of_one_in_a_pick() {
+    let select = |inner: &str| {
+        format!(
+            r#"<select name="o" numToSelect="2" withReplacement><option><select name="s" {inner}><option><text>a</text></option><option><text>a</text></option></select></option></select><p name="q">$o[1].s[1]</p>"#
+        )
+    };
+    let doc = shows(&select(""), "\u{ff3f}");
+    assert!(has(&doc, "cells-not-indexable"));
+    shows(&select(r#"numToSelect="2""#), "a");
+}
