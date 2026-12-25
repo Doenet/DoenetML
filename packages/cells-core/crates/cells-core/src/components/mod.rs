@@ -430,6 +430,7 @@ component_types! {
     SelectPrimeNumbers => structure::select_prime_numbers::DEFINITION,
     SamplePrimeNumbers => structure::sample_prime_numbers::DEFINITION,
     AddedChildren => structure::added_children::DEFINITION,
+    CaseCondition => structure::case_condition::DEFINITION,
     ClampFunction => values::function_operators::TAGS["clampFunction"],
     WrapFunctionPeriodic => values::function_operators::TAGS["wrapFunctionPeriodic"],
     BestFitLine => geometry::best_fit_line::DEFINITION,

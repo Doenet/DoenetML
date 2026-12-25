@@ -3749,6 +3749,15 @@ impl<'a> SourceReader<'a> {
         {
             return Err(Error::UnknownName(d.strings.get(names[0]).into()));
         }
+        // A case's name alone names nothing: it is no component
+        // (REFERENCES-1.9), whatever it tells about its condition.
+        if names.len() == 1
+            && self.outlined(cur_t).elems[e0.index()]
+                .component_type
+                .plays(Role::CaseCondition)
+        {
+            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
+        }
         drop(g);
         let path = crate::trace::tally("path");
         // Most paths are one step: no room for more is reserved.
