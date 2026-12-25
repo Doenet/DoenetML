@@ -313,9 +313,17 @@ impl<'a> Planning<'a> {
                             &mut hidden,
                         )? {
                             Some(source) => source,
-                            None => self.plan_value_children(
-                                site.t, site.e, site.scope, &children, scientific,
-                            )?,
+                            None => match self.plan_counting(
+                                site,
+                                &children,
+                                component_type,
+                                &mut hidden,
+                            )? {
+                                Some(source) => source,
+                                None => self.plan_value_children(
+                                    site.t, site.e, site.scope, &children, scientific,
+                                )?,
+                            },
                         };
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden, true)
@@ -625,13 +633,15 @@ impl<'a> Planning<'a> {
             el.component_type.text_kind(),
             Some(crate::components::TextKind::Number(_))
         );
-        let convert_boolean = shows_number
-            && el.node != NodeId::NONE
-            && self.rd.dast.attr(el.node, "convertBoolean").is_some()
-            && self.rd.attr_on(el.node, "convertBoolean");
+        let convert_boolean = shows_number && self.counts_booleans(el.node);
         Ok(match &v.value {
+            // Nor is it a number a test of one (an `<isNumber>`) finds.
             ChildValue::Reference(p)
-                if shows_number
+                if (shows_number
+                    || matches!(
+                        el.component_type.text_kind(),
+                        Some(crate::components::TextKind::Boolean(_))
+                    ))
                     && !convert_boolean
                     && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Boolean) =>
             {
@@ -725,6 +735,43 @@ impl<'a> Planning<'a> {
                 }
             }
         })
+    }
+
+    /// Whether the element at `node` is written to count booleans as 1 or 0
+    /// (`convertBoolean`, VALUES-1.4).
+    fn counts_booleans(&self, node: NodeId) -> bool {
+        node != NodeId::NONE
+            && self.rd.dast.attr(node, "convertBoolean").is_some()
+            && self.rd.attr_on(node, "convertBoolean")
+    }
+
+    /// The value of a number whose content, at `site`, writes booleans it
+    /// counts as 1 or 0 (`plan_counted`); `None` for any other content.
+    fn plan_counting(
+        &mut self,
+        site: &AttrSite,
+        v: &ValueChildren,
+        component_type: ComponentType,
+        hidden: &mut Vec<Source>,
+    ) -> Result<Option<Source>> {
+        let node = self.rd.own_row(site.t, site.e).node;
+        if matches!(v.value, ChildValue::Reference(_))
+            || !matches!(
+                component_type.text_kind(),
+                Some(crate::components::TextKind::Number(_))
+            )
+            || !self.counts_booleans(node)
+        {
+            return Ok(None);
+        }
+        match self.plan_counted(site.t, site.scope, &v.nodes, component_type, hidden) {
+            // As math that doesn't parse (VALUES-1.2, DIAGNOSTICS-2.2).
+            Err(error @ Error::BadMath { .. }) => {
+                self.ar.warn(node, error.code(), &error.to_string());
+                Ok(Some(Source::constant(crate::program::MISSING)))
+            }
+            r => r,
+        }
     }
 
     /// Whether the engine reads the text of expression `id` as math a cell

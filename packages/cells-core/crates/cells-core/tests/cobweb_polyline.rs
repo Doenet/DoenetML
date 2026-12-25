@@ -171,3 +171,28 @@ fn the_flags_of_a_live_count_are_the_operands_of_a_connective() {
     assert_eq!(text(&doc, "ops"), "true false false true true true");
     assert_eq!(text(&doc, "rep"), "true true true true");
 }
+
+/// `<implies>` of lists of a live length reads the operands there are: of
+/// one, its negation; of more than two, false.
+#[test]
+fn an_implies_reads_a_live_list_as_its_items() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="3"/><setup><sequence name="s" length="$n"/>
+             <repeat name="r" for="$s" valueName="v"><boolean>$v &lt; 2</boolean></repeat></setup>
+           <p name="p"><implies>$r</implies> <implies>true $r</implies> <implies>$r true</implies> <implies>$r $r</implies></p>"#,
+    )
+    .unwrap();
+    for (n, shows) in [
+        ("3", "false false false false"),
+        ("2", "false false false false"),
+        ("1", "false true true true"),
+        ("0", "true false false true"),
+    ] {
+        common::type_into(&mut doc, "n", n);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            shows,
+            "of {n}"
+        );
+    }
+}
