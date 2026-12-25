@@ -126,6 +126,8 @@ impl<'a> Planning<'a> {
         let mut inputs = Vec::new();
         let mut awards = Vec::new();
         let mut boxed_awards = false;
+        // Whether a child is boxed for a tag inside it that is no component.
+        let mut lost_tag = false;
         let mut considered = Vec::new();
         // The synthetic children outlining made are planned below.
         for k in self.rd.elem_children(t, e) {
@@ -161,7 +163,10 @@ impl<'a> Planning<'a> {
                 ty if ty.plays(Role::ConsiderAsResponses) => considered.push(k),
                 // A child boxed as an error (an unknown tag, NAMES-1.1): the
                 // error is at it, as at an award boxed for how it is made.
-                ty if ty.plays(Role::Refused) => boxed_awards = true,
+                ty if ty.plays(Role::Refused) => {
+                    boxed_awards = true;
+                    lost_tag = true;
+                }
                 // The text a text answer compares with (ADR 0067).
                 _ if text_child == Some(self.rd.owned_row(t, e, k).written()) => {}
                 // The boolean a boolean answer compares with (ADR 0077).
@@ -183,6 +188,15 @@ impl<'a> Planning<'a> {
         }
         self.warn_answer_label(t, e, el, &inputs);
         let text_nodes = self.rd.answer_content(t, e, el);
+        // One left with nothing to check can earn nothing for what the
+        // author wrote: it is no scored item (#4818).
+        if lost_tag
+            && awards.is_empty()
+            && text_child.is_none()
+            && text_nodes.iter().all(|&n| self.rd.is_blank(n))
+        {
+            self.ar.unscored.push(el);
+        }
         let refuse_considered = |considered: &[ElemId]| {
             if considered.is_empty() {
                 Ok(())

@@ -196,6 +196,9 @@ pub(in crate::compile) struct Arenas {
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,
+    /// The answers left with nothing to check by a tag in them that is no
+    /// component, by node ([`Plans::unscored`](crate::compile::ir::Plans)).
+    pub(in crate::compile) unscored: Vec<NodeId>,
     /// Each input written elsewhere with `forAnswer` and the answer it
     /// names, by node.
     pub(in crate::compile) for_answers: Vec<(NodeId, NodeId)>,

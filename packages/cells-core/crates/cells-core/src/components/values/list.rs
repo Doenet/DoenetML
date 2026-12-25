@@ -618,6 +618,10 @@ pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
             crate::components::Role::BooleanValues,
             crate::components::Role::CappedBooleanValues,
         ),
+        (
+            crate::components::Role::PointValues,
+            crate::components::Role::CappedPointValues,
+        ),
     ]
     .into_iter()
     .find(|(of, _)| of.ty() == ty)

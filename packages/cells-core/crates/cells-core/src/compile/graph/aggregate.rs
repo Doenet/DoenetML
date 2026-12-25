@@ -403,10 +403,11 @@ impl AggregateTree for Stamp<'_> {
         self.component_type(c)
     }
 
-    fn written_tag(&self, c: Comp) -> Option<&str> {
+    fn written_answer(&self, c: Comp) -> Option<bool> {
         let Comp::Elem(t, e) = c else { return None };
         let node = self.c.plans.templates[t.index()].row(e).node;
-        (!node.is_none()).then(|| self.c.dast.str(node))
+        (!node.is_none() && self.c.dast.str(node) == "answer")
+            .then(|| self.c.plans.unscored.contains(&node))
     }
 
     fn all_components(&self) -> Vec<Comp> {

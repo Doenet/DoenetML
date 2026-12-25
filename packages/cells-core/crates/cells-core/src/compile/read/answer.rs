@@ -725,6 +725,11 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // One boxed as an error: the error is at it.
+                _ if ty.plays(Role::Refused) => {
+                    let of = self.outlined(t).elems[k.index()].written();
+                    return Err(Error::BoxedReferent(self.dast.str(of).to_string()));
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
