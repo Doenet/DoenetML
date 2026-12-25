@@ -232,6 +232,17 @@ impl Outlining<'_> {
                 self.ar.forget_walks();
                 continue;
             }
+            // One entry of a collection of values, by an index (`$so[2]`):
+            // one item, of its kind (#3858).
+            if rd.one_entry_kind(&self.ar, t, p).is_some() {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                }
+                continue;
+            }
             // One list by an index, an iteration's or a gathered one
             // (`$r[2]`): each of its entries, as beside others.
             let plan = &self.ar.refs[p.index()];
@@ -550,6 +561,12 @@ impl Outlining<'_> {
             };
             if let Some(item) = item {
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                // A list that holds nothing, and takes no more, makes no
+                // iterations: what a tag made from the item would be is
+                // nothing to check (#4577).
+                if whole && self.list_of_nothing(rt, re) {
+                    self.items_of_nothing.insert(sub);
+                }
                 let it = &mut self.outlined_mut(sub).elems[0];
                 it.component_type = item;
                 it.planned_as = item;
@@ -1411,8 +1428,32 @@ impl Outlining<'_> {
                 }
                 None => false,
             },
-            _ => false,
+            // An entry of a sort or a shuffle, of the kind of its operands.
+            _ => match rd.one_entry_kind(&self.ar, t, q) {
+                Some(kind) => {
+                    out.push(ItemTy::Value(kind));
+                    true
+                }
+                None => false,
+            },
         }
+    }
+
+    /// Whether element `x` of template `t` is a `<list>` written with
+    /// nothing in it, whose length no value gives.
+    fn list_of_nothing(&self, t: TemplateId, x: ElemId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        !el.node.is_none()
+            && d.kind(el.node) == NodeKind::Element
+            && d.str(el.node) == "list"
+            && el.extend.is_none()
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .all(|a| d.attr_peek(el.node, a).is_none())
+            && el.component_type.live_len().is_none()
+            && (d.children(el.node).iter())
+                .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
     }
 
     /// The types of the items a `<group>` `g` of template `t` is in a

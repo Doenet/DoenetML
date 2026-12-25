@@ -888,6 +888,30 @@ fn a_count_of_a_conditional_is_of_the_items_of_the_case_shown() {
     assert_eq!(told(&live), ["cells-unsupported"]);
 }
 
+/// A list named in cases, one by an index and a pick's are their items in
+/// brackets beside others, and a type mismatch outside them, as a list by
+/// its name is (LISTS-1.7, LISTS-2.9).
+#[test]
+fn a_list_in_cases_or_by_an_index_is_its_items_in_brackets() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x"/></else></conditionalContent><repeat name="r" for="1 2" valueName="v"><list name="L">$v 7</list></repeat><select name="s"><option><list>3 4</list></option></select><p name="p"><math>(2, $cc.x, 1)</math> <math>($r[2], 1)</math> <math>($r[2].L, 1)</math> <math>($s, 1)</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "(2, 1) (2, 7, 1) (2, 7, 1) (3, 4, 1)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(
+        text(&doc, "p"),
+        "(2, 1, 2, 1) (2, 7, 1) (2, 7, 1) (3, 4, 1)"
+    );
+    let outside = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><list>$v 7</list></repeat><p name="p"><math>$r[2] + 1</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&outside), ["doenet-w0203"]);
+    assert_eq!(text(&outside, "p"), "＿ + 1");
+}
+
 /// Of collections named in the branches, a property one branch's lacks
 /// is the every-branch error, and an entry of collections whose items
 /// differ is too (ADR 0143, decision 3).
