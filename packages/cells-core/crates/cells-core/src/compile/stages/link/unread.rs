@@ -51,6 +51,24 @@ impl Linking<'_, '_> {
             }
         }
         for (node, error) in unread {
+            // A module's, whose value what it declares can't take: the
+            // module is made as if it weren't written (module.types).
+            if let Error::UnsupportedAttribute { tag, attr } = &error
+                && tag == "module"
+                && let Some(&(t, e)) = at.get(&node)
+                && !self.rd.is_extend_elem(t, e)
+                && let Some(declared) = self.rd.module_declared(self.ar, t, e, attr)
+                && let Some(a) = self.rd.dast.attr_peek(node, attr)
+                && let Some(why) = self.rd.unfit_for_module(self.ar, t, declared, a)
+            {
+                found.push(crate::compile::stages::lint::rejected_value(
+                    self.rd.dast,
+                    node,
+                    a,
+                    why,
+                ));
+                continue;
+            }
             let error = match error {
                 Error::UnsupportedAttribute { tag, attr } if tag == "module" => {
                     self.module_attribute_error(&at, node, tag, attr)

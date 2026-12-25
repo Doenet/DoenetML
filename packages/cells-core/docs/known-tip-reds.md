@@ -25,23 +25,21 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| PreTeXt export, 24 examples with a slider's `<label>` (slider, intersection, regionBetweenCurves and others), and `doenetml-to-pretext`'s "the label of a slider or a button is not written out": the label is exported, and the JavaScript core writes an empty `<slider/>` | between 4b5bc11eb and 8e0e24e29 | stream 3 | fixing | 2026-12-25 14:30, 7ddce8b18 |
-| Prototype `cells-prerender.test.tsx` ×2: `cells-vocabulary.doenet` has a `<collect from="$g">` inside the graph `g`, now refused as a cycle | ac30ef19c, by its diff | stream 1 | owned | 2026-12-25 15:10, 7ddce8b18 |
-| Prototype `element-ids.test.tsx`, "every element of the vocabulary outside a graph has its id": a `label` has none | after 4b5bc11eb, probably the slider's label | stream 3 | to be confirmed | 2026-12-25 15:10, 7ddce8b18 |
-| Perf gate, `load_allocs`: 4 more for each reference (refs) | 30efdc5ff, bisected | stream 18b | routed | 2026-12-25 15:11, 4e7a0429c |
-| `check:test-inventory`: `examplesOnCells.cy.js` belongs to no kind | c7fa1d7db | stream W | routed | 2026-12-25 14:44, 7ddce8b18 |
-| `npm run doc`: two broken links, answer.rs:1016 and paths.rs:88 | bd912d56b, e2b8478bc | stream 2b | fixed in `dbdbc1b4e` | 2026-12-25 14:44, 7ddce8b18 |
-| The wasm's size: 2,570.6 kB brotli, ceiling 2,563.7 | merges after 4b5bc11eb (2,534.7) | stream 6 | fixed in `9af0337da` | 2026-12-25 14:55, 7ddce8b18 |
-| doenetml-core `bridgeAsView.test.ts` ×2: expectations two deliberate changes ended | 1b7a02f4a, 9bf991ed7, by their diffs | stream MX | fixed in `7ce0f343d` | 2026-12-25 15:10, 7ddce8b18 |
-| `tests/writable.rs`, `census`: 619 for 632 | a graph's `size` is a constant (#4076) | stream 12 | fixed in `ee00531df` | 2026-12-25 14:40, 7ddce8b18 |
+| `tests/graphical_echoes.rs`, `a_graphs_settings_take_a_bound_inputs_change`: `425` expected, a graph's width is `255px` now | 5160c03d7 (#4078), by its diff | stream 1 | fixed on the tip, to be confirmed | 2026-12-25 16:48, f1b4322fe |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
 **Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
 
+## Pass 33 (f1b4322fe, checkpoint C)
+
+One red, above. Clippy and fmt clean, 2,960 native tests pass; cells cases 5474 with no unmarked failure and 3 drifts, cleared in 2ebe97452; docs examples 4966/4966; PreTeXt 1838/1838; the whole of `src/test/principles` 8861; wasm determinism; every package suite but the JavaScript worker's; typecheck, inventory, doc and doc:public; the wasm 8,835.9 kB raw and 2,544.6 brotli; memory 113 of 138 pages. Every red of pass 32 is gone.
+
+Events a host receives: 4 of 29 documents differed, matching and card sort without `interacted`, fixed in 648583959.
+
 ## Pass 32 (7ddce8b18)
 
-The reds are above. On the finished release wasm: cells cases 5473 with no unmarked failure and no drift, for the first time; docs examples 4971/4971; PreTeXt 1813/1838; the rest of `src/test/principles` 8859 passed; cargo 1 failure; fmt clean; the wasm32 determinism test passes; memory 113 of 138 pages, no leak. Typecheck, the i18n instances and catalogs, and the other size checks pass. Every package suite but doenetml-core, the prototype and doenetml-to-pretext passes.
+24 PreTeXt examples with a slider's label, three prototype tests, two of doenetml-core, the writable census, two doc links, the test inventory and the brotli size were red; all are fixed since. On the finished release wasm: cells cases 5473 with no unmarked failure and no drift, for the first time; docs examples 4971/4971; PreTeXt 1813/1838; the rest of `src/test/principles` 8859 passed; cargo 1 failure; fmt clean; the wasm32 determinism test passes; memory 113 of 138 pages, no leak. Typecheck, the i18n instances and catalogs, and the other size checks pass. Every package suite but doenetml-core, the prototype and doenetml-to-pretext passes.
 
 Events a host receives: no `submitted` event differs from the JavaScript core's in 29 documents. 20 differ in `answered`, `selected` and what is sent while the reader works. On main (7f1a486ff) a matching and a `selectMultiple` choice lose the response too; a lone list input keeps it.
 

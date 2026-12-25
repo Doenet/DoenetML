@@ -705,9 +705,7 @@ expectedFailures:
         reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">$g|<group extend=\"$g\"/>|<list extend=\"$cs\"/>|<group asList><differences>'
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -4657,11 +4655,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an index into the shuffle reads one component of a group, a shuffle of references to groups shows nothing, and a repeat whose iterations hold two is an error at the shuffle (cells-no-default-prop)"
+        reason: "an index into the shuffle is refused (cells-unsupported), a shuffle of references to groups shows nothing, and a repeat whose iterations hold two is an error at the shuffle (cells-no-default-prop)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
+            - 'after the load: unexpected error cells-unsupported at "$sh[1]"'
             - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error cells-unsupported at "$sh[1]"'
             - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
 ```
 

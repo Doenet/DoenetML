@@ -2841,20 +2841,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#3881, #3893, #4742, #4745"
-        reason: "a repeat made through an index a reader enters, or from one in a copy of a section holding a select, is refused (cells-banned)"
+        reason: "a repeat made through an index a reader enters is refused (cells-banned)"
         fails:
             - 'after the load: q shows'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
             - 'after step 1 (typeMath): q shows'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
             - 'after step 2 (setBoolean): q shows'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
 ```
 
 ```yaml case
@@ -4395,12 +4389,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176, #4732"
-        reason: "a group made from an item of a shuffle of groups is refused (cells-path-too-deep), an error box"
+        reason: "a group made from an item of a shuffle of groups is refused (cells-uncopyable-type), an error box"
         fails:
             - 'after the load: q shows'
             - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
 ```
 
 ```yaml case

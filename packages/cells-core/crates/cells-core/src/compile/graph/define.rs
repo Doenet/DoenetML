@@ -88,6 +88,17 @@ impl<'a> CellDef<'a> {
     }
 }
 
+/// What `Define::orient` knows of a cell.
+#[derive(Clone, Copy, Default)]
+struct Leads {
+    /// A request on it reaches state.
+    written: bool,
+    /// It is a changeable value to a formula that reads it: a request on it
+    /// reaches state, or would past the author's operators that have no
+    /// inverse (`$a^2`, `$a + $b`).
+    changes: bool,
+}
+
 /// A port no stage gave a value, a bug in the core: an error at its
 /// element, or at the nearest around it that is written, so that the rest
 /// of the document loads.
@@ -508,7 +519,7 @@ impl Defined {
         const OPEN: u8 = 1;
         const DONE: u8 = 2;
         let mut state = vec![NEW; n];
-        let mut leads = vec![false; n];
+        let mut leads = vec![Leads::default(); n];
         let mut stack: Vec<(GraphNode, bool)> = Vec::new();
         for k in 0..g.author_ops.len() {
             let first = self.cell_of(g.author_ops[k]);
@@ -519,9 +530,11 @@ impl Defined {
             while let Some((cell, expanded)) = stack.pop() {
                 let i = cell.index();
                 if expanded {
-                    let mut any = false;
+                    let mut any = Leads::default();
                     for at in sources_of(cell).collect::<Vec<_>>() {
-                        any |= self.orient_source(g, at, &leads, &author);
+                        let one = self.orient_source(g, at, &leads, &author);
+                        any.written |= one.written;
+                        any.changes |= one.changes;
                     }
                     leads[i] = any;
                     state[i] = DONE;
@@ -551,10 +564,11 @@ impl Defined {
         &self,
         g: &mut TemplateGraph,
         at: At,
-        leads: &[bool],
+        leads: &[Leads],
         author: &[bool],
-    ) -> bool {
-        let leads_from = |s: GraphNode| leads[self.cell_of(s).index()];
+    ) -> Leads {
+        let leads_from = |s: GraphNode| leads[self.cell_of(s).index()].written;
+        let changes = |s: GraphNode| leads[self.cell_of(s).index()].changes;
         let turn = match at.get(g) {
             (node, Def::Op(op))
                 if matches!(**op, GraphOp::Spec(_))
@@ -574,16 +588,16 @@ impl Defined {
         if let Some((turned, a, b)) = turn {
             *at.get_mut(g) = Def::op(GraphOp::Spec(turned), vec![b, a]);
         }
-        // A sum or a difference both of whose inputs lead to state doesn't
-        // run backward (INTERACTION-1.1, #4120): no input is the one a
+        // A sum, a difference, a product or a quotient both of whose inputs
+        // lead to state doesn't run backward (INTERACTION-2.2, #4120, #3608): no input is the one a
         // request writes, so none is; a drag or an action through it is
         // dropped, as the refuse analysis tells at load.
         let both = match at.get(g) {
             (node, Def::Op(op))
                 if author[node.index()]
                     && op.inputs().len() == 2
-                    && leads_from(op.inputs()[0])
-                    && leads_from(op.inputs()[1]) =>
+                    && op.inputs().iter().all(|&s| changes(s))
+                    && op.inputs().iter().any(|&s| leads_from(s)) =>
             {
                 match **op {
                     GraphOp::Spec(OpSpec::Add) => {
@@ -596,6 +610,16 @@ impl Defined {
                     GraphOp::Spec(OpSpec::RSub) => {
                         Some((OpSpec::SubBoth, op.inputs()[1], op.inputs()[0]))
                     }
+                    GraphOp::Spec(OpSpec::Mul) => {
+                        Some((OpSpec::MulBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    GraphOp::Spec(OpSpec::Div) => {
+                        Some((OpSpec::DivBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    // `b / a`: the quotient of the same two, the other way.
+                    GraphOp::Spec(OpSpec::RDiv) => {
+                        Some((OpSpec::DivBoth, op.inputs()[1], op.inputs()[0]))
+                    }
                     _ => None,
                 }
             }
@@ -606,10 +630,22 @@ impl Defined {
         }
         let (node, def) = at.get(g);
         let def = self.def_of(g, node, def);
-        match def.def {
+        let written = match def.def {
             Def::Given(_) => !def.held_always,
             _ => def.request_targets().any(leads_from),
-        }
+        };
+        // An operator of the author's changes with its inputs, whether or
+        // not a request is written through it: in `$a^2 + $c`, `$c` isn't
+        // the one changeable value.
+        let changes = written
+            || match def.def {
+                Def::Given(_) => false,
+                Def::Op(op) if author[node.index()] => {
+                    !def.held_always && op.inputs().iter().any(|&s| changes(s))
+                }
+                _ => def.request_targets().any(changes),
+            };
+        Leads { written, changes }
     }
 
     /// Each port's attributes, per template by template slot: writable,

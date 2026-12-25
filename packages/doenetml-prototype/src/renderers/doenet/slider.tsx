@@ -99,6 +99,33 @@ function written(v: number) {
    <slider from="0" to="10" step="2"><label>Count</label></slider>
   ```
  */
+/** The item a key moves a slider of items to, from item `index` of `n`;
+ * null for a key that doesn't move it. */
+export function itemKeyTarget(
+    key: string,
+    index: number,
+    n: number,
+): number | null {
+    switch (key) {
+        case "ArrowRight":
+        case "ArrowUp":
+            return Math.min(n - 1, index + 1);
+        case "ArrowLeft":
+        case "ArrowDown":
+            return Math.max(0, index - 1);
+        case "PageUp":
+            return Math.min(n - 1, index + Math.max(1, Math.round(n / 10)));
+        case "PageDown":
+            return Math.max(0, index - Math.max(1, Math.round(n / 10)));
+        case "Home":
+            return 0;
+        case "End":
+            return n - 1;
+        default:
+            return null;
+    }
+}
+
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const t = useT();
     const sendAction = useCoreAction("slider", node.data.id);
@@ -106,6 +133,26 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     // answered; null when none is waiting.
     const [pending, setPending] = React.useState<number | null>(null);
     const inFlight = React.useRef(0);
+    // Whether the reader holds the handle: while they do, it stays where
+    // they put it, and takes the core's value when they let go, as
+    // `DoenetViewer`'s ("optimistic handle position", snapped on mouseup).
+    const held = React.useRef(false);
+    React.useEffect(() => {
+        const letGo = () => {
+            if (!held.current) {
+                return;
+            }
+            held.current = false;
+            if (inFlight.current === 0) {
+                setPending(null);
+            }
+        };
+        const events = ["mouseup", "pointerup", "touchend", "touchcancel"];
+        for (const e of events) window.addEventListener(e, letGo);
+        return () => {
+            for (const e of events) window.removeEventListener(e, letGo);
+        };
+    }, []);
     const {
         from: fromProp,
         to: toProp,
@@ -157,9 +204,10 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
             await sendAction("changeValue", { value: v });
         } finally {
             // The core's updates are in the store once the action settles,
-            // so the handle can follow the core's value again.
+            // so the handle can follow the core's value again, unless the
+            // reader still holds it.
             inFlight.current -= 1;
-            if (inFlight.current === 0) {
+            if (inFlight.current === 0 && !held.current) {
                 setPending(null);
             }
         }
@@ -288,6 +336,25 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     disabled={disabled}
                     {...ariaProps(labelProps)}
                     onChange={(e) => change(moveTo(Number(e.target.value)))}
+                    onMouseDown={() => (held.current = true)}
+                    onPointerDown={() => (held.current = true)}
+                    onTouchStart={() => (held.current = true)}
+                    onKeyDown={(e) => {
+                        // Over its items' values (`step="any"`) the range
+                        // input's own arrow keys don't step, so a slider of
+                        // items moves to the next or previous item itself, as
+                        // `DoenetViewer`'s (whose input runs over indices).
+                        if (!byValue || disabled) {
+                            return;
+                        }
+                        const to = itemKeyTarget(e.key, index, numItems);
+                        if (to !== null) {
+                            e.preventDefault();
+                            if (to !== index) {
+                                change(valueOf(to));
+                            }
+                        }
+                    }}
                 />
                 {/* Drawn unless its ticks are hidden, as `DoenetViewer`'s,
                     with no labels too (a range with none to show). */}

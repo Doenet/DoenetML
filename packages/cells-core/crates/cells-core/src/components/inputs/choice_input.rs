@@ -248,10 +248,24 @@ pub(crate) mod math {
 /// nothing.
 fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     let changed = view.request(Props::AT.valueChanged, 1.0);
-    let choices: Vec<CompIdx> = view
-        .children()
-        .filter(|&k| view.type_of(k) == ComponentType::Choice)
-        .collect();
+    // An extend has none of its own: it chooses among its source's.
+    let mut of = view.comp();
+    let mut choices: Vec<CompIdx>;
+    loop {
+        choices = (view.children_of(of))
+            .filter(|&k| view.type_of(k) == ComponentType::Choice)
+            .collect();
+        match view.referent_of(of) {
+            Some(from)
+                if choices.is_empty()
+                    && from != of
+                    && crate::components::is_choice_input(view.type_of(from)) =>
+            {
+                of = from;
+            }
+            _ => break,
+        }
+    }
     let order = view.sequence(0);
     // A disabled choice can't be chosen (choiceInput.choice-disabled,
     // #3760): its place is passed over.
@@ -276,6 +290,11 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
             view.request(Props::AT.preliminaryIndex, crate::program::MISSING)
         };
         return vec![chosen, changed];
+    }
+    // A fixed extend holds what is its own, and the choices are its
+    // source's (INHERITANCE-1.1).
+    if view.holds(Props::AT.valueChanged) {
+        return Vec::new();
     }
     let args: Vec<f64> = args.iter().copied().filter(|&p| !disabled(p)).collect();
     let args = &args[..];

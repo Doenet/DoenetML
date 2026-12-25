@@ -225,6 +225,10 @@ pub(crate) fn compile(
         dast = made;
     }
     dast.write_choice_repeats();
+    dast.write_short_description_refs(
+        &stages::outline::description_refs(&dast, "shortDescription"),
+        stages::lint::short_description_acts,
+    );
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;

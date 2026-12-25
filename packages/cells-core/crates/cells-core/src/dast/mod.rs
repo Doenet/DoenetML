@@ -78,6 +78,8 @@ pub(crate) enum Rejected {
     Letters,
     /// No type of a sequence.
     Type,
+    /// No boolean, where it takes one.
+    Boolean,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -969,8 +971,38 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
+        self.round_counts();
         self.gather_table_rows();
         self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Writes a count of a selection or a sampler that is a number and not
+    /// a whole one as the nearest whole number, a half up, and one below 0
+    /// as 0 (CHOICES-2.5, sampleRandomNumbers.num-samples), so every stage
+    /// reads the count it draws.
+    fn round_counts(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let count = match self.str(n) {
+                tag if tag.starts_with("select") => "numToSelect",
+                tag if tag.starts_with("sample") => "numSamples",
+                _ => continue,
+            };
+            let Some(a) = self.attr_peek(n, count) else {
+                continue;
+            };
+            if let &[text] = self.attr_children(a)
+                && self.kind(text) == NodeKind::Text
+                && let Ok(v) = self.str(text).trim().parse::<f64>()
+                && v.is_finite()
+                && (v < 0.0 || v.fract() != 0.0)
+            {
+                let whole = crate::program::js_round(v).max(0.0) + 0.0;
+                self.str_[text.index()] = self.intern_late(&whole.to_string());
+            }
+        }
     }
 
     /// Each boolean attribute `is_flag` names, by its element's tag and its
@@ -1159,6 +1191,59 @@ impl Dast {
         !starts(&self.c_start, &self.c_count)
             && !starts(&self.attr_c_start, &self.attr_c_count)
             && !starts(&self.idx_c_start, &self.idx_c_count)
+    }
+
+    /// Writes each reference to a `<shortDescription>` that stands directly
+    /// in what `takes` one, or in what holds content and takes none, as the
+    /// `<shortDescription extend="$sd"/>` it acts as (shortDescription.setup,
+    /// shortDescription.stray, #4222), at the reference's own node. The
+    /// version hash stays the document's.
+    pub(crate) fn write_short_description_refs(
+        &mut self,
+        refs: &crate::fx::HashSet<NodeId>,
+        takes: impl Fn(&str) -> bool,
+    ) {
+        if refs.is_empty() {
+            return;
+        }
+        let found: Vec<NodeId> = NodeId::below(self.len())
+            .filter(|&p| self.kind(p) == NodeKind::Element && takes(self.str(p)))
+            .flat_map(|p| self.children(p).iter().copied())
+            .filter(|c| refs.contains(c))
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let (tag, extend) = (
+            self.intern_late("shortDescription"),
+            self.intern_late("extend"),
+        );
+        for n in found {
+            let i = n.index();
+            let m = NodeId::from_index(self.len());
+            self.kind.push(NodeKind::Macro as u8);
+            self.str_.push(self.str_[i]);
+            self.a_start.push(self.a_start[i]);
+            self.a_count.push(self.a_count[i]);
+            self.c_start.push(0);
+            self.c_count.push(0);
+            self.kind[i] = NodeKind::Element as u8;
+            self.str_[i] = tag;
+            self.a_start[i] = self.attr_name.len() as u32;
+            self.a_count[i] = 1;
+            self.attr_name.push(extend);
+            self.attr_read.push();
+            self.attr_c_start.push(self.children.len() as u32);
+            self.attr_c_count.push(1);
+            self.children.push(m);
+        }
     }
 
     /// The id of `s` in the string table, written there if it is new: a

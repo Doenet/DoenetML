@@ -1031,6 +1031,26 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What reference `m`, read in `scope`, names by `name` inside the
+    /// element it is written in an attribute of. One in an attribute of an
+    /// element where `scope` is the element's own scope resolves from the
+    /// element: as if written in a child of its tag, so its children come
+    /// first (NAMES-2.1). What a copy holds as clones of its referent's
+    /// children is no child written in it: an attribute of the copy sees
+    /// only those written inside it (NAMES-2.1).
+    pub(super) fn owners_child(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let owner = self.settled.attr_owner.get(&m)?;
+        let &e = self.settled.elem_at.get(&(t, *owner))?;
+        (self.outlined(t).elems[e.index()].name_scope == scope)
+            .then(|| self.written_child(t, e, name))?
+    }
+
     /// Whether reference `m`, read from `start`, in or on element `at`,
     /// which is outlined again from another's DoenetML, is written in that
     /// DoenetML, not in what `at` writes itself. Where `m` is not known, it
@@ -1192,9 +1212,13 @@ impl<'a> SourceReader<'a> {
                     _ => break,
                 }
             }
+            let body = last.and_then(|x| match self.outlined(at).elems[x.index()].body {
+                Body::Repeat { template } => Some(template),
+                Body::Choice(cid) => self.choice(cid).branches.first().copied(),
+                _ => None,
+            });
             if iterations.is_empty()
-                && let Some(x) = last
-                && let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
+                && let Some(template) = body
                 && let Some(&source) = settled.bodies_from_iterations.get(&template)
                 && ar.refs[source.index()].hops >= entered
             {
@@ -1505,7 +1529,8 @@ impl<'a> SourceReader<'a> {
     /// Reference `r`, written `m`, when it reads whole the responses of an
     /// answer whose response types what is written doesn't decide (bare,
     /// as its value, or `currentResponses` or `submittedResponses`): an
-    /// error at it (`doenet-e0091`, TYPES-2.3). One naming the answer in
+    /// error at it (`doenet-e0091`, TYPES-2.3); and one of an answer some of
+    /// whose responses a repeat makes, which none reads yet. One naming it in
     /// `forAnswer`, or made into an `<answer>`, reads no response.
     fn check_responses_decided(
         &self,
@@ -1514,18 +1539,22 @@ impl<'a> SourceReader<'a> {
         r: RefId,
         m: NodeId,
     ) -> Result<()> {
-        if self.settled.undecided_responses.is_empty() {
+        let (undecided, repeats) = (
+            &self.settled.undecided_responses,
+            &self.settled.considered_repeats,
+        );
+        if undecided.is_empty() && repeats.is_empty() {
             return Ok(());
         }
         let plan = &ar.refs[r.index()];
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return Ok(());
         };
-        if !self
-            .settled
-            .undecided_responses
-            .contains_key(&(self.template_up(t, plan.hops), x))
-        {
+        let answer = (self.template_up(t, plan.hops), x);
+        let undecided = undecided.contains_key(&answer);
+        // A repeat makes some, one per iteration (#3715).
+        let each = (repeats.get(&answer)).is_some_and(|v| v.iter().any(|r| !r.2.is_empty()));
+        if !undecided && !each {
             return Ok(());
         }
         let reads_them = match &plan.prop {
@@ -1541,6 +1570,12 @@ impl<'a> SourceReader<'a> {
                             || d.str(n) == "answer")
                 })
         });
+        if reads_them && !names_it && !undecided {
+            return Err(Error::Unsupported(format!(
+                "'${}', the responses of an <answer> that a <repeat> makes some of",
+                d.macro_written(m)
+            )));
+        }
         if reads_them && !names_it {
             return Err(Error::ResponseTypesUndecided {
                 written: format!("${}", d.macro_written(m)),
@@ -3429,21 +3464,9 @@ impl<'a> SourceReader<'a> {
         } else {
             0
         };
-        // A reference in an attribute of an element where `scope` is the
-        // element's own scope resolves from the element: as if written in
-        // a child of its tag, so its children come first (NAMES-2.1).
-        // What a copy holds as clones of its referent's children is no
-        // child written in it: an attribute of the copy sees only those
-        // written inside it (NAMES-2.1).
-        let own_child = match self.settled.attr_owner.get(&m) {
-            _ if from.is_some() => from.map(|(x, _)| x),
-            Some(owner) => match self.settled.elem_at.get(&(t, *owner)) {
-                Some(&e) if self.outlined(t).elems[e.index()].name_scope == scope => {
-                    self.written_child(t, e, names[0])
-                }
-                _ => None,
-            },
-            None => None,
+        let own_child = match from {
+            Some((x, _)) => Some(x),
+            None => self.owners_child(t, scope, m, names[0]),
         };
         let mut through = None;
         let (hops, e0) = match own_child {
@@ -6275,6 +6298,22 @@ impl<'a> SourceReader<'a> {
                         if ip.is_dynamic() {
                             return Err(Error::DynamicIndex(display.to_string()));
                         }
+                        // Named in a pick, one that picks one stands for the
+                        // component it shows, which has no picks to index.
+                        if after_iface && self.choice(cid).num_to_select == Some(1) {
+                            let ty = self.branches_type(&self.choice(cid).branches);
+                            if ty.is_some_and(|ty| {
+                                matches!(
+                                    crate::components::PropType::Is(ty).value_kind(),
+                                    Some(ValueKind::Text | ValueKind::Number | ValueKind::Boolean)
+                                )
+                            }) {
+                                return Err(Error::NotIndexable(display.to_string()));
+                            }
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' is an index into the one pick of a <select> in an option: name what its options hold, and index that"
+                            )));
+                        }
                         // A select of one pick is what it shows, so a name
                         // after an index into it reads into the pick
                         // (CHOICES-1.5): every option must hold one
@@ -7475,6 +7514,35 @@ impl<'a> SourceReader<'a> {
         });
         let first = types.next()??;
         types.all(|ty| ty == Some(first)).then_some(cid)
+    }
+
+    /// The one element each branch of choice element `e` of template `t`
+    /// holds, with its branch, where all are of one type and the choice
+    /// shows one: a select that picks one, a conditional with an else. Its
+    /// value is then that of the branch shown (LISTS-2.4, #3715).
+    pub(in crate::compile) fn ones_of_choice(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if def.reactive {
+            self.reactive_choice_of_ones(t, e)?;
+            if !(0..def.branches.len()).any(|k| is_else(def, k)) {
+                return None;
+            }
+        } else if def.num_to_select != Some(1) {
+            return None;
+        }
+        let ones: Vec<(TemplateId, ElemId)> = (def.branches.iter())
+            .map(|&b| Some((b, self.one_elem(b)?)))
+            .collect::<Option<_>>()?;
+        let ty = |&(b, x): &(TemplateId, ElemId)| self.outlined(b).elems[x.index()].component_type;
+        let first = ty(ones.first()?);
+        ones.iter().all(|one| ty(one) == first).then_some(ones)
     }
 
     /// The types, named for an author, of the elements the cases of a
@@ -10665,6 +10733,28 @@ impl SourceReader<'_> {
                 .value_responses
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
+            // Of types, or in places, only the run knows (TYPES-2.3).
+            if self.settled.undecided_responses.contains_key(&(t, e)) {
+                return Err(Error::ResponseTypesUndecided {
+                    written: format!("${display}"),
+                    mark: display.1,
+                });
+            }
+            // Those a repeat in its whens, or one it considers, makes, one
+            // per iteration (#3715): none of them its own either.
+            if self
+                .considered_repeats_of(t, e)
+                .iter()
+                .any(|(_, _, refs)| !refs.is_empty())
+            {
+                return Err(if plural {
+                    Error::Unsupported(format!(
+                        "'${display}', all the responses of an <answer> that a <repeat> makes some of"
+                    ))
+                } else {
+                    Error::SeveralResponses(display.to_string())
+                });
+            }
             // A response per iteration of a repeat in it, as many as the
             // run counts: no field reads them whole yet, and the answer's
             // own response is none of them.

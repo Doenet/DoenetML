@@ -89,7 +89,6 @@ pub const PRESENTATION_ATTRS: &[&str] = &[
     "label",
     "labelPosition",
     "layer",
-    "shortDescription",
     "styleNumber",
     // How a number shows, beside `displayDecimals`: the display's only,
     // read where the LaTeX is written (`sym::Display`).
@@ -2995,7 +2994,9 @@ mod tests {
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
         // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
-        // the items of a list of components it is given by reference.
+        // the items of a list of components it is given by reference;
+        // `names_components_in_order`, a `<text>` reading a shuffle of
+        // components, which has no value.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).
         // ADR 0104 added `lenient_math`, an attribute's math read as a
@@ -3372,12 +3373,14 @@ mod tests {
         // `text_of_nodes`: a paginator's button says what a reference in its
         // label gives (ADR 0124, decision 8).
         // `panel_count`: a side by side's panels, text's among them (#4359).
+        // `no_number_written`: a sampler's parameter that is no number
+        // (#3938).
         // `content_written`: a slider's values may be references and maths
         // (#4271).
         // `among_live_choices`: a choice whose place others move (#4447).
         // `choice_input_record`: a choice in a copy of an input reads the
         // settings that input takes from its source (#4426).
-        const PLAN_CTX_METHODS: usize = 271;
+        const PLAN_CTX_METHODS: usize = 273;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

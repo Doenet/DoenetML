@@ -4,11 +4,6 @@
         "reason": "the box's LaTeX writes a symbol of several letters as \\operatorname{xyz}, where the JS core's writes xyz",
         "fails": ["after the load: shows"]
     },
-    "reference/mathInput.mdx#a93b2341d0": {
-        "ref": "#3630",
-        "reason": "the input's box and value are not rounded to 10 digits",
-        "fails": ["after the load: shows", "after step 1 (drag): shows"]
-    },
     "reference/mathInput.mdx#d84fe8031c": {
         "ref": "#3610",
         "reason": "a <mathInput list> bound by its content keeps the list's count",
