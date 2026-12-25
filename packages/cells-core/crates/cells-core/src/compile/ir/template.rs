@@ -378,6 +378,13 @@ impl ElemPlan {
     }
 }
 
+/// The display settings of which an element that writes one takes none of
+/// the other from elsewhere (`numberDisplay.js`), each with the other.
+pub(crate) const COUPLED_SETTINGS: [(&str, &str); 2] = [
+    ("displayDigits", "displayDecimals"),
+    ("displayDecimals", "displayDigits"),
+];
+
 /// The display props of a copy made whole from its referent
 /// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
 /// gives a source of their own rather than the referent's: a `hide` it is
@@ -408,6 +415,16 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
         })
         .map(|(pi, _)| pi)
         .collect();
+    // Of digits and decimals, the one it does not write is its own too, not
+    // given: its source's would round it.
+    for (one, other) in COUPLED_SETTINGS {
+        if let (Some(one), Some(other)) = (ty.prop_index(one), ty.prop_index(other))
+            && own.contains(&other)
+            && !own.contains(&one)
+        {
+            own.push(one);
+        }
+    }
     // What its table computes from one of those, planned as its own: its
     // text and its LaTeX, rounded as it is.
     let made: Vec<usize> = (ty.prop_defs().iter().enumerate())

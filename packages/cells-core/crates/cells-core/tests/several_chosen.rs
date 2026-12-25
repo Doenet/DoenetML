@@ -64,7 +64,9 @@ fn bare_it_is_the_list_of_what_is_chosen() {
             (r#"<sort type="text">$ci</sort>"#, "", "cat, monkey"),
             ("<sum>$ci.selectedIndices</sum>", "0", "4"),
             ("<sum>$ci.selectedIndices 10</sum>", "10", "14"),
-            ("<math>$ci.selectedIndices</math>", "＿", "1, 3"),
+            // A list, not one value: a blank, with a warning (LISTS-1.7).
+            ("<math>$ci.selectedIndices</math>", "＿", "＿"),
+            ("<math>($ci.selectedIndices)</math>", "＿", "(1, 3)"),
             ("<list>$ci.selectedIndices</list>", "", "1, 3"),
             ("$ci.selectedValue", "", "cat"),
         ],
