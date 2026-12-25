@@ -1286,7 +1286,7 @@ impl<'a> Planning<'a> {
                 let blank = wiring.hidden(Source::computed(
                     OpSpec::Sym(SymKind::TextEquals {
                         case_insensitive: false,
-                        exact: false,
+                        matching: crate::program::TextMatch::Answer,
                         blanks: true,
                     }),
                     vec![ports.submitted, empty],
@@ -1352,7 +1352,7 @@ impl<'a> Planning<'a> {
                         let blank = wiring.hidden(Source::computed(
                             OpSpec::Sym(SymKind::TextEquals {
                                 case_insensitive: false,
-                                exact: false,
+                                matching: crate::program::TextMatch::Answer,
                                 blanks: true,
                             }),
                             vec![sub, empty],
@@ -2396,35 +2396,24 @@ impl<'a> Planning<'a> {
         // A `<shuffle>` or a `<sort>` among its choices orders them too
         // (#3694).
         let d = self.rd.dast;
-        let ci_node = self.rd.owned_row(t, e, ci).written();
-        let ordered = ci_node != NodeId::NONE
-            && d.children(ci_node)
-                .iter()
-                .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
-        let shuffled = ordered
-            || self
-                .parsed
-                .record_ref(t, ci)
-                .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        let ci_nodes = self.choice_input_nodes(t, ci);
+        let ci_record = self.choice_input_record(t, ci);
+        let ci_record = ci_record.as_ref();
+        let ordered = (ci_nodes.iter().flat_map(|&n| d.children(n)))
+            .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
+        let shuffled =
+            ordered || ci_record.is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
         // Of choices that come and go (#4447), the response is the choice,
         // by its place among them all, not its place as shown: one
         // submitted stays the one it was, and earns what it earned, while
         // others come and go (ANSWERS-1.1). `submittedChoice` reads it so.
-        let come_and_go = ci_node != NodeId::NONE
-            && d.children(ci_node)
-                .iter()
-                .any(|&k| d.choice_cases(k).is_some());
-        let multiple = self
-            .parsed
-            .record_ref(t, ci)
-            .is_some_and(choice_input::selects_multiple);
+        let come_and_go =
+            (ci_nodes.iter().flat_map(|&n| d.children(n))).any(|&k| d.choice_cases(k).is_some());
+        let multiple = ci_record.is_some_and(choice_input::selects_multiple);
         if multiple {
             // `matchPartial` its own, or the answer's (the current core's
             // `fallBackToParentStateVariable`).
-            let partial = self
-                .parsed
-                .record_ref(t, ci)
-                .is_some_and(choice_input::matches_partial)
+            let partial = ci_record.is_some_and(choice_input::matches_partial)
                 | self.rd.attr_on(el, "matchPartial");
             let n = choices.len();
             // The response is a list (ADR 0077, amended): the input's
@@ -2800,7 +2789,7 @@ impl<'a> Planning<'a> {
         };
         let equals = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
-            exact: false,
+            matching: crate::program::TextMatch::Answer,
             blanks: true,
         });
         // A `<text>` child's content is the answer's (ADR 0067).
@@ -2950,7 +2939,7 @@ impl<'a> Planning<'a> {
                         // answer, says.
                         let equals = OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: self.compare_attrs(&els)?.case_insensitive,
-                            exact: false,
+                            matching: crate::program::TextMatch::Answer,
                             blanks: true,
                         });
                         award_wiring.hidden(Source::op(
@@ -5013,6 +5002,22 @@ impl<'a> Planning<'a> {
                 NodeKind::Other => false,
             })
             .collect();
+        self.plan_text_of(t, e, scope, wiring, &nodes, d.str(el) == "text")
+    }
+
+    /// The text `nodes` write, text, references and values together, as a
+    /// hidden port of `wiring`, for element `e`. `shows`: a number, a math
+    /// or a boolean that stands alone is the text it shows, not itself.
+    pub(super) fn plan_text_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        wiring: &mut ElemWiring,
+        nodes: &[NodeId],
+        shows: bool,
+    ) -> Result<Port> {
+        let d = self.rd.dast;
         if nodes.iter().all(|&n| d.kind(n) == NodeKind::Text) {
             let text: String = nodes.iter().map(|&n| d.str(n)).collect();
             let id = self.ar.intern_literal(d, text.trim());
@@ -5026,7 +5031,7 @@ impl<'a> Planning<'a> {
             .all(|&n| is_ref(n) || d.str(n).trim().is_empty())
             && nodes.iter().filter(|&&n| is_ref(n)).count() == 1;
         let mut parts = Vec::new();
-        for &n in &nodes {
+        for &n in nodes {
             let source = if is_ref(n) {
                 let p = self
                     .rd
@@ -5039,8 +5044,7 @@ impl<'a> Planning<'a> {
                     // is one, compared with a text: it never earns credit
                     // (`doenet-w0205`).
                     Some(kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Boolean))
-                        if (!lone || d.str(el) == "text")
-                            && !self.rd.names_a_list(&self.ar, t, p) =>
+                        if (!lone || shows) && !self.rd.names_a_list(&self.ar, t, p) =>
                     {
                         parts.push(self.text_shown(t, e, p, kind, wiring)?);
                         continue;
@@ -5065,9 +5069,7 @@ impl<'a> Planning<'a> {
             return Ok(one);
         }
         if parts.len() > usize::from(u8::MAX) {
-            return Err(Error::Unsupported(
-                "a text answer's content of more than 255 pieces".into(),
-            ));
+            return Err(Error::Unsupported("a text of more than 255 pieces".into()));
         }
         let join = SymKind::JoinWith {
             n: byte(parts.len()),

@@ -216,6 +216,8 @@ impl Planning<'_> {
             };
             let kind = component_type
                 .prop_type(row.name)
+                // One of its own is no echo's.
+                .filter(|_| !echo.drawn)
                 .and_then(|ty| ty.value_kind())
                 .or(echo_kind(echo));
             let source = match self.rd.attr_text(a) {
@@ -231,6 +233,21 @@ impl Planning<'_> {
                     self.choice_text(&crate::components::derived::words_shown(&text))
                 }
                 Some(text) => self.echo_literal(kind, &text),
+                // What the renderer alone draws by, a text: what is written
+                // together, a number as it shows.
+                None if echo.drawn && echo.text() => {
+                    let (scope, nodes) = (
+                        self.rd.own_row(t, e).name_scope,
+                        (d.attr_children(a).iter().copied())
+                            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                            .collect::<Vec<NodeId>>(),
+                    );
+                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                    let mut wiring = ElemWiring::resume(component_type, ports);
+                    let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
+                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                    Source::own(held?)
+                }
                 None => self.echo_reference(t, e, a, row.name, kind)?,
             };
             let source = if echo.integer {
@@ -336,6 +353,12 @@ impl Planning<'_> {
                     && let Some(source) = self.extended_setting(t, e, def.name)?
                 {
                     // An extend's is its source's (INHERITANCE-1.8).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
+                    && def.name != "hide"
+                    && let Some(source) = self.owner_setting(t, e, def.name)?
+                {
+                    // A value's is its owner's (PROPERTIES-1.1).
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
@@ -814,6 +837,115 @@ impl Planning<'_> {
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name, false)
+    }
+
+    /// Setting `name` of the component whose settings fill in element
+    /// `e`'s ([`SettingsOf`]), or of the entry of a list it shows: what
+    /// that holds, or what a type that holds none (a point) writes. The
+    /// view finds it by itself; what reads the element's
+    /// `text` or setting in the tick reads this.
+    fn owner_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        if self.rd.own_row(t, e).copy.unlinked() {
+            return Ok(None);
+        }
+        let Some((from, entry)) = self.tables[t.index()].plans[e.index()]
+            .settings()
+            .map(|s| (s.from, s.entry))
+        else {
+            return Ok(None);
+        };
+        let Some(at) = crate::document::DISPLAY_SETTINGS
+            .iter()
+            .position(|&n| n == name)
+        else {
+            return Ok(None);
+        };
+        // One nothing in the source writes is given only by a type with
+        // defaults of its own.
+        let said = self.settings_said[at];
+        if !said && !self.digits_said {
+            return Ok(None);
+        }
+        if let Some(p) = entry {
+            use super::lists::{Setting, ShownBy};
+            return match self.shown_by(t, p) {
+                Some(ShownBy::Settings(by)) => Ok(by[at].map(|by| match by {
+                    Setting::Written(v) => Source::constant(v),
+                    Setting::Of(q) => Source::reference(q),
+                })),
+                Some(ShownBy::Itself(item)) => {
+                    let item = self.ar.refs[item.index()].clone();
+                    let item = self.ar.push_ref(item);
+                    self.setting_of(t, item, name, true)
+                }
+                _ => Ok(None),
+            };
+        }
+        let mut owner = self.ar.refs[from.index()].clone();
+        if owner
+            .prop
+            .is_some_and(|rp| rp.of.prop_is_integer(&rp.name()))
+            || !owner.entries.is_empty()
+            || owner.then.is_some()
+            || owner.names_nothing()
+        {
+            return Ok(None);
+        }
+        owner.prop = None;
+        // The one component of a repeat's iteration (`$r[$i]`).
+        if matches!(owner.steps.last(), Some(Step::Iter(_))) {
+            let mut whole = owner.clone();
+            whole.steps.pop();
+            if !matches!(whole.steps.last(), Some(Step::Elem(_))) {
+                return Ok(None);
+            }
+            let whole = self.ar.push_ref(whole);
+            let Some((_, refs)) = self.first_repeat_objects(t, whole, 1) else {
+                return Ok(None);
+            };
+            let Some(Step::Elem(x)) = self.ar.refs[refs[0].index()].steps.last().cloned() else {
+                return Ok(None);
+            };
+            owner.steps.push(Step::Elem(x));
+        }
+        let owner = self.ar.push_ref(owner);
+        let Some(ty) = self.rd.ref_target_type(&self.ar, t, owner)? else {
+            return Ok(None);
+        };
+        if !said && !crate::components::has_own_display_defaults(ty) {
+            return Ok(None);
+        }
+        if let Some(pi) = ty.prop_index(name) {
+            if ty.prop_defs()[pi].unnamed {
+                return Ok(None);
+            }
+            return self.setting_of(t, owner, name, true);
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
+            return Ok(None);
+        };
+        let node = self.rd.referent_row(rt, x).node;
+        let written = (node != NodeId::NONE)
+            .then(|| self.rd.dast.attr_peek(node, name))
+            .flatten();
+        let Some(a) = written else {
+            return Ok(None);
+        };
+        Ok(match self.rd.attr_text(a) {
+            Some(text) => Some(literal_setting(name, &text))
+                .filter(|v| !v.is_nan())
+                .map(Source::constant),
+            // One a value gives, which its echo holds (#4419).
+            None => {
+                let q = self.rd.plan_with_prop(&mut self.ar, t, owner, name)?;
+                Some(Source::reference(q))
+            }
+        })
     }
 
     /// A `hide` written as an expression (`hide="not $b"`), a condition

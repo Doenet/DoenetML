@@ -320,6 +320,46 @@ pub(crate) fn tally_key(
     }
 }
 
+/// What makes two texts match
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextMatch {
+    /// Equal as the current core compares an answer's texts
+    /// ([`answer_text`]); a missing input reads as the empty text.
+    Answer,
+    /// Equal as a condition compares texts: trimmed, each run of spaces one
+    /// space (VALUES-2.10, `boolean.compare-text`).
+    Whole,
+    /// The first occurs in the second, both read as for `Whole`: a
+    /// condition's membership in a text (`boolean.compare-text`).
+    Within,
+}
+
+/// Whether a condition's texts `a` and `b` match, as `matching` says.
+pub(crate) fn condition_match(
+    a: &str,
+    b: &str,
+    case_insensitive: bool,
+    matching: TextMatch,
+) -> bool {
+    if a == b {
+        return true;
+    }
+    let read = |s: &str| {
+        let words: Vec<&str> = s.split_whitespace().collect();
+        let text = words.join(" ");
+        match case_insensitive {
+            true => text.to_lowercase(),
+            false => text,
+        }
+    };
+    let (a, b) = (read(a), read(b));
+    match matching {
+        TextMatch::Within => b.contains(&a),
+        _ => a == b,
+    }
+}
+
 /// `text` as an answer compares it
 /// ([`SymKind::TextEquals`](super::SymKind::TextEquals)), as the current
 /// core's `trim().replace(/\s+/, " ")`: trimmed, and its first run of
@@ -367,6 +407,15 @@ pub enum Sep {
     /// (`$ans.feedbacks[2]`, PROPERTIES-1.5), each kept whole
     /// ([`SplitBy::Entry`](super::text_ops::SplitBy::Entry)).
     Entries,
+    /// `\\\\` between the texts that are not empty, as [`Sep::Words`]: the
+    /// LaTeX of a display's rows, those hidden or past a count left out.
+    Rows,
+    /// As the items of a repeat are written ([`join_items`]), with commas.
+    Items,
+    /// As [`Sep::Items`], with nothing between them (`asList="false"`).
+    Run,
+    /// As the children of a `<group asList>` are written ([`join_listed`]).
+    Listed,
     /// The unit separator (U+001F): a spreadsheet's row of places' texts,
     /// as its formulas read them (`spreadsheet.evaluated-cells`).
     Unit,
@@ -381,12 +430,67 @@ impl Sep {
         match self {
             Sep::Dot => ".",
             Sep::Space => " ",
-            Sep::Empty => "",
+            Sep::Empty | Sep::Run => "",
             Sep::Words => " ",
-            Sep::Commas => ", ",
+            Sep::Commas | Sep::Items | Sep::Listed => ", ",
+            Sep::Rows => "\\\\",
             Sep::Unit => "\u{1f}",
             Sep::Entries | Sep::Record => "\u{1e}",
         }
+    }
+}
+
+/// `items`, a repeat's or a collect's, with `separator` between them: the
+/// whitespace around each dropped, and one that is blank with it (LISTS-1.1).
+pub(crate) fn join_items<'t>(
+    items: impl IntoIterator<Item = &'t str>,
+    separator: &str,
+    out: &mut String,
+) {
+    let mut first = true;
+    for item in items.into_iter().map(str::trim).filter(|i| !i.is_empty()) {
+        if !first {
+            out.push_str(separator);
+        }
+        out.push_str(item);
+        first = false;
+    }
+}
+
+/// `parts`, the texts of the children of a container that lists them
+/// (`<group asList>`), as the current core joins a composite's replacements:
+/// with more than one that is not blank, a comma between each two of those,
+/// in place of the blanks between them, one a comma follows losing its
+/// trailing whitespace. The whitespace before the first and after the last
+/// stays.
+pub(crate) fn join_listed<T: AsRef<str>>(parts: &[T], out: &mut String) {
+    let blank = |p: &T| p.as_ref().trim().is_empty();
+    let (first, last) = match (
+        parts.iter().position(|p| !blank(p)),
+        parts.iter().rposition(|p| !blank(p)),
+    ) {
+        (Some(first), Some(last)) if first < last => (first, last),
+        _ => {
+            for part in parts {
+                out.push_str(part.as_ref());
+            }
+            return;
+        }
+    };
+    for part in &parts[..first] {
+        out.push_str(part.as_ref());
+    }
+    for (i, part) in parts[first..last].iter().enumerate() {
+        if !blank(part) {
+            if i > 0 {
+                out.push_str(", ");
+            }
+            out.push_str(part.as_ref().trim_end());
+        }
+    }
+    out.push_str(", ");
+    for part in &parts[last..] {
+        out.push_str(part.as_ref());
     }
 }
 
@@ -570,8 +674,7 @@ pub type TypedOwner = (ScopeId, TemplateSlot);
 /// when its text does, as the recompute's change test and the symbolic
 /// memos need. A typed text is not in the interned index, so two equal
 /// texts may have different ids: text is compared by its content
-/// ([`SymKind::TextEquals`](super::SymKind::TextEquals), `exact` in a
-/// condition), never by id. A copy of a typed text into another essential
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals)), never by id. A copy of a typed text into another essential
 /// cell is interned (`Document::settle_typed`): only its owner holds its
 /// id.
 #[derive(Debug, Clone, Default)]

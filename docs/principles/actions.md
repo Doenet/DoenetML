@@ -3502,16 +3502,6 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cx\" target=\"$p.x\"'
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cc\" target=\"$p.coords\"'
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
-    cells:
-        ref: "#4572"
-        reason: "a movePoint on a point, or on a point in a group, is a warning (w0102, #4572)"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
 ```
 
 ```yaml case

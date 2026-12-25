@@ -1252,17 +1252,6 @@ expect: { showsOf: [{ name: btn, shows: "A B C D" }] }
 steps:
     - { do: click, name: cw1, expect: { shows: "10 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
     - { do: click, name: cw2, expect: { shows: "20 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
-expectedFailures:
-    cells:
-        ref: "#4572"
-        reason: "movePoint is not an action of a point: a warning (w0102) at load"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
 ```
 ```yaml case
 name: an index from an input picks a list's entry in a number and a math, directly or through a formula, rounded
@@ -2094,8 +2083,8 @@ expectedFailures:
             - 'after the load: no error at "$xmin"'
             - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
     cells:
-        ref: "#4463"
-        reason: "the module attribute is blank, not its own value"
+        ref: "#4797"
+        reason: "an error box follows the module, as DIAGNOSTICS-1.2 says of an attribute in error"
         fails:
             - "after the load: shows"
 ```
@@ -2323,12 +2312,6 @@ expect:
         viaInnerPoint: { coords: [2, 3] }
     diagnostics:
         - { level: warning, marks: $viaBoolean }
-expectedFailures:
-    cells:
-        ref: "#3372"
-        reason: "a point read inside a number in a label is an arity error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<number>$viaNumber</number>"'
 ```
 
 ```yaml case
@@ -2341,12 +2324,6 @@ expect:
     # `<section>` a `<label>` doesn't take, would satisfy it too, and this check would change.
     diagnostics:
         - { level: error, marks: $a }
-expectedFailures:
-    cells:
-        ref: "#3334"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "$a"'
 ```
 
 
@@ -2371,13 +2348,6 @@ expect:
         - { level: error, marks: "$s[2]", code: doenet-e0005 }
         - { level: error, marks: "$s[1]", code: doenet-e0005 }
         - { level: error, marks: "$t[1]", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4639"
-        reason: "an exclude written as a math with a reference is refused as an attribute value (cells-bad-attribute-value)"
-        fails:
-            - 'after the load: no error at "$t[1]"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"2$t[1]\""'
 ```
 
 ```yaml case

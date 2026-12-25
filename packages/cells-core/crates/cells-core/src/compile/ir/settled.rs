@@ -165,6 +165,16 @@ pub(in crate::compile) struct Settled {
     pub(in crate::compile) choices: Vec<ChoiceDef>,
     /// The name table.
     pub(in crate::compile) names: NameTable,
+    /// Each conditional, select or repeat outlined again from the DoenetML
+    /// of the one it is made from (an extend, a copy, a bare reference), by
+    /// (template, element): where that one is. A name in that DoenetML is
+    /// read there, not where it is outlined again (REFERENCES-1.9).
+    pub(in crate::compile) outlined_from: HashMap<(TemplateId, ElemId), (TemplateId, ElemId)>,
+    /// The same for what its attributes name, which are read from the scope
+    /// it stands in: by (template, scope, the element whose DoenetML it is
+    /// outlined from).
+    pub(in crate::compile) attrs_outlined_from:
+        HashMap<(TemplateId, ElemId, NodeId), (TemplateId, ElemId)>,
     /// By (choice, property), a property references read after the choice
     /// whose branches' components are of different types (`$cc.x`, #4514).
     pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
