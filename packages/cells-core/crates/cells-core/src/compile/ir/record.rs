@@ -1950,8 +1950,18 @@ impl Reader<'_> {
             ar.error_at(node, &Error::AttributeWrittenAsReference { attr });
             return Ok(AttrValue::Absent);
         }
-        // A flag is a literal or exactly one reference; an expression was
-        // read as a bare attribute, so always true (ATTRIBUTES-1.3).
+        // An expression is the `<boolean>` the load wrote of it
+        // (`Dast::write_conditions`, ATTRIBUTES-1.3).
+        if matches!(decl.kind, AttrKind::Flag { .. })
+            && let &[made] = d.attr_children(a)
+            && let Some(x) = self.value_elem(t, made)
+        {
+            return Ok(AttrValue::Scalar(Source::reference(
+                self.plan_value_elem(ar, x, made),
+            )));
+        }
+        // A flag is else a literal or exactly one reference; an expression
+        // was read as a bare attribute, so always true.
         if matches!(decl.kind, AttrKind::Flag { .. })
             && self.attr_text(a).is_none()
             && self.single_macro(a).is_none()

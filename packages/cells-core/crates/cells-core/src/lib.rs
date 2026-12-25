@@ -119,6 +119,7 @@ mod error;
 pub mod fmath;
 pub mod fx;
 pub(crate) mod limits;
+mod order;
 mod profile;
 pub mod program;
 pub mod session;

@@ -12,6 +12,7 @@ use crate::components::{ComponentType, Needs};
 use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
 use crate::diagnostics::{IGNORED, ignored_beside, texts};
+use crate::order::InOrder as _;
 
 /// The lint's diagnostics for `dast`, in node order.
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
@@ -2532,7 +2533,7 @@ impl Names {
             let mut all: Vec<NodeId> = NodeId::below(d.len())
                 .filter(|&n| written_name(d, n).is_some())
                 .collect();
-            all.sort_unstable_by_key(|&n| written_name(d, n));
+            all.order_by_key(|&n| written_name(d, n));
             all
         });
         let from = named.partition_point(|&n| written_name(d, n) < Some(name));

@@ -1067,13 +1067,6 @@ steps:
               pg: { vertices: [[2, 0], [2, 2], [-1, 1]] }
               B: { coords: [2, 2] }
               C: { coords: [-1, 1] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "the constrained vertices snap and the first goes where it is dropped: the polygon is deformed"
-        fails:
-            - "after step 1 (drag): renders pg: vertices"
-            - "after step 2 (drag): renders pg: vertices"
 ```
 
 ```yaml case
@@ -1100,12 +1093,6 @@ steps:
       expect:
           renders:
               b: { vertices: [[0, 0], [2, 0], [1, 3]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: 'b turns about the held vertex, a translation allowTranslation="false" refuses'
-        fails:
-            - "after step 2 (drag): renders b: vertices"
 ```
 
 ### polygon.reflect: the `reflectPolygon` action flips it across a vertical line through its center
