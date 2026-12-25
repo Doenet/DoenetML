@@ -171,18 +171,19 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
 }
 
 /// The least width of box `c` of a matrix or a fraction input, in pixels:
-/// its input's `minComponentWidth` (#2996), as the current core's box.
+/// its input's `minComponentWidth` (#2996), as the current core's box, whose
+/// renderer reads its own `minWidth`.
 fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let doc = r.doc;
-    let mut at = doc.parent(c);
-    while let Some(p) = at {
-        if prop_cell(doc, p, "minComponentWidth").is_some() {
-            out.insert("minWidth".into(), r.num(p, "minComponentWidth").into());
-            return;
+    let input = doc.parent(c).and_then(|p| {
+        if is_tag(doc, p, "_matrixInputRow") {
+            doc.parent(p)
+        } else {
+            Some(p)
         }
-        at = is_tag(doc, p, "_matrixInputRow")
-            .then(|| doc.parent(p))
-            .flatten();
+    });
+    if let Some(p) = input.filter(|&p| prop_cell(doc, p, "minComponentWidth").is_some()) {
+        out.insert("minWidth".into(), r.num(p, "minComponentWidth").into());
     }
 }
 
@@ -1173,6 +1174,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
                     // Shown unless written false: the core's default (`echo("true")`).
                     let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
+                    let width = r.num(c, "minComponentWidth");
                     let mut out = input_with(
                         r,
                         c,
@@ -1180,6 +1182,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("numRows", rows.into()),
                             ("numColumns", columns.into()),
                             ("showSizeControls", show.into()),
+                            ("minComponentWidth", width.into()),
                         ],
                     );
                     input_credit(r, c, &mut out);
@@ -1222,7 +1225,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "fractionInput",
             Contract {
                 props: Some(|r, c| {
-                    let mut out = input_with(r, c, []);
+                    let width = r.num(c, "minComponentWidth");
+                    let mut out = input_with(r, c, [("minComponentWidth", width.into())]);
                     input_credit(r, c, &mut out);
                     out
                 }),

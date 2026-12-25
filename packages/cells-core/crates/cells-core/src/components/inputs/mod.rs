@@ -2,31 +2,6 @@
 //! input, text input and slider: types whose value a user sets. Each value is an essential cell unless bound to another.
 
 use super::define::*;
-use crate::compile::api::*;
-
-/// The least width of a box of a fraction or a matrix input
-/// (`minComponentWidth`, #2996), in pixels: a whole number from 0, as the
-/// current core's integer clamped, what a reference reads followed; 0
-/// where none is written.
-pub(crate) fn least_box_width(wiring: &mut ElemWiring, written: Option<Source>) -> Wire {
-    use crate::program::OpSpec;
-    match written {
-        None => Wire::constant(0.0),
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            Wire::constant(v.round().max(0.0))
-        }
-        Some(source) => {
-            let read = wiring.hidden(source);
-            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![read]));
-            let whole = wiring.hidden(Source::computed_k(OpSpec::NanTo, rounded, 0.0));
-            let positive = wiring.hidden(Source::op(
-                OpSpec::Lt,
-                vec![Arg::Const(0.0), Arg::Own(whole)],
-            ));
-            Wire::computed(OpSpec::Mul, vec![positive, whole])
-        }
-    }
-}
 
 /// How a fraction or a matrix input reads literal math it is written with
 /// (a prefill, a default entry), as its boxes read what is typed
@@ -45,6 +20,32 @@ pub(crate) fn boxes_reading(
         function_symbols: function_symbols
             .map(|t| t.split_whitespace().map(str::to_string).collect()),
         ..Default::default()
+    }
+}
+
+/// The least width of each box of a fraction or a matrix input, in pixels
+/// (`minComponentWidth`): a whole number from 0, as the current core's
+/// integer clamped, 0 where none is written, and what a reference in it
+/// gives now.
+pub(crate) fn min_component_width(
+    wiring: &mut crate::compile::api::ElemWiring,
+    written: Option<crate::compile::api::Source>,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::{Leaf, Source, Wire};
+    use crate::program::OpSpec;
+    match written {
+        None => Wire::constant(0.0),
+        // `max` of a NaN and 0 is 0.
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            Wire::constant(v.round().max(0.0))
+        }
+        Some(source) => {
+            let raw = wiring.hidden(source);
+            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
+            let zero = wiring.hidden(Source::constant(0.0));
+            let number = wiring.hidden(Source::computed(OpSpec::NanTo, vec![rounded, zero]));
+            Source::computed_k(OpSpec::Max, number, 0.0).into()
+        }
     }
 }
 
@@ -358,6 +359,7 @@ pub mod boolean_input {
 /// `<choice>`: one option of a `<choiceInput>`.
 pub mod choice {
     use super::*;
+    use crate::compile::api::*;
     use crate::components::{ComponentType, ResponseKind, Role};
     use crate::error::Result;
 

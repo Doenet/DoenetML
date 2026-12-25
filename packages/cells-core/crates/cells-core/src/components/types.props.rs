@@ -1056,7 +1056,11 @@ impl ComponentType {
                 ("valueChanged", Is(Boolean)),
                 ("minComponentWidth", Is(Integer)),
             ],
-            MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean)), ("minComponentWidth", Is(Integer))],
+            MatrixInput | BoundMatrixInput => &[
+                ("value", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
+            ],
             MatrixInputRow | SpreadsheetGrid => &[],
             // Its places' texts, as the grid's formulas read them (#2970).
             SpreadsheetRow => &[("packedTexts", Is(Text))],

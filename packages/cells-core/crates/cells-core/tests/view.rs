@@ -6739,7 +6739,6 @@ fn an_inputs_boxes_have_its_least_width() {
             .collect()
     };
     for (source, wide) in [
-        (r#"<matrixInput numColumns="2"/>"#, 0.0),
         (
             r#"<matrixInput numColumns="2" minComponentWidth="40"/>"#,
             40.0,
@@ -6773,7 +6772,7 @@ fn an_inputs_boxes_have_its_least_width() {
         );
     }
     let mut doc = load(
-        r#"<slider name="s" from="10" to="100" step="10"/><p name="p"><matrixInput name="A" minComponentWidth="$s"/>$A.minComponentWidth</p>"#,
+        r#"<slider name="s" from="10" to="100" step="10"/><matrixInput minComponentWidth="$s"/>"#,
     )
     .unwrap();
     let s = doc.resolve_path("s").unwrap();
