@@ -147,6 +147,8 @@ pub mod document {
             colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            // Read by the answers in it (`nearest_attr`, #3221).
+            disableAfterCorrect: LiteralFlag,
             lang: Text,
             // A document type identifier, which the current core keeps
             // and nothing reads: accepted, with no effect.

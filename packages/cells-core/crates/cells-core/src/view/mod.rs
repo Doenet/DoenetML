@@ -21,6 +21,7 @@ mod permission;
 pub use read::unkept;
 mod read;
 mod rest;
+mod submission;
 mod tree;
 mod values;
 
@@ -37,6 +38,7 @@ use crate::{Diagnostic, DiagnosticKind, TickOutcome};
 
 pub use elements::ported_tags;
 use read::NO_ID;
+pub use submission::SubmittedResponse;
 
 /// The host's flags that decide what the view withholds (#2937): a hidden
 /// hint's, feedback's or solution's content is never sent, nor is the

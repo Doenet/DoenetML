@@ -17,7 +17,7 @@ use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
 /// value: what its table computes where read of its other props (a math's
 /// `text`, a boolean's), else nothing.
 fn computed_or_absent(ty: ComponentType, pi: usize) -> Source {
-    let def = &ty.prop_defs()[pi];
+    let def = ty.prop_defs()[pi];
     match def.from {
         crate::components::PropFrom::Computed { .. } => {
             Wire::from_table(ty, Port::table(pi)).source
@@ -384,7 +384,7 @@ impl<'a> Planning<'a> {
                         .map(|rp| rp.of);
                     for name in ["simplify", "expand"] {
                         if let Some(k) = component_type.prop_index(name)
-                            && !crate::compile::unread_derived(&component_type.prop_defs()[k])
+                            && !crate::compile::unread_derived(component_type.prop_defs()[k])
                             && let Some(of) = of
                             && of
                                 .prop_index(name)
