@@ -1728,7 +1728,8 @@ impl<'a> Planning<'a> {
         let empty = self.ar.intern_literal(d, "");
         let text_source = match &text {
             Some(text) => Source::Leaf(Leaf::GivenText(Some(self.ar.intern_literal(d, text)))),
-            None => Source::Leaf(Leaf::GivenText(Some(empty))),
+            // Not written, a blank (VALUES-2.3, #4555).
+            None => Source::constant(crate::program::MISSING),
         };
         // The host's `showFeedback` false: it gives none, as the current
         // core hides each feedback (#2993).

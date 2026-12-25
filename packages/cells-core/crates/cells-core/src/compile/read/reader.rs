@@ -3,6 +3,7 @@
 //! append to (ADR 0031, "Code more than one stage runs").
 
 use crate::compile::*;
+use crate::program::TextRead;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
 /// choices, the name table), read-only. The readers in `refs`, `source`,
@@ -164,8 +165,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) from_inside: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
-    /// format="latex">` reads in its own notation.
-    pub(in crate::compile) latex_texts: crate::fx::HashSet<RefId>,
+    /// format="latex">` reads in its own notation; or by the settings of
+    /// the math that reads it (#4049).
+    pub(in crate::compile) text_reads: crate::fx::FxMap<RefId, TextRead>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
@@ -465,14 +467,16 @@ impl Arenas {
 
     /// Notes that reference `new` is `from` read from elsewhere, in a copy
     /// of the math `from` is written in: it is read as `from` is, a list in
-    /// brackets as its items there (LISTS-2.9), a text as LaTeX.
+    /// brackets as its items there (LISTS-2.9), a text by its settings.
     pub(in crate::compile) fn read_as(&mut self, new: RefId, from: RefId) {
         if let Some(&bracket) = self.list_brackets.get(&from) {
             self.list_brackets.insert(new, bracket);
         }
+        if let Some(&read) = self.text_reads.get(&from) {
+            self.text_reads.insert(new, read);
+        }
         for noted in [
             &mut self.list_maths,
-            &mut self.latex_texts,
             &mut self.inlined_refs,
             &mut self.boolean_refs,
             &mut self.group_refs,
@@ -635,6 +639,21 @@ impl Arenas {
         }
         self.prop_sels[i] = Some((ty, sel));
         sel
+    }
+
+    /// How a math read with `opts` reads a text in it (#4049), as text.
+    pub(in crate::compile) fn text_read(
+        &mut self,
+        dast: &Dast,
+        opts: &crate::sym::ParseOpts,
+    ) -> TextRead {
+        TextRead {
+            latex: false,
+            no_split: opts.no_split,
+            scientific: opts.scientific,
+            functions: (opts.function_symbols.as_ref())
+                .map(|words| self.intern_literal(dast, &words.join(" "))),
+        }
     }
 
     /// The canonical string id of `text`: the DAST's if it has one, else

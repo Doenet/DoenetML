@@ -29,6 +29,7 @@ use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
 pub(crate) use crate::compile::read::Numbers;
+pub(crate) use condition::constant_condition;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;

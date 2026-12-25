@@ -6,6 +6,7 @@
 use super::types::Typed;
 use crate::compile::*;
 use crate::components::PropType;
+use crate::program::TextRead;
 
 /// Reading the source, a value from its text: a literal or a reference, a math,
 /// a tuple, a point. Run by parsing for every record, and by a planner for what
@@ -1013,7 +1014,13 @@ impl<'a> SourceReader<'a> {
             // Of a conditional, the case shown (CHOICES-1.8).
             let p = self.shown_by_choice(ar, t, p).unwrap_or(p);
             if self.reads_latex(ar, t, p, false) {
-                ar.latex_texts.insert(p);
+                ar.text_reads.insert(
+                    p,
+                    TextRead {
+                        latex: true,
+                        ..Default::default()
+                    },
+                );
             }
             // Of a value whose number is its expression evaluated (a math
             // input's `value`), the expression, and the number for a
@@ -1579,6 +1586,23 @@ impl<'a> SourceReader<'a> {
                 item_type: items.into_iter().next()?,
             });
         }
+        // An iteration of a repeat (`$r[1]`): what it holds (LISTS-2.5).
+        if let [.., Step::Elem(x), Step::Iter(_)] = plan.steps[..] {
+            let mut rt = self.template_up(t, plan.hops);
+            // A repeat inside another names an iteration by a path this
+            // doesn't follow.
+            if plan.steps.len() > 2 {
+                return None;
+            }
+            let Body::Repeat { template } = self.outlined(rt).elems[x.index()].body else {
+                return None;
+            };
+            rt = template;
+            return Some(NotAValue {
+                form: "one",
+                item_type: self.content_not_a_value(rt, &self.outlined(rt).children, 0)?,
+            });
+        }
         let (rt, re) = self.static_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
@@ -1809,7 +1833,7 @@ impl SourceReader<'_> {
 
 /// Whether a component of type `ty` named whole in brackets in math is the
 /// items of a list there (LISTS-2.9).
-pub(super) fn is_a_list(ty: crate::components::ComponentType) -> bool {
+pub(in crate::compile) fn is_a_list(ty: crate::components::ComponentType) -> bool {
     matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
         || crate::components::values::over_value::is_over_value(ty)
         || crate::components::values::list::is_list(ty)
