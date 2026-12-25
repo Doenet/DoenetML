@@ -162,17 +162,16 @@ pub enum SymKind {
     },
     /// `n` numbers with `lists` lists among them, each of so many live
     /// items: inputs 2k and 2k + 1 are where list k's items start (from
-    /// 0) and how many are live, of the [`MAX_LIVE_ITEMS`] it has places
-    /// for; the numbers come after those. Its outputs are the numbers
+    /// 0) and how many are live, of the `cap` it has places for; the numbers come after those. Its outputs are the numbers
     /// with each list's items past its live ones taken out, then the
     /// missing value; every one the missing value where a count is none.
-    ///
-    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
     PackLists {
         /// How many numbers.
         n: u8,
         /// How many lists are among them.
         lists: u8,
+        /// How many places each list has.
+        cap: u8,
     },
     // Functions of one variable with domains (ADR 0049). A function is
     // given as its domain and its pieces: `D` is four cells, an
@@ -2124,7 +2123,7 @@ impl OpSpec {
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
-            OpSpec::Sym(SymKind::PackLists { n, lists }) => *n as usize + 2 * *lists as usize,
+            OpSpec::Sym(SymKind::PackLists { n, lists, .. }) => *n as usize + 2 * *lists as usize,
             OpSpec::Sym(SymKind::TallyDistinct { n, .. } | SymKind::TextFind { n, .. }) => {
                 *n as usize
             }
@@ -2450,7 +2449,11 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
-            OpSpec::Sym(SymKind::PackLists { n: 33, lists: 1 }),
+            OpSpec::Sym(SymKind::PackLists {
+                n: 33,
+                lists: 1,
+                cap: 32,
+            }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),

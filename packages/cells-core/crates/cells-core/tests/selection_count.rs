@@ -97,6 +97,32 @@ fn a_sampler_excludes_the_entries_of_a_list_static_or_live() {
 }
 
 #[test]
+fn a_sampler_excludes_every_entry_of_a_long_list() {
+    // #3847: a list input of more than 32 entries as the document loads is
+    // read whole, and more than is read of it is refused.
+    let to = |n: usize| {
+        (1..=n)
+            .map(|k| k.to_string())
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    let mut doc = cells_core::testing::test_utils::load(&format!(
+        r#"<mathInput list prefill="{}" name="ex"/>
+        <list type="math" name="ml">$ex.list</list>
+        <p name="r"><sampleRandomNumbers name="s" type="discreteUniform" from="1" to="41" exclude="$ml" numSamples="2"/></p>
+        <p name="m">$s.mean</p>"#,
+        to(40)
+    ))
+    .unwrap();
+    assert_eq!(common::text(&doc, "r"), "41, 41");
+    assert_eq!(common::text(&doc, "m"), "41");
+    let tick = common::type_into(&mut doc, "ex", &format!("{}, 50", to(40)));
+    assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
+    common::type_into(&mut doc, "ex", &to(39));
+    assert_eq!(common::text(&doc, "m"), "40.5");
+}
+
+#[test]
 fn a_sampler_excluding_a_math_input_of_one_number_draws_and_has_its_mean() {
     // #3011: an exclude of a math input holding one number is read as a
     // math, not as a handle, and the missing entries past its end leave

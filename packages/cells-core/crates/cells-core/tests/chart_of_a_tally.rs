@@ -153,8 +153,8 @@ fn a_tally_is_read_as_its_live_counts() {
             "6|3|2|9",
         ),
         ("<sort>$t</sort>|<sort>$t.numbers</sort>", "1, 2, 3|1, 2, 3"),
-        // A text is no number, NaN (VALUES-2.3): never its place in the
-        // table of texts.
+        // A text is no number (VALUES, #4344): never its place in the table
+        // of texts.
         ("<number>$t.categories[1]</number>", "NaN"),
         (
             r#"<list type="number">$t.categories</list>"#,
