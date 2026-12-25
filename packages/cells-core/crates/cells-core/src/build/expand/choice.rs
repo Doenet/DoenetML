@@ -755,8 +755,13 @@ impl<'c> Builder<'c> {
         };
         let p = match choice {
             Some(def) if !def.reactive => def.follows.filter(|_| def.follow_pick.is_none()),
-            // A case is a copy of its element, not outlined again.
-            Some(def) if def.follows.is_some() => None,
+            // A case is a copy of its element, not outlined again, but in
+            // an extend of the conditional.
+            Some(def)
+                if def.follows.is_some() && (def.follow_held || row.source == NodeId::NONE) =>
+            {
+                None
+            }
             _ => {
                 let bare = row.node != NodeId::NONE
                     && self.compiled.dast.kind(row.node) == crate::dast::NodeKind::Macro;

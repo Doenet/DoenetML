@@ -1359,6 +1359,20 @@ impl Outlining<'_> {
             {
                 self.settled.choices[own.index()].follows = Some(p);
             }
+            // An extend of a conditional that writes no condition or case
+            // shows its case: the conditions name what they name where the
+            // conditional is written (REFERENCES-1.9), not where the extend
+            // stands.
+            if r.is_ok()
+                && reactive
+                && !self.outlined(t).elems[e.index()].copy.unlinked()
+                && (own == NodeId::NONE
+                    || self.dast.kind(own) != NodeKind::Element
+                    || self.only_links(own) && self.dast.attr_peek(own, "condition").is_none())
+                && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
+            {
+                self.settled.choices[mine.index()].follows = Some(p);
+            }
             // Shown again, not made anew: each branch's components are
             // their counterparts in the source's branch of the same
             // position (ADR 0140 decision 3, #3868).

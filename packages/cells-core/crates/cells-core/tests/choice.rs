@@ -2983,3 +2983,22 @@ fn a_property_past_the_end_of_one_case_is_blank_there() {
     set(&mut doc, "b", "value", 0.0);
     assert_eq!(text(&doc, "p"), "3|＿");
 }
+
+/// The condition of a conditional shown again names what it names where the
+/// conditional is written (REFERENCES-1.9), and follows it.
+#[test]
+fn an_extend_of_a_conditional_shows_its_case() {
+    let mut doc = load(
+        r#"<section name="s"><mathInput name="x" prefill="5"><label>x</label></mathInput><conditionalContent name="c"><case condition="$x=5">y</case><else>n</else></conditionalContent></section>
+        <number name="x">6</number>
+        <p name="p">$s.c<conditionalContent extend="$s.c"/></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty());
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(shown(&doc), "yy");
+    type_into(&mut doc, "s.x", "6");
+    assert_eq!(shown(&doc), "nn");
+    type_into(&mut doc, "s.x", "5");
+    assert_eq!(shown(&doc), "yy");
+}
