@@ -45,7 +45,7 @@ component! {
         // reads: 0 where none is written (#2996).
         minComponentWidth: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
-        labelPosition: echo_choice(&["start", "end"]),
+        labelPosition: choice(crate::components::INPUT_LABEL_POSITIONS) { rendered },
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
         labelIsName: echo("false"),

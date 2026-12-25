@@ -2751,3 +2751,61 @@ fn a_list_with_a_hide_or_a_setting_takes_a_write_of_another_count() {
         assert_eq!(text(&doc, "p"), "3", "{attrs}");
     }
 }
+
+/// A list of numbers an input writes holds what its items evaluate to: a
+/// sum and a max of it read numbers, and one that is no
+/// number leaves no value.
+#[test]
+fn a_list_of_numbers_written_whole_holds_numbers() {
+    let mut doc = load(
+        r#"<list name="e" type="number">1+1 2+1</list><mathInput list name="i">$e</mathInput>
+<p name="p"><sum>$e</sum>|<sum>$e 1</sum>|<max>$e</max>|<list name="w" type="number">$e 4+4</list>|<sum>$w</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "5|6|3|2, 3, 8|13");
+    type_into(&mut doc, "i", "1/2, 2+2, 3");
+    assert_eq!(text(&doc, "p"), "7.5|8.5|4|0.5, 4, 3, 8|15.5");
+    type_into(&mut doc, "i", "3, x");
+    assert_eq!(text(&doc, "p"), "NaN|NaN|NaN|3, NaN, 8|NaN");
+}
+
+/// A copy of a list an input writes, of a select's option holding one or
+/// of a list input is a list of its own (COPIES-1.1): it holds what its
+/// source loads with, by its settings, and a write to one doesn't reach
+/// the other, a reload included.
+#[test]
+fn a_copy_of_a_list_written_whole_is_on_its_own() {
+    for (source, copy) in [
+        (r#"<list name="w" type="math">x y</list>"#, "$w"),
+        (r#"<list name="w" type="text">x y</list>"#, "$w"),
+        (
+            r#"<select name="w"><option><list name="q" type="math">x y</list></option><option><list name="q" type="math">x y</list></option></select>"#,
+            "$w.q",
+        ),
+        (
+            r#"<select name="w"><option><list name="q" type="math">x y</list></option></select>"#,
+            "$w",
+        ),
+    ] {
+        for attr in ["copy", "copyWithState"] {
+            let mut doc = load(&format!(
+                r#"{source}<mathInput list name="i">$w</mathInput><p name="p">$w.numItems</p>
+<p name="shown"><list {attr}="{copy}" name="c"/>|$c.numItems</p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "shown"), "x, y|2", "{attr} {source}");
+            type_into(&mut doc, "i", "a, b, c");
+            assert_eq!(text(&doc, "shown"), "x, y|2", "{attr} {source}");
+        }
+    }
+    let mut doc = load(
+        r#"<mathInput list name="m" prefill="x,y"/><p name="shown"><list copy="$m"/></p>
+<list name="w" type="number" displayDigits="2">1.2345 2+1</list><mathInput list name="i">$w</mathInput>
+<list copy="$w" name="c"/><mathInput list name="j">$c</mathInput><p name="p">$w|$c</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "m", "a, b, c");
+    assert_eq!(text(&doc, "shown"), "x, y");
+    type_into(&mut doc, "j", "4.5678, 5, 6");
+    assert_eq!(text(&doc, "p"), "1.2, 3|4.6, 5, 6");
+}
