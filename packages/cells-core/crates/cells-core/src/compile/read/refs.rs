@@ -7658,9 +7658,30 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The reference adder `e` of template `t` has to the count of the
-    /// children it adds, when its target is static (ADR 0138).
-    pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
-        self.settled.added.get(&(t, e)).copied()
+    /// children it adds, when its target is static (ADR 0138): its source's
+    /// for a copy or an extend of its template that writes no target and no
+    /// children, which adds the same.
+    pub(in crate::compile) fn added_count_ref(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        mut e: ElemId,
+    ) -> Option<RefId> {
+        for _ in 0..32 {
+            if let Some(&p) = self.settled.added.get(&(t, e)) {
+                return Some(p);
+            }
+            let el = &self.outlined(t).elems[e.index()];
+            let d = self.dast;
+            if el.node != NodeId::NONE
+                && (d.attr_peek(el.node, "target").is_some()
+                    || d.children(el.node).iter().any(|&n| !self.is_blank(n)))
+            {
+                return None;
+            }
+            e = self.plan_elem_target(ar, t, el.extend?)?;
+        }
+        None
     }
 
     /// The one element wrapper `e` of template `t` holds and stands for
