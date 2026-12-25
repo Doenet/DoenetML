@@ -222,11 +222,6 @@ impl SourceReader<'_> {
         if index.entry_in(n).is_some() {
             return Ok(());
         }
-        let has = match n {
-            0 => "has no entries".to_string(),
-            1 => "has 1 entry".to_string(),
-            n => format!("has {n} entries"),
-        };
         // Inside entry `path` (`$tt[1]`), named so.
         let inside: String = path.iter().map(|k| format!("[{k}]")).collect();
         Err(Error::NoEntry {
@@ -237,7 +232,7 @@ impl SourceReader<'_> {
                 tag if tag.starts_with('<') => format!("the `{tag}`"),
                 name => format!("${name}{inside}"),
             },
-            has,
+            has: crate::error::Holds::Entries(n),
         })
     }
 

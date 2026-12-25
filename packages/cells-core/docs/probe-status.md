@@ -120,7 +120,7 @@ the core disagrees.
    `selectPrimeNumbers`: 3. The export lists it; a reference fails. Real.
 3. **`<case>`'s `.fixed`, `.fixLocation`**: a reference finds no referent
    (`doenet-w0104`), like the case's other properties, which are listed: 2. Real.
-4. **`<angle betweenLines>`**: `cells-unknown-prop`: 1. Real.
+4. **`<angle betweenLines>`**: `doenet-e0106`: 1. Real.
 5. **`<module rendered>`, `<module asList>`**: `doenet-e0004` (attribute invalid for
    component): 2. Probably by design (a module's attributes are its declared ones), but
    unlisted: a decision or a line.

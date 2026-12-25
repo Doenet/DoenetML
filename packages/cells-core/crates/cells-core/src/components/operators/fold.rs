@@ -355,6 +355,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 }
                 match piece {
                     ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
+                        // A text's items or words (#2988).
+                        if let Some((count, _)) = ctx.piece_items(*p, 0) {
+                            return Some(count);
+                        }
                         ctx.names_capped(*p)?;
                         ctx.capped_items(*p, 0).map(|(count, _)| count)
                     }) {

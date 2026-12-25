@@ -329,6 +329,7 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
             continue;
         };
         let written = dast.reference_written(node);
+        quote_whole(d, &written);
         if !d.message.contains(&written) {
             d.message = format!("{} (at `{written}`)", d.message.trim_end());
         }
@@ -432,6 +433,16 @@ pub(crate) fn constant_ranges(
     graph::Constants::new(&g, &defined, compiled).port_ranges()
 }
 
+/// The reference `d` sends for its message's blank, which can be a part of
+/// `written` (`$cc` of `$cc[1]`) or a tag, is it whole (DIAGNOSTICS-2.3).
+fn quote_whole(d: &mut Diagnostic, written: &str) {
+    if let Some(crate::diagnostics::Arg::Text(shown)) = d.args.get_mut("reference")
+        && (shown.starts_with('<') || written.contains(shown.trim_start_matches('$')))
+    {
+        *shown = written.to_string();
+    }
+}
+
 /// Each refusal of this core's own (a `cells-` code) that boxes a tag made
 /// from a reference names the tag and the reference as written
 /// (DIAGNOSTICS-2.3, #4730), before why it can't be built.
@@ -454,6 +465,7 @@ fn name_what_copies_are_of(dast: &Dast, errors: &mut [Diagnostic]) {
             continue;
         };
         let of = format!("${}", dast.macro_written(m));
+        quote_whole(d, &of);
         let tag = format!("<{}>", dast.str(n));
         if !(d.message.contains(&of) && d.message.contains(&tag)) {
             d.message = format!("the `{tag}` made from `{of}` can't be built: {}", d.message);
