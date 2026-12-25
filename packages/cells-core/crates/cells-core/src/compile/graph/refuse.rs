@@ -806,7 +806,7 @@ pub(crate) fn refuse_warnings(
                 if binding.is_some_and(|a| {
                     on_index
                         || (c.dast.attr_children(a).iter())
-                            .any(|&m| crate::compile::names_responses(c.dast, m))
+                            .any(|m| c.plans.responses_shown.contains(m))
                 }) {
                     warning.attribute = Some("bindValueTo".to_string());
                 }

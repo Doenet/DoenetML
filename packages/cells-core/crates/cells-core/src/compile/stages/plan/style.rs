@@ -483,6 +483,9 @@ impl<'a> Planning<'a> {
         }
         use crate::style::{Key, table::Kind};
         let d = self.rd.dast;
+        if d.attrs(node).next().is_none() {
+            return Ok(());
+        }
         let flags = component_type.def().flags;
         let of_scope = flags.style_definition || flags.style_palette;
         // Few elements write any of them: gathered only where one does.

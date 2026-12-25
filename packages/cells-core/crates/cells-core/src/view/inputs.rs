@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::dast::NodeId;
 use crate::document::{Child, CompIdx, Document};
 
-use super::elements::Props;
+use super::elements::{Props, props};
 use super::read::{
     BLANK, Reader, children_of_type, described_by, hidden_by_hide, is_tag, kept_child, list_cells,
     prop_cell,
@@ -1228,11 +1228,4 @@ pub(crate) fn parsons_blocks(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
         }
     }
     out
-}
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
 }
