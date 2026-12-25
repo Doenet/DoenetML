@@ -2394,6 +2394,7 @@ fn run_text(
             split,
             scientific,
             union_from_u,
+            any,
         } => {
             let text = |k: usize| {
                 texts
@@ -2405,7 +2406,11 @@ fn run_text(
             let words = |t: &str| t.split_whitespace().map(str::to_string).collect::<Vec<_>>();
             let remove_strings = words(text(2).unwrap_or(""));
             let removed = crate::sym::latex_input::remove_strings(latex, &remove_strings);
-            out[0] = if is_missing(v(0)) || removed == latex {
+            let read = match any {
+                true => !is_missing(v(1)),
+                false => !is_missing(v(0)) && removed != latex,
+            };
+            out[0] = if !read {
                 v(0)
             } else {
                 let opts = crate::sym::ParseOpts {

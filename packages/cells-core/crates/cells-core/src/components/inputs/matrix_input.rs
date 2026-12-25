@@ -8,7 +8,7 @@ use crate::components::define::*;
 use crate::components::{AggOp, Aggregate, Collection};
 use crate::error::{Error, Result};
 use crate::limits::MAX_MATRIX_BOXES;
-use crate::program::{Post, SymKind};
+use crate::program::{Post, SymKind, VecOp};
 
 component! {
     /// `<matrixInput>`: a grid of boxes a student types into, `numRows` by
@@ -96,7 +96,7 @@ component! {
         parseScientificNotation: Bool(false),
     }
     actions { focusChanged: crate::components::inputs::focus_changed [Edit] }
-    params { VALUE_CHANGED, FOCUSED }
+    params { VALUE_CHANGED, FOCUSED, ROWS_ENTERED, COLUMNS_ENTERED }
     children: None,
     planner: Plan(plan),
 }
@@ -269,6 +269,7 @@ pub(crate) mod cell {
             value: by_planner { interactive, rendered, expr_of: expr },
             expr: by_planner { interactive, rendered, expr_of: expr },
         }
+        params { ENTERED }
         children: None,
     }
 }
@@ -296,7 +297,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
-    let prefill = given_math(attrs.prefill.as_ref(), &opts, "prefill")?;
+    // A prefill with references in it (`prefill="$A"`) is followed, its size
+    // and each entry until the reader enters one (ADR 0012, amended;
+    // INTERACTION-1.2).
+    let followed = match &attrs.prefill {
+        Some(v) => match &v.value {
+            ChildValue::Reference(p) => ctx.operand_expr(&Source::reference(*p)),
+            ChildValue::Math if v.references > 0 => {
+                Some(ctx.math_read_with(&v.nodes, opts.clone())?)
+            }
+            _ => None,
+        },
+        None => None,
+    };
+    let prefill = match followed {
+        Some(_) => None,
+        None => given_math(attrs.prefill.as_ref(), &opts, "prefill")?,
+    };
     let default_entry = given_math(attrs.defaultEntry.as_ref(), &opts, "defaultEntry")?;
     // The size the author gave, else the prefill's, the student's to
     // change; one that is no whole number counts none.
@@ -332,15 +349,36 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
              {MAX_MATRIX_BOXES} boxes"
         )));
     }
-    let mut size = |source: Option<Source>, a: Attr, v: u32| {
+    let mut size = |source: Option<Source>, a: Attr, v: u32, cols: bool| {
+        let follows = followed.is_some() && source.is_none();
         let raw = Wire::attr(a, source).unwrap_or_else(|| Wire::given_by(a, f64::from(v)));
+        // The size of the prefill it follows, until it is changed.
+        let raw = if follows {
+            let entered = if cols {
+                param::COLUMNS_ENTERED
+            } else {
+                param::ROWS_ENTERED
+            };
+            let entered = wiring.param(entered, 0.0);
+            let of_prefill = wiring.hidden(Source::op(
+                OpSpec::Sym(SymKind::MatrixSize {
+                    cols,
+                    remembers: true,
+                }),
+                vec![Arg::Own(at.prefill), Arg::Const(crate::program::MISSING)],
+            ));
+            let held = wiring.hidden_wire(raw);
+            Source::vector(VecOp::Follow, vec![entered, of_prefill, held]).into()
+        } else {
+            raw
+        };
         let raw = wiring.hidden_wire(raw);
         let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
         let zero = wiring.hidden(Source::constant(0.0));
         Wire::computed(OpSpec::NanTo, vec![rounded, zero])
     };
-    let num_rows = size(rows, attr::numRows, prefill_size.0);
-    let num_columns = size(columns, attr::numColumns, prefill_size.1);
+    let num_rows = size(rows, attr::numRows, prefill_size.0, false);
+    let num_columns = size(columns, attr::numColumns, prefill_size.1, true);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
@@ -348,7 +386,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
         numRows: num_rows,
         numColumns: num_columns,
-        prefill: Source::Leaf(Leaf::given_math(prefill)).into(),
+        prefill: match followed {
+            Some(id) => Source::sym_expr(id, Post::None).into(),
+            None => Source::Leaf(Leaf::given_math(prefill)).into(),
+        },
         defaultEntry: Source::Leaf(Leaf::given_math(default_entry)).into(),
     });
     Ok(wiring)
@@ -382,24 +423,43 @@ fn given_math(
 }
 
 /// A row of an unbound grid: its count of columns, and what its boxes
-/// start as.
+/// start as: the prefill, or, of one followed, its row there.
 fn row(ctx: &mut ItemCtx<'_>) -> row::Planned {
     let at = Props::PORTS;
+    let prefill = ctx.owner(at.prefill);
     row::Planned {
         numColumns: Wire::own(ctx.owner(at.numColumns)),
-        prefill: Wire::own(ctx.owner(at.prefill)),
+        prefill: if ctx.maker_reads("prefill") {
+            let row = ctx.index();
+            Wire::computed(OpSpec::Sym(SymKind::Entry), vec![prefill, row])
+        } else {
+            Wire::own(prefill)
+        },
         defaultEntry: Wire::own(ctx.owner(at.defaultEntry)),
     }
 }
 
 /// A box of an unbound grid: an essential expression that starts as the
-/// prefill's entry at its row and column, else the default entry.
+/// prefill's entry at its row and column, else the default entry; of a
+/// prefill followed, that entry until one is entered.
 fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
     let at = row::Props::PORTS;
     let own = cell::Props::PORTS;
+    let expr = if ctx.maker_reads("prefill") {
+        let (line, default, col) = (
+            ctx.owner(at.prefill),
+            ctx.owner(at.defaultEntry),
+            ctx.index(),
+        );
+        let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![line, col]);
+        let entry = ctx.computed(OpSpec::NanTo, vec![entry, default]);
+        ctx.following(cell::param::ENTERED, entry)
+    } else {
+        ctx.seed_entry(at.prefill, at.defaultEntry)
+    };
     cell::Planned {
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]),
-        expr: ctx.seed_entry(at.prefill, at.defaultEntry).into(),
+        expr: expr.into(),
     }
 }
 

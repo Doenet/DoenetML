@@ -722,6 +722,9 @@ pub enum SymKind {
         scientific: bool,
         /// `unionFromU`.
         union_from_u: bool,
+        /// Read whatever the LaTeX holds, math 0 its value only where it
+        /// is no math: a `prefillLatex` that names a text.
+        any: bool,
     },
     /// The text of math notation's LaTeX, input 0 (a string id): an
     /// `<m>`'s, or with `rows` an `<md>`'s, its rows' texts with their
@@ -2737,6 +2740,7 @@ mod arity {
                 split: true,
                 scientific: false,
                 union_from_u: false,
+                any: false,
             }),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),
