@@ -3097,6 +3097,21 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Whether a case holds component `c`, at any depth.
+    fn in_a_case(&self, c: CompIdx) -> bool {
+        let mut at = self.components.parent[c.index()];
+        while at != CompIdx::NONE {
+            if self.components.component_type[at.index()]
+                .gate_prop()
+                .is_some()
+            {
+                return true;
+            }
+            at = self.components.parent[at.index()];
+        }
+        false
+    }
+
     /// The source one plan gives prop `pi` of instance `inst`.
     fn plan_source(&mut self, plan: &'c Source, inst: Instance, pi: usize) -> Result<BuiltSource> {
         let comp = inst.comp;
@@ -3144,7 +3159,11 @@ impl<'c> Builder<'c> {
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
-                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                    // So is the case a copy of a conditional holds, where
+                    // it is written in a case of another (COPIES-1.1).
+                    if row.copy == crate::dast::CopyKind::CopyWithState
+                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                    {
                         self.copy_makes.push((comp, s, from));
                     }
                     BuiltSource::Given(f64::NAN)

@@ -143,16 +143,6 @@ impl Outlining<'_> {
         // The reference reads the conditional now, as `follows`.
         self.ar.ref_mut(p).steps.pop();
         let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
-        // A copy written in a conditional's case is made, in the
-        // current core, when that case is shown, from the case the
-        // one it names shows then; this core makes it at load, so
-        // it would hold the wrong case: refused (#3840).
-        if unlinked && self.in_conditional_case(t) {
-            return Err(Error::Unsupported(
-                    "a copy of a name every case of a <conditionalContent> writes, written in a case of another: made when that case is shown"
-                        .into(),
-                ));
-        }
         let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.children.insert(0, Child::Elem(ne));
@@ -749,21 +739,6 @@ impl Outlining<'_> {
         el.children.insert(0, Child::Elem(ne));
         el.extend = None;
         Ok(())
-    }
-
-    /// Whether template `t` is in a case of a conditional (a reactive
-    /// choice), at any depth.
-    fn in_conditional_case(&self, t: TemplateId) -> bool {
-        let mut at = t;
-        while let Some((pt, pe)) = self.outlined(at).parent {
-            if let Body::Choice(cid) = self.outlined(pt).elems[pe.index()].body
-                && self.settled.choices[cid.index()].reactive
-            {
-                return true;
-            }
-            at = pt;
-        }
-        false
     }
 
     /// A conditional under element `e` of template `t` following
@@ -1686,15 +1661,6 @@ impl Outlining<'_> {
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
             && self.settled.choices[cid.index()].reactive
         {
-            // A copy written in a conditional's case is made when that case
-            // is shown, from the case its source shows then; this core
-            // makes it at load: refused, as in `copy_iface_cases` (#3840).
-            if self.outlined(t).elems[e.index()].copy.unlinked() && self.in_conditional_case(t) {
-                return Err(Error::Unsupported(
-                    "a group copied from a <conditionalContent>, written in a case of another: made when that case is shown"
-                        .into(),
-                ));
-            }
             if self.group_of_choice(t, e, p, rt) {
                 return Ok(None);
             }
@@ -2072,14 +2038,6 @@ impl Outlining<'_> {
             || !self.settled.choices[cid.index()].reactive
         {
             return Ok(None);
-        }
-        // Written in a conditional's case, it is made when that case is
-        // shown, as in `copy_iface_cases` (#3840).
-        if self.in_conditional_case(t) {
-            return Err(Error::Unsupported(
-                "a copy of what every case of a <conditionalContent> holds, written in a case of another: made when that case is shown"
-                    .into(),
-            ));
         }
         let mut of = self.ar.refs[p.index()].clone();
         of.steps.pop();

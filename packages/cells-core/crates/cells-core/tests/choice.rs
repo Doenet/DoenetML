@@ -2714,3 +2714,25 @@ fn a_collect_from_a_container_in_a_case_follows_the_case() {
         assert_eq!(text(&doc, "p").trim(), "0");
     }
 }
+
+/// A copy of what a conditional's cases hold, written in a case of another,
+/// is made when that case is first shown, from the case its source shows
+/// then, and holds it (COPIES-1.1, #3840): a container, a value and a group.
+#[test]
+fn a_copy_in_a_case_holds_the_case_shown_when_its_own_is_first_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><booleanInput name="d"/>
+<conditionalContent name="cc"><case condition="$b"><p name="x">1</p></case><else><p name="x">2</p></else></conditionalContent>
+<conditionalContent name="cv"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><conditionalContent condition="$d"><p copy="$cc.x"/>|<math copy="$cv.x"/>|<math copy="$cv"/>|<group copy="$cv"/></conditionalContent></p>"#,
+    )
+    .unwrap();
+    set(&mut doc, "b", "value", 1.0);
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1|1|1|1");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "1|1|1|1");
+    set(&mut doc, "d", "value", 0.0);
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1|1|1|1");
+}

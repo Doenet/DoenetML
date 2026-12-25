@@ -4826,17 +4826,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] 5 5 6" }
-expectedFailures:
-    cells:
-        ref: "#3861"
-        reason: "a number made by extend from a one-pick selection is refused (e0065): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
 ```
 
 ```yaml case
