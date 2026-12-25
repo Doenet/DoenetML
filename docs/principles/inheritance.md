@@ -3763,13 +3763,6 @@ expect:
         - { ref: $P.styleDescriptionWithNoun, value: cuadrado rojo }
         - { ref: $t.textColor, value: rojo }
 expectedFailures:
-    js:
-        ref: "#4027"
-        reason: "the words stay English: the language a document declares is not loaded where the case runs"
-        fails:
-            - "after the load: $P.styleDescription is"
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $t.textColor is"
     cells:
         ref: "#2983"
         reason: "the descriptions are made in English: the host gives the core no words for them yet (cells_core::words; the bridge's to render, ADR 0126 decision 2)"

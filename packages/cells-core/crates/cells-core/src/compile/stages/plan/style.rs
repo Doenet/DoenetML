@@ -424,6 +424,8 @@ impl<'a> Planning<'a> {
                         "`{attr}` is read from what a reader enters: while it is no value `{attr}` takes, the style's own is used"
                     ),
                 );
+                info.args =
+                    crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, None));
                 info.attribute = Some(attr);
                 self.ar.report(info);
             }
