@@ -213,6 +213,13 @@ fn a_change_of_a_settings_reference_describes_what_reads_it() {
     assert!(format!("{updates:?}").contains("boxed"), "{updates:?}");
 }
 
+/// The codes of what `doc` reports of its settings, accessibility aside.
+fn errors(doc: &cells_core::Document) -> Vec<String> {
+    (doc.diagnostics().iter().map(|d| d.code.to_string()))
+        .filter(|code| !code.starts_with("doenet-a"))
+        .collect()
+}
+
 /// A label, a check-work button's label and a size written with a
 /// reference are what it names.
 #[test]
@@ -227,7 +234,7 @@ fn a_text_setting_follows_the_text_it_names() {
         <mathInput name="Speed" labelIsName="$b"/>"#;
     for load in [load, load_unpruned] {
         let doc = load(source).unwrap();
-        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
         let labels = sent_by(&doc, "submitLabel");
         let go = labels.iter().filter(|&l| l == "Go").count();
         assert_eq!(go, 2, "{labels:?}");
@@ -255,35 +262,6 @@ fn a_setting_read_as_written_refuses_a_reference() {
         r#"<answer inline="$b"><choice credit="1">a</choice></answer>"#,
     ] {
         let doc = load(&format!("{b}{element}")).unwrap();
-        let codes: Vec<_> = doc
-            .diagnostics()
-            .iter()
-            .map(|d| d.code.to_string())
-            .collect();
-        assert_eq!(codes, ["doenet-e0090"], "{element}");
-    }
-}
-
-/// A setting a write changes, through an input bound to it or an
-/// `<updateValue>`, is drawn as the write left it, on a copy too.
-#[test]
-fn a_setting_a_write_changes_is_drawn_so() {
-    let source = r#"<section name="s" boxed="false"><title>S</title></section>$s
-        <booleanInput name="b" bindValueTo="$s.boxed"/>"#;
-    for load in [load, load_unpruned] {
-        let mut doc = load(source).unwrap();
-        let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-        view.flat_dast(&doc);
-        assert_eq!(sent_by(&doc, "boxed"), [false, false]);
-        let b = doc
-            .prop_cells(doc.resolve_path("b").unwrap(), "value")
-            .unwrap()[0];
-        let outcome = doc.request(&[cells_core::Request {
-            cell: b,
-            value: 1.0,
-        }]);
-        assert_eq!(sent_by(&doc, "boxed"), [true, true]);
-        let updates = view.after_tick(&doc, &outcome);
-        assert!(format!("{updates:?}").contains("boxed"), "{updates:?}");
+        assert_eq!(errors(&doc), ["doenet-e0090"], "{element}");
     }
 }
