@@ -443,6 +443,33 @@ impl Error {
     /// The values that fill the coded message's blanks.
     pub fn args(&self) -> BTreeMap<&'static str, String> {
         match self {
+            // The parser's own English stays out of the entry.
+            Error::BadMath { text, reason } => {
+                use crate::error::{MIXED_SHAPES, NO_PAIR, NO_POINT, NO_TUPLE, NOT_ONE_CELL};
+                let (kind, text) = match reason.as_str() {
+                    NOT_ONE_CELL | MIXED_SHAPES => ("reference", shown_label(text.trim())),
+                    NO_POINT | NO_PAIR | NO_TUPLE => ("point", text.trim().to_string()),
+                    _ => ("other", text.trim().to_string()),
+                };
+                BTreeMap::from([("reason", kind.to_string()), ("text", text)])
+            }
+            Error::IteratesCannot { args, .. } => args.iter().cloned().collect(),
+            Error::IteratesSizes { inputs, outputs } => BTreeMap::from([
+                ("inputs", inputs.to_string()),
+                ("outputs", outputs.to_string()),
+            ]),
+            Error::ActionNeverActs(tag) => BTreeMap::from([
+                ("componentType", tag.clone()),
+                ("reason", "fixed".to_string()),
+            ]),
+            Error::ActionCannotAct {
+                tag, reason, args, ..
+            } => (args.iter().cloned())
+                .chain([
+                    ("componentType", tag.to_string()),
+                    ("reason", reason.to_string()),
+                ])
+                .collect(),
             Error::AttributeWrittenAsReference { attr } => {
                 BTreeMap::from([("attribute", attr.clone())])
             }
@@ -923,7 +950,9 @@ impl Error {
             ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
-            IteratesCannot(_) => "cells-iterates-cannot",
+            IteratesCannot { .. } => "cells-iterates-cannot",
+            // function-iterates-input-output-mismatch
+            IteratesSizes { .. } => "doenet-w0056",
             // answer-responses-of-several-types
             ResponseTypesInCases { .. } => "doenet-e0082",
             TypeCycle(_) => "cells-type-cycle",
@@ -937,7 +966,7 @@ impl Error {
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
-            ActionNeverActs(_) | ActionCannotAct(_) => "cells-action-never-acts",
+            ActionNeverActs(_) | ActionCannotAct { .. } => "cells-action-never-acts",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",

@@ -762,10 +762,11 @@ impl<'a> Planning<'a> {
             }
         }
         if dangling_operator(&toks) {
-            self.ar.warn(
+            self.ar.warn_with(
                 at,
                 crate::compile::ir::expr::MISSING_OPERAND,
                 &missing_operand(&text),
+                [("text", text.trim().to_string())].into(),
             );
         }
     }
@@ -1687,19 +1688,20 @@ impl<'a> Planning<'a> {
             }
         }
         if !unknown.is_empty() {
-            self.ar.warn_at_attr(
+            let codes = unknown
+                .iter()
+                .map(|c| format!("`{c}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.ar.warn_at_attribute(
                 el,
                 "feedbackCodes",
                 "cells-unknown-feedback-code",
                 &format!(
-                    "No feedback is defined for the code{} {}: define it with a `<feedbackDefinition>`, or use a built-in code.",
+                    "No feedback is defined for the code{} {codes}: define it with a `<feedbackDefinition>`, or use a built-in code.",
                     if unknown.len() == 1 { "" } else { "s" },
-                    unknown
-                        .iter()
-                        .map(|c| format!("`{c}`"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
                 ),
+                [("codes", codes.clone())].into(),
             );
         }
         texts

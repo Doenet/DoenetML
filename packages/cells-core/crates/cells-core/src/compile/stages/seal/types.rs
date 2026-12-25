@@ -2137,11 +2137,11 @@ impl LegacyCheck {
             }
             LegacyCheck::MixedShapes(display) => Error::BadMath {
                 text: display,
-                reason: "a reference inside math names values of different shapes".into(),
+                reason: crate::error::MIXED_SHAPES.into(),
             },
             LegacyCheck::LeafCells(display) => Error::BadMath {
                 text: display,
-                reason: "a reference inside math must name one cell".into(),
+                reason: crate::error::NOT_ONE_CELL.into(),
             },
             LegacyCheck::Cells {
                 component_type,

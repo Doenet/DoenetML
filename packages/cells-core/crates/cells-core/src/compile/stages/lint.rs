@@ -867,21 +867,27 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         }
         let children = stray.join(", ");
         found.push(if in_math {
-            Diagnostic::warning(
-                "cells-answer-in-math",
-                Some(n),
-                format!(
-                    "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
-                ),
-            )
+            Diagnostic {
+                args: crate::diagnostics::texts([("componentType", tag.to_string())]),
+                ..Diagnostic::warning(
+                    "cells-answer-in-math",
+                    Some(n),
+                    format!(
+                        "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
+                    ),
+                )
+            }
         } else if tag == "sideBySide" {
-            Diagnostic::warning(
-                "cells-side-by-side-not-a-block",
-                Some(n),
-                format!(
-                    "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
-                ),
-            )
+            Diagnostic {
+                args: crate::diagnostics::texts([("children", children.clone())]),
+                ..Diagnostic::warning(
+                    "cells-side-by-side-not-a-block",
+                    Some(n),
+                    format!(
+                        "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
+                    ),
+                )
+            }
         } else {
             Diagnostic {
                 args: crate::diagnostics::texts([
@@ -1087,12 +1093,11 @@ fn unpaired_legend_labels(
             drawn.objects.iter().map(key).collect();
         let mut all = Vec::new();
         labels(d, legend, &mut all);
-        let mut unpaired = |at: NodeId, message: &str| {
-            found.push(Diagnostic::warning(
-                "cells-legend-label-unpaired",
-                Some(at),
-                message.to_string(),
-            ));
+        let mut unpaired = |at: NodeId, reason: &str, message: &str| {
+            found.push(Diagnostic {
+                args: crate::diagnostics::texts([("reason", reason.to_string())]),
+                ..Diagnostic::warning("cells-legend-label-unpaired", Some(at), message.to_string())
+            });
         };
         // Those naming their object are paired first, and take its style.
         let mut others = Vec::new();
@@ -1120,6 +1125,7 @@ fn unpaired_legend_labels(
             } else if !within(target, graph) && !drawn.met.iter().any(|&n| within(n, target)) {
                 unpaired(
                     label,
+                    "forObject",
                     "this `<label>` isn't drawn: the graph its legend is in doesn't draw the object its `forObject` names",
                 );
             }
@@ -1127,6 +1133,7 @@ fn unpaired_legend_labels(
         for label in others.into_iter().skip(styles.len()) {
             unpaired(
                 label,
+                "noStyleLeft",
                 "this `<label>` isn't drawn: the graph has no style left that no other label of its legend has taken",
             );
         }
@@ -1244,13 +1251,16 @@ fn quotes_compared(d: &Dast, shown: &crate::fx::HashSet<NodeId>, names: &Names) 
         if written == Some(q) {
             continue;
         }
-        found.push(Diagnostic::info(
-            "cells-quotes-compared",
-            Some(n),
-            format!(
-                "the quotes in `{plain}` are part of the text compared: write it without them to compare with the characters between them"
-            ),
-        ));
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts([("text", plain.to_string())]),
+            ..Diagnostic::info(
+                "cells-quotes-compared",
+                Some(n),
+                format!(
+                    "the quotes in `{plain}` are part of the text compared: write it without them to compare with the characters between them"
+                ),
+            )
+        });
     }
     found
 }
@@ -2302,12 +2312,15 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     };
     let is_cascade = |n: NodeId| ty(n).is_some_and(|t| t.step_gate().is_some());
     let mut found = Vec::new();
-    let mut warn = |at: NodeId, message: &str| {
-        found.push(Diagnostic::warning(
-            "cells-misplaced-cascade-message",
-            Some(at),
-            message.to_string(),
-        ));
+    let mut warn = |at: NodeId, place: &str, message: &str| {
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts([("place", place.to_string())]),
+            ..Diagnostic::warning(
+                "cells-misplaced-cascade-message",
+                Some(at),
+                message.to_string(),
+            )
+        });
     };
     // Where a message at `n` (written, or a reference to one) is: nothing
     // to say when it serves a cascade, else where to warn.
@@ -2316,6 +2329,7 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         let Some(o) = owner(n).filter(|&o| !root(o)) else {
             return warn(
                 n,
+                "elsewhere",
                 "A <cascadeMessage> outside a <cascade> is not drawn: it is shown only directly in a cascade or in a step of one.",
             );
         };
@@ -2346,6 +2360,7 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             if !steps_before {
                 warn(
                     n,
+                    "beforeFirstStep",
                     "A <cascadeMessage> before a cascade's first step is never shown: no gap comes before the first step.",
                 );
             }
@@ -2364,6 +2379,7 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         let at = if d.kind(n) == NodeKind::Macro { n } else { o };
         warn(
             at,
+            "elsewhere",
             "A <cascadeMessage> here is not drawn: it is shown only directly in a cascade or in a step of one.",
         );
     };

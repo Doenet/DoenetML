@@ -2,6 +2,18 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+/// The [`Error::BadMath`] reason of a reference in math to several values.
+pub(crate) const NOT_ONE_CELL: &str = "a reference inside math must name one cell";
+/// The [`Error::BadMath`] reason of a reference in math whose values differ
+/// in shape.
+pub(crate) const MIXED_SHAPES: &str = "a reference inside math names values of different shapes";
+/// The [`Error::BadMath`] reason of a number written where a point is read.
+pub(crate) const NO_POINT: &str = "a number is no point";
+/// The [`Error::BadMath`] reason of an entry of a point list that is no pair.
+pub(crate) const NO_PAIR: &str = "a point list's entry is a pair, `(a, b)`";
+/// The [`Error::BadMath`] reason of a point written as no tuple.
+pub(crate) const NO_TUPLE: &str = "expected a tuple like (x, y)";
+
 /// An error the core reports.
 #[derive(Debug, Clone, Error)]
 pub enum Error {
@@ -604,8 +616,24 @@ pub enum Error {
     /// no `function`), or whose function and initial value disagree in
     /// size (#4299): it is built all the same, with no iterates or blank
     /// ones (DIAGNOSTICS-2.8).
-    #[error("{0}")]
-    IteratesCannot(String),
+    #[error("{message}")]
+    IteratesCannot {
+        /// What is wrong.
+        message: String,
+        /// The values of the entry's message.
+        args: Vec<(&'static str, String)>,
+    },
+    /// A `<functionIterates>` whose function has as many inputs as outputs
+    /// it doesn't: `doenet-w0056`, as an error (#4299).
+    #[error(
+        "the function has {inputs} inputs and {outputs} outputs, so it can't be iterated: each iterate is a blank"
+    )]
+    IteratesSizes {
+        /// The function's inputs.
+        inputs: usize,
+        /// Its outputs.
+        outputs: usize,
+    },
     /// `error`, about attribute `attr` of the element it is reported at:
     /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
     /// message are `error`'s.
@@ -748,8 +776,17 @@ pub enum Error {
     ActionNeverActs(String),
     /// An action the DoenetML shows can never act, for the reason given
     /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
-    #[error("{0}")]
-    ActionCannotAct(String),
+    #[error("this <{tag}> can never act: {why}")]
+    ActionCannotAct {
+        /// The action's tag.
+        tag: &'static str,
+        /// Why it can't, and what to write instead.
+        why: String,
+        /// The `reason` of the entry's message.
+        reason: &'static str,
+        /// The entry's other values.
+        args: Vec<(&'static str, String)>,
+    },
     /// An `<updateValue type>` that disagrees with its target's type
     /// (`doenet-e0096`): the target's is used.
     #[error(

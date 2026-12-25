@@ -331,6 +331,7 @@ fn unread_attributes(
                 }
                 renamed.push(Diagnostic {
                     attribute: Some(dast.attr_name(a).to_string()),
+                    args: crate::diagnostics::texts([("componentType", tag.to_string())]),
                     ..Diagnostic::warning(
                         "cells-is-response-outside-award",
                         Some(n),

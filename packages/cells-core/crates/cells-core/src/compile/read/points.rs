@@ -273,7 +273,7 @@ impl<'a> SourceReader<'a> {
                     if alone {
                         let error = Error::BadMath {
                             text: src.text(d),
-                            reason: "a number is no point".into(),
+                            reason: crate::error::NO_POINT.into(),
                         }
                         .at_attr(d.attr_name(a));
                         ar.error_at(node, &error);
@@ -336,7 +336,7 @@ impl<'a> SourceReader<'a> {
                         "a point of `{}` has two coordinates beside one of three: its third is 0",
                         d.attr_name(a)
                     ),
-                    Default::default(),
+                    [("attribute", d.attr_name(a).to_string())].into(),
                 );
             }
         }
@@ -349,7 +349,11 @@ impl<'a> SourceReader<'a> {
                     "a point of `{}` has a third coordinate, which is dropped: it is in the plane",
                     d.attr_name(a)
                 ),
-                Default::default(),
+                [
+                    ("reason", "attribute".to_string()),
+                    ("attribute", d.attr_name(a).to_string()),
+                ]
+                .into(),
             );
         }
         Ok(out)

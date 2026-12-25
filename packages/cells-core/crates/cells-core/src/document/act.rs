@@ -1163,11 +1163,14 @@ impl Document {
             .into_iter()
             .map(|(c, action)| {
                 let node = self.components.dast_node[c.index()];
-                crate::Diagnostic::info(
-                    "cells-action-refused",
-                    (node != NodeId::NONE).then_some(node),
-                    format!("{action} changed nothing: its target doesn't allow it now"),
-                )
+                crate::Diagnostic {
+                    args: crate::diagnostics::texts([("action", action.to_string())]),
+                    ..crate::Diagnostic::info(
+                        "cells-action-refused",
+                        (node != NodeId::NONE).then_some(node),
+                        format!("{action} changed nothing: its target doesn't allow it now"),
+                    )
+                }
             })
             .collect()
     }

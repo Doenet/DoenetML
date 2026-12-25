@@ -33,7 +33,11 @@ fn in_plane(
         "the third coordinate of `{name}` is dropped: a {} is in the plane",
         ctx.component_type().tag()
     );
-    let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &[]);
+    let args = [
+        ("reason", "attribute".to_string()),
+        ("attribute", name.to_string()),
+    ];
+    let _ = ctx.warn_at_attribute(name, "cells-dropped-coordinate", &message, &args);
     Ok(Some(point))
 }
 
@@ -46,9 +50,10 @@ fn warn_of_dropped_entries(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListPiece]) {
         |p| matches!(p, ListPiece::Reference(p) | ListPiece::Element(p) if ctx.names_three(*p)),
     );
     if three {
-        ctx.warn(
+        ctx.warn_with(
             "cells-dropped-coordinate",
             "a point of this list has a third coordinate, which is dropped: this list reads two",
+            &[("reason", "list".to_string())],
         );
     }
 }

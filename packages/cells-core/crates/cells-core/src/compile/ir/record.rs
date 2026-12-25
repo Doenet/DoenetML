@@ -1942,7 +1942,7 @@ impl Reader<'_> {
         // the blank (VALUES-1.2, DIAGNOSTICS-2.2).
         let blank_on_bad_math = |ar: &mut Arenas, r: Result<Source>| match r {
             Err(error @ Error::BadMath { .. }) => {
-                ar.warn(node, error.code(), &error.to_string());
+                ar.warn_with(node, error.code(), &error.to_string(), error.args());
                 Ok(Source::constant(crate::program::MISSING))
             }
             other => other,
