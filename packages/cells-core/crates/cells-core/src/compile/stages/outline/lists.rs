@@ -103,6 +103,12 @@ impl Outlining<'_> {
         let mut sorts = Vec::new();
         for (&(t, ..), refs) in lists.iter().zip(&refs) {
             for &p in refs {
+                if let Some((sub, up)) = self.untyped_item(t, p)
+                    && !orders.contains_key(&(sub, ElemId::new(0)))
+                {
+                    let over = self.refs_of_for(up);
+                    orders.insert((sub, ElemId::new(0)), over);
+                }
                 if self.rd().ordered_items_kind(&self.ar, t, p).is_none()
                     && let Some(at) = self.rd().names_an_order(&self.ar, t, p)
                     && !orders.contains_key(&at)
@@ -1210,6 +1216,12 @@ impl Outlining<'_> {
                     continue;
                 }
             }
+            // The value of a repeat, which is typed once the lists are: a
+            // text or a boolean where its `for` tells it.
+            if let Some(x) = self.item_of_for(t, p, orders) {
+                items.push(x);
+                continue;
+            }
             // A collect named whole: its items are of the type it gathers
             // (a collect of texts makes a list of texts), not the list of
             // maths its values are read as elsewhere (#3847).
@@ -1774,6 +1786,84 @@ impl Outlining<'_> {
             Some(ValueKind::Number) => Some(Role::Value.ty()),
             Some(ValueKind::Boolean) => Some(Role::BooleanValue.ty()),
             _ => self.made_type(t, e),
+        }
+    }
+
+    /// The body and the element of the repeat whose value (`$v`) reference
+    /// `p` of template `t` names, while the value has no type yet.
+    fn untyped_item(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, (TemplateId, ElemId))> {
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() {
+            return None;
+        }
+        let (sub, x) = self.rd().static_target(&self.ar, t, p)?;
+        let el = &self.outlined(sub).elems[x.index()];
+        let item = x.index() == 0 && el.node.is_none() && el.component_type.plays(Role::Item);
+        Some((sub, self.outlined(sub).parent.filter(|_| item)?))
+    }
+
+    /// The references alone that the `for` of repeat `x` of template `t`
+    /// holds, planned; none where it holds anything else.
+    fn refs_of_for(&mut self, (t, x): (TemplateId, ElemId)) -> Vec<RefId> {
+        let el = &self.outlined(t).elems[x.index()];
+        let (node, scope) = (el.attr_node(self.dast, "for"), el.name_scope);
+        let macros = crate::compile::stages::plan::refs_of_for(self.dast, node);
+        let macros = macros.unwrap_or_default();
+        let rd = Reader::new(self.dast, &self.settled);
+        let planned = macros
+            .iter()
+            .map(|&m| rd.plan_ref_naming(&mut self.ar, t, scope, m).ok());
+        // One that can't be planned leaves the item's type unknown.
+        planned.collect::<Option<Vec<_>>>().unwrap_or_default()
+    }
+
+    /// The type of the value of the repeat that reference `p` of template
+    /// `t` names, when it is a text or a boolean: as its pieces or its
+    /// `type` say, or as what its `for` names holds (`orders`, by the body).
+    fn item_of_for(&self, t: TemplateId, p: RefId, orders: &SortOperands) -> Option<ComponentType> {
+        use crate::components::EntryKind;
+        let (sub, (rt, r)) = self.untyped_item(t, p)?;
+        let el = &self.outlined(rt).elems[r.index()];
+        let written = (self.dast.attr_peek(el.attr_node(self.dast, "type"), "type"))
+            .and_then(|a| self.rd().attr_text(a));
+        let kind = match written.as_deref().map(str::trim) {
+            Some("text") => Some(EntryKind::Text),
+            Some("boolean") => Some(EntryKind::Boolean),
+            _ => crate::compile::stages::plan::literal_for(&self.rd(), el),
+        };
+        let kind = match kind {
+            Some(EntryKind::Text) => ValueKind::Text,
+            Some(EntryKind::Boolean) => ValueKind::Boolean,
+            Some(_) => return None,
+            None if written.is_some() => return None,
+            None => {
+                let mut kinds = orders.get(&(sub, ElemId::new(0)))?.iter().map(|&q| {
+                    let whole = self.values_named_whole(rt, q);
+                    if let Some(x) = whole {
+                        return PropType::Is(x).value_kind();
+                    }
+                    let rd = self.rd();
+                    let entry = || match rd.one_entry_kind(&self.ar, rt, q)? {
+                        EntryKind::Text => Some(ValueKind::Text),
+                        EntryKind::Boolean => Some(ValueKind::Boolean),
+                        _ => None,
+                    };
+                    let ordered = rd.ordered_items_kind(&self.ar, rt, q).or_else(entry);
+                    ordered.or_else(|| match rd.ref_type(&self.ar, rt, q) {
+                        Typed::Is(PropType::Is(x) | PropType::ListOf(x)) => {
+                            PropType::Is(x).value_kind()
+                        }
+                        _ => None,
+                    })
+                });
+                let first = kinds.next()??;
+                kinds.all(|k| k == Some(first)).then_some(first)?
+            }
+        };
+        match kind {
+            ValueKind::Text => Some(Role::TextValue.ty()),
+            ValueKind::Boolean => Some(Role::BooleanValue.ty()),
+            _ => None,
         }
     }
 

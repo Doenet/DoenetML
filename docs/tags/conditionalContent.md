@@ -201,19 +201,6 @@ expect:
     shows: "[] other ⟦e0004⟧"
     diagnostics:
         - { level: error, marks: condition="false", code: doenet-e0004 }
-expectedFailures:
-    js:
-        ref: "#3869"
-        reason: "the else reads its condition, so it isn't shown, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "condition=\"false\""'
-    cells:
-        ref: "#3870"
-        reason: "the else reads its condition, so it isn't shown, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "condition=\"false\""'
 ```
 
 ```yaml case

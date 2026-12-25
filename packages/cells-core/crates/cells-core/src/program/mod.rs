@@ -81,7 +81,7 @@ pub struct SymState {
     /// as one (`1/2`) or a reader typed one into a math lowered to numbers,
     /// and exact arithmetic carried it (ADR 0141): a math handle, beside
     /// the number. Empty unless the document has one.
-    pub(crate) exact: crate::fx::FxMap<CellIdx, u32>,
+    pub(crate) exact: crate::fx::FxMap<CellIdx, Exact>,
     /// The value cells of the `<number>`s of a document that writes an
     /// exact number: each a number alone, which has no exact one, and so
     /// what reads it (ADR 0141).
@@ -295,14 +295,51 @@ fn close(a: f64, b: f64) -> bool {
 
 /// The exact number of cell `c` (ADR 0141), while its value is that number.
 fn exact_at(
-    exact: &crate::fx::FxMap<CellIdx, u32>,
+    exact: &crate::fx::FxMap<CellIdx, Exact>,
     engine: &mut Engine,
     cells: &[f64],
     c: CellIdx,
-) -> Option<Handle> {
-    let h = Handle::new(*exact.get(&c)?);
+) -> Option<Exact> {
+    let held = *exact.get(&c)?;
     let v = cells.get(c.index()).copied()?;
-    close(engine.evaluate(h, None), v).then_some(h)
+    close(engine.evaluate(held.number(), None), v).then_some(held)
+}
+
+/// The math beside a number that is one (ADR 0141).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Exact {
+    /// As a reader typed it into a math (`1+1`), which that math shows.
+    typed: u32,
+    /// Simplified: what arithmetic and a coordinate read.
+    number: u32,
+}
+
+impl Exact {
+    /// An exact number no math was typed for.
+    pub(crate) fn new(number: Handle) -> Exact {
+        Exact {
+            typed: number.get(),
+            number: number.get(),
+        }
+    }
+
+    /// The math `typed`, with its number.
+    pub(crate) fn of_typed(engine: &mut Engine, typed: Handle) -> Exact {
+        Exact {
+            typed: typed.get(),
+            number: engine.simplify(typed).get(),
+        }
+    }
+
+    /// The math as typed.
+    pub(crate) fn typed(self) -> Handle {
+        Handle::new(self.typed)
+    }
+
+    /// Its simplified number.
+    pub(crate) fn number(self) -> Handle {
+        Handle::new(self.number)
+    }
 }
 
 #[inline(always)]
@@ -519,7 +556,7 @@ impl Program {
             for &c in inputs {
                 if let Some(h) = exact_at(&sym.state.exact, sym.engine, cells, c) {
                     stood.push((c, cells[c.index()]));
-                    cells[c.index()] = symbolic(h.get());
+                    cells[c.index()] = symbolic(h.typed().get());
                 }
             }
         }
@@ -723,15 +760,18 @@ impl Program {
                 return None;
             }
             let number = |c: CellIdx| cells.get(c.index()).copied().unwrap_or(f64::NAN);
+            if op == '=' {
+                return x.filter(|h| close(engine.evaluate(h.number(), None), number(out)));
+            }
+            let (x, y) = (x.map(Exact::number), y.map(Exact::number));
             let h = match (op, b) {
-                ('=', _) => x,
                 ('n', _) => engine.exact_arith('n', (x, number(a)), (None, f64::NAN)),
                 (op, Some(b)) => engine.exact_arith(op, (x, number(a)), (y, number(b))),
                 _ => None,
             }?;
-            close(engine.evaluate(h, None), number(out)).then_some(h.get())
+            close(engine.evaluate(h, None), number(out)).then_some(Exact::new(h))
         });
-        let now = now.or_else(|| Some(engine.exact_of(of_math?)?.get()));
+        let now = now.or_else(|| Some(Exact::new(engine.exact_of(of_math?)?)));
         for k in 1..ins.op.n_out() {
             exact.remove(&out.offset(k));
         }
@@ -741,7 +781,7 @@ impl Program {
         };
         // A new handle for the same math is no change.
         let same = match (old, now) {
-            (Some(a), Some(b)) => a == b || engine.equals_syntax(Handle::new(a), Handle::new(b)),
+            (Some(a), Some(b)) => a == b || engine.equals_syntax(a.typed(), b.typed()),
             (None, None) => true,
             _ => false,
         };
@@ -1945,6 +1985,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
             out[0] = match entries[..] {
+                // A list input's binding: a list, of however many, an entry
+                // that is a list its items.
+                _ if bracket == Bracketed::LIST => {
+                    let mut items = Vec::with_capacity(entries.len());
+                    for h in entries {
+                        if engine.is_list(h.to_value()) {
+                            let n = engine.list_count(h);
+                            items.extend((1..=n).filter_map(|k| engine.entry(h, k as f64)));
+                        } else {
+                            items.push(h);
+                        }
+                    }
+                    engine.list(&items).to_value()
+                }
                 [] if bracket != Bracketed::Entry => MISSING,
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {
