@@ -222,6 +222,7 @@ impl Built {
         structure: Structure,
         session: &Session,
         live: crate::build::Live,
+        engine: &crate::sym::Engine,
     ) -> Self {
         let mut strings = strings;
         // Strings interned before this build keep their ids.
@@ -255,7 +256,7 @@ impl Built {
         };
         built.sticky = built.sticky_tables();
         built.interactive = built.interactive_bits();
-        built.refused = built.refused_bits();
+        built.refused = built.refused_bits(engine);
         built.disabled_by = built.disabled_inputs();
         built.pressed = built.pressed_components();
         built

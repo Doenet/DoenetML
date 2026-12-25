@@ -201,17 +201,6 @@ doenetML: |
     <p><math format="latex">Na^+</math>|<math format="latex">Cl^-</math>|<math format="latex">Ca^{++}</math>|<math format="latex">Ca^{2+}</math>|<math format="latex">O^{--}</math>|<math format="latex">SO_4^{2-}</math></p>
 expect:
     shows: 'N a^{+}|C l^{-}|C a^{\operatorname{++}}|C a^{\operatorname{2+}}|O^{\operatorname{--}}|S O_{4}^{\operatorname{2-}} N a^{+}|C l^{-}|C a^{\operatorname{++}}|C a^{\operatorname{2+}}|O^{\operatorname{--}}|S O_{4}^{\operatorname{2-}}'
-expectedFailures:
-    cells:
-        ref: "#4323"
-        reason: "a warning of a missing operand at each math in text notation"
-        fails:
-            - 'after the load: unexpected warning cells-missing-operand at "<math>Na^+</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math>Cl^-</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math>Ca^(++)</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math>Ca^(2+)</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math>O^(--)</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math>SO_4^(2-)</math>"'
 ```
 
 ```yaml case
@@ -220,15 +209,6 @@ doenetML: |
     <setup><math name="a">Ca^(++)</math><math name="b" format="latex">Ca^{++}</math><math name="c">Ca^(2+)</math><math name="d" format="latex">Ca^{2+}</math><math name="e">Na^+</math><math name="f" format="latex">Na^+</math><math name="g">Na^-</math></setup>
     <p><boolean>$a = $b</boolean>|<boolean>$c = $d</boolean>|<boolean>$e = $f</boolean>|<boolean>$a = $c</boolean>|<boolean>$e = $g</boolean></p>
 expect: { shows: "true|true|true|false|false" }
-expectedFailures:
-    cells:
-        ref: "#4323"
-        reason: "a warning of a missing operand at each math in text notation"
-        fails:
-            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"a\">Ca^(++)</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"c\">Ca^(2+)</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"e\">Na^+</math>"'
-            - 'after the load: unexpected warning cells-missing-operand at "<math name=\"g\">Na^-</math>"'
 ```
 
 ### math.format: `format="latex"` reads the content as LaTeX
@@ -1422,12 +1402,6 @@ expectedFailures:
 name: a leading subscript or superscript is shown with a blank before it, with no diagnostic
 doenetML: <p><math>_6^14C</math>|<math>^14C</math>|<math>_6C</math></p>
 expect: { shows: '＿_{6}^{14} C|＿^{14} C|＿_{6} C' }
-expectedFailures:
-    cells:
-        ref: "#4366"
-        reason: "a warning cells-missing-operand at a leading superscript, though not at a leading subscript"
-        fails:
-            - 'after the load: unexpected warning cells-missing-operand at "<math>^14C</math>"'
 ```
 
 ```yaml case

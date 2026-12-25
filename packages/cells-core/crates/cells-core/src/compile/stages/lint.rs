@@ -48,7 +48,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));
     list.extend(stray_labels_and_descriptions(dast, &shown));
-    list.extend(math_in_short_descriptions(dast, &shown));
+    list.extend(math_in_short_descriptions(dast, &shown, &names));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
@@ -67,6 +67,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
     list.extend(unpaired_legend_labels(dast, &shown, &names));
+    list.extend(ignored_attributes(dast, &shown));
+    list.extend(stray_children(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -602,6 +604,279 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
         ));
     }
     out
+}
+
+/// Whether attribute `name` of `n` is written as one text, and is `text`,
+/// in any case.
+fn is_written(d: &Dast, n: NodeId, name: &str, text: &str) -> bool {
+    d.attr_peek(n, name).is_some_and(|a| {
+        (d.attr_children(a).iter()).all(|&c| d.kind(c) == NodeKind::Text)
+            && attr_text(d, a).trim().eq_ignore_ascii_case(text)
+    })
+}
+
+/// An attribute that does nothing as written, by the DoenetML alone, a
+/// warning at it (DIAGNOSTICS-2.8): the triggers a `triggerWhen` beside them
+/// overrides (#4114); the bounds of a graph in a graph, drawn on the outer
+/// one's axes (#4131); `startOpen` on a division that isn't collapsible
+/// (#4115); `numDecimals` beside `numDigits` (#4231); `sort` on a selection
+/// of maths, which have no order (#3922); and the `credit` of a choice whose
+/// answer has an award of its own (#3771).
+fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let mut ignored = |n: NodeId, name: &str, message: String| {
+        if let Some(a) = d.attr_peek(n, name) {
+            out.push(Diagnostic {
+                attribute: Some(d.attr_name(a).to_string()),
+                ..Diagnostic::warning("cells-attribute-ignored", Some(n), message)
+            });
+        }
+    };
+    let mut in_mode = Vec::new();
+    let mut graphs: Vec<NodeId> = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        match tag {
+            "updateValue" | "callAction" | "triggerSet"
+                if d.attr_peek(n, "triggerWhen").is_some() =>
+            {
+                for name in [
+                    "triggerWith",
+                    "triggerWhenObjectsClicked",
+                    "triggerWhenObjectsFocused",
+                ] {
+                    ignored(
+                        n,
+                        name,
+                        format!(
+                            "the `{name}` attribute is ignored: with `triggerWhen` written, it alone triggers this `<{tag}>`"
+                        ),
+                    );
+                }
+            }
+            "graph" => graphs.push(n),
+            "round" if d.attr_peek(n, "numDigits").is_some() => ignored(
+                n,
+                "numDecimals",
+                "the `numDecimals` attribute is ignored, because `numDigits` says how the value is rounded: write one of them"
+                    .to_string(),
+            ),
+            "selectFromSequence"
+                if is_written(d, n, "type", "math")
+                    && !is_written(d, n, "sort", "false")
+                    && !is_written(d, n, "sort", "unsorted") =>
+            {
+                ignored(
+                    n,
+                    "sort",
+                    "the `sort` attribute is ignored: maths have no order to sort them by"
+                        .to_string(),
+                );
+            }
+            "answer" if d.copy_kind(n).is_none() => {
+                let is = |c: &NodeId, t: &str| d.kind(*c) == NodeKind::Element && d.str(*c) == t;
+                if !d.children(n).iter().any(|c| is(c, "award")) {
+                    continue;
+                }
+                // Its own choices, and those of the choice inputs in it.
+                let own = (d.children(n).iter()).filter(|c| is(c, "choice"));
+                let of_inputs = (d.children(n).iter())
+                    .filter(|c| is(c, "choiceInput"))
+                    .flat_map(|&c| d.children(c).iter().filter(|c| is(c, "choice")));
+                for &choice in own.chain(of_inputs) {
+                    ignored(
+                        choice,
+                        "credit",
+                        "the `credit` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit"
+                            .to_string(),
+                    );
+                }
+            }
+            _ if d.attr_peek(n, "startOpen").is_some()
+                && d.copy_kind(n).is_none()
+                && (d.attr_peek(n, "collapsible").is_none()
+                    || is_written(d, n, "collapsible", "false"))
+                && ComponentType::from_tag(tag).is_some_and(|t| {
+                    t.def().list_item == Some(crate::components::ListItemRole::Section)
+                        && !t.def().flags.collapsible
+                }) =>
+            {
+                let written = d.attr_peek(n, "collapsible").is_some();
+                let default = if written { "" } else { " (the default)" };
+                in_mode.push(Diagnostic {
+                    attribute: Some("startOpen".to_string()),
+                    args: crate::diagnostics::texts([
+                        ("attribute", "startOpen".to_string()),
+                        ("componentType", tag.to_string()),
+                        ("mode", "collapsible".to_string()),
+                        ("values", "`true`".to_string()),
+                        ("value", "false".to_string()),
+                        ("written", written.to_string()),
+                    ]),
+                    ..Diagnostic::warning(
+                        "doenet-w0217",
+                        Some(n),
+                        format!(
+                            "The `startOpen` attribute is ignored: a `<{tag}>` reads it only when `collapsible` is `true`, and here `collapsible` is `false`{default}."
+                        ),
+                    )
+                });
+            }
+            _ => {}
+        }
+    }
+    if graphs.len() > 1 {
+        let parent = parents(d);
+        for n in graphs {
+            let mut at = parent[n.index()];
+            while at != NodeId::NONE
+                && d.kind(at) == NodeKind::Element
+                && LOOKED_THROUGH.contains(&d.str(at))
+            {
+                at = parent[at.index()];
+            }
+            if at == NodeId::NONE || d.kind(at) != NodeKind::Element || d.str(at) != "graph" {
+                continue;
+            }
+            for name in ["xMin", "xMax", "yMin", "yMax"] {
+                ignored(
+                    n,
+                    name,
+                    format!(
+                        "the `{name}` attribute is ignored: a graph in a graph is drawn on the outer graph's axes"
+                    ),
+                );
+            }
+        }
+    }
+    out.extend(in_mode);
+    out
+}
+
+/// A child written where it isn't taken, a warning at the tag that holds it
+/// (DIAGNOSTICS-2.1), which says so once: in an `<ol>` or a `<ul>` anything
+/// but an item (`doenet-w0107`, #4124); a division in a `<p>` (#4087); what is no
+/// block in a `<sideBySide>`, which says to put it in a `<stack>` (#4359);
+/// an `<answer>` in an `<m>`, an `<me>` or a row, which draws none (#4413);
+/// and a `<styleDefinitions>`, which isn't needed (#4202). A group, a repeat
+/// or a case is looked through. Only tags known to be misplaced are told of.
+fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    /// What is part of a line of text, or a displayed equation.
+    const NO_BLOCK: &[&str] = &[
+        "answer",
+        "mathInput",
+        "textInput",
+        "booleanInput",
+        "choiceInput",
+        "matrixInput",
+        "math",
+        "number",
+        "text",
+        "boolean",
+        "m",
+        "me",
+        "men",
+        "md",
+        "mdn",
+    ];
+    /// Blocks a list doesn't take beside its items.
+    const BLOCKS: &[&str] = &["p", "div", "ol", "ul", "graph", "image", "table", "tabular"];
+    let is_division = |t: &str| {
+        ComponentType::from_tag(t)
+            .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
+    };
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        let in_math = matches!(tag, "m" | "me" | "men" | "mrow");
+        if !in_math && !matches!(tag, "ol" | "ul" | "p" | "sideBySide" | "styleDefinitions") {
+            continue;
+        }
+        if tag == "styleDefinitions" {
+            found.push(Diagnostic::warning(
+                "cells-style-definitions-not-needed",
+                Some(n),
+                "`<styleDefinitions>` isn't needed: write its `<styleDefinition>`s without it"
+                    .to_string(),
+            ));
+            continue;
+        }
+        let mut stray: Vec<String> = Vec::new();
+        let mut todo: Vec<NodeId> = d.children(n).iter().rev().copied().collect();
+        while let Some(c) = todo.pop() {
+            let name = match d.kind(c) {
+                NodeKind::Text
+                    if matches!(tag, "ol" | "ul" | "sideBySide") && !d.str(c).trim().is_empty() =>
+                {
+                    "string".to_string()
+                }
+                NodeKind::Element if LOOKED_THROUGH.contains(&d.str(c)) => {
+                    todo.extend(d.children(c).iter().rev().copied());
+                    continue;
+                }
+                NodeKind::Element => {
+                    let t = d.str(c);
+                    let is_stray = match tag {
+                        "ol" | "ul" => {
+                            NO_BLOCK.contains(&t) || BLOCKS.contains(&t) || is_division(t)
+                        }
+                        "p" => is_division(t),
+                        "sideBySide" => NO_BLOCK.contains(&t),
+                        _ => t == "answer",
+                    };
+                    if !is_stray {
+                        continue;
+                    }
+                    format!("`<{t}>`")
+                }
+                _ => continue,
+            };
+            if !stray.contains(&name) {
+                stray.push(name);
+            }
+        }
+        if stray.is_empty() {
+            continue;
+        }
+        let children = stray.join(", ");
+        found.push(if in_math {
+            Diagnostic::warning(
+                "cells-answer-in-math",
+                Some(n),
+                format!(
+                    "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
+                ),
+            )
+        } else if tag == "sideBySide" {
+            Diagnostic::warning(
+                "cells-side-by-side-not-a-block",
+                Some(n),
+                format!(
+                    "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
+                ),
+            )
+        } else {
+            Diagnostic {
+                args: crate::diagnostics::texts([
+                    ("componentType", tag.to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(n),
+                    format!("Invalid children for `<{tag}>`: Found invalid children: {children}"),
+                )
+            }
+        });
+    }
+    found
 }
 
 /// What a graph draws, for its legend's labels ([`unpaired_legend_labels`]),
@@ -1281,8 +1556,13 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
 /// A `<shortDescription>` holding math (`<math>`, `<m>`, ...), which
 /// assistive technology reads verbatim: an accessibility finding of level
 /// 2 at the short description (`doenet-a0005`, DIAGNOSTICS-1.3,
-/// CORE-REQUESTS row 82), naming the first math tag in it.
-fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+/// CORE-REQUESTS row 82), naming the first math tag in it, written there
+/// or named by a reference (`$m`), which shows it (#4247).
+fn math_in_short_descriptions(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
     const MATH: &[&str] = &["math", "m", "me", "md", "men", "mdn", "interval"];
     NodeId::below(d.len())
         .filter(|&n| {
@@ -1291,10 +1571,21 @@ fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> V
         .filter_map(|n| {
             let mut stack: Vec<NodeId> = d.children(n).to_vec();
             while let Some(c) = stack.pop() {
-                if d.kind(c) != NodeKind::Element {
-                    continue;
-                }
-                let tag = d.str(c);
+                let tag = match d.kind(c) {
+                    NodeKind::Element => d.str(c),
+                    NodeKind::Macro if !d.macro_has_index(c) => {
+                        let &[name] = d.macro_path(c) else {
+                            continue;
+                        };
+                        match names.only(d, d.strings.get(name)).map(|n| d.str(n)) {
+                            // What a math input shows there is its math.
+                            Some("mathInput") => "math",
+                            Some(tag) if MATH.contains(&tag) => tag,
+                            _ => continue,
+                        }
+                    }
+                    _ => continue,
+                };
                 if let Some(&m) = MATH.iter().find(|&&m| m == tag) {
                     return Some(Diagnostic::accessibility(
                         2,

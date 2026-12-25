@@ -231,7 +231,6 @@ spec! {
     // power has no way back and is left (INTERACTION-2.4).
     case "a typed tuple writes the entries that run backward" {
         doenet r#"<number name="a">2</number><number name="b">3</number><math name="m">($a^2,$b)</math><mathInput name="mi">$m</mathInput>"#;
-        diagnostics["cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
         request { "mi.expr" = "(5,6)" }
         dropped(1)
         expect { "a.value" = 2, "b.value" = 6 }

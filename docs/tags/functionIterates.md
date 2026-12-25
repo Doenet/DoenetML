@@ -203,9 +203,9 @@ expectedFailures:
             - 'after the load: no info at "$fi[4]"'
     cells:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "an index past an end that can change is silent: the core's diagnostics are the compile stage's"
+        reason: "the info is given at load, for the length an input sets, and stays while the index names an item: the core's diagnostics are the compile stage's"
         fails:
-            - 'after the load: no info at "$fi[4]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$fi[4]"'
 ```
 
 ```yaml case

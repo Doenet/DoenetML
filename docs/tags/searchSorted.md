@@ -212,7 +212,7 @@ steps:
               - { level: info, marks: <searchSorted target="4">$nl</searchSorted> }
 expectedFailures:
     cells:
-        ref: "#4179"
+        ref: "#4179, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info"
         fails:
             - 'after step 1 (typeMath): no info at "<searchSorted target=\"4\">1 $mi 5</searchSorted>"'
