@@ -2771,6 +2771,28 @@ fn a_list_of_numbers_written_whole_holds_numbers() {
     }
 }
 
+/// The same edit into every form of a list of numbers an input shows is
+/// refused whole, and one of numbers alone taken (INTERACTION-1.1).
+#[test]
+fn a_list_input_on_numbers_takes_no_part_of_an_entry() {
+    for list in [
+        r#"<numberList name="e">1 2</numberList>"#,
+        r#"<list name="e" type="number">1 2</list>"#,
+        r#"<number name="a">1</number><number name="b">2</number><list name="e">$a $b</list>"#,
+        r#"<number name="a">1</number><number name="b">2</number><numberList name="e">$a $b</numberList>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{list}<mathInput list name="i">$e</mathInput><p name="p">$e</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "1, 2", "{list}");
+        type_into(&mut doc, "i", "3, x");
+        assert_eq!(text(&doc, "p"), "1, 2", "{list}");
+        type_into(&mut doc, "i", "3, 4");
+        assert_eq!(text(&doc, "p"), "3, 4", "{list}");
+    }
+}
+
 /// A list named alone between commas in a new value is its items there, as
 /// between spaces (LISTS-1.6, #4105), an empty list none.
 #[test]

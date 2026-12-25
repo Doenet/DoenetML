@@ -354,14 +354,6 @@ steps:
       name: r
       text: cat
       expect: { shows: "[cat] mouse, dog, cat, none|3|cat" }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is an error, and there is no choice input; choiceTexts is not a property (#2995)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"r\">'
-            - 'after step 1 (choose): Error: "r" is a <_error>: a choose step chooses'
 ```
 
 ### choiceInput.shuffle: `shuffleOrder` shows the choices in an order drawn from the variant, kept through a reload
