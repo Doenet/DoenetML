@@ -1798,6 +1798,28 @@ steps:
 ```
 
 ```yaml case
+name: a copy in a case, an option or an iteration of what is written outside it holds what its source holds
+principle: COPIES-1.1
+doenetML: |
+    <mathInput name="mi" prefill="3"/><setup><text name="t">hi</text><text name="u">$t, <math>$mi^2</math></text><boolean name="b">true</boolean><boolean name="c">$mi > 2</boolean><list name="l" type="math">$mi 4</list><point name="P">(1,$mi)</point></setup>
+    <p name="p"><conditionalContent condition="true"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></conditionalContent></p>
+    <p name="q"><select><option><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></option></select></p>
+    <repeatForSequence name="r" length="1"><p name="s"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></p></repeatForSequence>
+expect: { showsOf: [{ name: p, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: q, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: "r[1].s", shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: q, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: "r[1].s", shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }] } }
+```
+
+```yaml case
+name: a copy or an extend with a style of its own, in an iteration, reads its source's references where they are written
+principle: [COPIES-1.1, NAMES-1.4]
+doenetML: |
+    <setup><number name="n">3</number><text name="t">n is $n</text><boolean name="c">$n = 3</boolean><list name="l" type="math">$n 4</list></setup>
+    <repeatForSequence name="r" length="1"><setup><number name="n">7</number></setup><p name="s"><text copy="$t" styleNumber="2"/>|<text extend="$t" styleNumber="2"/>|<boolean copy="$c" styleNumber="2"/>|<list copy="$l" maxNumber="1"/>|$n</p></repeatForSequence>
+expect: { showsOf: [{ name: "r[1].s", shows: "n is 3|n is 3|true|3|7" }] }
+```
+
+```yaml case
 name: a constraint written in a copy of a list of points applies to each
 doenetML: <graph><list type="point" name="pl">(1.2,3.4) (5.1,6.2)</list><list name="plg" copy="$pl"><constrainToGrid/></list></graph><p name="p">$plg</p>
 expect: { showsOf: [{ name: p, shows: "(1, 3), (5, 6)" }] }

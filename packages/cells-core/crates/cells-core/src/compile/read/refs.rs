@@ -2414,6 +2414,17 @@ impl<'a> SourceReader<'a> {
         if ar.naming_nothing.contains(&m) {
             return Ok(ar.push_ref(RefPlan::nothing(m)));
         }
+        // What a copy's referent in another template writes: planned there,
+        // and read through the paths.
+        if let Some(at) = ar.written_at.remove(&m) {
+            let planned = self.plan_ref_naming(ar, at.t, at.scope, m);
+            ar.written_at.insert(m, at.clone());
+            let mut p = planned?;
+            for &path in at.paths.iter().rev() {
+                p = self.rebase_ref_through(ar, path, p);
+            }
+            return Ok(p);
+        }
         let key = (t, scope, m);
         let hit = ar
             .walks
@@ -3690,7 +3701,7 @@ impl<'a> SourceReader<'a> {
             read = n;
         } else if bare
             && let Some((tpl, x)) =
-                self.bare_iface(cur_t, e0, m, names, &parts, &display, &mut steps)?
+                self.bare_iface(ar, cur_t, e0, m, names, &parts, &display, &mut steps)?
         {
             cur_t = tpl;
             at = At::Elem(x);
@@ -4308,6 +4319,15 @@ impl<'a> SourceReader<'a> {
                         read = i + n;
                         continue;
                     }
+                    // A response of an answer in a branch: the element made
+                    // for it once the answers have theirs.
+                    if self.response_in_branches(cid, &names[i..]) {
+                        return Err(if self.settled.answers_outlined {
+                            self.response_in_branches_refused(ar, cid, first + i, &names[i..], m)
+                        } else {
+                            Error::NoResponse(display.to_string())
+                        });
+                    }
                     if let Some(error) = self.inner_name_refused(cid, &names[i..], &parts[i..], m) {
                         return Err(error);
                     }
@@ -4628,6 +4648,7 @@ impl<'a> SourceReader<'a> {
                                     after_iface = true;
                                     read = i + n;
                                 } else if let Some((tpl, x)) = self.bare_iface(
+                                    ar,
                                     cur_t,
                                     e,
                                     m,
@@ -4724,6 +4745,7 @@ impl<'a> SourceReader<'a> {
                                 after_iface = true;
                                 read = i + n;
                             } else if let Some((tpl, x)) = self.bare_iface(
+                                ar,
                                 cur_t,
                                 child,
                                 m,
@@ -8313,6 +8335,7 @@ impl<'a> SourceReader<'a> {
     #[allow(clippy::too_many_arguments)]
     fn bare_iface(
         &self,
+        ar: &mut Arenas,
         t: TemplateId,
         e0: ElemId,
         m: NodeId,
@@ -8332,6 +8355,19 @@ impl<'a> SourceReader<'a> {
         }
         if !self.choice(cid).reactive {
             steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        }
+        if self.response_in_branches(cid, names) {
+            return Err(if self.settled.answers_outlined {
+                self.response_in_branches_refused(
+                    ar,
+                    cid,
+                    d.macro_path(m).len() - names.len(),
+                    names,
+                    m,
+                )
+            } else {
+                Error::NoResponse(display.to_string())
+            });
         }
         if let Some(error) = self.inner_name_refused(cid, names, parts, m) {
             return Err(error);
@@ -8628,6 +8664,61 @@ impl<'a> SourceReader<'a> {
                 }
                 true
             })
+    }
+
+    /// The error of reference `m`, whose names `names`, from place `i` on,
+    /// reach a response of an answer in a branch of choice `cid`, and for
+    /// which no element was made: a branch's own, or what isn't read yet.
+    fn response_in_branches_refused(
+        &self,
+        ar: &mut Arenas,
+        cid: ChoiceId,
+        i: usize,
+        names: &[StrId],
+        m: NodeId,
+    ) -> Error {
+        let (refs, warnings) = (ar.refs.len(), ar.warnings.len());
+        let own = self.names().id_of(self.dast, names[0]).and_then(|id| {
+            self.choice(cid).branches.iter().find_map(|&b| {
+                let NameHit::One(x) = self.names().at_path(b, &[id]) else {
+                    return None;
+                };
+                ar.from_inside = self.shows_from_inside(b, x, id);
+                let planned = self.plan_part_from(ar, b, x, m, i, i + names.len());
+                ar.from_inside = false;
+                planned.err()
+            })
+        });
+        ar.warnings.truncate(warnings);
+        ar.truncate_refs(refs);
+        own.unwrap_or_else(|| {
+            Error::Unsupported(format!(
+                "'${}', responses of an <answer> in a choice that are several, or of types that differ from branch to branch",
+                self.dast.macro_written(m)
+            ))
+        })
+    }
+
+    /// Whether `names`, read from choice `cid`, reach in some branch an
+    /// answer and then its responses (`$cc.a.submittedResponse`,
+    /// `$cc.a.submittedResponses.mi`, ANSWERS-1.2).
+    pub(in crate::compile) fn response_in_branches(&self, cid: ChoiceId, names: &[StrId]) -> bool {
+        let d = self.dast;
+        let Some(k) = (1..names.len()).find(|&k| response_names(d.strings.get(names[k])).is_some())
+        else {
+            return false;
+        };
+        let path: Option<Vec<NameId>> = names[..k]
+            .iter()
+            .map(|&n| self.names().id_of(d, n))
+            .collect();
+        path.is_some_and(|path| {
+            self.choice(cid).branches.iter().any(|&b| {
+                matches!(self.names().at_path(b, &path), NameHit::One(x)
+                    if self.outlined(b).elems[x.index()].component_type.def().machinery
+                        == Some(Machinery::Answer))
+            })
+        })
     }
 
     /// The element made for the shortest interface path of choice `cid`
@@ -10739,7 +10830,7 @@ pub(in crate::compile) fn names_an_entry(name: &str) -> bool {
 /// Whether `name` after an answer reaches its responses (ANSWERS-1.2): `(record,
 /// submitted)`, `record` for `submittedResponses` and `currentResponses`
 /// (a field names the response), `submitted` for the submitted ones.
-fn response_names(name: &str) -> Option<(bool, bool)> {
+pub(in crate::compile) fn response_names(name: &str) -> Option<(bool, bool)> {
     match name {
         "submittedResponses" => Some((true, true)),
         "currentResponses" => Some((true, false)),
