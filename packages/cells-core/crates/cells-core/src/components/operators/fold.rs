@@ -169,6 +169,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Fold::Count => Spelled::Never,
     };
     let attrs = Attrs::of(ctx.record());
+    // A list named whole counts the entries it holds: a math among them is
+    // one, whatever its value (count.items, #4441).
+    let of_list = matches!(fold, Fold::Count)
+        && matches!(attrs.children[..], [ListPiece::Reference(p) | ListPiece::Element(p)]
+            if ctx.reference_entries(p).is_some());
     let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
@@ -220,6 +225,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // fold: its cells are its entries, not one value (24fba700b made a
     // typed list of one repeat a capped one).
     if capped.is_none()
+        && !of_list
         && let Some(p) = over_math::one_value(ctx, &pieces, known)
         && kind != Kind::Numeric
     {
@@ -365,14 +371,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     ctx.type_mix(Some(*p), &message);
                 }
                 match piece {
-                    ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
-                        // A text's items or words (#2988).
-                        if let Some((count, _)) = ctx.piece_items(*p, 0) {
-                            return Some(count);
-                        }
-                        ctx.names_capped(*p)?;
-                        ctx.capped_items(*p, 0).map(|(count, _)| count)
-                    }) {
+                    ListEntry::Ref(p) => match ctx
+                        .items_count(*p)
+                        .or_else(|| {
+                            // A text's items or words (#2988).
+                            if let Some((count, _)) = ctx.piece_items(*p, 0) {
+                                return Some(count);
+                            }
+                            ctx.names_capped(*p)?;
+                            ctx.capped_items(*p, 0).map(|(count, _)| count)
+                        })
+                        // A list of components kept whole (a repeat in a
+                        // `<list>`): as many as its `numItems`.
+                        .or_else(|| ctx.item_list_count(*p))
+                    {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
                         // A list of points, a shape's among them, counts
                         // each point (LISTS-1.3).

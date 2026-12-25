@@ -4306,6 +4306,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// A reference to how many items the list of components `p` names
+    /// whole holds (`numItems`): None for anything else.
+    pub(crate) fn item_list_count(&mut self, p: RefId) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        self.ref_elem_type(p)
+            .filter(|ty| ty.plays(Role::ItemList))?;
+        self.ref_prop(p, "numItems")
+    }
+
     /// How many items the element reads of each collection whose count only
     /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
     /// (`LiveNeeds`), up to what an operator reads.
@@ -5782,6 +5794,17 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
                     Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
                     Body::Choice(cid) if !self.p.rd.choice(cid).reactive => Some(*k),
+                    // A shuffle of points, say, is its entries.
+                    Body::Plain
+                        if self
+                            .p
+                            .rd
+                            .own_row(self.t, *k)
+                            .component_type
+                            .reads_literals_as_math() =>
+                    {
+                        Some(*k)
+                    }
                     _ => None,
                 },
                 _ => None,
