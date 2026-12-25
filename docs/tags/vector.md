@@ -2597,13 +2597,6 @@ steps:
       expect:
           references:
               - { ref: $v.magnitude, value: 5 }
-expectedFailures:
-    cells:
-        ref: "#3427"
-        reason: "a negative magnitude reverses the vector"
-        fails:
-            - "after step 3 (typeMath): renders v: head is"
-            - "after step 3 (typeMath): $v.magnitude is"
 ```
 
 ```yaml case
@@ -2762,12 +2755,6 @@ doenetML: |
     <vector name="v2" displacement="(0.000000000007,2000000000000000000000)" avoidScientificNotation/>
 expect:
     shows: "(7 10^{-12},2 10^{21}) (0.000000000007,2000000000000000000000)"
-expectedFailures:
-    cells:
-        ref: "#3435"
-        reason: "a vector shows its displacement in scientific notation, whatever avoidScientificNotation says"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Label

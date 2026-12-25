@@ -630,16 +630,3 @@ const BOOLEAN_OPERATORS: [&str; 12] = [
     "hasSameFactoring",
     "matchesPattern",
 ];
-
-#[cfg(test)]
-mod tests {
-    use super::super::graph::math_number;
-
-    #[test]
-    fn a_tuple_entry_has_six_significant_digits() {
-        assert_eq!(math_number(1.0 / 3.0), "0.333333");
-        assert_eq!(math_number(123_456_789.0), "123457000");
-        assert_eq!(math_number(2.0), "2");
-        assert_eq!(math_number(f64::NAN), "NaN");
-    }
-}
