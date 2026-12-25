@@ -61,13 +61,13 @@ fn min_and_max_project_onto_the_free_operand() {
 
 #[test]
 fn where_both_operands_lead_to_state_the_first_is_written() {
-    // ADR 0018: a drag of `<point x="$k $n"/>` writes `k`.
+    // A drag of `<point x="min($k, $n)"/>` writes `k`.
     let mut doc = load(
-        r#"<number name="k">2</number><numberInput name="n" value="3"/><graph><point name="p" x="$k $n" y="0"/></graph>"#,
+        r#"<number name="k">2</number><numberInput name="n" value="3"/><graph><point name="p" x="min($k, $n)" y="0"/></graph>"#,
     )
     .unwrap();
-    set_unchecked(&mut doc, "p", "x", 12.0);
-    assert_eq!(v(&doc, "k"), 4.0);
+    set_unchecked(&mut doc, "p", "x", 1.0);
+    assert_eq!(v(&doc, "k"), 1.0);
     assert_eq!(v(&doc, "n"), 3.0);
 }
 

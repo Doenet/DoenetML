@@ -1135,7 +1135,7 @@ impl Outlining<'_> {
             owner,
             has_index,
         } = self.outlined(t).ref_children[id.index()];
-        if site || has_index || self.boxes.prior.contains(&m) {
+        if site || self.boxes.prior.contains(&m) {
             return None;
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -1153,7 +1153,12 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let (rt, re) = self.rd().static_target(&self.ar, t, p)?;
+            // With an index, only one in a repeat's iteration (`$r[2].c`).
+            let (rt, re) = if has_index {
+                self.repeat_in_iteration(t, p)?
+            } else {
+                self.rd().static_target(&self.ar, t, p)?
+            };
             let el = &self.outlined(rt).elems[re.index()];
             let Body::Choice(cid) = el.body else {
                 return None;
@@ -1163,7 +1168,11 @@ impl Outlining<'_> {
             // stands in as its pick, where one component can.
             let component_type = el.component_type;
             let reactive = self.settled.choices[cid.index()].reactive;
-            let kind = reactive || !self.pick_stands_in(cid);
+            // A select in an iteration is shown again where that iteration
+            // is made in every build.
+            let kind = reactive
+                || !self.pick_stands_in(cid)
+                    && (!has_index || self.in_made_iteration(t, p).is_some());
             (kind && !component_type.plays(Role::Group) && !self.within_choice(t, rt, re))
                 .then_some((p, component_type))
         });
@@ -1372,6 +1381,7 @@ impl Outlining<'_> {
             let known = self.choice_extend_target.take();
             let (rt, re) = known
                 .or_else(|| self.rd().static_target(&self.ar, t, p))
+                .or_else(|| self.repeat_in_iteration(t, p))
                 .ok_or_else(refused)?;
             if pending.contains(&(rt, re)) && depth < 16 {
                 self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);
@@ -1444,6 +1454,7 @@ impl Outlining<'_> {
             let extends = self.choice_extends.len();
             let groups = self.container_copies.len();
             let r = self.add_choice(t, e, source);
+            self.read_from_iteration(t, e, p);
             self.no_branch_names = was;
             self.choice_made = was_made;
             // A copy of a repeat in a branch outlined here is built with it:
@@ -1564,13 +1575,123 @@ impl Outlining<'_> {
         self.settled.attrs_outlined_from.insert(key, at);
     }
 
+    /// Choice `e` of template `t`, outlined again from the one its extend
+    /// `p` names in a repeat's iteration (`$r[2].c`): what its DoenetML
+    /// names of that iteration, its value and its components, is read
+    /// through `p`; so is it of one made again from such a one.
+    fn read_from_iteration(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let plan = &self.ar.refs[p.index()];
+        let of_one = match self.rd().static_target(&self.ar, t, p) {
+            Some((rt, re)) => match self.outlined(rt).elems[re.index()].body {
+                Body::Choice(cid) => self.settled.choices[cid.index()]
+                    .branches
+                    .iter()
+                    .any(|b| self.settled.bodies_from_iterations.contains_key(b)),
+                _ => false,
+            },
+            None => false,
+        };
+        if of_one || plan.steps.iter().any(|s| matches!(s, Step::Iter(_))) {
+            self.read_through(t, e, p, false);
+        }
+    }
+
+    /// What the DoenetML of choice or repeat `e` of template `t` names of
+    /// an iteration is read through `p`, in place of what it was where
+    /// `anew`.
+    fn read_through(&mut self, t: TemplateId, e: ElemId, p: RefId, anew: bool) {
+        let plan = &self.ar.refs[p.index()];
+        let el = &self.outlined(t).elems[e.index()];
+        let (scope, source) = (el.name_scope, el.source);
+        let bodies = match el.body {
+            Body::Choice(cid) => self.settled.choices[cid.index()].branches.clone(),
+            Body::Repeat { template } => vec![template],
+            _ => return,
+        };
+        for b in bodies {
+            self.settled.bodies_from_iterations.insert(b, p);
+        }
+        // Another reference of the same path reads the same.
+        let same: Vec<RefId> = self
+            .settled
+            .attrs_from_iterations
+            .values()
+            .flatten()
+            .copied()
+            .filter(|q| {
+                let q = &self.ar.refs[q.index()];
+                q.hops == plan.hops && q.steps == plan.steps
+            })
+            .collect();
+        let d = self.dast;
+        let cases = d.children(source).iter().copied();
+        for owner in std::iter::once(source).chain(cases) {
+            if d.kind(owner) != NodeKind::Element {
+                continue;
+            }
+            // Its attributes are read from the scope it stands in, its
+            // conditions from itself.
+            for scope in [scope, e] {
+                let key = (t, scope, owner);
+                if anew {
+                    self.settled.attrs_from_iterations.insert(key, Some(p));
+                    continue;
+                }
+                self.settled
+                    .attrs_from_iterations
+                    .entry(key)
+                    .and_modify(|q| *q = q.filter(|q| same.contains(q)))
+                    .or_insert(Some(p));
+            }
+        }
+    }
+
     /// [`Self::outlined_again`] of the clones made before the clone of what
     /// they are outlined from, now that every clone is made.
     pub(super) fn settle_clones_outlined(&mut self) {
         for (t, e, of) in std::mem::take(&mut self.clones_outlined) {
             self.outlined_again(t, e, of);
+            self.read_from_copied_iteration(t, e, of);
         }
         self.clones_outlined.clear();
+    }
+
+    /// Clone `e` of template `t`, in an unlinked copy, of `of`, which shows
+    /// again what is in an iteration (`$r[2].c`): where the copy holds that
+    /// repeat too, the clone reads the copy's.
+    fn read_from_copied_iteration(&mut self, t: TemplateId, e: ElemId, of: (TemplateId, ElemId)) {
+        let Some(&root) = self.work.clones.rebuilt.get(&(t, e)) else {
+            return;
+        };
+        let map = &self.work.clones.maps[&(t, root)];
+        let el = &self.outlined(of.0).elems[of.1.index()];
+        let Some(p) = el.extend.filter(|_| map.unlinked) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        let copied = matches!(plan.steps.first(), Some(Step::Elem(x)) if map.elems.contains_key(x))
+            && self.rd().template_up(of.0, plan.hops) == map.from
+            && plan.steps.iter().any(|s| matches!(s, Step::Iter(_)));
+        let d = self.dast;
+        let m = match (el.node != NodeId::NONE).then(|| d.kind(el.node)) {
+            Some(NodeKind::Macro) => Some(el.node),
+            Some(NodeKind::Element) => d
+                .attr_peek(el.node, "extend")
+                .and_then(|a| self.rd().single_macro(a)),
+            _ => None,
+        };
+        let Some(m) = m.filter(|_| copied) else {
+            return;
+        };
+        let scope = self.outlined(t).elems[e.index()].name_scope;
+        self.ar.whole_select = true;
+        let own = Reader::new(d, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.whole_select = false;
+        if let Ok(own) = own
+            && self.repeat_in_iteration(t, own).is_some()
+        {
+            self.read_through(t, e, own, true);
+        }
     }
 
     /// Fails where the choice `p` names has no `source`: one made for what
@@ -1605,6 +1726,7 @@ impl Outlining<'_> {
             self.choice_made = Some(made);
         }
         self.add_choice(t, e, source)?;
+        self.read_from_iteration(t, e, named);
         // As many picks as its original's, which a copy of a copy takes
         // from its own source.
         if let Body::Choice(theirs) = body

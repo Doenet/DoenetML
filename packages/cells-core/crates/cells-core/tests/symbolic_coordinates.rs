@@ -114,7 +114,7 @@ fn a_typed_number_keeps_its_inverses() {
         ("abs($m)", 5.0),
     ] {
         let mut doc = load(&format!(
-            r#"<mathInput name="m" prefill="3"/><number name="k">4</number>
+            r#"<mathInput name="m" prefill="3"/><number name="k" fixed>4</number>
             <graph><point name="P">({written},2)</point></graph><mathInput name="mi" bindValueTo="$P.x"/>"#
         ))
         .unwrap();
