@@ -683,6 +683,10 @@ impl View {
         owner: CompIdx,
     ) {
         let doc = r.doc;
+        if doc.lists_no_case(k) {
+            out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            return;
+        }
         let by_scope = is(doc.component_type(k), PER_SCOPE);
         // A text's pieces (`$t.characters`, #2988) are what they hold, a
         // space or nothing among them, each an item.
@@ -772,6 +776,7 @@ impl View {
                 // Shapes, drawn only in a graph, show nothing in text to
                 // put a comma between.
                 is(ty, BLOCK)
+                    || crate::view::elements::is_feedback(doc, c)
                     || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
             }),
             FlatDastContent::Text(_) => false,

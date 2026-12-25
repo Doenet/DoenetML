@@ -1110,7 +1110,14 @@ impl<'a> Planning<'a> {
             .names_indexed_list(t, fp)
             .is_some_and(|ty| !ty.lists_points())
             && self.static_entries(t, fp).is_some();
-        if one_value || indexed_list || self.rd.record_responses(&self.ar, t, fp).is_some() {
+        // So is each coordinate of a point (`$P.xs`, #2989).
+        let coordinates = self.rd.names_coordinates(&self.ar, fp)
+            && (self.static_entries(t, fp).is_some() || self.indexed_dims(t, fp).is_some());
+        if one_value
+            || indexed_list
+            || coordinates
+            || self.rd.record_responses(&self.ar, t, fp).is_some()
+        {
             self.rd.dast.attr(el, "type");
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);

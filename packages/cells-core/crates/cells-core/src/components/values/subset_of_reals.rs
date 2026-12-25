@@ -22,7 +22,9 @@ component! {
     flags: [copyable],
     text: Math(expr, value),
     settle: FromMathText(settled_type),
-    extend_value: Expr(extended),
+    // As one with the value written in it, read in its own `variable` and
+    // shown in its own `displayMode`.
+    extend_value: Children,
     default_prop: value,
     props {
         expr: by_planner { rendered, expr_of: expr },
@@ -112,14 +114,6 @@ fn wiring_of(id: ExprId, variable: Source, inequalities: bool) -> ElemWiring {
         assumptions: Wire::absent(),
     });
     wiring
-}
-
-/// What `extend="$x.prop"` makes of a value: the subset of expression
-/// `id`, in `x`, as intervals.
-pub(crate) fn extended(id: ExprId, _: crate::program::Post) -> Vec<Source> {
-    wiring_of(id, Source::Leaf(Leaf::Const(NO_VALUE)), false)
-        .finish()
-        .0
 }
 
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {

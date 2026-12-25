@@ -208,6 +208,15 @@ impl Outlining<'_> {
                             "what this names has no type the document gives when it loads, so the <list> is a list of maths: write `type` on the <list> for another",
                         );
                     }
+                    // One copied case by case reads no stand-in of what
+                    // the cases name.
+                    if self.outlined(t).elems[e.index()].clones_pending {
+                        for &p in &refs[k] {
+                            if self.cases_of_components(p) {
+                                self.unplan(p);
+                            }
+                        }
+                    }
                     // A list that reads as one reference is over a value or
                     // not by what it names, as the typed list it settled as
                     // (ADR 0063).
@@ -1035,6 +1044,18 @@ impl Outlining<'_> {
             return Err(error);
         }
         for &p in refs {
+            // A name every case gives a list of components: one of those of
+            // the case shown (LISTS-1.8, #3840).
+            if self.cases_of_components(p) {
+                items.push(Role::ItemList.ty());
+                continue;
+            }
+            // One made in a case of points or vectors the case names: a list
+            // of components, which draws them.
+            if self.components_named_whole(t, p).is_some_and(is_drawn) {
+                items.push(Role::ItemList.ty());
+                continue;
+            }
             // A list of components named whole: its items (#4694).
             if let Some((rt, x)) = self.item_list_named(t, p) {
                 let list = &self.outlined(rt).elems[x.index()];
@@ -1248,6 +1269,22 @@ impl Outlining<'_> {
             items.push(entry(math).unwrap_or(math));
         }
         settle(written.as_deref(), &items)
+    }
+
+    /// Whether reference `p` names whole a list of components in every case
+    /// of a conditional or every option of a select.
+    fn cases_of_components(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return false;
+        };
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && !path.is_empty()
+            && self.settled.choices[cid.index()].branches.iter().all(|&b| {
+                matches!(self.rd().iface_hit(b, path), NameHit::One(x)
+                    if self.outlined(b).elems[x.index()].component_type.plays(Role::ItemList))
+            })
     }
 
     /// The list of components reference `p` of template `t` names whole, by
@@ -1565,8 +1602,11 @@ impl Outlining<'_> {
         ) {
             return None;
         }
+        // A list made in a case of what it names holds points and vectors
+        // too, each drawn where the list is (#3840).
+        let in_case = self.dast.is_case_list_node(self.ar.refs[p.index()].node);
         self.item_named_whole(t, p)
-            .filter(|&item| is_one_component(item))
+            .filter(|&item| is_one_component(item) || in_case && is_drawn(item))
     }
 
     /// A repeat written in list `e` of template `t` whose iterations each
@@ -1773,16 +1813,17 @@ impl Outlining<'_> {
     fn copy_items(&mut self, t: TemplateId, e: ElemId, refs: &[RefId]) {
         if self.is_container_copy(t, e)
             && refs.iter().any(|&p| {
-                self.ar.refs[p.index()].entries.is_empty()
-                    && self
-                        .rd()
-                        .static_target(&self.ar, t, p)
-                        .is_some_and(|(rt, r)| {
-                            (rt, r) != (t, e)
-                                && self.outlined(rt).elems[r.index()]
-                                    .component_type
-                                    .plays(Role::ItemList)
-                        })
+                self.cases_of_components(p)
+                    || self.ar.refs[p.index()].entries.is_empty()
+                        && self
+                            .rd()
+                            .static_target(&self.ar, t, p)
+                            .is_some_and(|(rt, r)| {
+                                (rt, r) != (t, e)
+                                    && self.outlined(rt).elems[r.index()]
+                                        .component_type
+                                        .plays(Role::ItemList)
+                            })
             })
         {
             self.container_copies.push((t, e));
@@ -1896,6 +1937,12 @@ fn is_one_component(ty: ComponentType) -> bool {
         && !ty.lists_items()
         && !ty.plays(Role::Refused)
         && !crate::components::values::list::is_list(ty)
+}
+
+/// Whether what is of type `ty` is drawn in a graph and has a value too: a
+/// point, a vector.
+pub(super) fn is_drawn(ty: ComponentType) -> bool {
+    ty.is_graphical() && PropType::Is(ty).value_kind().is_some()
 }
 
 /// The references each sort or shuffle orders, by where it is.

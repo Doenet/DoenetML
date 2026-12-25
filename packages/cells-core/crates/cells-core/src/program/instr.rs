@@ -1200,7 +1200,9 @@ pub enum SymKind {
         /// [`Flags::shows_rounded_digits`]: crate::components::Flags::shows_rounded_digits
         rounded: bool,
         /// Its text writes scripts with `_` and `^`, not in Unicode: a
-        /// math input's `text` (`x^2`, `7 * 10^(-10)`, #3603).
+        /// math input's `text` (`x^2`, `7 * 10^(-10)`, #3603). Its LaTeX
+        /// leaves a blank empty, as an editor holds it: a math input's
+        /// `latex` (`\frac{}{x}`).
         plain: bool,
     },
     // An ODE system (`<odeSystem>`, ADR 0118). Inputs, both: the
