@@ -2144,6 +2144,9 @@ impl Engine {
         // are (`symbols`), and back.
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
         let e = me::strings_to_subscripts(&me::substitute(&flat, &subs));
+        // A function with no formula applied in it, where its input is now
+        // a number, is its value there.
+        let e = super::applied::resolved(self, &e, &[], &[]).unwrap_or(e);
         self.push(as_vector(e))
     }
 
@@ -2187,6 +2190,11 @@ impl Engine {
             return self.num(y);
         }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
+        let e = self.exprs[h.index()].clone();
+        let h = match super::applied::resolved(self, &e, names, values) {
+            Some(e) => self.push(e),
+            None => h,
+        };
         let at = |e: &Expr| {
             if has_blank(e) {
                 f64::NAN
@@ -2593,6 +2601,10 @@ impl Engine {
 
     /// The derivative of `h` with respect to `var`.
     pub fn derivative(&mut self, h: Handle, var: &str) -> Handle {
+        // What applies a function with no formula has none to differentiate.
+        if super::applied::has(&self.exprs[h.index()]) {
+            return self.blank();
+        }
         let e = me::derivative(&self.exprs[h.index()], var);
         self.push(e)
     }
@@ -2782,6 +2794,25 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` with each function with no formula applied in it
+    /// ([`super::applied`]) at a number, `var` bound, its value there, one
+    /// at no number NaN; none when it holds none.
+    fn resolved(&mut self, h: Handle, var: Option<(&str, f64)>) -> Option<Handle> {
+        if !super::applied::has(&self.exprs[h.index()]) {
+            return None;
+        }
+        let (names, values): (Vec<String>, Vec<f64>) =
+            var.iter().map(|&(name, x)| (name.to_string(), x)).unzip();
+        let e = self.exprs[h.index()].clone();
+        let e = super::applied::resolved(self, &e, &names, &values)?;
+        // One left is at no number.
+        Some(if super::applied::has(&e) {
+            self.num(f64::NAN)
+        } else {
+            self.push(e)
+        })
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
     /// gives NaN. An ODE system's solution (ADR 0118) is its value at
     /// `var`'s.
@@ -2791,6 +2822,10 @@ impl Engine {
                 Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
                 _ => f64::NAN,
             };
+        }
+        // A function with no formula applied in it, at its value.
+        if let Some(h) = self.resolved(h, var) {
+            return self.evaluate(h, var);
         }
         // A piecewise function's cases (ADR 0104): the formula of the row
         // whose condition holds at `var`, NaN where none does, as a
@@ -2834,7 +2869,9 @@ impl Engine {
         // [`Self::evaluate`] gives it, the formula of the row whose
         // condition holds (a curve given a `<piecewiseFunction>` samples
         // it, CORE-REQUESTS row 197).
-        if super::piecewise::rows(&self.exprs[h.index()]).is_some() {
+        if super::piecewise::rows(&self.exprs[h.index()]).is_some()
+            || super::applied::has(&self.exprs[h.index()])
+        {
             for (o, &x) in out.iter_mut().zip(xs) {
                 *o = self.evaluate(h, Some((var, x)));
             }
@@ -3011,7 +3048,8 @@ impl Engine {
 
     /// `h` as math text.
     pub fn text(&self, h: Handle) -> String {
-        me::to_text(&self.exprs[h.index()], &TextOpts::default())
+        let e = super::applied::shown(&self.exprs[h.index()]);
+        me::to_text(e, &TextOpts::default())
     }
 
     /// `h` as a saved state keeps it: its text, where reading the text
@@ -3051,7 +3089,8 @@ impl Engine {
 
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
-        super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())
+        let e = super::applied::shown(&self.exprs[h.index()]);
+        super::piecewise::to_latex(e, &LatexOpts::default())
     }
 
     /// `h` as LaTeX, rounded and written as `display` asks.

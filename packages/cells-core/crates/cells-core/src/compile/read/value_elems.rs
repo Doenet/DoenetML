@@ -346,7 +346,9 @@ impl SourceReader<'_> {
     /// function one name with no prop or index, and every element of that
     /// name a `<function>` with none of the attributes that make one other
     /// than a plain formula, symbolic, its variables written out, none a
-    /// module's attribute. Any other evaluation in a value position is
+    /// module's attribute, and its formula reading no element that may hold
+    /// more than a number ([`Self::reads_numbers`]). Any other evaluation
+    /// in a value position is
     /// built as an `<evaluate>`, its value read as a leaf: right for any
     /// function, so a plain one judged otherwise costs only a component.
     pub(in crate::compile) fn evaluation_inlines(&self, n: NodeId) -> bool {
@@ -396,12 +398,47 @@ impl SourceReader<'_> {
             if !symbolic || !literal_variables {
                 return false;
             }
-            if self.declared_by_module(k) {
+            if self.declared_by_module(k) || !self.reads_numbers(d.children(k)) {
                 return false;
             }
             found = true;
         }
         found
+    }
+
+    /// Whether the elements written in the math text `nodes`, and those it
+    /// names by one name, hold numbers, as far as their tags tell. Any
+    /// other (a `<derivative>`, a math, an input of one, an evaluation) may
+    /// hold the variable of the function whose formula it is in, or have
+    /// no value but at a number. What its name does not tell (a prop, an
+    /// entry) is taken for a number, and refused where it is none.
+    fn reads_numbers(&self, nodes: &[NodeId]) -> bool {
+        let d = self.dast;
+        let holds = |k: NodeId| {
+            ComponentType::from_tag(d.str(k)).is_none_or(|ty| {
+                crate::components::PropType::Is(ty).value_kind()
+                    == Some(crate::compile::api::ValueKind::Number)
+                    && !matches!(d.str(k), "derivative" | "sign")
+            })
+        };
+        nodes.iter().all(|&n| match d.kind(n) {
+            NodeKind::Element => self.is_not_content(n) || holds(n),
+            NodeKind::Macro => {
+                let &[name] = d.macro_path(n) else {
+                    return true;
+                };
+                let name = d.strings.get(name);
+                d.macro_has_index(n)
+                    || NodeId::below(d.len())
+                        .filter(|&k| d.kind(k) == NodeKind::Element)
+                        .filter(|&k| {
+                            d.attr_peek(k, "name")
+                                .is_some_and(|a| self.attr_text(a).as_deref() == Some(name))
+                        })
+                        .all(holds)
+            }
+            _ => true,
+        })
     }
 
     /// Whether element node `k` is a child of a `<moduleAttributes>`: a

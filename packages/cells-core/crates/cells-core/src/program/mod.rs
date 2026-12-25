@@ -1505,6 +1505,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SplitPiece
         | SymKind::GroupedText
         | SymKind::SplitJoined
+        | SymKind::TextListJoin { .. }
         | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
         }
@@ -1519,6 +1520,16 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             } else {
                 out.fill(f64::NAN);
             }
+        }
+        SymKind::Applied => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = match (handle(vals[0]), handle(vals[2])) {
+                (Some(h), _) if vals[1] == 1.0 => h.to_value(),
+                (_, Some(input)) => {
+                    crate::sym::applied::apply(engine, &vals[3..], input).to_value()
+                }
+                _ => f64::NAN,
+            };
         }
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -2408,6 +2419,17 @@ fn run_text(
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
             };
+        }
+        SymKind::TextListJoin { n, lists } => {
+            let items: Vec<String> = (0..n as usize)
+                .flat_map(|k| {
+                    let text = texts.as_deref().and_then(|t| t.get(v(k))).unwrap_or("");
+                    text_ops::joined_items(text, k < 64 && lists >> k & 1 == 1)
+                })
+                .collect();
+            if let Some(t) = texts {
+                out[0] = t.intern(&items.join(", "));
+            }
         }
         SymKind::SplitJoined => {
             let by = text_ops::SplitBy::from_code(v(1));

@@ -1,41 +1,41 @@
-sections show their parent's number: cells 27 · essential 4 · constant 23 · instrs 0 · components 5
-sections and titled blocks are numbered on two counters (PROPERTIES-2.2): cells 65 · essential 9 · constant 56 · instrs 0 · components 10
-each tag's label names its title: cells 85 · essential 12 · constant 73 · instrs 0 · components 13
-boxed is the renderer's: cells 18 · essential 2 · constant 16 · instrs 0 · components 4
-boxed reads back: cells 95 · essential 15 · constant 80 · instrs 0 · components 37
-a division given by its type: cells 18 · essential 2 · constant 16 · instrs 0 · components 3
-only a section shows its parent's number by default: cells 54 · essential 8 · constant 46 · instrs 0 · components 9
-questions and activities aggregate scores; theorems do not: cells 125 · essential 29 · constant 41 · instrs 47 · components 10
-problems and exercises are numbered among the divisions, their problems among themselves: cells 48 · essential 6 · constant 42 · instrs 0 · components 7
-problems and exercises take includeParentNumber: cells 54 · essential 7 · constant 47 · instrs 0 · components 8
-the parts of a problem count from 1: cells 50 · essential 7 · constant 43 · instrs 0 · components 8
-a part is a list item, and a problems' problems are its list's: cells 53 · essential 7 · constant 46 · instrs 0 · components 9
-a section inside a div is numbered among the sections around it: cells 25 · essential 3 · constant 22 · instrs 0 · components 5
-a subsection inside a div continues the subsections around it: cells 30 · essential 4 · constant 26 · instrs 0 · components 10
-nested divs and divs back to back are one sequence: cells 64 · essential 9 · constant 55 · instrs 0 · components 15
-titled blocks share one sequence through a div: cells 39 · essential 5 · constant 34 · instrs 0 · components 7
-a division inside a div takes the enclosing section's number: cells 43 · essential 6 · constant 37 · instrs 0 · components 9
-a proof inside a div bounds the sequence: cells 34 · essential 5 · constant 29 · instrs 0 · components 7
-a statement, an introduction and a conclusion pass the divisions through: cells 53 · essential 7 · constant 46 · instrs 0 · components 11
-a block that is no div bounds the sequence: cells 35 · essential 5 · constant 30 · instrs 0 · components 8
-the parts of a problem are its list items: cells 47 · essential 7 · constant 40 · instrs 0 · components 9
-a part inside a div is counted among the div's children: cells 38 · essential 5 · constant 33 · instrs 0 · components 7
-a part shows no parent number: cells 23 · essential 3 · constant 20 · instrs 0 · components 4
-the problems of a problems are its list items: cells 62 · essential 8 · constant 54 · instrs 0 · components 11
-a problems not as a list numbers its problems as divisions: cells 39 · essential 4 · constant 35 · instrs 0 · components 6
-numbers follow a count of divisions that changes at runtime: cells 96 · essential 19 · constant 60 · instrs 17 · components 21
-parts follow a count that changes at runtime: cells 65 · essential 15 · constant 37 · instrs 13 · components 14
-a title and a number read as values, and a copy overwrites the title: cells 32 · essential 2 · constant 30 · instrs 0 · components 14
-an automatic title is the word and the full number: cells 89 · essential 14 · constant 75 · instrs 0 · components 15
-a title and a number follow counts that change at runtime: cells 85 · essential 16 · constant 50 · instrs 19 · components 18
-nested sections number through their parents: cells 37 · essential 6 · constant 31 · instrs 0 · components 7
-problems, exercises and examples share one counter: cells 55 · essential 7 · constant 48 · instrs 0 · components 8
-every division names its title by its tag: cells 108 · essential 15 · constant 93 · instrs 0 · components 19
-sections in inactive cases take no number: cells 48 · essential 7 · constant 31 · instrs 10 · components 13
-hidden sections keep their number: cells 27 · essential 3 · constant 24 · instrs 0 · components 6
-repeated sections number in order: cells 31 · essential 4 · constant 27 · instrs 0 · components 6
-sections aggregate only when asked and are transparent otherwise: cells 299 · essential 89 · constant 59 · instrs 133 · components 20
+sections show their parent's number: cells 31 · essential 4 · constant 27 · instrs 0 · components 5
+sections and titled blocks are numbered on two counters (PROPERTIES-2.2): cells 74 · essential 9 · constant 65 · instrs 0 · components 10
+each tag's label names its title: cells 97 · essential 12 · constant 85 · instrs 0 · components 13
+boxed is the renderer's: cells 20 · essential 2 · constant 18 · instrs 0 · components 4
+boxed reads back: cells 110 · essential 15 · constant 95 · instrs 0 · components 37
+a division given by its type: cells 20 · essential 2 · constant 18 · instrs 0 · components 3
+only a section shows its parent's number by default: cells 63 · essential 8 · constant 55 · instrs 0 · components 9
+questions and activities aggregate scores; theorems do not: cells 128 · essential 29 · constant 44 · instrs 47 · components 10
+problems and exercises are numbered among the divisions, their problems among themselves: cells 55 · essential 6 · constant 49 · instrs 0 · components 7
+problems and exercises take includeParentNumber: cells 64 · essential 7 · constant 57 · instrs 0 · components 8
+the parts of a problem count from 1: cells 57 · essential 7 · constant 50 · instrs 0 · components 8
+a part is a list item, and a problems' problems are its list's: cells 61 · essential 7 · constant 54 · instrs 0 · components 9
+a section inside a div is numbered among the sections around it: cells 28 · essential 3 · constant 25 · instrs 0 · components 5
+a subsection inside a div continues the subsections around it: cells 34 · essential 4 · constant 30 · instrs 0 · components 10
+nested divs and divs back to back are one sequence: cells 73 · essential 9 · constant 64 · instrs 0 · components 15
+titled blocks share one sequence through a div: cells 44 · essential 5 · constant 39 · instrs 0 · components 7
+a division inside a div takes the enclosing section's number: cells 49 · essential 6 · constant 43 · instrs 0 · components 9
+a proof inside a div bounds the sequence: cells 39 · essential 5 · constant 34 · instrs 0 · components 7
+a statement, an introduction and a conclusion pass the divisions through: cells 60 · essential 7 · constant 53 · instrs 0 · components 11
+a block that is no div bounds the sequence: cells 40 · essential 5 · constant 35 · instrs 0 · components 8
+the parts of a problem are its list items: cells 54 · essential 7 · constant 47 · instrs 0 · components 9
+a part inside a div is counted among the div's children: cells 43 · essential 5 · constant 38 · instrs 0 · components 7
+a part shows no parent number: cells 26 · essential 3 · constant 23 · instrs 0 · components 4
+the problems of a problems are its list items: cells 72 · essential 8 · constant 64 · instrs 0 · components 11
+a problems not as a list numbers its problems as divisions: cells 44 · essential 4 · constant 40 · instrs 0 · components 6
+numbers follow a count of divisions that changes at runtime: cells 105 · essential 19 · constant 69 · instrs 17 · components 21
+parts follow a count that changes at runtime: cells 70 · essential 15 · constant 42 · instrs 13 · components 14
+a title and a number read as values, and a copy overwrites the title: cells 34 · essential 2 · constant 32 · instrs 0 · components 14
+an automatic title is the word and the full number: cells 105 · essential 14 · constant 91 · instrs 0 · components 15
+a title and a number follow counts that change at runtime: cells 91 · essential 16 · constant 56 · instrs 19 · components 18
+nested sections number through their parents: cells 43 · essential 6 · constant 37 · instrs 0 · components 7
+problems, exercises and examples share one counter: cells 63 · essential 7 · constant 56 · instrs 0 · components 8
+every division names its title by its tag: cells 125 · essential 15 · constant 110 · instrs 0 · components 19
+sections in inactive cases take no number: cells 54 · essential 7 · constant 37 · instrs 10 · components 13
+hidden sections keep their number: cells 30 · essential 3 · constant 27 · instrs 0 · components 6
+repeated sections number in order: cells 35 · essential 4 · constant 31 · instrs 0 · components 6
+sections aggregate only when asked and are transparent otherwise: cells 303 · essential 89 · constant 59 · instrs 135 · components 20
 inactive answers do not count: cells 176 · essential 50 · constant 38 · instrs 83 · components 18
 refused: a flag given by a reference: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
-a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 53 · essential 5 · constant 48 · instrs 0 · components 10
-renameTo on a section or a problem is an error, and the division is made without it: cells 33 · essential 2 · constant 31 · instrs 0 · components 6
+a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 59 · essential 5 · constant 54 · instrs 0 · components 10
+renameTo on a section or a problem is an error, and the division is made without it: cells 35 · essential 2 · constant 33 · instrs 0 · components 6

@@ -1422,3 +1422,22 @@ fn the_props_of_a_copied_value_are_its_own() {
         }
     }
 }
+
+/// A copy of a math's value (COPIES-1.5, #3477) keeps the math it was made
+/// with, and one written to what was written, through a reload.
+#[test]
+fn a_copy_of_a_maths_value_is_kept_through_a_reload() {
+    let src = r#"<math name="m" simplify>x+x</math><mathInput name="mi" bindValueTo="$m"/>
+<math name="c" copy="$m.value"/><math name="d" copy="$m.value"/><mathInput name="di" bindValueTo="$d"/>
+<text name="t">$m|$c|$d|$c.simplify</text>"#;
+    let mut doc = load(src).unwrap();
+    no_errors(&doc);
+    assert_eq!(text(&doc, "t"), "2 x|2 x|2 x|full");
+    type_into(&mut doc, "mi", "z");
+    type_into(&mut doc, "di", "w+1");
+    assert_eq!(text(&doc, "t"), "z|2 x|w + 1|full");
+    let saved = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(text(&again, "t"), "z|2 x|w + 1|full");
+}

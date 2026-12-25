@@ -235,6 +235,68 @@ impl<'a> Planning<'a> {
                 }
                 return Ok(());
             }
+            // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
+            // of maths) holds the expression it is when the copy is made
+            // (COPIES-1.5, #3477): what an extend would show, its value.
+            // A copy of a whole component of another type (`copy="$t"` of a
+            // text) is of its DoenetML, whose references stay live
+            // (COPIES-1.6): still refused, not held.
+            if scalar.is_none()
+                && matches!(
+                    component_type.def().extend_value,
+                    Some(ExtendValue::Expr(_))
+                )
+                && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
+                    || !self.names_a_component(p))
+                && let Some(expr) = component_type.prop_index("expr")
+                && let Some(value) = component_type.prop_index("value")
+            {
+                let mut props = self.extended_expr(t, e, p)?;
+                let id = props.iter().find_map(|s| match s {
+                    Source::Flow(Flow::MathHandle(id, post)) => Some((*id, *post)),
+                    _ => None,
+                });
+                if let Some((id, post)) = id {
+                    let held = Port::table(props.len());
+                    props.push(Source::sym_expr(id, post));
+                    props[expr] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
+                    props[value] = Source::computed(
+                        OpSpec::Sym(crate::program::SymKind::Evaluate),
+                        vec![Port::table(expr)],
+                    );
+                    if let Some(written) = component_type.prop_index("written") {
+                        props[written] = Source::absent();
+                    }
+                    // How the math was simplified and expanded when it was
+                    // copied is the copy's, where it writes neither.
+                    let plan = &self.ar.refs[p.index()];
+                    let of = plan
+                        .prop
+                        .filter(|rp| {
+                            plan.entries.is_empty()
+                                && plan.then.is_none()
+                                && rp.of.default_sel() == Some(rp.sel)
+                        })
+                        .map(|rp| rp.of);
+                    for name in ["simplify", "expand"] {
+                        if let Some(k) = component_type.prop_index(name)
+                            && !crate::compile::unread_derived(&component_type.prop_defs()[k])
+                            && let Some(of) = of
+                            && of
+                                .prop_index(name)
+                                .is_some_and(|i| of.prop_defs()[i].echo.is_some())
+                        {
+                            let q = self.rd.plan_with_prop(&mut self.ar, t, p, name)?;
+                            props[k] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(
+                                q,
+                                Sel::Whole,
+                            ))));
+                        }
+                    }
+                    self.tables[t.index()].plans[e.index()].props = props;
+                    return Ok(());
+                }
+            }
             let Some(value) = scalar else {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', a prop that is not one value, as a <{}>",
@@ -350,31 +412,7 @@ impl<'a> Planning<'a> {
                 }
                 wire(Source::coord(p, 0), Source::coord(p, 1))
             }
-            Some(ExtendValue::Expr(wire)) => {
-                // A text read as LaTeX (a `.latex` property, a `<text
-                // isLatex>`) is the math its LaTeX writes (VALUES-2.7,
-                // #4336), as one in a math is.
-                if self.rd.reads_latex(&self.ar, t, p, false) {
-                    self.ar.latex_texts.insert(p);
-                }
-                let id = self.ar.arena.push(Expr::Cell(p));
-                self.ar.sym_text.insert(id, SymText::Leaf(p));
-                // Its own `simplify` and `expand`, as written.
-                let node = self.rd.own_row(t, e).node;
-                let written = |name: &str| {
-                    (node != NodeId::NONE)
-                        .then(|| self.rd.dast.attr_peek(node, name))
-                        .flatten()
-                        .map(|a| self.rd.attr_text(a).unwrap_or_default())
-                };
-                let expand =
-                    written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
-                let post = crate::components::values::math::level_post(
-                    written("simplify").as_deref(),
-                    expand,
-                )?;
-                wire(id, post)
-            }
+            Some(ExtendValue::Expr(_)) => self.extended_expr(t, e, p)?,
             // Its points are the list's, synthesized when built; its own
             // props are none.
             Some(ExtendValue::List) => {
@@ -411,6 +449,60 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[e.index()].props = props;
         Ok(())
+    }
+
+    /// Whether reference `p`, which reads a prop, is written as the name of
+    /// a component, whose value the prop is (`$t`, `$g.t`), not as a prop
+    /// or an entry (`$t.value`, `$l[2]`).
+    fn names_a_component(&self, p: RefId) -> bool {
+        let d = self.rd.dast;
+        let plan = &self.ar.refs[p.index()];
+        let Some(rp) = plan.prop else { return true };
+        if !plan.entries.is_empty()
+            || rp.of.default_sel() != Some(rp.sel)
+            || plan.node == NodeId::NONE
+            || !d.is_macro(plan.node)
+        {
+            return false;
+        }
+        let (Some(&name), Some(part)) = (
+            d.macro_path(plan.node).last(),
+            d.macro_parts(plan.node).last(),
+        ) else {
+            return false;
+        };
+        d.part_indices(part).next().is_none()
+            && rp.of.resolve_prop(d.strings.get(name).trim()).is_none()
+    }
+
+    /// The props of an element of a type made from an expression
+    /// ([`ExtendValue::Expr`]) that `extend="$x.prop"` makes of the value
+    /// `p` names.
+    fn extended_expr(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<Source>> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let Some(ExtendValue::Expr(wire)) = component_type.def().extend_value else {
+            unreachable!("a type made from an expression");
+        };
+        // A text read as LaTeX (a `.latex` property, a `<text isLatex>`) is
+        // the math its LaTeX writes (VALUES-2.7, #4336), as one in a math
+        // is.
+        if self.rd.reads_latex(&self.ar, t, p, false) {
+            self.ar.latex_texts.insert(p);
+        }
+        let id = self.ar.arena.push(Expr::Cell(p));
+        self.ar.sym_text.insert(id, SymText::Leaf(p));
+        // Its own `simplify` and `expand`, as written.
+        let node = self.rd.own_row(t, e).node;
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| self.rd.dast.attr_peek(node, name))
+                .flatten()
+                .map(|a| self.rd.attr_text(a).unwrap_or_default())
+        };
+        let expand = written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+        let post =
+            crate::components::values::math::level_post(written("simplify").as_deref(), expand)?;
+        Ok(wire(id, post))
     }
 
     /// `extend="$x.prop"` on a type that reads the value as attribute
