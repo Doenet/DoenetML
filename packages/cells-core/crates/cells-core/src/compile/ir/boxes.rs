@@ -214,7 +214,8 @@ impl Boxes<'_> {
     /// of its repeats and choices) is dead, and the compile goes on. What
     /// read its facts is boxed in turn when linking.
     ///
-    /// A clone is boxed silently. Any other element with no node is boxed
+    /// A clone is boxed silently, and so is one that reads a box, whose
+    /// error is reported (DIAGNOSTICS-2.4). Any other element with no node is boxed
     /// all the same, and the failure recorded (the first, when there are
     /// several) to fail the compile once the stage is done.
     pub(in crate::compile) fn box_in_place(
@@ -229,7 +230,7 @@ impl Boxes<'_> {
         let doomed = subtree(templates, t, e);
         if node != NodeId::NONE {
             self.record(node, &error);
-        } else if !cloned {
+        } else if !cloned && !matches!(error, Error::BoxedReferent(_)) {
             self.fail(error, None);
         }
         for (dt, de) in doomed {
