@@ -6623,6 +6623,44 @@ fn math_notation_shows_a_vector_and_a_line_named_in_it() {
     assert_eq!(latex("md"), r"\notag w = \left( 1, 0 \right)");
 }
 
+/// A piecewise function in a graph sends the PreFigure conversion its
+/// pieces, each its formula or, interpolated, its cubics, on its domain cut
+/// to the function's own; a piece whose domain is no numbers is left out.
+#[test]
+fn a_piecewise_function_sends_its_pieces() {
+    let doc = load(
+        r#"<graph decorative><piecewiseFunction name="h" domain="(-5,9]"><function domain="(-inf, 0]">x^2</function><function domain="(0, 3)" through="(0,0) (1,1) (2,0)"/><function domain="[a,4]">x</function><function>3</function></piecewiseFunction>
+           <piecewiseFunction name="e" extend="$h"/></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for name in ["h", "e"] {
+        let p = props(element(&root, &view, &doc, name));
+        let f = &p["fDefinitions"][0];
+        assert_eq!(f["functionType"], "piecewise");
+        assert_eq!(
+            f["numericalDomainsOfChildren"],
+            serde_json::json!([
+                [[-5.0, 0.0], [false, true]],
+                [[0.0, 3.0], [false, false]],
+                [[-5.0, 9.0], [false, true]]
+            ])
+        );
+        let children = f["fDefinitionsOfChildren"].as_array().unwrap();
+        assert_eq!(children[0]["formula"], serde_json::json!(["^", "x", 2]));
+        assert_eq!(children[0]["variables"], serde_json::json!(["x"]));
+        assert_eq!(children[1]["functionType"], "piecewise");
+        assert_eq!(
+            children[1]["fDefinitionsOfChildren"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert_eq!(children[2]["formula"], 3);
+    }
+}
+
 /// The choices of a `<conditionalContent>` in a choice input are drawn
 /// while its case is shown, and an update sends those there then (#4447).
 #[test]
