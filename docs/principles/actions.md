@@ -1704,15 +1704,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (click): shows"
-    cells:
-        ref: "#4099"
-        reason: "the type is unsupported: the whole updateValue is an error box (cells-unsupported)"
-        fails:
-            - 'after the load: no error at "type=\"banana\""'
-            - "after the load: unexpected error cells-unsupported"
-            - "after step 1 (click): shows"
-            - "after step 1 (click): no error at \"type=\\\"banana\\\"\""
-            - "after step 1 (click): unexpected error cells-unsupported at \"<updateValue name=\\\"uv\\\" target=\\\"$t\\\" newValue=\\\"f g\\\" type=\\\"banana\\\"/>\""
 ```
 
 ```yaml case
