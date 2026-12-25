@@ -874,6 +874,8 @@ pub enum Encloses {
         threshold: usize,
         /// 1 when `threshold` is measured in the graph's scales.
         relative: usize,
+        /// How near a direction a member that turns must come to it.
+        angle: usize,
     },
 }
 

@@ -93,6 +93,14 @@ fn a_chart_packs_its_series() {
     assert_eq!(c["categories"].as_array().unwrap().len(), 7);
 }
 
+/// A chart of no type draws nothing, so sends no names.
+#[test]
+fn a_chart_of_no_type_sends_no_categories() {
+    let c = &sent("<chart>4 9</chart>", "chart")[0];
+    assert_eq!(c["categories"], json!([]));
+    assert_eq!(c["values"], json!([4.0, 9.0]));
+}
+
 /// Its categories are a list of texts: a number's text, commas where there
 /// is one (LISTS-1.6), and none past its values.
 #[test]

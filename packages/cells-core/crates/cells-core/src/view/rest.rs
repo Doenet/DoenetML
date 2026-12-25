@@ -945,8 +945,12 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let t = r.text(c, "type");
                     if t.is_empty() { Value::Null } else { t.into() }
                 };
-                // The name of each of its positions, as many as it has.
-                let positions = r.num(c, "numPositions");
+                // The name of each of its positions, as many as it has; none
+                // for a chart of no type, which draws nothing.
+                let positions = match chart_type {
+                    Value::Null => 0.0,
+                    _ => r.num(c, "numPositions"),
+                };
                 let categories: Vec<Value> = live_cells(r, c, Some("categories"), positions)
                     .into_iter()
                     .map(|cell| super::read::string(r.doc, r.cell(cell)).into())

@@ -27,7 +27,6 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@angleThreshold                   #2866
 *@feedbackCodes                    #2866
 *@numPeriodicSetMatchesRequired    #2866
 *@referencesAreResponses           #2866
