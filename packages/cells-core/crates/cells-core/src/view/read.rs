@@ -419,17 +419,32 @@ fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(Comp
     Some((of, around.is_some_and(|&c| hidden_by_hide(r, c))))
 }
 
+/// Whether type `ty` is a list over a value.
+fn whole_list(ty: crate::components::ComponentType) -> bool {
+    use crate::components::Role;
+    ty.is_over_value() || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+}
+
 /// The item of a list over a value that joins several (`$e $h`) that `c`
-/// is, or is again, in a list that is that list again. None for any other.
-fn joined_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    let mut at = c;
+/// is, or is again, in a list that is that list again or named by its index,
+/// with whether by its index. None for any other.
+fn joined_row(doc: &Document, c: CompIdx) -> Option<(CompIdx, bool)> {
+    // An entry named by its index (`$w[3]`) is the item it names.
+    let named = doc.components.referent(c).filter(|&of| {
+        doc.component_type(of) == doc.component_type(c)
+            && doc
+                .parent(of)
+                .is_some_and(|l| doc.components.pieces.contains_key(&l))
+    });
+    let by_index = named.is_some();
+    let mut at = named.unwrap_or(c);
     for _ in 0..32 {
         let list = doc.parent(at)?;
         if doc.component_type(list).live_len().is_some() {
             return None;
         }
         if doc.components.pieces.contains_key(&list) {
-            return Some(at);
+            return Some((at, by_index));
         }
         let of = doc
             .components
@@ -479,6 +494,16 @@ fn giver(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, boo
 fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, bool)> {
     let doc = r.doc;
     let ty = doc.component_type(c);
+    // An input's value, or an item of its list, is a value made from the
+    // input, shown wherever it is (INHERITANCE-1.5): no component gives it.
+    if ty.tag() == "mathInput" {
+        let n = match doc.input_items(c) {
+            Some(cell) => r.kept(cell).map_or(0, |n| n.max(0.0) as u32),
+            None => 1,
+        };
+        *j = j.checked_sub(n).unwrap_or(u32::MAX);
+        return None;
+    }
     if ty.entry_row().is_some() || ty.plays(crate::components::Role::Group) || ty.lists_items() {
         let live = ty
             .live_len()
@@ -539,6 +564,19 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return hidden_by_hide(r, source);
     }
+    // A list over a value that is another again (`<list>$e</list>`,
+    // `<list extend="$e"/>`) is hidden with it unless it says otherwise.
+    if own.is_none_or(|(_, v)| v.is_nan())
+        && whole_list(doc.component_type(c))
+        && let Some(of) = doc
+            .components
+            .referent(c)
+            .or_else(|| doc.components.settings_from.get(&c).copied())
+        && whole_list(doc.component_type(of))
+        && hidden_by_hide(r, of)
+    {
+        return true;
+    }
     // So is an item of a list over a value that joins several (`$e $h`).
     let joined = (!capped_row).then(|| joined_row(doc, c)).flatten();
     // A capped list's live row is hidden while what gives it is: a
@@ -546,8 +584,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if (capped_row || joined.is_some())
         && own.is_none_or(|(_, v)| v == 0.0 || v.is_nan())
         && let Some((of, around)) =
-            giver(r, joined.unwrap_or(c), 0).or_else(|| operand_shown(r, c, 0))
-        && (around || hidden_by_hide(r, of))
+            giver(r, joined.map_or(c, |(at, _)| at), 0).or_else(|| operand_shown(r, c, 0))
+        // An entry named by its index is hidden by its own `hide` alone.
+        && (around && joined.is_none_or(|(_, by_index)| !by_index) || hidden_by_hide(r, of))
     {
         return true;
     }
