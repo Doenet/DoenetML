@@ -173,13 +173,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             let value = r.text(c, "value");
                             // The bare `$ci.selectedValue` before a choice
                             // is the blank (REFERENCES-1.1's exception,
-                            // CORE-REQUESTS row 141).
-                            // Nothing is chosen while its `selectedIndex` is none (NaN, or 0).
+                            // CORE-REQUESTS row 141; #3722).
                             let input = selected_value_of(r, c);
-                            let blank = input.is_some_and(|ci| {
-                                let k = r.num(ci, "selectedIndex");
-                                value.is_empty() && (k.is_nan() || k == 0.0)
-                            });
+                            let blank = input.is_some() && value == super::read::BLANK;
                             // So is a bare `$a` of an answer not yet
                             // submitted (answers.md, CORE-REQUESTS row 201);
                             // a `$t` of an empty text input is empty.

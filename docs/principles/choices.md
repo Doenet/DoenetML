@@ -4997,18 +4997,6 @@ steps:
           <conditionalContent name="cc"><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><math name="x">2</math></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           shows: "1 1"
-expectedFailures:
-    cells:
-        ref: "#3840, #3894, #3015, #4672"
-        reason: "a group of a one-option select or of a math is compared by its tag (e0094), and an index after a name that is a group of a conditional is refused"
-        fails:
-            - 'after step 4 (load): shows'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
-            - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1]\"/>"'
-            - 'after step 6 (load): shows'
-            - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case

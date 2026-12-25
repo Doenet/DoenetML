@@ -1208,24 +1208,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if of_maths {
         Source::constant(crate::program::MISSING)
     } else if places_written && !shown_ports.is_empty() {
-        // The empty text for none.
-        let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
-        // The blank for a place whose choice is no longer shown
-        // (VALUES-1.3, #4447).
-        let none = if live_choices.is_some() {
-            let missing = wiring.hidden(Source::constant(crate::program::MISSING));
-            let chosen = wiring.hidden(Source::op(
-                OpSpec::Lt,
-                vec![Arg::Const(0.0), Arg::Own(at.selectedIndex)],
-            ));
-            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, chosen, 1.0));
-            wiring.hidden(Source::computed(
-                OpSpec::Vec(VecOp::Choose { n: 2 }),
-                vec![pick, none, missing],
-            ))
-        } else {
-            none
-        };
+        // The blank for none (choiceInput.choose, #3722).
+        let none = wiring.hidden(Source::Leaf(Leaf::missing_text()));
         let mut args = vec![at.selectedIndex, none];
         args.extend(shown_ports.iter().copied());
         Source::computed(
@@ -1235,10 +1219,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if texts.is_empty() {
         Source::absent()
     } else {
-        // The text of the choice chosen, the empty text for none (the
-        // first branch).
+        // The text of the choice chosen, the blank for none (the first
+        // branch; #3722).
         let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, at.selectedChoice, 1.0))];
-        args.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))))));
+        args.push(wiring.hidden(Source::Leaf(Leaf::missing_text())));
         args.extend(texts.iter().copied());
         Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n + 1) }), args)
     };
@@ -1295,7 +1279,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         ))
                     }
                     _ if number => wiring.hidden(Source::computed(
-                        OpSpec::Sym(SymKind::TextAsNumber { nan: false }),
+                        OpSpec::Sym(SymKind::TextAsNumber {
+                            nan: false,
+                            latex: false,
+                        }),
                         vec![t],
                     )),
                     _ => t,

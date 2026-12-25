@@ -422,7 +422,10 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
         (
             Wire::computed(OpSpec::Sym(SymKind::SheetEvaluated), vec![texts, r, c]),
             Wire::computed(
-                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                OpSpec::Sym(SymKind::TextAsNumber {
+                    nan: true,
+                    latex: false,
+                }),
                 vec![own.evaluated],
             ),
         )

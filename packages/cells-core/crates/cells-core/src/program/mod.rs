@@ -1044,6 +1044,22 @@ fn symbolic_difference(engine: &mut Engine, a: f64, b: f64, nan: f64) -> f64 {
     }
 }
 
+/// The entry a cell of value `x` gives a tuple or a list, `math` where the
+/// cell holds a math: a coordinate that is no number is its math (ADR
+/// 0139), a missing value or a math cell's none the blank, and a number with
+/// no value `NaN` (VALUES-2.3).
+fn entry_math(engine: &mut Engine, x: f64, math: bool) -> Handle {
+    if let Some(h) = symbolic_handle(x) {
+        Handle::new(h)
+    } else if is_missing(x) || math && x.is_nan() {
+        engine.blank()
+    } else if math {
+        Handle::from_value(x)
+    } else {
+        engine.num(x)
+    }
+}
+
 fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx], out: &mut [f64]) {
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
@@ -1694,7 +1710,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            eval_function(engine, &vals[1..], &[vals[0]], out);
+            // At a blank a numeric function is one (VALUES-2.3).
+            if is_blank_number(vals[0]) {
+                out.fill(MISSING);
+            } else {
+                eval_function(engine, &vals[1..], &[vals[0]], out);
+            }
         }
         SymKind::NearestAlong { flipped } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -1853,20 +1874,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
-                .map(|(i, c)| {
-                    let x = cells[c.index()];
-                    if let Some(h) = scalar::symbolic_handle(x) {
-                        // A coordinate that is no number is its math (ADR
-                        // 0139).
-                        Handle::new(h)
-                    } else if x.is_nan() {
-                        engine.blank()
-                    } else if kinds.at(i) == texts::KIND_MATH {
-                        Handle::from_value(x)
-                    } else {
-                        engine.num(x)
-                    }
-                })
+                .map(|(i, c)| entry_math(engine, cells[c.index()], kinds.at(i) == texts::KIND_MATH))
                 .collect();
             // An iterate's entries, of one too long: it is that too.
             if matches!(kind, SymKind::Tuple { .. })
@@ -1922,15 +1930,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 for j in 0..w {
                     let i = 1 + k * w + j;
                     let x = cells[inputs[i].index()];
-                    hs.push(if let Some(h) = symbolic_handle(x) {
-                        Handle::new(h)
-                    } else if x.is_nan() {
-                        engine.blank()
-                    } else if kinds.at(i) == texts::KIND_MATH {
-                        Handle::from_value(x)
-                    } else {
-                        engine.num(x)
-                    });
+                    hs.push(entry_math(engine, x, kinds.at(i) == texts::KIND_MATH));
                 }
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
@@ -2473,17 +2473,23 @@ fn run_text(
                 _ => MISSING,
             };
         }
-        SymKind::TextAsNumber { nan } => {
+        SymKind::TextAsNumber { nan, latex } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let x = engine.number_of_text(text);
+                let x = match latex {
+                    true => engine.number_of_latex(text),
+                    false => engine.number_of_text(text),
+                };
                 // A text math reads as a math that is no number (`hello`)
                 // is NaN; one it reads as the blank, or as one holding
                 // it, is the blank (VALUES-2.8, #4335).
                 if nan && is_missing(x) && {
-                    let h = engine.math_of_text(text);
+                    let h = match latex {
+                        true => engine.math_of_latex(text),
+                        false => engine.math_of_text(text),
+                    };
                     !engine.is_blank(h)
                 } {
                     f64::NAN
@@ -2780,17 +2786,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            out[0] = if is_missing(v(0)) {
-                f64::NAN
-            } else {
-                // Of the value a reader sees: trimmed, each run of spaces
-                // and line breaks one space (VALUES-2.10).
-                // Counted as characters a reader sees (graphemes, an emoji
-                // with its skin tone one), as a text's `characters` are.
-                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                text_ops::graphemes(&collapsed).len() as f64
-            };
+            // Of the value a reader sees: trimmed, each run of spaces and
+            // line breaks one space (VALUES-2.10), none for a missing text.
+            // Counted as characters a reader sees (graphemes, an emoji with
+            // its skin tone one), as a text's `characters` are.
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            out[0] = text_ops::graphemes(&collapsed).len() as f64;
         }
         SymKind::MathText {
             latex,

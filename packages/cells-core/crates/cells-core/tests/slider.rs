@@ -253,3 +253,87 @@ fn a_reference_to_a_text_is_one_of_a_sliders_texts() {
     .unwrap();
     assert_eq!(common::text(&doc, "p"), "b|b, a, c");
 }
+
+/// Bound to a text, a slider is at the number it writes, and a move writes
+/// the number as the text (INTERACTION-1.1, #4262); a text that is none
+/// leaves it at its start, and stays as it is until a move.
+#[test]
+fn a_slider_bound_to_a_text_reads_and_writes_its_number() {
+    let items = "<number>1</number><number>5</number>";
+    for (text, attrs, held, at, to, then) in [
+        ("4", "", "", "4|4", 6.0, "6|6"),
+        ("1/2", r#"step="0.5""#, "", "1/2|0.5", 1.5, "1.5|1.5"),
+        ("dog", r#"from="2""#, "", "dog|2", 6.0, "6|6"),
+        ("", r#"from="2""#, "", "|2", 6.0, "6|6"),
+        ("4", "", items, "4|5", 1.0, "1|1"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<text name="t">{text}</text><slider name="s" bindValueTo="$t" {attrs}>{held}</slider><p name="p">$t|$s</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), at, "{text}");
+        let s = doc.resolve_path("s").unwrap();
+        let cell = doc.cell("s", doc.write_prop(s, "value")).unwrap();
+        doc.request(&[cells_core::Request { cell, value: to }]);
+        assert_eq!(common::text(&doc, "p"), then, "{text}");
+    }
+}
+
+/// `$s.items` of a slider given `from`, `to` and `step`, or none of them,
+/// is the values it steps through, where the range is written as numbers
+/// (slider.items); an extend's are its source's.
+#[test]
+fn a_sliders_items_are_the_values_it_steps_through() {
+    for (attrs, read, want) in [
+        (
+            r#"from="1" to="3" step="1""#,
+            "$s.items|$s.items[2]|$s.numItems",
+            "1, 2, 3|2|3",
+        ),
+        ("", "$s.items", "0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
+        (r#"from="1" to="2" step="0.4""#, "$s.items", "1, 1.4, 1.8"),
+        (
+            r#"to="3""#,
+            r#"<list extend="$s.items"/>|<sum>$s.items</sum>|<text>$s.items</text>"#,
+            "0, 1, 2, 3|6|0, 1, 2, 3",
+        ),
+        (
+            r#"to="2""#,
+            r#"<repeat for="$s.items" valueName="v">[$v]</repeat>"#,
+            "[0], [1], [2]",
+        ),
+        (r#"to="2""#, r#"$t.items|$t.items[3]"#, "0, 1, 2|2"),
+    ] {
+        let doc = load(&format!(
+            r#"<slider name="s" {attrs}/><slider name="t" extend="$s"/><p name="p">{read}</p>"#
+        ))
+        .unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "{attrs}: {read}: {errors:?}");
+        assert_eq!(common::text(&doc, "p"), want, "{attrs}: {read}");
+    }
+}
+
+/// A slider whose range follows a value, a copy, one with no range, and one
+/// of more values than are listed have no `items`: an error at the
+/// reference, not an empty list.
+#[test]
+fn a_slider_whose_values_are_not_written_has_no_items() {
+    for sliders in [
+        r#"<number name="n">3</number><slider name="s" to="$n"/>"#,
+        r#"<number name="n">3</number><slider name="u" step="$n"/><slider name="s" extend="$u"/>"#,
+        r#"<slider name="u" to="3"/><slider name="s" copy="$u"/>"#,
+        r#"<slider name="s" to="5000"/>"#,
+    ] {
+        for read in ["$s.items", "$s.items[2]", r#"<list extend="$s.items"/>"#] {
+            let doc = load(&format!(r#"{sliders}<p name="p">{read}</p>"#)).unwrap();
+            let codes: Vec<&str> = (doc.diagnostics().iter())
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .map(|d| d.code)
+                .collect();
+            assert_eq!(codes, ["doenet-e0106"], "{sliders}: {read}");
+        }
+    }
+}

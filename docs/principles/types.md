@@ -615,8 +615,8 @@ expectedFailures:
         fails:
             - "after step 5 (submit): shows"
     cells:
-        ref: "#3444, #3722, #3743"
-        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank"
+        ref: "#3444, #3743"
+        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a missing text response shows nothing, not a blank"
         fails:
             - "after step 5 (submit): shows"
 ```
@@ -865,11 +865,6 @@ expectedFailures:
         fails:
             - "after step 6 (submit): s shows"
             - "after step 2 (submit): q shows"
-    cells:
-        ref: "#4555"
-        reason: "a feedbackText not written is an empty text, not a blank"
-        fails:
-            - "after step 1 (submit): p shows"
 ```
 
 ```yaml case

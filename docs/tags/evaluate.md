@@ -183,12 +183,6 @@ steps:
     - { do: typeMath, name: v, value: "y", expect: { showsOf: [{ name: s, shows: "\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)|\\sin(x)" }, { name: n, shows: "NaN|NaN|NaN|NaN|NaN" }] } }
     - { do: typeMath, name: fo, value: "\\sin(y)", expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
     - { do: reload, expect: { showsOf: [{ name: s, shows: "\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)|\\sin(\\pi)" }, { name: n, shows: "0|0|0|0|0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4758, #3645"
-        reason: "a numerical evaluation of one variable at a symbol is a blank, and NaN in an m is typeset"
-        fails:
-            - "after step 2 (typeMath): n shows"
 ```
 
 ```yaml case
