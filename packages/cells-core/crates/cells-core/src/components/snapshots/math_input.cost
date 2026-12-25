@@ -4,7 +4,7 @@ numRows and numColumns read its value as a matrix: cells 24 · essential 7 · co
 a prefill is read with the input's options: cells 45 · essential 21 · constant 12 · instrs 12 · components 4
 an index on its matrix is a row: cells 27 · essential 7 · constant 13 · instrs 7 · components 3
 a prefillLatex naming an element reads its LaTeX: cells 36 · essential 14 · constant 14 · instrs 8 · components 5
-matrix and matrixSize read its value as a matrix: cells 33 · essential 7 · constant 14 · instrs 12 · components 6
+matrix and matrixSize read its value as a matrix: cells 34 · essential 7 · constant 14 · instrs 13 · components 6
 text and latex are the value, rounded by the input's settings: cells 37 · essential 14 · constant 12 · instrs 11 · components 6
 a small number shows, not as zero, unless written so: cells 39 · essential 14 · constant 12 · instrs 13 · components 8
 unbound: what is typed, its value the number it is: cells 25 · essential 7 · constant 12 · instrs 6 · components 4
@@ -20,9 +20,13 @@ reading settings, prefillLatex and entries: cells 66 · essential 35 · constant
 prefillLatex reads back as written: cells 36 · essential 14 · constant 14 · instrs 8 · components 7
 a typed tuple writing one value twice: the first write wins: cells 23 · essential 7 · constant 11 · instrs 5 · components 4
 a typed tuple writes the entries that run backward: cells 28 · essential 8 · constant 12 · instrs 8 · components 5
-immediateValue of an input bound to a number is that number: cells 43 · essential 14 · constant 18 · instrs 11 · components 6
+immediateValue of an input bound to a number is that number: cells 45 · essential 14 · constant 19 · instrs 12 · components 6
 content mixing text and a reference is a formula written back through: cells 42 · essential 14 · constant 14 · instrs 14 · components 7
 content comes before bindValueTo: cells 46 · essential 21 · constant 14 · instrs 11 · components 9
 list written with a reference is an error, and the input is plain: cells 27 · essential 10 · constant 13 · instrs 4 · components 5
 a prefill of math with references is followed until an entry: cells 50 · essential 23 · constant 11 · instrs 16 · components 4
 bound to a symbolic coordinate, typing writes it: cells 26 · essential 8 · constant 14 · instrs 4 · components 3
+bound to a boolean, or starting as one, it is a blank with a warning: cells 47 · essential 21 · constant 14 · instrs 12 · components 8
+bound to a point over a number, an entry that is no number is refused whole: cells 48 · essential 20 · constant 14 · instrs 14 · components 7
+bound to a coordinate on a grid, an entry that is no number is taken: cells 35 · essential 8 · constant 14 · instrs 9 · components 4
+bound to an extend or a copy of a math that is a number, an entry is written: cells 38 · essential 14 · constant 13 · instrs 11 · components 7

@@ -45,8 +45,7 @@ reference written inside a value component: VALUES-1.5.
 REFERENCES-1.3, ATTRIBUTES-1.2.
 
 **Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with a
-warning), #4449 (the cells core refuses a circle's center or a line's point in a point's
-expression), #4556 (the cells core refuses a comparison of a point with another point).
+warning), #4556 (the cells core refuses a comparison of a point with another point).
 
 **Cases.**
 
@@ -519,8 +518,8 @@ notation means a value read and written back through the reference round-trips.
 **Related.** VALUES-1.1, ATTRIBUTES-2.4, INHERITANCE-1.8, LISTS-1.1.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
-plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
-it reads), #4516 (the cells core doesn't read a `<latex>` as a value), #4524 (the JavaScript core
+plain text); #4049 (the JavaScript core doesn't apply a math's `splitSymbols` and `functionSymbols` to a text
+it reads), #4524 (the JavaScript core
 ignores `isLatex` on a text in a number).
 
 **Cases.**
@@ -583,11 +582,6 @@ expectedFailures:
         reason: "the text is split into the symbols a, b and c: a b c, and $m/a is b c"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4049"
-        reason: "the text is split into the symbols a, b and c: a b c, and $m/a is b c"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -596,11 +590,6 @@ doenetML: <setup><text name="t">h(x)</text></setup><p><math name="m" functionSym
 expect: { shows: h(x) }
 expectedFailures:
     js:
-        ref: "#4049"
-        reason: "h is read as a variable, not a function: h x"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#4049"
         reason: "h is read as a variable, not a function: h x"
         fails:
@@ -636,11 +625,6 @@ expectedFailures:
         reason: "the text is split into the symbols a, b and c: a b c"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4049"
-        reason: "the text is split into the symbols a, b and c: a b c"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -662,11 +646,6 @@ doenetML: <setup><text name="t">h(x)</text></setup><p><math functionSymbols="h">
 expect: { shows: h(x) }
 expectedFailures:
     js:
-        ref: "#4049"
-        reason: "h is read as a variable, not a function: h x"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#4049"
         reason: "h is read as a variable, not a function: h x"
         fails:
@@ -921,11 +900,6 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): n shows"
             - "after step 4 (setBoolean): t shows"
-    cells:
-        ref: "#4447"
-        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
-        fails:
-            - "after step 1 (choose): Error"
 ```
 
 ```yaml case
@@ -966,8 +940,7 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #4455 (the
-cells core: a boolean holding a missing boolean is a blank), #3509 (the JavaScript core gives no
+**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the JavaScript core gives no
 warning at a math that doesn't parse).
 
 **Cases.**
@@ -1195,12 +1168,6 @@ expect:
         - { name: t2, shows: "true|false|true|false|false, false|true|true|false|false" }
         - { name: b2, shows: "true|false|true|true, false|true|false|false" }
         - { name: v, shows: "b, ＿|false, false" }
-expectedFailures:
-    cells:
-        ref: "#4455"
-        reason: "a boolean made from a missing entry shows a blank, not false"
-        fails:
-            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -1251,12 +1218,6 @@ steps:
     - { do: typeText, name: "r[1].ti", value: b, expect: {} }
     - { do: submit, name: "r[1].tw", expect: {} }
     - { do: submit, name: "r[2].tw", expect: { showsOf: [{ name: p3, shows: "1|0" }] } }
-expectedFailures:
-    cells:
-        ref: "#2992, #4455"
-        reason: "a comparison in an award of a boolean answer is refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
-        fails:
-            - "after step 6 (submit): p1 shows"
 ```
 
 ```yaml case
@@ -1302,8 +1263,8 @@ hiding it behind a value: `0 × ＿` is `＿`. A math can hold the blank as a pa
 **Status.** Known violations: #3210 (the JavaScript core shows `NaN` for a number computed from a
 blank input or entry, for a number list's blank entry and `<sum>`, and for `<number
 extend="$P.z"/>`), #4475 (the cells core: a symbolic function at a blank is a blank), #4478 (and a
-coordinate computed from one drops the rest), #4555 (and an award's `feedbackText` and an image's
-`aspectRatio`, not written, are an empty text and `NaN`), #4448 (the JavaScript core gives an empty
+coordinate computed from one drops the rest), #4555 (and an image's `aspectRatio`,
+written and then cleared through an input, is `NaN`), #4448 (the JavaScript core gives an empty
 text for the value of a text choice no longer shown), #3235 (the JavaScript core's flat document
 shows a missing tag as the tag written empty).
 
@@ -1434,11 +1395,9 @@ expectedFailures:
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
     cells:
-        ref: "#4455, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a missing boolean is a blank, not false; and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
-            - "after the load: renders P4: label"
-            - "after the load: renders P5: label"
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<boolean extend=\"$cc.B\"/>"'
@@ -1487,13 +1446,6 @@ expect: { showsOf: [{ name: p, shows: "＿, (5, 6), (7, 1)|＿|＿|(5, 6)|＿" }
 steps:
     - { do: drag, name: Q, to: [-1, -2], expect: { showsOf: [{ name: p, shows: "＿, (-1, -2), (7, 1)|＿|＿|(-1, -2)|＿" }] } }
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: p, shows: "(3, 4), (-1, -2), (7, 1)|(3, 4)|3|(-1, -2)|(3, 4)" }, { name: r, shows: "4, -2, 1" }] } }
-expectedFailures:
-    cells:
-        ref: "#4592"
-        reason: "a missing point is (＿, ＿)"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (drag): p shows"
 ```
 
 ```yaml case
@@ -1532,24 +1484,6 @@ expectedFailures:
             - "after the load: c shows"
             - "after step 1 (typeMath): c shows"
             - "after step 2 (reload): c shows"
-    cells:
-        ref: "#4378, #4477, #3837"
-        reason: "a property of the blank entry, and a copy of it, is NaN, and a paragraph's text is unknown when it holds a repeat"
-        fails:
-            - "after the load: x shows"
-            - "after the load: c shows"
-            - "after step 1 (typeMath): c shows"
-            - "after step 2 (reload): c shows"
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"u\"'
-            - 'after step 2 (reload): unexpected warning cells-unsupported at "<p name=\"u\"'
-            - 'after the load: x shows'
-            - 'after the load: c shows'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
-            - 'after step 1 (typeMath): c shows'
-            - 'after step 1 (typeMath): unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
-            - 'after step 2 (reload): c shows'
-            - 'after step 2 (reload): unexpected warning cells-unsupported at "<p name=\"u\"><repeat for=\"$a\" valueName=\"e\">$e</repeat></p>"'
 ```
 
 ```yaml case
@@ -1569,13 +1503,6 @@ doenetML: |
     <setup><function variables="u" name="f">1+u</function><function variables="u" name="fn" symbolic="false">1+u</function><list name="l">1 2</list></setup>
     <p name="s"><repeatForSequence from="1" to="3" indexName="i"><evaluate function="$fn" input="$l[$i]"/></repeatForSequence>|<repeatForSequence from="1" to="3" indexName="i"><math>$$fn($l[$i])</math></repeatForSequence>|<repeatForSequence from="1" to="3" indexName="i"><evaluate function="$f" input="$l[$i]" forceNumeric/></repeatForSequence></p><p name="t"><repeatForSequence from="1" to="3" indexName="i"><evaluate function="$f" input="$l[$i]"/></repeatForSequence></p>
 expect: { showsOf: [{ name: s, shows: "2, 3, ＿|2, 3, ＿|2, 3, ＿" }, { name: t, shows: "2, 3, 1+＿" }] }
-expectedFailures:
-    cells:
-        ref: "#4471"
-        reason: "an evaluate at an entry of a list of maths shows the function's formula"
-        fails:
-            - "after the load: s shows"
-            - "after the load: t shows"
 ```
 
 ```yaml case
@@ -1641,12 +1568,6 @@ name: an award's feedbackText not written is a blank, by name, on a tag and in a
 doenetML: |
     <setup><answer><mathInput/><award name="w">1</award></answer></setup><p>$w.feedbackText|<text extend="$w.feedbackText"/>|<text>$w.feedbackText</text></p>
 expect: { shows: "＿|＿|＿" }
-expectedFailures:
-    cells:
-        ref: "#4555"
-        reason: "the feedbackText is an empty text, not a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1702,13 +1623,6 @@ expect: { showsOf: [{ name: "r[1].p", shows: "true|true" }, { name: "r[2].p", sh
 steps:
     - { do: setBoolean, name: "r[2].bi", value: true, expect: { showsOf: [{ name: "r[2].p", shows: "false|true" }] } }
     - { do: setBoolean, name: "r[1].bi", value: false, expect: { showsOf: [{ name: "r[1].p", shows: "false|true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4455, #3462"
-        reason: "a boolean of a missing one is a blank, and the list entry the other input wrote is lost at a reload"
-        fails:
-            - "after the load: r[2].p shows"
-            - "after step 1 (setBoolean): r[2].p shows"
 ```
 
 ```yaml case
@@ -1727,12 +1641,6 @@ expectedFailures:
         reason: "a number computed from the blank is NaN"
         fails:
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#4555"
-        reason: "an aspectRatio written, then cleared, is NaN, not a blank: an emptied entry is the blank only where the value starts as one"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case
@@ -1911,16 +1819,10 @@ expectedFailures:
             - 'after step 3 (typeMath): no error at "$t[3]"'
             - 'after step 3 (typeMath): no error at "$s[4]"'
     cells:
-        ref: "#4284, #2674, #4466"
-        reason: "the maxNumber from an input is refused, so the list keeps every entry; the list holding $m[1] is refused (cells-bad-math); no error at $m[1] and $m[2], and no info at $l[$k]"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at $l[$k] is decided at load, so it stays while the index names an entry"
         fails:
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - "after step 3 (typeMath): p1 shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
 ```
 
@@ -2004,12 +1906,6 @@ doenetML: |
     <p name="p">$w1.feedbackText|<boolean>$w1.feedbackText = $w1.feedbackText</boolean>|<boolean>$w1.feedbackText = $ti</boolean>|<boolean>$w2.feedbackText = $w2.feedbackText</boolean></p>
     <p name="q"><sum>$im.aspectRatio 5</sum>|<sum>$im2.aspectRatio 5</sum></p>
 expect: { showsOf: [{ name: p, shows: "＿|false|false|true" }, { name: q, shows: "＿|7" }] }
-expectedFailures:
-    cells:
-        ref: "#4555"
-        reason: "an award's feedbackText not written is an empty text, not a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### VALUES-2.4: an empty text is the empty string, not a blank
@@ -2029,7 +1925,7 @@ equals itself; what shows as `＿` equals nothing.
 
 **Related.** VALUES-1.3, VALUES-2.5.
 
-**Status.** Known violation: #4486 (the cells core: a text of a blank math isn't a blank).
+**Status.** Holds.
 
 **Cases.**
 
@@ -2085,13 +1981,6 @@ expect:
 steps:
     - { do: typeText, name: ti, value: hello, expect: { showsOf: [{ name: s, shows: "[hello] [] [＿] [ahello b] [＿] [x ＿ y]" }, { name: eq, shows: "false|false|true|false" }] } }
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: s, shows: "[hello] [] [2] [ahello b] [2] [x 2 y]" }, { name: bk, shows: "true|false|false" }, { name: bh, shows: "true|false|false|true|true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4486"
-        reason: "a text of a blank math is a text that holds ＿, equal to itself"
-        fails:
-            - "after the load: bk shows"
-            - "after the load: bh shows"
 ```
 
 ```yaml case
@@ -2140,8 +2029,7 @@ blank part (`x + ＿`) is not blank, since the reader gave something.
 
 **Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
 
-**Status.** Known violations: #4491 (the cells core ignores `valueOnBlank` on a tag made with
-`extend`), #4492 (and takes no change through one), #4493 (the JavaScript core uses it for a `NaN`),
+**Status.** Known violations: #4493 (the JavaScript core uses `valueOnBlank` for a `NaN`),
 #3210 (it shows `NaN` for a number computed from a blank), #3509 (it gives no warning at a math that
 doesn't parse).
 
@@ -2229,17 +2117,6 @@ expectedFailures:
             - 'after the load: no warning at "<math name=\"bad\">@</math>"'
             - 'after step 1 (typeText): no warning at "<math name=\"bad\">@</math>"'
             - 'after step 2 (typeMath): no warning at "<math name=\"bad\">@</math>"'
-    cells:
-        ref: "#4486, #4490"
-        reason: "a text of a blank math isn't blank, and a blank written in an <isBlank> is a warning"
-        fails:
-            - "after the load: t shows"
-            - 'after the load: unexpected warning cells-bad-math at "<isBlank>＿</isBlank>"'
-            - 'after the load: unexpected warning cells-bad-math at "<isBlank>()</isBlank>"'
-            - 'after step 1 (typeText): unexpected warning cells-bad-math at "<isBlank>＿</isBlank>"'
-            - 'after step 1 (typeText): unexpected warning cells-bad-math at "<isBlank>()</isBlank>"'
-            - 'after step 2 (typeMath): unexpected warning cells-bad-math at "<isBlank>＿</isBlank>"'
-            - 'after step 2 (typeMath): unexpected warning cells-bad-math at "<isBlank>()</isBlank>"'
 ```
 
 ```yaml case
@@ -2310,12 +2187,6 @@ expect: { shows: "[] 0 0 none [0] false|false|false|true|true|true" }
 steps:
     - { do: typeMath, name: bm, value: "5", expect: { shows: "[5] 5 5 5 [5] false|false|false|false|false|false" } }
     - { do: typeMath, name: mi, value: "", expect: { shows: "[] 0 0 none [0] false|false|false|true|true|true" } }
-expectedFailures:
-    cells:
-        ref: "#4492"
-        reason: "an entry through a math showing its valueOnBlank is lost"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2330,13 +2201,6 @@ steps:
     - { do: reload, expect: { shows: "hi|none|hi|false|false [hi]" } }
     - { do: typeText, name: ti, value: "", expect: { shows: "none|none|none|false|true [none]" } }
     - { do: reload, expect: { shows: "none|none|none|false|true [none]" } }
-expectedFailures:
-    cells:
-        ref: "#4492"
-        reason: "an entry through a text showing its valueOnBlank is lost"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
@@ -2361,33 +2225,6 @@ steps:
     - { do: typeText, name: ti, value: "", expect: {} }
     - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: t, shows: "none|none|" }, { name: m, shows: "0|0" }, { name: n, shows: "3|3|4|4" }] } }
     - { do: reload, expect: { showsOf: [{ name: t, shows: "none|none|" }, { name: m, shows: "0|0" }, { name: n, shows: "3|3|4|4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4491, #4494"
-        reason: "valueOnBlank isn't used by a tag made with extend, or by a math of a response, and an integer from a math input is refused"
-        fails:
-            - "after the load: m shows"
-            - "after the load: n shows"
-            - "after the load: k shows"
-            - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 1 (reload): m shows"
-            - "after step 1 (reload): n shows"
-            - "after step 1 (reload): k shows"
-            - 'after step 1 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 2 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 3 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 4 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 5 (submit): n shows"
-            - 'after step 5 (submit): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 6 (reload): n shows"
-            - 'after step 6 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 7 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 8 (typeMath): m shows"
-            - "after step 8 (typeMath): n shows"
-            - 'after step 8 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 9 (reload): m shows"
-            - "after step 9 (reload): n shows"
-            - 'after step 9 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
 ```
 
 ### VALUES-2.6: a point takes each coordinate from its attributes first, and is blank only when a coordinate it uses is
@@ -2619,12 +2456,6 @@ expectedFailures:
         reason: "the vectors are blanks"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4570"
-        reason: "the point and the vector given `x` and `y` are blanks, and the other vector has a warning too"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"b\"'
 ```
 
 ---
@@ -2782,10 +2613,9 @@ programming notation, not math.
 **Status.** Known violations: #3210 (the JavaScript core marks the whole `<boolean>` or attribute,
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
-warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
-when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
-true or false, with no warning), #4513 (the cells core: a component a value tag can't read is an
-error or has no warning), #4541 (a boolean in a point's `x` counts as 1), #4542 (and a number in
+warning); #3553 (the JavaScript core reads a number written as an expression in a `<boolean>`, such as
+`abs(-2)`, as `true` when it isn't zero, with no warning), #4513 (the cells core: a component a value tag can't read is an
+error or has no warning), #4542 (and a number in
 `<and>`, `<or>` or `<not>` as true).
 
 **Cases.**
@@ -2993,14 +2823,10 @@ expectedFailures:
             - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
     cells:
         ref: "#3540"
-        reason: "a text in the boolean's content is refused (cells-unsupported): an error box"
+        reason: "also a warning at the input, whose change can never land (INTERACTION-2.2), which the case doesn't list"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'after the load: unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
+            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
 ```
 
 ```yaml case
@@ -3229,13 +3055,6 @@ expectedFailures:
             - 'unexpected warning doenet-w0203 at "<award>$n + 0</award>'
             - 'unexpected warning doenet-w0203 at "<boolean>$n + 0</boolean>'
             - 'unexpected warning doenet-w0203 at "<when>not ($b = 1)</when>'
-    cells:
-        ref: "#3553"
-        reason: "$n + 0 is read as true, with no warning; a6 shows credit before a submission (#3009) and reads $b = 1 as true (#3539)"
-        fails:
-            - 'no warning at "$n'
-            - "after step 9 (submit): shows"
-            - "after step 17 (submit): shows"
 ```
 
 ```yaml case
@@ -3272,14 +3091,6 @@ expectedFailures:
             - 'no warning at "$b'
             - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>'
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#2992"
-        reason: "a <when> in an award of a boolean answer is refused"
-        fails:
-            - 'after the load: shows'
-            - 'no warning at "$b'
-            - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
-            - 'after the load: unexpected error cells-bad-math at "<answer name=\"a\"><booleanInput name=\"bi\"/><award><when>$bi = not ($b = 1)</when></award>'
 ```
 
 ```yaml case
@@ -3329,16 +3140,6 @@ steps:
           diagnostics:
               - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
               - { level: warning, marks: "$bl[1]", code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4317"
-        reason: "no warning at the input, which writes the entry"
-        fails:
-            - 'after the load: no warning at "$bl[1]"'
-            - "after step 1 (typeMath): q shows"
-            - 'after step 1 (typeMath): no warning at "$bl[1]"'
-            - "after step 2 (typeMath): q shows"
-            - 'after step 2 (typeMath): no warning at "$bl[1]"'
 ```
 
 ```yaml case
@@ -3409,38 +3210,6 @@ steps:
               - { level: warning, marks: hide="1" }
               - { level: warning, marks: condition="1" }
               - { level: warning, marks: <when>not 1</when> }
-expectedFailures:
-    cells:
-        ref: "#4485"
-        reason: "in a hide a number is read as true or false with no warning, and a warning in a boolean, a when or a condition marks its text alone"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>not 1</boolean>"'
-            - 'after the load: no warning at "<boolean>not 0</boolean>"'
-            - 'after the load: no warning at "<boolean>1 or true</boolean>"'
-            - 'after the load: no warning at "<boolean>1 and true</boolean>"'
-            - 'after the load: no warning at "hide=\"not 1\""'
-            - 'after the load: no warning at "hide=\"1\""'
-            - 'after the load: no warning at "condition=\"1\""'
-            - 'after the load: no warning at "<when>not 1</when>"'
-            - 'after the load: unexpected warning doenet-w0203 at "not 1"'
-            - 'after the load: unexpected warning doenet-w0203 at "not 0"'
-            - 'after the load: unexpected warning doenet-w0203 at "1 or true"'
-            - 'after the load: unexpected warning doenet-w0203 at "1 and true"'
-            - 'after the load: unexpected warning doenet-w0203 at "1"'
-            - 'after step 1 (submit): no warning at "<boolean>not 1</boolean>"'
-            - 'after step 1 (submit): no warning at "<boolean>not 0</boolean>"'
-            - 'after step 1 (submit): no warning at "<boolean>1 or true</boolean>"'
-            - 'after step 1 (submit): no warning at "<boolean>1 and true</boolean>"'
-            - 'after step 1 (submit): no warning at "hide=\"not 1\""'
-            - 'after step 1 (submit): no warning at "hide=\"1\""'
-            - 'after step 1 (submit): no warning at "condition=\"1\""'
-            - 'after step 1 (submit): no warning at "<when>not 1</when>"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "not 1"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "not 0"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "1 or true"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "1 and true"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "1"'
 ```
 
 ```yaml case
@@ -3631,16 +3400,6 @@ expect:
         - { level: warning, marks: '$b' }
         - { level: warning, marks: '$b' }
         - { level: warning, marks: '$b' }
-expectedFailures:
-    cells:
-        ref: "#4541"
-        reason: "a boolean in x or in a list of points is 1 with no warning, and one alone in a point is an error"
-        fails:
-            - "after the load: p shows"
-            - "after the load: renders Q: coords"
-            - 'after the load: no warning at "$b"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<point>$b</point>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) $b</list>"'
 ```
 
 ```yaml case
@@ -3698,12 +3457,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><number>1</number> = false</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><boolean>true</boolean> = 1</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1 or true</boolean>"'
-    cells:
-        ref: "#3539"
-        reason: "a number compared with true or false gives no warning, and 1 = true is true"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "<boolean>1 = true</boolean>"'
 ```
 
 ```yaml case
@@ -3847,13 +3600,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
-    cells:
-        ref: "#4541, #4543"
-        reason: "a copy does not take convertBoolean from its source, and a boolean in x is 1"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders Q: coords"
-            - 'after the load: unexpected warning doenet-w0203 at "$f"'
 ```
 
 ---
@@ -4098,12 +3844,6 @@ expectedFailures:
 name: a text compares by its trimmed value
 doenetML: <text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>
 expect: { shows: a b a b true }
-expectedFailures:
-    cells:
-        ref: "#21"
-        reason: "false: the spaces are kept"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

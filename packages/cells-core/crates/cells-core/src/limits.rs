@@ -52,9 +52,34 @@ pub(crate) const MAX_MATRIX_ENTRIES: usize = 100_000;
 /// inputs, less the two its size is.
 pub(crate) const MAX_MATRIX_BOXES: usize = u8::MAX as usize - 2;
 
+/// A `<matrixInput>` of `boxes` boxes, over [`MAX_MATRIX_BOXES`].
+pub(crate) fn too_many_boxes(boxes: usize) -> crate::Error {
+    crate::Error::TooLarge(format!(
+        "a <matrixInput> of {boxes} boxes is larger than the core builds: more than \
+         {MAX_MATRIX_BOXES} boxes"
+    ))
+}
+
+/// The most options a `<select>` picks: a pick's place in its option is
+/// held in 16 bits (`pick_position`).
+pub(crate) const MAX_PICKS: usize = u16::MAX as usize;
+
+/// A `<select>` of `picks` picks, over [`MAX_PICKS`].
+pub(crate) fn too_many_picks(picks: f64) -> crate::Error {
+    crate::Error::TooLarge(format!(
+        "a <select> of {picks} picks is larger than the core builds: more than {MAX_PICKS} picks"
+    ))
+}
+
 /// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;
+
+/// The most nodes an expression a function is evaluated at has, in a
+/// `<functionIterates>`: `x(1-x)` doubles them each time, so past it an
+/// iterate is its number, or a blank where it holds a symbol
+/// (`cells-limit-reached`, at load).
+pub(crate) const MAX_INPUT_NODES: usize = 1 << 15;
 
 /// The most choices of a `<choiceInput>` an answer chooses among.
 pub(crate) const MAX_CHOICES: usize = MAX_VEC_IN - 1;

@@ -108,9 +108,11 @@
 
 use crate::fmath;
 use crate::index::CellIdx;
+use crate::order::InOrder as _;
 use crate::program::Range;
-use crate::program::scalar::{nan_max, nan_min};
+use crate::program::scalar::{is_missing, nan_max, nan_min};
 use crate::tick::invert::PointRequest;
+use std::cmp::Ordering;
 use std::f64::consts::{PI, TAU};
 
 /// The point a rigid shape rotates or dilates about.
@@ -215,6 +217,9 @@ pub struct Produced {
     pub writes: Vec<(CellIdx, f64)>,
     /// Point groups: the points in each one move together.
     pub groups: Vec<Vec<PointRequest>>,
+    /// The positions in `writes` of entries asked to stay as they are: they
+    /// matter only against a later write to the same value.
+    pub kept: Vec<usize>,
 }
 
 impl Produced {
@@ -222,6 +227,12 @@ impl Produced {
     pub fn clear(&mut self) {
         self.writes.clear();
         self.groups.clear();
+        self.kept.clear();
+    }
+    /// Entry `cell` stays at `value`, what it holds.
+    pub fn keep(&mut self, cell: CellIdx, value: f64) {
+        self.kept.push(self.writes.len());
+        self.writes.push((cell, value));
     }
     /// Request `value` for input `cell`.
     pub fn write(&mut self, cell: CellIdx, value: f64) {
@@ -589,8 +600,9 @@ pub enum VecOp {
     },
     /// Inputs `from`, `step`, `length` and `n_exclude` values to leave out;
     /// output how many of `from, from + step, ...` (`length` of them) are
-    /// left ([`sequence_values`]), at most [`MAX_SEQUENCE`]: a structural
-    /// sequence's count. A missing exclude leaves nothing out. No inverse.
+    /// left ([`sequence_values`]): a structural sequence's count, which the
+    /// build refuses past the size budget, as any repeat's. A missing
+    /// exclude leaves nothing out. No inverse.
     SequenceCount {
         /// How many excluded values follow `length`.
         n_exclude: u8,
@@ -647,8 +659,8 @@ pub enum VecOp {
     },
 }
 
-/// The most numbers a structural sequence counts (ADR 0041): its count is
-/// a repeat's, one scope per number.
+/// The most values a sequence written in literals has (ADR 0041), an error
+/// past it.
 pub const MAX_SEQUENCE: usize = 1000;
 
 /// From, step and length of a sequence of numbers, as the current core's
@@ -791,6 +803,101 @@ pub fn sequence_values_to(
                 .iter()
                 .any(|x| (x - v).abs() <= 1e-10 * v.abs().max(1.0))
         })
+}
+
+/// Which of the values of a sequence of numbers `exclude` leaves out, by
+/// their places from 0, in order; None where the values are too close
+/// together for the place of one to be told from its value.
+fn left_out(from: f64, step: f64, length: f64, exclude: &[f64]) -> Option<Vec<usize>> {
+    let mut at = Vec::new();
+    for &x in exclude.iter().filter(|x| !x.is_nan()) {
+        if x.is_infinite() {
+            continue;
+        }
+        if step.is_nan() || step.abs() <= 1e-8 * x.abs().max(1.0) {
+            return None;
+        }
+        let near = ((x - from) / step).round();
+        for k in [near - 1.0, near, near + 1.0] {
+            if k < 0.0 || k >= length {
+                continue;
+            }
+            let v = if k == 0.0 { from } else { from + step * k };
+            if (x - v).abs() <= 1e-10 * v.abs().max(1.0) {
+                at.push(k as usize);
+            }
+        }
+    }
+    at.order();
+    at.dedup();
+    Some(at)
+}
+
+/// How many values [`sequence_values`] gives.
+fn count_left(from: f64, step: f64, length: f64, exclude: &[f64]) -> f64 {
+    if !(length.is_finite() && length >= 0.0 && length.fract() == 0.0) {
+        return 0.0;
+    }
+    match left_out(from, step, length, exclude) {
+        Some(at) => length - at.len() as f64,
+        // One past what any document holds is as good as more.
+        None => sequence_values(from, step, length, exclude)
+            .take(crate::limits::MAX_COMPONENTS + 1)
+            .count() as f64,
+    }
+}
+
+/// The value at place `k`, from 0, of [`sequence_values`].
+fn entry_left(k: usize, from: f64, step: f64, length: f64, exclude: &[f64]) -> Option<f64> {
+    let Some(at) = left_out(from, step, length, exclude) else {
+        return sequence_values(from, step, length, exclude).nth(k);
+    };
+    // Each value left out before it moves it one on.
+    let k = at.iter().fold(k, |k, &out| k + usize::from(out <= k));
+    let whole = length.is_finite() && length.fract() == 0.0;
+    (whole && (k as f64) < length).then_some(match k {
+        0 => from,
+        _ => from + step * k as f64,
+    })
+}
+
+#[cfg(test)]
+mod sequence_places {
+    use super::*;
+
+    /// The count and each entry are those of the values listed one by one.
+    #[test]
+    fn a_count_and_an_entry_are_the_listed_values() {
+        for (from, step) in [
+            (1.0, 1.0),
+            (10.0, -0.1),
+            (0.0, 0.3),
+            (2.0, 0.0),
+            (1.0, 1e-9),
+        ] {
+            for length in [0.0, 1.0, 7.0, 40.0, 2.5, -1.0, f64::NAN] {
+                for ex in [
+                    &[][..],
+                    &[f64::NAN],
+                    &[from],
+                    &[3.0, 1.0, 3.0, 9.7, 0.6],
+                    &[f64::INFINITY, 2.0, from + step * 6.0],
+                ] {
+                    let listed: Vec<f64> = sequence_values(from, step, length, ex).collect();
+                    let at = format!("{from} {step} {length} {ex:?}");
+                    assert_eq!(
+                        count_left(from, step, length, ex),
+                        listed.len() as f64,
+                        "{at}"
+                    );
+                    for k in 0..listed.len() + 2 {
+                        let entry = entry_left(k, from, step, length, ex);
+                        assert_eq!(entry, listed.get(k).copied(), "{at}: {k}");
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// What a [`VecOp::Scan`] computes over the prefixes of its inputs, as the
@@ -1106,6 +1213,11 @@ pub enum Reduction {
         /// Partial credit, one share per premise (`matchPartial`).
         partial: bool,
     },
+    /// A `<matching>` premise's matches that take part, over the mask of
+    /// the responses it is matched to, the mask of the responses shown,
+    /// and 1 when the premise is shown: the mask of both, 0 for a hidden
+    /// premise.
+    MatchesShown,
     /// A `<cardSort>`'s grading, as the current core's
     /// `calculateCardSortCredit`, over a pair per card in the order
     /// written (its pile, its key group): see `program/card_sort.rs`.
@@ -1190,15 +1302,18 @@ fn parsons_credit(needed: u8, inp: &[f64]) -> f64 {
     (score / f64::from(needed)).clamp(0.0, 1.0)
 }
 
+/// The set of places a matching holds as a number, a bit each; none for
+/// what is no whole number.
+fn mask(x: f64) -> u64 {
+    if x.is_finite() && x >= 0.0 && x.fract() == 0.0 {
+        x as u64
+    } else {
+        0
+    }
+}
+
 /// [`Reduction::MatchingCredit`] over `inp`: a triple per premise.
 fn matching_credit(partial: bool, inp: &[f64]) -> f64 {
-    let mask = |x: f64| -> u64 {
-        if x.is_finite() && x >= 0.0 && x.fract() == 0.0 {
-            x as u64
-        } else {
-            0
-        }
-    };
     let premises: Vec<(u64, u64)> = inp
         .as_chunks::<3>()
         .0
@@ -1372,7 +1487,7 @@ impl Statistic {
             Statistic::Maximum => most(&xs),
             Statistic::Range => most(&xs) - least(&xs),
             Statistic::Quartile1 | Statistic::Median | Statistic::Quartile3 => {
-                xs.sort_by(f64::total_cmp);
+                xs.order_by(f64::total_cmp);
                 match self {
                     Statistic::Quartile1 => quantile(&xs, 0.25),
                     Statistic::Quartile3 => quantile(&xs, 0.75),
@@ -1411,6 +1526,19 @@ fn quantile(xs: &[f64], p: f64) -> f64 {
     }
 }
 
+/// How numbers `a` and `b` compare as items of a list (LISTS-2.5): by value,
+/// NaN, which has none, after every number and equal to another; None for a
+/// blank, which equals nothing and has no place.
+fn rank(a: f64, b: f64) -> Option<Ordering> {
+    if is_missing(a) || is_missing(b) {
+        return None;
+    }
+    Some(match (a.is_nan(), b.is_nan()) {
+        (false, false) => a.partial_cmp(&b)?,
+        (a, b) => a.cmp(&b),
+    })
+}
+
 impl Reduction {
     /// Its value over `inp`, as the current core computes it.
     pub fn eval(self, inp: &[f64]) -> f64 {
@@ -1427,7 +1555,7 @@ impl Reduction {
                     return f64::NAN;
                 }
                 let mut v = inp.to_vec();
-                v.sort_by(f64::total_cmp);
+                v.order_by(f64::total_cmp);
                 let m = v.len() / 2;
                 if v.len() % 2 == 1 {
                     v[m]
@@ -1497,24 +1625,26 @@ impl Reduction {
                 if inp.is_empty() {
                     return 0.0;
                 }
-                // A NaN compares as neither, as the current core's
-                // comparison does.
-                let mut best = 0;
-                for k in 1..inp.len() {
-                    let better = match self {
-                        Reduction::ArgMin => inp[k] < inp[best],
-                        _ => inp[k] > inp[best],
+                let wanted = match self {
+                    Reduction::ArgMin => Ordering::Less,
+                    _ => Ordering::Greater,
+                };
+                let mut best: Option<usize> = None;
+                for (k, &x) in inp.iter().enumerate() {
+                    let better = match best {
+                        None => !is_missing(x),
+                        Some(b) => rank(x, inp[b]) == Some(wanted),
                     };
                     if better {
-                        best = k;
+                        best = Some(k);
                     }
                 }
-                (best + 1) as f64
+                best.map_or(0.0, |k| (k + 1) as f64)
             }
             Reduction::IndexOf => match inp.split_first() {
                 Some((&target, xs)) => xs
                     .iter()
-                    .position(|&x| x == target)
+                    .position(|&x| rank(x, target) == Some(Ordering::Equal))
                     .map_or(0.0, |k| (k + 1) as f64),
                 None => f64::NAN,
             },
@@ -1522,21 +1652,28 @@ impl Reduction {
                 let Some((&target, xs)) = inp.split_first() else {
                     return f64::NAN;
                 };
-                // A target with no value takes no part in the ordering, so
-                // it has no place (LISTS-2.12).
-                if xs.is_empty() || target.is_nan() {
+                // A blank target has no place, nor has NaN among numbers, as
+                // a symbol there has none (LISTS-2.12).
+                if xs.is_empty()
+                    || is_missing(target)
+                    || target.is_nan() && !xs.iter().any(|x| x.is_nan() && !is_missing(*x))
+                {
                     return 0.0;
                 }
-                let before = |x: f64| x < target || (right && x == target);
+                let before = |x: f64| match rank(x, target) {
+                    Some(Ordering::Less) => true,
+                    Some(Ordering::Equal) => right,
+                    _ => false,
+                };
                 if unsorted {
                     return (xs.iter().filter(|&&x| before(x)).count() + 1) as f64;
                 }
                 let ordered = xs
                     .iter()
-                    .filter(|x| !x.is_nan())
+                    .filter(|x| !is_missing(**x))
                     .collect::<Vec<_>>()
                     .windows(2)
-                    .all(|w| w[0] <= w[1]);
+                    .all(|w| rank(*w[0], *w[1]) != Some(Ordering::Greater));
                 if !ordered {
                     return 0.0;
                 }
@@ -1552,7 +1689,7 @@ impl Reduction {
             Reduction::TopSum { k } => {
                 let (k, inp) = award_count(k, inp);
                 let mut v: Vec<f64> = inp.iter().copied().filter(|x| !x.is_nan()).collect();
-                v.sort_by(|a, b| b.total_cmp(a));
+                v.order_by(|a, b| b.total_cmp(a));
                 let sum: f64 = v.iter().take(usize::from(k)).sum();
                 if sum > 1.0 - CREDIT_ROUNDOFF {
                     1.0
@@ -1563,6 +1700,10 @@ impl Reduction {
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
+            Reduction::MatchesShown => match *inp {
+                [matched, shown, 1.0] => (mask(matched) & mask(shown)) as f64,
+                _ => 0.0,
+            },
             Reduction::CardSort { out } => super::card_sort::card_sort(out, inp),
             Reduction::AwardCredited { k, j } => {
                 let (n, rest) = award_count(k, inp);
@@ -1758,7 +1899,7 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
         .iter()
         .filter_map(|&x| sequence_index(from, step, count, x))
         .collect();
-    out.sort_unstable();
+    out.order();
     out.dedup();
     let left = count - out.len() as f64;
     if left < 1.0 {
@@ -1959,10 +2100,10 @@ fn sort_values(values: &mut [f64], order: Order) {
     match order {
         Order::Unsorted => {}
         Order::Increasing => {
-            values.sort_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(a.total_cmp(b)))
+            values.order_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(a.total_cmp(b)))
         }
         Order::Decreasing => {
-            values.sort_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(b.total_cmp(a)))
+            values.order_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(b.total_cmp(a)))
         }
     }
 }
@@ -2008,7 +2149,7 @@ fn bin_counts(cuts: &[f64], values: &[f64], right: bool, out: &mut [f64]) {
         return;
     }
     let mut sorted: Vec<f64> = values.iter().copied().filter(|v| !v.is_nan()).collect();
-    sorted.sort_by(f64::total_cmp);
+    sorted.order_by(f64::total_cmp);
     let below = |x: f64| sorted.partition_point(|&v| v < x);
     let at_most = |x: f64| sorted.partition_point(|&v| v <= x);
     let last = out.len().saturating_sub(1);
@@ -2108,7 +2249,7 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             } else {
                 Vec::new()
             };
-            excluded.sort_unstable();
+            excluded.order();
             excluded.dedup();
             let pick = |draw: f64| {
                 let picks = pick_positions(draw, count as u64, &excluded, n, replace)?;
@@ -2136,7 +2277,7 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
                     .collect(),
                 None => Vec::new(),
             };
-            excluded.sort_unstable();
+            excluded.order();
             excluded.dedup();
             let valid = primes.is_some();
             let primes = primes.unwrap_or_default();
@@ -2302,7 +2443,7 @@ fn sequence_moments(from: f64, step: f64, to: f64, excludes: &[f64]) -> (f64, f6
         .iter()
         .filter_map(|&x| sequence_index(from, step, count, x))
         .collect();
-    excluded.sort_unstable();
+    excluded.order();
     excluded.dedup();
     let left = count - excluded.len() as f64;
     if left < 1.0 {
@@ -2375,7 +2516,7 @@ fn open_step(end: f64, width: f64) -> f64 {
 /// `x` held in the domain `d` (lower, upper, lower closed, upper closed):
 /// past an end it stops there when the end is closed, an [`open_step`]
 /// inside it when open. An endpoint that is no number is no bound.
-pub(super) fn into_domain(x: f64, d: &[f64]) -> f64 {
+pub(crate) fn into_domain(x: f64, d: &[f64]) -> f64 {
     let (lo, hi, lo_closed, hi_closed) = (d[0], d[1], d[2], d[3]);
     if x.is_nan() {
         return x;
@@ -2706,6 +2847,22 @@ impl VecOp {
         matches!(self, VecOp::Choose { .. } | VecOp::ChooseY { .. })
     }
 
+    /// Whether it is a point's constraints: a coordinate that is no number
+    /// stays as it is, a symbolic number too, forward and back (ADR 0139).
+    pub fn constrains(&self) -> bool {
+        matches!(self, VecOp::Constrain { .. })
+    }
+
+    /// The input a `Choose` picks while its choice cell holds `choice`, by
+    /// position among its inputs; none for any other operator, or a
+    /// choice that picks no branch.
+    pub fn picked(&self, choice: f64) -> Option<usize> {
+        match *self {
+            VecOp::Choose { n } | VecOp::ChooseY { n } => active_branch(choice, n),
+            _ => None,
+        }
+    }
+
     /// Whether a missing input makes every output missing (ADR 0046): a
     /// shape, a projection, a fit or a numeric or boolean reduction made
     /// from a missing value is missing. A choice, a selection, a reorder
@@ -2762,6 +2919,7 @@ impl VecOp {
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
                     | Reduction::MatchingCredit { .. }
+                    | Reduction::MatchesShown
                     | Reduction::CardSort { .. }
             ),
             _ => true,
@@ -2894,11 +3052,14 @@ impl VecOp {
             }
             VecOp::WeightedMean { n } => {
                 let (w, c) = inp[..2 * n as usize].split_at(n as usize);
-                let total: f64 = w.iter().sum();
+                // A weight below 0 counts as 0 (#4813): one that took away
+                // from the total could make a mean of any number.
+                let total: f64 = w.iter().map(|w| w.max(0.0)).sum();
                 out[0] = if total == 0.0 {
                     1.0
                 } else {
-                    w.iter().zip(c).map(|(w, c)| w * c).sum::<f64>() / total
+                    let credit = |(w, c): (&f64, &f64)| w.max(0.0) * c;
+                    w.iter().zip(c).map(credit).sum::<f64>() / total
                 };
                 out[1] = total;
             }
@@ -3107,9 +3268,13 @@ impl VecOp {
                 let points = intersect(a, b, inp);
                 let cap = Figure::cap(a, b);
                 for (k, o) in out[..2 * cap].iter_mut().enumerate() {
-                    *o = points
-                        .get(k / 2)
-                        .map_or(crate::program::MISSING, |p| p[k % 2]);
+                    // Past the points there are is no point at all, a
+                    // blank (`is_whole`), and not one of blank coordinates.
+                    *o = match points.get(k / 2) {
+                        Some(p) => p[k % 2],
+                        None if k % 2 == 1 => crate::program::WHOLE,
+                        None => crate::program::MISSING,
+                    };
                 }
                 out[2 * cap] = points.len() as f64;
                 // A regular polygon's count grown past the room for it:
@@ -3161,17 +3326,14 @@ impl VecOp {
             }
             VecOp::SequenceCount { n_exclude } => {
                 let ex = &inp[3..3 + n_exclude as usize];
-                out[0] = sequence_values(inp[0], inp[1], inp[2], ex)
-                    .take(MAX_SEQUENCE)
-                    .count() as f64;
+                out[0] = count_left(inp[0], inp[1], inp[2], ex);
             }
             VecOp::SequenceEntry { n_exclude } => {
                 // An index is read rounded (NAMES-1.3).
                 let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
-                    sequence_values(inp[1], inp[2], inp[3], ex)
-                        .nth(k as usize - 1)
+                out[0] = if k >= 1.0 {
+                    entry_left(k as usize - 1, inp[1], inp[2], inp[3], ex)
                         .unwrap_or(crate::program::MISSING)
                 } else {
                     crate::program::MISSING
@@ -3240,18 +3402,31 @@ impl VecOp {
                     if r == 0.0 || !r.is_finite() {
                         1.0
                     } else {
-                        nr / r
+                        // A negative radius is 0 (circle.definition).
+                        nr.max(0.0) / r
                     }
                 } else {
                     1.0
                 };
+                // Points all at the center (a radius of 0 was entered) lie in
+                // no direction: evenly around it, the first above, as one
+                // point alone is ([`direction_or_up`]), so that a circle
+                // can grow again.
+                let regrown = desired[2].filter(|nr| r == 0.0 && *nr > 0.0);
                 let pts = (0..n)
-                    .map(|i| {
-                        point(
+                    .map(|i| match regrown {
+                        Some(nr) => {
+                            let turn = std::f64::consts::TAU * i as f64 / n as f64;
+                            let (sin, cos) = crate::fmath::sin_cos(turn);
+                            // Exactly below, for the second of two.
+                            let sin = if 2 * i == n { 0.0 } else { sin };
+                            point(i, ncx + nr * sin, ncy + nr * cos)
+                        }
+                        None => point(
                             i,
                             ncx + (inp[2 * i] - cx) * scale,
                             ncy + (inp[2 * i + 1] - cy) * scale,
-                        )
+                        ),
                     })
                     .collect();
                 out.group(pts);
@@ -3425,8 +3600,9 @@ impl VecOp {
                 let (x, y) = if axis == 3 {
                     (x, y)
                 } else {
-                    let (x, y, _) = super::constrain::apply(x, y, &inp[2..n_in as usize]);
-                    (x, y)
+                    let (to_x, to_y, _) = super::constrain::apply(x, y, &inp[2..n_in as usize]);
+                    let kept = |asked: f64, to: f64| if to.is_nan() { asked } else { to };
+                    (kept(x, to_x), kept(y, to_y))
                 };
                 if axis != 2 {
                     out.write(inputs[0], x);
@@ -4275,7 +4451,7 @@ fn chosen_places(ranks: &[f64]) -> Vec<usize> {
         .filter(|&(_, &r)| r > 0.0)
         .map(|(j, &r)| (r, j + 1))
         .collect();
-    chosen.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    chosen.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     chosen.into_iter().map(|(_, j)| j).collect()
 }
 
@@ -4304,7 +4480,7 @@ fn invert_chosen_places(
             None => places.push(d as usize),
         }
     }
-    places.sort_unstable();
+    places.order();
     places.dedup();
     let mut ranks = vec![0.0; n];
     for (r, &p) in places.iter().enumerate() {
@@ -4381,6 +4557,24 @@ fn invert_parabola(
 // Rigid shape inverse
 // ---------------------------------------------------------------------------
 
+/// The point a shape of `n` points turns about, from its instruction's
+/// inputs.
+pub(crate) fn shape_pivot(n: usize, pivot: Pivot, inp: &[f64]) -> (f64, f64) {
+    match pivot {
+        Pivot::Centroid => centroid(inp, n),
+        Pivot::Vertex(k) if (k as usize) < n => (inp[2 * k as usize], inp[2 * k as usize + 1]),
+        Pivot::Vertex(_) => centroid(inp, n),
+        Pivot::Point => {
+            let (x, y) = (inp[2 * n], inp[2 * n + 1]);
+            if x.is_finite() && y.is_finite() {
+                (x, y)
+            } else {
+                centroid(inp, n)
+            }
+        }
+    }
+}
+
 fn invert_rigid(
     n: usize,
     opts: RigidOpts,
@@ -4412,33 +4606,21 @@ fn invert_rigid(
         if !(rotate || dilate || translate) {
             return false;
         }
-        let (px, py) = match pivot {
-            Pivot::Centroid => centroid(inp, n),
-            Pivot::Vertex(k) if (k as usize) < n => (inp[2 * k as usize], inp[2 * k as usize + 1]),
-            Pivot::Vertex(_) => centroid(inp, n),
-            Pivot::Point => {
-                let (x, y) = (inp[2 * n], inp[2 * n + 1]);
-                if x.is_finite() && y.is_finite() {
-                    (x, y)
-                } else {
-                    centroid(inp, n)
-                }
-            }
-        };
+        let (px, py) = shape_pivot(n, pivot, inp);
         let target: Vec<f64> = if rotate || dilate {
             let i = specified[0];
             let (ox, oy) = (inp[2 * i] - px, inp[2 * i + 1] - py);
             let (mx, my) = (requested[2 * i] - px, requested[2 * i + 1] - py);
             let om2 = ox * ox + oy * oy;
+            // The vertex a shape scales about scales, and turns, nothing.
+            if om2 == 0.0 && dilate {
+                return false;
+            }
             let (c, s) = if rotate {
                 let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
                     // No nearer the pivot than `min_shrink` (#4142).
-                    if om2 == 0.0 {
-                        1.0
-                    } else {
-                        (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
-                    }
+                    (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
                 } else {
                     1.0
                 };
@@ -4448,9 +4630,7 @@ fn invert_rigid(
                 // refuse to shrink below `min_shrink`.
                 let om = om2.sqrt();
                 let dot = mx * ox + my * oy;
-                let factor = if om == 0.0 {
-                    1.0
-                } else if matches!(
+                let factor = if matches!(
                     dot.partial_cmp(&(min_shrink * om)),
                     None | Some(std::cmp::Ordering::Less)
                 ) {

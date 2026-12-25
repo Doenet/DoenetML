@@ -50,7 +50,9 @@ impl Outlining<'_> {
                 return;
             }
             for (t, e) in pending {
-                self.rebuild_repeat_or_box(t, e);
+                if !self.extend_awaits(t, e) {
+                    self.rebuild_repeat_or_box(t, e);
+                }
             }
         }
     }
@@ -94,10 +96,18 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
+            // Every item by its name (`$rp.vertices`) is a list of them
+            // (`make_drawn_refs`), no copy of what makes them.
+            if self.rd().names_all_items(&self.ar, t, p).is_some() {
+                return None;
+            }
             // An index only on the way to a select's one option, whose
-            // element is the same in every pick (`$o[2].r`, #3901).
+            // element is the same in every pick (`$o[2].r`, #3901), or to
+            // one in a repeat's iteration (`$r[2].r`).
             let (rt, re) = if has_index {
-                self.rd().one_option_target(&self.ar, p)?
+                self.rd()
+                    .one_option_target(&self.ar, p)
+                    .or_else(|| self.in_made_iteration(t, p))?
             } else {
                 self.rd().static_target(&self.ar, t, p)?
             };
@@ -493,6 +503,8 @@ impl Outlining<'_> {
         el.node != NodeId::NONE
             && !el.cloned
             && el.component_type.def().flags.derived_items
+            // A bare reference to an input is its value (REFERENCES-1.3).
+            && !el.component_type.bare_reference_is_value()
             && matches!(el.body, Body::Repeat { .. })
             && !self.tables[t.index()].is_box(e)
     }
@@ -682,6 +694,7 @@ impl Outlining<'_> {
             el.planned_as = ty;
             el.source = source;
         }
+        self.outlined_again(t, e, (rt, re));
         let name_of = |this: &Self, attr: &str| {
             (own != NodeId::NONE)
                 .then(|| this.rd().attr_name_str(own, attr))
@@ -800,9 +813,13 @@ impl Outlining<'_> {
 
     /// The element reference `p` of template `t` names through iterations
     /// taken by a literal index or an iteration's own (`$r[2]` holding a
-    /// repeat, copied into a group, #3811): the one written in the
-    /// repeats' templates.
-    fn repeat_in_iteration(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+    /// repeat, copied into a group, #3811; a conditional in one, `$r[2].c`):
+    /// the one written in the repeats' templates.
+    pub(super) fn repeat_in_iteration(
+        &self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
         let plan = &self.ar.refs[p.index()];
         let mut at = self.rd().template_up(t, plan.hops);
         let mut last = None;
@@ -828,6 +845,49 @@ impl Outlining<'_> {
         last.map(|x| (at, x))
     }
 
+    /// [`Self::repeat_in_iteration`], where each iteration `p` goes through
+    /// is made in every build: one within the count its repeat is written
+    /// with, by a literal index or by the position in a repeat of no more.
+    /// A repeat or a select shown again from one that is missing would show
+    /// what is written in it, which has no source to be missing with.
+    pub(super) fn in_made_iteration(
+        &self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let target = self.repeat_in_iteration(t, p)?;
+        let rd = self.rd();
+        let plan = &self.ar.refs[p.index()];
+        let mut at = rd.template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                Step::Iter(ip) => {
+                    let x = last.take()?;
+                    let n = rd.written_iterations(at, x)?;
+                    let made = match ip.terms[..] {
+                        [IndexTerm::Const(k)] => (1..=n).contains(&k),
+                        [IndexTerm::Iter(hops)] => {
+                            let (pt, pe) = self.outlined(rd.template_up(t, hops)).parent?;
+                            rd.written_iterations(pt, pe)? <= n
+                        }
+                        _ => false,
+                    };
+                    let Body::Repeat { template } = self.outlined(at).elems[x.index()].body else {
+                        return None;
+                    };
+                    if !made {
+                        return None;
+                    }
+                    at = template;
+                }
+                _ => return None,
+            }
+        }
+        Some(target)
+    }
+
     /// The iterations of rebuilt repeat `e` of template `t` (body `sub`,
     /// `extend` `p`), when it shows the repeat `re` of template `rt`
     /// again: an `extend` (in a copied container too) or a bare `$r`
@@ -839,7 +899,7 @@ impl Outlining<'_> {
     /// is linked the same way (`link_body`), a select in one picking as its
     /// counterpart does (`Builder::draw_site`); planning refuses the repeat
     /// if state is left that is not linked (`refuse_stateful_extends`).
-    fn link_rebuilt_iterations(
+    pub(super) fn link_rebuilt_iterations(
         &mut self,
         t: TemplateId,
         e: ElemId,

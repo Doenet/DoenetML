@@ -348,12 +348,11 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
-        ref: "#3811"
-        reason: 'a copy of a withheld iteration shows a blank where its text is, not nothing; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "unexpected info doenet-i0054"
@@ -420,13 +419,11 @@ steps:
       expect: { shows: "[5] 1, 2, 3, 4, 5 x = 5" }
 expectedFailures:
     cells:
-        ref: "#3794"
-        reason: "$r[$n] outside a math is cells-unsupported: the m shows x = alone"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input, decided at compile and kept (#3949)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$n]"'
+            - 'after the load: unexpected info doenet-i0054 at "$r[$n]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$r[$n]"'
 ```
 
 ```yaml case
@@ -487,12 +484,6 @@ expectedFailures:
             - 'after step 2 (load): p shows'
             - 'after step 2 (load): no error at "$a[2][1][3]"'
             - 'after step 2 (load): unexpected warning doenet-w0100 at "$a[2][1][3]": Cannot reference index `$a[2][1][3]`'
-    cells:
-        ref: "#3794"
-        reason: "an index that stops at a repeat inside an iteration's repeat is refused (cells-uncopyable-type)"
-        fails:
-            - "after step 1 (load): p2 shows"
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[2][2]"'
 ```
 
 ```yaml case
@@ -914,13 +905,6 @@ name: "an index into a shuffle in a for is one of its items, of their type"
 doenetML: <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle><repeat for="$sh[2] $sh[1]" valueName="v"><p><list>$v</list></p></repeat>
 expect:
   shows: "true, true true true"
-expectedFailures:
-    cells:
-        ref: "#3858"
-        reason: "a for of several references, or of an index, is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$sh[2] $sh[1]\" valueName='
 ```
 
 ```yaml case
@@ -930,13 +914,6 @@ expect:
   shows: "hi 1, 2, 3 ⟦e0081⟧"
   diagnostics:
     - { level: error, marks: 'for="$so[2] $t"', code: doenet-e0081 }
-expectedFailures:
-    cells:
-        ref: "#3858"
-        reason: "a for of several references, or of an index, is unsupported"
-        fails:
-            - 'after the load: no error at "for=\"$so[2] $t\""'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$so[2] $t\" valueName=\"v\'
 ```
 
 ```yaml case
@@ -952,12 +929,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0081 at "for=\"$so[2]\""'
-    cells:
-        ref: "#3858"
-        reason: "a for of several references, or of an index, is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<repeat type=\"text\" for=\"$so[2]\" '
 ```
 
 ```yaml case
@@ -1183,14 +1154,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0081 at "for=\"$tl\""'
             - 'after the load: unexpected error doenet-e0081 at "for=\"$ml\""'
             - 'after the load: unexpected error doenet-e0081 at "for=\"$e\""'
-    cells:
-        ref: "#4577"
-        reason: "a repeat over an empty list of texts stops the load"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$v\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$w\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$u\"/>"'
 ```
 
 ```yaml case

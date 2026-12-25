@@ -259,12 +259,10 @@ pub(crate) fn check_places(ctx: &mut PlanCtx<'_, '_>, names: &[&str]) {
             continue;
         };
         if placement::index(Some(text.clone())).is_none() {
-            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+            ctx.error_not_boxing(&crate::error::Error::BadParameter {
                 attr: name.into(),
-                message: format!(
-                    "{name}=\"{}\" names no place: write a whole number from 1, or letters (A is 1); it is placed as if not written",
-                    text.trim()
-                ),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::Place,
             });
         }
     }
@@ -285,12 +283,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let below = source
             .as_ref()
             .and_then(|s| ctx.source_text(s))
-            .and_then(|t| t.trim().parse::<f64>().ok())
-            .is_some_and(|n| (n + 0.5).floor() < 0.0);
-        if below {
-            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+            .filter(|t| (t.trim().parse::<f64>()).is_ok_and(|n: f64| (n + 0.5).floor() < 0.0));
+        if let Some(text) = below {
+            ctx.error_not_boxing(&crate::error::Error::BadParameter {
                 attr: name.into(),
-                message: format!("{name} is below 0: it is read as not written"),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::NotNegative,
             });
         }
     }
@@ -332,17 +330,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
     };
     // A list written as numbers, read back as the list of them; one
-    // written with a reference, not made.
-    let mut hidden = |name: &str| {
+    // written with a reference is the renderer's alone.
+    let mut hidden = |name: &str| -> Result<Wire> {
         if !ctx.reads_prop(name) {
-            return Wire::absent();
+            return Ok(Wire::absent());
         }
         let referenced = ctx
             .written_attr_nodes(name)
             .is_some_and(|nodes| !nodes.is_empty());
         let text = match ctx.written_attr_text(name) {
             Some(text) => text,
-            None if referenced => return Wire::absent(),
+            None if referenced && !crate::compile::name_in_path(name) => return Ok(Wire::absent()),
+            None if referenced => {
+                return Err(crate::Error::Unsupported(format!(
+                    "<spreadsheet {name}> written with a reference, read back"
+                )));
+            }
             None => String::new(),
         };
         let numbers: Option<Vec<f64>> = text
@@ -351,7 +354,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|t| t.parse::<f64>().ok())
             .collect();
         let Some(numbers) = numbers else {
-            return Wire::absent();
+            return Ok(Wire::absent());
         };
         let mut args = Vec::new();
         for v in numbers {
@@ -359,9 +362,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             args.push(wiring.hidden(Source::constant(NO_VALUE)));
             args.push(wiring.hidden(Source::constant(v)));
         }
-        Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args)
+        Ok(Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args))
     };
-    let (hidden_rows, hidden_columns) = (hidden("hiddenRows"), hidden("hiddenColumns"));
+    let (hidden_rows, hidden_columns) = (hidden("hiddenRows")?, hidden("hiddenColumns")?);
     wiring.set_planned(Planned {
         hiddenRows: hidden_rows,
         hiddenColumns: hidden_columns,
@@ -419,7 +422,10 @@ fn place(ctx: &mut ItemCtx<'_>) -> place::Planned {
         (
             Wire::computed(OpSpec::Sym(SymKind::SheetEvaluated), vec![texts, r, c]),
             Wire::computed(
-                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                OpSpec::Sym(SymKind::TextAsNumber {
+                    nan: true,
+                    latex: false,
+                }),
                 vec![own.evaluated],
             ),
         )

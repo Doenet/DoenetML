@@ -133,6 +133,85 @@ spec! {
         expect { "h.justSubmitted" = 0 }
     }
 
+    // ANSWERS-1.4, #3221: a container's passes to every answer in it, at any
+    // level, but to one that writes its own.
+    case "a container's disableAfterCorrect passes to the answers in it" {
+        doenet r#"<section disableAfterCorrect>
+                    <ul><li><answer name="a"><mathInput name="ma"/>x</answer></li></ul>
+                    <div disableAfterCorrect="false"><answer name="b"><mathInput name="mb"/>x</answer></div>
+                    <answer name="c" disableAfterCorrect="false"><mathInput name="mc"/>x</answer>
+                    <conditionalContent name="cc"><case condition="true"><answer name="d"><mathInput name="md"/>x</answer></case></conditionalContent>
+                  </section>
+                  <group disableAfterCorrect><answer name="e"><mathInput name="me"/>x</answer></group>
+                  <text name="t">$a.disableAfterCorrect $b.disableAfterCorrect $c.disableAfterCorrect</text>"#;
+        expect { "t.value" = "true false false", "a.disabled" = 0 }
+        request { "ma.expr" = "y", "mb.expr" = "x", "mc.expr" = "x", "cc.md.expr" = "x", "me.expr" = "x" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("cc.d", "submitAnswer")
+        act("e", "submitAnswer")
+        expect { "a.disabled" = 0, "b.disabled" = 0, "c.disabled" = 0, "cc.d.disabled" = 1, "e.disabled" = 1 }
+        request { "ma.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.disabled" = 1, "ma.disabled" = 1 }
+        request { "ma.expr" = "y" }
+        dropped(1)
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.numSubmissions" = 2 }
+    }
+
+    // Only a literal is read, as on an answer: refused, not passed over.
+    case "a container's disableAfterCorrect written with a reference is refused" {
+        doenet r#"<booleanInput name="g"/><section disableAfterCorrect="$g"><answer>x</answer></section>"#;
+        diagnostics ["cells-unsupported"]
+    }
+
+    // answer.just-submitted: a response behind a branch not picked changes no
+    // credit, so it leaves justSubmitted true; once the branch switches to
+    // the one that reads it, it clears it, and the other no longer does.
+    case "a response a branch not picked reads leaves justSubmitted true" {
+        doenet r#"<booleanInput name="g"/><mathInput name="mi"/><mathInput name="mj"/>
+                  <math name="m"><conditionalContent><case condition="$g">$mi</case><else>$mj</else></conditionalContent></math>
+                  <answer name="a"><award><when>$m = 1</when></award></answer>"#;
+        act("a", "submitAnswer")
+        request { "mi.expr" = "1" }
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "1" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mi.expr" = "2" }
+        expect { "a.justSubmitted" = 1 }
+        request { "g.value" = 1 }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "3" }
+        expect { "a.justSubmitted" = 1 }
+        request { "mi.expr" = "1" }
+        expect { "a.credit" = 0, "a.justSubmitted" = 0 }
+    }
+
+    // One condition of an `and` or an `or` that decides nothing now still
+    // reads its response, which clears it.
+    case "a response in an undecided part of a condition clears justSubmitted" {
+        doenet r#"<booleanInput name="g"/>
+                  <answer name="a"><mathInput name="mi"/><mathInput name="mj"/><award><when>$g and $mi = 1 or not $g and $mj = 1</when></award></answer>"#;
+        request { "mj.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mi.expr" = "1" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        request { "g.value" = 1 }
+        expect { "a.credit" = 1, "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "5" }
+        expect { "a.justSubmitted" = 0 }
+    }
+
     // An input outside an answer that has its own is read by its whens, a
     // text input's as a math input's, and credits only a submission.
     case "an outside text input is credited at the submission" {
@@ -993,19 +1072,19 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
-    // `forAnswer` is read on a text input; content beside it is compared
-    // with a text input the answer adds, a warning (#3667). (A text
-    // answer whose only response is a `forAnswer` input, read by a when,
-    // still takes its own blank input as its response: no credit yet.)
-    case "content beside a forAnswer text input is compared with a text input the answer adds" {
+    // Content beside a `forAnswer` text input is compared with an input
+    // the answer adds, a warning (#3667), of the content's type: the
+    // `forAnswer` input types nothing (ANSWERS-1.3).
+    case "content beside a forAnswer text input is compared with an input of its own type" {
         doenet r#"<textInput name="ti" forAnswer="$a"/>
                   <answer name="a">hello</answer>
                   <textInput name="ti3" forAnswer="$c"/>
                   <answer name="c"><award><text>hello</text></award></answer>"#;
         diagnostics["doenet-w0207", "doenet-w0207"]
-        request { "a[1].value" = "hello" }
+        request { "a[1].expr" = "hello", "c[1].value" = "hello" }
         act("a", "submitAnswer")
-        expect { "a.credit" = 1 }
+        act("c", "submitAnswer")
+        expect { "a.credit" = 1, "c.credit" = 1 }
     }
 
     // An index after a group of one reads into its component (LISTS-2.4,
@@ -1078,7 +1157,7 @@ spec! {
                   <mathInput name="mi6" forAnswer="$ans3"/>
                   <answer name="ans3">x+1</answer>"#;
         // An input naming no answer is ignored.
-        diagnostics["doenet-w0104", "doenet-w0207"]
+        diagnostics["doenet-e0104", "doenet-w0207"]
         request { "mi1.expr" = "x", "mi2.expr" = "y" }
         act("ans1", "submitAnswer")
         expect { "ans1.credit" = 1 }
@@ -1599,5 +1678,137 @@ spec! {
         act("b", "submitAnswer")
         act("c", "submitAnswer")
         expect { "b.credit" = 1, "c.credit" = 1 }
+    }
+
+    case "a boolean response compared with a condition (VALUES-1.3, #2992)" {
+        doenet r#"<boolean name="b">true</boolean><number name="n">3</number>
+                  <answer name="a"><booleanInput name="i"/><award><when>$i = not $b</when></award></answer>
+                  <answer name="c"><booleanInput name="j"/><award><when>$j = ($n > 2)</when></award></answer>
+                  <answer name="d"><booleanInput name="k"/><award><when>($n > 5) = $k</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "c.credit" = 0, "d.credit" = 1 }
+        request { "i.value" = 1, "j.value" = 1, "k.value" = 1 }
+        act("a", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 0, "c.credit" = 1, "d.credit" = 0 }
+    }
+
+    case "an award holding an empty text or math matches a blank with matchBlanks (#4488)" {
+        doenet r#"<answer name="a"><textInput name="i"/><award><text></text></award></answer>
+                  <answer name="b" matchBlanks><textInput name="j"/><award><text></text></award></answer>
+                  <answer name="c" matchBlanks><mathInput name="k"/><award><math></math></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 1, "c.credit" = 1 }
+    }
+
+    case "a math and an input written in the answer read math as it says (#3740, #3704)" {
+        doenet r#"<answer name="a" splitSymbols="false"><mathInput name="i" prefill="xyz"/><award><math>xyz</math></award></answer>
+                  <answer name="b"><mathInput name="j" splitSymbols="false" prefill="xyz"/><award><math splitSymbols="false">xyz</math></award></answer>
+                  <answer name="c" splitSymbols="false"><mathInput name="k" prefill="xyz"/><award splitSymbols="true">xyz</award></answer>
+                  <answer name="d" splitSymbols="false"><mathInput name="l" splitSymbols="true" prefill="xyz"/><award><math splitSymbols="true">xyz</math></award></answer>
+                  <answer name="e" parseScientificNotation><mathInput name="m" prefill="4E3"/><award><math>4000</math></award></answer>
+                  <answer name="f"><mathInput name="n" prefill="x/2"/><award><math format="latex">\frac{x}{2}</math></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        act("e", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "i.expr" = "xyz", "l.expr" = "x y z", "a.credit" = 1, "b.credit" = 1, "c.credit" = 0,
+                 "d.credit" = 1, "e.credit" = 1, "f.credit" = 1 }
+    }
+
+    case "a container's maxNumAttempts passes to an answer that writes none, whose own write stays its own (#3221)" {
+        doenet r#"<section name="s" maxNumAttempts="2">
+                    <answer name="a"><mathInput name="i"/><award>x</award></answer>
+                    <answer name="b" maxNumAttempts="5"><mathInput name="j"/><award>x</award></answer>
+                  </section>
+                  <updateValue name="u" target="$a.maxNumAttempts" newValue="1"/>"#;
+        expect { "a.maxNumAttempts" = 2, "a.numAttemptsLeft" = 2, "b.maxNumAttempts" = 5 }
+        act("a", "submitAnswer")
+        expect { "a.numAttemptsLeft" = 1 }
+        act("u", "updateValue")
+        expect { "a.maxNumAttempts" = 1, "a.numAttemptsLeft" = 0, "s.maxNumAttempts" = 2 }
+        act("a", "submitAnswer")
+        expect { "a.numSubmissions" = 1 }
+    }
+
+    case "the factors of creditByAttempt are numbers to an operator" {
+        doenet r#"<answer name="a" creditByAttempt="1 0.5 0.2"><mathInput/><award>x</award></answer>
+                  <sum name="s">$a.creditByAttempt</sum><max name="m">$a.creditByAttempt 3</max>"#;
+        expect { "s.value" = 1.7, "m.value" = 3 }
+    }
+
+    case "a value in a text answer's <text> is the text it shows" {
+        doenet r#"<number name="n" displayDigits="5">1/3</number><math name="m">x+1</math><boolean name="b">true</boolean>
+                  <answer name="a"><textInput name="ti"/><award><text>$n</text></award>
+                  <award credit="0.5"><text>a$n</text></award><award credit="0.25"><text>$m</text></award>
+                  <award credit="0.125"><text>$b</text></award></answer>"#;
+        request { "ti.value" = "0.33333" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "ti.value" = "a0.33333" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        request { "ti.value" = "x + 1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.25 }
+        request { "ti.value" = "true" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.125 }
+    }
+
+    case "an evaluation of a function is an answer's or an award's content" {
+        doenet r#"<function name="f">x^2</function>
+                  <answer name="a"><mathInput name="mi"/>$$f(2)</answer>
+                  <answer name="b"><mathInput name="mj"/><award>x+$$f(2)</award></answer>"#;
+        request { "mi.expr" = "4", "mj.expr" = "x+4" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+    }
+
+    // Its argument is the submitted response, of a plain function, which
+    // is inlined, and of any other.
+    case "a when evaluates a function" {
+        doenet r#"<function name="f">x^2</function><function name="g" symbolic="false">x^2</function>
+                  <mathInput name="mi"/>
+                  <answer name="a"><award><when>$mi = $$f(3)</when></award></answer>
+                  <answer name="b"><award><when>$$f($mi) = 81</when></award></answer>
+                  <answer name="c"><award><when>$$g($mi) = 81</when></award></answer>"#;
+        request { "mi.expr" = "9" }
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 0 }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        request { "mi.expr" = "5" }
+        expect { "a.credit" = 1, "b.credit" = 1, "c.credit" = 1 }
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0, "c.credit" = 0 }
+    }
+
+    case "a text never equals a math" {
+        doenet r#"<text name="t">x</text><answer name="a"><mathInput name="mi"/>
+                  <award><when>$mi = $t</when></award></answer>"#;
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
+    case "an answer that can't be built earns nothing, so its document has not full credit" {
+        doenet r#"<document name="d"><section name="s" aggregateScores>
+                  <answer><award><when><mathInput/> = 3</when></award></answer></section>
+                  <answer name="b"><mathInput name="mi"/>3</answer></document>"#;
+        diagnostics["cells-unsupported"]
+        expect { "s.creditAchieved" = 0, "d.creditAchieved" = 0 }
+        request { "mi.expr" = "3" }
+        act("b", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
     }
 }

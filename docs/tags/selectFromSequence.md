@@ -185,11 +185,9 @@ expectedFailures:
             - 'after the load: no error at "$s[3]"'
     cells:
         ref: "#3012"
-        reason: "a numToSelect read from a repeat's index is refused (cells-banned): an error box in each iteration"
+        reason: "an index past this iteration's count, and not past every count, has no info"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$s[2]"'
-            - 'after the load: no error at "$s[3]"'
 ```
 
 ```yaml case
@@ -268,15 +266,6 @@ doenetML: |
     <p>c<selectFromSequence name="t" from="1" to="1" withReplacement numToSelect="2.5"/>d $t.numItems</p>
     <p>e<selectFromSequence name="u" from="1" to="1" withReplacement numToSelect="2.4"/>f $u.numItems</p>
 expect: { shows: "ab 0 c1, 1, 1d 3 e1, 1f 2" }
-expectedFailures:
-    cells:
-        ref: "#3921"
-        reason: "a numToSelect below 0 or not whole is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.5\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.4\""'
 ```
 
 ## Leaving combinations out
@@ -377,23 +366,6 @@ doenetML: |
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
 # each list written bare is one combination, which leaves one order of two values
 expect: { shows: "«m» true «l» true x + y, x v, m" }
-expectedFailures:
-    cells:
-        ref: "#4637"
-        reason: "combinations of letters or maths read from references are refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - "after the load (variant 6): shows"
-            - "after the load (variant 7): shows"
-            - "after the load (variant 8): shows"
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"m\"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"l\"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"y\" length=\"2\"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"m\" step=\"9\"'
 ```
 
 ```yaml case
@@ -766,15 +738,6 @@ steps:
     - { do: setBoolean, name: f, value: true, expect: { shows: "[true] j j [j] [j]" } }
     - { do: typeText, name: t1, value: m, expect: { shows: "[true] j j [j] [j]" } }
     - { do: typeText, name: t2, value: p, expect: { shows: "[true] j j [j] [j]" } }
-expectedFailures:
-    cells:
-        ref: "#3861"
-        reason: "a <text> can't be made from a <selectFromSequence> (e0065), so the input bound to it is an error box, which takes no typing"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeText): shows"
-            - 'unexpected error doenet-e0065 at "<text extend=\"$b\" name=\"b2\"/>"'
-            - "after step 2 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
 ```
 
 ### selectFromSequence.display: the display settings act on the values drawn

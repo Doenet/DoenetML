@@ -148,17 +148,9 @@
                     "issue": 3998
                 },
                 {
-                    "diff": "dom:document",
-                    "issue": 3960
-                },
-                {
                     "diff": "dom:p",
                     "issue": 3680,
                     "note": "CORE-REQUESTS row 211, what remains: the answer is drawn now, but the <p> holding $ans is not, and its e0091 box is drawn at the document root with no message; types.md keeps its cells known failure #3680 for shows"
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
                 }
             ]
         },
@@ -326,18 +318,7 @@
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960,
-                    "note": "CORE-REQUESTS row 244: an answerless boxed section's heading is sent the completed color (var(--lightGreen)), where JS draws mainGray; until the core fixes it"
-                },
-                {
-                    "diff": "style:division:background-color",
-                    "issue": 3960,
-                    "note": "CORE-REQUESTS row 244: an answerless boxed section's heading is sent the completed color (var(--lightGreen)), where JS draws mainGray; until the core fixes it"
-                }
-            ]
+            "known": []
         },
         "lock-9160cd0e78": {
             "origin": "docs/reference/product.mdx:81",
@@ -398,12 +379,7 @@
         },
         "lock-b25302c6d2": {
             "origin": "cypress/tagSpecific/matrixinput.cy.js:10",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
+            "known": []
         },
         "lock-b770a95efd": {
             "origin": "docs/guides/accessible-activities.mdx:179",
@@ -416,19 +392,6 @@
         "lock-ba7f4cd260": {
             "origin": "docs/reference/column_matrix.mdx:70",
             "known": []
-        },
-        "lock-ca714701f7": {
-            "origin": "docs/reference/tally.mdx:160",
-            "known": [
-                {
-                    "diff": "dom:chart",
-                    "issue": 2922
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-d06ca38859": {
             "origin": "docs/reference/equilibriumCurve.mdx:23",
@@ -501,6 +464,19 @@
         "lock-105c8196df": {
             "origin": "principles/lists.md:4518",
             "known": []
+        },
+        "lock-ca714701f7": {
+            "origin": "docs/reference/tally.mdx:160",
+            "known": [
+                {
+                    "diff": "dom:chart",
+                    "issue": 2922
+                },
+                {
+                    "diff": "pixels",
+                    "issue": 3960
+                }
+            ]
         }
     }
 }

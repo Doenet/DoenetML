@@ -121,21 +121,19 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0071":
         "sends no componentType, makes, source, sourceIs (principles/choices.md)",
     "doenet-e0076":
-        "sends no component, first, firstKind, second, secondKind, suggestType, wrap (principles/lists.md)",
+        "sends them for a list of two components' types, or a written type and a component; none for a sort (whose kinds are its values'), a group, an empty list or content, which the entry words by what the core does not keep (principles/lists.md)",
     "doenet-e0078":
         "sends no componentType, how, parentType, source (principles/answers.md)",
     "doenet-e0081":
-        "sends no first, firstKind, reason, second, secondKind, suggestText (principles/lists.md)",
+        "sends none: the core names its items' value kinds, sorted, not the components or pieces the entry quotes (principles/lists.md)",
     "doenet-e0082": "sends no firstType, secondType (principles/types.md)",
     "doenet-e0083": "sends no attribute, source (principles/references.md)",
     "doenet-e0084": "sends no source (principles/references.md)",
     "doenet-e0091": "sends no source, what (principles/types.md)",
     "doenet-e0093":
-        "sends no branch, container, hasName, kind, name, ordinal, reference (principles/choices.md)",
+        "sends none where a case shows no one component, which the entry has no words for; elsewhere it sends them (principles/choices.md)",
     "doenet-e0094":
-        "sends no branch, container, firstType, hasName, kind, name, reference, secondType (principles/choices.md)",
-    "doenet-e0095":
-        "sends no branch, byReference, container, hasName, ordinals, ordinalsCount, reason, reference, withElse (principles/choices.md)",
+        "sends none where what the choice shows, by no name, changes its type (`$cc` with a `<conditionalContent>` in one case): the entry quotes a name there is none of; elsewhere it sends them (principles/choices.md)",
     "doenet-e0096": "sends no reference (principles/actions.md)",
     "doenet-e0098": "sends no hasItems, where (principles/answers.md)",
     "doenet-e0099":

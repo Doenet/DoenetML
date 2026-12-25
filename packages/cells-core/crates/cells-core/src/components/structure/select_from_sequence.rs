@@ -4,6 +4,7 @@ use super::combinations::{self, ComboEntry};
 use super::select_prime_numbers::order;
 use super::select_random_numbers::{draw_count, picks, plan_draws_avoiding};
 use crate::compile::api::*;
+use crate::compile::ir::Sel;
 use crate::components::define::*;
 use crate::components::values::typed_sequence::{
     SeqKind, TypedParams, choose, letter_run, letters_to_number, math_port, math_values_probed,
@@ -137,9 +138,11 @@ fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
                 .into(),
         ));
     };
-    let (from, step, length) = sequence_parameters(from, to, step, length).ok_or_else(|| {
-        Error::Unsupported("<selectFromSequence> with from, to, step and length all given".into())
-    })?;
+    let (from, step, length) =
+        sequence_parameters(from, to, step, length).ok_or_else(|| Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<selectFromSequence> with from, to, step and length all given".into(),
+        })?;
     if !(length.is_finite() && length >= 1.0 && length.fract() == 0.0) {
         return Err(Error::BadValue {
             attr: "length".into(),
@@ -166,7 +169,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n)?;
+    let (n, live) = picks(
+        ctx,
+        "numToSelect",
+        n,
+        false,
+        super::select_random_numbers::DRAWS_AT_ONCE,
+    )?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
     if live.is_some() && (!written.is_empty() || kind != SeqKind::Number) {
         return Err(Error::Unsupported(
@@ -209,7 +218,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx.warn_at_attribute(
             "coprime",
             COPRIME_ONE,
-            "coprime ignored since selecting only one number",
+            "`coprime` is ignored, because only one number is selected.",
             &[],
         );
         coprime = false;
@@ -235,8 +244,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // With `fixed` written (`fixed="false"`, `fixed="$f"`), a value drawn
     // takes a write, which its hold decides (INHERITANCE-2.3, #3892).
-    if ctx.written_attr_nodes("fixed").is_some() {
-        wiring.written_over_entries();
+    if ctx.fixed_written() {
+        wiring.written_over_entries(Leaf::Given(NO_VALUE, crate::dast::StrId::NONE));
     }
     let value = if n == 0 {
         Wire::absent()
@@ -270,10 +279,7 @@ fn avoid_numbers(
     exclude: &[Source],
 ) -> Result<Avoid> {
     let lit = Source::literal;
-    let domain = |reason: &str| Error::ChoiceDomain {
-        tag: "selectFromSequence".into(),
-        reason: reason.into(),
-    };
+    let domain = combinations::refused;
     let excluded: Option<Vec<f64>> = exclude.iter().map(lit).collect();
     let params = match (lit(from), lit(step), lit(to)) {
         (Some(f), Some(s), Some(t)) if s != 0.0 => Some((f, s, sequence_count(f, s, t))),
@@ -307,6 +313,7 @@ fn avoid_numbers(
             let merged = combinations::merged(lits);
             if combinations::too_many(&merged, listed, left.len() as f64, replace, n) {
                 return Err(domain(
+                    "doenet-e0044",
                     "Excluded over 70% of combinations in selectFromSequence",
                 ));
             }
@@ -322,11 +329,13 @@ fn avoid_numbers(
         let last = f + (count - 1.0) * s;
         if f.fract() != 0.0 || s.fract() != 0.0 || f <= 0.0 || last <= 0.0 {
             return Err(domain(
+                "doenet-e0041",
                 "Cannot select coprime combinations as not selecting positive integers.",
             ));
         }
         if combinations::gcd(&[f, s]) != 1.0 {
             return Err(domain(
+                "doenet-e0042",
                 "Cannot select coprime numbers. All possible values share a common factor. (Specified values of \"from\" or \"to\" must be coprime with \"step\".)",
             ));
         }
@@ -337,11 +346,13 @@ fn avoid_numbers(
     if let (Some((f, _, count)), Some(ex), Some(left)) = (params, &excluded, &left) {
         if count - ex.len() as f64 <= 1.0 && (f > 1.0 || ex.contains(&1.0)) && left.len() <= 1 {
             return Err(domain(
+                "doenet-e0043",
                 "Cannot select coprime combinations from a single number that is not 1.",
             ));
         }
         if !left.is_empty() && combinations::gcd(left) != 1.0 {
             return Err(domain(
+                "doenet-e0045",
                 "Could not select coprime numbers. All possible values share a common factor.",
             ));
         }
@@ -351,7 +362,8 @@ fn avoid_numbers(
 
 /// Its excludes, each piece a number or a reference, as a list writes
 /// them (with spaces), a reference to a static sequence its entries (ADR
-/// 0041, decision 9). Math (`2+1`, `2,`) is refused.
+/// 0041, decision 9), or math of references (`2$n`). Math without one
+/// (`2+1`, `2,`) is refused.
 fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<Vec<Source>> {
     ctx.list_entries(pieces, f64::INFINITY)?
         .into_iter()
@@ -365,10 +377,7 @@ fn exclude_sources(ctx: &mut PlanCtx<'_, '_>, pieces: Vec<ListPiece>) -> Result<
                         text,
                     })
             }
-            ListEntry::Math(_) => Err(Error::BadValue {
-                attr: "exclude".into(),
-                text: "math with a reference".into(),
-            }),
+            ListEntry::Math(id) => Ok(ctx.plan_expr(id)),
         })
         .collect()
 }
@@ -393,26 +402,44 @@ fn plan_typed(
     let written = attrs.r#type.as_deref().unwrap_or("").trim().to_string();
     let text = |ctx: &PlanCtx<'_, '_>, name: &str, source: &Option<Source>| match source {
         None => Ok(None),
-        Some(s) => ctx.source_text(s).map(Some).ok_or_else(|| {
-            Error::Unsupported(format!(
-                "<{tag} type=\"{written}\"> whose `{name}` is no literal"
-            ))
-        }),
+        Some(s) => (ctx.source_text(s))
+            .or_else(|| ctx.known_text(reference_of(s)?))
+            .map(Some)
+            .ok_or_else(|| {
+                Error::Unsupported(format!(
+                    "<{tag} type=\"{written}\"> whose `{name}` is no literal"
+                ))
+            }),
     };
     let length = match &attrs.length {
         None => None,
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(*v),
-        Some(_) => {
-            return Err(Error::Unsupported(format!(
-                "<{tag} type=\"{written}\"> whose `length` is no number"
-            )));
+        Some(s) => {
+            let known = reference_of(s)
+                .and_then(|p| ctx.known_text(p))
+                .and_then(|t| t.parse().ok());
+            Some(known.ok_or_else(|| {
+                Error::Unsupported(format!(
+                    "<{tag} type=\"{written}\"> whose `length` is no number"
+                ))
+            })?)
         }
     };
+    // The references whose text is read here, each read by the draw too: one
+    // a reader can change is refused where it is (CHOICES-2.3).
+    let refs = |s: &Option<Source>| -> Vec<RefId> { s.iter().filter_map(reference_of).collect() };
+    let (from_reads, step_reads) = (refs(&attrs.from), refs(&attrs.step));
+    let to_reads = [refs(&attrs.to), refs(&attrs.length)].concat();
+    let mut exclude_reads = Vec::new();
     let exclude = ctx
         .list_entries(attrs.exclude.clone(), f64::INFINITY)?
         .into_iter()
         .map(|entry| match entry {
             ListEntry::Text(_, text) => Ok(text),
+            ListEntry::Ref(p) if let Some(text) = ctx.known_text(p) => {
+                exclude_reads.push(p);
+                Ok(text)
+            }
             _ => Err(Error::Unsupported(format!(
                 "<{tag} type=\"{written}\"> excluding a value that is no literal"
             ))),
@@ -425,6 +452,24 @@ fn plan_typed(
         length,
         exclude,
     };
+    // A combination's references, each the text it names.
+    let mut combo_reads = Vec::new();
+    let combos: Vec<Vec<ComboEntry>> = combos
+        .into_iter()
+        .map(|combo| {
+            combo
+                .into_iter()
+                .map(|entry| {
+                    let read = match entry {
+                        ComboEntry::Ref(p) => ctx.known_text(p).map(|text| (p, text)),
+                        _ => None,
+                    };
+                    combo_reads.push(read.as_ref().map(|&(p, _)| p));
+                    read.map_or(entry, |(_, text)| ComboEntry::Text(text))
+                })
+                .collect()
+        })
+        .collect();
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let replace = attrs.withReplacement;
     // One letter drawn is a text, as the current core reads it: beside a
@@ -441,10 +486,10 @@ fn plan_typed(
                 ctx.error_not_boxing(e);
             }
             run.interned(ctx)?;
-            if 4 + run.exclude.len() > MAX_VEC_IN {
+            if 5 + run.exclude.len() > MAX_VEC_IN {
                 return Err(Error::Unsupported(format!(
                     "<{tag}> excluding more than {} values",
-                    MAX_VEC_IN - 4
+                    MAX_VEC_IN - 5
                 )));
             }
             let order = order(attrs.sort)?;
@@ -452,13 +497,15 @@ fn plan_typed(
             let numbers = run.numbers()?;
             avoid_typed(&combos, letters, numbers.len(), replace, n)?;
             let combos = combinations::sources(&combos, letters)?;
+            let combos = all_reading(&mut wiring, combos, &combo_reads);
             let picks = draws(&mut wiring, n, replace, order, combos, |w| {
                 let mut params = vec![
-                    constant(w, run.from),
-                    constant(w, run.step),
-                    constant(w, run.to()),
+                    reading(w, run.from, &from_reads),
+                    reading(w, run.step, &step_reads),
+                    reading(w, run.to(), &to_reads),
                 ];
                 params.extend(run.exclude.iter().map(|&x| constant(w, x)));
+                exclude_read(w, &mut params, &exclude_reads);
                 params
             });
             picks.into_iter().map(|p| run.of_port(p).into()).collect()
@@ -481,14 +528,20 @@ fn plan_typed(
             };
             avoid_typed(&combos, place, trees.len(), replace, n)?;
             let combos = combinations::sources(&combos, place)?;
+            let combos = all_reading(&mut wiring, combos, &combo_reads);
             let values: Vec<Port> = trees
                 .into_iter()
                 .map(|t| math_port(&mut wiring, t))
                 .collect();
             let m = values.len() as f64;
             let picks = draws(&mut wiring, n, replace, Order::Unsorted, combos, |w| {
-                let one = constant(w, 1.0);
-                vec![one, one, constant(w, m)]
+                let mut params = vec![
+                    reading(w, 1.0, &from_reads),
+                    reading(w, 1.0, &step_reads),
+                    reading(w, m, &to_reads),
+                ];
+                exclude_read(w, &mut params, &exclude_reads);
+                params
             });
             picks
                 .into_iter()
@@ -501,16 +554,71 @@ fn plan_typed(
         Wire::absent()
     } else {
         wiring.set_entries(entries);
+        // As a number drawn does (INHERITANCE-2.3, #3892).
+        if ctx.fixed_written() {
+            wiring.written_over_entries(match kind {
+                SeqKind::Letters => Leaf::missing_text(),
+                _ => Leaf::given_math(None),
+            });
+        }
         Wire::own(wiring.entry(0))
     };
     wiring.set_planned(Planned { value, hide });
     Ok(wiring)
 }
 
+/// The reference source `s` is, whole; None for any other.
+fn reference_of(s: &Source) -> Option<RefId> {
+    match s {
+        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+        _ => None,
+    }
+}
+
+/// The constant `v`, made from the text of what `refs` name: a port that
+/// reads each of them, so that one a reader can change is no constant, as
+/// one the draw reads itself is none (CHOICES-2.3).
+fn reading(wiring: &mut ElemWiring, v: f64, refs: &[RefId]) -> Port {
+    let value = wiring.hidden(Source::constant(v));
+    refs.iter().fold(value, |value, &p| {
+        let first = wiring.hidden(Source::constant(1.0));
+        let read = wiring.hidden(Source::reference(p));
+        wiring.hidden(Source::vector(
+            VecOp::Choose { n: 2 },
+            vec![first, value, read],
+        ))
+    })
+}
+
+/// Each of `sources`, a constant, reading what `refs` has in its place
+/// ([`reading`]).
+fn all_reading(
+    wiring: &mut ElemWiring,
+    sources: Vec<Source>,
+    refs: &[Option<RefId>],
+) -> Vec<Source> {
+    (sources.into_iter().zip(refs))
+        .map(|(s, r)| match (&s, r) {
+            (Source::Leaf(Leaf::Const(v)), Some(p)) => {
+                Source::Flow(Flow::Alias(Arg::Own(reading(wiring, *v, &[*p]))))
+            }
+            _ => s,
+        })
+        .collect()
+}
+
+/// Adds to a draw's parameters `params`, where `refs` name values it
+/// excludes, an exclude that reads them and is no value drawn: 0.
+fn exclude_read(wiring: &mut ElemWiring, params: &mut Vec<Port>, refs: &[RefId]) {
+    if !refs.is_empty() {
+        params.push(reading(wiring, 0.0, refs));
+    }
+}
+
 /// What the current core refuses before it draws letters or math avoiding
 /// `combos` (each entry the number `number` reads it as, ADR 0079):
 /// combinations excluding over 70% of the draws of `n` of `left` values.
-/// A combination naming a value by a reference is not supported here.
+/// A combination naming a value only a build knows is not supported here.
 fn avoid_typed(
     combos: &[Vec<ComboEntry>],
     number: impl Fn(&str) -> Option<f64>,
@@ -524,16 +632,17 @@ fn avoid_typed(
         .any(|e| matches!(e, ComboEntry::Ref(_)))
     {
         return Err(Error::Unsupported(
-            "<selectFromSequence excludeCombinations> naming letters or math by a reference".into(),
+            "<selectFromSequence excludeCombinations> naming letters or math not written as text"
+                .into(),
         ));
     }
     if let Some(lits) = combinations::literal(combos, number) {
         let merged = combinations::merged(lits);
         if combinations::too_many(&merged, left as f64, left as f64, replace, n) {
-            return Err(Error::ChoiceDomain {
-                tag: "selectFromSequence".into(),
-                reason: "Excluded over 70% of combinations in selectFromSequence".into(),
-            });
+            return Err(combinations::refused(
+                "doenet-e0044",
+                "Excluded over 70% of combinations in selectFromSequence",
+            ));
         }
     }
     Ok(())
@@ -622,7 +731,12 @@ fn one_pick(
 /// How many numbers its record draws (`numToSelect`): a reference to it
 /// among a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count("numToSelect", Attrs::of(record).numToSelect).ok()
+    draw_count(
+        "numToSelect",
+        Attrs::of(record).numToSelect,
+        super::select_random_numbers::DRAWS_AT_ONCE,
+    )
+    .ok()
 }
 
 #[cfg(test)]

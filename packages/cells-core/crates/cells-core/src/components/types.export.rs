@@ -153,6 +153,7 @@ const COMPARE_SETTINGS: &[&str] = &[
     "allowedErrorIsAbsolute",
     "includeErrorInNumberExponents",
     "numSignErrorsMatched",
+    "numPeriodicSetMatchesRequired",
     "caseInsensitiveMatch",
     "matchBlanks",
 ];
@@ -214,8 +215,10 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
             "splitSymbols",
             "parseScientificNotation",
             "feedbackText",
+            "feedbackCodes",
         ],
     ),
+    ("choice", &["feedbackCodes"]),
     ("award", COMPARE_SETTINGS),
     ("when", &["matchPartial"]),
     ("when", COMPARE_SETTINGS),
@@ -313,6 +316,7 @@ const READ_BY_NAME: &[(&str, &[&str])] = &[
         ],
     ),
     ("image", &["displayMode", "horizontalAlign"]),
+    ("legend", &["position"]),
     ("video", &["displayMode", "horizontalAlign"]),
     // Its mode, a setting read in the tick (ADR 0089).
     ("animateFromSequence", &["animationMode"]),
@@ -354,6 +358,7 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
         Some(AttrKind::Number { default } | AttrKind::Literal { default }) => {
             json!({ "name": name, "type": "number", "defaultValue": default })
         }
+        Some(AttrKind::Limit) => json!({ "name": name, "type": "number" }),
         Some(AttrKind::Scalar | AttrKind::Value | AttrKind::Content | AttrKind::Math) => {
             json!({ "name": name, "type": "math" })
         }
@@ -504,7 +509,13 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
     names.extend(t.combined_names());
     if let Some(list) = t.list() {
-        names.extend(list.names.iter().copied());
+        // A list's own entries are no property of it (LISTS-2.3).
+        names.extend(
+            list.names
+                .iter()
+                .copied()
+                .filter(|n| t.named_prop(n).is_some()),
+        );
         names.extend(list.sequences.iter().filter(|s| !list.unnamed.contains(s)));
         names.extend(list.point_sequences.iter().copied());
     }
@@ -514,12 +525,18 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         crate::components::derived::DERIVED
             .iter()
             .filter(|d| d.of_type(t) && d.name != crate::components::derived::OWN_HIDE)
+            .filter(|d| !d.echo.is_some_and(|echo| echo.drawn))
             .map(|d| d.name),
     );
     // An answer's responses, records a reference reaches by name
     // (ANSWERS-1.2), not props of its table.
     let records: &[&'static str] = if def.machinery == Some(crate::components::Machinery::Answer) {
-        &["currentResponses", "submittedResponses"]
+        &[
+            "currentResponses",
+            "submittedResponses",
+            "currentResponse",
+            "submittedResponse",
+        ]
     } else {
         &[]
     };

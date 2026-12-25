@@ -512,6 +512,10 @@ reference-no-referent = No se topo dingun referente para la referensia: `{ $refe
 
 reference-multiple-referents = Se toparon munchos referentes para la referensia: `{ $reference }`
 
+reference-names-nothing = No se topo dingun referente para la referensia: `{ $reference }`
+
+reference-names-several = Se toparon munchos referentes para la referensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formato no valido para el atributo { $attribute } de `<{ $componentType }>`.

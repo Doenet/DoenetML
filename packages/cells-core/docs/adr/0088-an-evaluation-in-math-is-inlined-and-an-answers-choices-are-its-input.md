@@ -184,3 +184,47 @@ was NaN everywhere. With `h` a formula on a domain, `g` forgot the domain.
   with none by its values alone, as the current core.
 - An evaluation is inlined only where the function's formula holds numbers
   by its elements' tags. Any other is an `<evaluate>`, no longer refused.
+
+## Amendment (2026-12-25): an evaluation inside a condition is read
+
+`<when>$mi = $$f(2)</when>` and `<when>$$f($mi) = 9</when>` were refused.
+A condition now reads an evaluation as math does: one of a plain function
+inlined, any other a leaf. A reference in its argument is the condition's
+own, so `$mi` there is the submitted response, not the input's value now.
+An evaluation is also the content of an `<answer>` or an `<award>`
+(`<answer>$$f(2)</answer>`), always as a leaf.
+
+## Amendment (2026-12-25): a math shows an evaluation as its value
+
+`docs/tags/function.md` (function.evaluate) settles what the first
+consequence above left: an evaluation is its value, simplified, wherever it
+is written, `<math>$$f(2)+1</math>` of `x^2+1` showing `5 + 1` (#4294).
+
+This replaces a maintainer's decision, decision 1 above (decision (d) of
+2026-11-26), for the places below. That one chose inlining when no planner
+could make an evaluation a leaf of an expression, and accepted that the
+texts differ. The amendment of 2026-12-17 made the leaf, for functions no
+formula inlines; the spec now has a case for the value; and the current core,
+as the Context says, puts the value in the expression. It is listed on #4057
+for the maintainers to object to.
+
+- In a `<math>` or an `<interval>` (`Flags::shows_evaluations`), and in a
+  `<boolean>` or a `<when>`, an evaluation is always the `<evaluate>` built
+  there, its value a leaf. So a list is its inputs (#4681), a wrong number of
+  them the blank with its warning, and it is read with `format`,
+  `splitSymbols` or `functionSymbols` as a reference is.
+  This replaces "inlined" in the amendment above for a condition: every
+  evaluation there is a leaf, a reference in its argument still the
+  condition's own, so an award's reads the submitted response.
+- One written in an attribute is an `<evaluate>` built there too, of any
+  function (`radius="$$f(1)"`, `hide="$$f(1)=1"`), a case's condition's the
+  choice's.
+- Elsewhere (coordinates, a function's formula) a plain one is still inlined:
+  its value shows simplified, and it costs no component.
+- PLACEMENT-1.1 is no longer on hold: a condition reads an evaluation, of any
+  function.
+- A tuple is one input where an evaluation is inlined too (LISTS-1.7).
+- The cost, over 10,000 maths of one evaluation each, inlined and then built:
+  a load 12.4 s and 2.2 s (inlining was quadratic), its peak 55 and 170 MB,
+  a tick that changes them all 0.4 and 27 ms. At 1,000 a load is 0.18 s either
+  way, and a tick 0.05 and 2 ms: the value is computed by the engine.

@@ -388,12 +388,6 @@ expect:
         m: { shortDescription: A }
         c: { shortDescription: C }
         n: { shortDescription: A }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "an input's own short description is sent empty"
-        fails:
-            - "after the load: renders n: shortDescription"
 ```
 
 ```yaml case
@@ -501,14 +495,6 @@ expect:
         g: { shortDescription: From setup }
         h: { shortDescription: From setup }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4222"
-        reason: "the reference is drawn as text in the graph, and the graph is sent no short description; each graph is reported"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders g: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
 ```
 
 ```yaml case
@@ -523,14 +509,6 @@ expect:
         i: { shortDescription: From setup }
         j: { shortDescription: From setup }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4222"
-        reason: "the reference is drawn as text beside the image, which is named by nothing; each image is reported, the one named by the extend too"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders i: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
 ```
 
 ```yaml case
@@ -550,13 +528,6 @@ expectedFailures:
         fails:
             - "after the load: renders ti: shortDescription"
             - 'after the load: unexpected warning doenet-w0107 at "$sd"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
-    cells:
-        ref: "#4222"
-        reason: "the reference becomes the input's value, and the input is reported"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders ti: shortDescription"
             - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
@@ -599,13 +570,6 @@ expectedFailures:
             - 'after the load: no warning at "$sd"'
             - 'after the load: no warning at "$sd2"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>Say $sd now, $sd2 too.</p>"'
-    cells:
-        ref: "#4222"
-        reason: "the references are drawn as text, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$sd"'
-            - 'after the load: no warning at "$sd2"'
 ```
 
 ## Boxes
@@ -662,19 +626,6 @@ expectedFailures:
         reason: "no error box follows a tag with an attribute in error"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4221"
-        reason: "the attribute is taken as the short description, or ignored, with no error"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders g: shortDescription"
-            - "after the load: renders i: shortDescription"
-            - "after the load: renders ti: shortDescription"
-            - "after the load: renders a: shortDescription"
-            - 'after the load: no error at "shortDescription=\"graph attr\""'
-            - 'after the load: no error at "shortDescription=\"image attr\""'
-            - 'after the load: no error at "shortDescription=\"input attr\""'
-            - 'after the load: no error at "shortDescription=\"answer attr\""'
 ```
 
 ### shortDescription.description-attribute: the old `description` attribute is a short description, with a warning

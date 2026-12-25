@@ -40,7 +40,10 @@ impl<'c> Stamp<'c> {
             self.wait_for_collects(t, e);
             return false;
         }
+        let outer = std::mem::take(&mut self.items);
         let referent = plan.extend.and_then(|p| self.extend_referent(p, t, e));
+        // One of several by the position of an iteration (`$c[$i]`).
+        let items = std::mem::replace(&mut self.items, outer).count;
         let Some((referent, label)) = referent else {
             self.element_ports(t, e, plan.props.len());
             return true;
@@ -73,8 +76,16 @@ impl<'c> Stamp<'c> {
         self.copy_shape(Comp::Elem(t, e), referent);
         for pi in 0..n {
             let (s, target) = (self.g.port(t, e, pi), self.slot(referent, pi));
+            let target = self.as_expr(target, (t, e), pi, &label);
             self.set(s, Def::Alias(target));
             self.label(s, target, &label);
+        }
+        if items > 1
+            && let Some(p) = plan.extend
+        {
+            let outer = std::mem::take(&mut self.items);
+            self.place_later(t, p, Comp::Elem(t, e), items);
+            self.items = outer;
         }
         // A flag written on the copy that holds it always is its own, as
         // the build keeps it (#4557).
@@ -120,12 +131,109 @@ impl<'c> Stamp<'c> {
         matches!(at, At::Comp(Comp::Elem(rt, re)) if self.waiting.contains(&(rt, re)))
     }
 
+    /// Place `$ref` child `id` of template `t` ([`Self::place_one`]); where
+    /// it names one of several things by the position of an iteration
+    /// (`$c[$i]`), each of the others too, in later iterations
+    /// (`over_items`).
+    pub(super) fn place(&mut self, t: TemplateId, id: RefChildId) {
+        let outer = std::mem::take(&mut self.items);
+        self.place_one(t, id);
+        let count = std::mem::take(&mut self.items).count;
+        if count > 1
+            && let RefChildPlan::Ref(p) =
+                self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
+        {
+            self.place_later(t, p, Comp::Made(self.ref_children[&(t, id)]), count);
+        }
+        self.items = outer;
+    }
+
+    /// Give each port of `made`, placed as what plan `p` names in the first
+    /// iteration, its definitions in later ones: the same of each of the
+    /// `count` things it names one of.
+    fn place_later(&mut self, t: TemplateId, p: RefId, made: Comp, count: usize) {
+        let item = |this: &mut Self, at: usize| {
+            this.items = Items {
+                at: Some(at),
+                count: 0,
+            };
+            match this.resolve(p, t) {
+                (At::Comp(c), _, label) => Some((c, label)),
+                _ => None,
+            }
+        };
+        let Some((first, _)) = item(self, 0) else {
+            return;
+        };
+        let n = self.n_public(made);
+        for at in 1..count {
+            let Some((other, label)) = item(self, at) else {
+                continue;
+            };
+            for pi in 0..n {
+                let s = self.slot(made, pi);
+                let def = match made {
+                    // A copy of a list type reads the referent's ports.
+                    Comp::Elem(t, e) if self.has_port(other, pi) => {
+                        let read = self.slot(other, pi);
+                        Some(Def::Alias(self.as_expr(read, (t, e), pi, &label)))
+                    }
+                    _ => self.def_over(s, first, other, 8),
+                };
+                if let Some(def) = def {
+                    for &read in def.reads() {
+                        self.label(s, read, &label);
+                    }
+                    self.g.later.push((s, def));
+                }
+            }
+            // A longer list's entries past the first's, with its last port.
+            for pi in self.n_public(first)..self.n_public(other) {
+                let (s, read) = (self.slot(made, n - 1), self.slot(other, pi));
+                self.label(s, read, &label);
+                self.g.later.push((s, Def::Alias(read)));
+            }
+        }
+    }
+
+    /// The definition of node `s` with every read of a port of `from` one of
+    /// the same port of `to`, through the values it reads; none where it
+    /// reads no port of `from`.
+    fn def_over(&mut self, s: GraphNode, from: Comp, to: Comp, depth: u32) -> Option<Def> {
+        let mut def = self.g.defs[s.index()].clone();
+        let mut reads = def.reads().to_vec();
+        let mut changed = false;
+        for read in &mut reads {
+            let over = match self.comp_of(*read) {
+                Some((c, pi)) if c == from => (self.has_port(to, pi)).then(|| self.slot(to, pi)),
+                None if depth > 0 => {
+                    let t = self.g.nodes[read.index()].template;
+                    self.def_over(*read, from, to, depth - 1)
+                        .map(|def| self.value(t, def))
+                }
+                _ => None,
+            };
+            if let Some(over) = over {
+                (*read, changed) = (over, true);
+            }
+        }
+        if !changed {
+            return None;
+        }
+        match &mut def {
+            Def::Alias(n) | Def::VecOut(n, _) => *n = reads[0],
+            Def::Op(op) => def = Def::op(**op, reads),
+            Def::Unset | Def::Given(_) | Def::Const(_) => {}
+        }
+        Some(def)
+    }
+
     /// Place `$ref` child `id` of template `t`: the missing value is a
     /// number holding it; a prop is a number or a text aliasing it; a
     /// whole component is a copy aliasing its public ports, or for an
     /// input not read through an iteration the value type it reads as,
     /// each port aliasing the input's of that name.
-    pub(super) fn place(&mut self, t: TemplateId, id: RefChildId) {
+    fn place_one(&mut self, t: TemplateId, id: RefChildId) {
         let RefChildPlan::Ref(p) =
             self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
         else {
@@ -145,6 +253,22 @@ impl<'c> Stamp<'c> {
         // is one value.
         let entries = !self.c.plans.refs[p.index()].entries.is_empty()
             || self.c.plans.refs[p.index()].then.is_some();
+        // What an index from a value names whole (`$r[$i]`), or a list of it:
+        // a stand-in for whichever item it is, as the build has it.
+        let (at, label) = match at {
+            At::Chosen { .. }
+                if !entries
+                    && prop.is_none_or(|rp| {
+                        rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
+                    }) =>
+            {
+                match self.chosen_component(at, &label, t, Comp::Made(m)) {
+                    at @ At::Chosen { .. } => (at, label),
+                    at => (at, Label::new()),
+                }
+            }
+            at => (at, label),
+        };
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.c.plans.refs[p.index()]
@@ -306,7 +430,7 @@ impl<'c> Stamp<'c> {
                         }
                     }
                 }
-                let rows = self.rows_of(Comp::Made(m), t, &[]);
+                let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                 if !rows.is_empty() {
                     self.g.made[m as usize].children = rows;
                 }
@@ -345,12 +469,14 @@ impl<'c> Stamp<'c> {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);
+                self.count_coords(m, prop.of, t);
             }
             // An entry of a sort of points shows as that point (#4313).
             (at, Some(prop)) if point_entry => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);
+                self.count_coords(m, prop.of, t);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (at, Some(prop)) if !entries && prop.is_pair() => {
@@ -367,6 +493,9 @@ impl<'c> Stamp<'c> {
                 let ty = Role::ListPoint.ty();
                 self.place_value(m, ty);
                 self.made_point(m, &targets, &label);
+                if !counted && targets.len() == 2 {
+                    self.count_coords(m, prop.of, t);
+                }
                 if let Some(n) = ty.prop_index("numDimensions").filter(|_| counted) {
                     let s = self.slot(Comp::Made(m), n);
                     let live = self.or_missing(live);
@@ -473,13 +602,6 @@ impl<'c> Stamp<'c> {
                     return;
                 };
                 let rt = self.component_type(referent);
-                if rt.def().flags.not_extendable {
-                    self.fail(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        rt.tag()
-                    )));
-                    return;
-                }
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
                 // response, #4016).
@@ -499,6 +621,23 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => String::new(),
                     };
                     self.fail(Error::SeveralResponses(name));
+                    return;
+                }
+                // Its value is no copy of it (REFERENCES-1.3).
+                // A case is no component (REFERENCES-1.9): its name alone names
+                // nothing, whatever it tells about its condition.
+                if rt.plays(Role::CaseCondition) {
+                    self.fail(Error::UnknownName(self.display()));
+                    return;
+                }
+                if rt.def().flags.not_extendable && (through_iteration || reads_as.is_none()) {
+                    self.fail(Error::BannedFor {
+                        reason: "names",
+                        message: format!(
+                            "copying a whole <{}>: reference its interface names instead",
+                            rt.tag()
+                        ),
+                    });
                     return;
                 }
                 // A list over a value in an iteration or a pick is its value
@@ -543,9 +682,11 @@ impl<'c> Stamp<'c> {
                         }
                         // A copy of a list has rows of its own over its
                         // entries.
-                        let rows = self.rows_of(Comp::Made(m), t, &[]);
+                        let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                         if !rows.is_empty() {
                             self.g.made[m as usize].children = rows;
+                        } else if rt.holds_list_points() {
+                            self.point_copies.push((m, referent, t));
                         }
                         // A copy of a collect holds copies of what it
                         // gathers, as the build makes them (CORE-REQUESTS
@@ -597,6 +738,30 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// Gives made point `m`, whose two coordinates a component of type `of`
+    /// gives, no coordinates while both are missing, as the build's
+    /// `count_coords` does.
+    fn count_coords(&mut self, m: u32, of: ComponentType, t: TemplateId) {
+        let ty = Role::ListPoint.ty();
+        if of.gives_its_own_points() {
+            return;
+        }
+        if let ([x, y], Some(n)) = (&ty.entry_ports()[..], ty.prop_index("numDimensions")) {
+            let at = |b: &Self, pi| b.slot(Comp::Made(m), pi);
+            let (x, y, n) = (at(self, *x), at(self, *y), at(self, n));
+            let count = self.coord_count(x, y, t);
+            self.set(n, count);
+        }
+    }
+
+    /// How many coordinates a point of `x` and `y` that may be none has:
+    /// two, and none while both are missing.
+    pub(super) fn coord_count(&mut self, x: GraphNode, y: GraphNode, t: TemplateId) -> Def {
+        let either = self.op(t, OpSpec::BlankTo, vec![x, y]);
+        let two = self.constant(2.0);
+        Def::op(GraphOp::Spec(OpSpec::BlankWith), vec![either, two])
+    }
+
     /// Made component `m`, placed: of `component_type`, with `n` new
     /// ports.
     /// Place a `$ref` child shown as a value of `component_type`: every
@@ -632,7 +797,7 @@ impl<'c> Stamp<'c> {
 
     /// A copy of component `c` in template `t`: of its type, each public
     /// port aliasing `c`'s, unlabelled.
-    fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
+    pub(super) fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
         let n = self.n_public(c);
         let m = self.make(self.component_type(c), t, n, MadeKind::Alias);
         self.copy_shape(Comp::Made(m), c);
@@ -751,7 +916,17 @@ impl<'c> Stamp<'c> {
         // The cases what it gathers sits in, by whether each is shown.
         let mut gates: Vec<GraphNode> = Vec::new();
         match at {
-            At::Comp(root) => self.descendants(root, component_type, &mut found, &mut gates),
+            At::Comp(root) => {
+                self.descendants(root, component_type, &mut found, &mut gates);
+                // A container named in a case (`$cc.g`) is gathered from
+                // while the case is shown.
+                if !found.is_empty()
+                    && let Some(case) = self.case_naming(from, root)
+                    && !gates.contains(&case)
+                {
+                    gates.push(case);
+                }
+            }
             At::Iter(s) => {
                 for root in self.root_children(s) {
                     if self.component_type(root) == component_type {
@@ -767,9 +942,10 @@ impl<'c> Stamp<'c> {
             )),
         }
         if let Some(tag) = self.unlike_layout(at, component_type) {
-            self.fail(Error::Unsupported(format!(
+            let error = Error::Unsupported(format!(
                 "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
-            )));
+            ));
+            self.need_live_lists(&found, error);
             return;
         }
         // At most `maxNumber`, where no iteration or case decides which: a
@@ -790,7 +966,7 @@ impl<'c> Stamp<'c> {
                 true => {
                     let copy = self.copy_of(f, t);
                     // One of a list has rows of its own over its entries.
-                    let rows = self.rows_of(copy, t, &[]);
+                    let rows = self.rows_of(copy, t, &[], &[]);
                     if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
                         self.g.made[m as usize].children = rows;
                     }
@@ -877,6 +1053,24 @@ impl<'c> Stamp<'c> {
         self.collected.insert((t, e), (copies, follows));
     }
 
+    /// Whether the case reference `from` reads `root` in is shown, when it
+    /// reads it through one ([`Step::InOption`]).
+    fn case_naming(&self, from: RefId, root: Comp) -> Option<GraphNode> {
+        let c = self.c;
+        let steps = &c.plans.refs[from.index()].steps;
+        let b = steps.iter().rev().find_map(|s| match s {
+            Step::InOption(b) => Some(*b),
+            _ => None,
+        })?;
+        let (ct, ce) = c.plans.templates[b.index()].parent?;
+        self.children(Comp::Elem(ct, ce)).into_iter().find_map(|k| {
+            let active = self.component_type(k).gate_prop()?;
+            self.children(k)
+                .contains(&root)
+                .then(|| self.slot(k, active))
+        })
+    }
+
     /// Refuses each element that read collect `e` of template `t` as a
     /// fixed count of points ([`GatheredCount`]) where it gathers other than
     /// that many, or as many as a repeat not around it makes, or a case
@@ -938,6 +1132,37 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// Fail with `otherwise` unless the next compile can give each of the
+    /// lists `lists` a live length: one written with its items, or an
+    /// extend of one, of a type that has a capped list.
+    pub(super) fn need_live_lists(&mut self, lists: &[Comp], otherwise: Error) {
+        let mut cap = Vec::new();
+        for &c in lists {
+            let mut c = c;
+            while let Some(&of) = self.copy_origin.get(&c) {
+                c = of;
+            }
+            let ty = self.component_type(c);
+            // One with a live length already.
+            if ty.live_len().is_some() {
+                continue;
+            }
+            let node = match c {
+                Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).node,
+                Comp::Made(_) => NodeId::NONE,
+            };
+            if node == NodeId::NONE || crate::components::values::list::capped_of(ty).is_none() {
+                self.fail(otherwise);
+                return;
+            }
+            cap.push(node);
+        }
+        self.fail(Error::NeedLiveLists {
+            cap,
+            otherwise: Box::new(otherwise),
+        });
+    }
+
     /// The tag of a list among what a collect of `listed` gathers from,
     /// `at`, that is laid out another way than they are
     /// ([`laid_out_otherwise`](crate::components::values::list::laid_out_otherwise)):
@@ -993,6 +1218,9 @@ impl<'c> Stamp<'c> {
                     let ty = Role::ListPoint.ty();
                     let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
                     self.made_point(pt, &[x, y], &label);
+                    if let Some(rp) = self.c.plans.refs[from.index()].prop {
+                        self.count_coords(pt, rp.of, t);
+                    }
                     kids.push(Comp::Made(pt));
                 }
             }
@@ -1094,7 +1322,7 @@ impl<'c> Stamp<'c> {
                 held.push((self.slot(comp, pi), comp, pi));
             }
         }
-        held.sort_unstable_by_key(|h| h.0);
+        held.order_by_key(|h| h.0);
         // Whose a target is: that of the end of its aliases, as the build
         // resolves a reference straight to the port it names (#4557: a
         // `fixed` extend's alias through a reference node to its source's
@@ -1237,7 +1465,7 @@ impl Stamp<'_> {
                 self.set(s, Def::Alias(past));
             }
         }
-        let rows = self.rows_of(Comp::Made(m), t, &[]);
+        let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
         if !rows.is_empty() {
             self.g.made[m as usize].children = rows;
         }

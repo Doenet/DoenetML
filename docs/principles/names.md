@@ -367,10 +367,9 @@ error), #1499 (an index past the end of a list whose length can change is silent
 action's target with an index after a property, an index then a property, a vector's value), #2854
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
 matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
-the iteration, not by its value), #4545 (the cells core refuses a second index into nested tuples),
-#4546 (an index after an entry of a list of points is a silent blank), #4547 (an index into one
-value is ignored), #4549 (an entry of a matrix input takes no change), #4551 (an index after an
-answer's one response is refused), #4572 (a `<callAction>` that moves a point, named through an
+the iteration, not by its value), #4546 (an index after an entry of a list of points is a silent
+blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response is
+refused), #4572 (a `<callAction>` that moves a point, named through an
 extend or a copy too, is a warning, `w0102`).
 
 **Cases.**
@@ -715,12 +714,6 @@ steps:
     - { do: typeMath, name: w3, value: '7', expect: {} }
     - { do: typeMath, name: w4, value: 'x', expect: {} }
     - { do: typeMath, name: w5, value: '5', expect: { showsOf: [{ name: q, shows: '1 7 3 4|1 2 3 x|1 2 5 4' }] } }
-expectedFailures:
-    cells:
-        ref: "#4545, #4549, #4550"
-        reason: "a second index into nested tuples is refused, an entry of a matrix input takes no change, and a change to a matrix is lost at a reload"
-        fails:
-            - 'after step 5 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -735,16 +728,6 @@ steps:
     - { do: drag, name: P, to: [5, 6], expect: {} }
     - { do: drag, name: Q, to: [5, 6], expect: {} }
     - { do: drag, name: R, to: [7, 8], expect: { showsOf: [{ name: p, shows: '(((5, 6), 3), 4)|(5, 6), 3|(7, 8), 3' }] } }
-expectedFailures:
-    cells:
-        ref: "#4545, #4548, #4378, #3462"
-        reason: "an index into nested tuples is refused, only one of two writes to a list entry is kept, and it is lost at a reload"
-        fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 3 (drag): p shows'
-            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
 ```
 
 ```yaml case
@@ -1252,17 +1235,6 @@ expect: { showsOf: [{ name: btn, shows: "A B C D" }] }
 steps:
     - { do: click, name: cw1, expect: { shows: "10 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
     - { do: click, name: cw2, expect: { shows: "20 (1, 2) W (1, 2) W (1, 2) W A B C D" } }
-expectedFailures:
-    cells:
-        ref: "#4572"
-        reason: "movePoint is not an action of a point: a warning (w0102) at load"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca1\" target=\"$p1.Q\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca2\" target=\"$s.p2.Q\"'
 ```
 ```yaml case
 name: an index from an input picks a list's entry in a number and a math, directly or through a formula, rounded
@@ -1711,15 +1683,6 @@ steps:
       value: "2"
       expect:
           shows: "[2] 3.1416 2 2 2 2 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 2, 3.1416 1, 3 1, 3 a, 2 a, 2 (1, 2) (1, 2) 2, 3.1416 (1, 2) 1, 2 1, 2 1, 2 3.1416 3.1416 3 2 (1, 2) 3.1416 (1, 2) 2, 3.1416 3.1416, 2, 3.1416 3.1416 3.1416 3.1416 x x x x x"
-expectedFailures:
-    cells:
-        ref: "#4437, #3015"
-        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$r[2].d.h"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[2].d.h"'
 ```
 
 ```yaml case
@@ -1772,17 +1735,6 @@ expect: { shows: "[false] x, 2 x ＿ | ＿" }
 steps:
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] x, 2 x x, 2 x x | x" } }
     - { do: setBoolean, name: b, value: false, expect: { shows: "[false] x, 2 x ＿ | ＿" } }
-expectedFailures:
-    cells:
-        ref: "#4437, #4663"
-        reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet), and the copy of the list in the case shows nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cc.d.h"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cc.d.h"'
 ```
 
 ```yaml case
@@ -1846,43 +1798,24 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[3].d.h"'
             - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
     cells:
-        ref: "#4437, principles-alignment.md §4.3"
-        reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), and no value-driven diagnostic: an index past a repeat's end from an input reports nothing"
+        ref: "principles-alignment.md §4.3"
+        reason: "no value-driven diagnostic: an index that may pass a repeat's end says so while it does not"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$r[3].d.h"'
-            - 'after the load: no info at "$r[3].dd.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[3].dd.h"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): no info at "$r[3].d.h"'
-            - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): no info at "$r[3].d.h"'
-            - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - "after step 6 (reload): shows"
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
+            - 'after step 6 (reload): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].dd.h"'
 ```
 
@@ -2094,8 +2027,8 @@ expectedFailures:
             - 'after the load: no error at "$xmin"'
             - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
     cells:
-        ref: "#4463"
-        reason: "the module attribute is blank, not its own value"
+        ref: "#4797"
+        reason: "an error box follows the module, as DIAGNOSTICS-1.2 says of an attribute in error"
         fails:
             - "after the load: shows"
 ```
@@ -2323,12 +2256,6 @@ expect:
         viaInnerPoint: { coords: [2, 3] }
     diagnostics:
         - { level: warning, marks: $viaBoolean }
-expectedFailures:
-    cells:
-        ref: "#3372"
-        reason: "a point read inside a number in a label is an arity error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<number>$viaNumber</number>"'
 ```
 
 ```yaml case
@@ -2341,12 +2268,6 @@ expect:
     # `<section>` a `<label>` doesn't take, would satisfy it too, and this check would change.
     diagnostics:
         - { level: error, marks: $a }
-expectedFailures:
-    cells:
-        ref: "#3334"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "$a"'
 ```
 
 
@@ -2371,13 +2292,6 @@ expect:
         - { level: error, marks: "$s[2]", code: doenet-e0005 }
         - { level: error, marks: "$s[1]", code: doenet-e0005 }
         - { level: error, marks: "$t[1]", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4639"
-        reason: "an exclude written as a math with a reference is refused as an attribute value (cells-bad-attribute-value)"
-        fails:
-            - 'after the load: no error at "$t[1]"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"2$t[1]\""'
 ```
 
 ```yaml case
@@ -2468,7 +2382,7 @@ expectedFailures:
         reason: "a collect of sections is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
+            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"section\\\"\""
 ```
 
 ```yaml case
@@ -2526,12 +2440,6 @@ expect:
         - { level: error, marks: $i }
         - { level: error, marks: "$g[$j]" }
         - { level: error, marks: $j }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the index after a group of several is an error of its own, so the index in it is not read"
-        fails:
-            - 'after the load: no error at "$j"'
 ```
 
 ---
@@ -2760,12 +2668,6 @@ doenetML: <list name="pl" type="point"><point>(<math>$pl[1].y</math>, 5)</point>
 expect:
     diagnostics:
         - { level: error, marks: "$pl[1].y", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4431"
-        reason: "no cycle: the point is (5, 5), with no error"
-        fails:
-            - 'after the load: no error at "$pl[1].y"'
 ```
 
 ```yaml case

@@ -14,8 +14,8 @@ impl Planning<'_> {
     /// point a drag writes, or `$P`, which a drag moves), else under
     /// `extend` the referent's, else the origin, given. With no graph
     /// above it nothing draws or drags it, so it stays not given, a
-    /// constant that costs no state (ADR 0019); its `anchor` is still
-    /// read, so the attribute is accepted. A copy that aliases
+    /// constant that costs no state (ADR 0019), unless a reference names an
+    /// `anchor`; its `anchor` is still read, so the attribute is accepted. A copy that aliases
     /// its referent's props (a bare copy, a clone) keeps them.
     pub(super) fn plan_anchor(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Elem {
@@ -39,9 +39,30 @@ impl Planning<'_> {
         let attr = (node != NodeId::NONE)
             .then(|| d.attr(node, "anchor"))
             .flatten();
+        // One the DoenetML shows is no point of the plane (`x`, `(1,2,3)`)
+        // is an error at it, and as if not written (DIAGNOSTICS-2.8, #3488).
+        let attr = match attr {
+            Some(a) if self.anchor_named || self.rd.under_graph(t, e) => {
+                match (
+                    self.rd.plan_point_attr(&mut self.ar, t, scope, a),
+                    self.rd.attr_text(a),
+                ) {
+                    (Err(Error::BadMath { .. }), Some(text)) => {
+                        let error = Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        };
+                        self.ar.error_at(node, &error);
+                        None
+                    }
+                    (given, _) => Some(given?),
+                }
+            }
+            _ => None,
+        };
         let coords: [Source; 2] = match attr {
-            _ if !self.rd.under_graph(t, e) => return Ok(()),
-            Some(a) => match self.rd.plan_point_attr(&mut self.ar, t, scope, a)? {
+            _ if !self.anchor_named && !self.rd.under_graph(t, e) => return Ok(()),
+            Some(given) => match given {
                 // A math (an input's, `anchor="$ai"`): its `x` and `y`,
                 // its tuple's first and second entries, the blank where it
                 // holds no tuple (#3488).

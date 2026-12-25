@@ -10,6 +10,7 @@
 //! `expr_of`, [`TextKind`](crate::components::TextKind), ...) until planners read them.
 
 use super::{ComponentType, TypeDecl};
+use crate::order::InOrder as _;
 
 /// What a prop is to an author.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,6 +42,8 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "xCriticalPoints",
     "yCriticalPoints",
     "curvatureChangePoints",
+    "controlVectors",
+    "controlPoints",
     // A best-fit line's.
     "data",
 ];
@@ -257,8 +260,6 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("xmax", Is(C::Number)),
     ("ymin", Is(C::Number)),
     ("ymax", Is(C::Number)),
-    ("xscale", Is(C::Number)),
-    ("yscale", Is(C::Number)),
     // A function's.
     ("variable", Is(C::Math)),
     ("domainMin", Is(C::Number)),
@@ -271,6 +272,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("xCriticalPoints", Is(C::Math)),
     ("yCriticalPoints", Is(C::Math)),
     ("curvatureChangePoints", Is(C::Math)),
+    ("controlVectors", Is(C::Math)),
+    ("controlPoints", Is(C::Math)),
     ("numXCriticalPoints", Is(C::Integer)),
     ("numYCriticalPoints", Is(C::Integer)),
     ("numCurvatureChangePoints", Is(C::Integer)),
@@ -379,7 +382,7 @@ fn common(name: &str) -> Option<PropType> {
     let sorted = SORTED.get_or_init(|| {
         let mut v = COMMON.to_vec();
         // The first of a name, as `find` read it.
-        v.sort_by_key(|&(n, _)| n);
+        v.order_by_key(|&(n, _)| n);
         v.dedup_by_key(|&mut (n, _)| n);
         v
     });
@@ -490,7 +493,6 @@ impl ComponentType {
             | NumberedDisplayMath
             | Stack
             | Row
-            | Legend
             | Em
             | Alert
             | Term
@@ -541,10 +543,9 @@ impl ComponentType {
             | Point
             | Endpoint
             | EquilibriumPoint
-            | ConstrainToInterior
             | ConstrainToAngles
-            | AttractToAngles
-            | BezierControls => &[],
+            | AttractToAngles => &[],
+            BezierControls => &[("alwaysVisible", Is(Boolean))],
             ControlVectors => &[("direction", Is(Text)), ("pointNumber", Is(Number))],
             // parsons group
             Parsons => &[
@@ -584,9 +585,13 @@ impl ComponentType {
                 ("currentResponses", ListOf(Text)),
                 ("submittedResponses", ListOf(Text)),
             ],
+            // Lower-cased (`upperright`).
+            Legend => &[("position", Is(Text))],
             Matching => &[
                 ("numPremises", Is(Integer)),
                 ("numResponses", Is(Integer)),
+                ("activePremises", Is(Integer)),
+                ("activeResponses", Is(Integer)),
                 ("responseOrder", Is(Math)),
                 ("allowMultipleMatches", Is(Boolean)),
                 ("showItemFeedback", Is(Boolean)),
@@ -603,6 +608,8 @@ impl ComponentType {
                 ("matchState", ListOf(Integer)),
                 ("currentResponses", ListOf(Math)),
                 ("submittedResponses", ListOf(Math)),
+                ("currentState", ListOf(Integer)),
+                ("submittedState", ListOf(Integer)),
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
@@ -668,7 +675,7 @@ impl ComponentType {
                 ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
-                ("width", Is(Number)),
+                ("width", Is(Text)),
                 ("displayXAxis", Is(Boolean)),
                 ("displayYAxis", Is(Boolean)),
                 ("displayXAxisTicks", Is(Boolean)),
@@ -1000,6 +1007,7 @@ impl ComponentType {
                 ("clampedIndex", Is(Integer)),
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
+                ("items", ListOf(Number)),
                 ("value", Is(Number)),
                 // Its sizes, as written (slider.drawn).
                 ("width", Is(Text)),
@@ -1053,7 +1061,11 @@ impl ComponentType {
                 ("valueChanged", Is(Boolean)),
                 ("minComponentWidth", Is(Integer)),
             ],
-            MatrixInput | BoundMatrixInput => &[("value", Is(Math)), ("valueChanged", Is(Boolean))],
+            MatrixInput | BoundMatrixInput => &[
+                ("value", Is(Math)),
+                ("valueChanged", Is(Boolean)),
+                ("minComponentWidth", Is(Integer)),
+            ],
             MatrixInputRow | SpreadsheetGrid => &[],
             // Its places' texts, as the grid's formulas read them (#2970).
             SpreadsheetRow => &[("packedTexts", Is(Text))],
@@ -1205,7 +1217,7 @@ impl ComponentType {
                 ("points", ListOf(Point)),
                 // `y = m x + k`, and its variables as a line's.
                 ("equation", Is(Math)),
-                ("variables", Is(Math)),
+                ("variables", ListOf(Math)),
             ],
             Line => &[
                 ("basedOnDirection", Is(Boolean)),
@@ -1213,9 +1225,8 @@ impl ComponentType {
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
-                // Its equation's variables, `x` and `y` unless written: one
-                // math list, as a spreadsheet's hidden rows are (#2999).
-                ("variables", Is(Math)),
+                // Its equation's variables, `x` and `y` unless written.
+                ("variables", ListOf(Math)),
             ],
             EquilibriumLine => &[
                 ("basedOnDirection", Is(Boolean)),
@@ -1223,7 +1234,7 @@ impl ComponentType {
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
                 // A line's (`Line`).
-                ("variables", Is(Math)),
+                ("variables", ListOf(Math)),
             ],
             LineSegment => &[
                 // A math, as the current core makes it (CORE-REQUESTS row
@@ -1391,6 +1402,7 @@ impl ComponentType {
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             AddedChildren => &[("numAdded", Is(Integer))],
+            CaseCondition => &[("conditionSatisfied", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
                 ("to", Is(Number)),
@@ -1401,8 +1413,9 @@ impl ComponentType {
                 ("spanStepsEps", Is(Number)),
                 ("lengthFromTo", Is(Integer)),
                 ("lengthLess1", Is(Number)),
-                ("lengthFloor", Is(Integer)),
+                ("lengthRounded", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
+                ("lengthUpToMax", Is(Integer)),
                 ("values", Is(Math)),
                 ("products", Is(Math)),
             ],
@@ -1661,7 +1674,7 @@ impl ComponentType {
                 ("zOffset", Is(Number)),
                 ("zThreshold", Is(Number)),
             ],
-            ConstrainTo => &[("relativeToGraphScales", Is(Boolean))],
+            ConstrainTo | ConstrainToInterior => &[("relativeToGraphScales", Is(Boolean))],
             ConstrainToGrid => &[
                 ("dx", Is(Number)),
                 ("dy", Is(Number)),

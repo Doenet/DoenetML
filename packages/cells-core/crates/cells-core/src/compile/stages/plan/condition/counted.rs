@@ -368,7 +368,7 @@ impl CondParser<'_> {
                     Source::computed(spec, vec![x])
                 }
                 (Func::Round, _) => op(cp, wiring, OpSpec::RoundMath, args)?,
-                (Func::Floor, _) => op(cp, wiring, OpSpec::Floor, args)?,
+                (Func::Floor, _) => op(cp, wiring, OpSpec::SnapFloor, args)?,
                 (Func::Clamp, _) => op(cp, wiring, OpSpec::Vec(VecOp::Clamp), args)?,
                 (Func::Mod, _) => op(cp, wiring, OpSpec::Mod, args)?,
                 (Func::Atan2, _) => op(cp, wiring, OpSpec::Atan2, args)?,

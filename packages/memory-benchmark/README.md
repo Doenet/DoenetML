@@ -30,6 +30,11 @@ node src/measure.mjs --only 'iframe' --sizes ""
 # shared core pool would host them (the viewer page's ?sharedCore=parent)
 node src/measure.mjs --shared-core
 
+# Also run shared-speech-N: the iframes' MathJax speech workers as one on the
+# parent page, each viewer keeping its own core worker (the viewer page's
+# ?sharedSpeech=parent; a measurement prototype, not the viewer's path)
+node src/measure.mjs --shared-speech
+
 # A machine that cannot reach cdn.jsdelivr.net (MathJax and its font):
 # answer those requests from unpacked npm tarballs, <dir>/<package>@<version>/,
 # as packages/benchmark's browser harness does. Without it, the viewers run
@@ -45,6 +50,8 @@ Playwright's Chromium must be installed once: `npx playwright install chromium`.
 | ---------- | ---------------------------------------------------------------------------------------------- |
 | `blank`    | Browser baseline, no DoenetML                                                                  |
 | `iframe-N` | N viewers in one same-origin iframe each                                                       |
+| `shared-core-N` | `--shared-core`: N viewers whose cores share one cells worker |
+| `shared-speech-N` | `--shared-speech`: N viewers whose MathJax speech workers are one worker on the parent page |
 | `repeat-S` | One viewer with a generated `<repeatForSequence>` document of S iterations (≈5S components) — document scaling |
 
 Each scenario runs in a fresh browser instance. The harness waits for every
@@ -57,6 +64,12 @@ measures.
   browser process tree, from `/proc/<pid>/smaps_rollup`. PSS apportions shared
   pages among sharers, so totals are meaningful across multi-process Chromium.
   Also broken down by process type (`byType`).
+- **`totalPssAllGcMB`** (Linux only): the same total, read again after a
+  forced GC in every worker as well as the page. `totalPssMB` forces a GC in
+  the page only, so it also counts garbage idle workers haven't collected
+  (about 18 MB per viewer is MathJax's speech worker's start-up). Read after
+  `totalPssMB`, so it can't change it; the summary prints both marginals. The
+  budget is read against `totalPssMB`.
 - **`mainRealmJsHeapMB`**: the top page realm's `performance.memory` JS heap.
   It does *not* include worker or iframe heaps, so use PSS for conclusions.
 - **`workers` / `frames`**: live worker and frame counts.
@@ -167,6 +180,19 @@ The marginal from 1 to 4 viewers goes from about 89 to about 67 MB, so about −
 - Pointing every document at one speech worker (`doc.webworker = MathJax.startup.document.webworker`) costs about 5–7 MB per extra iframe, with speech on every expression and each document's CHTML styles in its own head.
 - What it still lacks: MathJax's context menu fails in an iframe document. Its `instanceof HTMLElement` check is the parent realm's, and its popup lives in the parent document.
 - Layout: a CHTML output per document renders 46.5 px wide where MathJax's own renders 50.2 px, even built from the startup output's options. With the one startup output shared instead, and a copy of its stylesheet (`chtmlStyles`) put in each iframe's head after typesetting, every iframe renders at 50.2 px. The copy is a snapshot: characters typeset later add rules to the shared sheet, so the copy must be refreshed after each typeset.
+
+**One speech worker, measured** (2026-12-25, at b05973408, `--counts 1,4,8 --sizes "" --shared-speech`, three runs). Each iframe keeps its own MathJax; only the speech worker is one worker on the parent page. A hub queues the viewers' commands, restores each viewer's speech setup before its commands, and routes each answer back (`packages/benchmark/browser/rust-viewer/shared-speech.ts`).
+
+| Viewers | Own speech workers (MB) | One speech worker (MB) |
+| ------- | ----------------------- | ---------------------- |
+| 1       | 453 / 453 / 453         | 454 / 455 / 454        |
+| 4       | 680 / 682 / 679         | 572 / 580 / 573        |
+| 8       | 975 / 977 / 978         | 720 / 624 / 720        |
+
+- The marginal goes from 75 to about 38 MB per extra viewer. Run 2's 624 at 8 viewers is an outlier.
+- Speech was the same in three iframes with and without it.
+- Its risks are in `packages/doenetml-prototype/docs/criterion-6.md` §4.
+- The same machine's JS viewer, run with this harness as it was before 2026-12-22, costs about 194 MB per extra viewer.
 
 **What each iframe repeats at boot; future levers** (2026-12-23, at cc893a7ff; test-cypress pages in 3 or 4 same-origin iframes in Chromium, warm HTTP cache, network logged per frame). Parked with the speech worker above: the 20 MB budget is a goal for later, and both levers change packages the legacy viewer uses too.
 

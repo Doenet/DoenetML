@@ -52,9 +52,13 @@ pub(crate) fn has(e: &Expr) -> bool {
 }
 
 /// `e` as it shows: a function with a formula applied is its formula at the
-/// input, and one with none makes the whole the blank.
+/// input, and one with none makes the whole the blank. An ODE system's
+/// solution alone is 0, as the current core's numerical function shows.
 pub(crate) fn shown(engine: &mut Engine, h: Handle) -> Handle {
     let e = engine.expr(h);
+    if super::ode::of(e).is_some() {
+        return engine.store(Expr::Num(me::Number::Int(0)));
+    }
     if !has(e) {
         return h;
     }
@@ -67,6 +71,9 @@ pub(crate) fn shown(engine: &mut Engine, h: Handle) -> Handle {
 /// `e` with each marker its function's formula at its input; none when a
 /// function has no formula.
 pub(crate) fn formula(e: &Expr) -> Option<Expr> {
+    if super::ode::of(e).is_some() {
+        return None;
+    }
     if let Some([input, f, numbers]) = parts(e) {
         if !is_symbolic(numbers) {
             return None;
@@ -90,8 +97,8 @@ fn is_symbolic(numbers: &Expr) -> bool {
 }
 
 /// The function `f` ([`eval_function`]'s cells, one piece) applied to the
-/// math `input`: its value where that is a number, NaN where it is blank,
-/// else the marker. When `symbolic`, a function with a formula, `at` is
+/// math `input`: its value where that is a number, a blank where it is
+/// blank, else the marker. When `symbolic`, a function with a formula, `at` is
 /// that formula at the input, which is what this is unless its domain, or
 /// that of a function in it, has an end.
 pub(crate) fn apply(
@@ -104,11 +111,16 @@ pub(crate) fn apply(
     let (domain, piece) = f.split_at(DOMAIN_CELLS);
     let h = piece.first().and_then(|&v| handle(v));
     let x = engine.evaluate(input, None);
+    // An ODE system's solution has no formula.
+    let symbolic = symbolic.filter(|_| h.is_none_or(|h| super::ode::of(engine.expr(h)).is_none()));
     if let Some(at) = symbolic {
         let whole = domain[0] == f64::NEG_INFINITY && domain[1] == f64::INFINITY;
         if !x.is_nan() || h.is_none_or(|h| whole && !has(engine.expr(h))) {
             return at;
         }
+    } else if engine.is_blank(input) {
+        // Computed from a blank, a blank (VALUES-2.3).
+        return engine.blank();
     } else if !x.is_nan() {
         let mut y = [f64::NAN];
         eval_function(engine, f, &[x], &mut y);

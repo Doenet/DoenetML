@@ -15,7 +15,7 @@ pub(in crate::compile) struct Checks {
     /// Each port's attributes, per template by template slot.
     pub(in crate::compile) attrs: Vec<Vec<PortAttrs>>,
     /// Each select's `numToSelect`, by choice (ADR 0037).
-    pub(in crate::compile) picks: Vec<(ChoiceId, u32)>,
+    pub(in crate::compile) picks: Vec<(ChoiceId, PickCount)>,
     /// The repeats' counts' warnings and the refuse warnings.
     pub(in crate::compile) warnings: Vec<Diagnostic>,
     /// The `<math>`s an input or an action writes to, by node (#3509).
@@ -33,6 +33,7 @@ pub(in crate::compile) fn check(
 ) -> std::result::Result<Checks, Failure> {
     let mut g =
         crate::trace::span("template graph").run(|| graph::template_graph_checked(compiled))?;
+    graph::check_component_orders(&g, compiled)?;
     let cycles = if check_cycles {
         let _s = crate::trace::span("cycle check");
         graph::check_cycles(&g, compiled)?
@@ -56,7 +57,7 @@ pub(in crate::compile) fn check(
         let warning = Diagnostic::warning(
             "cells-spreadsheet-cell-displaced",
             Some(node),
-            "this <cell> is not shown: a later cell is placed at the same row and column".into(),
+            "This `<cell>` is not shown, because a later cell is placed at the same row and column.".into(),
         );
         if !warnings.contains(&warning) {
             warnings.push(warning);

@@ -444,6 +444,10 @@ reference-no-referent = Ыйыыга объект булуллубата: `{ $re
 
 reference-multiple-referents = Ыйыыга хас да объект булулунна: `{ $reference }`
 
+reference-names-nothing = Ыйыыга объект булуллубата: `{ $reference }`
+
+reference-names-several = Ыйыыга хас да объект булулунна: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элемен { $attribute } атрибута сыыһа форматтаах.

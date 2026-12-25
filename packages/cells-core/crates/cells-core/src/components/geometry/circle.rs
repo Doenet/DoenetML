@@ -153,7 +153,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         {
             let error = Error::BadMath {
                 text: text.clone(),
-                reason: "a number is no point".into(),
+                reason: crate::error::NO_POINT.into(),
             };
             ctx.error_not_boxing(&error.at_attr("center"));
             // The blank, which shows as one (ADR 0046).
@@ -249,7 +249,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.warn_at_attribute(
                 "through",
                 "cells-circle-points-in-a-line",
-                "three points in a line make no circle",
+                "No circle goes through three points that lie on one line.",
                 &[],
             );
         }

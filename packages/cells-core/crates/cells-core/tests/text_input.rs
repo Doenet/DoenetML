@@ -127,16 +127,17 @@ fn interned_ids_survive_a_rebuild() {
 
 #[test]
 fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
-    for src in [
-        r#"<textInput name="ti"/><boolean>$ti + 1 = 2</boolean>"#,
-        r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti = $n</boolean>"#,
-    ] {
-        let (code, what) = load_error(src);
-        assert!(
-            code == "cells-unsupported" && what.contains("text value"),
-            "{src}: {code} {what}"
-        );
-    }
+    let src = r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti != $n</boolean>"#;
+    let (code, what) = load_error(src);
+    assert!(
+        code == "cells-unsupported" && what.contains("text value"),
+        "{src}: {code} {what}"
+    );
+    // A text in arithmetic is compared as the words written, as in the
+    // current core: never equal to a number.
+    let doc = load(r#"<textInput name="ti" prefill="1"/><boolean name="b">$ti + 1 = 2</boolean>"#)
+        .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "false");
 }
 
 // A choice's interface name holds what its branches hold: the value of a
@@ -292,4 +293,40 @@ fn typing_over_a_missing_value_enters_it() {
     doc.act(a, "updateValue", &[]);
     assert_eq!(doc.value("ci", "selectedIndex"), Some(3.0));
     assert_eq!(text(&doc, "a"), "maybe");
+}
+
+/// A prefill that names a value of another kind is its text, followed until
+/// something is entered, as one of text and references is.
+#[test]
+fn a_prefill_naming_a_value_that_is_no_text_is_what_it_shows() {
+    for (named, want) in [
+        (r#"<number name="n">3</number>"#, "3"),
+        (
+            r#"<number name="n" displayDigits="3">3.14159</number>"#,
+            "3.14",
+        ),
+        (r#"<math name="n">x+1</math>"#, "x + 1"),
+        (r#"<boolean name="n">true</boolean>"#, "true"),
+        (r#"<point name="n">(1,2)</point>"#, "(1, 2)"),
+        (r#"<mathInput name="n" prefill="x+1"/>"#, "x + 1"),
+        (r#"<text name="n">cat</text>"#, "cat"),
+    ] {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"{named}<textInput name="i" prefill="$n"/><p name="p">$i</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), want, "{named}");
+    }
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<mathInput name="n" prefill="1"/><textInput name="i" prefill="$n"/><p name="p">$i|$n</p>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "n", "2y");
+    assert_eq!(common::text(&doc, "p"), "2 y|2 y");
+    let i = doc.resolve_path("i").unwrap();
+    let id = doc.typed_text("mine");
+    doc.act(i, "updateImmediateValue", &[id]);
+    doc.act(i, "updateValue", &[]);
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(common::text(&doc, "p"), "mine|3");
 }

@@ -60,7 +60,7 @@ fn value(doc: &cells_core::Document, s: &str) -> f64 {
 #[test]
 fn a_literal_step_of_zero_or_less_is_an_error_and_the_step_is_one() {
     let src = r#"<slider name="a" step="0"/><slider name="b" step="-1"/>"#;
-    assert_eq!(error_codes(src), ["cells-bad-number", "cells-bad-number"]);
+    assert_eq!(error_codes(src), ["doenet-i0051", "doenet-i0051"]);
     let mut doc = load(src).unwrap();
     for s in ["a", "b"] {
         assert_eq!(value(&doc, s), 0.0);
@@ -161,4 +161,179 @@ fn a_slider_in_a_graph_or_a_paragraph_is_a_warning_at_it() {
     assert!(!children("g").contains(&id_of("s").unwrap_or_default()));
     assert!(children("p").contains(&id_of("t").unwrap()));
     assert_eq!(value(&doc, "s"), 4.0);
+}
+
+/// An `initialValue` read from elsewhere is where the slider starts: moving
+/// the slider writes nothing back, and a later change of what it was read
+/// from doesn't move it (COPIES-1.7, #4232).
+#[test]
+fn an_initial_value_is_read_once_and_never_written_back() {
+    for (start, first) in [("$mi", "4"), ("$mi+1", "5"), ("$n", "4")] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" prefill="4"/><number name="n">$mi</number><slider name="s" initialValue="{start}"/><slider name="t" extend="$s"/><slider name="u" copy="$s"/><p name="p">$mi|$s|$t|$u</p>"#
+        ))
+        .unwrap();
+        let p = |doc: &cells_core::Document| common::text(doc, "p");
+        assert_eq!(p(&doc), format!("4|{first}|{first}|{first}"), "{start}");
+        common::set(&mut doc, "s", "value", 6.0);
+        assert_eq!(p(&doc), format!("4|6|6|{first}"), "{start}");
+        common::set(&mut doc, "mi", "value", 2.0);
+        assert_eq!(p(&doc), format!("2|6|6|{first}"), "{start}");
+    }
+    // One of the numbers written in it.
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="4"/><slider name="s" initialValue="$mi"><number>1</number><number>4</number><number>9</number></slider><p name="p">$mi|$s</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "4|4");
+    common::set(&mut doc, "s", "preliminaryValue", 9.0);
+    assert_eq!(common::text(&doc, "p"), "4|9");
+    common::set(&mut doc, "mi", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "1|9");
+}
+
+/// A reference or a math written in a slider is one of its values, as a
+/// `<number>` is, and is never written to; what gives several values at
+/// once is refused, not ignored (slider.items, #4271).
+#[test]
+fn what_is_written_in_a_slider_is_its_values() {
+    for (held, first, items) in [
+        ("$n", "3", "3"),
+        ("$n<number>1</number>", "1", "1, 3"),
+        ("<math>5</math><math>2</math>", "2", "2, 5"),
+        ("<label>$n</label>", "0", ""),
+    ] {
+        let shown = if items.is_empty() { "" } else { "$s.items" };
+        let mut doc = load(&format!(
+            r#"<number name="n">3</number><slider name="s">{held}</slider><p name="p">$n|$s|{shown}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            common::text(&doc, "p"),
+            format!("3|{first}|{items}"),
+            "{held}"
+        );
+        common::set(&mut doc, "s", "preliminaryValue", 0.0);
+        assert_eq!(
+            common::text(&doc, "p"),
+            format!("3|{first}|{items}"),
+            "{held}"
+        );
+    }
+    let codes = |held: &str| -> Vec<&'static str> {
+        let doc = load(&format!(
+            r#"<number name="n">3</number><slider name="s" labelIsName>{held}</slider>"#
+        ))
+        .unwrap();
+        doc.diagnostics().iter().map(|d| d.code).collect()
+    };
+    for held in [
+        r#"<list type="number">3 5</list>"#,
+        r#"<repeatForSequence from="2" to="4" valueName="v"><number>$v</number></repeatForSequence>"#,
+        "<text>a</text>$n",
+    ] {
+        assert_eq!(codes(held), ["cells-unsupported"], "{held}");
+    }
+    // What is an error itself, as `<markers>`, which this core has not, is
+    // reported once.
+    assert_eq!(codes("<markers><number>1</number></markers>").len(), 1);
+    assert_eq!(codes("<markers><number>1</number></markers>$n").len(), 1);
+    // Text is no value of one, and a warning.
+    assert_eq!(codes("3 5"), ["doenet-w0107"]);
+    assert_eq!(codes("<number>3</number> 5"), ["doenet-w0107"]);
+}
+
+/// A slider of texts takes a reference to a text as one of its texts, in
+/// the order written (#4271).
+#[test]
+fn a_reference_to_a_text_is_one_of_a_sliders_texts() {
+    let doc = load(
+        r#"<text name="t">a</text><slider name="s" type="text"><text>b</text>$t<text>c</text></slider><p name="p">$s|$s.items</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "b|b, a, c");
+}
+
+/// Bound to a text, a slider is at the number it writes, and a move writes
+/// the number as the text (INTERACTION-1.1, #4262); a text that is none
+/// leaves it at its start, and stays as it is until a move.
+#[test]
+fn a_slider_bound_to_a_text_reads_and_writes_its_number() {
+    let items = "<number>1</number><number>5</number>";
+    for (text, attrs, held, at, to, then) in [
+        ("4", "", "", "4|4", 6.0, "6|6"),
+        ("1/2", r#"step="0.5""#, "", "1/2|0.5", 1.5, "1.5|1.5"),
+        ("dog", r#"from="2""#, "", "dog|2", 6.0, "6|6"),
+        ("", r#"from="2""#, "", "|2", 6.0, "6|6"),
+        ("4", "", items, "4|5", 1.0, "1|1"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<text name="t">{text}</text><slider name="s" bindValueTo="$t" {attrs}>{held}</slider><p name="p">$t|$s</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), at, "{text}");
+        let s = doc.resolve_path("s").unwrap();
+        let cell = doc.cell("s", doc.write_prop(s, "value")).unwrap();
+        doc.request(&[cells_core::Request { cell, value: to }]);
+        assert_eq!(common::text(&doc, "p"), then, "{text}");
+    }
+}
+
+/// `$s.items` of a slider given `from`, `to` and `step`, or none of them,
+/// is the values it steps through, where the range is written as numbers
+/// (slider.items); an extend's are its source's.
+#[test]
+fn a_sliders_items_are_the_values_it_steps_through() {
+    for (attrs, read, want) in [
+        (
+            r#"from="1" to="3" step="1""#,
+            "$s.items|$s.items[2]|$s.numItems",
+            "1, 2, 3|2|3",
+        ),
+        ("", "$s.items", "0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10"),
+        (r#"from="1" to="2" step="0.4""#, "$s.items", "1, 1.4, 1.8"),
+        (
+            r#"to="3""#,
+            r#"<list extend="$s.items"/>|<sum>$s.items</sum>|<text>$s.items</text>"#,
+            "0, 1, 2, 3|6|0, 1, 2, 3",
+        ),
+        (
+            r#"to="2""#,
+            r#"<repeat for="$s.items" valueName="v">[$v]</repeat>"#,
+            "[0], [1], [2]",
+        ),
+        (r#"to="2""#, r#"$t.items|$t.items[3]"#, "0, 1, 2|2"),
+    ] {
+        let doc = load(&format!(
+            r#"<slider name="s" {attrs}/><slider name="t" extend="$s"/><p name="p">{read}</p>"#
+        ))
+        .unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "{attrs}: {read}: {errors:?}");
+        assert_eq!(common::text(&doc, "p"), want, "{attrs}: {read}");
+    }
+}
+
+/// A slider whose range follows a value, a copy, one with no range, and one
+/// of more values than are listed have no `items`: an error at the
+/// reference, not an empty list.
+#[test]
+fn a_slider_whose_values_are_not_written_has_no_items() {
+    for sliders in [
+        r#"<number name="n">3</number><slider name="s" to="$n"/>"#,
+        r#"<number name="n">3</number><slider name="u" step="$n"/><slider name="s" extend="$u"/>"#,
+        r#"<slider name="u" to="3"/><slider name="s" copy="$u"/>"#,
+        r#"<slider name="s" to="5000"/>"#,
+    ] {
+        for read in ["$s.items", "$s.items[2]", r#"<list extend="$s.items"/>"#] {
+            let doc = load(&format!(r#"{sliders}<p name="p">{read}</p>"#)).unwrap();
+            let codes: Vec<&str> = (doc.diagnostics().iter())
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .map(|d| d.code)
+                .collect();
+            assert_eq!(codes, ["doenet-e0106"], "{sliders}: {read}");
+        }
+    }
 }

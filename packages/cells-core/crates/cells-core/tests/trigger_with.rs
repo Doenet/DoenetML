@@ -35,3 +35,46 @@ fn a_commit_that_changes_nothing_does_not_trigger() {
         assert_eq!(doc.rendered_text(n), "2", "{input}: another value");
     }
 }
+
+/// What is inside a copy is apart from its original (COPIES-1.1): an act or
+/// a click on it presses what waits on it in the copy, and nothing outside
+/// (COPIES-1.4).
+#[test]
+fn an_act_in_a_copy_presses_the_copys_alone() {
+    let inside = r#"<number name="a">1</number><mathInput name="i"/>
+        <updateValue name="u" triggerWith="$i" target="$a" newValue="$a+1"/>
+        <number name="c">1</number><updateValue triggerWith="$u" target="$c" newValue="$c+1"/>
+        <graph><point name="p"/></graph><number name="k">1</number>
+        <updateValue triggerWhenObjectsClicked="$p" target="$k" newValue="$k+1"/>"#;
+    for (tag, copy) in [
+        ("group", "copy"),
+        ("section", "copy"),
+        ("group", "copyWithState"),
+        ("module", "copy"),
+    ] {
+        let src = format!(
+            r#"<{tag} name="g">{inside}</{tag}><{tag} name="h" {copy}="$g"/><{tag} name="hh" {copy}="$h"/>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let all = ["g", "h", "hh"];
+        let mut expected = [1.0; 3];
+        for (i, acted) in all.iter().enumerate() {
+            let input = doc.resolve_path(&format!("{acted}.i")).unwrap();
+            let typed = doc.parse_math("5").unwrap();
+            doc.act(input, "updateImmediateValue", &[typed]);
+            doc.act(input, "updateValue", &[]);
+            let point = doc.resolve_path(&format!("{acted}.p")).unwrap();
+            doc.act(point, "pointClicked", &[]);
+            expected[i] = 2.0;
+            for (of, want) in all.iter().zip(expected) {
+                for n in ["a", "c", "k"] {
+                    assert_eq!(
+                        doc.value(&format!("{of}.{n}"), "value"),
+                        Some(want),
+                        "{of}.{n} after {acted}, <{tag} {copy}>"
+                    );
+                }
+            }
+        }
+    }
+}

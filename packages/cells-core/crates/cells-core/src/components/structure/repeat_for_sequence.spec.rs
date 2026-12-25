@@ -16,7 +16,7 @@ spec! {
     // items' names nothing, with an error suggesting an item or the count.
     case "a property of its items after it names nothing" {
         doenet r#"<repeatForSequence name="Ps" to="2" valueName="v"><point name="P">($v, 1)</point></repeatForSequence><p>$Ps.x</p>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-w0200"]
     }
 
     case "from 1 by 1 by default" {
@@ -50,9 +50,19 @@ spec! {
         expect { "e.count" = 1, "e[1].m.value" = 2 }
     }
 
-    case "no to and no length: a NaN count, no iterations" {
+    case "no to and no length: no iterations" {
         doenet r#"<repeatForSequence name="r"><number name="m">1</number></repeatForSequence>"#;
-        expect { "r.count" = f64::NAN }
+        expect { "r.count" = 0 }
+    }
+
+    // As a `<sequence>` counts it, and as the current core does: what
+    // counted NaN had a text of its items show a blank for each it could.
+    case "a length that is no number counts none, and is a number again" {
+        doenet r#"<mathInput name="n" prefill="0/0"/><repeatForSequence name="r" length="$n" valueName="v"><math>$v x</math></repeatForSequence>
+                  <text name="t">$r</text><number name="k">$r.numItems</number>"#;
+        expect { "r.count" = 0, "k.value" = 0, "t.numCharacters" = 0 }
+        request { "n.value" = 2 }
+        expect { "r.count" = 2, "k.value" = 2 }
     }
 
     case "the index counts from 1, whatever the values" {
@@ -62,10 +72,10 @@ spec! {
         expect { "r[2].m.value" = 15, "r[2].k.value" = 2, "r[3].k.value" = 3 }
     }
 
-    case "the length is floored, at least zero, and at most maxNumber" {
+    case "the length is rounded, at least zero, and at most maxNumber" {
         doenet r#"<numberInput name="n" value="2.9"/>
                   <repeatForSequence name="r" length="$n" maxNumber="4"><point/></repeatForSequence>"#;
-        expect { "r.count" = 2 }
+        expect { "r.count" = 3 }
         request { "n.value" = -3 }
         expect { "r.count" = 0 }
         request { "n.value" = 1e9 }

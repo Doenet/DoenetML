@@ -536,6 +536,7 @@ impl ComponentType {
             // What the core makes of an element the author named otherwise.
             MathValue | Tuple => Presents(Math),
             PointListEntry => Presents(Point),
+            CaseCondition => Presents(Case),
             OverValueMathList => Presents(MathList),
             OverValueNumberList => Presents(NumberList),
             OverValueTextList => Presents(TextList),
@@ -572,6 +573,12 @@ impl ComponentType {
             // An `<m>` shows its math: read where a value is, it is the
             // math of its LaTeX (#4267).
             InlineMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
+                prop: "math",
+                ty: Math,
+            })),
+            // A `<latex>` is the math its LaTeX writes, and that math's
+            // number (VALUES-2.7, #4516).
+            Latex => Named(Typing::of(Content).stands_in(StandsIn::IsItsValue {
                 prop: "math",
                 ty: Math,
             })),
@@ -651,7 +658,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -815,6 +821,12 @@ pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
 }
 
 impl ComponentType {
+    /// Whether prop `name` is a whole number (`numItems`), which no display
+    /// setting rounds.
+    pub(crate) fn is_whole_number_prop(self, name: &str) -> bool {
+        self.prop_type(name) == Some(PropType::Is(ComponentType::Integer))
+    }
+
     /// The item type of a list of numbers or of maths (a math, a number,
     /// an integer); none for any other type.
     /// The item type of a typed list (`TypeDecl::ListOf`).
@@ -933,6 +945,21 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
         return ExtendAs::Copy;
     };
     let read = |prop: Option<&'static str>| prop.map_or(ExtendAs::Copy, ExtendAs::Prop);
+    // An `<integer>` of what a `<number>` can be made from is that number,
+    // rounded, as `extend="$x.value"` is (#4494).
+    if to == ComponentType::Integer && from != to {
+        let number = extend_as(from, ComponentType::Number, referent);
+        if from == ComponentType::Number {
+            return read(from.default_prop());
+        }
+        if matches!(number, ExtendAs::Prop(_)) {
+            return number;
+        }
+    }
+    // A text of a `<latex>` is the LaTeX itself, not its math's text.
+    if from == ComponentType::Latex && is_a(to, ComponentType::Text) {
+        return read(Some("value"));
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),
@@ -1005,4 +1032,21 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
         return Some(format!("For its text, write <text extend=\"${x}.text\"/>"));
     }
     None
+}
+
+/// Whether a component of type `ty` can stand for whichever of several of
+/// its type an index from a value names (`$r[$i]`, REFERENCES-1.3): its
+/// props are all it shows. Content shows its children, and an input is one
+/// response.
+pub(crate) fn chosen_by_index(ty: ComponentType) -> bool {
+    !ty.is_input()
+        && ty.copyable()
+        && (ty.list_entry().is_some() || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
+}
+
+/// Whether `sel` reads a list, or one of its sequences, whole: of the item
+/// an index from a value names, as many as that one has.
+pub(crate) fn reads_whole_list(sel: crate::components::PropSel) -> bool {
+    use crate::components::{PropAt, PropSel};
+    matches!(sel, PropSel::At(PropAt::List | PropAt::Sequence(_)))
 }

@@ -89,6 +89,7 @@ spec! {
                   <updateValue name="ul" target="$nl" newValue="$nlp" triggerWhenObjectsClicked="$pl[1] $pl[5]"/>
                   <number name="nw">0</number><number name="nwp">$nw + 1</number>
                   <updateValue name="uw" target="$nw" newValue="$nwp" triggerWhenObjectsClicked="$pl"/>"#;
+        diagnostics["cells-no-entry"]
         act("pl[2]", "pointClicked")
         expect { "nA.value" = 0, "n2.value" = 1, "nl.value" = 0, "nw.value" = 1 }
         act("pl[1]", "pointClicked")
@@ -114,7 +115,7 @@ spec! {
                   <updateValue name="u" target="$n" newValue="$np" triggerWhenObjectsClicked="$pl[2]"/>
                   <callAction name="ca" target="$pl[2]" actionName="pointClicked"><label>a</label></callAction>
                   <callAction name="cb" target="$pl[5]" actionName="pointClicked"><label>b</label></callAction>"#;
-        diagnostics["cells-bad-index"]
+        diagnostics["cells-no-entry"]
         act("cb", "trigger")
         expect { "n.value" = 0 }
         act("ca", "trigger")
@@ -129,5 +130,50 @@ spec! {
         expect { "vs.numPoints" = 3, "vs[3].coords" = (0, 1) }
         request { "vs[2].x" = 5, "vs[2].y" = 4 }
         expect { "r[2].P.coords" = (5, 4), "r[1].P.coords" = (0, 1) }
+    }
+
+    case "a list of points among an operator's operands is its points" {
+        doenet r#"<graph><polygon name="g" vertices="(3,4) (1,2) (5,0)"/></graph>
+                  <sort name="o">$g.vertices</sort><max name="p2">$g.vertices</max>
+                  <sum name="p3">$g.vertices (7,8)</sum><mean name="p4">$g.vertices</mean>
+                  <sum name="p5" simplify>$g.vertices</sum>"#;
+        expect { "o[1].coords" = (1, 2), "o[3].coords" = (5, 0), "p2.expr" = "max((3, 4), (1, 2), (5, 0))",
+                 "p3.expr" = "(3, 4) + (1, 2) + (5, 0) + (7, 8)",
+                 "p4.expr" = "((3, 4) + (1, 2) + (5, 0))/3", "p5.expr" = "(9, 6)" }
+        request { "g.vertex1" = (0, 1) }
+        expect { "p5.expr" = "(6, 3)" }
+    }
+
+    case "points written after a list of points of a live length follow its count" {
+        doenet r#"<function name="f">x/2</function><mathInput name="n" prefill="2"/>
+                  <graph><cobwebPolyline name="cw" function="$f" numPoints="$n" initialPoint="(2,0)"/></graph>
+                  <pointList name="l">(9,9) $cw.vertices (7,8) (5,6)</pointList>"#;
+        diagnostics["doenet-w0267"]
+        expect { "l.numPoints" = 5, "l.point4" = (7, 8), "l.point5" = (5, 6) }
+        request { "n.expr" = "3" }
+        expect { "l.numPoints" = 6, "l.point4" = (0, 0), "l.point5" = (7, 8), "l.point6" = (5, 6) }
+        request { "l.point5" = (1, 1) }
+        request { "n.expr" = "1" }
+        expect { "l.numPoints" = 4, "l.point2" = (2, 0), "l.point3" = (1, 1) }
+    }
+
+    // #4389: a piece that is no pair makes the list one of its own pieces,
+    // each its math; a sum of pairs is the pair it gives.
+    case "pieces that are no pairs, with a reference, a symbol and sums" {
+        doenet r#"<math name="a">3</math><list name="q" type="point">(1,2) $a+1</list>
+                  <list name="r" type="point">x (1,2)+(1,1)</list><point name="P">(3,4)</point>
+                  <list name="u" type="point">$P+(1,1) 2$P (1,2)+(1,1)</list>
+                  <text name="t">$q; $q[2]; $q[1].x</text><text name="v">$r; $r[1]; $r[2].x</text>
+                  <text name="w">$u; $u[1]; $u[2].x</text>"#;
+        expect {
+            "t.value" = "(1, 2), 4; 4; 1", "v.value" = "x, (2, 3); x; 2",
+            "w.value" = "(4, 5), (6, 8), (2, 3); (4, 5); 6"
+        }
+    }
+
+    case "a point and a vector of a list of several dimensions keep their symbols" {
+        doenet r#"<list name="q" type="point">(a,1/2) (1,2,3)</list><list name="r" type="vector">(a,1/2) (1,2,3)</list>
+                  <text name="t">$q; $q[1].x; $q[1].y; $r; $r[1].x</text>"#;
+        expect { "t.value" = "(a, 1/2), (1, 2, 3); a; 1/2; (a, 1/2), (1, 2, 3); a" }
     }
 }

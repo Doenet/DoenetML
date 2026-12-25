@@ -546,6 +546,10 @@ reference-no-referent = Nou referint di trové pol referince : `{ $reference }`
 
 reference-multiple-referents = Sacwants referints di trovés pol referince : `{ $reference }`
 
+reference-names-nothing = Nou referint di trové pol referince : `{ $reference }`
+
+reference-names-several = Sacwants referints di trovés pol referince : `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format nén valåbe po l' atribut { $attribute } di `<{ $componentType }>`.

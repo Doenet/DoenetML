@@ -256,7 +256,7 @@ const fn declares_hide(raw: &[Prop]) -> bool {
 
 /// `raw` as a table of `N` ([`trailed_len`]): the trailer's `hide` left
 /// out where the type declares its own.
-pub(super) const fn trailed<const N: usize>(raw: &[Prop]) -> [Prop; N] {
+pub(super) const fn trailed<T: Copy, const N: usize>(raw: &[T]) -> [T; N] {
     let skip = if N < raw.len() {
         raw.len() - TRAILER_LEN
     } else {
@@ -276,17 +276,29 @@ pub(super) const fn trailed<const N: usize>(raw: &[Prop]) -> [Prop; N] {
 
 /// The table of a type that declares no props: `hide`, the style number
 /// and the flags.
-pub(super) const ONLY_HOLD_FLAGS: &[PropDef] = &props([
-    HIDE,
-    STYLE_NUMBER,
-    HOLD_FLAGS[0],
-    HOLD_FLAGS[1],
-    HOLD_FLAGS[2],
-]);
+pub(super) const ONLY_HOLD_FLAGS: &[&PropDef] = &TRAILER;
+
+/// The trailer's records, which every table shares.
+pub(crate) const TRAILER: [&PropDef; TRAILER_LEN] = {
+    const RECORDS: &[PropDef; TRAILER_LEN] = &props([
+        HIDE,
+        STYLE_NUMBER,
+        HOLD_FLAGS[0],
+        HOLD_FLAGS[1],
+        HOLD_FLAGS[2],
+    ]);
+    [
+        &RECORDS[0],
+        &RECORDS[1],
+        &RECORDS[2],
+        &RECORDS[3],
+        &RECORDS[4],
+    ]
+};
 
 /// The table of a type that declares no props and has no `disabled`:
 /// `hide`, the style number, `fixed` and `fixLocation` (ADR 0122).
-pub(super) const ONLY_FIXED_FLAGS: &[PropDef] = ONLY_HOLD_FLAGS.split_at(4).0;
+pub(super) const ONLY_FIXED_FLAGS: &[&PropDef] = ONLY_HOLD_FLAGS.split_at(4).0;
 
 /// A number display setting of the same name ([`PropFrom::Display`]): an
 /// output the renderer reads, so `rendered`; not given without the
@@ -469,7 +481,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             DeclaredSource::Hold => PropFrom::Hold,
             DeclaredSource::Style => PropFrom::Style,
             DeclaredSource::AttributeOr(or) => PropFrom::AttributeOr {
-                alias: at(&out, or) as u8,
+                alias: row(&out, or) as u8,
             },
             DeclaredSource::Computed(op, args) => {
                 assert!(args.len() <= MAX_ARGS, "too many args");
@@ -477,7 +489,7 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
                 let mut j = 0;
                 while j < args.len() {
                     resolved[j] = match args[j] {
-                        DeclaredArg::Prop(name) => ArgFrom::Prop(at(&out, name) as u8),
+                        DeclaredArg::Prop(name) => ArgFrom::Prop(row(&out, name) as u8),
                         DeclaredArg::Const(k) => ArgFrom::Const(Lit::of(k)),
                     };
                     j += 1;
@@ -492,16 +504,16 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
             }
         };
         if let Some(when) = table[i].sampled_when {
-            out[i].span_when = Some(at(&out, when) as u8);
+            out[i].span_when = Some(row(&out, when) as u8);
         }
         if let Some((holder, when)) = table[i].expr {
             let holder = match holder {
-                Some(name) => at(&out, name),
+                Some(name) => row(&out, name),
                 None => i,
             };
             out[i].expr = Some(super::ExprOf {
                 at: holder as u8,
-                when: at(&out, when) as u8,
+                when: row(&out, when) as u8,
             });
         }
         i += 1;
@@ -509,11 +521,24 @@ pub(super) const fn props<const N: usize>(table: [Prop; N]) -> [PropDef; N] {
     out
 }
 
+/// The position of the prop `name` in `table`, as [`at`] in a table of
+/// shared records.
+pub(crate) const fn row(table: &[PropDef], name: &str) -> usize {
+    let mut i = 0;
+    while i < table.len() {
+        if str_eq(table[i].name, raw_name(name)) {
+            return i;
+        }
+        i += 1;
+    }
+    panic!("no such prop")
+}
+
 /// A type's definition before its builders (`.copyable()`, ...) are
 /// applied; only `component!` calls this.
 pub(super) const fn definition(
     tags: &'static [&'static str],
-    props: &'static [PropDef],
+    props: &'static [&'static PropDef],
 ) -> ComponentDef {
     ComponentDef {
         tags,
@@ -542,10 +567,13 @@ pub(super) const fn definition(
             takes_no_whole_write: false,
             value_is_list: false,
             drawn_extend_is_bare: false,
+            shown_extend_is_bare: false,
+            tags_rows: false,
+            numbers_rows: false,
             lends_owned: false,
             derived_items: false,
-            hide_condition: false,
             prefill_condition: false,
+            text_drawn: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -560,6 +588,8 @@ pub(super) const fn definition(
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
+            shows_evaluations: false,
+            gives_domain: false,
             reads_no_text: false,
             joins_elements: false,
             shows_source: false,
@@ -934,6 +964,16 @@ impl ComponentDef {
         self.flags.evaluated_numerically = true;
         self
     }
+    /// An evaluation in it is its value ([`super::Flags::shows_evaluations`]).
+    pub(super) const fn shows_evaluations(mut self) -> Self {
+        self.flags.shows_evaluations = true;
+        self
+    }
+    /// A `domain` may name it ([`super::Flags::gives_domain`]).
+    pub(super) const fn gives_domain(mut self) -> Self {
+        self.flags.gives_domain = true;
+        self
+    }
     /// Its center is numbers ([`super::Flags::center_in_numbers`]).
     pub(super) const fn center_in_numbers(mut self) -> Self {
         self.flags.center_in_numbers = true;
@@ -963,6 +1003,23 @@ impl ComponentDef {
     /// ([`super::Flags::drawn_extend_is_bare`]).
     pub(super) const fn drawn_extend_is_bare(mut self) -> Self {
         self.flags.drawn_extend_is_bare = true;
+        self
+    }
+
+    /// ([`super::Flags::shown_extend_is_bare`]).
+    pub(super) const fn shown_extend_is_bare(mut self) -> Self {
+        self.flags.shown_extend_is_bare = true;
+        self
+    }
+    /// Its LaTeX tags its rows with their numbers
+    /// ([`super::Flags::tags_rows`]).
+    pub(super) const fn tags_rows(mut self) -> Self {
+        self.flags.tags_rows = true;
+        self
+    }
+    /// Its rows are numbered ([`super::Flags::numbers_rows`]).
+    pub(super) const fn numbers_rows(mut self) -> Self {
+        self.flags.numbers_rows = true;
         self
     }
     /// Lends its items its owned children ([`super::Flags::lends_owned`]).
@@ -1014,6 +1071,13 @@ impl ComponentDef {
         self.flags.derived_items = true;
         self
     }
+    /// It draws its `text` where that is the one text written in it
+    /// ([`super::Flags::text_drawn`]).
+    pub(super) const fn text_drawn(mut self) -> Self {
+        self.flags.text_drawn = true;
+        self
+    }
+
     /// Its planner reads a `prefill` condition
     /// ([`super::Flags::prefill_condition`]).
     pub(super) const fn prefill_condition(mut self) -> Self {
@@ -1021,11 +1085,6 @@ impl ComponentDef {
         self
     }
 
-    /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
-    pub(super) const fn hide_condition(mut self) -> Self {
-        self.flags.hide_condition = true;
-        self
-    }
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
     pub(super) const fn value_in_text(mut self) -> Self {
         self.flags.value_in_text = true;
@@ -1214,7 +1273,7 @@ pub(crate) const fn group_index(groups: &[super::ChildGroup], name: &str) -> usi
 
 /// The position of the prop `name` in `defs`, if it has one: the one
 /// lookup by name, usable in `const`.
-pub(crate) const fn find(defs: &[PropDef], name: &str) -> Option<usize> {
+pub(crate) const fn find(defs: &[&PropDef], name: &str) -> Option<usize> {
     let mut i = 0;
     while i < defs.len() {
         if str_eq(defs[i].name, name) {
@@ -1232,13 +1291,16 @@ pub(crate) const fn find(defs: &[PropDef], name: &str) -> Option<usize> {
 /// cells an entry, whose named sequences (`names`) are one cell an entry
 /// each, as many as the element's planner makes (a `<choiceInput>`'s
 /// `choiceOrder`, `selectedIndices` and `selectedValues`), those in
-/// `quiet` read by no renderer and those in `written` written by an
+/// `quiet` read by no renderer, those in `unnamed` no name an author
+/// writes, and those in `written` written by an
 /// action (an answer's `submittedIndices`). It has no rows and is no
 /// text of the element.
 pub(crate) const fn sequence_only(
     names: &'static [&'static str],
     quiet: &'static [&'static str],
+    unnamed: &'static [&'static str],
     written: &'static [&'static str],
+    sequence_lives: &'static [(&'static str, &'static str)],
 ) -> super::ListProp {
     super::ListProp {
         names: &[],
@@ -1259,14 +1321,15 @@ pub(crate) const fn sequence_only(
         groups: &[],
         live: None,
         quiet,
-        unnamed: &[],
+        unnamed,
         written,
-        sequence_lives: &[],
+        sequence_lives,
         own_hides: false,
+        named: &[],
     }
 }
 
-pub(crate) const fn at(defs: &[PropDef], name: &str) -> usize {
+pub(crate) const fn at(defs: &[&PropDef], name: &str) -> usize {
     match find(defs, raw_name(name)) {
         Some(i) => i,
         None => panic!("no such prop"),
@@ -1274,7 +1337,7 @@ pub(crate) const fn at(defs: &[PropDef], name: &str) -> usize {
 }
 
 /// Whether `name` is a prop of `defs`, usable in `const`.
-pub(crate) const fn has(defs: &[PropDef], name: &str) -> bool {
+pub(crate) const fn has(defs: &[&PropDef], name: &str) -> bool {
     find(defs, name).is_some()
 }
 
@@ -1361,7 +1424,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// lists the type's actions, each a function over an
 /// [`ActionView`](crate::document::ActionView) returning requests, an
 /// act unless marked a `[Click]` or `[Focus]` ([`super::ActionDecl`], ADR
-/// 0040). A prop option `infinite` lets a prop hold infinity. A prop
+/// 0040); `[Act, allowReflection]` names the prop that refuses it while it
+/// is false. A prop option `infinite` lets a prop hold infinity. A prop
 /// option `expr_of: expr` or `expr_when: submitted` says the prop stands
 /// for an expression ([`super::ExprOf`]).
 ///
@@ -1558,7 +1622,7 @@ macro_rules! component {
         $(value_attributes { $($vaname:ident),* $(,)? })?
         $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
-        $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
+        $(actions { $($actname:ident : $actfn:path $([$actev:ident $(, $actif:ident)?])?),* $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
         $(machinery: $mach:ident,)?
         $(owner: $owner:ident,)?
@@ -1604,6 +1668,7 @@ macro_rules! component {
                     name: stringify!($actname),
                     run: $actfn,
                     event: $crate::components::define::component!(@event $($actev)?),
+                    only_if: $crate::components::define::component!(@only_if $($($actif)?)?),
                 }),*]))?
                 .children(CHILDREN)
                 $(.machinery($crate::components::Machinery::$mach))?
@@ -1650,7 +1715,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
-        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])?,)?
+        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(unnamed [$($sequnnamed:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])? $(live [$($seqlseq:ident : $seqllive:ident),+ $(,)?])?,)?
         props {
             $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
             $(.. $anch:ident)?
@@ -1667,10 +1732,12 @@ macro_rules! component {
                 $(, live: $lvlive:ident)?
                 $(, sequences: [$($lvseq:ident),+ $(,)?])?
                 $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])?
-                $(, own_hides: $lvownhides:literal)? $(,)?)?
+                $(, own_hides: $lvownhides:literal)?
+                $(, named: [$($lvnamed:ident),+ $(,)?])? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
-                $(, rendered: $lprendered:literal)? $(,)?)?
+                $(, rendered: $lprendered:literal)?
+                $(, sequences: [$($lpseq:ident),+ $(,)?])? $(,)?)?
             $(entry_coords: [$ex:ident, $ey:ident], max_by: $emax:ident, entries: children
                 $(, interactive: $einteractive:literal)?
                 $(, rendered: $erendered:literal)? $(,)?)?
@@ -1706,7 +1773,7 @@ macro_rules! component {
         })?
         $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
-        $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
+        $(actions { $($actname:ident : $actfn:path $([$actev:ident $(, $actif:ident)?])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
@@ -1793,7 +1860,9 @@ macro_rules! component {
                 $(.list($crate::components::define::sequence_only(
                     &[$(stringify!($seqname)),+],
                     &[$($(stringify!($seqquiet)),+)?],
+                    &[$($(stringify!($sequnnamed)),+)?],
                     &[$($(stringify!($seqwritten)),+)?],
+                    &[$($((stringify!($seqlseq), stringify!($seqllive))),+)?],
                 )))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
                 $(.list($crate::components::ListProp {
@@ -1809,6 +1878,7 @@ macro_rules! component {
                     interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)? $($($qinteractive)?)?),
                     rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
                     sequences: &[
+                        $($($(stringify!($lpseq),)+)?)?
                         $($($(stringify!($lvseq),)+)?)?
                         $($($(stringify!($lcseq),)+)?)?
                         $($($(stringify!($qseq),)+)?)?
@@ -1820,11 +1890,16 @@ macro_rules! component {
                         $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
-                    // An unnamed sequence is read by references alone.
-                    quiet: &[$($($(stringify!($lcunnamed)),+)?)?],
+                    // An unnamed sequence is read by references alone, and so
+                    // is one beside points the table holds.
+                    quiet: &[
+                        $($($(stringify!($lcunnamed),)+)?)?
+                        $($($(stringify!($lpseq),)+)?)?
+                    ],
                     unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
                     written: &[],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
+                    named: &[$($($(stringify!($lvnamed)),+)?)?],
                     sequence_lives: &[
                         $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?
@@ -1852,6 +1927,7 @@ macro_rules! component {
                     name: stringify!($actname),
                     run: $actfn,
                     event: $crate::components::define::component!(@event $($actev)?),
+                    only_if: $crate::components::define::component!(@only_if $($($actif)?)?),
                 }),*]))?
                 .children(CHILDREN)
                 $(.params(&[$(stringify!($param)),*]))?
@@ -1893,9 +1969,39 @@ macro_rules! component {
         ];
         /// The table's length, its own `hide` or the shared one.
         const N_PROPS: usize = $crate::components::define::trailed_len(RAW_PROPS);
-        const PROPS_WITH_DISABLED: &[$crate::components::PropDef] =
-            &$crate::components::define::props($crate::components::define::trailed::<N_PROPS>(RAW_PROPS));
-        const PROPS: &[$crate::components::PropDef] =
+        /// The declared props' records, each computed prop's arguments
+        /// resolved to positions. Only compile-time code reads this table.
+        const RECORDS: &[$crate::components::PropDef] =
+            &$crate::components::define::props($crate::components::define::trailed::<_, N_PROPS>(RAW_PROPS));
+        /// The table, each record on its own behind a reference: the types
+        /// that declare the same prop then share one record of it, where a
+        /// table of records would hold them all again.
+        const PROPS_WITH_DISABLED: &[&$crate::components::PropDef] =
+            &$crate::components::define::trailed::<_, N_PROPS>(&[
+                $({
+                    const RECORD: $crate::components::PropDef =
+                        RECORDS[$crate::components::define::row(RECORDS, stringify!($pname))];
+                    &RECORD
+                },)*
+                $(
+                    $crate::components::define::component!(@with $anch {
+                        const RECORD: $crate::components::PropDef =
+                            RECORDS[$crate::components::define::row(RECORDS, "anchorX")];
+                        &RECORD
+                    }),
+                    $crate::components::define::component!(@with $anch {
+                        const RECORD: $crate::components::PropDef =
+                            RECORDS[$crate::components::define::row(RECORDS, "anchorY")];
+                        &RECORD
+                    }),
+                )?
+                $crate::components::define::TRAILER[0],
+                $crate::components::define::TRAILER[1],
+                $crate::components::define::TRAILER[2],
+                $crate::components::define::TRAILER[3],
+                $crate::components::define::TRAILER[4],
+            ]);
+        const PROPS: &[&$crate::components::PropDef] =
             if $crate::components::define::definition(&[], &[])
                 $($(.$flag())*)?
                 .has_disabled()
@@ -2135,6 +2241,11 @@ macro_rules! component {
     // marked `[Click]` or `[Focus]`.
     (@event) => { $crate::components::Event::Act };
     (@event $ev:ident) => { $crate::components::Event::$ev };
+    // The prop that refuses an action while it is false.
+    (@only_if) => { None };
+    (@only_if $prop:ident) => {
+        Some($crate::components::define::at(PROPS, stringify!($prop)))
+    };
     // How a number and title read.
     (@numbered Titled($include:ident, $label:ident, $title:path)) => {
         $crate::components::Numbered {
@@ -2394,19 +2505,21 @@ macro_rules! component {
     (@kind Scalar) => { $crate::components::AttrKind::Scalar };
     (@kind Value) => { $crate::components::AttrKind::Value };
     (@kind Point) => { $crate::components::AttrKind::Point };
-    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false, live: false } };
-    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: false } };
-    (@kind SpatialPoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true, live: false } };
-    (@kind LivePoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: true } };
+    (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false, live: false, first: None } };
+    (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: false, first: None } };
+    (@kind SpatialPoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true, live: false, first: None } };
+    (@kind FirstPoints($n:expr)) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true, live: false, first: Some($n) } };
+    (@kind LivePoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: true, first: None } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
-    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false, live: false } };
-    (@kind PlanarPoints($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: true, spatial: false, live: false } };
+    (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false, live: false, first: None } };
+    (@kind PlanarPoints($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: true, spatial: false, live: false, first: None } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
     (@kind Number($d:expr)) => { $crate::components::AttrKind::Number { default: $d } };
     (@kind Literal($d:expr)) => { $crate::components::AttrKind::Literal { default: $d } };
+    (@kind Limit) => { $crate::components::AttrKind::Limit };
     (@kind On) => { $crate::components::AttrKind::On };
     (@kind Written) => { $crate::components::AttrKind::Written };
     (@kind LiteralFlag) => { $crate::components::AttrKind::LiteralFlag };
@@ -2424,7 +2537,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2432,6 +2545,7 @@ macro_rules! component {
     (@field Point) => { Option<$crate::compile::api::PointAttr> };
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
     (@field PlanarPoints $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
+    (@field FirstPoints($n:expr)) => { Vec<$crate::compile::api::GivenPoint> };
     (@field SpatialPoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field LivePoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
@@ -2441,6 +2555,7 @@ macro_rules! component {
     (@field Bool($d:expr)) => { bool };
     (@field Number($d:expr)) => { f64 };
     (@field Literal($d:expr)) => { $crate::error::Result<f64> };
+    (@field Limit) => { $crate::error::Result<$crate::components::Limit> };
     (@field On) => { bool };
     (@field Written) => { bool };
     (@field LiteralFlag) => { Option<Option<bool>> };
@@ -2460,6 +2575,7 @@ macro_rules! component {
     (@get Point, $r:ident, $a:expr) => { $r.point($a) };
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
     (@get PlanarPoints $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
+    (@get FirstPoints($n:expr), $r:ident, $a:expr) => { $r.points($a) };
     (@get SpatialPoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get LivePoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };
@@ -2469,6 +2585,7 @@ macro_rules! component {
     (@get Bool($d:expr), $r:ident, $a:expr) => { $r.bool($a, $d) };
     (@get Number($d:expr), $r:ident, $a:expr) => { $r.number($a, $d) };
     (@get Literal($d:expr), $r:ident, $a:expr) => { $r.literal($a, $d) };
+    (@get Limit, $r:ident, $a:expr) => { $r.limit($a) };
     (@get On, $r:ident, $a:expr) => { $r.bool($a, false) };
     (@get Written, $r:ident, $a:expr) => { $r.bool($a, false) };
     (@get LiteralFlag, $r:ident, $a:expr) => { $r.literal_flag($a) };

@@ -8,6 +8,7 @@ use super::*;
 use crate::build::structure::SiteComp;
 use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
+use crate::order::InOrder as _;
 
 mod aggregate;
 mod choice;
@@ -168,6 +169,12 @@ pub(in crate::build) struct Builder<'c> {
     /// gives: the list, what is added to the index, and the cell's slot
     /// (`ComponentTable::entry_by_cell`).
     pub(in crate::build) entry_slots: Vec<(CompIdx, CompIdx, i64, SlotId)>,
+    /// Each component showing whichever of several an index names: what is
+    /// added to the index, its slots (with `true`, subtracted), and what it
+    /// names (`ComponentTable::settings_by_cell`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) settings_slots:
+        Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -229,9 +236,19 @@ pub(in crate::build) struct Builder<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(in crate::build) waiting: Vec<Instance>,
+    /// The inputs of the operator being made, kept for the next
+    /// (`plan_source`).
+    op_scratch: Vec<SlotId>,
+    /// The lists with an entry that names an item a collect gathers
+    /// (`gathered_row_givers`).
+    pub(in crate::build) rows_waiting: Vec<Instance>,
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
+    /// Each shown copy of a point list whose points are another's
+    /// (`$v` of `<list name="v" extend="$g.vertices"/>`), and that list:
+    /// its children are copies of the list's once those exist.
+    point_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
@@ -248,6 +265,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The stand-ins whose slots wait for a member that copies a list, and
     /// their members (`size_stand_in`).
     pub(in crate::build) unsized_stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Each stand-in for whichever item an index from a value names, and
+    /// that index.
+    pub(in crate::build) index_stand_ins: Vec<(CompIdx, SlotId)>,
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
@@ -294,13 +314,10 @@ pub(in crate::build) struct Builder<'c> {
     /// Collects whose count reads the counts of the
     /// repeats they gather from.
     pub(in crate::build) follows_counts: HashSet<CompIdx>,
-    /// Each step of a type with a [`StepGate`](crate::components::StepGate)
-    /// (ADR 0062): the component whose step it is, and its gate.
-    pub(in crate::build) step_gates: HashMap<CompIdx, (CompIdx, SlotId)>,
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
-    /// The binary operators lowered from the author's math, in the order
+    /// The operators lowered from the author's math, in the order
     /// lowered.
     pub(in crate::build) author_ops: Vec<SlotId>,
     /// Whether the element whose ports are being made shares its math.
@@ -348,6 +365,12 @@ pub(in crate::build) struct Expanded<'c> {
     /// gives: the list, what is added to the index, and the cell's slot
     /// (`ComponentTable::entry_by_cell`).
     pub(in crate::build) entry_slots: Vec<(CompIdx, CompIdx, i64, SlotId)>,
+    /// Each component showing whichever of several an index names: what is
+    /// added to the index, its slots (with `true`, subtracted), and what it
+    /// names (`ComponentTable::settings_by_cell`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) settings_slots:
+        Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -407,7 +430,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) slot_scope: ChunkVec<ScopeId>,
     /// The slots of the counted values (ADR 0028).
     pub(in crate::build) counted_slots: Vec<SlotId>,
-    /// The binary operators lowered from the author's math, in the order
+    /// The operators lowered from the author's math, in the order
     /// lowered.
     pub(in crate::build) author_ops: Vec<SlotId>,
 }
@@ -516,6 +539,7 @@ impl<'c> Builder<'c> {
             sym_templates,
             typed_slots,
             entry_slots,
+            settings_slots,
             exact_texts,
             decimal_slots,
             components,
@@ -556,6 +580,7 @@ impl<'c> Builder<'c> {
             sym_templates,
             typed_slots,
             entry_slots,
+            settings_slots,
             exact_texts,
             decimal_slots,
             components,
@@ -809,6 +834,7 @@ impl<'c> Builder<'c> {
             sym_templates: Vec::new(),
             typed_slots: Vec::new(),
             entry_slots: Vec::new(),
+            settings_slots: Vec::new(),
             exact_texts: Vec::new(),
             decimal_slots: Vec::new(),
             components: ComponentTable {
@@ -835,10 +861,13 @@ impl<'c> Builder<'c> {
                 entry_of: Default::default(),
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
+                settings_by_cell: Default::default(),
                 shown_as_value: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
+                scope_style_cells: Default::default(),
+                placed_styles: Vec::new(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -866,13 +895,17 @@ impl<'c> Builder<'c> {
             entry_flags: Vec::new(),
             collects_done: false,
             waiting: Vec::new(),
+            rows_waiting: Vec::new(),
+            op_scratch: Vec::new(),
             collect_copies: Vec::new(),
+            point_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             coord_maths: HashMap::default(),
             chosen_exprs: HashMap::default(),
             stand_ins: HashMap::default(),
             unsized_stand_ins: HashMap::default(),
+            index_stand_ins: Vec::new(),
             shown_stand_ins: HashMap::default(),
             shown: HashMap::default(),
             pick_ordinal: HashMap::default(),
@@ -891,7 +924,6 @@ impl<'c> Builder<'c> {
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
             follows_counts: HashSet::default(),
-            step_gates: HashMap::default(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
@@ -1042,6 +1074,35 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Gives made point `pt`, of coordinates `x` and `y` that a component
+    /// of type `of` gives, no coordinates while both are missing, so it is
+    /// the blank (VALUES-1.3), as a point made of it is
+    /// (`Reader::may_have_no_coords`). A shape's point always has two, and
+    /// so has one of a coordinate written.
+    fn count_coords(
+        &mut self,
+        pt: CompIdx,
+        [x, y]: [SlotId; 2],
+        of: ComponentType,
+        scope: ScopeId,
+    ) {
+        let written = |s: SlotId| match self.sources[s.index()] {
+            BuiltSource::Const(v) | BuiltSource::Given(v) => !crate::program::is_missing(v),
+            _ => false,
+        };
+        if of.gives_its_own_points() || written(x) || written(y) {
+            return;
+        }
+        let Some(n) = Role::ListPoint.ty().prop_index("numDimensions") else {
+            return;
+        };
+        let either = self.op_slot(OpSpec::BlankTo, &[x, y], scope);
+        let two = self.const_slot(2.0);
+        let count = self.op_slot(OpSpec::BlankWith, &[either, two], scope);
+        let s = self.slot(pt, n);
+        self.set_source(s, BuiltSource::Alias(count));
+    }
+
     /// The slot of port `prop_index` of `comp`: the one place a port
     /// becomes a slot ([`Slots::slot`]).
     #[inline]
@@ -1149,6 +1210,7 @@ impl<'c> Builder<'c> {
             StrId::NONE => String::new(),
             s => format!(" name=\"{}\"", self.compiled.dast.strings.get(s).trim()),
         };
+        self.fail_at_written(repeat);
         Err(Error::TooLarge(format!(
             "<{tag}{name}> with {n} iterations makes the document larger than the core builds: \
              more than {MAX_COMPONENTS} components or {MAX_CELLS} cells"
@@ -1160,6 +1222,18 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn fail_at(&mut self, node: NodeId) {
         if node != NodeId::NONE {
             self.failed_node.get_or_insert(node);
+        }
+    }
+
+    /// `fail_at` the nearest element written in the source that component
+    /// `comp` came from or is in: a clone's, the copy it is made by.
+    pub(in crate::build) fn fail_at_written(&mut self, comp: CompIdx) {
+        let mut c = comp;
+        while c != CompIdx::NONE && self.components.dast_node[c.index()] == NodeId::NONE {
+            c = self.components.parent[c.index()];
+        }
+        if c != CompIdx::NONE && c != self.root {
+            self.fail_at_comp(c);
         }
     }
 
@@ -1366,7 +1440,11 @@ impl<'c> Builder<'c> {
                     .holds_list_points()
                     && self.compiled.plans.templates[t.index()]
                         .plan(ElemId::from_index(e))
-                        .points_from_elsewhere() =>
+                        .points_from_elsewhere(
+                            self.compiled.plans.templates[t.index()]
+                                .row(ElemId::from_index(e))
+                                .copy,
+                        ) =>
                 {
                     // A point list that extends a list prop, whose points
                     // are synthesized, or a copy of a point list, whose
@@ -1399,29 +1477,8 @@ impl<'c> Builder<'c> {
     /// a rebuild in a copied container), a node of its element key
     /// ([`crate::compile::ir::owner_node`]), which saved state names, so
     /// two in one copy, and the same one in two copies, are keyed apart.
-    fn repeat_node(&self, t: TemplateId, mut e: ElemId) -> NodeId {
-        let tpl = &self.compiled.plans.templates[t.index()];
-        loop {
-            let row = tpl.row(e);
-            if row.node != NodeId::NONE {
-                return row.node;
-            }
-            let owner = row.name_scope;
-            if !row.cloned
-                && owner != crate::compile::ir::ROOT_SCOPE
-                && owner != e
-                && tpl
-                    .row(owner)
-                    .component_type
-                    .inner()
-                    .iter()
-                    .any(|i| i.ty == row.component_type)
-            {
-                e = owner;
-                continue;
-            }
-            return crate::compile::ir::owner_node(NodeId::NONE, tpl.sealed.elems[e.index()].key);
-        }
+    fn repeat_node(&self, t: TemplateId, e: ElemId) -> NodeId {
+        self.compiled.plans.repeat_node(t, e)
     }
 
     /// The reference sites that stand in template `t`, built for its
@@ -1652,12 +1709,17 @@ impl<'c> Builder<'c> {
         for (copy, collect, scope) in std::mem::take(&mut self.collect_copies) {
             self.copy_gathered(copy, collect, scope);
         }
+        self.gathered_row_givers();
         let pointlists = std::mem::take(&mut self.pointlists);
         for comp in pointlists {
             if let Err(e) = self.expand_pointlist(comp) {
                 self.fail_at_comp(comp);
                 return Err(e);
             }
+        }
+        for (copy, list, scope) in std::mem::take(&mut self.point_copies) {
+            let kids = self.children_copied(copy, list, scope);
+            self.set_children(copy, &kids);
         }
         for &(idx, plan, scope, _) in pending.iter().filter(|p| p.3) {
             if let Err(e) = self.place(idx, plan, scope) {
@@ -1666,7 +1728,7 @@ impl<'c> Builder<'c> {
             }
         }
         self.place_sites()?;
-        self.resolve_links();
+        let without = self.resolve_links();
         self.choice_sources();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
@@ -1675,7 +1737,8 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
-        self.aggregate_sources();
+        self.take_targets(&without);
+        self.aggregate_sources()?;
         self.hold_all()
     }
 
@@ -1685,11 +1748,25 @@ impl<'c> Builder<'c> {
     /// (ADR 0041, decision 4); a reference to anything else but one
     /// component (an iteration, an entry by a cell, an entry past the
     /// end) names none.
-    fn resolve_links(&mut self) {
+    /// The components that write none of what they act on, for
+    /// [`Self::take_targets`].
+    fn resolve_links(&mut self) -> Vec<(CompIdx, u16)> {
+        let targets = |ty: ComponentType| {
+            (ty.def().attributes.iter())
+                .position(|a| a.kind == crate::components::AttrKind::Component)
+                .map(|i| i as u16)
+        };
+        let mut without = Vec::new();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let tpl = &self.compiled.plans.templates[inst.template.index()];
-            for &(attr, p) in &tpl.plan(inst.elem).links {
+            let links = &tpl.plan(inst.elem).links;
+            if let Some(attr) = targets(self.components.component_type[inst.comp.index()])
+                && !links.iter().any(|&(a, _)| a == attr)
+            {
+                without.push((inst.comp, attr));
+            }
+            for &(attr, p) in links {
                 let Ok((Resolved::Comp(c), prop)) = self.resolve(p, inst.scope) else {
                     continue;
                 };
@@ -1704,7 +1781,35 @@ impl<'c> Builder<'c> {
             }
         }
         // Stable: each attribute's components stay in the order written.
-        self.components.links.sort_by_key(|&(c, attr, _)| (c, attr));
+        self.components
+            .links
+            .order_by_key(|&(c, attr, _)| (c, attr));
+        without
+    }
+
+    /// A copy or an extend that writes no target acts on its source's:
+    /// `without` names them, and what has no source.
+    fn take_targets(&mut self, without: &[(CompIdx, u16)]) {
+        let mut given = Vec::new();
+        for &(c, attr) in without {
+            let mut source = self.components.referent(c);
+            while let Some(r) = source
+                && without.contains(&(r, attr))
+            {
+                source = self.components.referent(r);
+            }
+            given.extend(
+                source
+                    .and_then(|r| self.components.linked(r, attr).next())
+                    .map(|target| (c, attr, target)),
+            );
+        }
+        if !given.is_empty() {
+            self.components.links.extend(given);
+            self.components
+                .links
+                .order_by_key(|&(c, attr, _)| (c, attr));
+        }
     }
 
     /// Hold every slot of every element the compile says is held, each by
@@ -1890,6 +1995,65 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Note that component `c`, showing whichever of `items` the index of
+    /// reference `p` names, or its `prop`, shows by that one's display
+    /// settings (`ComponentTable::settings_by_cell`); a count by none.
+    fn note_chosen_settings(
+        &mut self,
+        c: CompIdx,
+        p: RefId,
+        items: &[Resolved],
+        prop: Option<RefProp>,
+        scope: ScopeId,
+    ) {
+        if prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) {
+            return;
+        }
+        let of: Vec<Option<CompIdx>> = items
+            .iter()
+            .map(|item| match item {
+                Resolved::Comp(c) => Some(*c),
+                Resolved::Iter(c, scope) => match self.iteration_components(*c, *scope)[..] {
+                    [one] => Some(one),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        let Some((base, cells)) = self.index_cells(p, scope) else {
+            return;
+        };
+        self.settings_slots.push((c, base, cells, of));
+    }
+
+    /// The one index of reference `p`'s path that cells give (`$r[$i+1]`):
+    /// what is added to them, and the slot of each (with `true`,
+    /// subtracted). None where there are several such indices.
+    fn index_cells(&mut self, p: RefId, scope: ScopeId) -> Option<(i64, Vec<(SlotId, bool)>)> {
+        use crate::compile::ir::Step;
+        let mut dynamic = self.compiled.plans.refs[p.index()]
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                Step::Iter(index) | Step::Item(_, index) => Some(index),
+                _ => None,
+            })
+            .filter(|index| index.is_dynamic());
+        let index = dynamic.next()?.clone();
+        if dynamic.next().is_some() {
+            return None;
+        }
+        let (mut base, mut cells) = (0, Vec::new());
+        for term in &index.terms {
+            match term {
+                IndexTerm::Const(k) => base += k,
+                IndexTerm::Cell(q, neg) => cells.push((self.resolve_one(*q, scope).ok()?, *neg)),
+                IndexTerm::Iter(_) => return None,
+            }
+        }
+        Some((base, cells))
+    }
+
     /// The place (0-based) of the entry reference `plan`, ending on a
     /// list's port `sel`, names by a literal index alone.
     pub(in crate::build) fn entry_named(&self, sel: PropSel, plan: RefId) -> Option<u32> {
@@ -1924,6 +2088,22 @@ impl<'c> Builder<'c> {
             .last()
             .is_some_and(|x| x.width == 2)
             && self.compiled.plans.refs[plan.index()].then.is_none();
+        if let Resolved::Chosen { items, .. } = &target {
+            self.note_chosen_settings(idx, plan, items, prop, scope);
+        }
+        // What an index from a value names whole (`$r[$i]`), or a list of it
+        // (`$r[$i].numbers`): a stand-in for whichever item it is.
+        let target = match target {
+            Resolved::Chosen { index, items }
+                if !entries
+                    && prop.is_none_or(|rp| {
+                        rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
+                    }) =>
+            {
+                self.chosen_component(index, items, plan, idx, scope)?
+            }
+            target => target,
+        };
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         if prop.is_some_and(|rp| !entries && rp.is_own_parts()) {
@@ -2007,6 +2187,9 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if let &[x, y] = &targets[..] {
+                    self.count_coords(idx, [x, y], prop.of, scope);
+                }
             }
             // An entry of a sort of points shows as that point (#4313).
             (target, Some(prop)) if point_entry => {
@@ -2015,6 +2198,9 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if let &[x, y] = &targets[..] {
+                    self.count_coords(idx, [x, y], prop.of, scope);
+                }
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
@@ -2033,6 +2219,11 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if live.is_none()
+                    && let &[x, y] = &targets[..]
+                {
+                    self.count_coords(idx, [x, y], prop.of, scope);
+                }
                 if let (Some(live), Some(n)) = (live, ty.prop_index("numDimensions")) {
                     let s = self.slot(idx, n);
                     self.set_source(s, BuiltSource::Alias(live));
@@ -2242,12 +2433,6 @@ impl<'c> Builder<'c> {
                 };
                 let referent = self.single_component(target, plan)?;
                 let component_type = self.components.component_type[referent.index()];
-                if component_type.def().flags.not_extendable {
-                    return Err(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        component_type.tag()
-                    )));
-                }
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
                 // response, #4016).
@@ -2263,6 +2448,18 @@ impl<'c> Builder<'c> {
                     return Err(Error::SeveralResponses(
                         self.compiled.dast.strings.get(name).trim().to_string(),
                     ));
+                }
+                // Its value is no copy of it (REFERENCES-1.3).
+                if component_type.def().flags.not_extendable
+                    && (through_iteration || reads_as.is_none())
+                {
+                    return Err(Error::BannedFor {
+                        reason: "names",
+                        message: format!(
+                            "copying a whole <{}>: reference its interface names instead",
+                            component_type.tag()
+                        ),
+                    });
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
@@ -2294,7 +2491,12 @@ impl<'c> Builder<'c> {
                     self.hidden_with_choice(idx, choice, scope);
                 }
                 // A copy of a list has rows of its own over its entries.
-                self.rows_of(idx, &[]);
+                self.rows_of(idx, &[], &[]);
+                if component_type.holds_list_points()
+                    && self.components.child_count[idx.index()] == 0
+                {
+                    self.point_copies.push((idx, referent, scope));
+                }
             }
         }
         Ok(())
@@ -2417,7 +2619,7 @@ impl<'c> Builder<'c> {
                 }
             }
         }
-        self.rows_of(idx, &[]);
+        self.rows_of(idx, &[], &[]);
     }
 
     /// Whether `prop` of `target` is in a list whose entries are points,
@@ -2475,7 +2677,7 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(past));
             }
         }
-        self.rows_of(idx, &[]);
+        self.rows_of(idx, &[], &[]);
     }
 
     /// The plan of the template element component `c` was stamped from;
@@ -2577,6 +2779,7 @@ impl<'c> Builder<'c> {
         if sel != Some(PropSel::TableList) {
             return Err(Error::UnknownProp {
                 name: self.slots().comp_label(comp),
+                tag: component_type.tag().into(),
                 prop: prop.name().into_owned(),
             });
         }
@@ -2598,6 +2801,7 @@ impl<'c> Builder<'c> {
         let mut kids = Vec::new();
         match (plan.from, plan.extend) {
             (Some(from), _) => {
+                let of = self.compiled.plans.refs[from.index()].prop.map(|rp| rp.of);
                 let items = self.resolve_items(from, inst.scope)?;
                 for [x, y] in items {
                     let n = Role::ListPoint.ty().prop_defs().len();
@@ -2610,6 +2814,9 @@ impl<'c> Builder<'c> {
                         n,
                     );
                     self.made_point(pt, &[x, y]);
+                    if let Some(of) = of {
+                        self.count_coords(pt, [x, y], of, inst.scope);
+                    }
                     kids.push(ChildEntry::comp(pt));
                 }
             }
@@ -2620,35 +2827,37 @@ impl<'c> Builder<'c> {
                     Resolved::Missing => CompIdx::NONE,
                     target => self.single_component(target, p)?,
                 };
-                let (s, n) = if referent == CompIdx::NONE {
-                    (0, 0)
-                } else {
-                    (
-                        self.components.child_start[referent.index()] as usize,
-                        self.components.child_count[referent.index()] as usize,
-                    )
-                };
-                let originals: Vec<CompIdx> = self.components.child_list[s..s + n]
-                    .iter()
-                    .filter_map(|e| e.as_comp())
-                    .collect();
-                for orig in originals {
-                    let copy = self.new_component(
-                        Role::Root.ty(),
-                        StrId::NONE,
-                        comp,
-                        NodeId::NONE,
-                        inst.scope,
-                        0,
-                    );
-                    self.copy_into(copy, orig);
-                    kids.push(ChildEntry::comp(copy));
-                }
+                kids = self.children_copied(comp, referent, inst.scope);
             }
             _ => {}
         }
         self.set_children(comp, &kids);
         Ok(())
+    }
+
+    /// Copies of the children of `referent`, as `comp`'s.
+    fn children_copied(
+        &mut self,
+        comp: CompIdx,
+        referent: CompIdx,
+        scope: ScopeId,
+    ) -> Vec<ChildEntry> {
+        if referent == CompIdx::NONE {
+            return Vec::new();
+        }
+        let s = self.components.child_start[referent.index()] as usize;
+        let n = self.components.child_count[referent.index()] as usize;
+        let originals: Vec<CompIdx> = self.components.child_list[s..s + n]
+            .iter()
+            .filter_map(|e| e.as_comp())
+            .collect();
+        let copy = |orig| {
+            let root = Role::Root.ty();
+            let copy = self.new_component(root, StrId::NONE, comp, NodeId::NONE, scope, 0);
+            self.copy_into(copy, orig);
+            ChildEntry::comp(copy)
+        };
+        originals.into_iter().map(copy).collect()
     }
 
     /// Descendants of `c` of `component_type`, in document order, not
@@ -2670,20 +2879,8 @@ impl<'c> Builder<'c> {
             } else if ty.collected_through() {
                 let before = out.len();
                 self.collect_descendants(e, component_type, out);
-                if out.len() > before
-                    && let Some(scope) = self.case_scope(e)
-                {
-                    let open = self.counts.gathers_through(scope);
-                    if !self.gates.iter().any(|g| g.scope == scope) {
-                        self.gates.push(Gate {
-                            case: e,
-                            scope,
-                            open,
-                        });
-                    }
-                    if !open {
-                        out.truncate(before);
-                    }
+                if out.len() > before {
+                    self.gather_in_case(e, before, out);
                 }
             }
         }
@@ -2695,11 +2892,35 @@ impl<'c> Builder<'c> {
             if !self.lengths.iter().any(|l| l.key == key) {
                 self.lengths.push(Length {
                     list: c,
+                    prop: self.components.component_type[c.index()]
+                        .live_len()
+                        .expect("a list of a live length"),
                     key,
                     gathered,
                 });
             }
             out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// Keeps what was gathered in `case` from `before` on only while the
+    /// case is shown, and the case in `gates`; nothing for a component that
+    /// is no case.
+    pub(in crate::build) fn gather_in_case(
+        &mut self,
+        case: CompIdx,
+        before: usize,
+        out: &mut Vec<CompIdx>,
+    ) {
+        let Some(scope) = self.case_scope(case) else {
+            return;
+        };
+        let open = self.counts.gathers_through(scope);
+        if !self.gates.iter().any(|g| g.scope == scope) {
+            self.gates.push(Gate { case, scope, open });
+        }
+        if !open {
+            out.truncate(before);
         }
     }
 
@@ -2813,6 +3034,14 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        if let Some(pi) = component_type.prop_index("expr")
+            && pi < self.slots().n_public(referent)
+        {
+            let from = self.slot(referent, pi);
+            let read = self.as_expr(from, inst.comp, pi, inst.scope);
+            let s = self.slot(inst.comp, pi);
+            self.set_source(s, BuiltSource::Alias(read));
+        }
         // A flag written on the copy that holds it always is its own, not
         // its referent's (#4557).
         let n = self.slots().n_public(referent);
@@ -2974,7 +3203,41 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // The item of a repeat over a literal list: its piece's.
+        let piece = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .piece_of()
+            .get((self.scopes[inst.scope].2 as usize).wrapping_sub(1))
+            .copied()
+            .flatten();
+        if let Some(p) = piece
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
+        {
+            let owner = prop
+                .and_then(|rp| self.entry_named(rp.sel, p))
+                .and_then(|j| {
+                    let s = self.components.child_start[owner.index()] as usize;
+                    let n = self.components.child_count[owner.index()] as usize;
+                    self.components.child_list[s..s + n]
+                        .get(j as usize)?
+                        .as_comp()
+                })
+                .unwrap_or(owner);
+            self.components.settings_from.insert(comp, owner);
+        }
+        // One named through a choice that has no such name, its reference
+        // being an error, has none to show by.
+        let named = |p: RefId| {
+            let steps = &self.compiled.plans.refs[p.index()].steps;
+            steps.iter().all(|s| match s {
+                Step::Iface(cid, id) => self.compiled.plans.choices[cid.index()]
+                    .used_at
+                    .contains_key(id),
+                _ => true,
+            })
+        };
         let from = settings
+            .filter(|s| named(s.from))
             .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
             .map(|(p, (to, prop))| match to {
                 // The one item of an iteration (`$l[2]` of a list over a
@@ -2985,6 +3248,10 @@ impl<'c> Builder<'c> {
                 },
                 to => (p, to, prop),
             });
+        // Whichever of the items an index names (`$r[$i]`).
+        if let Some((p, Resolved::Chosen { items, .. }, prop)) = &from {
+            self.note_chosen_settings(comp, *p, items, *prop, inst.scope);
+        }
         if let Some((p, Resolved::Comp(owner), prop)) = from {
             // An item of a repeat over a list: its entry's row, where the
             // list has made them.
@@ -3104,6 +3371,21 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Whether a case holds component `c`, at any depth.
+    fn in_a_case(&self, c: CompIdx) -> bool {
+        let mut at = self.components.parent[c.index()];
+        while at != CompIdx::NONE {
+            if self.components.component_type[at.index()]
+                .gate_prop()
+                .is_some()
+            {
+                return true;
+            }
+            at = self.components.parent[at.index()];
+        }
+        false
+    }
+
     /// The source one plan gives prop `pi` of instance `inst`.
     fn plan_source(&mut self, plan: &'c Source, inst: Instance, pi: usize) -> Result<BuiltSource> {
         let comp = inst.comp;
@@ -3151,7 +3433,11 @@ impl<'c> Builder<'c> {
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
-                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                    // So is the case a copy of a conditional holds, where
+                    // it is written in a case of another (COPIES-1.1).
+                    if row.copy == crate::dast::CopyKind::CopyWithState
+                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                    {
                         self.copy_makes.push((comp, s, from));
                     }
                     BuiltSource::Given(f64::NAN)
@@ -3213,7 +3499,11 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::Op(spec, args) => {
-                    let start = OpInputIdx::from_index(self.op_inputs.len());
+                    // Together once each is resolved: one that needs an
+                    // operator of its own (a setting read with its default)
+                    // adds that one's inputs meanwhile.
+                    let mut inputs = std::mem::take(&mut self.op_scratch);
+                    inputs.clear();
                     for &a in args {
                         let slot = self.arg_slot(a, comp, inst.scope, component_type, pi)?;
                         // A reference read by an operator is a number: text
@@ -3227,9 +3517,11 @@ impl<'c> Builder<'c> {
                                 self.compiled.ref_display(p)
                             )));
                         }
-                        self.op_inputs.push(slot);
+                        inputs.push(slot);
                     }
-                    BuiltSource::Op(Box::new(PlannedOp::Spec(**spec)), start, byte(args.len()))
+                    let source = self.op_source(**spec, &inputs);
+                    self.op_scratch = inputs;
+                    source
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {
@@ -3344,6 +3636,12 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(f64::NAN)
                     }
                 }
+                Flow::WrittenEntry(expr) => {
+                    match self.sym_source(*expr, Post::None, inst.scope)? {
+                        BuiltSource::Const(h) => BuiltSource::Given(h),
+                        source => source,
+                    }
+                }
                 // A tuple's entry: the handle where the compile typed it
                 // math, else lowered (ADR 0064 §1).
                 Flow::MathEntry(expr) => {
@@ -3386,7 +3684,13 @@ impl<'c> Builder<'c> {
                         // A text is the number it writes (LISTS-2.5), not
                         // its place in the table.
                         let text = self.slot(comp, numeric.index());
-                        self.op_source(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), &[text])
+                        self.op_source(
+                            OpSpec::Sym(SymKind::TextAsNumber {
+                                nan: false,
+                                latex: false,
+                            }),
+                            &[text],
+                        )
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }

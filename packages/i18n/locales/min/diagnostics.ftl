@@ -450,6 +450,10 @@ reference-no-referent = Indak basuo nan ditunjuak dek rujuakan: `{ $reference }`
 
 reference-multiple-referents = Banyak nan ditunjuak dek rujuakan: `{ $reference }`
 
+reference-names-nothing = Indak basuo nan ditunjuak dek rujuakan: `{ $reference }`
+
+reference-names-several = Banyak nan ditunjuak dek rujuakan: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } pado `<{ $componentType }>` indak sah.

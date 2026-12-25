@@ -12,16 +12,19 @@
 //! is the cell's scope, one level per repeat iteration (`[repeat, k]`),
 //! conditional branch (`[choice, branch]`) or select pick (`[select,
 //! option, m]`); `element` is the element's stable key and `prop` the
-//! prop's name. `kind` is `"n"` (a number; `null` is NaN, and an infinite
-//! one the text `"Infinity"` or `"-Infinity"`), `"t"` (text) or
-//! `"m"` (an expression as text), and a value is restored only into a cell
-//! of its kind.
+//! prop's name. `kind` is `"n"` (a number; an infinite one the text
+//! `"Infinity"` or `"-Infinity"`), `"t"` (text) or `"m"` (an expression as
+//! text), and a value is restored only into a cell of its kind. `null` is
+//! no value: in a number or a text the blank, what an emptied input
+//! leaves, and in a math NaN. A number or a text that is NaN, computed
+//! with no result, is `{"nan": true}`.
 //!
 //! What a student changed in an iteration or a branch the document no longer
 //! holds is saved as it was when it was dropped, after the entries of the
 //! cells there are, so it comes back though the reload came between (#3795).
 
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -94,7 +97,7 @@ impl Document {
             .filter(|(at, _)| !cells.contains_key(at))
             .map(|(_, entry)| (entry.to_string(), entry))
             .collect();
-        withheld.sort_by(|a, b| a.0.cmp(&b.0));
+        withheld.order_by(|a, b| a.0.cmp(&b.0));
         out.extend(withheld.into_iter().map(|(_, entry)| entry.clone()));
         // The copies made in such a scope are made still (ADR 0056).
         let live: crate::fx::HashSet<_> = self.copies_made().iter().map(|c| c.key).collect();
@@ -107,7 +110,7 @@ impl Document {
                 json!([self.scope_path(scope), self.loaded.keys.key_text(key)]).to_string()
             })
             .collect();
-        gone.sort();
+        gone.order();
         made.extend(gone.iter().filter_map(|c| serde_json::from_str(c).ok()));
         let doc = format!("{:016x}", self.loaded.version);
         let mut saved = json!({ "v": FORMAT, "core": crate::RELEASE, "doc": doc, "state": out });
@@ -187,14 +190,24 @@ impl Document {
                     .engine
                     .saved_form(crate::sym::Handle::new(h), scratch),
             ),
-            _ if v.is_nan() => (kind_of(self.value_types[c]), Value::Null),
+            // What was computed with no value is told from the blank, which
+            // shows another way; an older save's `null` was either.
+            ty if v.is_nan() => {
+                let blank = crate::program::is_missing(v) || ty == ValueType::Math;
+                let value = if blank {
+                    Value::Null
+                } else {
+                    json!({ "nan": true })
+                };
+                (kind_of(ty), value)
+            }
             // A number with the exact number a reader typed beside it
             // (ADR 0141): both.
             ValueType::Number if let Some(&h) = self.sym.exact.get(&cell) => (
                 "x",
                 json!({
                     "n": number(v),
-                    "m": self.math.engine.saved_form(crate::sym::Handle::new(h), scratch),
+                    "m": self.math.engine.saved_form(h.typed(), scratch),
                 }),
             ),
             // A string id in a number cell, as its text.
@@ -224,6 +237,7 @@ impl Document {
     pub(super) fn withheld_by(
         &self,
         built: &super::Built,
+        carry: Option<&super::recompile::Carry<'_>>,
     ) -> Vec<((ScopeId, ElemKey, u32), Value)> {
         let st = &self.structure;
         let mut gone: HashMap<(ScopeId, TemplateSlot), usize> = HashMap::default();
@@ -242,8 +256,20 @@ impl Document {
         if gone.is_empty() {
             return Vec::new();
         }
-        for at in &built.structure.essential_slots {
-            gone.remove(at);
+        match carry {
+            None => {
+                for at in &built.structure.essential_slots {
+                    gone.remove(at);
+                }
+            }
+            // By the slot each is in `built`'s compile.
+            Some(carry) => {
+                let has: crate::fx::HashSet<_> =
+                    built.structure.essential_slots.iter().copied().collect();
+                gone.retain(|&(scope, slot), _| {
+                    !(carry.slot(scope, slot)).is_some_and(|to| has.contains(&(scope, to)))
+                });
+            }
         }
         if gone.is_empty() {
             return Vec::new();
@@ -251,14 +277,16 @@ impl Document {
         let cells = self.cells_by_key();
         let mut scratch = crate::sym::Engine::new();
         let mut at: Vec<usize> = gone.into_values().collect();
-        at.sort_unstable();
+        at.order();
         at.into_iter()
             .filter_map(|i| {
                 let ((scope, _), (key, prop)) = (st.essential_slots[i], st.essential_keys[i]);
-                Some((
-                    (scope, key, prop),
-                    self.saved_entry(i, &cells, &mut scratch)?,
-                ))
+                let entry = self.saved_entry(i, &cells, &mut scratch)?;
+                let (key, prop) = match carry {
+                    None => (key, prop),
+                    Some(carry) => carry.port(key, prop)?,
+                };
+                Some(((scope, key, prop), entry))
             })
             .collect()
     }
@@ -276,6 +304,8 @@ impl Document {
             doc.restore_saved(&saved)?;
             *self = doc;
         }
+        // Or fewer, where they were too many for what reads them.
+        self.recompile_for_shorter();
         Ok(())
     }
 
@@ -387,19 +417,9 @@ impl Document {
                 }
                 continue;
             }
-            // `null` is NaN for every kind: an emptied input; a number or a
-            // text whose cell starts as the missing value (an unsubmitted
-            // response, #4604) is that again, which shows the blank.
-            let starts_missing = live.is_some_and(|cell| {
-                crate::program::is_missing(
-                    self.structure.essential_defaults[cell.index() - self.n_const],
-                )
-            });
             let value = match ty {
-                ValueType::Text | ValueType::Number if raw.is_null() && starts_missing => {
-                    crate::program::MISSING
-                }
-                _ if raw.is_null() => f64::NAN,
+                ValueType::Text | ValueType::Number if raw.is_null() => crate::program::MISSING,
+                _ if raw.is_null() || raw.get("nan").is_some() => f64::NAN,
                 // A symbolic number, from the math it stands for.
                 // A number with its exact form beside it (ADR 0141).
                 _ if kind == "x" => {
@@ -499,6 +519,8 @@ impl Document {
             }
         }
         for (cell, h) in exact {
+            let h =
+                crate::program::Exact::of_typed(&mut self.math.engine, crate::sym::Handle::new(h));
             self.built.sym.exact.insert(cell, h);
         }
         self.recompute();
@@ -506,6 +528,7 @@ impl Document {
             self.rebuild()?;
         }
         self.reseed_restored_copies();
+        self.follow_styles(&mut crate::tick::TickOutcome::default());
         // Nothing is being edited after a reload: an edit saved typed and
         // not entered is entered (SAVING-2.4).
         self.enter_restored_edits();
@@ -556,7 +579,7 @@ fn kind_of(ty: ValueType) -> &'static str {
     }
 }
 
-/// The infinite numbers as text: JSON has none, and `null` is NaN.
+/// The infinite numbers as text: JSON has none, and `null` is no value.
 const INFINITE: [(&str, f64); 2] = [
     ("Infinity", f64::INFINITY),
     ("-Infinity", f64::NEG_INFINITY),

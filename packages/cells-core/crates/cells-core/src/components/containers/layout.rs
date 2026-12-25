@@ -308,12 +308,10 @@ mod col {
         let written = ctx.written_attr_text("colNum");
         if col_num(written.as_deref()) == ColNum::Bad {
             let text = written.unwrap_or_default();
-            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+            ctx.error_not_boxing(&crate::error::Error::BadParameter {
                 attr: "colNum".into(),
-                message: format!(
-                    "colNum=\"{}\" names no column: write a whole number from 1, or letters (A is column 1); this column is placed one past the column before it",
-                    text.trim()
-                ),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::Place,
             });
         }
         let mut wiring = ElemWiring::of(ctx.component_type());
@@ -356,6 +354,7 @@ mod latex {
         /// values inside it.
         tags: ["latex"],
         flags: [container],
+        default_prop: math,
         props {
             // Its LaTeX, read back (`$l.value`, `$l.text`, `$l.latex`):
             // its children's, a text as written and a value's LaTeX, as
@@ -542,6 +541,16 @@ pub(crate) const SBS_GROUP: ComponentDef = sbs_group::DEFINITION;
 /// `<column>`, a table's.
 pub(crate) const COL: ComponentDef = col::DEFINITION;
 
+/// Whether `component_type` lays out what it holds, its presentation read
+/// by [`literal_layout`]'s rules.
+pub(crate) fn lays_out(component_type: ComponentType) -> bool {
+    use ComponentType as C;
+    matches!(
+        component_type,
+        C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell
+    )
+}
+
 /// Whether `attr` is a layout attribute of `component_type` (a
 /// side-by-side's, an sbsGroup's, a tabular's, a row's, a column's or a
 /// cell's presentation): read by the renderer as written (ADR 0089), so a
@@ -563,14 +572,12 @@ pub(crate) fn literal_layout(component_type: ComponentType, attr: &str) -> bool 
     if component_type == C::SideBySide {
         return false;
     }
-    matches!(
-        component_type,
-        C::SideBySide | C::SbsGroup | C::Tabular | C::Row | C::Col | C::Cell
-    ) && component_type
-        .def()
-        .presentation
-        .iter()
-        .any(|p| p.eq_ignore_ascii_case(attr))
+    lays_out(component_type)
+        && component_type
+            .def()
+            .presentation
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case(attr))
 }
 /// `<latex>`.
 pub(crate) const LATEX: ComponentDef = latex::DEFINITION;
@@ -614,7 +621,7 @@ pub(crate) fn absolute_sizes(
     let mut out = Vec::new();
     if absolute(&["widths", "width"], usize::MAX) {
         out.push(Diagnostic {
-            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            args: crate::diagnostics::texts(vec![("component", tag.to_string())]),
             ..Diagnostic::warning(
                 "doenet-w0018",
                 Some(el),
@@ -624,7 +631,7 @@ pub(crate) fn absolute_sizes(
     }
     if absolute(&["margins"], 2) {
         out.push(Diagnostic {
-            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            args: crate::diagnostics::texts(vec![("component", tag.to_string())]),
             ..Diagnostic::warning(
                 "doenet-w0019",
                 Some(el),

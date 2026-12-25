@@ -469,6 +469,122 @@ pub fn label_has_latex(text: &str) -> bool {
     })
 }
 
+/// The byte ranges of the words of `text`, split at whitespace.
+pub(crate) fn word_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut out = Vec::new();
+    let mut start = None;
+    for (i, ch) in text.char_indices() {
+        match (ch.is_whitespace(), start) {
+            (true, Some(s)) => {
+                out.push(s..i);
+                start = None;
+            }
+            (false, None) => start = Some(i),
+            _ => {}
+        }
+    }
+    if let Some(s) = start {
+        out.push(s..text.len());
+    }
+    out
+}
+
+/// The number the words spell: one numeral (`2`, `-1`, `0.5`, `1,000`) or
+/// English number words (`one thousand`, `twenty-one`); none for anything
+/// else.
+pub(crate) fn number_of(words: &[&str]) -> Option<f64> {
+    if let [word] = words
+        && word.contains(|c: char| c.is_ascii_digit())
+    {
+        let read = |s: &str| s.replace(',', "").parse::<f64>().ok();
+        return match word.split_once('/') {
+            Some((a, b)) => Some(read(a)? / read(b)?),
+            None => read(word),
+        };
+    }
+    let (mut total, mut current) = (0.0, 0.0);
+    for word in words.iter().flat_map(|w| w.split('-')) {
+        let word = word.to_lowercase();
+        if word == "and" {
+            continue;
+        }
+        let units = [
+            "zero",
+            "one",
+            "two",
+            "three",
+            "four",
+            "five",
+            "six",
+            "seven",
+            "eight",
+            "nine",
+            "ten",
+            "eleven",
+            "twelve",
+            "thirteen",
+            "fourteen",
+            "fifteen",
+            "sixteen",
+            "seventeen",
+            "eighteen",
+            "nineteen",
+        ];
+        let tens = [
+            "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
+        ];
+        let scales = [
+            ("thousand", 1e3),
+            ("million", 1e6),
+            ("billion", 1e9),
+            ("trillion", 1e12),
+        ];
+        if let Some(k) = units.iter().position(|&u| u == word) {
+            current += k as f64;
+        } else if let Some(k) = tens.iter().position(|&t| t == word) {
+            current += 10.0 * (k as f64 + 2.0);
+        } else if word == "hundred" {
+            current = current.max(1.0) * 100.0;
+        } else if let Some(&(_, scale)) = scales.iter().find(|(s, _)| *s == word) {
+            total += current.max(1.0) * scale;
+            current = 0.0;
+        } else {
+            return None;
+        }
+    }
+    Some(total + current)
+}
+
+/// The noun the word at `word` of `text` is: the word without the
+/// punctuation around it (`mouse.`), or as it is when it is nothing else.
+pub(crate) fn noun_in(text: &str, word: &std::ops::Range<usize>) -> std::ops::Range<usize> {
+    let around = |c: char| !c.is_alphanumeric();
+    let (whole, end) = (&text[word.clone()], word.end);
+    let from_start = whole.trim_start_matches(around);
+    if from_start.is_empty() {
+        return word.clone();
+    }
+    let start = end - from_start.len();
+    start..start + from_start.trim_end_matches(around).len()
+}
+
+/// `text` with its last word, a noun, made `plural` where the number says
+/// so: `given`, else the one the words before it spell; as it is where they
+/// spell none.
+pub(crate) fn noun_by_number(text: &str, plural: &str, given: Option<f64>) -> String {
+    let words = word_ranges(text);
+    let Some((noun, before)) = words.split_last() else {
+        return text.to_string();
+    };
+    let noun = noun_in(text, noun);
+    let before: Vec<&str> = before.iter().map(|r| &text[r.clone()]).collect();
+    let spelled = || (!before.is_empty()).then(|| number_of(&before)).flatten();
+    match given.or_else(spelled) {
+        Some(n) if n != 1.0 => format!("{}{plural}{}", &text[..noun.start], &text[noun.end..]),
+        _ => text.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

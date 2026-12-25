@@ -531,6 +531,10 @@ reference-no-referent = Ссылкйин объект адар: `{ $reference }`
 
 reference-multiple-referents = Ссылкйиз гизаф объектар а: `{ $reference }`
 
+reference-names-nothing = Ссылкйин объект адар: `{ $reference }`
+
+reference-names-several = Ссылкйиз гизаф объектар а: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` компонентдин { $attribute } атрибутдин формат дюз дар.

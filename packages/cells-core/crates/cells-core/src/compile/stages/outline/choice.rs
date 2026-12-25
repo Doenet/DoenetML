@@ -89,9 +89,10 @@ impl Outlining<'_> {
         let made = self.choice_made.take();
         let extends = d.extend_attr_count(el) > 0 && made.is_none();
         if d.attr(el, "copySource").is_some() {
-            return Err(Error::Banned(format!(
-                "extend on a <{tag}>: reference its interface names instead"
-            )));
+            return Err(Error::BannedFor {
+                reason: "names",
+                message: format!("extend on a <{tag}>: reference its interface names instead"),
+            });
         }
         // An extend or a copy of a reactive choice is its referent's
         // DoenetML outlined again, once names resolve (#3767); so is one
@@ -127,6 +128,8 @@ impl Outlining<'_> {
         let mut for_variants: Vec<Vec<String>> = Vec::new();
         // The `<case>` or `<else>` each branch is written in, if any.
         let mut written_in: Vec<Option<NodeId>> = Vec::new();
+        // The children of a select that do nothing.
+        let mut no_options: Vec<NodeId> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
         let mut tag_counts: HashMap<&str, u32> = HashMap::default();
@@ -233,6 +236,16 @@ impl Outlining<'_> {
                         });
                         for_variants.push(names.unwrap_or_default());
                     }
+                    // Made beside the choice (`add_children`, #3899).
+                    _ if self.beside_branches(n, reactive) => {}
+                    // Any other child of a select does nothing, with a
+                    // warning at it (DIAGNOSTICS-2.1, #3899).
+                    _ if !reactive => {
+                        super::mark_read(d, n);
+                        if as_written {
+                            no_options.push(n);
+                        }
+                    }
                     _ => {
                         return Err(Error::Unsupported(format!(
                             "the children of <{tag}> must be {want} elements"
@@ -241,14 +254,63 @@ impl Outlining<'_> {
                 }
             }
         }
+        // An `<else>` (a case with no condition, once read) that holds
+        // nothing is a conditional with none: what a
+        // tag is made of is missing while it is chosen (VALUES-1.2, #4457).
+        if reactive
+            && branches.len() > 1
+            && let Some((None, body, _)) = branches.last()
+            && body
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+            && written_in
+                .last()
+                .is_some_and(|n| n.is_some_and(|n| d.attrs(n).len() == 0))
+        {
+            branches.pop();
+            branch_keys.pop();
+            keeps_blank.pop();
+            written_in.pop();
+        }
+        for n in no_options {
+            self.warn_no_option(n);
+        }
         if branches.is_empty() {
-            return Err(Error::Unsupported(if reactive {
-                format!("<{tag}> with no branches")
+            return Err(if reactive {
+                Error::Unsupported(format!("<{tag}> with no branches"))
             } else {
                 // Its error alone is reported: what reads it is missing
                 // (#3903).
-                format!("<{tag}> with no options: it has nothing to pick")
-            }));
+                Error::UnsupportedFor {
+                    reason: "noOptions",
+                    message: format!("<{tag}> with no options: it has nothing to pick"),
+                }
+            });
+        }
+        // A case is no element of its own, so what its condition evaluates
+        // (`$$f(1) = 2`) is the choice's.
+        for condition in branches.iter().filter_map(|b| b.0) {
+            self.add_evaluations_in(t, d.attr_children(condition).to_vec(), e);
+        }
+        // What a named case tells about its condition, where something
+        // reads it (#3835). An `<else>` has none to tell
+        // (conditionalContent.else-no-condition): the parser writes one as
+        // a case with no condition, so a case with none tells nothing.
+        for (k, n) in written_in.iter().enumerate() {
+            if let Some(n) = *n
+                && branches[k].0.is_some()
+                && let Some(name) = self.rd().attr_name_str(n, "name")
+                // One name of two branches is neither's (NAMES-1.2).
+                && branch_keys.iter().filter(|key| ***key == *d.strings.get(name).trim()).count() == 1
+                && self.condition_told(name)
+            {
+                let ty = Role::CaseCondition.ty();
+                let x = self.push_elem(t, NodeId::NONE, ty, name, e)?;
+                let told = &mut self.outlined_mut(t).elems[x.index()];
+                told.value = true;
+                told.source = n;
+                self.work.to_plan.push((t, x));
+            }
         }
         // A case is made by its choice, not an element a name reaches: its
         // name keys its saved state (ADR 0017) and names no component. A
@@ -320,6 +382,9 @@ impl Outlining<'_> {
                     text: num.to_string(),
                 });
             }
+            if let Some(num) = num.filter(|&n| n > crate::limits::MAX_PICKS as f64) {
+                return Err(crate::limits::too_many_picks(num));
+            }
             (
                 num.map(|n| n as u32),
                 count_at,
@@ -372,7 +437,8 @@ impl Outlining<'_> {
             });
             if let Some(owner) = math_owner
                 && text_only
-                && nodes.iter().any(|&n| d.kind(n) != NodeKind::Other)
+                // An empty case is the blank math.
+                && (nodes.is_empty() || nodes.iter().any(|&n| d.kind(n) != NodeKind::Other))
                 && let Some(Settle::FromMathText(settled)) = ComponentType::from_tag(d.str(owner))
                     .and_then(|ty| ty.def().settle)
                     .filter(|s| matches!(s, Settle::FromMathText(_)))
@@ -450,6 +516,98 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Whether a reference reads `conditionSatisfied` after `name`.
+    fn condition_told(&self, name: StrId) -> bool {
+        let d = self.dast;
+        if !d.mentions_part("conditionSatisfied") {
+            return false;
+        }
+        let name = d.strings.get(name).trim();
+        (0..d.len()).map(NodeId::from_index).any(|m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_path(m).windows(2).any(|w| {
+                    d.strings
+                        .get(w[1])
+                        .trim()
+                        .eq_ignore_ascii_case("conditionSatisfied")
+                        && d.strings.get(w[0]).trim() == name
+                })
+        })
+    }
+
+    /// Whether child `n` of a choice is no branch of it, but made where the
+    /// choice stands, in the choice's names: a `<setup>` (PLACEMENT-1.4);
+    /// and, among a select's options, what is an error where it is written,
+    /// a tag no type has or a reference to an `<option>`, which is no
+    /// component (REFERENCES-1.9). None of them is a branch (#3899).
+    fn beside_branches(&self, n: NodeId, reactive: bool) -> bool {
+        let d = self.dast;
+        match d.kind(n) {
+            NodeKind::Element if d.str(n) == "setup" => true,
+            NodeKind::Element => !reactive && ComponentType::from_tag(d.str(n)).is_none(),
+            NodeKind::Macro if !reactive && !d.macro_has_index(n) => self
+                .named_by_path(d.macro_path(n))
+                .is_ok_and(|o| d.str(o) == "option"),
+            _ => false,
+        }
+    }
+
+    /// The children of choice element `el` [`Self::beside_branches`].
+    pub(super) fn children_beside_branches(&self, el: NodeId) -> Vec<NodeId> {
+        let reactive = match self.dast.str(el) {
+            "select" => false,
+            "conditionalContent" => true,
+            _ => return Vec::new(),
+        };
+        // A conditional with no `<case>` or `<else>` is its content.
+        if reactive && self.is_one_case(el) {
+            return Vec::new();
+        }
+        (self.dast.children(el).iter().copied())
+            .filter(|&n| self.beside_branches(n, reactive))
+            .collect()
+    }
+
+    /// Whether a `<setup>` among the branches of choice element `el` holds
+    /// anything but plain values.
+    fn setup_makes_state(&self, el: NodeId) -> bool {
+        let d = self.dast;
+        let mut stack: Vec<NodeId> = (d.children(el).iter().copied())
+            .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "setup")
+            .flat_map(|n| d.children(n))
+            .copied()
+            .collect();
+        while let Some(n) = stack.pop() {
+            if d.kind(n) == NodeKind::Element {
+                if !matches!(d.str(n), "math" | "number" | "text" | "boolean") {
+                    return true;
+                }
+                stack.extend(d.children(n));
+            }
+        }
+        false
+    }
+
+    /// The warning at child `n` of a `<select>`, which is no option.
+    fn warn_no_option(&mut self, n: NodeId) {
+        let d = self.dast;
+        let child = match d.kind(n) {
+            NodeKind::Element => format!("`<{}>`", d.str(n)),
+            NodeKind::Macro => format!("`{}`", crate::compile::spell_math(d, &[n])),
+            _ => "string".to_string(),
+        };
+        self.ar.warn_with(
+            n,
+            "doenet-w0107",
+            &format!("Invalid children for `<select>`: Found invalid children: {child}"),
+            Vec::from([
+                ("componentType", "select".to_string()),
+                ("children", child.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+        );
+    }
+
     /// The names of the elements of template `b`, and of those inside a
     /// choice there that shows its names (CHOICES-1.5), each once.
     pub(super) fn names_shown_in(&self, b: TemplateId) -> Vec<NameId> {
@@ -468,7 +626,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        ids.sort_unstable();
+        ids.order();
         ids.dedup();
         ids
     }
@@ -516,7 +674,7 @@ impl Outlining<'_> {
                     .filter(|&id| names.entry(b, ROOT_SCOPE, id).is_some()),
             );
         }
-        ids.sort_unstable();
+        ids.order();
         ids.dedup();
         let names = &mut self.settled.names;
         let tpl = &self.settled.templates[t.index()];
@@ -565,7 +723,7 @@ impl Outlining<'_> {
                 names.entry(b, ROOT_SCOPE, id).is_some().then_some(id)
             })
             .collect();
-        ids.sort_unstable();
+        ids.order();
         ids.dedup();
         let tpl = &templates[t.index()];
         let scope = tpl.elems[e.index()].name_scope;
@@ -625,6 +783,25 @@ impl Outlining<'_> {
             [m] if d.kind(*m) == NodeKind::Macro && !d.macro_has_index(*m) => d.macro_path(*m),
             _ => return Err(refused()),
         };
+        let at = self.named_by_path(path).map_err(|()| refused())?;
+        match at {
+            // One that copies the branch it is in, through a choice inside
+            // it, is a cycle (DIAGNOSTICS-2.4, NAMES-1.7, #4595): its body
+            // would hold itself.
+            o if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
+                label: d.strings.get(path[0]).to_string(),
+                marks: d.attr_children(a).to_vec(),
+                boxes: vec![o],
+            }),
+            o if o != n && d.str(o) == tag => Ok(Some(o)),
+            _ => Err(refused()),
+        }
+    }
+
+    /// The element `path` names: the one of its first name in the
+    /// document, then the one of each next name inside it.
+    fn named_by_path(&self, path: &[StrId]) -> std::result::Result<NodeId, ()> {
+        let d = self.dast;
         let named = |within: Option<NodeId>, name: StrId| -> Option<NodeId> {
             let want = d.strings.get(name);
             let mut found = None;
@@ -658,20 +835,9 @@ impl Outlining<'_> {
         };
         let mut at = None;
         for &name in path {
-            at = Some(named(at, name).ok_or_else(refused)?);
+            at = Some(named(at, name).ok_or(())?);
         }
-        match at {
-            // One that copies the branch it is in, through a choice inside
-            // it, is a cycle (DIAGNOSTICS-2.4, NAMES-1.7, #4595): its body
-            // would hold itself.
-            Some(o) if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
-                label: d.strings.get(path[0]).to_string(),
-                marks: d.attr_children(a).to_vec(),
-                boxes: vec![o],
-            }),
-            Some(o) if o != n && d.str(o) == tag => Ok(Some(o)),
-            _ => Err(refused()),
-        }
+        at.ok_or(())
     }
 
     /// A case's or option's content. The normalizer wraps a case's children
@@ -736,7 +902,9 @@ impl Outlining<'_> {
         let pending = std::mem::take(&mut self.choice_extends);
         let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &(t, e) in &pending {
-            self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
+            if !self.extend_awaits(t, e) {
+                self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
+            }
         }
         // One in a branch so rebuilt is met in the next round (a case that
         // names another conditional, #3015).
@@ -844,22 +1012,171 @@ impl Outlining<'_> {
     }
 
     /// Each bare `$ref` child that waited for the container copies it
-    /// reads through (`$g.s`, `g` a group made from a pick), once they are
-    /// made: an extend of the select of several it names, rebuilt as
-    /// `rebuild_choice_extends` rebuilds one (ADR 0140, #3894). A reactive
-    /// choice or a select of one so named stays as it was.
-    pub(super) fn rebuild_awaiting_choice_refs(&mut self) {
-        let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
-        for (t, id) in std::mem::take(&mut self.awaiting_choice_refs) {
-            if !self.work.macros.contains(&(t, id)) {
-                continue;
+    /// reads through (`$g.s`, `g` a group made from a pick, or an extend of
+    /// a section holding it), once they are made: an extend of the
+    /// conditional or the select of several it names, rebuilt as
+    /// `rebuild_choice_extends` rebuilds one (ADR 0140, #3894). A select
+    /// of one so named stays as it was.
+    ///
+    /// Then those in the templates from the `from`th on, the bodies of the
+    /// repeats and choices the container copies outlined again (`$s.c` in
+    /// a repeat of a section that is extended), which came after
+    /// `rebuild_choice_extends` too.
+    pub(super) fn rebuild_awaiting_choice_refs(&mut self, from: usize) {
+        while let Some(&(t, e)) = self.awaiting_extends.first() {
+            // Made or boxed: the one error is a cycle, its reader's.
+            if self.expand_container_copy(t, e).is_err() {
+                break;
             }
-            if let Some((e, p)) = self.choice_ref(t, id, true) {
-                self.work.macros.retain(|&k| k != (t, id));
-                self.replace_ref_child(t, id, e);
-                self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            self.awaiting_extends.retain(|&k| k != (t, e));
+        }
+        for (t, id) in std::mem::take(&mut self.awaiting_choice_refs) {
+            self.make_awaited_ref(t, id);
+        }
+        // One so made may hold others, in templates of its own.
+        let mut seen = HashSet::default();
+        loop {
+            let made: Vec<_> = self
+                .work
+                .macros
+                .iter()
+                .copied()
+                .filter(|&(t, id)| t.index() >= from && seen.insert((t, id)))
+                .collect();
+            if made.is_empty() {
+                break;
+            }
+            for (t, id) in made {
+                self.make_awaited_ref(t, id);
             }
         }
+    }
+
+    /// The conditional, select or repeat that bare `$ref` child `id`, which
+    /// waited for container copies, names, made where it stands, those
+    /// copies first. None where it names no such, or one a copy being made
+    /// holds.
+    fn make_awaited_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        if !self.work.macros.contains(&(t, id)) {
+            return None;
+        }
+        let RefChild { node, owner, .. } = self.outlined(t).ref_children[id.index()];
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        self.await_clones_of(t, scope, node).ok()?;
+        let e = match self.choice_ref(t, id, true) {
+            Some((e, p)) => {
+                self.replace_ref_child(t, id, e);
+                self.rebuild_choice_extend(t, e, Some(p), &[], &mut HashSet::default(), 0);
+                e
+            }
+            None => {
+                let e = self.repeat_ref(t, id)?;
+                self.replace_ref_child(t, id, e);
+                if !self.outlined(t).elems[e.index()].cloned {
+                    self.rebuild_repeat_or_box(t, e);
+                }
+                e
+            }
+        };
+        self.work.macros.retain(|&k| k != (t, id));
+        Some(e)
+    }
+
+    /// [`Self::make_awaited_ref`] of a child about to be cloned, where it
+    /// is one that waits.
+    pub(super) fn awaited_ref_made(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        self.awaiting_choice_refs
+            .contains(&(t, id))
+            .then(|| self.make_awaited_ref(t, id))
+            .flatten()
+    }
+
+    /// Give the container copies reference `m`, read from `scope` of
+    /// template `t`, goes through their clones. An error is a copy that is
+    /// being made, or one that has its clones later: an answer's, once the
+    /// answers' own children are made, or one of a spreadsheet's place.
+    fn await_clones_of(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<()> {
+        loop {
+            let n = self.ar.refs.len();
+            self.ar.whole_select = true;
+            let r =
+                Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+            self.ar.whole_select = false;
+            self.ar.truncate_refs(n);
+            let Err(awaits @ Error::AwaitsClones { template, elem }) = r else {
+                return Ok(());
+            };
+            let (at, e) = (TemplateId::new(template), ElemId::new(elem));
+            let ty = self.outlined(at).elems[e.index()].component_type;
+            if ty.def().machinery == Some(crate::components::Machinery::Answer) {
+                return Err(awaits);
+            }
+            self.expand_container_copy(at, e)?;
+            // A copy of a spreadsheet's place still waits, for the grids.
+            if self.outlined(at).elems[e.index()].clones_pending {
+                return Err(awaits);
+            }
+        }
+    }
+
+    /// Whether the referent of `e` of template `t`, an extend or a copy of
+    /// a choice or a repeat, is reached through container copies not made
+    /// yet. It then waits for them ([`Self::make_awaiting_extend`]).
+    pub(super) fn extend_awaits(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let Some((scope, m)) = self.extend_written(t, e) else {
+            return false;
+        };
+        let n = self.ar.refs.len();
+        self.ar.whole_select = true;
+        let r = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.whole_select = false;
+        self.ar.truncate_refs(n);
+        let awaits = matches!(r, Err(Error::AwaitsClones { .. }));
+        if awaits {
+            self.awaiting_extends.push((t, e));
+            self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
+        awaits
+    }
+
+    /// The one reference element `e` of template `t` writes as its extend,
+    /// not planned yet, and the scope it is read from.
+    fn extend_written(&self, t: TemplateId, e: ElemId) -> Option<(ElemId, NodeId)> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        let m = d
+            .attr_peek(el.node, "extend")
+            .and_then(|a| self.rd().single_macro(a))?;
+        Some((el.name_scope, m))
+    }
+
+    /// Make `e` of template `t`, which waited ([`Self::extend_awaits`]).
+    pub(super) fn make_awaiting_extend(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        if let Some((scope, m)) = self.extend_written(t, e) {
+            self.await_clones_of(t, scope, m)?;
+        }
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.clones_pending = false;
+        if el.component_type.choice_prop().is_some() || el.component_type.chooses_at_load() {
+            self.rebuild_choice_extend(t, e, None, &[], &mut HashSet::default(), 0);
+            Ok(())
+        } else {
+            self.rebuild_repeat(t, e)
+        }
+    }
+
+    /// Whether bare `$ref` child `id` names a choice shown again whole
+    /// where it stands, which is made there.
+    pub(super) fn choice_ref_made(&mut self, t: TemplateId, id: RefChildId) -> bool {
+        let made = self.choice_ref(t, id, false);
+        if let Some((e, p)) = made {
+            self.replace_ref_child(t, id, e);
+            self.rebuild_choice_extend(t, e, Some(p), &[], &mut HashSet::default(), 0);
+        }
+        made.is_some()
     }
 
     /// The extend a bare `$ref` child `id` makes when it names a reactive
@@ -867,7 +1184,7 @@ impl Outlining<'_> {
     /// no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    /// `late`, once the container copies are made, a select alone.
+    /// `late`, once the container copies are made.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
@@ -879,7 +1196,7 @@ impl Outlining<'_> {
             owner,
             has_index,
         } = self.outlined(t).ref_children[id.index()];
-        if site || has_index || self.boxes.prior.contains(&m) {
+        if site || self.boxes.prior.contains(&m) {
             return None;
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -897,7 +1214,12 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let (rt, re) = self.rd().static_target(&self.ar, t, p)?;
+            // With an index, only one in a repeat's iteration (`$r[2].c`).
+            let (rt, re) = if has_index {
+                self.repeat_in_iteration(t, p)?
+            } else {
+                self.rd().static_target(&self.ar, t, p)?
+            };
             let el = &self.outlined(rt).elems[re.index()];
             let Body::Choice(cid) = el.body else {
                 return None;
@@ -907,11 +1229,11 @@ impl Outlining<'_> {
             // stands in as its pick, where one component can.
             let component_type = el.component_type;
             let reactive = self.settled.choices[cid.index()].reactive;
-            let kind = if reactive {
-                !late
-            } else {
-                !self.pick_stands_in(cid)
-            };
+            // A select in an iteration is shown again where that iteration
+            // is made in every build.
+            let kind = reactive
+                || !self.pick_stands_in(cid)
+                    && (!has_index || self.in_made_iteration(t, p).is_some());
             (kind && !component_type.plays(Role::Group) && !self.within_choice(t, rt, re))
                 .then_some((p, component_type))
         });
@@ -1077,10 +1399,9 @@ impl Outlining<'_> {
             return;
         }
         let tag = self.outlined(t).elems[e.index()].component_type.tag();
-        let refused = || {
-            Error::Banned(format!(
-                "extend on a <{tag}>: reference its interface names instead"
-            ))
+        let refused = || Error::BannedFor {
+            reason: "names",
+            message: format!("extend on a <{tag}>: reference its interface names instead"),
         };
         let r = (|| -> Result<()> {
             let p = match given {
@@ -1121,6 +1442,7 @@ impl Outlining<'_> {
             let known = self.choice_extend_target.take();
             let (rt, re) = known
                 .or_else(|| self.rd().static_target(&self.ar, t, p))
+                .or_else(|| self.repeat_in_iteration(t, p))
                 .ok_or_else(refused)?;
             if pending.contains(&(rt, re)) && depth < 16 {
                 self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);
@@ -1164,8 +1486,18 @@ impl Outlining<'_> {
             self.refuse_choice_changed_by_extend(t, e, p)?;
             let own = self.outlined(t).elems[e.index()].node;
             let source = self.source_node(rt, re);
+            self.has_source(source, p)?;
+            // A copy's branches read what is in its source's `<setup>`,
+            // which is not made again: refused where a copy's would differ,
+            // in what is drawn at random or a reader changes.
+            if self.outlined(t).elems[e.index()].copy.unlinked() && self.setup_makes_state(source) {
+                return Err(Error::Unsupported(format!(
+                    "a copy of a <{tag}> whose <setup> holds more than maths, numbers, texts and booleans"
+                )));
+            }
             self.outlined_mut(t).elems[e.index()].source = source;
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
+            self.outlined_again(t, e, (rt, re));
             let was = std::mem::replace(&mut self.no_branch_names, true);
             // A choice extending another in a branch of the referent is made
             // before what links to it.
@@ -1183,6 +1515,7 @@ impl Outlining<'_> {
             let extends = self.choice_extends.len();
             let groups = self.container_copies.len();
             let r = self.add_choice(t, e, source);
+            self.read_from_iteration(t, e, p);
             self.no_branch_names = was;
             self.choice_made = was_made;
             // A copy of a repeat in a branch outlined here is built with it:
@@ -1239,6 +1572,23 @@ impl Outlining<'_> {
             {
                 self.settled.choices[own.index()].follows = Some(p);
             }
+            // An extend of a conditional that writes no condition or case
+            // shows its case: the conditions name what they name where the
+            // conditional is written (REFERENCES-1.9), not where the extend
+            // stands.
+            if r.is_ok()
+                && reactive
+                && !self.outlined(t).elems[e.index()].copy.unlinked()
+                && (own == NodeId::NONE
+                    || self.dast.kind(own) != NodeKind::Element
+                    || self.only_links(own)
+                        && ["condition", "updateWith"]
+                            .iter()
+                            .all(|name| self.dast.attr_peek(own, name).is_none()))
+                && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
+            {
+                self.settled.choices[mine.index()].follows = Some(p);
+            }
             // Shown again, not made anew: each branch's components are
             // their counterparts in the source's branch of the same
             // position (ADR 0140 decision 3, #3868).
@@ -1259,6 +1609,164 @@ impl Outlining<'_> {
 }
 
 impl Outlining<'_> {
+    /// Element `e` of template `t` is outlined again from the DoenetML of
+    /// `of`: a name in that DoenetML is read where `of` is
+    /// ([`Settled::outlined_from`]). In a copied container it is a clone of
+    /// `of`, whose names are the copy's, so only where `of` was itself
+    /// outlined again are they read elsewhere: where its source is, or that
+    /// source's clone where the container holds it too.
+    pub(super) fn outlined_again(&mut self, t: TemplateId, e: ElemId, of: (TemplateId, ElemId)) {
+        let at = match self.work.clones.rebuilt.get(&(t, e)) {
+            None => of,
+            Some(&root) => {
+                let Some(&at) = self.settled.outlined_from.get(&of) else {
+                    return;
+                };
+                self.clones_outlined.push((t, e, of));
+                let map = &self.work.clones.maps[&(t, root)];
+                match map.elems.get(&at.1) {
+                    Some(&clone) if at.0 == map.from => (t, clone),
+                    _ => at,
+                }
+            }
+        };
+        self.settled.outlined_from.insert((t, e), at);
+        let el = &self.outlined(t).elems[e.index()];
+        let key = (t, el.name_scope, el.source);
+        self.settled.attrs_outlined_from.insert(key, at);
+    }
+
+    /// Choice `e` of template `t`, outlined again from the one its extend
+    /// `p` names in a repeat's iteration (`$r[2].c`): what its DoenetML
+    /// names of that iteration, its value and its components, is read
+    /// through `p`; so is it of one made again from such a one.
+    fn read_from_iteration(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let plan = &self.ar.refs[p.index()];
+        let of_one = match self.rd().static_target(&self.ar, t, p) {
+            Some((rt, re)) => match self.outlined(rt).elems[re.index()].body {
+                Body::Choice(cid) => self.settled.choices[cid.index()]
+                    .branches
+                    .iter()
+                    .any(|b| self.settled.bodies_from_iterations.contains_key(b)),
+                _ => false,
+            },
+            None => false,
+        };
+        if of_one || plan.steps.iter().any(|s| matches!(s, Step::Iter(_))) {
+            self.read_through(t, e, p, false);
+        }
+    }
+
+    /// What the DoenetML of choice or repeat `e` of template `t` names of
+    /// an iteration is read through `p`, in place of what it was where
+    /// `anew`.
+    fn read_through(&mut self, t: TemplateId, e: ElemId, p: RefId, anew: bool) {
+        let plan = &self.ar.refs[p.index()];
+        let el = &self.outlined(t).elems[e.index()];
+        let (scope, source) = (el.name_scope, el.source);
+        let bodies = match el.body {
+            Body::Choice(cid) => self.settled.choices[cid.index()].branches.clone(),
+            Body::Repeat { template } => vec![template],
+            _ => return,
+        };
+        for b in bodies {
+            self.settled.bodies_from_iterations.insert(b, p);
+        }
+        // Another reference of the same path reads the same.
+        let same: Vec<RefId> = self
+            .settled
+            .attrs_from_iterations
+            .values()
+            .flatten()
+            .copied()
+            .filter(|q| {
+                let q = &self.ar.refs[q.index()];
+                q.hops == plan.hops && q.steps == plan.steps
+            })
+            .collect();
+        let d = self.dast;
+        let cases = d.children(source).iter().copied();
+        for owner in std::iter::once(source).chain(cases) {
+            if d.kind(owner) != NodeKind::Element {
+                continue;
+            }
+            // Its attributes are read from the scope it stands in, its
+            // conditions from itself.
+            for scope in [scope, e] {
+                let key = (t, scope, owner);
+                if anew {
+                    self.settled.attrs_from_iterations.insert(key, Some(p));
+                    continue;
+                }
+                self.settled
+                    .attrs_from_iterations
+                    .entry(key)
+                    .and_modify(|q| *q = q.filter(|q| same.contains(q)))
+                    .or_insert(Some(p));
+            }
+        }
+    }
+
+    /// [`Self::outlined_again`] of the clones made before the clone of what
+    /// they are outlined from, now that every clone is made.
+    pub(super) fn settle_clones_outlined(&mut self) {
+        for (t, e, of) in std::mem::take(&mut self.clones_outlined) {
+            self.outlined_again(t, e, of);
+            self.read_from_copied_iteration(t, e, of);
+        }
+        self.clones_outlined.clear();
+    }
+
+    /// Clone `e` of template `t`, in an unlinked copy, of `of`, which shows
+    /// again what is in an iteration (`$r[2].c`): where the copy holds that
+    /// repeat too, the clone reads the copy's.
+    fn read_from_copied_iteration(&mut self, t: TemplateId, e: ElemId, of: (TemplateId, ElemId)) {
+        let Some(&root) = self.work.clones.rebuilt.get(&(t, e)) else {
+            return;
+        };
+        let map = &self.work.clones.maps[&(t, root)];
+        let el = &self.outlined(of.0).elems[of.1.index()];
+        let Some(p) = el.extend.filter(|_| map.unlinked) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        let copied = matches!(plan.steps.first(), Some(Step::Elem(x)) if map.elems.contains_key(x))
+            && self.rd().template_up(of.0, plan.hops) == map.from
+            && plan.steps.iter().any(|s| matches!(s, Step::Iter(_)));
+        let d = self.dast;
+        let m = match (el.node != NodeId::NONE).then(|| d.kind(el.node)) {
+            Some(NodeKind::Macro) => Some(el.node),
+            Some(NodeKind::Element) => d
+                .attr_peek(el.node, "extend")
+                .and_then(|a| self.rd().single_macro(a)),
+            _ => None,
+        };
+        let Some(m) = m.filter(|_| copied) else {
+            return;
+        };
+        let scope = self.outlined(t).elems[e.index()].name_scope;
+        self.ar.whole_select = true;
+        let own = Reader::new(d, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.whole_select = false;
+        if let Ok(own) = own
+            && self.repeat_in_iteration(t, own).is_some()
+        {
+            self.read_through(t, e, own, true);
+        }
+    }
+
+    /// Fails where the choice `p` names has no `source`: one made for what
+    /// each case or option holds has no DoenetML to make it from again.
+    fn has_source(&self, source: NodeId, p: RefId) -> Result<()> {
+        if source != NodeId::NONE {
+            return Ok(());
+        }
+        Err(Error::Unsupported(format!(
+            "a copy of '{}', which is itself made from what each case or option holds: name what the case or option holds",
+            self.ar.ref_display(self.dast, p)
+        )))
+    }
+
     /// [`Self::add_choice`] of a container copy's clone `e` of choice `of`,
     /// whose DoenetML is `source`: with what a copy that made `of` wrote,
     /// its condition or count and the branches it added. `named` is the
@@ -1271,12 +1779,15 @@ impl Outlining<'_> {
         of: (TemplateId, ElemId),
         named: RefId,
     ) -> Result<()> {
+        self.has_source(source, named)?;
+        self.outlined_again(t, e, of);
         let body = self.outlined(of.0).elems[of.1.index()].body.clone();
         if let Some(made) = self.choices_made.get(&of).cloned() {
             self.choices_made.insert((t, e), made.clone());
             self.choice_made = Some(made);
         }
         self.add_choice(t, e, source)?;
+        self.read_from_iteration(t, e, named);
         // As many picks as its original's, which a copy of a copy takes
         // from its own source.
         if let Body::Choice(theirs) = body
@@ -1511,6 +2022,7 @@ impl Outlining<'_> {
             .filter(|(_, x)| x.node != NodeId::NONE)
             .map(|(i, x)| (x.node, ElemId::from_index(i)))
             .collect();
+        self.link_ref_children(at, ys, xs, label);
         for y in ElemId::below(self.outlined(ys).elems.len()) {
             let row = &self.outlined(ys).elems[y.index()];
             if row.cloned {
@@ -1547,6 +2059,103 @@ impl Outlining<'_> {
             row.copy = CopyKind::Extend;
             self.work.clones.linked.insert((ys, y), (xs, x));
             crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+        }
+    }
+
+    /// Each `$ref` child of body `ys`, shown again from body `xs`, which
+    /// `at` names from `ys`, is its counterpart in `xs`: it names what that
+    /// one names where it is written, not where `ys` stands (NAMES-1.1,
+    /// REFERENCES-1.9).
+    fn link_ref_children(
+        &mut self,
+        at: &RefPlan,
+        ys: TemplateId,
+        xs: TemplateId,
+        label: &'static str,
+    ) {
+        let by_node: HashMap<NodeId, RefChildId> = self
+            .outlined(xs)
+            .ref_children
+            .iter()
+            .enumerate()
+            .map(|(i, x)| (x.node, RefChildId::from_index(i)))
+            .collect();
+        let pairs: Vec<(RefChildId, RefChildId)> = self
+            .outlined(ys)
+            .ref_children
+            .iter()
+            .enumerate()
+            .filter_map(|(i, y)| Some((RefChildId::from_index(i), *by_node.get(&y.node)?)))
+            .filter(|&(y, _)| !self.work.clones.ref_children.contains_key(&(ys, y)))
+            .collect();
+        if pairs.is_empty() {
+            return;
+        }
+        let plan = RefPlan::made(
+            at.hops,
+            at.steps.clone(),
+            None,
+            RefDisplay::Spelled(label.into()),
+        );
+        let path = self.ar.push_ref(plan);
+        self.work.clones.maps.insert(
+            (ys, ROOT_SCOPE),
+            CopyMap {
+                from: xs,
+                to: ys,
+                path: Some(path),
+                unlinked: false,
+                elems: HashMap::default(),
+            },
+        );
+        for (y, x) in pairs {
+            self.work
+                .clones
+                .ref_children
+                .insert((ys, y), ((xs, x), ROOT_SCOPE));
+        }
+    }
+}
+
+impl Outlining<'_> {
+    /// Make beside each `<select>` whose count only the check knows, its
+    /// options each one component of one type, the repeat over its picks,
+    /// which a list or an operator that names the select, or holds it,
+    /// reads for it (LISTS-2.5, #4531). Nothing shows the repeat.
+    pub(super) fn repeat_computed_picks(&mut self) {
+        let mut made = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            let t = TemplateId::from_index(ti);
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                let e = ElemId::from_index(ei);
+                let Body::Choice(cid) = el.body else { continue };
+                let def = &self.settled.choices[cid.index()];
+                if def.reactive
+                    || def.num_to_select.is_some()
+                    || self.settled.pick_repeats.contains_key(&(t, e))
+                    || self.tables[ti].is_box(e)
+                {
+                    continue;
+                }
+                let types = self.rd().option_types(cid);
+                if let [Some(ty), ..] = types[..]
+                    && types.iter().all(|&it| it == Some(ty))
+                    && ty
+                        .typing()
+                        .is_some_and(|k| k.kind != crate::components::types::TypeKind::Content)
+                {
+                    made.push((t, e, ty));
+                }
+            }
+        }
+        for (t, e, ty) in made {
+            let r = self.add_synthetic(t, ComponentType::repeat_over_picks(), StrId::NONE);
+            let sub = self.push_template(Some((t, r)));
+            let it = self.add_synthetic(sub, ty, StrId::NONE);
+            self.outlined_mut(sub).children = vec![Child::Elem(it)];
+            self.outlined_mut(t).elems[r.index()].body = Body::Repeat { template: sub };
+            self.settled.pick_repeats.insert((t, e), r);
+            self.work.to_plan.push((t, r));
         }
     }
 }

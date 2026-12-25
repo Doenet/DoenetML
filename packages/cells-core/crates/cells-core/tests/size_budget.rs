@@ -102,6 +102,13 @@ fn a_count_a_student_sets_past_the_budget_is_refused() {
     let failure = tick.rebuild_failure.expect("a diagnostic");
     assert_eq!(failure.kind, cells_core::DiagnosticKind::Warning);
     assert_eq!(failure.code, "cells-too-large");
+    // Its catalog entry says that nothing changed, not that the document as
+    // written is too large.
+    let reason = failure.args.iter().map(|(k, v)| (*k, v.to_string()));
+    assert_eq!(
+        reason.collect::<Vec<_>>(),
+        [("reason", "change".to_string())]
+    );
     assert!(
         failure.message.starts_with("A change was refused"),
         "{}",
@@ -146,4 +153,57 @@ fn a_count_a_follow_up_sets_past_the_budget_is_refused_at_the_input() {
 fn a_selection_of_a_billion_is_counted_quickly() {
     let (_, took) = timed_load(r#"<selectFromSequence name="s" length="1e9" numToSelect="1e9"/>"#);
     assert!(took < Duration::from_secs(1), "{took:?}");
+}
+
+/// A count too large at load that the source doesn't fix (typed, or an
+/// input's prefill) is an error at its tag alone: the rest of the document
+/// loads, where all of it was refused.
+#[test]
+fn a_count_from_an_input_too_large_at_load_boxes_its_tag() {
+    for (body, errors) in [
+        (r#"<sequence length="$n"/>"#, 1),
+        (
+            r#"<repeatForSequence length="$n"><p>a</p></repeatForSequence>"#,
+            1,
+        ),
+        (
+            r#"<sequence length="$n"/><math>1</math><sequence length="$n"/>"#,
+            2,
+        ),
+        // A copy's own has no tag: the copy is the error.
+        (
+            r#"<group name="g"><repeat for="1 2"><sequence length="$n"/></repeat></group><group copy="$g"/>"#,
+            1,
+        ),
+        (r#"<matrixInput numRows="$n" numColumns="$n"/>"#, 1),
+    ] {
+        let (doc, took) = timed_load(&format!(
+            r#"<mathInput name="n" prefill="10^9"/><number name="after">2</number>{body}"#
+        ));
+        assert!(took < Duration::from_secs(30), "{body}: {took:?}");
+        assert_eq!(messages(&doc, "cells-too-large").len(), errors, "{body}");
+        assert!(doc.diagnostics().iter().all(|d| d.node.is_some()), "{body}");
+        assert_eq!(v(&doc, "after", "value"), 2.0, "{body}");
+    }
+}
+
+/// A `<matrixInput>` grown past the boxes its value is read from keeps its
+/// size, and the change is refused; it had no value, in silence.
+#[test]
+fn a_matrix_input_grown_past_its_boxes_keeps_its_size() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><matrixInput name="m" numRows="$n" numColumns="13" defaultEntry="1"/>
+           <math name="v">$m</math>"#,
+    )
+    .unwrap();
+    let before = common::text(&doc, "v");
+    assert!(before.contains('1'), "{before}");
+    let out = common::set_unchecked(&mut doc, "n", "value", 20.0);
+    let said = out.rebuild_failure.expect("the change is refused");
+    assert_eq!(said.code, "cells-too-large");
+    assert!(said.message.contains("260 boxes"), "{}", said.message);
+    assert_eq!(common::text(&doc, "v"), before);
+    set(&mut doc, "n", "value", 19.0);
+    assert_eq!(v(&doc, "m", "numRows"), 19.0);
+    assert!(common::text(&doc, "v").len() > before.len());
 }

@@ -57,7 +57,7 @@ component! {
         // not aggregate.
         weight: aggregate(CarriedWeight, ScoredItems),
         weightWritten: by_planner { private },
-        aggregateScores: by_planner,
+        aggregateScores: by_planner { rendered },
         number: aggregate(Count, SectionsThrough) { rendered },
         // Its own place among its siblings, `number`, as the current core
         // names it; `sectionNumber` is the full number shown (#2994).
@@ -119,6 +119,8 @@ component! {
     // the colors its heading bar shows its progress in (the steps of a
     // cascade inside take them, ADR 0062).
     presentation {
+        // Its heading's depth (section.depth).
+        level,
         boxed,
         completedColor,
         inProgressColor,
@@ -141,8 +143,6 @@ component! {
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,
         renameTo: Text,
-        // Its heading's depth, as written (section.depth); the view reads it.
-        level: Text,
         // Which words its title shows (ADR 0058); the renderer reads them
         // for its heading too.
         includeAutoName: LiteralFlag,
@@ -154,6 +154,8 @@ component! {
         startOpen: Flag(true),
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`nearest_attr`, #3221).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
         // Whether it is a distractor of the `<pretzel>` it is in, which
@@ -383,9 +385,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let rename_to = match &attrs.renameTo {
         Some(_) if !section_tag.as_list => {
             ctx.error_not_boxing(
-                &Error::Unsupported(format!(
-                    "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
-                ))
+                &Error::UnsupportedFor {
+                    reason: "renameTo",
+                    message: format!(
+                        "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
+                    ),
+                }
                 .at_attr("renameTo"),
             );
             None
@@ -410,14 +415,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(boxed) = unwritten_boxed(ctx, &tag, tag == "objectives")? {
         wiring.replace(at.boxed, Source::constant(boxed));
     }
+    // A section that does not aggregate carries no weight: its answers
+    // count on their own (ANSWERS-1.5).
+    let weight_written = if aggregate {
+        wiring
+            .held_weight(attrs.weight.unwrap_or(Source::given(1.0)))
+            .into()
+    } else {
+        Wire::constant(0.0)
+    };
     wiring.set_planned(Planned {
-        // A section that does not aggregate carries no weight: its answers
-        // count on their own (ANSWERS-1.5).
-        weightWritten: if aggregate {
-            attrs.weight.unwrap_or(Source::given(1.0)).into()
-        } else {
-            Wire::constant(0.0)
-        },
+        weightWritten: weight_written,
         aggregateScores: Wire::constant(f64::from(aggregate)),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),

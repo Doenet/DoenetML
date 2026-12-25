@@ -318,9 +318,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attrs.length.take(),
     ];
     if given.iter().all(Option::is_some) {
-        return Err(Error::Unsupported(
-            "<animateFromSequence> with from, to, step and length all given".into(),
-        ));
+        return Err(Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<animateFromSequence> with from, to, step and length all given".into(),
+        });
     }
     let mut mask = 0u8;
     let mut inputs = Vec::new();
@@ -509,6 +510,10 @@ fn direction(view: &ActionView<'_>) -> f64 {
     }
 }
 
+/// The most values it goes through, which each step lists: as many as a
+/// document has components.
+const MAX_VALUES: usize = crate::limits::MAX_COMPONENTS;
+
 /// Its sequence's values, as numbers (a letter's number for letters).
 fn values(view: &ActionView<'_>) -> Vec<f64> {
     let at = Props::AT;
@@ -519,7 +524,7 @@ fn values(view: &ActionView<'_>) -> Vec<f64> {
         view.value(at.length),
         &ex,
     )
-    .take(crate::program::MAX_SEQUENCE)
+    .take(MAX_VALUES)
     .collect()
 }
 

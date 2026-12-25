@@ -455,7 +455,8 @@ fn a_choice_input_for_an_answer_takes_its_awards_credit() {
         doc.resolve_path("ci").unwrap(),
         doc.resolve_path("mi").unwrap(),
     );
-    assert_eq!(doc.answer_inputs(a), vec![mi, ci]);
+    // In the order the awards read them.
+    assert_eq!(doc.answer_inputs(a), vec![ci, mi]);
     doc.act(ci, "updateSelectedIndices", &[2.0]);
     doc.submit(a);
     assert_eq!(doc.value("ans", "creditAchieved"), Some(0.5));
@@ -1526,6 +1527,35 @@ fn a_text_list_marked_is_response_is_one_response_of_its_entries() {
     assert_eq!(doc.rendered_text(p), "1| there |hello|1");
 }
 
+/// An answer directly in an iteration whose content is one reference, to
+/// the iteration's value or to a list written unordered beside it: it is
+/// compared with what that names, never a panic.
+#[test]
+fn an_answer_in_a_repeat_holding_one_reference_compares_with_it() {
+    let credit = |src: &str, typed: &str| {
+        let mut doc = load(src).unwrap();
+        let a = doc.resolve_path("r[2].a").expect("the second answer");
+        let input = (0..doc.n_components() as u32)
+            .map(cells_core::CompIdx::new)
+            .find(|&c| doc.parent(c) == Some(a) && doc.component_type(c).tag() == "mathInput")
+            .expect("its input");
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let value = doc.parse_math_for(input, typed).unwrap();
+        doc.request(&[cells_core::Request { cell, value }]);
+        doc.submit(a);
+        doc.cells[doc.prop_cells(a, "creditAchieved").unwrap()[0].index()]
+    };
+    let value = r#"<repeat name="r" for="4 5" valueName="v"><answer name="a">$v</answer></repeat>"#;
+    assert_eq!((credit(value, "5"), credit(value, "4")), (1.0, 0.0));
+    let list = |unordered: &str| {
+        format!(
+            r#"<repeat name="r" for="4 5" valueName="v"><setup><list name="l" {unordered}>1 $v</list></setup><answer name="a">$l</answer></repeat>"#
+        )
+    };
+    assert_eq!(credit(&list("unordered"), "5,1"), 1.0);
+    assert_eq!(credit(&list(""), "5,1"), 0.0);
+}
+
 /// A `<list>` in a when holding alone the reference an award's
 /// `referencesAreResponses` names (a repeat's points) is that response:
 /// one value of its entries, which the award compares (#3668).
@@ -2133,5 +2163,206 @@ fn an_answer_in_an_extended_conditional_is_just_submitted_by_either() {
         }
         common::type_into(&mut doc, "e.ans.mi", "x");
         assert_eq!(shown(&doc), ["false, false"; 2], "{condition}");
+    }
+}
+
+/// A boolean answer whose `<when>` names its own input records it once, and
+/// several booleans among the responses are written `true` or `false`.
+#[test]
+fn a_boolean_response_is_recorded_once_and_written_as_one() {
+    let doc = load(
+        r#"<answer name="a"><booleanInput name="i"/><award><when>$i</when></award></answer>
+        <answer name="b"><booleanInput name="j"/><booleanInput name="k"/><award><when>$j and $k</when></award></answer>
+        <p name="p">$b.currentResponses</p>"#,
+    )
+    .unwrap();
+    let names = |n: &str| doc.answer_response_names(doc.resolve_path(n).unwrap());
+    assert_eq!(names("a"), [Some("i".to_string())]);
+    assert_eq!(names("b"), [Some("j".to_string()), Some("k".to_string())]);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false, false");
+}
+
+/// An answer that extends or copies a component of another type is an error
+/// at it, whatever is written in it: the input outlining made for it was
+/// planned by no one, and the load panicked.
+#[test]
+fn an_answer_made_from_another_type_is_an_error() {
+    for from in [
+        "<text name=\"t\">7</text>",
+        "<number name=\"t\">7</number>",
+        "<p name=\"t\">7</p>",
+    ] {
+        for how in ["extend", "copyWithState"] {
+            for inside in ["", "x", "<award>x</award>", "<math>x</math>"] {
+                let src = format!(r#"{from}<answer name="b" {how}="$t">{inside}</answer>"#);
+                let doc = cells_core::testing::test_utils::load(&src).unwrap();
+                let codes: Vec<&str> = (doc.diagnostics().iter())
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .map(|d| d.code)
+                    .collect();
+                assert_eq!(codes.len(), 1, "{src}: {codes:?}");
+                assert!(
+                    ["doenet-e0063", "doenet-e0065"].contains(&codes[0]),
+                    "{src}: {codes:?}"
+                );
+            }
+        }
+    }
+}
+
+/// A `forAnswer` input is reached only through a `<when>`, so it gives an
+/// answer no type: the answer adds an input of its content's (ANSWERS-1.3).
+#[test]
+fn a_for_answer_input_does_not_type_the_answer() {
+    for (input, answer, adds) in [
+        ("mathInput", r#"<award>$t</award>"#, "textInput"),
+        (
+            "mathInput",
+            r#"<award><text>cat</text></award>"#,
+            "textInput",
+        ),
+        ("mathInput", r#"$t"#, "textInput"),
+        (
+            "mathInput",
+            r#"<award><boolean>true</boolean></award>"#,
+            "booleanInput",
+        ),
+        ("mathInput", r#"<boolean>true</boolean>"#, "booleanInput"),
+        ("textInput", r#"<award>$m</award>"#, "mathInput"),
+        ("textInput", r#"<award><math>x</math></award>"#, "mathInput"),
+        ("textInput", r#"x"#, "mathInput"),
+    ] {
+        let source = format!(
+            r#"<text name="t">cat</text><math name="m">x</math><{input} forAnswer="$a"/><answer name="a">{answer}</answer>"#
+        );
+        let doc = load(&source).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert!(codes.contains(&"doenet-w0207"), "{source}: {codes:?}");
+        assert!(
+            !codes.iter().any(|c| c.starts_with("cells-")),
+            "{source}: {codes:?}"
+        );
+        let own = doc.resolve_path("a[1]").unwrap();
+        assert_eq!(doc.component_type(own).tag(), adds, "{source}");
+    }
+}
+
+/// A container copied or shown again holds the answers it holds, one made
+/// from another among them: a copy's extend shares the copy's answer, and
+/// a copy in it is an answer of its own.
+#[test]
+fn a_container_holding_an_extend_of_its_answer_is_copied() {
+    // What submitting `h.b` earns: `g.a`, `g.b`, `h.a`, `h.b`.
+    for (tag, inner, outer, want) in [
+        ("group", "extend", "extend", [1.0, 1.0, 1.0, 1.0]),
+        ("group", "extend", "copy", [0.0, 0.0, 1.0, 1.0]),
+        ("group", "copy", "copy", [0.0, 0.0, 0.0, 1.0]),
+        ("group", "copy", "extend", [0.0, 1.0, 0.0, 1.0]),
+        ("section", "extend", "copy", [0.0, 0.0, 1.0, 1.0]),
+    ] {
+        let source = format!(
+            r#"<{tag} name="g"><answer name="a">2</answer><answer name="b" {inner}="$a"/></{tag}><{tag} name="h" {outer}="$g"/>"#
+        );
+        let mut doc = load(&source).unwrap();
+        common::type_into(&mut doc, "h.b[1]", "2");
+        let b = doc.resolve_path("h.b").unwrap();
+        doc.act(b, "submitAnswer", &[]);
+        let earned = ["g.a", "g.b", "h.a", "h.b"].map(|n| common::v(&doc, n, "creditAchieved"));
+        assert_eq!(earned, want, "{source}");
+    }
+}
+
+// A value that is infinite is submitted as it is, and keeps through a
+// reload.
+#[test]
+fn an_infinite_value_is_submitted() {
+    let src = r#"<number name="k">1/0</number><answer name="a"><award><when>$k > 5</when></award></answer>
+        <p name="p">$a.submittedResponse $a.creditAchieved</p>"#;
+    let mut doc = load(src).unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "∞ 1");
+}
+
+// `$w` is whether the when's condition holds of what it names now, a
+// boolean (answer.when-condition); the award's `fractionSatisfied` is of
+// the last submission (answer.awards-credited).
+#[test]
+fn a_when_named_is_whether_it_holds_now() {
+    let mut doc = load(
+        r#"<mathInput name="i"/><mathInput name="j"/>
+           <answer name="a"><award name="aw"><when name="w" matchPartial>$i=1 and $j=2</when></award></answer>
+           <p name="p">[$w] $w.conditionSatisfied $w.fractionSatisfied $aw.fractionSatisfied $a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let (a, p) = (
+        doc.resolve_path("a").unwrap(),
+        doc.resolve_path("p").unwrap(),
+    );
+    assert_eq!(doc.rendered_text(p), "[false] false 0 0 0");
+    for (input, typed, now, sent) in [
+        (
+            "i",
+            "1",
+            "[false] false 0.5 0 0",
+            "[false] false 0.5 0.5 0.5",
+        ),
+        ("j", "2", "[true] true 1 0.5 0.5", "[true] true 1 1 1"),
+        (
+            "i",
+            "3",
+            "[false] false 0.5 1 1",
+            "[false] false 0.5 0.5 0.5",
+        ),
+    ] {
+        let id = doc.parse_math(typed).unwrap();
+        common::set(&mut doc, input, "expr", id);
+        assert_eq!(doc.rendered_text(p), now, "{input} {typed}");
+        doc.submit(a);
+        assert_eq!(doc.rendered_text(p), sent, "{input} {typed}, submitted");
+    }
+    assert_eq!(reference::check(&doc), None);
+}
+
+// A host is told a choice's math as it records it, and may ask for it as
+// it is shown.
+#[test]
+fn a_choice_of_a_math_is_told_as_recorded_and_as_shown() {
+    let doc = load(
+        r#"<answer name="a"><choiceInput name="c"><choice credit="1"><math>x^2</math></choice><choice><math>y</math></choice></choiceInput></answer>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    let told = |place| {
+        (
+            doc.choice_recorded_text(c, place),
+            doc.choice_shown_text(c, place),
+        )
+    };
+    let some = |s: &str| Some(s.to_string());
+    assert_eq!(told(1.0), (some("x^2"), some("x²")));
+    assert_eq!(told(2.0), (some("y"), some("y")));
+    assert_eq!(told(3.0), (None, None));
+}
+
+/// An answer that records nothing shows a blank for its response, before a
+/// submission and after, not `NaN`.
+#[test]
+fn an_answer_with_no_response_shows_a_blank() {
+    for answer in [
+        "<when>$i = 4</when>",
+        "<when>true</when>",
+        "<award><when>true</when></award>",
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="i"/><answer name="a">{answer}</answer><p name="p">$a.currentResponses $a.currentResponse $a.submittedResponse</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿", "{answer}");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿", "{answer}");
     }
 }

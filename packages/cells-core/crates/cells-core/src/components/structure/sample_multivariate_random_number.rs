@@ -91,9 +91,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             )));
         }
         None => {
-            return Err(Error::Unsupported(
-                "<sampleMultivariateRandomNumber> without a type: it has no default".into(),
-            ));
+            return Err(Error::UnsupportedFor {
+                reason: "needsType",
+                message: "<sampleMultivariateRandomNumber> without a type: it has no default"
+                    .into(),
+            });
         }
     }
     // A list of categories by reference is its entries (#2987).

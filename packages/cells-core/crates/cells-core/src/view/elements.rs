@@ -3,6 +3,7 @@
 //! (`contracts.ts`), ported type by type (ADR 0120, step 5); a type with
 //! no contract here is sent by its tag with no props.
 
+use crate::order::Gather;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -15,7 +16,7 @@ use super::inputs;
 use super::kinds::{TRANSPARENT, is};
 use super::layout;
 use super::read::{
-    Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell, shown_parent, superseded,
+    Reader, children_of_type, described_by, flag, hidden_by_hide, is_tag, prop_cell, shown_parent,
 };
 use super::values::js_number;
 
@@ -101,11 +102,17 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     // Its title (the last `<title>` child, REFERENCES-1.7),
                     // drawn as the document's heading, as `DoenetViewer`'s
                     // section renderer draws a document's at level 0.
+                    // One in a group there shows where it is written.
                     props: Some(|r, c| {
-                        let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+                        let title = children_of_type(r.doc, c, "title")
+                            .pop()
+                            .and_then(|t| r.id_of(t));
                         props([("title", title.map_or(Value::Null, Value::from))])
                     }),
-                    exclude_child: Some(not_title),
+                    exclude_child: Some(|doc, k| {
+                        is_tag(doc, k, "title")
+                            && doc.parent(k).is_some_and(|p| is_tag(doc, p, "document"))
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -167,13 +174,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             let value = r.text(c, "value");
                             // The bare `$ci.selectedValue` before a choice
                             // is the blank (REFERENCES-1.1's exception,
-                            // CORE-REQUESTS row 141).
-                            // Nothing is chosen while its `selectedIndex` is none (NaN, or 0).
+                            // CORE-REQUESTS row 141; #3722).
                             let input = selected_value_of(r, c);
-                            let blank = input.is_some_and(|ci| {
-                                let k = r.num(ci, "selectedIndex");
-                                value.is_empty() && (k.is_nan() || k == 0.0)
-                            });
+                            let blank = input.is_some() && value == super::read::BLANK;
                             // So is a bare `$a` of an answer not yet
                             // submitted (answers.md, CORE-REQUESTS row 201);
                             // a `$t` of an empty text input is empty.
@@ -227,7 +230,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     // Whether it is open, and its title (the last `<title>`
                     // child, drawn in its heading), as a section's.
                     props: Some(|r, c| {
-                        let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+                        let title = shown_title(r, c);
                         props([
                             ("open", (r.num(c, "open") == 1.0).into()),
                             ("title", title.map_or(Value::Null, Value::from)),
@@ -235,7 +238,9 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                     }),
                     // Of several titles, the one it uses is drawn
                     // (REFERENCES-1.7), as the current core draws a hint.
-                    exclude_child: Some(|doc, k| is_tag(doc, k, "title") && superseded(doc, k)),
+                    exclude_child_read: Some(|r, c, k| {
+                        is_tag(r.doc, k, "title") && title_child(r, c) != Some(k)
+                    }),
                     ..Contract::default()
                 },
             ),
@@ -572,11 +577,18 @@ fn contracts() -> &'static [(&'static str, Contract)] {
     })
 }
 
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
+/// Props from name and value pairs.
+pub(crate) fn props<const N: usize>(mut entries: [(&str, Value); N]) -> Props {
+    props_from(&mut entries)
+}
+
+/// [`props`] of a slice, so compiled once and not for each count.
+fn props_from(entries: &mut [(&str, Value)]) -> Props {
+    let mut out = Props::new();
+    for (k, v) in entries {
+        out.insert(k.to_string(), std::mem::take(v));
+    }
+    out
 }
 
 /// A section's tag and the word its title shows, by its `label` cell: the
@@ -609,8 +621,22 @@ pub(crate) fn is_feedback(doc: &Document, c: CompIdx) -> bool {
 
 /// The `<title>` child it uses: of several, the last one written
 /// (REFERENCES-1.7), so one added inside an extend replaces the referent's.
-fn title_child(doc: &Document, c: CompIdx) -> Option<CompIdx> {
-    kept_child(doc, c, "title")
+fn title_child(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    described_by(r, c, "title")
+}
+
+/// The element of the title `c` uses ([`title_child`]), none where it, or a
+/// group it is written in, is hidden.
+fn shown_title(r: &mut Reader<'_>, c: CompIdx) -> Option<u32> {
+    let title = title_child(r, c)?;
+    let mut at = title;
+    while at != c {
+        if hidden_by_hide(r, at) {
+            return None;
+        }
+        at = r.doc.parent(at)?;
+    }
+    r.id_of(title)
 }
 
 /// A section's full number ("2.1"), as the core composes it (ADR 0054).
@@ -691,7 +717,7 @@ fn section_depth(doc: &Document, c: CompIdx) -> usize {
 /// cascade's `boxAll` when it is one of the cascade's steps (ADR 0062),
 /// else its tag's default, as in the current core.
 fn section_boxed(doc: &Document, c: CompIdx, tag: &str) -> bool {
-    if doc.attr_text(c, "boxed").is_some() {
+    if doc.attr_through(c, "boxed").is_some() {
         return flag(doc, c, "boxed");
     }
     if let Some(p) = shown_parent(doc, c)
@@ -719,15 +745,16 @@ fn division_props(
     label: String,
     boxed: bool,
 ) -> Props {
-    let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
+    let title = shown_title(r, c);
+    let titled = title_child(r, c).is_some();
     let level = division_level(r, c);
     let rename_to = renamed(r.doc, c, division_type);
-    let prefix = title_prefix(r, c, number, &label, rename_to.clone(), title.is_some());
+    let prefix = title_prefix(r, c, number, &label, rename_to.clone(), titled);
     // An untitled division that is no list item is headed by its automatic
     // title, `{label} {codeNumber}` (section.heading): its name and its
     // number only as its title attributes ask. A list item's number is its
     // marker, whatever they say.
-    let (label, number) = if title.is_none() && !r.doc.is_list_item(c) {
+    let (label, number) = if !titled && !r.doc.is_list_item(c) {
         untitled_heading(r, c, number, rename_to.unwrap_or(label))
     } else {
         (label, number.to_string())
@@ -772,7 +799,7 @@ fn untitled_heading(
 ) -> (String, String) {
     let doc = r.doc;
     let written_off = |name: &str| {
-        doc.attr_text(c, name)
+        doc.attr_through(c, name)
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
     };
     let no_auto = flag(doc, c, "noAutoTitle");
@@ -796,7 +823,7 @@ fn untitled_heading(
 /// it weren't written (CORE-REQUESTS row 207).
 fn renamed(doc: &Document, c: CompIdx, division_type: &str) -> Option<String> {
     crate::components::containers::section::takes_rename_to(division_type)
-        .then(|| doc.attr_text(c, "renameTo"))
+        .then(|| doc.attr_through(c, "renameTo"))
         .flatten()
         .map(|n| n.trim().to_string())
 }
@@ -878,7 +905,9 @@ fn container_tag(division_type: &str) -> &'static str {
 /// the current core's `titleColor`: its heading color for the state its
 /// credit puts it in, `completed` at full credit, `inProgress` above none,
 /// else `notStarted`; in the light theme and the dark one. Its credit is
-/// its progress, or its credit with `completedColorRequiresCredit`.
+/// its progress, or its credit with `completedColorRequiresCredit`; none,
+/// whatever is inside it, unless it keeps track of its own: it aggregates
+/// its scores, or is a step of a cascade (`tracksProgress`).
 fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let Some(colors) = r
         .doc
@@ -887,15 +916,27 @@ fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     else {
         return;
     };
-    let credit_prop = if flag(r.doc, c, "completedColorRequiresCredit") {
+    // As written, else as on the nearest section around it that writes it.
+    let requires_credit = std::iter::successors(Some(c), |&at| r.doc.parent(at))
+        .find(|&at| {
+            r.doc
+                .attr_through(at, "completedColorRequiresCredit")
+                .is_some()
+        })
+        .is_some_and(|at| flag(r.doc, at, "completedColorRequiresCredit"));
+    let credit_prop = if requires_credit {
         "creditAchieved"
     } else {
         "creditAchievedForProgress"
     };
-    let credit = if prop_cell(r.doc, c, credit_prop).is_some() {
-        r.num(c, credit_prop)
-    } else {
-        0.0
+    let step = shown_parent(r.doc, c).is_some_and(|p| is_tag(r.doc, p, "cascade"));
+    let mut given = |prop: &str| prop_cell(r.doc, c, prop).map_or(0.0, |_| r.num(c, prop));
+    let tracks = step || given("aggregateScores") == 1.0;
+    // One with nothing to score has all its credit, though no progress; its
+    // progress is never below its credit otherwise.
+    let credit = match tracks {
+        true => given(credit_prop).max(given("creditAchieved")),
+        false => 0.0,
     };
     // The states in the order of the colors (`style/headings.rs`).
     let state = if credit == 1.0 {
@@ -932,7 +973,7 @@ fn aside_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let titled = title_child(r.doc, c).is_some();
+    let titled = title_child(r, c).is_some();
     let label = if titled {
         String::new()
     } else {
@@ -946,7 +987,7 @@ fn proof_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// A table's title, its number (shared with the figures' counter, ADR
 /// 0044) and how it is named.
 fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let title = title_child(r.doc, c);
+    let title = title_child(r, c);
     let number = r.counter(c);
     // In the document's language where the host gave the word
     // (CORE-REQUESTS 217).
@@ -956,7 +997,7 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         None => word.clone(),
     };
     let ident = number.map(|n| n.to_string()).unwrap_or_default();
-    let title_id = title.and_then(|t| r.id_of(t));
+    let title_id = shown_title(r, c);
     let prefix = if flag(r.doc, c, "suppressTableNameInTitle") {
         String::new()
     } else if title.is_none() {
@@ -983,15 +1024,12 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// Props from name and value pairs.
-fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
+fn props_of(mut entries: Vec<(&'static str, Value)>) -> Props {
+    props_from(&mut entries)
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let caption = kept_child(r.doc, c, "caption");
+    let caption = described_by(r, c, "caption");
     let word = r.word("figure-name", "Figure");
     let name = match r.counter(c) {
         Some(n) => format!("{word} {n}"),
@@ -1021,7 +1059,7 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     ])
     .into_iter()
     .chain(props_of(layout::list_item_lead(r.doc, c).into()))
-    .collect()
+    .gathered()
 }
 
 /// A list's props (#3350): its depth among the lists around it, its
@@ -1192,15 +1230,25 @@ fn roman(mut n: usize) -> String {
 /// The name of a text that is an atom's `orbitalDiagram` or
 /// `electronConfiguration` referred to by prop (`$o.orbitalDiagram`):
 /// the current core makes them an `<orbitalDiagram>` and an
-/// `<electronConfiguration>`, drawn as a diagram and as math.
+/// `<electronConfiguration>`, drawn as a diagram and as math. So are an
+/// orbital diagram's `value`, and an orbital diagram input's `value` and
+/// `rows`, an `<orbitalDiagram>` (CORE-REQUESTS row 62). A `<text>`
+/// written to extend a diagram is a text.
 pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
     let owner = *doc.components.settings_from.get(&c)?;
+    let written = doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE;
+    if is_tag(doc, owner, "orbitalDiagram") || is_tag(doc, owner, "orbitalDiagramInput") {
+        let cell = prop_cell(doc, c, "value")?;
+        let holds = |prop: &str| prop_cell(doc, owner, prop) == Some(cell);
+        return (!written && ["value", "rows"].iter().any(|p| holds(p)))
+            .then_some("orbitalDiagram");
+    }
     if !is_tag(doc, owner, "atom") {
         return None;
     }
     let cell = prop_cell(doc, c, "value")?;
     if prop_cell(doc, owner, "orbitalDiagram") == Some(cell) {
-        Some("orbitalDiagram")
+        (!written).then_some("orbitalDiagram")
     } else if prop_cell(doc, owner, "electronConfiguration") == Some(cell) {
         Some("math")
     } else {
@@ -1257,14 +1305,14 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         (
             "submitLabel",
             r.doc
-                .attr_text(c, "submitLabel")
+                .attr_through(c, "submitLabel")
                 .unwrap_or_else(|| r.word("answer-submit-label", "Check Work"))
                 .into(),
         ),
         (
             "submitLabelNoCorrectness",
             r.doc
-                .attr_text(c, "submitLabelNoCorrectness")
+                .attr_through(c, "submitLabelNoCorrectness")
                 .unwrap_or_else(|| r.word("answer-submit-label-no-correctness", "Submit Response"))
                 .into(),
         ),

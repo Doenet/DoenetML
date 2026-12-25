@@ -961,8 +961,11 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         expect(writable(doc, ni)).toContain("value");
         doc.request([{ component: ni, prop: "value", value: 7 }]);
         expect(doc.readProperties(n, ["value"])).toEqual({ value: 7 });
+        // The input is bound to nothing, so its blank is its value, and
+        // a number reading it is the blank, not NaN (a bound one refuses
+        // a blank, INTERACTION-1.1).
         doc.request([{ component: ni, prop: "value", value: null }]);
-        expect(Number.isNaN(doc.readProperties(n, ["value"]).value)).toBe(true);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: null });
         doc.dispose();
     });
 
@@ -1593,9 +1596,11 @@ describe("verbs and credit", () => {
             expect.objectContaining({ answerNumber: 2, creditAchieved: 0 }),
         ]);
         expect(doc.getDocumentCredit()).toEqual({ creditAchieved: 0.5 });
-        // Submitting all submits the other too.
+        // Submitting all submits the other, and leaves what is just
+        // submitted.
         const all = doc.submit();
-        expect(all.answers?.map((x) => x.name)).toEqual(["a", "b"]);
+        expect(all.answers?.map((x) => x.name)).toEqual(["b"]);
+        expect(doc.submit().answers).toBeUndefined();
         expect(doc.submit(mi).ok).toBe(false);
         doc.dispose();
     });
@@ -1753,6 +1758,26 @@ describe("showReference", () => {
         ]);
         expect(() => doc.showReference("$n", "$r[2]")).toThrow(/declared/);
         expect(() => doc.showReference("$n $n")).toThrow(/not one reference/);
+        doc.dispose();
+    });
+
+    // A value tag is its value (REFERENCES-1.3): a round of an expression
+    // is the rounded expression, as its `value` is (#4677).
+    it("shows a round of an expression as its expression", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<round name="q">x+1.6</round><round name="n">3.456</round>`,
+            references: [{ ref: "$q" }, { ref: "$q.value" }, { ref: "$n" }],
+        });
+        expect(doc.showReference("$q").value).toEqual([
+            { componentType: "round", value: "x + 2" },
+        ]);
+        expect(doc.showReference("$q").value[0].value).toEqual(
+            doc.showReference("$q.value").value[0].value,
+        );
+        expect(doc.showReference("$n").value).toEqual([
+            { componentType: "round", value: 3 },
+        ]);
         doc.dispose();
     });
 

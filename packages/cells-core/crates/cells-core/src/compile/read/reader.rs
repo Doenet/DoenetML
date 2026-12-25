@@ -2,9 +2,8 @@
 //! source and what outlining settled, read-only; and [`Arenas`], what they
 //! append to (ADR 0031, "Code more than one stage runs").
 
-use std::collections::BTreeMap;
-
 use crate::compile::*;
+use crate::program::TextRead;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
 /// choices, the name table), read-only. The readers in `refs`, `source`,
@@ -30,6 +29,15 @@ pub(in crate::compile) struct SourceReader<'a> {
 #[derive(Clone, Copy)]
 pub(in crate::compile) struct Reader<'a>(SourceReader<'a>);
 
+impl SourceReader<'_> {
+    /// The type of every element outlined, those no one wrote included.
+    pub(in crate::compile) fn settled_types(
+        &self,
+    ) -> impl Iterator<Item = crate::components::ComponentType> {
+        (self.settled.templates.iter()).flat_map(|t| t.elems.iter().map(|e| e.component_type))
+    }
+}
+
 impl<'a> std::ops::Deref for Reader<'a> {
     type Target = SourceReader<'a>;
 
@@ -44,6 +52,16 @@ pub(in crate::compile) type WalkKey = (TemplateId, ElemId, NodeId);
 
 /// What a cached walk found: the plan id of its first use, or its error.
 pub(in crate::compile) type Walked = std::result::Result<RefId, Box<Error>>;
+
+/// Where a reference in a referent's content is written: its template,
+/// the scope it is read in, and the paths from the copy's template to it,
+/// outermost first ([`Arenas::written_at`]).
+#[derive(Debug, Clone)]
+pub(in crate::compile) struct WrittenAt {
+    pub(in crate::compile) t: TemplateId,
+    pub(in crate::compile) scope: ElemId,
+    pub(in crate::compile) paths: std::rc::Rc<[RefId]>,
+}
 
 /// What the stages append to, which only grows while the compile runs: the
 /// reference and expression arenas, the math text the symbolic engine reads,
@@ -61,6 +79,10 @@ pub(in crate::compile) struct Arenas {
     /// ([`GatheredCount`]), for the
     /// check to compare with what it stamps.
     pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
+    /// While a copy is planned, the references its referents in other
+    /// templates write as content: each is planned where it is written,
+    /// then read through the paths that reach it.
+    pub(in crate::compile) written_at: HashMap<NodeId, WrittenAt>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// What says whether an answer's own input has a name, read once, when
@@ -110,6 +132,9 @@ pub(in crate::compile) struct Arenas {
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
     pub(in crate::compile) copied_when: bool,
+    /// Whether a when is planned as its own props show it: what its
+    /// references name now, not what the answer submitted of it.
+    pub(in crate::compile) live_when: bool,
     /// Whether a spreadsheet's whole row, column, range or grid may be
     /// named, ending the reference at its grid: only where a copy reads
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
@@ -125,6 +150,12 @@ pub(in crate::compile) struct Arenas {
     /// a bare reference as content, which outlining expands (#3840).
     /// Elsewhere (a collect's `from`) it is refused at the reference.
     pub(in crate::compile) case_copy: bool,
+    /// Whether the reference is a function an evaluation names, read by its
+    /// props through a choice's interface, never through a stand-in.
+    pub(in crate::compile) evaluated: bool,
+    /// The functions an evaluation names, each read by its props alone: the
+    /// plan of the whole one makes no stand-in for it (ADR 0143).
+    pub(in crate::compile) evaluated_refs: crate::fx::HashSet<RefId>,
     /// The index planned already, by the first node of its expression, of
     /// a path walked from another place than where it is written (an index
     /// each case of a conditional reads its own collection at, #4584).
@@ -134,8 +165,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) from_inside: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
-    /// format="latex">` reads in its own notation.
-    pub(in crate::compile) latex_texts: crate::fx::HashSet<RefId>,
+    /// format="latex">` reads in its own notation; or by the settings of
+    /// the math that reads it (#4049).
+    pub(in crate::compile) text_reads: crate::fx::FxMap<RefId, TextRead>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
@@ -164,6 +196,12 @@ pub(in crate::compile) struct Arenas {
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,
+    /// The answers left with nothing to check by a tag in them that is no
+    /// component, by node ([`Plans::unscored`](crate::compile::ir::Plans)).
+    pub(in crate::compile) unscored: Vec<NodeId>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names, by node.
+    pub(in crate::compile) for_answers: Vec<(NodeId, NodeId)>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,
@@ -195,9 +233,31 @@ pub(in crate::compile) struct Arenas {
     /// cycle, how many walks began before the loop's first. The walk around
     /// it fails by it, and reports nothing of its own (DIAGNOSTICS-2.4).
     pub(in crate::compile) failed_within: Option<(String, usize)>,
+    /// The answers whose one response's type is being read, outermost
+    /// first: one reached again reads its own response (`<answer
+    /// name="a"><award><when>$a</when></award></answer>`, or two that read
+    /// each other), which has no type.
+    typing_responses: std::cell::RefCell<Vec<(TemplateId, ElemId)>>,
+}
+
+/// Where a diagnostic about `node` is reported: nowhere in the document for
+/// a part the compile made of nothing written.
+fn at_written(node: NodeId) -> Option<NodeId> {
+    (node != NodeId::NONE).then_some(node)
 }
 
 impl Arenas {
+    /// Arenas to plan a reference in apart from the document's, whose plan
+    /// is read and dropped. They start with the document's references: an
+    /// element's `extend` names one of them by its place.
+    pub(in crate::compile) fn apart(&self) -> Arenas {
+        Arenas {
+            refs: self.refs.clone(),
+            naming_nothing: self.naming_nothing.clone(),
+            ..Arenas::default()
+        }
+    }
+
     /// From now on the names are final: each reference's path is walked
     /// once, and a later plan of it is a copy.
     pub(in crate::compile) fn freeze_walks(&mut self) {
@@ -258,6 +318,20 @@ impl<'a> SourceReader<'a> {
         self.settled.when_refs.get(&at).copied()
     }
 
+    /// The name of the component marked `isResponse` that reference `node`
+    /// is the source of (`Settled::marked_names`).
+    pub(in crate::compile) fn marked_name(&self, node: NodeId) -> Option<&'a StrId> {
+        self.settled.marked_names.get(&node)
+    }
+
+    /// The names of the components marked `isResponse` that are made from
+    /// inputs, by answer and input (`Settled::marked_inputs`).
+    pub(in crate::compile) fn marked_inputs(
+        &self,
+    ) -> impl Iterator<Item = (&'a (TemplateId, ElemId, (u32, ElemId)), &'a StrId)> {
+        self.settled.marked_inputs.iter()
+    }
+
     /// Every `response` outlining made in answer `e` of template `t` for a
     /// value that is no input (ADR 0098), each with the reference that
     /// reads the live value.
@@ -270,6 +344,79 @@ impl<'a> SourceReader<'a> {
             .value_responses
             .get(&(t, e))
             .map_or(&[], Vec::as_slice)
+    }
+
+    /// The value answer `e` of template `t` records as its one response,
+    /// with no input of its own or read by its awards: its reference and
+    /// its `response`. A bare `$a` is that response (ANSWERS-1.2).
+    pub(in crate::compile) fn one_value_response(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(RefId, ElemId)> {
+        let &[one] = self.value_responses_of(t, e) else {
+            return None;
+        };
+        (self.answer_responses_of(t, e).is_empty() && !self.has_other_responses(t, e))
+            .then_some(one)
+    }
+
+    /// The input elsewhere that answer `e` of template `t` records as its
+    /// one response, with its `response`: what it responds with.
+    pub(in crate::compile) fn one_outside_input(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(crate::components::ResponseKind, ElemId)> {
+        let &[((hops, x), r)] = self.answer_responses_of(t, e) else {
+            return None;
+        };
+        if !self.value_responses_of(t, e).is_empty() || self.has_other_responses(t, e) {
+            return None;
+        }
+        let at = self.template_up(t, hops);
+        let kind = self.outlined(at).elems[x.index()]
+            .component_type
+            .response()?;
+        Some((kind, r))
+    }
+
+    /// Whether answer `e` has an input of its own, or a response per
+    /// iteration of a `<repeat>`.
+    fn has_other_responses(&self, t: TemplateId, e: ElemId) -> bool {
+        self.iteration_responses_of(t, e).next().is_some()
+            || !self.considered_repeats_of(t, e).is_empty()
+            || self.elem_children(t, e).into_iter().any(|k| {
+                let ty = self.outlined(t).elems[k.index()].component_type;
+                ty.response().is_some() || ty.plays(Role::ImplicitChoiceInput)
+            })
+    }
+
+    /// The type of the one response of answer `e` of template `t`, where
+    /// no input of its own decides it: that of the value it records, or
+    /// what the input elsewhere it reads responds with.
+    pub(in crate::compile) fn one_response_type(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        use crate::components::ResponseKind;
+        if let Some((_, r)) = self.one_value_response(t, e) {
+            if ar.typing_responses.borrow().contains(&(t, e)) {
+                return None;
+            }
+            ar.typing_responses.borrow_mut().push((t, e));
+            let kind = self.value_response_kind(ar, t, r);
+            ar.typing_responses.borrow_mut().pop();
+            return super::types::recorded_type(kind?);
+        }
+        match self.one_outside_input(t, e)?.0 {
+            ResponseKind::Math(_) => Some(Role::MathValue.ty()),
+            ResponseKind::Boolean(_) => Some(Role::BooleanValue.ty()),
+            ResponseKind::Text(_) => Some(Role::TextValue.ty()),
+            _ => None,
+        }
     }
 
     /// The references to the entries response `r` of template `t` records,
@@ -329,7 +476,7 @@ impl<'a> SourceReader<'a> {
             .filter(move |(_, (_, owner))| *owner == (t, e))
             .map(|(&(tb, x), &(r, _))| (tb, x, r))
             .collect();
-        found.sort_by_key(|&(tb, x, _)| (tb, x));
+        found.order_by_key(|&(tb, x, _)| (tb, x));
         found.into_iter()
     }
 
@@ -377,6 +524,15 @@ impl<'a> SourceReader<'a> {
         &self.settled.choices[cid.index()]
     }
 
+    /// The choice element `e` of template `t` is, when it is one, as
+    /// outlining made it.
+    pub(in crate::compile) fn choice_at(&self, t: TemplateId, e: ElemId) -> Option<ChoiceId> {
+        match self.elem(t, e).body {
+            Body::Choice(cid) => Some(cid),
+            _ => None,
+        }
+    }
+
     /// How element `e` is named in a diagnostic.
     pub(in crate::compile) fn elem_label(&self, t: TemplateId, e: ElemId) -> String {
         elem_label(self.dast, self.elem(t, e))
@@ -391,6 +547,28 @@ impl Arenas {
     pub(in crate::compile) fn push_ref(&mut self, plan: RefPlan) -> RefId {
         self.refs.push(plan);
         RefId::from_index(self.refs.len() - 1)
+    }
+
+    /// Notes that reference `new` is `from` read from elsewhere, in a copy
+    /// of the math `from` is written in: it is read as `from` is, a list in
+    /// brackets as its items there (LISTS-2.9), a text by its settings.
+    pub(in crate::compile) fn read_as(&mut self, new: RefId, from: RefId) {
+        if let Some(&bracket) = self.list_brackets.get(&from) {
+            self.list_brackets.insert(new, bracket);
+        }
+        if let Some(&read) = self.text_reads.get(&from) {
+            self.text_reads.insert(new, read);
+        }
+        for noted in [
+            &mut self.list_maths,
+            &mut self.inlined_refs,
+            &mut self.boolean_refs,
+            &mut self.group_refs,
+        ] {
+            if noted.contains(&from) {
+                noted.insert(new);
+            }
+        }
     }
 
     /// `plan` as read from `by` templates further down, the cells its
@@ -547,6 +725,21 @@ impl Arenas {
         sel
     }
 
+    /// How a math read with `opts` reads a text in it (#4049), as text.
+    pub(in crate::compile) fn text_read(
+        &mut self,
+        dast: &Dast,
+        opts: &crate::sym::ParseOpts,
+    ) -> TextRead {
+        TextRead {
+            latex: false,
+            no_split: opts.no_split,
+            scientific: opts.scientific,
+            functions: (opts.function_symbols.as_ref())
+                .map(|words| self.intern_literal(dast, &words.join(" "))),
+        }
+    }
+
     /// The canonical string id of `text`: the DAST's if it has one, else
     /// from `extra_strings`. Equal text has equal ids.
     pub(in crate::compile) fn intern_literal(&mut self, dast: &Dast, text: &str) -> StrId {
@@ -573,7 +766,7 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) -> Warned {
-        self.warn_with(node, code, message, BTreeMap::new())
+        self.warn_with(node, code, message, Vec::new())
     }
 
     /// A warning about the element at `node`, reported as a warning
@@ -585,9 +778,9 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
-        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        let mut d = Diagnostic::warning(code, at_written(node), message.into());
         d.args = crate::diagnostics::texts(args);
         if !self
             .warnings
@@ -613,7 +806,7 @@ impl Arenas {
             .warnings
             .iter_mut()
             .rev()
-            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+            .find(|w| w.node == at_written(node) && w.code == code && w.message == message)
         {
             d.attribute = Some(attr.to_string());
         }
@@ -627,14 +820,14 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         self.warn_with(node, code, message, args);
         if let Some(d) = self
             .warnings
             .iter_mut()
             .rev()
-            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+            .find(|w| w.node == at_written(node) && w.code == code && w.message == message)
         {
             d.attribute = Some(attr.to_string());
         }
@@ -647,7 +840,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_with_args(node, code, message, crate::diagnostics::texts(args))
     }
@@ -667,17 +860,17 @@ impl Arenas {
         // one (an angle between three lines, ADR 0080), and one of its
         // errors (`doenet-e…`) as an error.
         let mut d = if code.starts_with("doenet-i") {
-            Diagnostic::info(code, Some(node), message.into())
+            Diagnostic::info(code, at_written(node), message.into())
         } else if code.starts_with("doenet-e") {
             // A code of the current core's errors (`doenet-e…`): a mistake
             // the DoenetML proves in an element built all the same (D75; a
             // circuit pretzel's first problem a distractor).
             Diagnostic {
                 kind: crate::diagnostics::Kind::Error,
-                ..Diagnostic::warning(code, Some(node), message.into())
+                ..Diagnostic::warning(code, at_written(node), message.into())
             }
         } else {
-            Diagnostic::warning(code, Some(node), message.into())
+            Diagnostic::warning(code, at_written(node), message.into())
         };
         d.args = args;
         if !self
@@ -698,7 +891,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
     }
@@ -712,7 +905,7 @@ impl Arenas {
         message: &str,
         args: crate::diagnostics::Args,
     ) -> Warned {
-        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        let mut d = Diagnostic::warning(code, at_written(node), message.into());
         d.args = args;
         d.attribute = Some(attr.to_string());
         if !self.warnings.iter().any(|w| {
@@ -740,7 +933,7 @@ impl Arenas {
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
     /// once per node and message.
     pub(in crate::compile) fn error_at(&mut self, node: NodeId, error: &Error) {
-        let d = Diagnostic::error(Some(node), error);
+        let d = Diagnostic::error(at_written(node), error);
         if !self
             .warnings
             .iter()

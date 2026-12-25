@@ -44,3 +44,21 @@ fn a_text_of_it_keeps_its_rounding() {
     assert_eq!(text(&doc, "p"), "1.23 x^2|1.23 x²|a 1.23 x²");
     assert_eq!(text(&doc, "r"), "w 1.23 x²");
 }
+
+/// A prefill that names a text is the math the text is read as, followed
+/// until something is entered, and never written through.
+#[test]
+fn a_prefill_naming_a_text_is_its_math() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<textInput name="t" prefill="x+1"/><mathInput name="i" prefill="$t"/><p name="p">$i|$t</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "x + 1|x+1");
+    let t = doc.resolve_path("t").unwrap();
+    let id = doc.typed_text("2y");
+    doc.act(t, "updateImmediateValue", &[id]);
+    doc.act(t, "updateValue", &[]);
+    assert_eq!(common::text(&doc, "p"), "2 y|2y");
+    common::type_into(&mut doc, "i", "7");
+    assert_eq!(common::text(&doc, "p"), "7|2y");
+}

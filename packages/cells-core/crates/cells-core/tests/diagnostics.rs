@@ -101,11 +101,11 @@ fn an_unchosen_option_is_still_diagnosed() {
     let src = r#"<point name="p"/>
       <select name="s">
         <option><number name="a">1</number></option>
-        <option><number name="a">$p</number></option>
+        <option><number name="a">$p+1</number></option>
       </select>"#;
     let list = diagnose_src(src);
     assert_eq!(errors(&list).len(), 1, "{list:?}");
-    assert_eq!(errors(&list)[0].code, "cells-arity-mismatch");
+    assert_eq!(errors(&list)[0].code, "cells-bad-math");
     // Every seed reports it, whichever option it draws: the load's check
     // builds every option (ADR 0014), so its list is `diagnose`'s.
     for seed in 0..8 {
@@ -118,7 +118,7 @@ fn an_unchosen_option_is_still_diagnosed() {
 fn a_repeat_body_at_count_zero_is_still_diagnosed() {
     // The cycle check's abstract build stamps the body once at load, so the
     // load boxes it too; `diagnose` reports the same.
-    let src = r#"<point name="p"/><repeatForSequence name="r" length="0"><number name="x">$p</number></repeatForSequence>"#;
+    let src = r#"<point name="p"/><repeatForSequence name="r" length="0"><number name="x">$p+1</number></repeatForSequence>"#;
     let doc = load(src).unwrap();
     let list = diagnose_src(src);
     assert_eq!(errors(&list).len(), 1, "{list:?}");
@@ -650,7 +650,7 @@ fn what_inherits_a_boxed_containers_fixed_is_boxed_with_it() {
         <group name="c" fixed="$f"><point name="P" x="1"/></group>
         <point name="Q" extend="$P"/><number name="k">5</number>"#;
     let (codes, plans) = error_codes_and_plans(src);
-    assert_eq!(codes, ["cells-arity-mismatch", "doenet-w0104"]);
+    assert_eq!(codes, ["cells-arity-mismatch", "doenet-e0104"]);
     assert_eq!(plans, 2);
     let doc = load(src).unwrap();
     assert_eq!(doc.value("k", "value"), Some(5.0));
@@ -1223,4 +1223,142 @@ fn a_type_on_a_lists_extend_says_whether_the_source_takes_one() {
         .as_deref(),
         Some("no")
     );
+}
+
+/// Messages no spec case reaches send the values their entry reads.
+#[test]
+fn rarely_seen_messages_send_their_values() {
+    let args = |src: &str, code: &str| -> Vec<(String, String)> {
+        let list = diagnose_src(src);
+        let d = list
+            .iter()
+            .find(|d| d.code == code)
+            .unwrap_or_else(|| panic!("no {code}: {list:?}"));
+        d.args
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+        list.iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    // The other field is named only where the function suits it.
+    for (field, found, alternative) in [("(y, -x)", "2", "vectorField"), ("(x, y, 1)", "3", "none")]
+    {
+        assert_eq!(
+            args(
+                &format!("<graph><slopeField>{field}</slopeField></graph>"),
+                "doenet-w0122"
+            ),
+            pairs(&[
+                ("alternative", alternative),
+                ("component", "slopeField"),
+                ("expected", "1"),
+                ("found", found)
+            ])
+        );
+    }
+    assert_eq!(
+        args(
+            r#"<section name="s"/><repeat for="1 2" valueName="v"><callAction target="$s" actionName="addChildren"><p>b</p></callAction></repeat>"#,
+            "cells-action-unsupported"
+        ),
+        pairs(&[("action", "addChildren")])
+    );
+    assert_eq!(
+        args("<number>@</number>", "cells-bad-math"),
+        pairs(&[("reason", "other"), ("text", "@")])
+    );
+    // What this core refuses in its own words says at least what is refused:
+    // the attribute, the reference, the copy, or the tag.
+    for (src, code, values) in [
+        (
+            r#"<problem renameTo="A" />"#,
+            "cells-unsupported",
+            &[
+                ("attribute", "renameTo"),
+                ("componentType", "problem"),
+                ("reason", "renameTo"),
+            ][..],
+        ),
+        (
+            r#"<mathInput bindValueTo="3" />"#,
+            "cells-bad-attribute-value",
+            &[
+                ("attribute", "bindValueTo"),
+                ("value", "3"),
+                ("wanted", "reference"),
+            ],
+        ),
+        (
+            r#"<spreadsheet name="s"><cell>3</cell></spreadsheet><p>$s.cells</p>"#,
+            "cells-unsupported",
+            &[("reason", "cells"), ("reference", "$s.cells")],
+        ),
+        (
+            r#"<select name="s" numToSelect="2"><option><math>x</math></option><option><math>y</math></option></select><math extend="$s" />"#,
+            "cells-banned",
+            &[
+                ("componentType", "math"),
+                ("reason", "needsIndex"),
+                ("reference", "$s"),
+            ],
+        ),
+        (
+            r#"<textInput name="ti" prefill="3" /><number copy="$ti.value" />"#,
+            "cells-unsupported",
+            &[
+                ("componentType", "number"),
+                ("reason", "copy"),
+                ("reference", "$ti.value"),
+            ],
+        ),
+        (
+            "<select />",
+            "cells-unsupported",
+            &[("componentType", "select"), ("reason", "noOptions")],
+        ),
+        (
+            r#"<select numToSelect="3"><option>a</option><option>b</option></select>"#,
+            "doenet-e0035",
+            &[("numOptions", "2"), ("numToSelect", "3")],
+        ),
+        (
+            "<answer />",
+            "cells-unsupported",
+            &[("componentType", "answer"), ("reason", "nothingToCheck")],
+        ),
+    ] {
+        assert_eq!(args(src, code), pairs(values), "{src}");
+    }
+}
+
+/// Names after a name the branches declare: the one nearest the start that a
+/// branch lacks is the error, whatever another branch lacks after it (#4602).
+/// One every branch has, whose component has no such property, stays that.
+#[test]
+fn the_nearest_name_a_branch_lacks_is_reported() {
+    let codes = |case: &str, other: &str, read: &str| -> Vec<(String, String)> {
+        diagnose_src(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b">{case}</case><else>{other}</else></conditionalContent><p>[{read}]</p>"#
+        ))
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| {
+            let name = d.args.get("name").map(|n| n.to_string());
+            (d.code.to_string(), name.unwrap_or_default())
+        })
+        .collect()
+    };
+    let nested = r#"<group name="h"><group name="x"><math name="z">1</math></group></group>"#;
+    let shallow = r#"<group name="h"><math name="w">3</math></group>"#;
+    let lacks = |name: &str| vec![("doenet-e0093".to_string(), name.to_string())];
+    assert_eq!(codes(nested, shallow, "$h.x.y"), lacks("h.x"));
+    assert_eq!(codes(shallow, nested, "$h.x.y"), lacks("h.x"));
+    let no_prop = codes(nested, nested, "$h.x.y");
+    assert_eq!(no_prop.len(), 1, "{no_prop:?}");
+    assert_eq!(no_prop[0].0, "doenet-e0106");
+    assert_eq!(codes(nested, nested, "$h.x.z"), []);
 }

@@ -6,7 +6,7 @@
 //! that type, the piece the iteration's position names.
 
 use super::iterates::{repeat_products, repeat_values};
-use super::{ListEntry, Planning};
+use super::{ListEntry, LiveCount, Planning, is_value_list};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::read::SourceReader;
 use crate::compile::*;
@@ -203,7 +203,7 @@ impl Planning<'_> {
                     // A list whose length follows a value (`$s` of a
                     // `<sequence length="$n">`): its entries, as many as
                     // it has now, in its place.
-                    if self.live_len(t, p, 0).is_some() {
+                    if self.live_len(t, p, false).is_some() {
                         crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
                         spans.push((pieces.len(), p));
                         pieces.push(Source::absent());
@@ -263,22 +263,47 @@ impl Planning<'_> {
         Some((ty, one.component_type))
     }
 
-    /// The count of the sequence bare reference `p`, planned from
-    /// template `t`, names, read `up` templates further down
-    /// ([`Self::live_sequence`]).
-    fn live_len(&mut self, t: TemplateId, p: RefId, up: u32) -> Option<RefId> {
-        let (ty, _) = self.live_sequence(t, p)?;
+    /// When bare reference `p`, planned from template `t`, names a list
+    /// of values whose length only the run knows (ADR 0129), by its name
+    /// or by an index (`$c[$i]`): its type, and whether by an index.
+    fn live_list(&self, t: TemplateId, p: RefId) -> Option<(ComponentType, bool)> {
+        let base = &self.ar.refs[p.index()];
+        if base.prop.is_some() || !base.entries.is_empty() {
+            return None;
+        }
+        let (ty, by_index) = match self.rd.static_target(&self.ar, t, p) {
+            Some((rt, re)) => (self.rd.referent_row(rt, re).component_type, false),
+            None => (self.names_indexed_list(t, p)?, true),
+        };
+        (ty.live_len().is_some()
+            && ty.list_width() == 1
+            && is_value_list(ty, false)
+            && self.static_entries(t, p).is_none())
+        .then_some((ty, by_index))
+    }
+
+    /// The count of the sequence ([`Self::live_sequence`]) or of the list
+    /// ([`Self::live_list`]) bare reference `p`, planned from template
+    /// `t`, names, read from there or, `inside`, from the body of a repeat
+    /// there.
+    fn live_len(&mut self, t: TemplateId, p: RefId, inside: bool) -> Option<LiveCount> {
+        let (ty, count, by_index) = match self.live_sequence(t, p) {
+            Some((ty, _)) => (ty, ty.count_prop()?, false),
+            None => {
+                let (ty, by_index) = self.live_list(t, p)?;
+                (ty, ty.live_len()?, by_index)
+            }
+        };
         let mut counted = self.ar.refs[p.index()].clone();
-        counted.hops += up;
-        counted.steps = counted.steps.iter().map(|s| s.shifted(up)).collect();
-        counted.prop = Some(RefProp::of(
-            ty,
-            PropSel::At(PropAt::Position(ty.count_prop()?)),
-        ));
-        if up > 0 {
+        if inside {
+            counted = self.one_down(&counted);
             counted.node = NodeId::NONE;
         }
-        Some(self.ar.push_ref(counted))
+        counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(count))));
+        Some(LiveCount {
+            of: self.ar.push_ref(counted),
+            by_index,
+        })
     }
 
     /// A repeat over `pieces` of `kind`, among them lists whose lengths
@@ -302,6 +327,18 @@ impl Planning<'_> {
                 crate::limits::MAX_VEC_IN - 1
             )));
         }
+        // What follows such a list is counted on from its length, which is
+        // none while the index names no list.
+        if let [before @ .., _] = spans
+            && before
+                .iter()
+                .any(|&(_, p)| self.live_list(t, p).is_some_and(|(_, by_index)| by_index))
+        {
+            return Err(Error::Unsupported(
+                "<repeat for> of a list by an index that a value gives, before another list whose length changes: write it last"
+                    .into(),
+            ));
+        }
         let span_at = |k: usize| spans.iter().position(|&(at, _)| at == k);
         let mut wiring = ElemWiring::of(own_type);
         let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
@@ -313,8 +350,10 @@ impl Planning<'_> {
         // As many iterations as the other pieces and each list's entries.
         let mut count = wiring.hidden(Source::constant((n - spans.len()) as f64));
         for &(_, p) in spans {
-            let len = self.live_len(t, p, 0).expect("a list of live length");
-            let len = wiring.hidden(Source::reference(len));
+            let len = self
+                .live_len(t, p, false)
+                .expect("a list of live length")
+                .port(&mut wiring);
             count = wiring.hidden(Source::op(
                 OpSpec::Add,
                 vec![Arg::Own(count), Arg::Own(len)],
@@ -373,7 +412,7 @@ impl Planning<'_> {
                 }
                 None => {
                     let p = spans[span_at(k).expect("a span")].1;
-                    let len = self.live_len(t, p, 1).expect("a list of live length");
+                    let len = self.live_len(t, p, true).expect("a list of live length");
                     let index = self
                         .iteration_index(body)
                         .expect("an index beside the item");
@@ -382,25 +421,38 @@ impl Planning<'_> {
                         IndexTerm::Const(-ones_before),
                     ];
                     terms.extend(lens_before.iter().map(|&l| IndexTerm::Cell(l, true)));
-                    let (_, vty) = self.live_sequence(t, p).expect("a sequence");
-                    let mut plan = self.ar.refs[p.index()].clone();
-                    let spelled = display_of(self.rd.dast, &plan);
-                    plan.hops += 1;
-                    plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
-                    plan.steps.push(Step::Iter(IndexPlan { terms }));
-                    plan.steps.push(Step::Elem(ElemId::new(0)));
-                    plan.prop = Some(RefProp::of(
-                        vty,
-                        vty.default_sel().expect("a value has a default prop"),
-                    ));
+                    let base = self.ar.refs[p.index()].clone();
+                    let spelled = display_of(self.rd.dast, &base);
+                    let mut plan = self.one_down(&base);
+                    let index = IndexPlan { terms };
+                    match self.live_sequence(t, p) {
+                        Some((_, vty)) => {
+                            plan.steps.push(Step::Iter(index));
+                            plan.steps.push(Step::Elem(ElemId::new(0)));
+                            plan.prop = Some(RefProp::of(
+                                vty,
+                                vty.default_sel().expect("a value has a default prop"),
+                            ));
+                        }
+                        None => {
+                            let (ty, _) = self.live_list(t, p).expect("a list of live length");
+                            plan.entries.push(EntryIndex { index, width: 1 });
+                            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
+                        }
+                    }
                     plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
                     plan.node = NodeId::NONE;
                     let q = self.ar.push_ref(plan);
                     let value = self.piece_ref(kind, q);
                     values.push(push(&mut hidden, value));
-                    let at = push(&mut hidden, Source::reference(len));
+                    let mut at = push(&mut hidden, Source::reference(len.of));
+                    if len.by_index {
+                        // One blank item while the index names no list.
+                        let one = Source::op(OpSpec::BlankTo, vec![at, Arg::Const(1.0)]);
+                        at = push(&mut hidden, one);
+                    }
                     end = push(&mut hidden, Source::op(OpSpec::Add, vec![end, at]));
-                    lens_before.push(len);
+                    lens_before.push(len.of);
                 }
             }
             conditions.push(push(&mut hidden, Source::op(OpSpec::Le, vec![iter, end])));
@@ -558,6 +610,7 @@ impl Planning<'_> {
             )));
         }
         let mut wiring = ElemWiring::of(own_type);
+        let named: Vec<Option<RefId>> = pieces.iter().map(|s| self.piece_named(s)).collect();
         let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
         let ports: Vec<Port> = pieces
             .into_iter()
@@ -638,8 +691,39 @@ impl Planning<'_> {
             })
             .collect();
         props.extend(hidden);
-        self.tables[sub.index()].plans[0].props = props;
+        // Each item shows by the display settings of what its piece names.
+        let named = named
+            .into_iter()
+            .map(|p| {
+                let mut plan = self.ar.refs[p?.index()].clone();
+                plan.hops += 1;
+                plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                plan.node = NodeId::NONE;
+                Some(self.ar.push_ref(plan))
+            })
+            .collect();
+        let row = &mut self.tables[sub.index()].plans[0];
+        row.props = props;
+        row.set_piece_of(named);
         Ok(())
+    }
+
+    /// The reference piece `source` of a literal `for` is, alone
+    /// ([`Self::piece_ref`]), whose place is fixed.
+    fn piece_named(&self, source: &Source) -> Option<RefId> {
+        let p = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => *p,
+            Source::Flow(Flow::SymExpr(id, Post::None)) => match self.ar.sym_text.get(id)? {
+                SymText::Leaf(p) => *p,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let plan = &self.ar.refs[p.index()];
+        let fixed = plan.then.is_none()
+            && !plan.names_nothing()
+            && (plan.entries.iter()).all(|entry| entry.index.constant_value().is_some());
+        fixed.then_some(p)
     }
 
     /// `pieces` of a repeat over values of `kind`, each one that is a
@@ -709,7 +793,11 @@ impl Planning<'_> {
         n: NodeId,
     ) -> Result<Source> {
         let d = self.rd.dast;
-        let kids = d.children(n);
+        // An evaluation (`$$f(1)`) is a piece itself, no element made of one.
+        let kids = match d.str(n) {
+            "evaluate" => std::slice::from_ref(&n),
+            _ => d.children(n),
+        };
         let lone = kids
             .iter()
             .filter(|&&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()))
@@ -731,7 +819,16 @@ impl Planning<'_> {
         Ok(match kind {
             EntryKind::Number => self.rd.plan_scalar(&mut self.ar, t, scope, kids)?,
             EntryKind::Math => {
-                let id = self.rd.plan_sym_math(&mut self.ar, t, scope, kids)?;
+                let id = match self.rd.plan_sym_math(&mut self.ar, t, scope, kids) {
+                    // A piece of a `for` split ignoring its brackets, which
+                    // the parser says: a blank (LISTS-1.6, #4691).
+                    Err(Error::BadMath { .. })
+                        if crate::components::values::list::brackets_ignored(d, kids) =>
+                    {
+                        self.text_math("").expect("no text is the blank")
+                    }
+                    id => id?,
+                };
                 Source::sym_expr(id, Post::None)
             }
             EntryKind::Text if no_refs => {

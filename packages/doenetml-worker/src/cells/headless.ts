@@ -150,6 +150,7 @@ async function createCore(
         savedState,
         references,
         styleOverrides,
+        localeData,
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
     newDocument: () => DoenetDocument,
@@ -218,6 +219,7 @@ async function createCore(
         flags: apiFlags,
         variantIndex,
         ...(attempt ? { attempt } : {}),
+        ...(localeData ? { locale: localeData } : {}),
         // The references `showReference` will be asked about, compiled with
         // the document and apart from it.
         references: (references ?? []).map(({ ref, at }) => ({
@@ -674,11 +676,6 @@ function runAction(
                 ? request({ prop: "value", value: immediateValue })
                 : enter();
         }
-        case "_pretzelResponse.updateImmediateValue":
-            return request({ prop: "value", value: String(args.text) });
-        case "_pretzelResponse.updateValue":
-            // Every keystroke was already the value.
-            return undefined;
         // Enter, or leaving the input: the LaTeX its editor holds is
         // entered, read as the input reads it from its editor (#3597), as
         // the cells bridge enters it; an edit made stale by a change of
@@ -687,7 +684,33 @@ function runAction(
         // input's (`_fractionInputComponent`), is typed into as its
         // renderer types into it: its keystrokes and its Enter are the
         // core's actions on it, which no request reaches (its value is not
-        // writable).
+        // writable). So is a pretzel's box; and a subset of the reals, an
+        // orbital diagram, a matching and a card sort take their renderer's
+        // actions, as the viewer sends them.
+        case "_pretzelResponse.updateImmediateValue":
+        case "_pretzelResponse.updateValue":
+        case "subsetOfRealsInput.addPoint":
+        case "subsetOfRealsInput.deletePoint":
+        case "subsetOfRealsInput.movePoint":
+        case "subsetOfRealsInput.togglePoint":
+        case "subsetOfRealsInput.toggleInterval":
+        case "subsetOfRealsInput.clear":
+        case "subsetOfRealsInput.setToR":
+        case "orbitalDiagramInput.addRow":
+        case "orbitalDiagramInput.removeRow":
+        case "orbitalDiagramInput.addBox":
+        case "orbitalDiagramInput.removeBox":
+        case "orbitalDiagramInput.addUpArrow":
+        case "orbitalDiagramInput.addDownArrow":
+        case "orbitalDiagramInput.removeArrow":
+        case "orbitalDiagramInput.updateRowText":
+        case "matching.setMatch":
+        case "matching.clearMatches":
+        case "matching.submitAnswer":
+        case "cardSort.setMatch":
+        case "cardSort.setMatchWith":
+        case "cardSort.clearMatches":
+        case "cardSort.submitAnswer":
         case "_matrixComponentInput.updateRawValue":
         case "_matrixComponentInput.updateValue":
         case "_fractionInputComponent.updateRawValue":

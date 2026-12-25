@@ -9,7 +9,7 @@ import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
 import { dastNodes } from "./diagnostics";
 import { readProperty } from "./properties";
-import { matchingOrders } from "./actions";
+import { matchingOrders, writtenPlace } from "./actions";
 import { SCORED_BLOCKS } from "./bridge";
 
 /** `SCORED_BLOCKS` as the source writes them, in lower case. */
@@ -83,6 +83,92 @@ export function interactedEvent(action: {
     };
 }
 
+/** A matching's matches, each premise's responses in the order written
+ * (a card sort's: each card's pile, none for the pool), as the current
+ * core records them; none for any other component. */
+export function matchesOf(
+    bridge: CellsBridge,
+    action: { componentIdx: number },
+): number[][] | undefined {
+    const t = bridge.table;
+    t.sync();
+    // A card sort's renderer names its actions as a matching's.
+    const type = t.componentType(action.componentIdx);
+    if (type !== "matching" && type !== "cardSort") {
+        return undefined;
+    }
+    const cells = Array.from(
+        bridge.core.prop_cells(action.componentIdx, "matchState"),
+    );
+    return cells.map((cell) => {
+        const v = Number(t.value(cell));
+        if (!Number.isInteger(v) || v <= 0) return [];
+        if (type === "cardSort") return [v];
+        // A premise's responses, a mask: bit `r - 1` for response `r`.
+        const responses: number[] = [];
+        for (let r = 1, m = v; m > 0; r++, m = Math.floor(m / 2)) {
+            if (m % 2 === 1) responses.push(r);
+        }
+        return responses;
+    });
+}
+
+/** The `interacted` event the current core records for a match changed
+ * (`Matching.js`, `CardSort.js`): what the move names, in the places
+ * written, and every premise's matches after it. None for a move that
+ * changed nothing. */
+export function matchEvent(
+    bridge: CellsBridge,
+    action: {
+        component: string;
+        actionName: string;
+        componentIdx: number;
+        args?: Record<string, any>;
+    },
+    before: number[][] | undefined,
+): EventBody | null {
+    const matches = matchesOf(bridge, action);
+    if (!before || !matches) return null;
+    if (JSON.stringify(before) === JSON.stringify(matches)) return null;
+    const args = action.args ?? {};
+    const { premises, responses } = matchingOrders(
+        bridge.table,
+        action.componentIdx,
+    );
+    const card = writtenPlace(premises, args.premiseSlot);
+    const pileOf = (k: number | undefined) =>
+        k === undefined ? undefined : (matches[k - 1]?.[0] ?? 0);
+    const matched = args.matched !== false;
+    const type = bridge.table.componentType(action.componentIdx);
+    let result: Record<string, unknown>;
+    if (action.actionName === "clearMatches") {
+        result = { cleared: true };
+    } else if (type === "cardSort") {
+        result =
+            action.actionName === "setMatchWith"
+                ? {
+                      card,
+                      ontoCard: writtenPlace(premises, args.ontoPremiseSlot),
+                      pile: pileOf(card),
+                  }
+                : { card, pile: pileOf(card), matched };
+    } else {
+        result = {
+            premise: card,
+            response: writtenPlace(responses, args.responseSlot),
+            matched,
+        };
+    }
+    return {
+        verb: "interacted",
+        object: {
+            componentIdx: action.componentIdx,
+            componentType: type,
+        },
+        result: { ...result, matches },
+    };
+}
+
 /** A video's renderer action and the event the current core records for
  * it (`Video.js`): `played` as it starts, `watched` for a stretch played,
  * `paused`, `skipped` and `completed`, each with the video's `duration`
@@ -153,6 +239,10 @@ export const INPUT_ENTRIES: Record<
         textProp?: string;
         /** A box, whose value is its expression (`boxValue`). */
         box?: true;
+        /** A box whose value each keystroke writes: its entry is compared
+         * with the value last entered, not the one before the action, and
+         * recorded as the type the current core gives it. */
+        entered?: { as: string };
     }
 > = {
     "mathInput.updateValue": { verb: "answered", prop: "value" },
@@ -172,6 +262,13 @@ export const INPUT_ENTRIES: Record<
         box: true,
     },
     "booleanInput.updateBoolean": { verb: "selected", prop: "value" },
+    "slider.changeValue": { verb: "selected", prop: "value" },
+    // A pretzel problem's box, a text input there.
+    "_pretzelResponse.updateValue": {
+        verb: "answered",
+        prop: "value",
+        entered: { as: "textInput" },
+    },
     "choiceInput.updateSelectedIndices": {
         verb: "selected",
         prop: "selectedIndices",
@@ -205,6 +302,48 @@ export function boxValue(bridge: CellsBridge, componentIdx: number): unknown {
     });
 }
 
+/** The value an entry (`INPUT_ENTRIES`) leaves in a math input or a box,
+ * as the current core records it: the math's tree (`expr_ast`, the blank
+ * `＿` for none), or a pretzel box's text. Undefined for any other entry,
+ * whose property is read as a renderer reads it. */
+export function entryValue(
+    bridge: CellsBridge,
+    action: { component: string; actionName: string; componentIdx: number },
+): unknown {
+    const entry = inputEntry(bridge, action);
+    const c = bridge._componentById.get(action.componentIdx);
+    if (!entry || c === undefined || c === null) return undefined;
+    // A math input's expression is its `expr` cell (ADR 0043), a box's
+    // the prop it names.
+    const cell =
+        bridge.table.cell(c, "expr") ?? bridge.table.cell(c, entry.prop);
+    if (
+        entry.verb === "answered" &&
+        cell !== undefined &&
+        bridge.core.cell_holds(cell) === "math"
+    ) {
+        const ast = bridge.core.expr_ast(cell);
+        return ast === "" ? "＿" : JSON.parse(ast);
+    }
+    // A box whose keystrokes write its text, which no public property
+    // gives.
+    const own = bridge.table.cell(c, entry.prop);
+    if (entry.entered && own !== undefined) {
+        const v = bridge.table.value(own);
+        return Number.isNaN(v) ? "" : bridge.table.string(v);
+    }
+    return undefined;
+}
+
+/** The value last entered in each box whose value each keystroke writes
+ * (`entered`), by its element, for each bridge. */
+const ENTERED = new WeakMap<CellsBridge, Map<number, unknown>>();
+function lastEntered(bridge: CellsBridge): Map<number, unknown> {
+    let last = ENTERED.get(bridge);
+    if (!last) ENTERED.set(bridge, (last = new Map()));
+    return last;
+}
+
 /** The entry an action is (`INPUT_ENTRIES`), if any. */
 export function inputEntry(
     bridge: CellsBridge,
@@ -229,20 +368,51 @@ export function inputEvent(
     after: { value: unknown; text?: unknown },
 ): EventBody | null {
     const entry = inputEntry(bridge, action);
-    if (!entry || JSON.stringify(after.value) === JSON.stringify(before)) {
+    if (!entry) return null;
+    if (entry.entered) {
+        const last = lastEntered(bridge);
+        before = last.get(action.componentIdx) ?? "";
+        last.set(action.componentIdx, after.value);
+    }
+    if (JSON.stringify(after.value) === JSON.stringify(before)) {
         return null;
     }
+    const c = bridge._componentById.get(action.componentIdx);
+    // A math's text, as its expression reads (`expr_text`).
+    const exprCell =
+        entry.verb === "answered" && c != null
+            ? (bridge.table.cell(c, "expr") ?? bridge.table.cell(c, entry.prop))
+            : undefined;
+    const mathText =
+        exprCell !== undefined && bridge.core.cell_holds(exprCell) === "math"
+            ? bridge.core.expr_text(exprCell)
+            : undefined;
+    // A choice's text as it is shown (`x²`, where its submission's is
+    // `x^2`), by its place.
     const text =
-        after.text !== undefined
-            ? after.text
-            : Array.isArray(after.value)
-              ? after.value.map(String)
-              : String(after.value);
+        mathText !== undefined
+            ? mathText
+            : entry.textProp && Array.isArray(after.value) && c != null
+              ? after.value.map(
+                    (place) =>
+                        bridge.core.choice_shown_text(c, Number(place)) ?? "",
+                )
+              : after.text !== undefined
+                ? after.text
+                : Array.isArray(after.value)
+                  ? after.value.map(String)
+                  : String(after.value);
     const event: EventBody = {
         verb: entry.verb,
         object: {
             componentIdx: action.componentIdx,
-            componentType: actionComponentType(bridge, action),
+            componentType:
+                entry.entered?.as ??
+                (c != null && bridge.core.takes_list(c)
+                    ? // A math input that takes a list, as the current core
+                      // names it.
+                      "_mathListInput"
+                    : actionComponentType(bridge, action)),
         },
         result: { response: after.value, responseText: text },
     };
@@ -286,42 +456,40 @@ export function actionEvent(action: {
     return interactedEvent(action) ?? videoEvent(action);
 }
 
-/** Each answer's `numSubmissions`, by component: what a tick is compared
- * against to tell which answers it submitted. */
-export function submissionCounts(bridge: CellsBridge): Map<number, number> {
-    const table = bridge.table;
-    table.sync();
-    const counts = new Map<number, number>();
-    for (let c = 0; c < table.length; c++) {
-        const type = table.componentType(c);
-        if (type !== "answer" && !SCORED_BLOCKS.has(type)) continue;
-        const cell = table.cell(c, "numSubmissions");
-        if (cell !== undefined) counts.set(c, table.value(cell));
-    }
-    return counts;
-}
-
 /**
- * The `submitted` event of each answer a tick submitted, its
- * `numSubmissions` higher than `before`'s: what it submitted, its credit and
- * its attempts, in the current core's shape (`Answer.js`'s `submitAnswer`).
- * Whatever submitted it, a button, a check work or `autoSubmit`.
+ * The `submitted` event of each submission since this was last asked, in
+ * turn: what it submitted, its credit and its attempts, in the current
+ * core's shape (`Answer.js`'s `submitAnswer`). Whatever submitted it, a
+ * button, a check work or `autoSubmit`. An answer and its extends are one
+ * answer, whose submissions are counted together: an event is of the one
+ * pressed, and a check work's of each, not of each place it is shown.
  */
 export function submittedEvents(
     bridge: CellsBridge,
-    before: Map<number, number>,
     numbers: Map<number, number>,
 ): EventBody[] {
-    const after = submissionCounts(bridge);
+    const { table } = bridge;
+    table.sync();
+    const scored = new Set(bridge.scored());
+    const told = bridge.core.take_submitters();
     const out: EventBody[] = [];
-    for (const c of bridge.scored()) {
-        const n = after.get(c);
-        if (n === undefined || n <= (before.get(c) ?? 0)) continue;
-        const answerNumber = numbers.get(bridge.table.node(c));
+    for (let k = 0; k < told.length; k += 3) {
+        const [c, number, left] = told.slice(k, k + 3);
+        if (!scored.has(c)) {
+            // A container's check work (a section's, the document's, which
+            // counts its presses in no cell): its own event, before its
+            // answers'.
+            out.push(checkWorkEvent(bridge, c, number));
+            continue;
+        }
+        // A submission the tick undid is none.
+        const count = table.cell(c, "numSubmissions");
+        if (count === undefined || !(number <= table.value(count))) continue;
+        const answerNumber = numbers.get(table.node(c));
         out.push(
-            bridge.table.componentType(c) === "answer"
-                ? submittedEvent(bridge, c, answerNumber, n)
-                : blockSubmittedEvent(bridge, c, answerNumber, n),
+            table.componentType(c) === "answer"
+                ? submittedEvent(bridge, c, answerNumber, number, left)
+                : blockSubmittedEvent(bridge, c, answerNumber, number),
         );
     }
     return out;
@@ -362,47 +530,21 @@ function submittedEvent(
     c: number,
     answerNumber: number | undefined,
     numSubmissions: number,
+    // What the submission left where it is the answer's own attempts that
+    // it took: a later one of the same press leaves fewer.
+    attemptsLeft: number,
 ): EventBody {
     const { core, table } = bridge;
     const value = (prop: string) => {
         const cell = table.cell(c, prop);
         return cell === undefined ? NaN : table.value(cell);
     };
-    const booleanInputs = [...core.answer_inputs(c)].some(
-        (input) => table.componentType(input) === "booleanInput",
-    );
-    const response: unknown[] = [];
-    const responseText: string[] = [];
-    const componentTypes: string[] = [];
-    for (const cell of core.answer_submitted(c)) {
-        const v = table.value(cell);
-        switch (core.cell_holds(cell)) {
-            case "math": {
-                const ast = core.expr_ast(cell);
-                response.push(ast === "" ? "＿" : JSON.parse(ast));
-                responseText.push(core.expr_text(cell));
-                componentTypes.push("math");
-                break;
-            }
-            case "text": {
-                const text = Number.isNaN(v) ? "" : table.string(v);
-                response.push(text);
-                responseText.push(text);
-                componentTypes.push("text");
-                break;
-            }
-            default:
-                if (booleanInputs) {
-                    response.push(v === 1);
-                    responseText.push(v === 1 ? "true" : "false");
-                    componentTypes.push("boolean");
-                } else {
-                    response.push(v);
-                    responseText.push(String(v));
-                    componentTypes.push("number");
-                }
-        }
-    }
+    const responses: {
+        response: unknown;
+        text: string;
+        componentType: string;
+        source: string | null;
+    }[] = JSON.parse(core.answer_submission_json(c));
     const finite = (x: number) => (Number.isFinite(x) ? x : null);
     return {
         verb: "submitted",
@@ -413,14 +555,45 @@ function submittedEvent(
             rootName: bridge.rootName(c),
         },
         result: {
-            response,
-            responseText,
+            response: responses.map((r) => r.response),
+            responseText: responses.map((r) => r.text),
             // The path of each response's source from the answer, null for
             // none, as the JavaScript core's `Answer.js` sends it.
-            responseSources: [...core.answer_response_sources(c)].map(
-                (s) => s || null,
+            responseSources: responses.map((r) => r.source),
+            componentTypes: responses.map((r) => r.componentType),
+            creditAchieved: bridge.credit(c),
+            numSubmissions,
+            maxNumAttempts: finite(value("maxNumAttempts")),
+            numAttemptsLeft: finite(
+                Number.isNaN(attemptsLeft)
+                    ? value("numAttemptsLeft")
+                    : attemptsLeft,
             ),
-            componentTypes,
+        },
+    };
+}
+
+/** The `submitted` event of a container's check work (a section's, the
+ * document's), in the current core's shape (`submitAllAnswers`): the
+ * credit it gives, its press, and the attempts it has left after it. */
+function checkWorkEvent(
+    bridge: CellsBridge,
+    c: number,
+    numSubmissions: number,
+): EventBody {
+    const { table } = bridge;
+    const value = (prop: string) => {
+        const cell = table.cell(c, prop);
+        return cell === undefined ? NaN : table.value(cell);
+    };
+    const finite = (x: number) => (Number.isFinite(x) ? x : null);
+    return {
+        verb: "submitted",
+        object: {
+            componentIdx: bridge._idByComponent.get(c) ?? -1,
+            componentType: table.componentType(c),
+        },
+        result: {
             creditAchieved: bridge.credit(c),
             numSubmissions,
             maxNumAttempts: finite(value("maxNumAttempts")),
@@ -441,9 +614,9 @@ function letterFor(n: number): string {
 /**
  * The `submitted` event of a component scored as one block (a
  * `<matching>`, a `<cardSort>`, a `<pretzel>`), in the current core's shape
- * (`submitScoredComponentResponses`): its submitted responses, each
- * premise's response by its written number for a matching, named by the
- * response's text or else the letter it is shown with; a card sort's
+ * (`submitScoredComponentResponses`): its submitted responses, for a
+ * matching each premise's responses by their written numbers, a list, each
+ * named by its text or else the letter it is shown with; a card sort's
  * as each card's pile number, described with the card's text; a
  * pretzel's as text. No response sources: the current core sends none for a block.
  */
@@ -469,9 +642,20 @@ function blockSubmittedEvent(
         }
         return Number.isNaN(v) ? null : v;
     };
-    const response = cells("submittedResponses").map(one);
+    let response = cells("submittedResponses").map(one);
     let responseText: string[];
     if (type === "matching") {
+        // Each premise's responses by the places written, a list: the bits
+        // of what its submit took (`submittedState`).
+        const matched = cells("submittedState").map((cell) => {
+            const mask = table.value(cell);
+            const places: number[] = [];
+            for (let k = 0; k < 53; k++) {
+                if (Math.floor(mask / 2 ** k) % 2 === 1) places.push(k + 1);
+            }
+            return places;
+        });
+        response = matched;
         // Its responses as written, each one's text, and the order shown.
         const responses: number[] = [];
         const stack = [...table.children(c)].reverse();
@@ -484,13 +668,22 @@ function blockSubmittedEvent(
                 responses.push(k);
             } else stack.push(...[...table.children(k)].reverse());
         }
-        const shown = matchingOrders(table, c).responses ?? [];
-        responseText = response.map((r) => {
-            if (typeof r !== "number") return "";
+        // The letters go to the responses shown: a hidden one has none.
+        const shown = (matchingOrders(table, c).responses ?? []).filter((r) => {
             const k = responses[r - 1];
-            const text = k === undefined ? "" : core.component_text(k).trim();
-            return text || letterFor(shown.indexOf(r) + 1);
+            const hide = k === undefined ? undefined : table.cell(k, "hide");
+            return hide === undefined || table.value(hide) !== 1;
         });
+        responseText = matched.map((places) =>
+            places
+                .map((r) => {
+                    const k = responses[r - 1];
+                    const text =
+                        k === undefined ? "" : core.component_text(k).trim();
+                    return text || letterFor(shown.indexOf(r) + 1);
+                })
+                .join(", "),
+        );
     } else if (type === "cardSort") {
         // Each card's pile, with the card's text, as the current core's
         // `describeResponse`.

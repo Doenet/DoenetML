@@ -10,7 +10,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::MAX_VEC_IN;
-use crate::program::{Post, Reduction};
+use crate::program::{OpSpec, Post, Reduction, VecOp};
 
 component! {
     /// A number over its children read as a list (ADR 0041), or over math the
@@ -117,6 +117,28 @@ pub(crate) enum Spelled {
     Never,
 }
 
+impl crate::components::ComponentType {
+    /// Whether this type reduces its operands to one value, missing where
+    /// one of them is: a `<sum>` or a `<max>`, not a `<count>`.
+    pub(crate) fn reduces(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::Sum
+                | T::Product
+                | T::Mean
+                | T::Median
+                | T::Min
+                | T::Max
+                | T::Mod
+                | T::Gcd
+                | T::Lcm
+                | T::Variance
+                | T::StandardDeviation
+        )
+    }
+}
+
 impl Spelled {
     /// The expression over operands spelled `texts` (each in
     /// parentheses), if there is one.
@@ -147,6 +169,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         Fold::Count => Spelled::Never,
     };
     let attrs = Attrs::of(ctx.record());
+    // A list named whole counts the entries it holds: a math among them is
+    // one, whatever its value (count.items, #4441).
+    let of_list = matches!(fold, Fold::Count)
+        && matches!(attrs.children[..], [ListPiece::Reference(p) | ListPiece::Element(p)]
+            if ctx.reference_entries(p).is_some() || ctx.points_count(p).is_some());
     let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);
@@ -198,6 +225,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // fold: its cells are its entries, not one value (24fba700b made a
     // typed list of one repeat a capped one).
     if capped.is_none()
+        && !of_list
         && let Some(p) = over_math::one_value(ctx, &pieces, known)
         && kind != Kind::Numeric
     {
@@ -250,9 +278,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // A point is a tuple among them, as in a list of maths (LISTS-2.5,
     // LISTS-2.8, #4395): `expr` holds it, and it is no number.
     let with_point = has_expr
-        && pieces
-            .iter()
-            .any(|p| ctx.entry_kind(p) == Some(ValueKind::Point));
+        && pieces.iter().any(|p| {
+            ctx.entry_kind(p) == Some(ValueKind::Point)
+                && !matches!(p, ListEntry::Ref(q) if ctx.ref_list_parts(*q))
+        });
     let symbolic = if !has_expr {
         None
     } else {
@@ -261,6 +290,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             // The value itself, its entries reduced after (ADR 0063).
             (Fold::Reduce(op, _), Some(_)) => {
                 let id = ctx.operator_expr(&args, |texts| texts[0].clone());
+                (id, over_math::reduce_post(op, false, post))
+            }
+            // Compared by value, exact values included, and given the item
+            // (min.value, #4236): reduced as the list of its operands. So is
+            // a gcd or an lcm, a number where each is one as the document
+            // runs (an input's), which the engine finds of a list alone.
+            (
+                Fold::Reduce(
+                    op @ (Reduction::Min | Reduction::Max | Reduction::Gcd | Reduction::Lcm),
+                    _,
+                ),
+                None,
+            ) if kind == Kind::ByOperands && !with_point => {
+                let id = ctx.operator_expr(&args, |texts| texts.join(", "));
+                if let Some(opts) = read {
+                    ctx.read_as(id, opts);
+                }
                 (id, over_math::reduce_post(op, false, post))
             }
             _ => {
@@ -332,10 +378,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     ctx.type_mix(Some(*p), &message);
                 }
                 match piece {
-                    ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
-                        ctx.names_capped(*p)?;
-                        ctx.capped_items(*p, 0).map(|(count, _)| count)
-                    }) {
+                    ListEntry::Ref(p) => match ctx
+                        .items_count(*p)
+                        .or_else(|| {
+                            // A text's items or words (#2988).
+                            if let Some((count, _)) = ctx.piece_items(*p, 0) {
+                                return Some(count.of);
+                            }
+                            // Or a point's coordinates.
+                            if !ctx.ref_list_parts(*p) {
+                                ctx.names_capped(*p)?;
+                            }
+                            ctx.capped_items(*p, 0).map(|(count, _)| count.of)
+                        })
+                        // A list of components kept whole (a repeat in a
+                        // `<list>`): as many as its `numItems`.
+                        .or_else(|| ctx.item_list_count(*p))
+                    {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
                         // A list of points, a shape's among them, counts
                         // each point (LISTS-1.3).
@@ -343,7 +402,34 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                             Some(n) => known += n as f64,
                             None => match ctx.points_count(*p) {
                                 Some(q) => counts.push(wiring.hidden(Source::reference(q))),
-                                None => known += 1.0,
+                                // One list by an index only the run knows
+                                // (`$r[$i]`): as many as it has, or the one
+                                // blank where the index names none.
+                                None => match ctx.indexed_list_count(*p) {
+                                    Some(q) => {
+                                        let n = wiring.hidden(Source::reference(q));
+                                        let one = wiring.hidden(Source::constant(1.0));
+                                        let made = wiring
+                                            .hidden(Source::computed(OpSpec::IsFinite, vec![n]));
+                                        let pick = wiring
+                                            .hidden(Source::computed(OpSpec::Add, vec![one, made]));
+                                        counts.push(wiring.hidden(Source::vector(
+                                            VecOp::Choose { n: 2 },
+                                            vec![pick, one, n],
+                                        )));
+                                    }
+                                    // What a conditional shows, none at
+                                    // times (CHOICES-1.8).
+                                    None => match ctx.count_shown(*p) {
+                                        Some(shown) => {
+                                            let (choice, each) = shown?;
+                                            let choice = Source::reference(choice);
+                                            let choice = wiring.hidden(choice);
+                                            counts.push(count_of_case(&mut wiring, choice, &each));
+                                        }
+                                        None => known += 1.0,
+                                    },
+                                },
                             },
                         },
                     },
@@ -401,6 +487,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         assumptions,
     });
     Ok(wiring)
+}
+
+/// How many a conditional shows, its cases showing `each`: none while its
+/// `choice` is 0, that of the case it numbers else.
+fn count_of_case(wiring: &mut ElemWiring, choice: Port, each: &[usize]) -> Port {
+    if each.iter().all(|&n| n == 1) {
+        return wiring.hidden(Source::computed_k(OpSpec::Min, choice, 1.0));
+    }
+    let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, choice, 1.0))];
+    for n in std::iter::once(0).chain(each.iter().copied()) {
+        args.push(wiring.hidden(Source::constant(n as f64)));
+    }
+    let n = crate::limits::byte(args.len() - 1);
+    wiring.hidden(Source::vector(VecOp::Choose { n }, args))
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@
 use super::Planning;
 use super::copies::AttrSite;
 use crate::compile::*;
+use crate::components::Collection;
 use crate::components::values::over_value::is_over_value;
 use crate::fmath;
 
@@ -131,7 +132,13 @@ impl Planning<'_> {
             let Some(echo) = row.echo else {
                 continue;
             };
-            if !crate::compile::name_read(row.name) {
+            // A number display setting given by a value is read by whatever
+            // shows the component or a value of it (#4419).
+            let shown_by = node != NodeId::NONE
+                && crate::document::DISPLAY_SETTINGS.contains(&row.name)
+                && d.attr_peek(node, row.name)
+                    .is_some_and(|a| self.rd.attr_text(a).is_none());
+            if !shown_by && !crate::compile::name_read(row.name) {
                 continue;
             }
             if !self.planned.echo_defaults.contains_key(&op) {
@@ -149,22 +156,29 @@ impl Planning<'_> {
             }
             let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
                 // Whether a drag moves a value a graph draws at its anchor,
-                // not written: a value of its own, true to start, which a
-                // request may set (`bindValueTo="$t.draggable"`), unless
-                // an extend's referent decides it. With no graph above it
-                // nothing drags it: the default (ADR 0019).
-                if row.name == "draggable"
+                // and where it is from its anchor, not written: a value of
+                // its own, the default to start, which a request may set
+                // (`bindValueTo="$t.draggable"`), unless an extend's
+                // referent decides it. With no graph above it nothing drags
+                // or draws it there: the default (ADR 0019).
+                let own = match row.name {
+                    "draggable" => Some(Source::given(1.0)),
+                    "positionFromAnchor" => Some(self.choice_text(echo.default)),
+                    _ => None,
+                };
+                if let Some(own) = own
                     && self.tables[t.index()].plans[e.index()].extend.is_none()
                     && self.rd.under_graph(t, e)
                 {
                     let props = &mut self.tables[t.index()].plans[e.index()].props;
                     let port = Port::saturating(props.len());
-                    props.push(Source::given(1.0));
+                    props.push(own);
                     self.planned.echoes.insert((node, op), port);
                     // Saved by its name, as state a request set
                     // (`_draggable`).
+                    let name = row.name;
                     self.planned.given.entry((t, e)).or_default().insert(
-                        GivenId::Param(crate::compile::api::Param::declared("draggable")),
+                        GivenId::Param(crate::compile::api::Param::declared(name)),
                         port,
                     );
                     continue;
@@ -202,6 +216,8 @@ impl Planning<'_> {
             };
             let kind = component_type
                 .prop_type(row.name)
+                // One of its own is no echo's.
+                .filter(|_| !echo.drawn)
                 .and_then(|ty| ty.value_kind())
                 .or(echo_kind(echo));
             let source = match self.rd.attr_text(a) {
@@ -217,6 +233,21 @@ impl Planning<'_> {
                     self.choice_text(&crate::components::derived::words_shown(&text))
                 }
                 Some(text) => self.echo_literal(kind, &text),
+                // What the renderer alone draws by, a text: what is written
+                // together, a number as it shows.
+                None if echo.drawn && echo.text() => {
+                    let (scope, nodes) = (
+                        self.rd.own_row(t, e).name_scope,
+                        (d.attr_children(a).iter().copied())
+                            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                            .collect::<Vec<NodeId>>(),
+                    );
+                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                    let mut wiring = ElemWiring::resume(component_type, ports);
+                    let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
+                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                    Source::own(held?)
+                }
                 None => self.echo_reference(t, e, a, row.name, kind)?,
             };
             let source = if echo.integer {
@@ -239,15 +270,36 @@ impl Planning<'_> {
                     .insert(GivenId::Attr(Attr::declared(row.name, u8::MAX), 0), port);
             }
         }
+        // A collect made again in a copied container reads its source's
+        // attributes, as its `hide` does (#3868).
+        let node = if node == NodeId::NONE && component_type.gathers_components() {
+            self.rd.own_row(t, e).source
+        } else {
+            node
+        };
         if node == NodeId::NONE {
             return Ok(());
+        }
+        if let Some(whole) = self.extends_by_index(t, e) {
+            let holds = crate::components::HOLD_PROPS;
+            for name in (holds.into_iter()).chain(["hide", "styleNumber", "unordered"]) {
+                let pi = component_type.prop_index(name);
+                if d.attr_peek(node, name).is_none()
+                    && let Some(pi) = pi
+                    && (self.tables[t.index()].plans[e.index()].props.get(pi))
+                        .is_some_and(is_absent)
+                    && let Some(source) = self.list_flag(t, whole.clone(), name)
+                {
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                }
+            }
         }
         // An entry its one reference child names shows by the entry's
         // owner's settings where it writes none (ADR 0107).
         // A list over a value that is another such list again (`<list
         // extend="$l"/>`), read through the value: by that list's settings
         // where it writes none (INHERITANCE-1.8).
-        if is_over_value(component_type)
+        if is_list_whole(component_type)
             && let Some(from) = self.list_again(t, scope, node)?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
@@ -265,7 +317,8 @@ impl Planning<'_> {
         if has_settings
             && !for_entries
             && self.tables[t.index()].plans[e.index()].settings().is_none()
-            && let Some((owner, entry)) = self.sole_entry_owner(t, scope, node)?
+            && let Some((owner, entry)) =
+                self.sole_entry_owner(t, scope, node, shows_one_value(component_type))?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
             plan.set_settings(Some(SettingsOf { from: owner, entry }));
@@ -285,6 +338,11 @@ impl Planning<'_> {
             }
             let Some(a) = d.attr(node, def.name) else {
                 if for_entries && def.unnamed {
+                    if def.name != "hide"
+                        && let Some(source) = self.case_list_setting(t, e, def.name)?
+                    {
+                        self.tables[t.index()].plans[e.index()].props[pi] = source;
+                    }
                     continue;
                 }
                 // Not written: the setting of a sole child that is one
@@ -312,6 +370,12 @@ impl Planning<'_> {
                     // An extend's is its source's (INHERITANCE-1.8).
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
+                    && def.name != "hide"
+                    && let Some(source) = self.owner_setting(t, e, def.name)?
+                {
+                    // A value's is its owner's (PROPERTIES-1.1).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
@@ -330,8 +394,17 @@ impl Planning<'_> {
             let source = match self.rd.attr_text(a) {
                 // A literal `hide` the source names in a reference: where
                 // it starts, which a request may change (ATTRIBUTES-2.3).
-                Some(text) if def.name == "hide" && self.hide_named => {
-                    Source::given(literal_setting(def.name, &text))
+                // An extend made whole from its referent has no value of its
+                // own for it to start: a constant, as its flags are (#4557).
+                Some(text)
+                    if def.name == "hide"
+                        && self.hide_named
+                        && let Some(on) = literal_hide(&text) =>
+                {
+                    match self.tables[t.index()].plans[e.index()].list {
+                        ListLen::AsReferent => Source::constant(on),
+                        _ => Source::given(on),
+                    }
                 }
                 // A number setting written as math text (`displayDigits=
                 // "2+2"`) is read as math: plain text is read as the
@@ -379,17 +452,21 @@ impl Planning<'_> {
                         }
                     }
                 }
-                Some(text) => Source::constant(literal_setting(def.name, &text)),
+                Some(text) if def.name != "hide" || literal_hide(&text).is_some() => {
+                    Source::constant(literal_setting(def.name, &text))
+                }
                 // `hide` as a condition (`hide="not $s"`, VALUES-1.3): its
-                // ports after the plan's.
-                None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                // ports after the plan's. So is text that is not `true` or
+                // `false` (`hide="1"`, `hide="not 1"`): a type mix, with a
+                // warning at it (VALUES-1.4, #4485).
+                _ if def.name == "hide" && self.rd.single_macro(a).is_none() => {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
                     let mut wiring = ElemWiring::resume(component_type, ports);
                     let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => {
+                _ => {
                     let v = self.rd.plan_value(
                         &mut self.ar,
                         t,
@@ -402,6 +479,11 @@ impl Planning<'_> {
                     // and the setting not given.
                     if self.rd.several_in_one(&mut self.ar, t, a, &v) {
                         Source::constant(f64::NAN)
+                    } else if matches!(
+                        def.name,
+                        "displayDigits" | "displayDecimals" | "displaySmallAsZero"
+                    ) {
+                        self.rd.number_of_text_ref(&self.ar, t, v)
                     } else {
                         v
                     }
@@ -456,6 +538,26 @@ impl Planning<'_> {
         t: TemplateId,
         scope: ElemId,
         node: NodeId,
+        shows_one: bool,
+    ) -> Result<Option<(RefId, Option<RefId>)>> {
+        // One planned through a choice's names to find no owner would have
+        // them built, though nothing reads it.
+        let n = self.ar.refs.len();
+        let owner = self.entry_owner(t, scope, node, shows_one)?;
+        let named = |plan: &RefPlan| plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
+        if owner.is_none() && self.ar.refs[n..].iter().any(named) {
+            self.ar.truncate_refs(n);
+        }
+        Ok(owner)
+    }
+
+    /// [`Self::sole_entry_owner`], leaving the references it planned.
+    fn entry_owner(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
@@ -467,23 +569,75 @@ impl Planning<'_> {
                 _ => return Ok(None),
             }
         }
-        let Some(m) = sole.filter(|&m| d.macro_path(m).len() == 1) else {
+        let Some(m) = sole else {
             return Ok(None);
         };
+        if !self.digits_said && d.macro_path(m).len() > 1 {
+            return Ok(None);
+        }
         // A select picking several names no one entry (#3668).
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
-        let n = self.ar.refs.len();
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // One that can't be planned is refused where the content reads it.
+        let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
+            return Ok(None);
+        };
         // An index into what every case of a conditional declares is each
         // case's, copied case by case when outlining (ADR 0143): no entry
         // of one owner.
         if !self.ar.refs[p.index()].entries.is_empty()
             && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
         {
-            self.ar.truncate_refs(n);
             return Ok(None);
+        }
+        // A property (`<number>$P.x</number>`), an entry of one, or a
+        // component named through others (`$g.n`, `$r[1].n`): as the
+        // component it is of shows (PROPERTIES-1.1, VALUES-2.1, #4450).
+        // An entry of a list shows by what is written on it too, below.
+        let of_list = !self.ar.refs[p.index()].entries.is_empty()
+            && self
+                .rd
+                .ref_target_type(&self.ar, t, p)?
+                .is_some_and(|ty| ty.list().is_some());
+        if let Some(rp) = self.ar.refs[p.index()].prop.filter(|_| !of_list) {
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            // A count is a whole number, shown whole.
+            let counts = ty.is_some_and(|ty| ty.is_whole_number_prop(&rp.name()));
+            let shows = !counts
+                && !crate::document::DISPLAY_SETTINGS.contains(&&*rp.name())
+                && matches!(
+                    self.rd.ref_value_kind(&self.ar, t, p),
+                    Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+                );
+            if !shows {
+                return Ok(None);
+            }
+            let mut owner = self.ar.refs[p.index()].clone();
+            owner.entries.clear();
+            owner.prop = None;
+            return Ok(Some((self.ar.push_ref(owner), None)));
+        }
+        // Of what a case shows, only one value: a group or a repeat there is
+        // copied case by case.
+        let one_value = !matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
+            || matches!(
+                self.rd.ref_value_kind(&self.ar, t, p),
+                Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+            );
+        if one_value
+            && self.ar.refs[p.index()].entries.is_empty()
+            && matches!(
+                self.ar.refs[p.index()].steps.last(),
+                Some(Step::Elem(_) | Step::Item(..) | Step::Iface(..) | Step::Named(_))
+            )
+            && self.rd.ref_target_type(&self.ar, t, p)?.is_some_and(|ty| {
+                let own = ty.prop_index("displayDigits").is_some();
+                (own && (d.macro_path(m).len() > 1 || d.macro_has_index(m)))
+                    || (!own && ty.echoed_settings().next().is_some())
+            })
+        {
+            return Ok(Some((p, None)));
         }
         if !d.macro_has_index(m) {
             // A bare reference to what holds its values in a list and
@@ -503,15 +657,21 @@ impl Planning<'_> {
                             .prop_index("displayDigits")
                             .is_none_or(|pi| ty.prop_defs()[pi].unnamed)
                 });
-            if !owns {
+            // A number or a math made of a list's entries (a `<sum>`) is no
+            // one of them, and shows by its own (INHERITANCE-1.8).
+            if !owns || (shows_one && ty.is_some_and(is_several)) {
                 return Ok(None);
             }
         } else if self.ar.refs[p.index()].entries.is_empty() {
             // An item of a list over a value or of a sequence whose count
             // is a cell (`$l[2]`): as the item shows where it stands, by
-            // its list's settings too (LISTS-1.5).
+            // its list's settings too (LISTS-1.5). So is what a collect
+            // gathers (`$c[2]`).
             let plan = &self.ar.refs[p.index()];
-            if !matches!(plan.steps.last(), Some(Step::Iter(_))) {
+            if !matches!(
+                plan.steps.last(),
+                Some(Step::Iter(_) | Step::Item(Collection::Gathered, _))
+            ) {
                 return Ok(None);
             }
             let mut item = plan.clone();
@@ -525,22 +685,31 @@ impl Planning<'_> {
         Ok(Some((self.ar.push_ref(owner), entry)))
     }
 
+    /// The one reference element `node` is made from: its `extend`, else
+    /// its one child, when that is one. None of an element made where none
+    /// is written (one rebuilt in an extended container).
+    fn all_it_holds(&self, node: NodeId) -> Option<NodeId> {
+        if node == NodeId::NONE {
+            return None;
+        }
+        let d = self.rd.dast;
+        let extend = d
+            .attrs(node)
+            .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)));
+        if let Some(a) = extend {
+            return self.rd.single_macro(a);
+        }
+        // Beside other items it is some of the entries, not the list.
+        let mut items = (d.children(node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let first = items.next().filter(|&n| d.kind(n) == NodeKind::Macro)?;
+        items.next().is_none().then_some(first)
+    }
+
     /// The list over a value that the one of element `node` names whole,
     /// by its `extend` or its one child, when it names one.
     fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
-        let d = self.rd.dast;
-        let m = match d.attr_peek(node, "extend") {
-            Some(a) => self.rd.single_macro(a),
-            None => {
-                let mut macros = d
-                    .children(node)
-                    .iter()
-                    .copied()
-                    .filter(|&n| d.kind(n) == NodeKind::Macro);
-                macros.next().filter(|_| macros.next().is_none())
-            }
-        };
-        let Some(m) = m else {
+        let Some(m) = self.all_it_holds(node) else {
             return Ok(None);
         };
         let n = self.ar.refs.len();
@@ -548,7 +717,7 @@ impl Planning<'_> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_none() && plan.entries.is_empty() {
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
-            if ty.is_some_and(is_over_value) {
+            if ty.is_some_and(is_list_whole) {
                 return Ok(Some(p));
             }
         }
@@ -573,6 +742,162 @@ impl Planning<'_> {
                 .is_some_and(|(up, e)| {
                     matches!(self.rd.referent_row(up, e).body, Body::Repeat { template } if template == rt)
                 })
+    }
+
+    /// Setting `name` of the list that list `e`, standing in a case or an
+    /// option, shows again by its value (one as long as a value says): its
+    /// own there, as what reads the case shown chooses among the settings
+    /// its lists have, not those they show by. Or of the list an index
+    /// names that it is all of (`<list>$r[$i]</list>`).
+    fn case_list_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let row = self.rd.own_row(t, e);
+        let (node, scope) = (row.node, row.name_scope);
+        // Of digits and decimals, one it writes puts off the other.
+        let coupled = match name {
+            "displayDigits" => "displayDecimals",
+            "displayDecimals" => "displayDigits",
+            _ => name,
+        };
+        let in_branch = (self.rd.outlined_parent(t))
+            .is_some_and(|(up, x)| matches!(self.rd.own_row(up, x).body, Body::Choice(_)));
+        let values = holds_values(row.component_type);
+        if row.copy.unlinked()
+            || node == NodeId::NONE
+            || !in_branch && !values
+            || self.rd.dast.attr_peek(node, coupled).is_some()
+        {
+            return Ok(None);
+        }
+        let Some(mut whole) = self.whole_of(t, scope, node) else {
+            return Ok(None);
+        };
+        let by_index = crate::compile::read::goes_by_index(&whole.steps);
+        if !in_branch && !by_index {
+            return Ok(None);
+        }
+        // A sort or a shuffle shows by the settings of the list it orders,
+        // where it writes none.
+        while let Some(of) = self.ordered_list(t, &whole, [name, coupled]) {
+            whole = of;
+        }
+        // What a sort writes, which is no prop of its.
+        if let Some((_, node)) = self.names_a_sort(t, &whole)
+            && let Some(a) = self.rd.dast.attr_peek(node, name)
+            && let Some(text) = self.rd.attr_text(a)
+        {
+            return Ok(Some(Source::constant(literal_setting(name, &text))));
+        }
+        let q = self.ar.push_ref(whole);
+        let found = self.setting_of(t, q, name, false, false)?;
+        if found.is_none() {
+            self.ar.truncate_refs(q.index());
+        }
+        Ok(found)
+    }
+
+    /// Flag `name` of the list `whole`, planned from template `t`, names by
+    /// an index, where one it may name writes it.
+    fn list_flag(
+        &mut self,
+        t: TemplateId,
+        mut whole: RefPlan,
+        name: &'static str,
+    ) -> Option<Source> {
+        let p = self.ar.push_ref(whole.clone());
+        let target = self.rd.ref_target(&self.ar, t, p);
+        let prop = self.rd.prop_named(&self.ar, t, p, name);
+        self.ar.truncate_refs(p.index());
+        let writes = |t: TemplateId, x: ElemId| {
+            let node = self.rd.referent_row(t, x).node;
+            node != NodeId::NONE && self.rd.dast.attr_peek(node, name).is_some()
+        };
+        // Which a collect gathers, only the run says.
+        if !matches!(whole.steps.last(), Some(Step::Item(..))) {
+            let (rt, x) = target.ok()?.1?;
+            if !writes(rt, x) {
+                return None;
+            }
+        }
+        whole.prop = Some(prop.ok()??);
+        whole.node = NodeId::NONE;
+        Some(Source::reference(self.ar.push_ref(whole)))
+    }
+
+    /// The list that the one of element `e` extends by an index only the run
+    /// knows (`<list extend="$r[$i].l"/>`), whose attributes it takes where it
+    /// writes none (REFERENCES-1.5).
+    fn extends_by_index(&mut self, t: TemplateId, e: ElemId) -> Option<RefPlan> {
+        let row = self.rd.own_row(t, e);
+        let (node, scope, ty) = (row.node, row.name_scope, row.component_type);
+        if node == NodeId::NONE
+            || !holds_values(ty) && !ty.lists_points()
+            || self.rd.dast.copy_kind(node) != Some(CopyKind::Extend)
+        {
+            return None;
+        }
+        let whole = self.whole_of(t, scope, node)?;
+        // The one list, not the iteration that holds it. What stands for
+        // those the cases of a conditional declare holds theirs.
+        let by_index = |s: &Step| matches!(s, Step::Iter(ix) | Step::Item(_, ix) if ix.constant_value().is_none());
+        (whole.steps.iter().any(by_index)
+            && !matches!(whole.steps.last(), Some(Step::Iter(_) | Step::Iface(..))))
+        .then_some(whole)
+    }
+
+    /// What element `node` of template `t` is all of, named whole: the plan
+    /// of its one reference, which is not kept but where its path goes by an
+    /// index.
+    fn whole_of(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Option<RefPlan> {
+        let m = self.all_it_holds(node)?;
+        let n = self.ar.refs.len();
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok();
+        let plan = p.map(|p| self.ar.refs[p.index()].clone());
+        // The path of one by an index names the index's own.
+        if !plan
+            .as_ref()
+            .is_some_and(|p| crate::compile::read::goes_by_index(&p.steps))
+        {
+            self.ar.truncate_refs(n);
+        }
+        plan.filter(|of| of.prop.is_none() && of.entries.is_empty() && !of.names_nothing())
+    }
+
+    /// The sort or shuffle that `plan` of template `t` names, by names
+    /// alone, with its node.
+    fn names_a_sort(&self, t: TemplateId, plan: &RefPlan) -> Option<(ElemId, NodeId)> {
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let row = self.rd.own_row(self.rd.template_up(t, plan.hops), x);
+        (row.node != NodeId::NONE && row.component_type.reads_literals_as_math())
+            .then_some((x, row.node))
+    }
+
+    /// The list that the sort or shuffle `plan` of template `t` names is all
+    /// of (`<sort>$l</sort>`), where it writes none of `settings`.
+    fn ordered_list(
+        &mut self,
+        t: TemplateId,
+        plan: &RefPlan,
+        settings: [&str; 2],
+    ) -> Option<RefPlan> {
+        let (x, node) = self.names_a_sort(t, plan)?;
+        let writes = |s: &&str| self.rd.dast.attr_peek(node, s).is_some();
+        if settings.iter().any(writes) {
+            return None;
+        }
+        let rt = self.rd.template_up(t, plan.hops);
+        let mut of = self.whole_of(rt, x, node)?;
+        of.hops += plan.hops;
+        Some(of)
     }
 
     /// Setting `name` of the component element `e` extends whole, a
@@ -607,7 +932,335 @@ impl Planning<'_> {
         }
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
-        self.setting_of(t, q, name)
+        self.setting_of(t, q, name, false, false)
+    }
+
+    /// Setting `name` of the component whose settings fill in element
+    /// `e`'s ([`SettingsOf`]), or of the entry of a list it shows: what
+    /// that holds, or what a type that holds none (a point) writes. The
+    /// view finds it by itself; what reads the element's
+    /// `text` or setting in the tick reads this.
+    fn owner_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        if self.rd.own_row(t, e).copy.unlinked() {
+            return Ok(None);
+        }
+        let Some((from, entry)) = self.tables[t.index()].plans[e.index()]
+            .settings()
+            .map(|s| (s.from, s.entry))
+        else {
+            return Ok(None);
+        };
+        let Some(at) = crate::document::DISPLAY_SETTINGS
+            .iter()
+            .position(|&n| n == name)
+        else {
+            return Ok(None);
+        };
+        // One nothing in the source writes is given only by a type with
+        // defaults of its own.
+        let said = self.settings_said[at];
+        if !said && !self.digits_said {
+            return Ok(None);
+        }
+        if let Some(p) = entry {
+            use super::lists::{Setting, ShownBy};
+            return match self.shown_by(t, p) {
+                Some(ShownBy::Settings(by)) => Ok(by[at].map(|by| match by {
+                    Setting::Written(v) => Source::constant(v),
+                    Setting::Of(q) => Source::reference(q),
+                })),
+                Some(ShownBy::Itself(item)) => {
+                    let item = self.ar.refs[item.index()].clone();
+                    let item = self.ar.push_ref(item);
+                    self.setting_of(t, item, name, true, false)
+                }
+                _ => Ok(None),
+            };
+        }
+        let mut owner = self.ar.refs[from.index()].clone();
+        if owner
+            .prop
+            .is_some_and(|rp| rp.of.prop_is_integer(&rp.name()))
+            || !owner.entries.is_empty()
+            || owner.then.is_some()
+            || owner.names_nothing()
+        {
+            return Ok(None);
+        }
+        owner.prop = None;
+        // The one component of a repeat's iteration (`$r[$i]`).
+        if matches!(owner.steps.last(), Some(Step::Iter(_))) {
+            let mut whole = owner.clone();
+            whole.steps.pop();
+            if !matches!(whole.steps.last(), Some(Step::Elem(_))) {
+                return Ok(None);
+            }
+            let whole = self.ar.push_ref(whole);
+            let Some((_, refs)) = self.first_repeat_objects(t, whole, 1) else {
+                return Ok(None);
+            };
+            let Some(Step::Elem(x)) = self.ar.refs[refs[0].index()].steps.last().cloned() else {
+                return Ok(None);
+            };
+            owner.steps.push(Step::Elem(x));
+        }
+        let owner = self.ar.push_ref(owner);
+        let Some(ty) = self.rd.ref_target_type(&self.ar, t, owner)? else {
+            return Ok(None);
+        };
+        if !said && !crate::components::has_own_display_defaults(ty) {
+            return Ok(None);
+        }
+        if let Some(pi) = ty.prop_index(name) {
+            if ty.prop_defs()[pi].unnamed {
+                return Ok(None);
+            }
+            return self.setting_of(t, owner, name, true, false);
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
+            return Ok(None);
+        };
+        let node = self.rd.referent_row(rt, x).node;
+        let written = (node != NodeId::NONE)
+            .then(|| self.rd.dast.attr_peek(node, name))
+            .flatten();
+        let Some(a) = written else {
+            return Ok(None);
+        };
+        Ok(match self.rd.attr_text(a) {
+            Some(text) => Some(literal_setting(name, &text))
+                .filter(|v| !v.is_nan())
+                .map(Source::constant),
+            // One a value gives, which its echo holds (#4419).
+            None => {
+                let q = self.rd.plan_with_prop(&mut self.ar, t, owner, name)?;
+                Some(Source::reference(q))
+            }
+        })
+    }
+
+    /// A `hide` written as an expression (`hide="not $b"`), a condition
+    /// (ATTRIBUTES-1.3, ADR 0113), or as text that is not `true` or `false`
+    /// (`hide="1"`, a type mix, #4485), of a type whose planner reads only a
+    /// literal or a reference and left it off: a button, a sequence, a
+    /// select, a repeat, a collect. Its ports go after the plan's. One hidden
+    /// whatever it writes (an action in a `<triggerSet>`) stays so.
+    pub(super) fn hide_condition(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (component_type, scope) = (row.component_type, row.name_scope);
+        let node = row.attr_node(d, "hide");
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        let Some(pi) = component_type
+            .prop_index("hide")
+            .filter(|&pi| component_type.prop_defs()[pi].from != PropFrom::Display)
+        else {
+            return Ok(());
+        };
+        let Some(a) = d.attr_peek(node, "hide") else {
+            return Ok(());
+        };
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let off = match plan.props.get(pi) {
+            Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _))) => *v != 1.0,
+            _ => false,
+        };
+        if !off || !self.is_flag_condition(a) {
+            return Ok(());
+        }
+        d.attr(node, "hide");
+        let n_ports = plan.props.len();
+        let nodes = d.attr_children(a);
+        let (port, made) = self.plan_condition_after(t, scope, component_type, n_ports, nodes)?;
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props.extend(made);
+        props[pi] = Source::own(port);
+        Ok(())
+    }
+
+    /// A copy's own `hide`, where it writes none. A copy of an entry of a
+    /// list holds the one the entry had when the copy was made (COPIES-1.2,
+    /// COPIES-1.5, #4444, #4498). A copy of a component whole has what its
+    /// source writes: a reference stays live (COPIES-1.6); a literal, or
+    /// nothing, is a value of its own, which one with state starts at its
+    /// source's (COPIES-1.2).
+    pub(super) fn hide_as_copied(&mut self, t: TemplateId, e: ElemId) {
+        if !self.hide_written && !self.hide_named {
+            return;
+        }
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, copy) = (row.node, row.component_type, row.copy);
+        // One inside an extend has its original's, as the extend has its
+        // source's; one inside a copy is planned as its original is.
+        let made = row.cloned || node == NodeId::NONE;
+        if (made && (copy.unlinked() || !row.cloned))
+            || (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
+        {
+            return;
+        }
+        let (Some(p), Some(pi)) = (row.extend, component_type.prop_index("hide")) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        // An index into a list, a sort or a collect; one that reaches what
+        // a repeat's iteration or a select's pick holds names a component.
+        let entry = !plan.entries.is_empty()
+            || match plan.steps[..] {
+                [.., Step::Item(over, _)] => over != Collection::Picks,
+                [.., Step::Iter(_) | Step::InOption(_), Step::Elem(_)] => false,
+                _ => plan.node != NodeId::NONE && d.macro_ends_in_index(plan.node),
+            };
+        // An extend is hidden as its referent is: the view reads it there,
+        // and `$x.hide` and `$x.hidden` here.
+        if !copy.unlinked() && !self.hide_named && !self.hidden_named {
+            return;
+        }
+        // A type that plans its own `hide` (a point's) takes what its source
+        // writes: only an entry's is held here.
+        match self.tables[t.index()].plans[e.index()].props.get(pi) {
+            Some(planned) if is_absent(planned) => {}
+            Some(Source::Flow(_)) if entry => {}
+            _ => return,
+        }
+        let Some(q) = self.rd.own_hide_of(&mut self.ar, t, p) else {
+            return;
+        };
+        let with_state = copy == CopyKind::CopyWithState;
+        let written = if entry { None } else { self.written_hide(t, q) };
+        let source = match written {
+            _ if !copy.unlinked() => Source::reference(q),
+            Some(WrittenHide::Reference) => Source::reference(q),
+            None if !entry && !with_state => Source::reference(q),
+            Some(WrittenHide::Literal(on)) if !self.hide_named => Source::constant(on),
+            Some(WrittenHide::Literal(on)) if !with_state => Source::given(on),
+            _ => {
+                // Read as true or false: one not given is false.
+                if let Some(prop) = self.ar.refs[q.index()].prop
+                    && let Some(own) = RefProp::named(prop.of, crate::components::derived::OWN_HIDE)
+                {
+                    self.ar.ref_mut(q).prop = Some(own);
+                }
+                Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))))
+            }
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// A `<group>` made from an iteration, or from a component in one
+    /// (`<group extend="$r[2]"/>`), shows nothing while the repeat is too
+    /// short to have it (REPEATS-1.3, #3811): hidden then, where it writes
+    /// no `hide` of its own.
+    pub(super) fn hide_while_withheld(&mut self, t: TemplateId, e: ElemId) {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (node, ty) = (row.node, row.component_type);
+        if !ty.plays(crate::components::Role::Group)
+            || row.cloned
+            || row.copy.unlinked()
+            || node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || d.attr_peek(node, "hide").is_some()
+        {
+            return;
+        }
+        let made = self.rd.iteration_copied(t, e);
+        let (Some(p), Some(pi)) = (made.or(row.extend), ty.prop_index("hide")) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        let Some((i, k)) = plan
+            .steps
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, s)| match s {
+                Step::Iter(ix) => Some((i, ix.constant_value()?)),
+                _ => None,
+            })
+        else {
+            return;
+        };
+        let (hops, steps) = (plan.hops, plan.steps[..i].to_vec());
+        let q = self.ar.push_ref(RefPlan::made(
+            hops,
+            steps,
+            None,
+            RefDisplay::Spelled("(the repeat's count)".into()),
+        ));
+        let Ok((_, Some((st, x)))) = self.rd.ref_target(&self.ar, t, q) else {
+            return;
+        };
+        if self.rd.written_iterations(st, x).is_some_and(|n| k <= n) {
+            return;
+        }
+        let of = self.rd.referent_row(st, x).component_type;
+        let Some(count) = of.resolve_prop("numItems") else {
+            return;
+        };
+        self.ar.ref_mut(q).prop = Some(RefProp::of(of, count));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        // While it has the iteration, its `hide` is what it was: none given,
+        // or that of the group there it extends.
+        let own = match props.get(pi) {
+            Some(own) if is_absent(own) => own.clone(),
+            Some(own @ Source::Flow(Flow::Alias(_))) => own.clone(),
+            _ => return,
+        };
+        let mut hidden = |source| {
+            props.push(source);
+            Port::table(props.len() - 1)
+        };
+        let k = hidden(Source::constant(k as f64));
+        let count = hidden(Source::reference(q));
+        let held = hidden(Source::computed(OpSpec::Le, vec![k, count]));
+        let place = hidden(Source::computed_k(OpSpec::Add, held, 1.0));
+        let (withheld, own) = (hidden(Source::constant(1.0)), hidden(own));
+        props[pi] = Source::computed(
+            OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+            vec![place, withheld, own],
+        );
+    }
+
+    /// The `hide` that what `q` names writes, through what it extends; None
+    /// where that isn't known until the document is built.
+    fn written_hide(&self, t: TemplateId, q: RefId) -> Option<WrittenHide> {
+        let (mut t, mut q) = (t, q);
+        for _ in 0..32 {
+            let (rt, re) = self.rd.target_in_iterations(&self.ar, t, q)?;
+            let row = self.rd.referent_row(rt, re);
+            if row.node == NodeId::NONE {
+                return None;
+            }
+            if let Some(a) = self.rd.dast.attr_peek(row.node, "hide") {
+                return Some(match self.rd.attr_text(a) {
+                    Some(text) if let Some(on) = literal_hide(&text) => WrittenHide::Literal(on),
+                    _ => WrittenHide::Reference,
+                });
+            }
+            match row.extend {
+                None => return Some(WrittenHide::Literal(0.0)),
+                Some(p) => (t, q) = (rt, p),
+            }
+        }
+        None
+    }
+
+    /// Whether attribute `a`, a `hide`, `fixed` or `disabled`, is read as a
+    /// condition: an expression, or text that is neither `true` nor `false`
+    /// (`2 > 1`, or `1`, a type mix, VALUES-1.4).
+    pub(super) fn is_flag_condition(&self, a: AttrId) -> bool {
+        match self.rd.attr_text(a) {
+            Some(text) => literal_hide(&text).is_none(),
+            None => self.is_attr_expression(a),
+        }
     }
 
     fn sole_child_setting(
@@ -631,6 +1284,10 @@ impl Planning<'_> {
         let Some(m) = sole else {
             return Ok(None);
         };
+        // A list is no one value: what a number or a math makes of its
+        // entries (a `<sum>`) shows by its own settings (INHERITANCE-1.8).
+        let one_value = shows_one_value(self.rd.own_row(t, e).component_type);
+        let several = |ty: ComponentType| one_value && is_several(ty);
         match d.kind(m) {
             // A value of a function, `<number>$$f(t)</number>`: as the
             // function says, as the `<evaluate>` it is shows (row 159).
@@ -642,13 +1299,23 @@ impl Planning<'_> {
             // reference's (#3478).
             NodeKind::Element => Ok(self.rd.elem_children(t, e).into_iter().find_map(|k| {
                 let row = self.rd.own_row(t, k);
-                (row.node == m)
+                (row.node == m && !several(row.component_type))
                     .then(|| row.component_type.prop_index(name))
                     .flatten()
                     .filter(|&pi| row.component_type.prop_defs()[pi].from == PropFrom::Display)
                     .map(|pi| Source::alias(Arg::Elem(k, Port::saturating(pi))))
             })),
-            _ => self.ref_setting(t, scope, m, name),
+            // A function holding a math input takes only what the input
+            // writes, not its own defaults (10 digits), as in the current
+            // core; a math or a number holding one takes both (VALUES-2.1).
+            _ => {
+                let defaults = !self
+                    .rd
+                    .own_row(t, e)
+                    .component_type
+                    .plays(crate::components::Role::Function);
+                self.ref_setting(t, scope, m, name, defaults, one_value)
+            }
         }
     }
 
@@ -670,19 +1337,22 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
-        self.ref_setting(t, scope, m, name)
+        self.ref_setting(t, scope, m, name, false, false)
     }
 
     /// Setting `name` of what macro `m` names, when it is one bare name
     /// (no index, no prop) of a component whose type has the setting: a
     /// reference to it. A referent that writes none holds it not given,
-    /// so the reader goes on to the default.
+    /// so the reader goes on to the default. With `one_value`, a list, which
+    /// is several, has none to give.
     fn ref_setting(
         &mut self,
         t: TemplateId,
         scope: ElemId,
         m: NodeId,
         name: &'static str,
+        defaults: bool,
+        one_value: bool,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let path = d.macro_path(m);
@@ -707,9 +1377,9 @@ impl Planning<'_> {
             let mut owner = self.ar.refs[p.index()].clone();
             owner.prop = None;
             let q = self.ar.push_ref(owner);
-            return self.setting_of(t, q, name);
+            return self.setting_of(t, q, name, defaults, one_value);
         }
-        self.setting_of(t, p, name)
+        self.setting_of(t, p, name, defaults, one_value)
     }
 
     /// Setting `name` of what reference `p`, naming a component whole,
@@ -719,20 +1389,22 @@ impl Planning<'_> {
         t: TemplateId,
         p: RefId,
         name: &'static str,
+        defaults: bool,
+        one_value: bool,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let has_setting = self
             .rd
             .ref_target_type(&self.ar, t, p)?
-            .is_some_and(|ty| ty.prop_index(name).is_some());
+            .is_some_and(|ty| ty.prop_index(name).is_some() && !(one_value && is_several(ty)));
         if !has_setting {
             return Ok(None);
         }
         // A math input's own defaults (10 digits, no small number as zero)
-        // are no setting it writes: a reader takes none, and goes on to
-        // its own default, as the current core's sole child passes on no
-        // default (#3630). An extend may write its settings elsewhere.
-        if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
+        // are no setting it writes: a reader that takes no `defaults` goes
+        // on to its own (#3630). An extend may write its settings elsewhere.
+        if !defaults
+            && let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
             && crate::components::has_own_display_defaults(ty)
         {
             let el = self.rd.outlined_elem(rt, re)?;
@@ -768,6 +1440,53 @@ impl Planning<'_> {
         plan.prop = named;
         plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
+    }
+}
+
+/// The `hide` a component writes ([`Planning::written_hide`]).
+enum WrittenHide {
+    /// A literal, or nothing: 1 or 0.
+    Literal(f64),
+    /// A reference or a condition.
+    Reference,
+}
+
+/// Whether type `ty` is a list of values, whichever way it holds them.
+fn holds_values(ty: ComponentType) -> bool {
+    use crate::components::values::list::{is_list, is_typed_list};
+    is_list(ty) || is_typed_list(ty)
+}
+
+/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
+fn is_list_whole(ty: ComponentType) -> bool {
+    is_over_value(ty) || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+}
+
+/// Whether a component of type `ty` shows one number or math.
+fn shows_one_value(ty: ComponentType) -> bool {
+    use crate::components::TextKind;
+    matches!(
+        ty.text_kind(),
+        Some(TextKind::Number(_) | TextKind::Math(..))
+    )
+}
+
+/// Whether type `ty` is a list, written or made: several values, not one. A
+/// tag that draws one value unless asked for more (`<selectRandomNumbers>`)
+/// stands for it, and is none.
+fn is_several(ty: ComponentType) -> bool {
+    crate::components::structure::one_draw_count_attr(ty).is_none()
+        && (crate::compile::read::values::is_a_list(ty)
+            || crate::components::values::list::is_settled_list(ty))
+}
+
+/// Whether a `hide` written as `text` hides, 1 or 0: bare or `true`, or
+/// `false`, in any case; None for other text, which is read as a condition.
+fn literal_hide(text: &str) -> Option<f64> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "" | "true" => Some(1.0),
+        "false" => Some(0.0),
+        _ => None,
     }
 }
 
@@ -822,7 +1541,7 @@ fn is_absent(source: &Source) -> bool {
 /// Planning, presentation settings written as a text (ADR 0089).
 impl Planning<'_> {
     /// `source` as a hidden port of element `e`'s plan, after its own.
-    fn hide(&mut self, t: TemplateId, e: ElemId, source: Source) -> Port {
+    pub(super) fn hide(&mut self, t: TemplateId, e: ElemId, source: Source) -> Port {
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         props.push(source);
         Port::table(props.len() - 1)
@@ -909,7 +1628,7 @@ impl Planning<'_> {
                 Ok(if kind == Some(ValueKind::Boolean) {
                     self.fit_boolean(t, source)
                 } else {
-                    source
+                    self.rd.number_of_text_ref(&self.ar, t, source)
                 })
             }
             _ => {
@@ -959,7 +1678,7 @@ impl Planning<'_> {
         self.ar.report(d);
     }
 
-    fn choice_text(&mut self, text: &str) -> Source {
+    pub(super) fn choice_text(&mut self, text: &str) -> Source {
         let id = self.ar.intern_literal(self.rd.dast, text);
         Source::Leaf(Leaf::GivenText(Some(id)))
     }
@@ -1099,6 +1818,10 @@ impl Planning<'_> {
                     choice_value(choices[0]),
                 ),
             );
+            d.args = crate::diagnostics::texts(crate::diagnostics::setting_default(
+                &attr,
+                Some(choice_value(choices[0]).to_string()),
+            ));
             d.attribute = Some(attr);
             self.ar.report(d);
         }
@@ -1129,7 +1852,7 @@ impl Planning<'_> {
                         self.rd.dast.macro_display(m)
                     ),
                     node: Some(node),
-                    args: crate::diagnostics::texts([
+                    args: crate::diagnostics::texts(vec![
                         ("attribute", attr.clone()),
                         ("componentType", tag),
                     ]),
@@ -1229,7 +1952,8 @@ impl Planning<'_> {
     /// The setting `name` of element `e` written as attribute `a`, when
     /// it is no text among `choices` and may be two positive numbers (a
     /// graph's `grid`), as the current core's `Graph.js` reads it: split
-    /// at white space into groups, each the product of its pieces (a
+    /// as a list is (LISTS-1.6), at the commas outside brackets, else at
+    /// white space, into groups, each the product of its pieces (a
     /// constant, `pi/2`, or a reference to a number or a math, `2$gx`),
     /// usable when there are two or more and each is positive. The two
     /// number props `spacings` names hold the first two, and the setting
@@ -1259,6 +1983,24 @@ impl Planning<'_> {
         let mut groups: Vec<Vec<Piece<'_>>> = Vec::new();
         let mut open: Vec<Piece<'_>> = Vec::new();
         let mut has_ref = false;
+        let text = || {
+            let nodes = d.attr_children(a).iter();
+            nodes
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+        };
+        let balanced = crate::components::values::list::brackets_balance(text());
+        let bracket = |c: char| match c {
+            '(' | '[' | '{' | '⟨' if balanced => 1,
+            ')' | ']' | '}' | '⟩' if balanced => -1,
+            _ => 0,
+        };
+        let mut depth = 0;
+        let commas = text().any(|c| {
+            depth += bracket(c);
+            c == ',' && depth <= 0
+        });
+        depth = 0;
         for &n in d.attr_children(a) {
             match d.kind(n) {
                 NodeKind::Macro => {
@@ -1266,23 +2008,36 @@ impl Planning<'_> {
                     open.push(Piece::Ref(n));
                 }
                 NodeKind::Text => {
-                    for (k, piece) in d.str(n).split(char::is_whitespace).enumerate() {
-                        // White space ends the group open before it.
-                        if (k > 0 || piece.is_empty()) && !open.is_empty() {
+                    let s = d.str(n);
+                    let mut start = 0;
+                    for (i, c) in s.char_indices() {
+                        depth += bracket(c);
+                        let separates = if commas { c == ',' } else { c.is_whitespace() };
+                        if depth > 0 || !separates {
+                            continue;
+                        }
+                        if !s[start..i].trim().is_empty() {
+                            open.push(Piece::Text(&s[start..i]));
+                        }
+                        start = i + c.len_utf8();
+                        // Between commas an entry may be empty, which is
+                        // no spacing.
+                        if commas || !open.is_empty() {
                             groups.push(std::mem::take(&mut open));
                         }
-                        if !piece.is_empty() {
-                            open.push(Piece::Text(piece));
-                        }
+                    }
+                    if !s[start..].trim().is_empty() {
+                        open.push(Piece::Text(&s[start..]));
                     }
                 }
                 NodeKind::Element => return Ok(None),
                 NodeKind::Other => {}
             }
         }
-        if !open.is_empty() {
+        if commas || !open.is_empty() {
             groups.push(open);
         }
+        let empty = groups.iter().any(Vec::is_empty);
         let (Some(x), Some(y)) = (component_type.prop_index(xs), component_type.prop_index(ys))
         else {
             return Err(Error::Internal(format!("no props {xs} and {ys}")));
@@ -1299,7 +2054,7 @@ impl Planning<'_> {
             if a_choice {
                 return Ok(None);
             }
-            let values: Option<Vec<f64>> = (groups.len() >= 2)
+            let values: Option<Vec<f64>> = (groups.len() >= 2 && !empty)
                 .then(|| {
                     groups
                         .iter()
@@ -1324,13 +2079,16 @@ impl Planning<'_> {
                 None => {
                     // An error at the attribute, and no grid is drawn
                     // (DIAGNOSTICS-2.8, #3072).
-                    let error = Error::BadKeyword {
-                        attr: self.rd.dast.attr_name(a).to_string(),
-                        text: text.trim().to_string(),
-                        allowed: format!(
-                            "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
+                    let (attr, text) = (self.rd.dast.attr_name(a), text.trim());
+                    let error = Error::UnusableParameters {
+                        // graph-grid-invalid: the one such setting.
+                        code: "doenet-w0119",
+                        attr: Some(attr.to_string()),
+                        message: format!(
+                            "{attr}=\"{text}\" is not one of the values {attr} takes ({}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"), so the tag is made as if {attr} were not written",
                             choices_allowed(choices)
                         ),
+                        args: vec![("grid", text.to_string())],
                     };
                     self.setting_error(node, component_type, &error);
                     none(self)
@@ -1345,7 +2103,7 @@ impl Planning<'_> {
         }
         // With a reference, an unusable value is not the author's to fix:
         // no warning (the current core's `authoredInFull`).
-        if groups.len() < 2 {
+        if groups.len() < 2 || empty {
             return Ok(Some(none(self)));
         }
         let mut usable = Vec::with_capacity(groups.len());
@@ -1417,6 +2175,10 @@ impl Planning<'_> {
                     "`{attr}` is read from what a reader enters: while its spacings are not two positive numbers, `{default}` is used"
                 ),
             );
+            info.args = crate::diagnostics::texts(crate::diagnostics::setting_default(
+                &attr,
+                Some(default.to_string()),
+            ));
             info.attribute = Some(attr);
             self.ar.report(info);
         }

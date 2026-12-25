@@ -330,6 +330,11 @@ impl<'c> Builder<'c> {
         else {
             return Ok(self.missing_slot());
         };
+        // Whether it is in angle brackets, where a flag says (#3428).
+        let flag = match (bracket, of.angle_position()) {
+            (Bracketed::Angled, Some(k)) => Some(self.part_of(&target, of, k, plan, scope)?),
+            _ => None,
+        };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
         let (entries, live) = match sel {
@@ -347,9 +352,10 @@ impl<'c> Builder<'c> {
             }
         };
         let n = entries.len() / usize::from(width.max(1));
-        let mut inputs = Vec::with_capacity(1 + entries.len());
+        let mut inputs = Vec::with_capacity(2 + entries.len());
         inputs.push(live);
         inputs.extend(entries);
+        inputs.extend(flag);
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
@@ -374,17 +380,30 @@ impl<'c> Builder<'c> {
         plan: RefId,
         scope: ScopeId,
     ) -> Result<(Vec<SlotId>, SlotId)> {
-        let one = |b: &mut Self, pi: usize| {
-            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
-            let slots = b.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
-            Ok::<_, Error>(slots.first().copied().unwrap_or_else(|| b.missing_slot()))
-        };
         let mut parts = Vec::with_capacity(sel.parts().len());
         for &pi in sel.parts() {
-            parts.push(one(self, usize::from(pi))?);
+            parts.push(self.part_of(target, of, usize::from(pi), plan, scope)?);
         }
-        let live = one(self, at)?;
+        let live = self.part_of(target, of, at, plan, scope)?;
         Ok((parts, live))
+    }
+
+    /// The prop at table position `pi` of what `target`, of type `of`,
+    /// names.
+    fn part_of(
+        &mut self,
+        target: &Resolved,
+        of: crate::components::ComponentType,
+        pi: usize,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<SlotId> {
+        let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+        let slots = self.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
+        Ok(slots
+            .first()
+            .copied()
+            .unwrap_or_else(|| self.missing_slot()))
     }
 
     /// What `prop` of `target` reads where it is the coordinates of a point
@@ -411,6 +430,39 @@ impl<'c> Builder<'c> {
         self.coords_of(target, ty, sel, at, plan, scope).map(Some)
     }
 
+    /// What `prop` of `target` reads where it is the coordinates of a point
+    /// or a vector whose count follows a value, or whose brackets do: what
+    /// makes the tuple of them, over the count, every one it can have
+    /// ([`coords_of`](Self::coords_of)) and the flag that says which
+    /// brackets (#3428). None for anything else.
+    pub(super) fn made_coords(
+        &mut self,
+        target: &Resolved,
+        prop: RefProp,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<(SymKind, Vec<SlotId>)>> {
+        let Some(c) = self.component_named(target) else {
+            return Ok(None);
+        };
+        let ty = self.components.component_type[c.index()];
+        let Some(sel @ PropSel::Parts { .. }) = prop.sel_on(ty) else {
+            return Ok(None);
+        };
+        let props = crate::aggregate::AggregateTree::plan_props(self, c);
+        let Some((at, flag)) = ty.made_parts(sel, props) else {
+            return Ok(None);
+        };
+        let (parts, live) = self.coords_of(target, ty, sel, at, plan, scope)?;
+        let kind = SymKind::live_coords(parts.len(), flag.is_some());
+        let mut inputs = vec![live];
+        inputs.extend(parts);
+        if let Some(k) = flag {
+            inputs.push(self.part_of(target, ty, k, plan, scope)?);
+        }
+        Ok(Some((kind, inputs)))
+    }
+
     /// The type of the component `target` names: an iteration's, its one
     /// component's; one an index chooses, any of them (they are of one
     /// type). None for one that names no one component.
@@ -420,7 +472,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The component [`type_named`](Self::type_named) reads the type of.
-    fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
+    pub(super) fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
         match target {
             Resolved::Comp(c) => Some(*c),
             Resolved::Iter(repeat, s) => match self.iteration_components(*repeat, *s)[..] {
@@ -436,9 +488,10 @@ impl<'c> Builder<'c> {
         let slots = self.resolve_ref(plan, scope, None)?;
         if slots.iter().any(|&s| self.value_type(s) == ValueType::Text) {
             let display = self.compiled.ref_display(plan);
-            return Err(Error::Unsupported(format!(
-                "a text value (${display}) inside math"
-            )));
+            return Err(Error::UnsupportedFor {
+                reason: "textInMath",
+                message: format!("a text value (${display}) inside math"),
+            });
         }
         Ok(slots)
     }
@@ -472,6 +525,10 @@ impl<'c> Builder<'c> {
         slot: SlotId,
         scope: ScopeId,
     ) -> Option<SlotId> {
+        // One a cell chooses is the expression chosen (`chosen_targets`).
+        if let Some(&chosen) = self.chosen_exprs.get(&slot) {
+            return Some(chosen);
+        }
         let (comp, value, written, expr) = self.lowered_ports(slot, MAX_FORMS)?;
         let [value, written, expr] = [value, written, expr].map(|pi| self.slot(comp, pi));
         Some(self.op_slot(
@@ -513,8 +570,20 @@ impl<'c> Builder<'c> {
         let pi = self.slots().port_of(comp, slot);
         let [value, written, expr] = crate::components::values::math::form_ports(ty)?;
         let i = self.comp_instance[comp.index()];
-        if ![value, written, expr].contains(&pi) || i.is_none() || self.is_symbolic(comp) {
+        if ![value, written, expr].contains(&pi) || self.is_symbolic(comp) {
             return None;
+        }
+        if i.is_none() {
+            // What a conditional shows has one where a case's math does.
+            let members = self.stand_ins.get(&comp)?.clone();
+            let has = members.into_iter().any(|m| {
+                let ty = self.components.component_type[m.index()];
+                crate::components::values::math::form_ports(ty).is_some_and(|[value, ..]| {
+                    let value = self.slot(m, value);
+                    self.lowered_ports(value, depth - 1).is_some()
+                })
+            });
+            return has.then_some((comp, value, written, expr));
         }
         let inst = self.instances[i.index()];
         let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
@@ -524,7 +593,7 @@ impl<'c> Builder<'c> {
             WrittenForm::None => false,
             WrittenForm::Of(p) => {
                 let of = self.one_ref(p, inst.scope).ok()?;
-                self.lowered_ports(of, depth - 1).is_some()
+                self.chosen_exprs.contains_key(&of) || self.lowered_ports(of, depth - 1).is_some()
             }
         };
         has.then_some((comp, value, written, expr))
@@ -558,14 +627,19 @@ impl<'c> Builder<'c> {
         *math = !self.compiled.plans.coord_maths.is_empty()
             && (self.value_type(slot) == ValueType::Text || self.math_target(slot).is_some());
         if self.value_type(slot) == ValueType::Text {
-            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // A text read as LaTeX, or by the math's settings (VALUES-2.7,
+            // #4336, #4049): the number the math
             // it writes evaluates to.
-            if self.compiled.plans.latex_texts.contains(&plan) {
-                let math = self.op_slot(OpSpec::Sym(SymKind::LatexAsMath), &[slot], scope);
+            if self.compiled.plans.text_reads.contains_key(&plan) {
+                let parse = self.compiled.plans.parse_of_text(plan);
+                let math = self.op_slot(parse, &[slot], scope);
                 return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[math], scope));
             }
             return Ok(self.op_slot(
-                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                OpSpec::Sym(SymKind::TextAsNumber {
+                    nan: true,
+                    latex: false,
+                }),
                 &[slot],
                 scope,
             ));
@@ -583,7 +657,7 @@ impl<'c> Builder<'c> {
         self.resolve_one(plan, scope).map_err(|e| match e {
             Error::ArityMismatch { .. } => Error::BadMath {
                 text: self.compiled.ref_display(plan),
-                reason: "a reference inside math must name one cell".into(),
+                reason: crate::error::NOT_ONE_CELL.into(),
             },
             other => other,
         })
@@ -666,7 +740,8 @@ impl<'c> Builder<'c> {
                 **op,
                 PlannedOp::Spec(OpSpec::Sym(
                     SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
+                        | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. }
                 ))
@@ -711,8 +786,8 @@ impl<'c> Builder<'c> {
         let pi = self.slots().port_of(comp, slot) as u32;
         let mut kind = ValueType::Number;
         for &m in members {
-            if (pi as usize) < self.slots().n_public(m) {
-                let t = self.slot(m, pi as usize);
+            if let crate::components::SameCell::At(q) = self.member_cell(comp, m, pi as usize) {
+                let t = self.slot(m, q);
                 match self.value_type_within(t, depth - 1) {
                     ValueType::Number => {}
                     k => kind = k,
@@ -867,7 +942,7 @@ impl<'c> Builder<'c> {
                     .collect::<Vec<_>>();
                 match f {
                     Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
-                    Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
+                    Func::Floor => self.math_op(OpSpec::SnapFloor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
                     Func::Mod => self.math_op(OpSpec::Mod, &xs, scope),
                     Func::Atan2 => self.math_op(OpSpec::Atan2, &xs, scope),
@@ -916,13 +991,11 @@ impl<'c> Builder<'c> {
         s
     }
 
-    /// `op_slot` for an operator lowered from the author's math: a binary
-    /// one is recorded for orientation.
+    /// `op_slot` for an operator lowered from the author's math,
+    /// recorded for orientation.
     fn math_op(&mut self, spec: OpSpec, inputs: &[SlotId], scope: ScopeId) -> SlotId {
         let slot = self.op_slot(spec, inputs, scope);
-        if inputs.len() == 2 {
-            self.author_ops.push(slot);
-        }
+        self.author_ops.push(slot);
         slot
     }
 }

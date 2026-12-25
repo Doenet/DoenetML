@@ -48,15 +48,6 @@ variants: [1, 2]
 doenetML: |
     <p>|<select numToSelect="0"><option><math>x</math></option></select>|<select numToSelect="-1"><option><math>x</math></option></select>|</p>
 expect: { shows: "|||" }
-expectedFailures:
-    cells:
-        ref: "#3921"
-        reason: "a numToSelect below 0 is refused: cells-bad-attribute-value, an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
-            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
 ```
 
 ```yaml case
@@ -235,17 +226,6 @@ doenetML: |
     <p><boolean>$v.numItems = $n</boolean></p>
 expect:
     shows: "«n» «v» true"
-expectedFailures:
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from another selection is refused (cells-choice-domain), so the select is an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<select type=\"text\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<select type=\"text\"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-choice-domain at "<select type=\"text\"'
 ```
 
 ```yaml case
@@ -271,16 +251,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no error at "$v[6]"'
             - 'after the load (variant 2): unexpected info doenet-w0181 at "$v[6]"'
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from another selection is refused (cells-choice-domain), and $v[6] is a blank with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$v[6]"'
-            - 'after the load (variant 1): unexpected error cells-choice-domain at "<select type=\"text\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$v[6]"'
-            - 'after the load (variant 2): unexpected error cells-choice-domain at "<select type=\"text\"'
 ```
 
 ```yaml case
@@ -332,17 +302,6 @@ doenetML: |
     <p extend="$o[1]"/><p extend="$o[2]"/>
     <p>$o[1].q2 $o[1].r2 $o[2].q2 $o[2].r2 $o[1].r $o[2].r</p>
 expect: { shows: "|«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| |«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| «a» «b» «c» «d» «b» «d»" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <text> extending a <selectFromSequence> (r2 in the second option) is not made yet (e0065), so r2 is an error in one option and a <text> in the other, and every reference to it is e0094"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - 'unexpected error doenet-e0065 at "<text extend=\"$r\" name=\"r2\"/>"'
-            - 'unexpected error doenet-e0094 at "$o[1].r2"'
-            - 'unexpected error doenet-e0094 at "$o[2].r2"'
 ```
 
 ```yaml case
@@ -479,17 +438,6 @@ doenetML: |
     <select name="s"><setup><number name="n">5</number></setup><option><math>$n</math></option><option><math>1</math></option></select>
     <p><boolean>$s = 5 or $s = 1</boolean></p>
 expect: { shows: "«a» true" }
-expectedFailures:
-    cells:
-        ref: "#3899"
-        reason: 'the select is refused: "the children of <select> must be <option> elements"'
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
 ```
 
 ```yaml case
@@ -520,22 +468,6 @@ expectedFailures:
             - 'after the load (variant 3): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
             - 'after the load (variant 4): no warning at "<sort>3 1 2</sort>"'
             - 'after the load (variant 4): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
-    cells:
-        ref: "#3899"
-        reason: 'the select is refused: "the children of <select> must be <option> elements"'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 1): no warning"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"t\">'
-            - "after the load (variant 2): shows"
-            - "after the load (variant 2): no warning"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"t\">'
-            - "after the load (variant 3): shows"
-            - "after the load (variant 3): no warning"
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<select name=\"t\">'
-            - "after the load (variant 4): shows"
-            - "after the load (variant 4): no warning"
-            - 'after the load (variant 4): unexpected error cells-unsupported at "<select name=\"t\">'
 ```
 
 ```yaml case
@@ -556,16 +488,6 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): unexpected info doenet-i0056 at "<select name=\"s\">'
             - 'after the load (variant 2): unexpected info doenet-i0056 at "<select name=\"s\">'
-    cells:
-        ref: "#3899"
-        reason: 'the select is refused: "the children of <select> must be <option> elements"'
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$s1.a"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"s\">'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$s1.a"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"s\">'
 ```
 
 ### select.option-content: an option holds any content, all of which a pick shows, and its names are its own

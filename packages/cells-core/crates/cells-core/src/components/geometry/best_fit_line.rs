@@ -5,6 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{SymKind, VecOp};
@@ -42,10 +43,8 @@ component! {
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
         // It follows the data: never dragged, as the current core's.
         draggable: computed(OpSpec::Copy, [(0.0)]) { rendered, boolean },
-        // Its equation `y = m x + k`, as the current core's, and its
-        // variables.
+        // Its equation `y = m x + k`, as the current core's.
         equation: by_planner { expr_of: equation },
-        variables: by_planner,
         // Its data points, as one math (CORE-REQUESTS row 229): a list made
         // of it, or a reference drawn in a graph, has a point for each.
         data: by_planner { derived, expr_when: data },
@@ -73,6 +72,8 @@ component! {
         names: [points],
         item: point,
         points: [[x1, y1], [x2, y2]],
+        // Its equation's variables, as a line's.
+        sequences: [variables],
     }
     // A point constrained to it is projected onto it.
     // Its style overrides (ADR 0084), over its style's.
@@ -100,7 +101,7 @@ component! {
 /// them, and the line's two points from its coefficients.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
-    let mut wiring = ElemWiring::of(ComponentType::BestFitLine);
+    let mut wiring = ElemWiring::with_list(ComponentType::BestFitLine, 2);
     let attrs = Attrs::of(ctx.record());
     let (x, y) = super::line::variables(attrs.variables.as_deref());
     for (name, written) in [
@@ -110,11 +111,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if written {
             ctx.warn_at_attribute(
                 name,
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 &format!(
                     "the `{name}` attribute is ignored: a `<bestFitLine>` has the direction its `data` give it"
                 ),
-                &[],
+                &crate::diagnostics::ignored_beside(name, "data"),
             );
         }
     }
@@ -140,12 +141,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let made = wiring.outputs(head, 3);
         [0, 1, 2].map(|k| Wire::computed(OpSpec::Copy, vec![made[k]]))
     } else if 2 * n > MAX_VEC_IN {
-        let w = ctx.warn(
-            "cells-best-fit-line-too-many-points",
+        let w = ctx.warn_with(
+            LIMIT,
             &format!(
                 "a best-fit line through more than {} points is not supported",
                 MAX_VEC_IN / 2
             ),
+            &limit_args(ctx.component_type().tag(), Some(MAX_VEC_IN / 2)),
         );
         [Wire::undefined(w), Wire::undefined(w), Wire::undefined(w)]
     } else {
@@ -176,8 +178,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         OpSpec::Sym(SymKind::SlopeIntercept),
         vec![at.coeffvar1, at.coeff0, vx, vy],
     );
-    let none = wiring.hidden(Source::constant(super::NO_VALUE));
-    let variables = Wire::computed(OpSpec::Sym(SymKind::ListOfMath), vec![vx, none, vy, none]);
+    wiring.set_sequence("variables", vec![Wire::own(vx), Wire::own(vy)]);
     // The x-intercept is where m x + k = 0.
     let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
     wiring.set_planned(Planned {
@@ -192,7 +193,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         coeffvar2: b,
         coeff0: k,
         equation,
-        variables,
         data: points.map_or_else(Wire::absent, Wire::own),
     });
     Ok(wiring)

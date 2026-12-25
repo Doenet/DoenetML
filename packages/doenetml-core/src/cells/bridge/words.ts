@@ -75,6 +75,9 @@ const CORE_WORDS: Record<string, (t: Translator) => string> = {
         t("answer-submit-label-no-correctness", undefined, "Submit Response"),
     "table-name": (t) => t("table-name", { parts: "unnumbered" }, "Table"),
     "figure-name": (t) => t("figure-name", { parts: "unnumbered" }, "Figure"),
+    // A boolean's `text` (boolean.text, #3537).
+    "boolean-true": (t) => t("boolean-true", undefined, "true"),
+    "boolean-false": (t) => t("boolean-false", undefined, "false"),
 };
 
 /** The parts of an automatic title the core asks a template for. */

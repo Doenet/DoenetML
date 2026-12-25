@@ -24,8 +24,7 @@ impl<'c> Stamp<'c> {
     /// every section's number.
     pub(super) fn aggregates(&mut self) {
         let root = self.root_children(TemplateId::new(0))[0];
-        // The steps' gates first: the credits read them.
-        let stepped = self.gate_steps();
+        let stepped = self.stepped();
         // A root boxed for an error of its own (`<document lang="es">`,
         // an attribute nothing reads) holds no credit.
         if self
@@ -203,7 +202,7 @@ impl<'c> Stamp<'c> {
                         {
                             vec![Comp::Elem(template, ElemId::from_index(0))]
                         }
-                        Body::Repeat { template } => self.root_children(template),
+                        Body::Repeat { template } => self.wrapped(template),
                         _ => Vec::new(),
                     },
                 };
@@ -404,6 +403,13 @@ impl AggregateTree for Stamp<'_> {
         self.component_type(c)
     }
 
+    fn written_answer(&self, c: Comp) -> Option<bool> {
+        let Comp::Elem(t, e) = c else { return None };
+        let node = self.c.plans.templates[t.index()].row(e).node;
+        (!node.is_none() && self.c.dast.str(node) == "answer")
+            .then(|| self.c.plans.unscored.contains(&node))
+    }
+
     fn all_components(&self) -> Vec<Comp> {
         self.instances
             .iter()
@@ -512,7 +518,7 @@ impl AggregateTree for Stamp<'_> {
         self.set(s, number);
     }
 
-    /// A place past a repeat or a load-time choice is one the graph does
+    /// A count past a repeat or a load-time choice is one the graph does
     /// not hold, as a section's number there is not.
     fn place(&mut self, at: Comp, known: f64, varies: bool) -> GraphNode {
         if varies {
@@ -523,14 +529,6 @@ impl AggregateTree for Stamp<'_> {
         } else {
             self.constant(known)
         }
-    }
-
-    fn step_gate(&self, k: Comp) -> Option<(Comp, GraphNode)> {
-        self.step_gates.get(&k).copied()
-    }
-
-    fn set_step_gate(&mut self, k: Comp, of: Comp, gate: GraphNode) {
-        self.step_gates.insert(k, (of, gate));
     }
 
     fn deeper(&self, c: Comp, n: GraphNode) -> bool {

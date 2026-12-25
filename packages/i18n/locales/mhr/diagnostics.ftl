@@ -486,6 +486,10 @@ reference-no-referent = Кылверлан объект муалт огыл: `{ 
 
 reference-multiple-referents = Кылверлан шуко объект муалте: `{ $reference }`
 
+reference-names-nothing = Кылверлан объект муалт огыл: `{ $reference }`
+
+reference-names-several = Кылверлан шуко объект муалте: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементын { $attribute } атрибутшын форматше чын огыл.

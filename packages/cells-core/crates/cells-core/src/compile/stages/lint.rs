@@ -8,11 +8,11 @@
 //! and what the parser's error nodes say (ADR 0096).
 //! Lint reads attributes with [`Dast::attr_peek`], which records no read.
 
-use std::collections::BTreeMap;
-
 use crate::components::{ComponentType, Needs};
 use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{IGNORED, ignored_beside, texts};
+use crate::order::InOrder as _;
 
 /// The lint's diagnostics for `dast`, in node order.
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
@@ -31,6 +31,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     let names = Names::default();
     let mut described = described_by_answer(dast, &names);
     described.extend(never_shown(dast));
+    described.extend(named_by_equation(dast));
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
@@ -49,9 +50,11 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_graphics(dast, &shown));
     list.extend(stray_labels_and_descriptions(dast, &shown));
     list.extend(math_in_short_descriptions(dast, &shown, &names));
+    list.extend(unbalanced_brackets(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
+    list.extend(numbers_as_booleans(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
@@ -69,6 +72,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
     list.extend(stray_children(dast, &shown));
+    list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -224,57 +228,94 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
     d.emptied()
         .iter()
         .filter(|(n, _)| !shown.contains(n))
-        .map(|&(n, a)| {
-            let name = d.attr_name(a).to_string();
-            let mut w = Diagnostic::warning(
-                "doenet-e0072",
-                Some(n),
-                if d.attr_is_blank(a) {
-                    format!("the `{name}` attribute is empty, so it is read as not written")
-                } else {
-                    format!(
-                        "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
-                    )
-                },
-            );
-            w.args.insert("attribute", name.clone().into());
-            w.attribute = Some(name);
-            w
-        })
+        .map(|&(n, a)| empty_value(d, n, a))
         .collect()
+}
+
+/// The warning at attribute `a` of `n`, empty and read as not written.
+fn empty_value(d: &Dast, n: NodeId, a: crate::dast::AttrId) -> Diagnostic {
+    let name = d.attr_name(a).to_string();
+    let mut w = Diagnostic::warning(
+        "doenet-e0072",
+        Some(n),
+        if d.attr_is_blank(a) {
+            format!("the `{name}` attribute is empty, so it is read as not written")
+        } else {
+            format!(
+                "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
+            )
+        },
+    );
+    w.args.insert("attribute", name.clone().into());
+    w.attribute = Some(name);
+    w
+}
+
+/// What says that attribute `a` of `n`, whose value isn't one of its own
+/// as `why` says, is read as not written.
+pub(crate) fn rejected_value(
+    d: &Dast,
+    n: NodeId,
+    a: crate::dast::AttrId,
+    why: crate::dast::Rejected,
+) -> Diagnostic {
+    use crate::dast::Rejected;
+    use crate::error::Error;
+    let attr = d.attr_name(a).to_string();
+    let text = attr_text(d, a).trim().to_string();
+    let error = match why {
+        Rejected::Blank => return empty_value(d, n, a),
+        Rejected::Number => Error::BadNumber { attr, text },
+        Rejected::Negative => Error::BadParameter {
+            attr,
+            text,
+            wanted: crate::error::Wanted::NotNegative,
+        },
+        Rejected::Letters => Error::BadParameter {
+            attr,
+            text,
+            wanted: crate::error::Wanted::Letters,
+        },
+        Rejected::Type => Error::BadKeyword {
+            attr,
+            text,
+            allowed: crate::components::values::sequence_parameters::TYPES.into(),
+        },
+        Rejected::Boolean => Error::BadKeyword {
+            attr,
+            text,
+            allowed: "true, false".into(),
+        },
+    };
+    Diagnostic::error(Some(n), &error)
 }
 
 /// An error at each attribute whose written value isn't one of its own,
 /// read as not written, as loading took it out ([`Dast::rejected`],
 /// DIAGNOSTICS-2.8, #3798).
 fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
-    use crate::dast::Rejected;
-    use crate::error::Error;
     d.rejected()
         .iter()
         .filter(|(n, ..)| !shown.contains(n))
-        .map(|&(n, a, why)| {
-            let attr = d.attr_name(a).to_string();
-            let text = attr_text(d, a).trim().to_string();
-            let error = match why {
-                Rejected::Blank | Rejected::Number => Error::BadNumber { attr, text },
-                Rejected::Negative => Error::BadParameter {
-                    attr,
-                    text,
-                    wanted: "a number 0 or more",
-                },
-                Rejected::Letters => Error::BadParameter {
-                    attr,
-                    text,
-                    wanted: "letters, such as `a` or `AB`",
-                },
-                Rejected::Type => Error::BadKeyword {
-                    attr,
-                    text,
-                    allowed: crate::components::values::sequence_parameters::TYPES.into(),
-                },
-            };
-            Diagnostic::error(Some(n), &error)
+        .map(|&(n, a, why)| rejected_value(d, n, a, why))
+        .collect()
+}
+
+/// A warning at each boolean attribute written with a number where true or
+/// false is wanted, or the other way (`hide="not 1"`): a type mix, as
+/// loading read it ([`Dast::mixed`], VALUES-1.4, #4485).
+fn numbers_as_booleans(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    d.mixed()
+        .iter()
+        .filter(|(n, _)| !shown.contains(n))
+        .map(|&(n, a)| {
+            let name = d.attr_name(a).to_string();
+            let message = format!(
+                "the `{name}` attribute mixes a number with true and false: write `true` or `false`, or a comparison"
+            );
+            let mut w = Diagnostic::warning("doenet-w0203", Some(n), message);
+            w.attribute = Some(name);
+            w
         })
         .collect()
 }
@@ -469,8 +510,9 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         {
             continue;
         }
-        let mut ignored = |name: &str, message: String| {
-            let mut w = Diagnostic::warning("cells-attribute-ignored", Some(n), message);
+        let mut ignored = |name: &str, message: String, args: Vec<(&'static str, String)>| {
+            let mut w = Diagnostic::warning(IGNORED, Some(n), message);
+            w.args = texts(args);
             w.attribute = Some(name.to_string());
             out.push(w);
         };
@@ -479,6 +521,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 "width",
                 "the `width` attribute is ignored, because `size` gives the graph's width: write one of them"
                     .to_string(),
+                ignored_beside("width", "size"),
             );
         }
         if on(n, "fixed") && literal(n, "fixAxes").as_deref() == Some("false") {
@@ -486,6 +529,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 "fixAxes",
                 "`fixAxes=\"false\"` is ignored, because the graph is `fixed`, which fixes its axes too"
                     .to_string(),
+                ignored_beside("fixAxes", "fixed"),
             );
         }
         // A bound written as a number, or its default where not written;
@@ -516,6 +560,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                     format!(
                         "the `{name}` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`"
                     ),
+                    crate::diagnostics::ignored(name, "ratio"),
                 );
             }
         }
@@ -525,14 +570,22 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             .map(|(names, _)| names)
             .collect();
         if !crossed.is_empty() {
-            out.push(Diagnostic::warning(
-                "cells-graph-bounds-cross",
-                Some(n),
-                format!(
-                    "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
-                    crossed.join("`, `")
-                ),
-            ));
+            let axes = match crossed[..] {
+                [_, _] => "both",
+                [names] if names.starts_with('x') => "x",
+                _ => "y",
+            };
+            out.push(Diagnostic {
+                args: texts(vec![("axes", axes.to_string())]),
+                ..Diagnostic::warning(
+                    "cells-graph-bounds-cross",
+                    Some(n),
+                    format!(
+                        "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
+                        crossed.join("`, `")
+                    ),
+                )
+            });
         }
     }
     out
@@ -557,7 +610,7 @@ fn annotation_refs_of_text(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
                     "Invalid value `{text}` for attribute `ref`. Attribute must be composed of references that begin with a `$`."
                 ),
             );
-            w.args = crate::diagnostics::texts([
+            w.args = crate::diagnostics::texts(vec![
                 ("value", text.to_string()),
                 ("attribute", "ref".to_string()),
             ]);
@@ -624,14 +677,16 @@ fn is_written(d: &Dast, n: NodeId, name: &str, text: &str) -> bool {
 /// answer has an award of its own (#3771).
 fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let mut out = Vec::new();
-    let mut ignored = |n: NodeId, name: &str, message: String| {
-        if let Some(a) = d.attr_peek(n, name) {
-            out.push(Diagnostic {
-                attribute: Some(d.attr_name(a).to_string()),
-                ..Diagnostic::warning("cells-attribute-ignored", Some(n), message)
-            });
-        }
-    };
+    let mut ignored =
+        |n: NodeId, name: &str, message: String, args: Vec<(&'static str, String)>| {
+            if let Some(a) = d.attr_peek(n, name) {
+                out.push(Diagnostic {
+                    attribute: Some(d.attr_name(a).to_string()),
+                    args: texts(args),
+                    ..Diagnostic::warning(IGNORED, Some(n), message)
+                });
+            }
+        };
     let mut in_mode = Vec::new();
     let mut graphs: Vec<NodeId> = Vec::new();
     for n in NodeId::below(d.len()) {
@@ -654,6 +709,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         format!(
                             "the `{name}` attribute is ignored: with `triggerWhen` written, it alone triggers this `<{tag}>`"
                         ),
+                        ignored_beside(name, "triggerWhen"),
                     );
                 }
             }
@@ -663,6 +719,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 "numDecimals",
                 "the `numDecimals` attribute is ignored, because `numDigits` says how the value is rounded: write one of them"
                     .to_string(),
+                ignored_beside("numDecimals", "numDigits"),
             ),
             "selectFromSequence"
                 if is_written(d, n, "type", "math")
@@ -674,6 +731,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     "sort",
                     "the `sort` attribute is ignored: maths have no order to sort them by"
                         .to_string(),
+                    crate::diagnostics::ignored("sort", "maths"),
                 );
             }
             "answer" if d.copy_kind(n).is_none() => {
@@ -692,6 +750,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         "credit",
                         "the `credit` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit"
                             .to_string(),
+                        crate::diagnostics::ignored("credit", "award"),
                     );
                 }
             }
@@ -708,7 +767,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 let default = if written { "" } else { " (the default)" };
                 in_mode.push(Diagnostic {
                     attribute: Some("startOpen".to_string()),
-                    args: crate::diagnostics::texts([
+                    args: crate::diagnostics::texts(vec![
                         ("attribute", "startOpen".to_string()),
                         ("componentType", tag.to_string()),
                         ("mode", "collapsible".to_string()),
@@ -748,12 +807,47 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     format!(
                         "the `{name}` attribute is ignored: a graph in a graph is drawn on the outer graph's axes"
                     ),
+                    crate::diagnostics::ignored(name, "graphInGraph"),
                 );
             }
         }
     }
     out.extend(in_mode);
     out
+}
+
+/// A warning at each answer with content after its run of it
+/// (`doenet-w0107`), which is compared with nothing (ANSWERS-1.3).
+fn content_after_a_run(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let runs = d.answer_runs().into_iter();
+    runs.filter(|r| !r.after.is_empty() && !shown.contains(&r.answer))
+        .map(|r| {
+            let mut children: Vec<String> = Vec::new();
+            for &k in &r.after {
+                let name = match d.kind(k) {
+                    NodeKind::Element => format!("`<{}>`", d.str(k)),
+                    NodeKind::Macro => format!("`${}`", d.macro_written(k)),
+                    _ => "string".to_string(),
+                };
+                if !children.contains(&name) {
+                    children.push(name);
+                }
+            }
+            let children = children.join(", ");
+            Diagnostic {
+                args: crate::diagnostics::texts(vec![
+                    ("componentType", "answer".to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(r.answer),
+                    format!("Invalid children for `<answer>`: Found invalid children: {children}"),
+                )
+            }
+        })
+        .collect()
 }
 
 /// A child written where it isn't taken, a warning at the tag that holds it
@@ -802,7 +896,7 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             found.push(Diagnostic::warning(
                 "cells-style-definitions-not-needed",
                 Some(n),
-                "`<styleDefinitions>` isn't needed: write its `<styleDefinition>`s without it"
+                "`<styleDefinitions>` is not needed. Write its `<styleDefinition>`s without it."
                     .to_string(),
             ));
             continue;
@@ -846,24 +940,30 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         }
         let children = stray.join(", ");
         found.push(if in_math {
-            Diagnostic::warning(
-                "cells-answer-in-math",
-                Some(n),
-                format!(
-                    "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
-                ),
-            )
+            Diagnostic {
+                args: crate::diagnostics::texts(vec![("componentType", tag.to_string())]),
+                ..Diagnostic::warning(
+                    "cells-answer-in-math",
+                    Some(n),
+                    format!(
+                        "an `<answer>` inside `<{tag}>` is not drawn: write an input in the math, and outside it an `<answer>` that the input names with `forAnswer`"
+                    ),
+                )
+            }
         } else if tag == "sideBySide" {
-            Diagnostic::warning(
-                "cells-side-by-side-not-a-block",
-                Some(n),
-                format!(
-                    "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
-                ),
-            )
+            Diagnostic {
+                args: crate::diagnostics::texts(vec![("children", children.clone())]),
+                ..Diagnostic::warning(
+                    "cells-side-by-side-not-a-block",
+                    Some(n),
+                    format!(
+                        "a `<sideBySide>` holds blocks, each a panel, and {children} is none: put it in a `<stack>`"
+                    ),
+                )
+            }
         } else {
             Diagnostic {
-                args: crate::diagnostics::texts([
+                args: crate::diagnostics::texts(vec![
                     ("componentType", tag.to_string()),
                     ("children", children.clone()),
                     ("rowOfTabular", "false".to_string()),
@@ -1066,12 +1166,11 @@ fn unpaired_legend_labels(
             drawn.objects.iter().map(key).collect();
         let mut all = Vec::new();
         labels(d, legend, &mut all);
-        let mut unpaired = |at: NodeId, message: &str| {
-            found.push(Diagnostic::warning(
-                "cells-legend-label-unpaired",
-                Some(at),
-                message.to_string(),
-            ));
+        let mut unpaired = |at: NodeId, reason: &str, message: &str| {
+            found.push(Diagnostic {
+                args: crate::diagnostics::texts(vec![("reason", reason.to_string())]),
+                ..Diagnostic::warning("cells-legend-label-unpaired", Some(at), message.to_string())
+            });
         };
         // Those naming their object are paired first, and take its style.
         let mut others = Vec::new();
@@ -1099,6 +1198,7 @@ fn unpaired_legend_labels(
             } else if !within(target, graph) && !drawn.met.iter().any(|&n| within(n, target)) {
                 unpaired(
                     label,
+                    "forObject",
                     "this `<label>` isn't drawn: the graph its legend is in doesn't draw the object its `forObject` names",
                 );
             }
@@ -1106,8 +1206,55 @@ fn unpaired_legend_labels(
         for label in others.into_iter().skip(styles.len()) {
             unpaired(
                 label,
+                "noStyleLeft",
                 "this `<label>` isn't drawn: the graph has no style left that no other label of its legend has taken",
             );
+        }
+    }
+    found
+}
+
+/// The brackets in a list written as text that don't balance, so they are
+/// ignored (`doenet-i0058`, LISTS-1.6, #4691): an operator's operands and a
+/// curve's control vectors, a warning at the tag, or an info where the
+/// operands are texts; and variant names, an info at the attribute. A
+/// `<list>`'s, a `<select>`'s and a repeat's `for` are told where they are
+/// read.
+fn unbalanced_brackets(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::components::values::list::brackets_ignored;
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        let Some(ty) = ComponentType::from_tag(tag) else {
+            continue;
+        };
+        let mut say = |attribute: Option<&str>, texts: bool| {
+            let message = format!(
+                "The brackets in the list of `<{tag}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets."
+            );
+            let mut w = if texts {
+                Diagnostic::info("doenet-i0058", Some(n), message)
+            } else {
+                Diagnostic::warning("doenet-i0058", Some(n), message)
+            };
+            w.attribute = attribute.map(str::to_string);
+            w.args = crate::diagnostics::texts(vec![("componentType", tag.to_string())]);
+            found.push(w);
+        };
+        if tag != "list" && ty.operands_are_text_list() && brackets_ignored(d, d.children(n)) {
+            let texts = d.attr_peek(n, "type").is_some_and(|a| {
+                matches!(d.attr_children(a), &[t] if d.kind(t) == NodeKind::Text && d.str(t).trim().eq_ignore_ascii_case("text"))
+            });
+            say(None, texts);
+        }
+        if tag == "variantControl"
+            && let Some(a) = d.attr_peek(n, "variantNames")
+            && brackets_ignored(d, d.attr_children(a))
+        {
+            say(Some("variantNames"), true);
         }
     }
     found
@@ -1177,13 +1324,16 @@ fn quotes_compared(d: &Dast, shown: &crate::fx::HashSet<NodeId>, names: &Names) 
         if written == Some(q) {
             continue;
         }
-        found.push(Diagnostic::info(
-            "cells-quotes-compared",
-            Some(n),
-            format!(
-                "the quotes in `{plain}` are part of the text compared: write it without them to compare with the characters between them"
-            ),
-        ));
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts(vec![("text", plain.to_string())]),
+            ..Diagnostic::info(
+                "cells-quotes-compared",
+                Some(n),
+                format!(
+                    "the quotes in `{plain}` are part of the text compared: write it without them to compare with the characters between them"
+                ),
+            )
+        });
     }
     found
 }
@@ -1231,7 +1381,7 @@ fn types_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
         };
         found.push(Diagnostic {
             attribute: Some("type".to_string()),
-            args: crate::diagnostics::texts([
+            args: crate::diagnostics::texts(vec![
                 ("kind", "value".to_string()),
                 ("attribute", "type".to_string()),
                 ("suggestion", name.to_string()),
@@ -1296,7 +1446,7 @@ fn stray_styles(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
         }
         let (tag, child) = (d.str(at), format!("`<{}>`", d.str(n)));
         found.push(Diagnostic {
-            args: crate::diagnostics::texts([
+            args: crate::diagnostics::texts(vec![
                 ("componentType", tag.to_string()),
                 ("children", child.clone()),
                 ("rowOfTabular", "false".to_string()),
@@ -1349,8 +1499,16 @@ fn collects_of_nothing(
         if d.kind(n) != NodeKind::Element || d.str(n) != "collect" || shown.contains(&n) {
             continue;
         }
-        let nothing = |attribute: Option<&str>, message: &str| Diagnostic {
-            attribute: attribute.map(str::to_string),
+        let nothing = |source: Option<(&str, &str)>, message: &str| Diagnostic {
+            attribute: source.is_none().then(|| "maxNumber".to_string()),
+            args: crate::diagnostics::texts(match source {
+                Some((name, tag)) => vec![
+                    ("reason", "holdsNone".to_string()),
+                    ("reference", format!("${name}")),
+                    ("componentType", tag.to_string()),
+                ],
+                None => vec![("reason", "maxNumber".to_string())],
+            }),
             ..Diagnostic::warning(
                 "cells-collect-gathers-nothing",
                 Some(n),
@@ -1359,7 +1517,7 @@ fn collects_of_nothing(
         };
         if literal(n, "maxNumber").is_some_and(|t| t.parse() == Ok(0.0)) {
             found.push(nothing(
-                Some("maxNumber"),
+                None,
                 "this `<collect>` gathers nothing: its `maxNumber` is 0",
             ));
             continue;
@@ -1387,7 +1545,7 @@ fn collects_of_nothing(
             && holds_no(d, source, tag)
         {
             found.push(nothing(
-                None,
+                Some((d.strings.get(name), tag)),
                 &format!(
                     "this `<collect>` gathers nothing: `${}` holds no `<{tag}>`",
                     d.strings.get(name)
@@ -1408,7 +1566,7 @@ fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagno
             let c = *(d.children(n).iter()).find(|&&c| left_out(d, n, c))?;
             let (tag, child) = (d.str(n), format!("`<{}>`", d.str(c)));
             Some(Diagnostic {
-                args: crate::diagnostics::texts([
+                args: crate::diagnostics::texts(vec![
                     ("componentType", tag.to_string()),
                     ("children", child.clone()),
                     ("rowOfTabular", "false".to_string()),
@@ -1441,7 +1599,7 @@ fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
                     todo.extend(d.children(c).iter().copied());
                 } else if is(c, "p") {
                     out.push(Diagnostic {
-                        args: crate::diagnostics::texts([
+                        args: crate::diagnostics::texts(vec![
                             ("componentType", "award".to_string()),
                             ("children", "`<p>`".to_string()),
                             ("rowOfTabular", "false".to_string()),
@@ -1458,7 +1616,7 @@ fn misplaced_award_content(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<
             }
         } else if is(n, "p") && d.children(n).iter().any(|&c| is(c, "when")) {
             out.push(Diagnostic {
-                args: crate::diagnostics::texts([
+                args: crate::diagnostics::texts(vec![
                     ("componentType", "p".to_string()),
                     ("children", "`<when>`".to_string()),
                     ("rowOfTabular", "false".to_string()),
@@ -1527,8 +1685,8 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
             continue;
         }
         let tag = d.str(n);
-        let mut args = BTreeMap::new();
-        args.insert("componentType", tag.to_string());
+        let mut args = Vec::new();
+        args.push(("componentType", tag.to_string()));
         let zero = literal
             .as_deref()
             .and_then(|t| t.parse::<f64>().ok())
@@ -1550,7 +1708,7 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
                 .clone()
                 .filter(|t| !t.is_empty())
                 .unwrap_or_else(|| "…".into());
-            args.insert("styleNumber", shown.clone());
+            args.push(("styleNumber", shown.clone()));
             Diagnostic::info(
                 "doenet-i0067",
                 Some(n),
@@ -1609,7 +1767,7 @@ fn math_in_short_descriptions(
                         format!(
                             "Short descriptions should not contain math components such as `<{m}>`. Spell out any math with words."
                         ),
-                        BTreeMap::from([("component", m.to_string())]),
+                        Vec::from([("component", m.to_string())]),
                     ));
                 }
                 if LOOKED_THROUGH.contains(&tag) {
@@ -1632,6 +1790,26 @@ const LOOKED_THROUGH: &[&str] = &[
     "select",
     "else",
 ];
+
+/// Whether `<{tag}>` holds blocks or a line of text: a table's part or a
+/// description does nothing directly in one.
+fn holds_content(tag: &str) -> bool {
+    matches!(tag, "p" | "div" | "document")
+        || ComponentType::from_tag(tag)
+            .is_some_and(|ty| ty.def().list_item == Some(crate::components::ListItemRole::Section))
+}
+
+/// Whether a reference to a `<shortDescription>` directly in a `<{tag}>`
+/// acts as one written there: it names the component, or, where content
+/// is, does nothing (shortDescription.setup, shortDescription.stray).
+/// Elsewhere, in a `<text>` or a `<label>`, it is read as its text.
+pub(crate) fn short_description_acts(tag: &str) -> bool {
+    holds_content(tag)
+        || tag == "answer"
+        || ComponentType::from_tag(tag).is_some_and(|ty| {
+            ty.def().needs.is_some() || crate::components::derived::input_short_description(ty)
+        })
+}
 
 /// The parent of each node of `d` that has one, `NodeId::NONE` else.
 fn parents(d: &Dast) -> Vec<NodeId> {
@@ -1656,7 +1834,9 @@ fn parents(d: &Dast) -> Vec<NodeId> {
 /// referenced, not drawn.
 fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
-    if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| t == "label" || t == "description")) {
+    if !NodeId::below(d.len())
+        .any(|n| el(n).is_some_and(|t| matches!(t, "label" | "description" | "shortDescription")))
+    {
         return Vec::new();
     }
     let parent = parents(d);
@@ -1678,25 +1858,36 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
         }
         Some(p)
     };
-    let refs = crate::compile::stages::outline::description_refs(d);
+    let refs = crate::compile::stages::outline::description_refs(d, "description");
+    let short = crate::compile::stages::outline::description_refs(d, "shortDescription");
     let mut found: Vec<Diagnostic> = Vec::new();
     for n in NodeId::below(d.len()) {
-        if refs.contains(&n)
+        let stray = match (refs.contains(&n), short.contains(&n)) {
+            (true, _) => owner(n)
+                .and_then(el)
+                .filter(|p| matches!(*p, "p" | "div" | "document"))
+                .map(|p| (p, "`<description>`")),
+            // One directly there: a group's is drawn where it is.
+            (_, true) => up(n)
+                .and_then(el)
+                .filter(|p| holds_content(p))
+                .map(|p| (p, "`<shortDescription>`")),
+            _ => None,
+        };
+        if let Some((parent_tag, child)) = stray
             && !within(n, "setup")
-            && let Some(o) = owner(n)
-            && let Some(parent_tag) = el(o).filter(|p| matches!(*p, "p" | "div" | "document"))
         {
             found.push(Diagnostic {
-                args: crate::diagnostics::texts([
+                args: crate::diagnostics::texts(vec![
                     ("componentType", parent_tag.to_string()),
-                    ("children", "`<description>`".to_string()),
+                    ("children", child.to_string()),
                     ("rowOfTabular", "false".to_string()),
                 ]),
                 ..Diagnostic::warning(
                     "doenet-w0107",
                     Some(n),
                     format!(
-                        "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                        "Invalid children for `<{parent_tag}>`: Found invalid children: {child}"
                     ),
                 )
             });
@@ -1714,7 +1905,7 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
                 };
                 if !found.iter().any(|f| f.node == Some(o)) {
                     found.push(Diagnostic {
-                        args: crate::diagnostics::texts([
+                        args: crate::diagnostics::texts(vec![
                             ("componentType", parent_tag.to_string()),
                             ("children", "`<description>`".to_string()),
                             ("rowOfTabular", "false".to_string()),
@@ -1724,6 +1915,48 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
                             Some(o),
                             format!(
                                 "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                            ),
+                        )
+                    });
+                }
+            }
+            // Blocks in a label, which holds a line: a warning at the
+            // label. One that names what the label is of reads itself
+            // (NAMES-1.7, #3334).
+            t if holds_content(t)
+                && let Some(l) = owner(n).filter(|&o| el(o) == Some("label")) =>
+            {
+                let of = up(l).and_then(|o| written_name(d, o));
+                let mut reads_itself = false;
+                let mut inside: Vec<NodeId> = d.children(n).to_vec();
+                while let Some(m) = inside.pop() {
+                    inside.extend(d.children(m));
+                    if d.kind(m) == NodeKind::Macro
+                        && let &[name] = d.macro_path(m)
+                        && of.is_some_and(|of| d.strings.get(name).trim() == of)
+                    {
+                        let error = crate::error::Error::Cycle(format!("${}", d.macro_display(m)));
+                        found.push(Diagnostic::error(Some(m), &error));
+                        reads_itself = true;
+                    }
+                }
+                if !reads_itself && !found.iter().any(|f| f.node == Some(l)) {
+                    // A `<section>` is a division of that type.
+                    let tag = match d.attr_peek(n, "type") {
+                        Some(a) if t == "division" => attr_text(d, a).trim().to_string(),
+                        _ => t.to_string(),
+                    };
+                    found.push(Diagnostic {
+                        args: crate::diagnostics::texts(vec![
+                            ("componentType", "label".to_string()),
+                            ("children", format!("`<{tag}>`")),
+                            ("rowOfTabular", "false".to_string()),
+                        ]),
+                        ..Diagnostic::warning(
+                            "doenet-w0107",
+                            Some(l),
+                            format!(
+                                "Invalid children for `<label>`: Found invalid children: `<{tag}>`"
                             ),
                         )
                     });
@@ -1777,14 +2010,6 @@ fn misplaced_tables_and_descriptions(
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| WATCHED.contains(&t))) {
         return Vec::new();
     }
-    // What holds blocks or a line of text: a table's part or a description
-    // does nothing directly in one.
-    let holds_content = |t: &str| {
-        matches!(t, "p" | "div" | "document")
-            || ComponentType::from_tag(t).is_some_and(|ty| {
-                ty.def().list_item == Some(crate::components::ListItemRole::Section)
-            })
-    };
     let parent = parents(d);
     let up = |n: NodeId| Some(parent[n.index()]).filter(|&p| p != NodeId::NONE);
     let structure = |n: NodeId| {
@@ -1820,7 +2045,7 @@ fn misplaced_tables_and_descriptions(
         };
         let children = children.join(", ");
         found.push(Diagnostic {
-            args: crate::diagnostics::texts([
+            args: crate::diagnostics::texts(vec![
                 ("componentType", tag.clone()),
                 ("children", children.clone()),
                 ("rowOfTabular", "false".to_string()),
@@ -1911,8 +2136,9 @@ fn misplaced_tables_and_descriptions(
                     if d.attr_peek(n, name).is_some() {
                         others.push(Diagnostic {
                             attribute: Some((*name).to_string()),
+                            args: texts(crate::diagnostics::ignored(name, "tabular")),
                             ..Diagnostic::warning(
-                                "cells-attribute-ignored",
+                                IGNORED,
                                 Some(n),
                                 format!(
                                     "the `{name}` attribute is ignored: a `<tabular>` is built row by row, each `<{t}>` where it is written"
@@ -1943,7 +2169,7 @@ fn misplaced_tables_and_descriptions(
                 others.push(Diagnostic::warning(
                     "cells-label-labels-nothing",
                     Some(n),
-                    "this `<label>` labels nothing, so it is drawn as text: write it in what it labels, or say what that is with `for`"
+                    "This `<label>` labels nothing, so it is shown as text. Write it inside what it labels, or name that with `for`."
                         .to_string(),
                 ));
             }
@@ -1970,17 +2196,6 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "circle",
         "triangle",
         "regionHalfPlane",
-    ];
-    const BLOCKS: &[&str] = &[
-        "p",
-        "div",
-        "section",
-        "subsection",
-        "subsubsection",
-        "aside",
-        "example",
-        "problem",
-        "exercise",
     ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     let watched = |t: &str| {
@@ -2027,7 +2242,7 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     let mut warn = |at: NodeId, message: String, component_type: &str, children: String| {
         if !found.iter().any(|f: &Diagnostic| f.node == Some(at)) {
             found.push(Diagnostic {
-                args: crate::diagnostics::texts([
+                args: crate::diagnostics::texts(vec![
                     ("componentType", component_type.to_string()),
                     ("children", children),
                     ("rowOfTabular", "false".to_string()),
@@ -2092,7 +2307,12 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             "graph" => {
                 let mut kids = Vec::new();
                 flat(d, n, &structure, &mut kids);
-                let refused = |c: NodeId| text(c) || el(c).is_some_and(|k| BLOCKS.contains(&k));
+                let refused = |c: NodeId| {
+                    text(c)
+                        || el(c)
+                            .and_then(ComponentType::from_tag)
+                            .is_some_and(crate::components::has_no_place_in_a_graph)
+                };
                 if kids.iter().any(|&c| refused(c)) {
                     warn(
                         n,
@@ -2226,12 +2446,15 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     };
     let is_cascade = |n: NodeId| ty(n).is_some_and(|t| t.step_gate().is_some());
     let mut found = Vec::new();
-    let mut warn = |at: NodeId, message: &str| {
-        found.push(Diagnostic::warning(
-            "cells-misplaced-cascade-message",
-            Some(at),
-            message.to_string(),
-        ));
+    let mut warn = |at: NodeId, place: &str, message: &str| {
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts(vec![("place", place.to_string())]),
+            ..Diagnostic::warning(
+                "cells-misplaced-cascade-message",
+                Some(at),
+                message.to_string(),
+            )
+        });
     };
     // Where a message at `n` (written, or a reference to one) is: nothing
     // to say when it serves a cascade, else where to warn.
@@ -2240,6 +2463,7 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         let Some(o) = owner(n).filter(|&o| !root(o)) else {
             return warn(
                 n,
+                "elsewhere",
                 "A <cascadeMessage> outside a <cascade> is not drawn: it is shown only directly in a cascade or in a step of one.",
             );
         };
@@ -2270,6 +2494,7 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             if !steps_before {
                 warn(
                     n,
+                    "beforeFirstStep",
                     "A <cascadeMessage> before a cascade's first step is never shown: no gap comes before the first step.",
                 );
             }
@@ -2288,6 +2513,7 @@ fn misplaced_messages(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         let at = if d.kind(n) == NodeKind::Macro { n } else { o };
         warn(
             at,
+            "elsewhere",
             "A <cascadeMessage> here is not drawn: it is shown only directly in a cascade or in a step of one.",
         );
     };
@@ -2333,7 +2559,8 @@ fn shown_as_source(d: &Dast) -> crate::fx::HashSet<NodeId> {
 }
 
 /// Every node inside an element whose content is another document's
-/// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
+/// source (`source_content`, a `<codeEditor>`'s, ADR 0118) or source to
+/// show (`shows_source`, a `<displayDoenetML>`'s, ADR 0119).
 pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
     fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
@@ -2349,7 +2576,10 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && !set.contains(&n)
-            && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.source_content)
+            && ComponentType::from_tag(d.str(n)).is_some_and(|t| {
+                let flags = &t.def().flags;
+                flags.source_content || flags.shows_source
+            })
         {
             mark(d, n, &mut set);
         }
@@ -2361,21 +2591,22 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
 /// that input is labeled (#2927), as the current core counts it.
 fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
-    // point, and names no input (DIAGNOSTICS-1.3).
-    let mut in_graph = crate::fx::HashSet::default();
+    // point, and one in a `<setup>` nowhere: neither names an input
+    // (DIAGNOSTICS-1.3, #4649).
+    let mut elsewhere = crate::fx::HashSet::default();
     let mut stack: Vec<NodeId> = NodeId::below(d.len())
-        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
+        .filter(|&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "graph" | "setup"))
         .collect();
     while let Some(n) = stack.pop() {
         for &c in d.children(n) {
-            if d.kind(c) == NodeKind::Element && in_graph.insert(c) {
+            if d.kind(c) == NodeKind::Element && elsewhere.insert(c) {
                 stack.push(c);
             }
         }
     }
     NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "label")
-        .filter(|n| !in_graph.contains(n))
+        .filter(|n| !elsewhere.contains(n))
         .filter_map(|n| d.attr_peek(n, "for"))
         // The last name of its reference (`$t`, `$sec.t`: `t`), as the
         // input's `name` is written.
@@ -2441,7 +2672,7 @@ impl Names {
             let mut all: Vec<NodeId> = NodeId::below(d.len())
                 .filter(|&n| written_name(d, n).is_some())
                 .collect();
-            all.sort_unstable_by_key(|&n| written_name(d, n));
+            all.order_by_key(|&n| written_name(d, n));
             all
         });
         let from = named.partition_point(|&n| written_name(d, n) < Some(name));
@@ -2552,6 +2783,49 @@ fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
     out
 }
 
+/// The inputs an equation names: each written in an `<m>`, an `<me>`, an
+/// `<men>` or a row of an `<md>`, and drawn in it there, a blank of what it
+/// says (DIAGNOSTICS-1.3, #4410). One with a shape that can't be drawn in
+/// it (a choice input that isn't inline, an expanded text input), or math
+/// on a graph, a picture of its expression, names none.
+fn named_by_equation(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    let element = |n: NodeId| n != NodeId::NONE && d.kind(n) == NodeKind::Element;
+    let flag = |n: NodeId, name: &str| {
+        d.attr_peek(n, name)
+            .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"))
+    };
+    let drawn_in_it = |n: NodeId| match d.str(n) {
+        "mathInput" => true,
+        "textInput" => !flag(n, "expanded"),
+        "choiceInput" => flag(n, "inline"),
+        _ => false,
+    };
+    let inputs: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| element(n) && drawn_in_it(n) && d.attr_peek(n, "extend").is_none())
+        .collect();
+    if inputs.is_empty() {
+        return Default::default();
+    }
+    let parent = parents(d);
+    inputs
+        .into_iter()
+        .filter(|&n| {
+            let math = parent[n.index()];
+            if !element(math) || !matches!(d.str(math), "m" | "me" | "men" | "mrow") {
+                return false;
+            }
+            let mut at = math;
+            while at != NodeId::NONE {
+                if element(at) && d.str(at) == "graph" {
+                    return false;
+                }
+                at = parent[at.index()];
+            }
+            true
+        })
+        .collect()
+}
+
 /// Whether element `el` is named for a reader by a child it writes: a
 /// `<shortDescription>` or a `<label>` (`label`) that is not blank, or
 /// `labelIsName` with a name the author wrote.
@@ -2561,13 +2835,12 @@ fn named_by_children(d: &Dast, names: &Names, el: NodeId, label: bool) -> bool {
     // A copy or an extend with none of its own has its source's.
     let has_child = |tag: &str| {
         written_or_made_from(d, names, el, |el| {
-            d.children(el)
-                .iter()
-                .rev()
-                .copied()
-                .find(|&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
+            d.children(el).iter().rev().copied().find(|&n| {
+                d.kind(n) == NodeKind::Element && d.str(n) == tag
+                    || tag == "shortDescription" && names_a(d, names, n, tag)
+            })
         })
-        .is_some_and(|n| !blank(d, names, n))
+        .is_some_and(|n| !describes_nothing(d, names, n))
     };
     // `labelIsName` labels it with a name the author wrote (the
     // normalizer's own start with `_`), unless it is written false.
@@ -2580,6 +2853,31 @@ fn named_by_children(d: &Dast, names: &Names, el: NodeId, label: bool) -> bool {
             })
     };
     has_child("shortDescription") || (label && (has_child("label") || named()))
+}
+
+/// Whether `n` is a reference, `$sd`, to the one element of that name, a
+/// `<{tag}>`.
+fn names_a(d: &Dast, names: &Names, n: NodeId, tag: &str) -> bool {
+    d.kind(n) == NodeKind::Macro
+        && !d.macro_has_index(n)
+        && matches!(d.macro_path(n), &[name] if names
+            .only(d, d.strings.get(name))
+            .is_some_and(|k| d.str(k) == tag))
+}
+
+/// Whether the description at `n`, or that it references or extends with
+/// no content of its own, is blank ([`blank`]).
+fn describes_nothing(d: &Dast, names: &Names, n: NodeId) -> bool {
+    let written = match d.kind(n) {
+        NodeKind::Macro => d
+            .macro_path(n)
+            .last()
+            .and_then(|&name| names.only(d, d.strings.get(name))),
+        _ => Some(n),
+    };
+    let written = written
+        .and_then(|n| written_or_made_from(d, names, n, |k| (!blank(d, names, k)).then_some(())));
+    written.is_none()
 }
 
 /// The accessibility finding for the input an `<answer>` at `el` makes
@@ -2603,7 +2901,7 @@ pub(crate) fn answer_input(d: &Dast, el: NodeId, naming: &AnswerNaming) -> Optio
         "doenet-a0004",
         el,
         "For accessibility, an `<answer>` creating an input must have a short description or a label.".into(),
-        BTreeMap::new(),
+        Vec::new(),
     ))
 }
 
@@ -2648,8 +2946,7 @@ fn accessibility(
         _ => return None,
     };
     let tag = component_type.tag();
-    let mut args = BTreeMap::new();
-    args.insert("component", tag.to_string());
+    let args = vec![("component", tag.to_string())];
     Some(Diagnostic::accessibility(
         1,
         code,

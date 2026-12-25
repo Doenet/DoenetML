@@ -2,6 +2,7 @@
 //! subset of the reals, point by point and interval by interval
 //! (`SubsetOfRealsInput.js`).
 
+use crate::order::InOrder as _;
 use math_expressions::Expr;
 
 use crate::compile::api::*;
@@ -194,7 +195,7 @@ impl Line {
         let mut additional = view
             .math(at.additionalPoints)
             .map_or_else(Vec::new, numbers_of);
-        additional.sort_by(f64::total_cmp);
+        additional.order_by(f64::total_cmp);
         Line {
             points,
             intervals,
@@ -311,7 +312,7 @@ impl Line {
 
     /// The request that writes the additional points, sorted.
     fn write_additional(&self, view: &ActionView<'_>, mut adds: Vec<f64>) -> Vec<Request> {
-        adds.sort_by(f64::total_cmp);
+        adds.order_by(f64::total_cmp);
         view.request_math(Props::AT.additionalPoints, list_of_numbers(&adds));
         Vec::new()
     }
@@ -593,7 +594,7 @@ fn toggle_interval(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         }
         // Removed from the last, so the earlier places stand.
         let mut drop: Vec<usize> = drop_adds.into_iter().flatten().collect();
-        drop.sort_unstable();
+        drop.order();
         changed |= !drop.is_empty();
         for k in drop.into_iter().rev() {
             remove_at(&mut line.additional, Some(k));
@@ -655,7 +656,7 @@ fn toggle_interval(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         // A point added is added last, so the places of those removed
         // stand; removed from the last.
         let mut drop: Vec<usize> = drop.into_iter().flatten().collect();
-        drop.sort_unstable();
+        drop.order();
         changed |= !drop.is_empty();
         for k in drop.into_iter().rev() {
             remove_at(&mut line.additional, Some(k));

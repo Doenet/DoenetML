@@ -164,4 +164,45 @@ the lengths are the same, else as the live entries of a capped list, the
 items after them moved up. Two of changing lengths in one list stay
 refused, and so do lists of points, which are not capped this way.
 
+## Amended: so do those an index only the run knows names one of
+
+`$c[$i]` of a collect of lists of different lengths, and `$r[$i]` of a
+repeat of lists, are read the same way: planning or the template graph
+fails with `Error::NeedLiveLists`, naming the lists and the error to give
+where that doesn't help, and the next compile caps them. A collect whose
+lists all have live lengths gathers lists of the capped type; one that has
+such a list among others has the others capped. A choose over the lists'
+entries is missing past a shorter one's end, and the live length is a
+choose over theirs.
+
+## Amended: a sort, or a group of one list, beside a list
+
+A name that is a list in one case and in another a `<sort>` or a
+`<shuffle>`, or a `<group>` of one reference to one of these, is the list
+of what each names (#3840). The names such a sort or group has, where a
+reference reads one through a choice, get a `<list extend="$x"/>` after
+the document's nodes (`Dast::ordered_paths`), and outlining makes that
+list in each branch under a name no author can write
+(`Settled::ordered_lists`). A document with no such name gets none.
+
+- A sort beside a list reads the lists made, whole, by index and by
+  property. A `copy`, or an extend by another tag, is still of what the
+  name is.
+- A group is shown whole as it is, with its own `hide`; an index or a
+  property after its name, and what reads its items or its value (a list,
+  an operator, a value tag), read the list.
+- The reference in the group may be to a conditional or a select of one
+  pick that shows a list: the list is of the one it shows.
+- A group of a reference to one value (`<group name="x">$m</group>`)
+  beside a value stands for that value (`make_named_value`), unless the
+  group has an attribute of its own.
+- Lists of points are left out, as above.
+- The list made in a case takes its source's display settings as its own
+  (`case_list_setting`), since the stand-in chooses among ports and
+  doesn't see what a member shows by. Settings written on one item don't
+  reach an index through the cases, for these or for plain lists.
+- A stand-in for lists of which only some have a live length has the
+  entries of the longest (`ListShape::stand_in_props`); it had none, and
+  an index read a blank.
+
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs

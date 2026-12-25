@@ -82,11 +82,6 @@ expectedFailures:
         reason: "the numbers with no value are left out: 1 | 1 \uff3f"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4342"
-        reason: "the numbers with no value are left out: 1 | 1 \uff3f"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -237,12 +232,6 @@ expect:
               level: info,
               marks: <tally categories="1 2"><number>1</number><number>x</number><number>2</number></tally>,
           }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<tally categories=\"1 2\"><number>1</number><number>x</number><number>2</number></tally>"'
 ```
 
 ```yaml case
@@ -258,11 +247,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: unexpected info doenet-i0050 at "<tally categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
             - 'after the load: unexpected info doenet-i0050 at "<tally type=\"text\" categories=\"NaN 1\"><number>x</number><number>1</number></tally>"'
-    cells:
-        ref: "#4342"
-        reason: "the number with no value matches no category: 0, 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

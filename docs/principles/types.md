@@ -205,14 +205,6 @@ steps:
           shows: "[(1, 2)] ⟦e0065⟧"
           diagnostics:
               - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is an error, and there is no choice input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
-            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
 ```
 
 ```yaml case
@@ -237,13 +229,10 @@ expectedFailures:
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
     cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is an error, and there is no choice input"
+        ref: "#4592"
+        reason: "a missing point shows as a blank, ＿, where the case expects nothing, of choices written out too"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
-            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -359,9 +348,9 @@ expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "1" }, { n
 expectedFailures:
     cells:
         ref: "#2997"
-        reason: "a slider takes no type, and has no items property"
+        reason: "the slider's part is as expected; an animation's letters are not known to be texts, so a point made from its value is a point, not an error"
         fails:
-            - 'after the load: p5 shows "( NaN, ＿ )", expected "⟦⟧"'
+            - 'after the load: p5 shows "( a, ＿ )", expected "⟦⟧"'
             - "after the load: no error at \"<point extend=\\\"$an.value\\\"/>\""
 ```
 
@@ -379,9 +368,8 @@ expectedFailures:
             - "after the load: p4 shows"
     cells:
         ref: "#3444"
-        reason: "a point extending an entry of no categories is (＿, ＿), with no info"
+        reason: "a point extending an entry of no categories has no info"
         fails:
-            - "after the load: p4 shows"
             - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
 ```
 
@@ -407,13 +395,6 @@ expectedFailures:
         reason: "an info at a number reading a text that isn't a number"
         fails:
             - 'after step 3 (choose): unexpected info doenet-i0053 at "<number>$ci.selectedValue</number>"'
-    cells:
-        ref: "#4447"
-        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
-        fails:
-            - 'after step 1 (choose): p shows "＿|false|", expected "1|true|1"'
-            - 'after step 2 (setBoolean): p shows "＿|false|", expected "1|true|1"'
-            - 'after step 3 (choose): Error: the choice input "ci" shows 2 choices: it has no choice 3'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
@@ -477,7 +458,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <conditionalContent> inside a <when> is unsupported"
+        reason: "a conditional in a <when> whose cases mark responses of two types is refused at the answer (cells-unsupported), not at the conditional"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<conditionalContent><case'
@@ -632,11 +613,6 @@ expectedFailures:
         reason: "a number computed from a blank is recorded as NaN"
         fails:
             - "after step 5 (submit): shows"
-    cells:
-        ref: "#3444, #3722, #3743"
-        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank"
-        fails:
-            - "after step 5 (submit): shows"
 ```
 
 ```yaml case
@@ -699,7 +675,7 @@ expectedFailures:
             - "after step 2 (submit): p shows"
     cells:
         ref: "#4338"
-        reason: "a number an award reads isn't recorded as the response: the answer records the input instead, or a blank"
+        reason: "a number response that is NaN is recorded as a blank: a saved state keeps the two alike"
         fails:
             - "after step 2 (submit): p shows"
             - "after step 4 (submit): p shows"
@@ -740,11 +716,6 @@ expectedFailures:
         reason: "a missing number response is recorded as NaN, not as a blank"
         fails:
             - "after step 10 (submit): o2 shows"
-    cells:
-        ref: "#4338, #3688, #4610"
-        reason: "a missing boolean entry an award reads is recorded as a blank, not false, a text response is typed as a math, and a missing number is NaN after a reload"
-        fails:
-            - "after step 10 (submit): o3 shows"
 ```
 
 ```yaml case
@@ -776,11 +747,6 @@ expectedFailures:
     js:
         ref: "#4565"
         reason: "a missing number response is recorded as NaN, not as a blank"
-        fails:
-            - "after step 5 (submit): p shows"
-    cells:
-        ref: "#4338"
-        reason: "a choice input's place not chosen yet is recorded, and shown, as no number response"
         fails:
             - "after step 5 (submit): p shows"
 ```
@@ -826,13 +792,11 @@ expectedFailures:
         fails:
             - "after step 16 (submit): p2 shows"
     cells:
-        ref: "#3679, #4338"
-        reason: "referencesAreResponses on an award is refused, and an entry an award reads isn't always recorded, so it isn't counted, shows a blank and can earn credit"
+        ref: "#3679"
+        reason: "referencesAreResponses on an award is refused"
         fails:
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
-            - "after step 16 (submit): c shows"
-            - "after step 16 (submit): n shows"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
@@ -895,13 +859,6 @@ expectedFailures:
         fails:
             - "after step 6 (submit): s shows"
             - "after step 2 (submit): q shows"
-    cells:
-        ref: "#4447, #3688, #4338, #4555"
-        reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
-        fails:
-            - "after step 1 (submit): p shows"
-            - "after step 2 (submit): q shows"
-            - "after step 3 (choose): Error"
 ```
 
 ```yaml case
@@ -963,11 +920,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <repeat> inside a <when> is unsupported"
+        reason: "a <when> that holds a text beside a repeat, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
         fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.currentResponses"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><repeat'
 ```
 
 ```yaml case
@@ -999,15 +954,6 @@ steps:
           shows: "[x] [t] [answer] ⟦e0091⟧ [answer] 1"
           diagnostics:
               - { level: error, marks: $a1, code: doenet-e0091 }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a <select> inside a <when> is refused (cells-unsupported)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a1'
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -1023,9 +969,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a select inside a when is refused, so the answer and its copy are error boxes"
+        reason: "a <when> that holds a text beside a math, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><math'
 ```
 
 ### TYPES-2.4: saved state never decides a type
@@ -1558,15 +1504,11 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4535, #4616, #4624, #1965"
-        reason: "a blank is not put after every other value; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
+        ref: "#4616, #4624, #1965"
+        reason: "a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
         fails:
             - 'after the load: no warning at "target=\"x²\""'
             - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: o1 shows'
-            - 'after the load: o2 shows'
-            - 'after the load: o3 shows'
-            - 'after the load: o4 shows'
             - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
             - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
             - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
@@ -1582,10 +1524,6 @@ expectedFailures:
             - 'after the load: no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after the load: no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after step 1 (reload): o1 shows'
-            - 'after step 1 (reload): o2 shows'
-            - 'after step 1 (reload): o3 shows'
-            - 'after step 1 (reload): o4 shows'
             - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
             - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
             - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'

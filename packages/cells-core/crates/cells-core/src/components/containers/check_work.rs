@@ -323,10 +323,8 @@ macro_rules! sectioning_scoring {
         cw::warn_unused_weight($ctx, aggregate);
         // One that does not aggregate carries no weight.
         let weight_written = if aggregate {
-            $attrs
-                .weight
-                .clone()
-                .map_or(Wire::constant(1.0), Wire::from)
+            let written = $attrs.weight.clone();
+            written.map_or(Wire::constant(1.0), |w| $wiring.held_weight(w).into())
         } else {
             Wire::constant(0.0)
         };
@@ -389,6 +387,8 @@ macro_rules! scored_container {
                     displayDigitsForCreditAchieved: Text,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
+                    // Read by the answers in it (`nearest_attr`, #3221).
+                    disableAfterCorrect: LiteralFlag,
                     showCorrectness: OptFlag,
                     colorCorrectness: OptFlag,
                 }
@@ -536,8 +536,8 @@ fn rendered_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<W
     }
     // Planned for what the document's tags imply alone (a `<text>` of a
     // reference beside a display setting): nothing names it, so nothing
-    // reads what is missing.
-    if !crate::compile::name_in_path("text") {
+    // reads what is missing. Nor does anything read one no name leads to.
+    if !crate::compile::name_in_path("text") || !ctx.can_be_named() {
         return Ok(Wire::absent());
     }
     let tag = ctx.component_type().tag();

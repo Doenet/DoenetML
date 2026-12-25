@@ -133,6 +133,15 @@ pub(crate) fn is_settled_list(ty: ComponentType) -> bool {
     TYPES.iter().any(|&(_, t)| t == Some(ty))
 }
 
+/// Whether `ty` is a typed list to an author, laid out any way: of a count
+/// the DoenetML gives, or only the run.
+pub(crate) fn is_typed_list(ty: ComponentType) -> bool {
+    TYPES
+        .iter()
+        .filter_map(|&(_, t)| t)
+        .any(|listed| ty == listed || laid_out_otherwise(ty, listed))
+}
+
 /// Whether `name`, read on a list, names nothing (LISTS-2.3): the list's
 /// text, which is its entries' and not its own, and `numComponents`, the
 /// older name of its count. The core reads both by position.
@@ -246,7 +255,7 @@ pub(crate) fn joined_op(
 
 /// A hidden port per entry of `entries`, holding its value: an entry that
 /// holds math its expression, which a write through it writes.
-pub(super) fn entry_ports(
+pub(crate) fn entry_ports(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     entries: &[ListEntry],
@@ -282,7 +291,7 @@ pub(super) fn entry_ports(
             // A text is the expression it writes (REFERENCES-2.2).
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Text) => {
                 let text = wiring.hidden(Source::reference(*q));
-                Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
+                Source::computed(OpSpec::Sym(ctx.read_text_as_written(*q)), vec![text])
             }
             // A boolean is no number (VALUES-1.4).
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Boolean) => {
@@ -312,6 +321,8 @@ pub(super) fn entry_ports(
 pub(crate) struct Settled {
     /// The typed list it is.
     pub ty: ComponentType,
+    /// What the items of a list of components are, where they tell it.
+    pub item: Option<ComponentType>,
     /// A `type` written in another letter case (`Text`), applied: the
     /// type it names, and the `type` as written.
     pub case_warning: Option<(String, String)>,
@@ -326,6 +337,7 @@ pub(crate) struct Settled {
 pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<Settled> {
     let mut out = Settled {
         ty: ComponentType::MathList,
+        item: None,
         case_warning: None,
         unknown_type: None,
     };
@@ -344,13 +356,29 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 if w != "content" {
                     out.case_warning = Some(("content".into(), w.to_string()));
                 }
+                if let Some(&other) = items.iter().find(|&&i| !is_content(i)) {
+                    return Err(Error::ListKindsMix {
+                        tag: "list".into(),
+                        kinds: format!("content, {}", other.tag()),
+                        args: Box::new(crate::diagnostics::list_mix_args(
+                            "list",
+                            true,
+                            "content",
+                            other.tag(),
+                        )),
+                    });
+                }
                 out.ty = ComponentType::ItemList;
+                out.item = items.first().copied();
                 return Ok(out);
             }
             // Any other tag of an object (LISTS-2.8): a list of those
             // components; its items must be of it.
-            None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
-                Some(ty) => {
+            None => match object_named(w) {
+                Some((tag, ty)) => {
+                    if tag != w {
+                        out.case_warning = Some((tag.to_string(), w.to_string()));
+                    }
                     if let Some(&other) = items
                         .iter()
                         .find(|&&i| !crate::components::types::is_a(i, ty))
@@ -358,9 +386,16 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                         return Err(Error::ListKindsMix {
                             tag: "list".into(),
                             kinds: format!("{}, {}", ty.tag(), other.tag()),
+                            args: Box::new(crate::diagnostics::list_mix_args(
+                                "list",
+                                true,
+                                tag,
+                                other.tag(),
+                            )),
                         });
                     }
                     out.ty = ComponentType::ItemList;
+                    out.item = Some(ty);
                     return Ok(out);
                 }
                 None => out.unknown_type = Some(w.to_string()),
@@ -383,14 +418,22 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     let entry = crate::components::types::join(items).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
+        // The first two types, in the order written.
+        let second = tags.iter().find(|&&t| t != tags[0]).copied();
+        let args = match second {
+            Some(second) => crate::diagnostics::list_mix_args("list", false, tags[0], second),
+            None => Vec::new(),
+        };
         Error::ListKindsMix {
             tag: "list".into(),
             kinds: tags.join(", "),
+            args: Box::new(args),
         }
     })?;
     // Items of a type with no typed list (objects, content) make a list
     // of those components (LISTS-2.5).
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
+    out.item = (out.ty == ComponentType::ItemList).then_some(entry);
     Ok(out)
 }
 
@@ -473,6 +516,12 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     refused.then(|| Error::ListKindsMix {
         tag: "list".into(),
         kinds: format!("{t}, {}", item.tag()),
+        args: Box::new(crate::diagnostics::list_mix_args(
+            "list",
+            true,
+            t,
+            item.tag(),
+        )),
     })
 }
 
@@ -499,6 +548,50 @@ pub(crate) fn type_converting_entries(written: &str) -> Option<&'static str> {
         .iter()
         .find(|(t, _)| t.eq_ignore_ascii_case(w))
         .map(|(t, _)| *t)
+}
+
+/// The object a `type` written `w` names, in any letter case (TYPES-2.5),
+/// and its tag.
+fn object_named(w: &str) -> Option<(&'static str, ComponentType)> {
+    if let Some(ty) = ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
+        let tag = ty.def().tags.iter().copied().find(|&t| t == w)?;
+        return Some((tag, ty));
+    }
+    ComponentType::ALL
+        .iter()
+        .filter(|ty| !ty.def().flags.internal && holds_components_of(**ty))
+        .find_map(|&ty| {
+            let tag = ty.def().tags.iter().find(|t| t.eq_ignore_ascii_case(w))?;
+            Some((*tag, ty))
+        })
+}
+
+/// The type `written` names, spelled as its tag, where it makes a list of
+/// components: an object or `content` (LISTS-2.8).
+pub(crate) fn type_of_components(written: &str) -> Option<&'static str> {
+    let w = written.trim();
+    if w.eq_ignore_ascii_case("content") {
+        return Some("content");
+    }
+    object_named(w).map(|(tag, _)| tag)
+}
+
+/// What the items of a list of components whose `type` is written `w` are:
+/// the object it names, or a paragraph for `content`, all of it one type.
+pub(crate) fn components_named(w: &str) -> Option<ComponentType> {
+    let w = w.trim();
+    if w.eq_ignore_ascii_case("content") {
+        return Some(ComponentType::P);
+    }
+    object_named(w).map(|(_, ty)| ty)
+}
+
+/// Whether an item of type `ty` is taken by a list of content: neither a
+/// value nor an object (LISTS-2.8). One whose type is not its tag's to say,
+/// such as a group or a repeat, is.
+fn is_content(ty: ComponentType) -> bool {
+    use crate::components::types::TypeKind;
+    ty.typing().is_none_or(|t| t.kind == TypeKind::Content)
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components
@@ -530,6 +623,10 @@ pub(crate) fn capped_of(ty: ComponentType) -> Option<ComponentType> {
         (
             crate::components::Role::BooleanValues,
             crate::components::Role::CappedBooleanValues,
+        ),
+        (
+            crate::components::Role::PointValues,
+            crate::components::Role::CappedPointValues,
         ),
     ]
     .into_iter()
@@ -621,6 +718,17 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
         .map(|p| p.trim().to_string())
         .filter(|p| !p.is_empty())
         .collect()
+}
+
+/// Whether the brackets in the text among `nodes`, a list's, don't
+/// balance, so that it is split ignoring them (LISTS-1.6).
+pub(crate) fn brackets_ignored(d: &crate::dast::Dast, nodes: &[crate::dast::NodeId]) -> bool {
+    !brackets_balance(
+        nodes
+            .iter()
+            .filter(|&&c| d.kind(c) == crate::dast::NodeKind::Text)
+            .flat_map(|&c| d.str(c).chars()),
+    )
 }
 
 /// Whether the brackets among `chars` balance: each closes one opened

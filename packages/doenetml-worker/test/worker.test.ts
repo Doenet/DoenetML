@@ -490,7 +490,9 @@ describe("score reports", () => {
             .map((e) => ({
                 object: JSON.parse(e.object),
                 result: JSON.parse(e.result),
-            }));
+            }))
+            // The document's check work sends its own event first.
+            .filter((e) => e.object.componentType !== "document");
         const numbers = submitted.map((e) => [
             e.object.rootName,
             e.object.answerNumber,
@@ -633,7 +635,7 @@ describe("the host's behavior flags", () => {
     }
 
     it("caps an answer's attempts with maxNumAttempts", async () => {
-        const { worker } = await loaded({ maxNumAttempts: "2" });
+        const { worker, element } = await loaded({ maxNumAttempts: "2" });
         const a = worker._cells.bridge!.core.resolve_path("a");
         const value = (prop: string) => {
             const bridge = worker._cells.bridge!;
@@ -641,9 +643,14 @@ describe("the host's behavior flags", () => {
             return bridge.table.value(bridge.core.prop_cells(a, prop)[0]);
         };
         expect(value("maxNumAttempts")).toBe(2);
-        await worker.submitAllAnswers();
-        await worker.submitAllAnswers();
-        await worker.submitAllAnswers();
+        for (let k = 0; k < 3; k++) {
+            await worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: element("answer").data.id,
+                args: {},
+            });
+        }
         expect(value("numSubmissions")).toBe(2);
         expect(value("numAttemptsLeft")).toBe(0);
     });
@@ -918,6 +925,52 @@ describe("saved state, local and the host's", () => {
         expect(second.props("boolean").value).toBe(true);
     });
 
+    it("keeps the saved state through a load that traps, and restores it on the next load in the same worker", async () => {
+        const first = await open({ allowLocalState: true });
+        await check(first.worker, first.root, true);
+        await first.worker.flushState();
+        const saved = first.reports.at(-1)!.state;
+        const local = kept.get("cells|act|doc|1");
+
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({
+            flags: { ...FLAGS, allowLocalState: true },
+            ...ATTEMPT,
+            initialState: saved,
+        });
+        const { CellsDocument } =
+            await import("../../doenetml-core/src/cells/document");
+        // A trap in the build, as a stack overflow is.
+        vi.spyOn(
+            CellsDocument.prototype,
+            "_loadDocument",
+        ).mockImplementationOnce(() => {
+            throw new WebAssembly.RuntimeError("memory access out of bounds");
+        });
+        await expect(worker.returnDast()).rejects.toThrow(
+            /memory access out of bounds/,
+        );
+        await worker.flushState();
+        // Nothing is reported or kept for the load that failed.
+        expect(reports).toHaveLength(0);
+        expect(kept.get("cells|act|doc|1")).toEqual(local);
+
+        // The next load, of the same document in the same worker, restores
+        // the student's state.
+        await worker.setSource({
+            source: SOURCE,
+            dast: normalizeDocumentDast(lezerToDast(SOURCE)),
+        });
+        const root: any = await worker.returnDast();
+        expect(
+            root.elements.find((e: any) => e?.name === "boolean").data.props
+                .value,
+        ).toBe(true);
+        expect(await worker.stateRestore()).toBe("restored");
+    });
+
     it("ignores a local record it cannot read, unannounced", async () => {
         kept.set("cells|act|doc|1", { data_format_version: "0.8" });
         const { worker, props } = await open({ allowLocalState: true });
@@ -1050,7 +1103,7 @@ describe("diagnostics through the worker", () => {
         const root = await worker.returnDast();
         const diagnostics = root.diagnostics!;
 
-        const reference = diagnostics.find((d) => d.code === "doenet-w0104");
+        const reference = diagnostics.find((d) => d.code === "doenet-e0104");
         expect(reference).toMatchObject({
             type: "error",
             args: { reference: "$nope" },
@@ -1084,7 +1137,7 @@ describe("diagnostics through the worker", () => {
         const diagnostics = (await worker.returnDast()).diagnostics!;
         expect(diagnostics.map((d) => d.code)).toEqual([
             "doenet-a0001",
-            "doenet-w0104",
+            "doenet-e0104",
         ]);
     });
 });
@@ -1246,22 +1299,33 @@ describe("events for a host", () => {
     it("records a matching's check work as the JavaScript core does, numbered with the answers", async () => {
         // CORE-REQUESTS row 102: a block scored as one submits as an
         // answer does, its type its own (`submitScoredComponentResponses`).
+        // Each premise's responses are a list, by the numbers written.
         const { worker, id, parsed } = await recording(
             `<answer name="a"><mathInput/>x</answer>
-            <matching name="m2" shuffleOrder="false"><label>L</label><match><premise>two</premise><response>dos</response></match></matching>`,
+            <matching name="m2" shuffleOrder="false" allowMultipleMatches><label>L</label>
+                <match><premise>one</premise><response>uno</response></match>
+                <match><premise>two</premise><response>dos</response></match>
+                <match><premise>three</premise><response>tres</response></match>
+                <premise>four</premise>
+            </matching>`,
         );
-        await worker.dispatchAction({
-            component: "matching",
-            actionName: "setMatch",
-            componentIdx: id("matching"),
-            args: { premiseSlot: 1, responseSlot: 1 },
-        });
-        await worker.dispatchAction({
-            component: "matching",
-            actionName: "submitAnswer",
-            componentIdx: id("matching"),
-            args: {},
-        });
+        const act = (actionName: string, args: object) =>
+            worker.dispatchAction({
+                component: "matching",
+                actionName,
+                componentIdx: id("matching"),
+                args,
+            });
+        for (const [premiseSlot, responseSlot] of [
+            [1, 3],
+            [2, 2],
+            [3, 1],
+            [3, 2],
+        ]) {
+            await act("setMatch", { premiseSlot, responseSlot });
+        }
+        await act("submitAnswer", {});
+        await act("clearMatches", {});
         const submitted = parsed().filter((e) => e.verb === "submitted");
         expect(submitted).toHaveLength(1);
         expect(submitted[0]).toMatchObject({
@@ -1272,10 +1336,9 @@ describe("events for a host", () => {
                 rootName: "m2",
             },
             result: {
-                response: [1],
-                responseText: ["dos"],
-                componentTypes: ["numberList"],
-                creditAchieved: 1,
+                response: [[3], [2], [1, 2], []],
+                responseText: ["tres", "dos", "uno, dos", ""],
+                componentTypes: Array(4).fill("numberList"),
                 numSubmissions: 1,
             },
         });
@@ -1356,7 +1419,7 @@ describe("events for a host", () => {
         });
     });
 
-    it("names each response's source as a field of the responses reaches it, null for none", async () => {
+    it("names each response's source by the shortest path that reaches it, null for none", async () => {
         const sources = async (source: string) => {
             const { worker, id, parsed } = await recording(source);
             await worker.dispatchAction({
@@ -1379,6 +1442,12 @@ describe("events for a host", () => {
         expect(
             await sources(
                 `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+            ),
+        ).toEqual(["m"]);
+        // Where another bears the name too, through what holds it.
+        expect(
+            await sources(
+                `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer><p name="t"><math name="m">3</math></p>`,
             ),
         ).toEqual(["s.m"]);
     });
@@ -1408,7 +1477,8 @@ describe("events for a host", () => {
                 componentIdx: id("mathInput"),
                 componentType: "mathInput",
             },
-            result: { response: "x + 1", responseText: "x + 1" },
+            // The expression's tree, as the JavaScript core sends it.
+            result: { response: ["+", "x", 1], responseText: "x + 1" },
             context: { answerAncestor: id("answer") },
         });
         expect(recorded[1]).toMatchObject({

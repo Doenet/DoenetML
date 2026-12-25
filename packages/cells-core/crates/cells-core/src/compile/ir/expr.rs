@@ -241,7 +241,7 @@ impl LeafShape {
             // Kept a list whatever its count, for the shape around to
             // splice.
             Bracketed::Entry => return Some(Tree::Shape(Shape::List, entries)),
-            Bracketed::None => {}
+            Bracketed::None | Bracketed::Angled => {}
         }
         match <[Tree<L>; 1]>::try_from(entries) {
             Ok([one]) => Some(one),
@@ -346,57 +346,84 @@ pub(crate) enum Lowered {
 }
 
 impl Func {
+    /// The names math text calls each by, the first the one it is spelled
+    /// by ([`Func::name`]).
+    const NAMES: &[(&str, Func)] = &[
+        ("round", Func::Round),
+        ("floor", Func::Floor),
+        ("min", Func::Min),
+        ("max", Func::Max),
+        ("clamp", Func::Clamp),
+        ("mod", Func::Mod),
+        ("sqrt", Func::Sqrt),
+        ("cbrt", Func::Cbrt),
+        ("abs", Func::Abs),
+        ("sign", Func::Sign),
+        ("ceil", Func::Ceil),
+        ("exp", Func::Exp),
+        ("log", Func::Ln),
+        ("ln", Func::Ln),
+        ("log10", Func::Log10),
+        ("sin", Func::Sin),
+        ("cos", Func::Cos),
+        ("tan", Func::Tan),
+        ("sec", Func::Sec),
+        ("csc", Func::Csc),
+        ("cot", Func::Cot),
+        ("asin", Func::Asin),
+        ("arcsin", Func::Asin),
+        ("acos", Func::Acos),
+        ("arccos", Func::Acos),
+        ("atan", Func::Atan),
+        ("arctan", Func::Atan),
+        ("asec", Func::Asec),
+        ("arcsec", Func::Asec),
+        ("acsc", Func::Acsc),
+        ("arccsc", Func::Acsc),
+        ("acot", Func::Acot),
+        ("arccot", Func::Acot),
+        ("sinh", Func::Sinh),
+        ("cosh", Func::Cosh),
+        ("tanh", Func::Tanh),
+        ("sech", Func::Sech),
+        ("csch", Func::Csch),
+        ("coth", Func::Coth),
+        ("asinh", Func::Asinh),
+        ("arcsinh", Func::Asinh),
+        ("acosh", Func::Acosh),
+        ("arccosh", Func::Acosh),
+        ("atanh", Func::Atanh),
+        ("arctanh", Func::Atanh),
+        ("acoth", Func::Acoth),
+        ("arccoth", Func::Acoth),
+        ("acsch", Func::Acsch),
+        ("arccsch", Func::Acsch),
+        ("asech", Func::Asech),
+        ("arcsech", Func::Asech),
+        ("erf", Func::Erf),
+        ("factorial", Func::Factorial),
+        ("arg", Func::Arg),
+        ("re", Func::Re),
+        ("im", Func::Im),
+        ("atan2", Func::Atan2),
+        ("nPr", Func::NPr),
+        ("nCr", Func::NCr),
+        ("nthroot", Func::NthRoot),
+    ];
+
     pub(crate) fn named(name: &str) -> Option<Func> {
-        Some(match name {
-            "round" => Func::Round,
-            "floor" => Func::Floor,
-            "min" => Func::Min,
-            "max" => Func::Max,
-            "clamp" => Func::Clamp,
-            "mod" => Func::Mod,
-            "sqrt" => Func::Sqrt,
-            "cbrt" => Func::Cbrt,
-            "abs" => Func::Abs,
-            "sign" => Func::Sign,
-            "ceil" => Func::Ceil,
-            "exp" => Func::Exp,
-            "log" | "ln" => Func::Ln,
-            "log10" => Func::Log10,
-            "sin" => Func::Sin,
-            "cos" => Func::Cos,
-            "tan" => Func::Tan,
-            "sec" => Func::Sec,
-            "csc" => Func::Csc,
-            "cot" => Func::Cot,
-            "asin" | "arcsin" => Func::Asin,
-            "acos" | "arccos" => Func::Acos,
-            "atan" | "arctan" => Func::Atan,
-            "asec" | "arcsec" => Func::Asec,
-            "acsc" | "arccsc" => Func::Acsc,
-            "acot" | "arccot" => Func::Acot,
-            "sinh" => Func::Sinh,
-            "cosh" => Func::Cosh,
-            "tanh" => Func::Tanh,
-            "sech" => Func::Sech,
-            "csch" => Func::Csch,
-            "coth" => Func::Coth,
-            "asinh" | "arcsinh" => Func::Asinh,
-            "acosh" | "arccosh" => Func::Acosh,
-            "atanh" | "arctanh" => Func::Atanh,
-            "acoth" | "arccoth" => Func::Acoth,
-            "acsch" | "arccsch" => Func::Acsch,
-            "asech" | "arcsech" => Func::Asech,
-            "erf" => Func::Erf,
-            "factorial" => Func::Factorial,
-            "arg" => Func::Arg,
-            "re" => Func::Re,
-            "im" => Func::Im,
-            "atan2" => Func::Atan2,
-            "nPr" => Func::NPr,
-            "nCr" => Func::NCr,
-            "nthroot" => Func::NthRoot,
-            _ => return None,
-        })
+        Self::NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|&(_, f)| f)
+    }
+
+    /// A name [`Func::named`] reads it by.
+    pub(crate) fn name(self) -> &'static str {
+        Self::NAMES
+            .iter()
+            .find(|(_, f)| *f == self)
+            .map_or("", |&(n, _)| n)
     }
 
     /// Whether the symbolic engine reads and prints a call to it, so a
@@ -494,7 +521,7 @@ impl Func {
         let x = args[0];
         match self {
             Func::Round => crate::program::round_to_decimals(x, 0.0),
-            Func::Floor => args[0].floor(),
+            Func::Floor => crate::program::snap_to_integer(x, f64::floor),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
@@ -511,7 +538,7 @@ impl Func {
                     x
                 }
             }
-            Func::Ceil => x.ceil(),
+            Func::Ceil => crate::program::snap_to_integer(x, f64::ceil),
             Func::Exp => crate::fmath::exp(x),
             Func::Ln => crate::program::ln(x),
             Func::Log10 => crate::program::log10(x),
@@ -667,6 +694,54 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
             | Expr::Operator(args)
             | Expr::Shape(args)
             | Expr::Written(args) => args.iter().for_each(|&a| self.symbols(a, out)),
+        }
+    }
+
+    /// How many nodes expression `id` has, and in `uses` how many of them
+    /// are each of the symbols `of`.
+    pub(crate) fn size(&self, id: ExprId, of: &[String], uses: &mut [usize]) -> usize {
+        1 + match self.get(id) {
+            Expr::Sym(s) => {
+                if let Some(j) = of.iter().position(|v| v == s) {
+                    uses[j] += 1;
+                }
+                0
+            }
+            Expr::Num(_) | Expr::Cell(_) => 0,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => self.size(*a, of, uses) + self.size(*b, of, uses),
+            Expr::Neg(a) => self.size(*a, of, uses),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().map(|&a| self.size(a, of, uses)).sum(),
+        }
+    }
+
+    /// Whether expression `id` is linear in the symbols `of`, its
+    /// coefficients numbers, so that it put in for them is linear too.
+    pub(crate) fn is_linear(&self, id: ExprId, of: &[String]) -> bool {
+        let number = |id: ExprId| {
+            let mut syms = Vec::new();
+            self.symbols(id, &mut syms);
+            syms.is_empty()
+        };
+        match self.get(id) {
+            Expr::Num(_) | Expr::Cell(_) | Expr::Sym(_) => true,
+            Expr::Add(a, b) | Expr::Sub(a, b) => self.is_linear(*a, of) && self.is_linear(*b, of),
+            Expr::Mul(a, b) => {
+                number(*a) && self.is_linear(*b, of) || number(*b) && self.is_linear(*a, of)
+            }
+            Expr::Div(a, b) => number(*b) && self.is_linear(*a, of),
+            Expr::Neg(a) => self.is_linear(*a, of),
+            _ => {
+                let mut uses = vec![0; of.len()];
+                self.size(id, of, &mut uses);
+                uses.iter().all(|&n| n == 0)
+            }
         }
     }
 
@@ -951,6 +1026,11 @@ pub(crate) fn tokenize_with(
                 "pi" => Token::Num(std::f64::consts::PI),
                 _ => Token::Ident(s),
             });
+        } else if chars[i..].starts_with(&['.'; 3]) {
+            // The entries left out (`1, ..., $n`): a symbol of no value
+            // here, the engine's to read by its spelling.
+            out.push(Token::Ident("...".into()));
+            i += 3;
         } else {
             out.push(match c {
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
@@ -963,6 +1043,9 @@ pub(crate) fn tokenize_with(
                 // engine's to read, as it reads one in text with no
                 // reference (#4790).
                 '\'' => Token::Op(c),
+                // A subscript of what is before it (`x_$k`), the engine's
+                // to read too.
+                '_' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,
@@ -1106,7 +1189,18 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         let nothing_before = before.is_none_or(|t| t.opens() || *t == Token::Comma);
         // Nothing to its right: the end, a closing bracket or a comma.
         let nothing_after = after.is_none_or(|t| t.closes() || *t == Token::Comma);
-        let first = &run[0];
+        // A factorial ends the term before it (`5!/3!`, `x!!`); the `!` of
+        // a `!=` is no factorial.
+        let mut run = run;
+        while !nothing_before
+            && let [Token::Op('!'), rest @ ..] = run
+            && !matches!(rest, [Token::Eq, ..])
+        {
+            run = rest;
+        }
+        let [first, ..] = run else {
+            continue;
+        };
         let last = &run[run.len() - 1];
         // A sign may start a term; a lone `!` (a factorial, or a not) is
         // not looked at.
@@ -1176,7 +1270,14 @@ fn charge_tokens(toks: &[Token]) -> Option<usize> {
             .is_none_or(|t| t.closes() || *t == Token::Comma)
             .then_some(2),
         [Token::Op('^'), Token::LParen, rest @ ..] => {
-            let end = rest.iter().position(|t| *t == Token::RParen)?;
+            // Only as far as a charge could reach: a chain of `^(` would
+            // read the rest of the text from each.
+            let end = rest
+                .iter()
+                .position(|t| !sign(t) && !matches!(t, Token::Num(_)))?;
+            if rest[end] != Token::RParen {
+                return None;
+            }
             let charge = match &rest[..end] {
                 [Token::Num(_), s] => sign(s),
                 signs => !signs.is_empty() && signs.iter().all(sign),
@@ -1262,6 +1363,32 @@ pub(crate) fn bracket_parts(toks: &[Token]) -> Option<(Brackets, Vec<Vec<Token>>
     }
     let inner = toks.get(1..toks.len() - 1)?;
     Some((brackets, split_top(inner, &Token::Comma)))
+}
+
+/// The entries of a tuple or of a vector in angle brackets, `(a, b)` or
+/// `⟨a, b⟩`, when the whole token run is one.
+pub(crate) fn vector_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {
+    bracket_parts(toks)
+        .filter(|(brackets, _)| matches!(brackets, Brackets::Round | Brackets::Angle))
+        .map(|(_, parts)| parts)
+}
+
+/// Whether math text `toks` is a polynomial in `vars` with decimal
+/// coefficients as it is written, whose value at a decimal is that
+/// decimal's: no fraction, root, function or constant (`1/3`, `pi`), which
+/// math keeps as it is.
+pub(crate) fn is_decimal_polynomial(toks: &[Token], vars: &[String]) -> bool {
+    let after_power = |i: usize| i > 0 && toks[i - 1] == Token::Op('^');
+    toks.iter().enumerate().all(|(i, tok)| match tok {
+        // Read as a number already.
+        Token::Num(n) if *n == std::f64::consts::PI => false,
+        Token::Num(n) => !after_power(i) || n.fract() == 0.0,
+        _ if after_power(i) => false,
+        Token::Ident(name) => vars.contains(name),
+        Token::Op(op) => matches!(op, '+' | '-' | '*' | '^'),
+        Token::Cell(_) | Token::LParen | Token::RParen | Token::Comma => true,
+        Token::Eq | Token::Open(_) | Token::Close(_) | Token::Opaque(_) => false,
+    })
 }
 
 /// Strip one pair of enclosing parentheses, if the whole token run is

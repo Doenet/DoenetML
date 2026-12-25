@@ -8,6 +8,8 @@
 //! A diagnostic is a function of the document text alone and names its
 //! DAST node, not a source position.
 
+use crate::order::Gather;
+use crate::order::InOrder as _;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -40,6 +42,9 @@ pub enum Kind {
 pub enum Arg {
     /// A text, filled in as it is.
     Text(String),
+    /// A count a message picks a plural by (`1 item`, `2 items`): a number,
+    /// as a text is never one (`@doenet/i18n`'s `lowerArgs`).
+    Count(usize),
     /// A list, joined per locale (`slope` and `length`, `slope y length`).
     List(Vec<String>),
 }
@@ -64,7 +69,11 @@ impl From<Vec<String>> for Arg {
 
 impl PartialEq<str> for Arg {
     fn eq(&self, other: &str) -> bool {
-        matches!(self, Arg::Text(s) if s == other)
+        match self {
+            Arg::Text(s) => s == other,
+            Arg::Count(n) => n.to_string() == other,
+            Arg::List(_) => false,
+        }
     }
 }
 
@@ -80,6 +89,7 @@ impl std::fmt::Display for Arg {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Arg::Text(s) => f.write_str(s),
+            Arg::Count(n) => write!(f, "{n}"),
             Arg::List(list) => match &list[..] {
                 [] => Ok(()),
                 [one] => f.write_str(one),
@@ -92,9 +102,138 @@ impl std::fmt::Display for Arg {
 /// The values that fill a coded message's blanks, by name.
 pub(crate) type Args = BTreeMap<&'static str, Arg>;
 
-/// `args`, each a text.
-pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
-    args.into_iter().map(|(k, v)| (k, Arg::Text(v))).collect()
+/// The values an entry of the catalog reads, each a text, before [`texts`]
+/// says which are counts. A list, not a map: the code that builds a map of
+/// N pairs is made again for each N, which is large in the wasm.
+pub(crate) type Values = Vec<(&'static str, String)>;
+
+/// The values the catalog's entries pick a plural by
+/// (`locales/en/diagnostics.ftl`, a `[one]` form), sent as numbers.
+const COUNTS: [&str; 17] = [
+    "childCount",
+    "count",
+    "expected",
+    "firstCount",
+    "found",
+    "given",
+    "got",
+    "inputs",
+    "itemCount",
+    "maxNumber",
+    "numDimensions",
+    "numInputs",
+    "numRows",
+    "numValues",
+    "numVariants",
+    "outputs",
+    "secondCount",
+];
+
+/// The one value that is a list where [`texts`] takes it as a text: the
+/// numbers of the cases or options a message is about, a comma between.
+const ORDINALS: &str = "ordinals";
+
+/// `args`, each a text, but a count a number ([`COUNTS`]) and
+/// [`ORDINALS`] a list.
+pub(crate) fn texts(args: Values) -> Args {
+    args.into_iter()
+        .map(|(k, v)| match v.parse() {
+            Ok(n) if COUNTS.contains(&k) => (k, Arg::Count(n)),
+            _ if k == ORDINALS => (
+                k,
+                Arg::List(v.split_terminator(',').map(str::to_string).collect()),
+            ),
+            _ => (k, Arg::Text(v)),
+        })
+        .gathered()
+}
+
+/// Component `label`, as an error names it, for an author: a reference to
+/// it by its name, or its tag where it has none (`<collect>#14`).
+fn shown_label(label: &str) -> String {
+    match label.split_once('#') {
+        Some((tag, _)) if label.starts_with('<') => tag.to_string(),
+        _ if label.starts_with(['$', '<']) => label.to_string(),
+        _ => format!("${label}"),
+    }
+}
+
+/// An attribute that does nothing as written, a warning at it
+/// (DIAGNOSTICS-2.8): the one code of every such attribute, whose entry
+/// [`ignored`], [`ignored_beside`] and [`past_the`] fill.
+pub(crate) const IGNORED: &str = "cells-attribute-ignored";
+
+/// The values of [`IGNORED`]'s entry for attribute `attr`, ignored for
+/// `reason`, one of the entry's.
+pub(crate) fn ignored(attr: &str, reason: &str) -> Vec<(&'static str, String)> {
+    vec![
+        ("attribute", attr.to_string()),
+        ("reason", reason.to_string()),
+    ]
+}
+
+/// [`ignored`], in deference to attribute `because`.
+pub(crate) fn ignored_beside(attr: &str, because: &str) -> Vec<(&'static str, String)> {
+    let mut args = ignored(attr, "beside");
+    args.push(("because", because.to_string()));
+    args
+}
+
+/// The values of the entry of an attribute not supported
+/// (`cells-unsupported-attribute`), for `attr` of a `<{tag}>`, which
+/// follows no reference.
+pub(crate) fn given_by_reference(attr: &str, tag: &str) -> [(&'static str, String); 3] {
+    [
+        ("attribute", attr.to_string()),
+        ("componentType", tag.to_string()),
+        ("reason", "reference".to_string()),
+    ]
+}
+
+/// The values of the entry of a setting read from what a reader enters
+/// (`cells-setting-default`): `attr`, and the default used while it can't
+/// be, none where that is the style's own.
+pub(crate) fn setting_default(attr: &str, default: Option<String>) -> Vec<(&'static str, String)> {
+    vec![
+        ("attribute", attr.to_string()),
+        (
+            "hasDefault",
+            if default.is_some() { "true" } else { "other" }.to_string(),
+        ),
+        ("default", default.unwrap_or_default()),
+    ]
+}
+
+/// The values of the entry of a bad value (`cells-bad-attribute-value`)
+/// for attribute `attr`, whose brackets don't all match.
+pub(crate) fn unbalanced(attr: &str) -> [(&'static str, String); 2] {
+    [
+        ("attribute", attr.to_string()),
+        ("wanted", "brackets".to_string()),
+    ]
+}
+
+/// [`ignored`], of the points in `attr` past the first `used`.
+pub(crate) fn past_the(attr: &str, used: usize) -> Vec<(&'static str, String)> {
+    let mut args = ignored(attr, "extra");
+    args.push(("used", used.to_string()));
+    args
+}
+
+/// Something past what this core computes or draws, or not supported yet:
+/// the one code of every such limit, whose entry [`limit_args`] fill.
+pub(crate) const LIMIT: &str = "cells-limit-reached";
+
+/// The values of [`LIMIT`]'s entry: the element's tag and, where the limit is a
+/// number, that number.
+pub(crate) fn limit_args(tag: &str, limit: Option<usize>) -> Vec<(&'static str, String)> {
+    let has = if limit.is_some() { "true" } else { "other" };
+    let mut args = vec![
+        ("componentType", tag.to_string()),
+        ("hasLimit", has.to_string()),
+    ];
+    args.extend(limit.map(|n| ("limit", n.to_string())));
+    args
 }
 
 /// A finding about the source, of a [`Kind`] (an error, a warning, a note or
@@ -173,7 +312,7 @@ impl Diagnostic {
         code: &'static str,
         node: NodeId,
         message: String,
-        args: BTreeMap<&'static str, String>,
+        args: Values,
     ) -> Diagnostic {
         Diagnostic {
             kind: Kind::Accessibility,
@@ -206,9 +345,9 @@ impl Diagnostic {
                 .args
                 .iter()
                 .map(|(k, v)| interned::arg_name(k).map(|k| (k, v.clone())))
-                .collect::<Option<BTreeMap<_, _>>>()
+                .collect::<Option<Values>>()
                 .unwrap_or_default(),
-            None => BTreeMap::new(),
+            None => Vec::new(),
         };
         Diagnostic {
             kind,
@@ -269,7 +408,7 @@ mod interned {
 /// The order a list is reported in: by node, so the list follows the
 /// document, with findings about the whole document last.
 pub(crate) fn sort(list: &mut [Diagnostic]) {
-    list.sort_by(|a, b| {
+    list.order_by(|a, b| {
         let key = |d: &Diagnostic| {
             (
                 d.node.unwrap_or(NodeId::NONE),
@@ -296,11 +435,11 @@ impl Error {
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
+            | Error::BadReference { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
-            Error::AttributeIgnored { attr, .. } => Some(attr),
             Error::ChoiceNotConstant(c) => Some(&c.attr),
             Error::ChoiceNotAnalysable { attr, .. } => Some(attr),
             Error::UnsupportedAttribute { attr, .. }
@@ -310,23 +449,61 @@ impl Error {
     }
 
     /// The values that fill the coded message's blanks.
-    pub fn args(&self) -> BTreeMap<&'static str, String> {
+    pub(crate) fn args(&self) -> Values {
         match self {
-            Error::AttributeWrittenAsReference { attr } => {
-                BTreeMap::from([("attribute", attr.clone())])
+            // The parser's own English stays out of the entry.
+            Error::BadMath { text, reason } => {
+                use crate::error::{MIXED_SHAPES, NO_PAIR, NO_POINT, NO_TUPLE, NOT_ONE_CELL};
+                let (kind, text) = match reason.as_str() {
+                    NOT_ONE_CELL | MIXED_SHAPES => ("reference", shown_label(text.trim())),
+                    NO_POINT | NO_PAIR | NO_TUPLE => ("point", text.trim().to_string()),
+                    _ => ("other", text.trim().to_string()),
+                };
+                Vec::from([("reason", kind.to_string()), ("text", text)])
             }
+            Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            Error::UnsupportedFor { reason, .. } | Error::BannedFor { reason, .. } => {
+                Vec::from([("reason", reason.to_string())])
+            }
+            Error::TooFewOptions { wanted, options } => Vec::from([
+                ("numToSelect", wanted.to_string()),
+                ("numOptions", options.to_string()),
+            ]),
+            Error::IteratesCannot { args, .. } => args.to_vec(),
+            Error::IteratesSizes { inputs, outputs } => Vec::from([
+                ("inputs", inputs.to_string()),
+                ("outputs", outputs.to_string()),
+            ]),
+            Error::ActionNeverActs(tag) => Vec::from([
+                ("componentType", tag.clone()),
+                ("reason", "fixed".to_string()),
+            ]),
+            Error::ActionCannotAct {
+                tag, reason, args, ..
+            } => (args.iter().cloned())
+                .chain([
+                    ("componentType", tag.to_string()),
+                    ("reason", reason.to_string()),
+                ])
+                .collect(),
+            Error::AttributeWrittenAsReference { attr } => Vec::from([("attribute", attr.clone())]),
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
             Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
-                args.iter().cloned().collect()
+                args.to_vec()
             }
+            Error::NameMissingInBranch { args, .. }
+            | Error::NameTypeChangesWithBranch { args, .. }
+            | Error::IndexIntoBranches { args, .. }
+            | Error::NotInInterface { args, .. }
+            | Error::ListKindsMix { args, .. } => args.to_vec(),
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {
                 referent,
                 kind,
                 component_type,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("source", format!("${referent}")),
                 ("componentType", component_type.clone()),
                 (
@@ -344,29 +521,176 @@ impl Error {
                 variant,
                 options,
                 num_to_select,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("variantName", variant.clone()),
                 ("numOptions", options.to_string()),
                 ("numToSelect", num_to_select.to_string()),
             ]),
             Error::SelectVariantWithoutOptions(variant)
             | Error::SelectVariantNotPossible(variant) => {
-                BTreeMap::from([("variantName", variant.clone())])
+                Vec::from([("variantName", variant.clone())])
             }
             // The cells core suggests no other spelling of a name.
-            Error::UnknownName(name) => BTreeMap::from([
+            Error::UnknownName(name) => Vec::from([
                 ("reference", format!("${name}")),
+                ("kind", "name".to_string()),
+                ("name", name.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::AmbiguousName(name) => BTreeMap::from([("reference", format!("${name}"))]),
+            Error::IndexBelowOne(written) => Vec::from([
+                ("reference", format!("${written}")),
+                ("kind", "index".to_string()),
+                ("name", String::new()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::UnknownProp { name, prop, tag } => Vec::from([
+                ("reference", format!("{}.{prop}", shown_label(name))),
+                ("componentType", tag.clone()),
+                ("property", prop.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::CollectionHasNoProp { name, prop, tag } => Vec::from([
+                ("reference", format!("{}.{prop}", shown_label(name))),
+                ("name", prop.clone()),
+                ("component", tag.clone()),
+                ("kind", "property".to_string()),
+                ("suggestion", format!("{}[1].{prop}", shown_label(name))),
+            ]),
+            Error::PathTooDeep(shown)
+            | Error::DynamicIndex(shown)
+            | Error::BadIndex(shown)
+            | Error::NotIndexable(shown)
+            | Error::BoxedReferent(shown)
+            | Error::NoDefaultProp(shown) => Vec::from([("reference", shown_label(shown))]),
+            Error::IndexIntoSeveral {
+                written,
+                tag,
+                iteration,
+                count,
+                child,
+            } => Vec::from([
+                ("reference", format!("${written}")),
+                (
+                    "container",
+                    if *iteration { "iteration" } else { "group" }.into(),
+                ),
+                ("component", tag.clone()),
+                ("count", count.to_string()),
+                (
+                    "child",
+                    if child.is_some() { "named" } else { "unnamed" }.into(),
+                ),
+                (
+                    "suggestion",
+                    format!(
+                        "${}.{}",
+                        crate::error::before_index(written),
+                        child.as_deref().unwrap_or("x")
+                    ),
+                ),
+            ]),
+            Error::IndexPastEnd(written) => Vec::from([
+                ("reference", format!("${written}")),
+                ("holds", "unknown".to_string()),
+            ]),
+            Error::NoEntry {
+                display,
+                entry,
+                has,
+                ..
+            } => Vec::from([
+                ("reference", format!("${display}[{entry}]")),
+                (
+                    "holds",
+                    if has.count() == 0 { "none" } else { "some" }.to_string(),
+                ),
+                ("count", has.count().to_string()),
+            ]),
+            Error::AmbiguousIteration(shown, count) => Vec::from([
+                ("reference", shown_label(shown)),
+                ("count", count.to_string()),
+            ]),
+            Error::ValueDoesNotFit {
+                referent,
+                list,
+                wants_text,
+                prop,
+                tag,
+                ..
+            } => Vec::from([
+                ("reference", format!("${referent}")),
+                ("property", prop.to_string()),
+                ("componentType", tag.to_string()),
+                (
+                    "reason",
+                    match (list, wants_text) {
+                        (true, _) => "list",
+                        (false, true) => "notText",
+                        (false, false) => "text",
+                    }
+                    .into(),
+                ),
+            ]),
+            // A copy the core can't make of more than one component says so
+            // with no tag.
+            Error::UncopyableType(what) => {
+                let tag = what.chars().all(char::is_alphanumeric);
+                Vec::from([(
+                    "componentType",
+                    if tag { what.as_str() } else { "none" }.to_string(),
+                )])
+            }
+            Error::ArityMismatch {
+                component_type,
+                prop,
+                expected,
+                got,
+            } => Vec::from([
+                (
+                    "componentType",
+                    match component_type.as_str() {
+                        "" => "none",
+                        tag => tag,
+                    }
+                    .to_string(),
+                ),
+                ("property", prop.clone()),
+                ("expected", expected.to_string()),
+                ("got", got.to_string()),
+            ]),
+            Error::BadCollectType(tag) => Vec::from([
+                ("component", tag.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
+            Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
+            Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),
+            Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => Vec::from([
+                (
+                    "reason",
+                    match self {
+                        Error::RepeatOfLists(_) => "repeat",
+                        _ => "select",
+                    }
+                    .to_string(),
+                ),
+                ("reference", shown.trim_matches('`').to_string()),
+            ]),
+            Error::CollectOfLists(shown, name) => Vec::from([
+                ("reason", "collect".to_string()),
+                ("reference", shown.trim_matches('`').to_string()),
+                ("suggestion", format!("{name}[1]")),
+            ]),
+            Error::NoConstraintObject(tag) => Vec::from([("componentType", tag.clone())]),
+            Error::AmbiguousName(name) => Vec::from([("reference", format!("${name}"))]),
             Error::IndexSelectsNothing { reference, tag } => {
-                BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
+                Vec::from([("reference", reference.clone()), ("component", tag.clone())])
             }
             Error::SortOfGroup {
                 component,
                 count,
                 first,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("component", component.clone()),
                 ("itemKind", "group".to_string()),
                 ("item", "group".to_string()),
@@ -375,17 +699,17 @@ impl Error {
             ]),
             // The cells core's message is the entry's plain one: an input
             // written, not copied, in a tag that doesn't show its children.
-            Error::InputNotShown { input, tag } => BTreeMap::from([
+            Error::InputNotShown { input, tag } => Vec::from([
                 ("input", input.clone()),
                 ("tag", tag.clone()),
                 ("copied", "no".to_string()),
                 ("reason", "other".to_string()),
             ]),
-            Error::UnsupportedTag(tag) => BTreeMap::from([
+            Error::UnsupportedTag(tag) => Vec::from([
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::UndeclaredModuleAttribute { attr } => BTreeMap::from([
+            Error::UndeclaredModuleAttribute { attr } => Vec::from([
                 ("attribute", attr.clone()),
                 ("componentType", "module".to_string()),
                 ("hasSuggestion", "false".to_string()),
@@ -394,12 +718,12 @@ impl Error {
                 written,
                 target_tag,
                 ty,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("typeWritten", written.clone()),
                 ("targetTag", target_tag.clone()),
                 ("type", ty.clone()),
             ]),
-            Error::ChoiceNotAnalysable { tag, attr, part } => BTreeMap::from([
+            Error::ChoiceNotAnalysable { tag, attr, part } => Vec::from([
                 ("through", "other".to_string()),
                 ("attribute", attr.clone()),
                 ("componentType", tag.clone()),
@@ -411,42 +735,130 @@ impl Error {
                 tag,
                 source_is_list,
             } => {
-                let mut args = BTreeMap::from([
+                let mut args = Vec::from([
                     ("attribute", attribute.clone()),
                     ("componentType", tag.clone()),
                     ("source", referent.clone()),
                 ]);
                 if let Some(yes) = source_is_list {
-                    args.insert("sourceIsList", if *yes { "yes" } else { "no" }.to_string());
+                    args.push(("sourceIsList", if *yes { "yes" } else { "no" }.to_string()));
                 }
                 args
             }
-            Error::SelectTooFewValues { need, length } => BTreeMap::from([
+            Error::SelectTooFewValues { need, length } => Vec::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
             ]),
-            Error::BadNumber { attr, text } => {
-                BTreeMap::from([("attribute", attr.clone()), ("value", text.clone())])
+            Error::BadNumber { attr, text } | Error::BadSize { attr, text } => {
+                Vec::from([("attribute", attr.clone()), ("value", text.clone())])
+            }
+            Error::BadValue { attr, text } => Vec::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                (
+                    "wanted",
+                    if text.is_empty() { "some" } else { "other" }.to_string(),
+                ),
+            ]),
+            Error::BadReference { attr, text } => Vec::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                ("wanted", "reference".to_string()),
+            ]),
+            Error::BadParameter { attr, text, wanted } => {
+                let mut args = Vec::from([
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("wanted", wanted.key().to_string()),
+                ]);
+                if let crate::error::Wanted::Whole(least, most) = wanted {
+                    args.push(("least", least.to_string()));
+                    args.push(("most", most.to_string()));
+                }
+                args
+            }
+            Error::BadKeyword {
+                attr,
+                text,
+                allowed,
+            } => Vec::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                ("allowed", allowed.clone()),
+            ]),
+            Error::BadStyleValue { attr, text, takes } => {
+                let (key, allowed) = match takes.strip_prefix("one of ") {
+                    Some(words) => ("keyword", words),
+                    None => (
+                        match takes.as_str() {
+                            "a number" => "number",
+                            "a number from 0 to 1" => "opacity",
+                            "a number 0 or more" => "notNegative",
+                            "true or false" => "boolean",
+                            _ => "color",
+                        },
+                        "",
+                    ),
+                };
+                Vec::from([
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("takes", key.to_string()),
+                    ("allowed", allowed.to_string()),
+                ])
+            }
+            Error::BadVariable { text, .. } => Vec::from([("value", text.clone())]),
+            Error::SliderEmptyRange { from, to } => {
+                Vec::from([("from", from.clone()), ("to", to.clone())])
+            }
+            Error::ClampEmptyRange { lower, upper } => {
+                Vec::from([("lower", lower.clone()), ("upper", upper.clone())])
+            }
+            Error::UnsupportedAttribute { tag, attr } => Vec::from([
+                ("attribute", attr.clone()),
+                ("componentType", tag.clone()),
+                ("reason", "other".to_string()),
+            ]),
+            Error::ChoiceDomain {
+                tag, when, left, ..
+            } => {
+                let mut args = Vec::from([
+                    ("componentType", tag.clone()),
+                    ("kind", "unproven".to_string()),
+                    ("when", when.clone()),
+                ]);
+                if let Some((left, need)) = left {
+                    let primes = tag == "selectPrimeNumbers";
+                    let kind = if primes { "primes" } else { "values" };
+                    args.push(("kind", kind.to_string()));
+                    args.push(("numValues", left.to_string()));
+                    args.push(("numToSelect", need.to_string()));
+                }
+                args
             }
             // The loop is named by a label, not a tag: the message without
             // one (`composite-circular-dependency`, CORE-REQUESTS row 80).
             Error::Cycle(_) | Error::CycleAt { .. } => {
-                BTreeMap::from([("componentType", "none".to_string())])
+                Vec::from([("componentType", "none".to_string())])
             }
             Error::NoSuchAction {
                 action, reference, ..
-            } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
+            } => Vec::from([("action", action.clone()), ("reference", reference.clone())]),
             Error::ChoiceNotConstant(c) => match &c.changeable {
-                Some(changeable) => BTreeMap::from([
+                Some(changeable) => Vec::from([
                     ("attribute", c.attr.clone()),
                     ("componentType", c.tag.clone()),
                     ("reference", c.reference.clone()),
                     ("changeableType", changeable.clone()),
                     ("kind", if c.sampler { "sampler" } else { "other" }.into()),
                 ]),
-                None => BTreeMap::new(),
+                None => Vec::from([
+                    ("attribute", c.attr.clone()),
+                    ("componentType", c.tag.clone()),
+                    ("reference", c.reference.clone()),
+                ]),
             },
-            _ => BTreeMap::new(),
+            _ => Vec::new(),
         }
     }
 
@@ -486,20 +898,25 @@ impl Error {
             ExtendChildrenChangeContent { .. } => "doenet-e0057",
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
-            DuplicateName(_) => "cells-duplicate-name",
-            // reference-multiple-referents
-            AmbiguousName(_) => "doenet-w0105",
-            // reference-no-referent
-            UnknownName(_) => "doenet-w0104",
+            // reference-names-several
+            AmbiguousName(_) => "doenet-e0105",
+            // reference-no-referent: a name inside what another names.
+            UnknownName(name) if name.contains(['.', '[']) => "doenet-w0104",
+            // reference-names-nothing
+            UnknownName(_) | IndexBelowOne(_) => "doenet-e0104",
             IndexSelectsNothing { .. } => "doenet-w0180",
             SortOfGroup { .. } => "doenet-e0077",
-            UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
+            // reference-property-not-on-component
+            UnknownProp { .. } => "doenet-e0106",
+            // reference-name-after-collection
+            CollectionHasNoProp { .. } => "doenet-w0200",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
             NoValueToRead { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
-            NoSuchAction { .. } => "cells-no-such-action",
+            // component-action-unavailable
+            NoSuchAction { .. } => "doenet-w0102",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
             // 0064 §3 and §5.
@@ -517,30 +934,40 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadReference { .. } | BadParameter { .. } => {
+                "cells-bad-attribute-value"
+            }
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
-            BadNumber { .. } => "cells-bad-number",
+            // As the current core words it, but an error (DIAGNOSTICS-2.8).
+            BadNumber { .. } => "doenet-i0051",
             SliderEmptyRange { .. } => "cells-slider-empty-range",
             ClampEmptyRange { .. } => "cells-clamp-empty-range",
             BadStyleValue { .. } => "cells-bad-style-value",
-            BadVariable { .. } => "cells-bad-variable",
-            BadDomain { .. } => "cells-bad-domain",
+            BadVariable { .. } => "doenet-w0017",
+            BadDomain { .. } => "doenet-w0039",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
-            BadIndex(_) | IndexBelowOne(_) | IndexPastEnd(_) => "cells-bad-index",
-            NotIndexable(_) | IndexIntoSeveral { .. } => "cells-not-indexable",
+            // reference-index-not-a-number
+            BadIndex(_) => "doenet-w0163",
+            NotIndexable(_) => "cells-not-indexable",
+            // reference-index-selects-child
+            IndexIntoSeveral { .. } => "doenet-w0188",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
-            NoEntry { .. } => "cells-no-entry",
+            NoEntry { .. } | IndexPastEnd(_) => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
-            BadCollectType(_) => "cells-bad-collect-type",
+            // collect-invalid-component-type
+            BadCollectType(_) => "doenet-w0073",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } | MoreItems(_) => {
-                "cells-unsupported"
-            }
+            NeedLiveLists { otherwise, .. } => otherwise.code(),
+            Unsupported(_)
+            | UnsupportedFor { .. }
+            | NoGridYet(_)
+            | BranchListsDiffer { .. }
+            | MoreItems(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
@@ -548,7 +975,9 @@ impl Error {
             ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
-            IteratesCannot(_) => "cells-iterates-cannot",
+            IteratesCannot { .. } => "cells-iterates-cannot",
+            // function-iterates-input-output-mismatch
+            IteratesSizes { .. } => "doenet-w0056",
             // answer-responses-of-several-types
             ResponseTypesInCases { .. } => "doenet-e0082",
             TypeCycle(_) => "cells-type-cycle",
@@ -556,16 +985,17 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) | SelectOfLists(_) => "cells-list-of-lists",
+            ListOfLists | CaseOfSeveral | RepeatOfLists(_) | CollectOfLists(..)
+            | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
-            ActionNeverActs(_) | ActionCannotAct(_) => "cells-action-never-acts",
+            ActionNeverActs(_) | ActionCannotAct { .. } => "cells-action-never-acts",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
             OtherRelease { .. } => "cells-other-release",
-            Banned(_) => "cells-banned",
+            Banned(_) | BannedFor { .. } => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
             // CHOICES-1.5: the name changes its type with the branch shown,
             // or a branch lacks it.
@@ -577,23 +1007,122 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
-            IndexIntoBranches { .. } => "doenet-e0095",
+            IndexIntoBranches { code, .. } => code,
             PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",
             OnlyFromItsTag { .. } => "doenet-e0071",
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
-            ChoiceDomain { .. } => "cells-choice-domain",
+            ChoiceDomain { .. } => "doenet-e0073",
             ChoiceNotAnalysable { .. } => "doenet-e0074",
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
-            AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
+            TooFewOptions { .. } => "doenet-e0035",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",
             Unchecked(_) => "cells-unchecked",
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }
     }
+}
+
+/// The values of `doenet-e0094`'s entry for reference `written` to name
+/// `name`, whose type changes with the `branch` (`case`, `option` or
+/// `item`) shown of `choice` (its name, or `<tag>` when it has none):
+/// `kind` and its two types, as `(kind, first key, first, second key,
+/// second)`.
+pub(crate) fn type_change_args(
+    written: &str,
+    name: &str,
+    branch: &str,
+    choice: &str,
+    (kind, k1, t1, k2, t2): (&str, &'static str, &str, &'static str, &str),
+) -> Vec<(&'static str, String)> {
+    let (has_name, container) = match choice.strip_prefix('<').and_then(|c| c.strip_suffix('>')) {
+        Some(tag) => ("other", tag.to_string()),
+        None => ("true", choice.to_string()),
+    };
+    vec![
+        ("reference", written.to_string()),
+        ("name", name.to_string()),
+        ("kind", kind.to_string()),
+        ("branch", branch.to_string()),
+        ("hasName", has_name.to_string()),
+        ("container", container),
+        (k1, t1.to_string()),
+        (k2, t2.to_string()),
+    ]
+}
+
+/// The values of `doenet-e0093`'s entry, but the reference, for branch `k`
+/// of choice `choice` (its name, or `<tag>` when it has none), a case of a
+/// conditional (`reactive`) or an option of a select, or the `<else>`,
+/// that has no `name`.
+pub(crate) fn missing_name_args(
+    name: &str,
+    else_branch: bool,
+    reactive: bool,
+    k: usize,
+    choice: &str,
+) -> Vec<(&'static str, String)> {
+    let (has_name, container) = match choice.strip_prefix('<').and_then(|c| c.strip_suffix('>')) {
+        Some(tag) => ("other", tag.to_string()),
+        None => ("true", choice.to_string()),
+    };
+    let branch = match (else_branch, reactive) {
+        (true, _) => "else",
+        (false, true) => "case",
+        (false, false) => "option",
+    };
+    vec![
+        ("name", name.to_string()),
+        ("kind", "name".to_string()),
+        ("branch", branch.to_string()),
+        ("ordinal", (k + 1).to_string()),
+        ("hasName", has_name.to_string()),
+        ("container", container),
+    ]
+}
+
+/// The values of `doenet-e0076`'s entry for a `<{component}>` of items of
+/// type `first` (the `type` written on it when `first_written`, else a
+/// component's) and `second`, a component's: none where either is a group,
+/// a collection or a choice, which the entry words by what the core does
+/// not keep.
+pub(crate) fn list_mix_args(
+    component: &str,
+    first_written: bool,
+    first: &str,
+    second: &str,
+) -> Vec<(&'static str, String)> {
+    let one = |tag: &str| {
+        let not_one = [
+            "group",
+            "sequence",
+            "repeat",
+            "conditionalContent",
+            "select",
+            "list",
+        ];
+        crate::components::ComponentType::from_tag(tag).is_some()
+            && !not_one.contains(&tag)
+            && !tag.ends_with("List")
+    };
+    if !one(second) || !(first_written || one(first)) {
+        return Vec::new();
+    }
+    vec![
+        ("component", component.to_string()),
+        (
+            "firstKind",
+            if first_written { "type" } else { "one" }.to_string(),
+        ),
+        ("first", first.to_string()),
+        ("secondKind", "one".to_string()),
+        ("second", second.to_string()),
+        ("suggestType", "other".to_string()),
+        ("wrap", "other".to_string()),
+    ]
 }

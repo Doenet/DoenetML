@@ -156,6 +156,47 @@ the spec is silent (#4803).
   inside an iteration (`$r[2].A`), follows its dimension; one made from a
   whole iteration (`vertices="$r[1]"`) still drops a third coordinate, a
   gap to close.
+- A shape over a repeat's points (ADR 0075) has, in each vertex, the
+  coordinates of that iteration's point. So has one over a list of points
+  whose length a value gives (`vertices="$cobweb.vertices"`), two each: it
+  is a shape over iterations too, its count the list's live length.
+  `$L.vertices` of such a shape, read whole, is still refused.
+- A list of maths where points are read (`vertices="$l"`, `<list
+  type="point">$l</list>`) is a point from each when each is written as a
+  pair. A polyline or a polygon whose `vertices` are one math that lists
+  points (a function's `maxima`, a `<mathInput list>`) is a shape over
+  iterations, a vertex for each entry the math holds, of its dimension.
+  A line and a segment read two points, so such a math last among theirs
+  (`through="$P $f.maxima"`), or an `<intersection>`, gives its first ones,
+  a blank past its end. Any other (a triple among the written ones, such a
+  math before other points, or among a shape's or a curve's) is refused at
+  load, a gap to close: it was read as one point, or lost a coordinate,
+  with nothing said.
+- A point or a vector whose content, `extend` or attribute is a math has as
+  many coordinates as the math has entries, up to three; a circle's
+  `center` its first two, with the warning of a dropped coordinate. A copy
+  of the math is a seed of each.
+- A point or a vector made from one vertex of a shape in space (its
+  content, `extend`, `copy`, `coords`, a vector's `tail` or `head`), and a
+  polygon or a polyline with one among its `vertices`, has all its
+  coordinates. A vector between two ends whose counts values give has the
+  count they share, and no value while they differ. A line's `through`, a
+  segment's `endpoints` and a ray's points take one too. A circle and any
+  other reader of one still refuse it: a gap to close.
+- A line in space given by one point and a slope or a direction has its
+  second point one unit along it, level with the first unless the direction
+  (`parallelTo`) has a third coordinate too. A direction in space beside a
+  point of two coordinates or none, and a `perpendicularTo` one, is refused
+  at load, a gap to close; one that a value gives three coordinates leaves
+  a line in the plane without a second point. Each had lost its third
+  coordinate with nothing said.
+- A `<list>` holding `$P.xs` of a point whose coordinates a value, an
+  iteration or a vertex gives is a list of a live length (ADR 0129):
+  `<count>` counts each coordinate, and an index reads one.
+- `<sum>$l[2].xs</sum>`, a `<count>` and the like read each coordinate of
+  the point, as many as it has, wherever an index finds it: an entry of a
+  list, a vertex, a point in an iteration. The `xs` of a vertex of a shape
+  that may be in space is refused there: a gap to close.
 - **Gaps to close, not accepted differences** (the JavaScript core shows
   each with three coordinates): a vector given such a vertex as its tail or
   head has no value; a `copy` of a vertex is an error at load; an `extend`,

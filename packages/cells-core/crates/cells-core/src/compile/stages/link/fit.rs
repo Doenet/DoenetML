@@ -45,7 +45,10 @@ impl Linking<'_, '_> {
         // the number the text writes, as a `<number>` of it reads it (#4346).
         for (t, e, pi, p) in converts {
             self.tables[t.index()].plans[e.index()].props[pi] = Source::op(
-                crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber { nan: false }),
+                crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber {
+                    nan: false,
+                    latex: false,
+                }),
                 vec![Arg::Ref(p, Sel::Whole)],
             );
         }
@@ -87,9 +90,15 @@ impl Linking<'_, '_> {
             {
                 return Some(Misfit::Refused(Error::ValueDoesNotFit {
                     referent: self.ar.ref_display(self.rd.dast, *p),
-                    have: "a list".into(),
-                    place: format!("the `{}` of a <{}>", def.name, ty.tag()),
-                    want: want.described(),
+                    have: match self.rd.ref_type(self.ar, t, *p) {
+                        Typed::Is(have @ PropType::ListOf(_)) => have.described().into(),
+                        _ => "a list".into(),
+                    },
+                    list: true,
+                    wants_text: true,
+                    prop: def.name,
+                    tag: ty.tag(),
+                    want: want.described().into(),
                 }));
             }
             // The missing value is a value of every type (ADR 0046), and a
@@ -109,9 +118,12 @@ impl Linking<'_, '_> {
             }
             return Some(Misfit::Refused(Error::ValueDoesNotFit {
                 referent: self.ar.ref_display(self.rd.dast, *p),
-                have: have.described(),
-                place: format!("the `{}` of a <{}>", def.name, ty.tag()),
-                want: want.described(),
+                have: have.described().into(),
+                list: false,
+                wants_text: want_text,
+                prop: def.name,
+                tag: ty.tag(),
+                want: want.described().into(),
             }));
         }
         None

@@ -64,7 +64,9 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // Its extrema (ADR 0061), as the current core searches them: the
         // grid's width is 200 `xscale` where the domain is unbounded.
-        xscale: by_planner,
+        // Read by its search, no property (a reference to it is unknown, as
+        // on the current core, whose property is `xScale`).
+        xscale: by_planner { private },
         minima: by_planner { expr_when: minima },
         maxima: by_planner { expr_when: maxima },
         extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {
@@ -79,7 +81,7 @@ component! {
         globalSupremum: by_planner { expr_when: globalSupremum },
         // An interpolated function's (ADR 0061): the height an extremum
         // stands out by, and its pieces as one value, for a reader.
-        yscale: by_planner,
+        yscale: by_planner { private },
         pieces: by_planner,
         // An interpolated function's spline for a renderer that draws its
         // cubics (PreFigure, CORE-REQUESTS row 191): its knots, every one,
@@ -354,13 +356,7 @@ pub(crate) fn first_variable(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result
 fn num_inputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, written: usize) -> Result<usize> {
     let given = match attrs.numInputs.clone()? {
         n if n.is_nan() => None,
-        n => super::whole_count(
-            ctx,
-            "numInputs",
-            n,
-            1..=MAX_FUNCTION_INPUTS,
-            "a whole number from 1 to 63",
-        ),
+        n => super::whole_count(ctx, "numInputs", n, 1..=MAX_FUNCTION_INPUTS),
     };
     let n = given.unwrap_or(written.max(1));
     if n > MAX_FUNCTION_INPUTS {
@@ -497,6 +493,9 @@ pub(crate) fn plan_domains(
     let Some(nodes) = nodes else {
         return Ok((whole(), false));
     };
+    if let Some(domains) = referenced_domains(ctx, wiring, nodes, n)? {
+        return Ok((domains, true));
+    }
     let intervals = ctx.intervals(nodes)?.filter(|v| v.len() == n);
     let Some(intervals) = intervals else {
         let message = if n == 1 {
@@ -511,8 +510,7 @@ pub(crate) fn plan_domains(
         };
         // Written as literal text, an error at it, or, written blank, as if
         // not written with a warning (DIAGNOSTICS-2.8). One that reads a
-        // value the compile can't read as intervals (an `<interval>`
-        // referenced, #4298) stays a warning.
+        // value that is no interval (a math referenced) stays a warning.
         match ctx.literal_text(nodes) {
             Some(text) if !text.trim().is_empty() => {
                 ctx.error_not_boxing(&Error::BadDomain {
@@ -521,16 +519,29 @@ pub(crate) fn plan_domains(
                 });
             }
             Some(_) => {
-                ctx.warn_at_attribute("domain", "cells-bad-domain", &message, &[]);
+                ctx.warn_at_attribute("domain", "doenet-w0039", &message, &[]);
             }
             None => {
-                ctx.warn("cells-bad-domain", &message);
+                ctx.warn("doenet-w0039", &message);
             }
         }
         return Ok((whole(), false));
     };
-    // An endpoint that is no number stays one: no bound for the function
-    // itself, a piece left out of a piecewise function.
+    let mut out = Vec::with_capacity(n);
+    for (i, iv) in intervals.into_iter().enumerate() {
+        out.push(interval_wires(wiring, iv, 2 * i as u32));
+    }
+    Ok((out, true))
+}
+
+/// An interval written, as four wires; `k` its lower endpoint's place among
+/// the attribute's. An endpoint that is no number stays one: no bound for
+/// the function itself, a piece left out of a piecewise function.
+fn interval_wires(
+    wiring: &mut ElemWiring,
+    iv: crate::compile::ir::IntervalAttr,
+    k: u32,
+) -> [Wire; 4] {
     let mut end = |source: Source, k: u32| -> Wire {
         match source {
             Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if !v.is_nan() => Wire::constant(v),
@@ -546,14 +557,84 @@ pub(crate) fn plan_domains(
         }
     };
     let flag = |closed: bool| Wire::constant(if closed { 1.0 } else { 0.0 });
-    let mut out = Vec::with_capacity(n);
-    for (i, iv) in intervals.into_iter().take(n).enumerate() {
-        let k = 2 * i as u32;
-        let lo = end(iv.lo, k);
-        let hi = end(iv.hi, k + 1);
-        out.push([lo, hi, flag(iv.lo_closed), flag(iv.hi_closed)]);
+    let (lo, hi) = (end(iv.lo, k), end(iv.hi, k + 1));
+    [lo, hi, flag(iv.lo_closed), flag(iv.hi_closed)]
+}
+
+/// The domains of a function of `n` variables whose `domain` names an
+/// interval (`$i`), a list of them or another function's `domain`, alone or
+/// among others and intervals written (`$i (0, 1]`): read as the document
+/// runs, the whole line while they aren't intervals (#4298). None where it
+/// names none, or something else.
+fn referenced_domains(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    n: usize,
+) -> Result<Option<Vec<[Wire; 4]>>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    // What is outside any bracket names one; the runs between are written.
+    let mut depth = 0i32;
+    let mut named = false;
+    let mut parts: Vec<(Option<RefId>, Vec<Token>)> = Vec::new();
+    for tok in toks {
+        match tok {
+            Token::Cell(p) if depth == 0 => {
+                if !ctx.names_intervals(p) {
+                    return Ok(None);
+                }
+                named = true;
+                parts.push((Some(p), Vec::new()));
+            }
+            tok => {
+                if tok.opens() {
+                    depth += 1;
+                } else if tok.closes() {
+                    depth -= 1;
+                }
+                match parts.last_mut() {
+                    Some((None, run)) => run.push(tok),
+                    _ => parts.push((None, vec![tok])),
+                }
+            }
+        }
     }
-    Ok((out, true))
+    if !named {
+        return Ok(None);
+    }
+    let mut maths = Vec::new();
+    for (named, run) in parts {
+        let Some(p) = named else {
+            let Some(written) = ctx.intervals_of(&run)? else {
+                return Ok(None);
+            };
+            for iv in written {
+                let k = 1000 + 2 * maths.len() as u32;
+                let ends = interval_wires(wiring, iv, k).map(|w| wiring.hidden_wire(w));
+                maths.push(wiring.hidden_wire(domain_of(ends.into())));
+            }
+            continue;
+        };
+        for entry in ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)? {
+            let ListEntry::Ref(q) = entry else {
+                return Ok(None);
+            };
+            let math = ctx.sym_tokens(&[Token::Cell(q)])?;
+            maths.push(wiring.hidden(math));
+        }
+    }
+    let (Ok(count), Ok(vars)) = (u8::try_from(maths.len()), u8::try_from(n)) else {
+        return Err(Error::Unsupported("a domain of this many intervals".into()));
+    };
+    let ends = OpSpec::Sym(SymKind::IntervalEnds { n: count, vars });
+    let head = wiring.hidden(Source::computed(ends, maths));
+    let ports = wiring.outputs(head, 4 * n);
+    Ok(Some(
+        ports
+            .chunks_exact(4)
+            .map(|d| [d[0], d[1], d[2], d[3]].map(Wire::own))
+            .collect(),
+    ))
 }
 
 /// The domains of a function, four ports per variable, as one math cell
@@ -593,6 +674,11 @@ pub(crate) fn referenced_function(
     let [Token::Cell(p)] = toks[..] else {
         return Ok(None);
     };
+    function_named(ctx, p)
+}
+
+/// [`referenced_function`] of the element `p` names.
+fn function_named(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<(Source, FunctionParts)>> {
     let Some(ty) = ctx.reference_type(p)? else {
         return Ok(None);
     };
@@ -638,6 +724,9 @@ pub(crate) struct EvaluatedAs {
     /// Its type is evaluated numerically, whatever its formula: a
     /// function of it has none.
     pub(crate) numerically: bool,
+    /// Its `splineKnots` and `splineCoefficients`, for a type that has
+    /// them: no value for a function that is not interpolated.
+    pub(crate) spline: Option<[Source; 2]>,
 }
 
 /// [`EvaluatedAs`] of the function `$f` that `nodes` are, where
@@ -646,11 +735,20 @@ pub(crate) fn evaluated_as(
     ctx: &mut PlanCtx<'_, '_>,
     nodes: &[crate::dast::NodeId],
 ) -> Result<Option<EvaluatedAs>> {
-    let Some((expr, _)) = referenced_function(ctx, nodes)? else {
-        return Ok(None);
-    };
     let (toks, _) = ctx.math_tokens(nodes)?;
     let [Token::Cell(p)] = toks[..] else {
+        return Ok(None);
+    };
+    Ok(evaluated_named(ctx, p)?.map(|(_, _, evaluated)| evaluated))
+}
+
+/// The function `p` names, as [`referenced_function`] and
+/// [`evaluated_as`] give it.
+pub(crate) fn evaluated_named(
+    ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
+) -> Result<Option<(Source, FunctionParts, EvaluatedAs)>> {
+    let Some((expr, parts)) = function_named(ctx, p)? else {
         return Ok(None);
     };
     let Some(ty) = ctx.reference_type(p)? else {
@@ -663,7 +761,8 @@ pub(crate) fn evaluated_as(
         Ok(Some(Source::reference(ctx.with_prop(p, name)?)))
     };
     let numerically = ty.def().flags.evaluated_numerically;
-    Ok(Some(EvaluatedAs {
+    let shown = expr.clone();
+    let evaluated = EvaluatedAs {
         eval: prop("evalExpr")?.unwrap_or_else(|| expr.clone()),
         symbolic: prop("symbolic")?,
         symbolic_expr: match prop("symbolicExpr")? {
@@ -672,7 +771,14 @@ pub(crate) fn evaluated_as(
             None => expr.into(),
         },
         numerically,
-    }))
+        spline: match ["splineKnots", "splineCoefficients"]
+            .map(|name| ctx.with_private_prop(p, ty, name))
+        {
+            [Some(knots), Some(coefficients)] => Some([knots, coefficients].map(Source::reference)),
+            _ => None,
+        },
+    };
+    Ok(Some((shown, parts, evaluated)))
 }
 
 /// The curve of a function of one variable (ADR 0049): its x-range and
@@ -806,13 +912,7 @@ impl Evaluates {
 fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Result<usize> {
     let given = match attrs.numOutputs.clone()? {
         m if m.is_nan() => None,
-        m => super::whole_count(
-            ctx,
-            "numOutputs",
-            m,
-            1..=MAX_FUNCTION_OUTPUTS,
-            "a whole number from 1 to 1000",
-        ),
+        m => super::whole_count(ctx, "numOutputs", m, 1..=MAX_FUNCTION_OUTPUTS),
     };
     Ok(given
         .unwrap_or_else(|| tuple_entries(mt.tokens()).map_or(1, |entries| entries.len().max(1))))
@@ -897,6 +997,14 @@ pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut [Token]) -> 
     Ok(any)
 }
 
+/// Whether formula `toks` is an ODE system's solution alone
+/// (`extend="$ode.numericalSolution"`, ADR 0118), which is evaluated as an
+/// interpolated function is, numerically.
+fn is_ode_solution(ctx: &PlanCtx<'_, '_>, toks: &[Token]) -> bool {
+    matches!(toks, [Token::Cell(p)]
+        if ctx.ref_prop_name(*p).is_some_and(|prop| prop.starts_with("numericalSolution")))
+}
+
 /// A function's formula `nodes`: an evaluation in it that is not inlined
 /// (ADR 0088) read as it applies its function (`applied`), so one of a
 /// function with no formula, at the formula's variable, has its value
@@ -911,6 +1019,10 @@ fn formula_math(
         return Ok((ctx.sym_math(nodes, mt)?, false));
     }
     let (mut toks, _) = ctx.math_tokens(nodes)?;
+    // An ODE system's solution has no formula to show either.
+    if is_ode_solution(ctx, &toks) {
+        return Ok((ctx.sym_math(nodes, mt)?, true));
+    }
     let any = read_as_applied(ctx, &mut toks)?;
     let id = if any {
         ctx.sym_tokens_id(&toks)?
@@ -935,12 +1047,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         Wire::attr(attr::yscale, attrs.yscale.clone()).unwrap_or_else(|| Wire::constant(1.0));
     // Given by points it passes through, maxima, minima or extrema: a
     // spline (ADR 0061).
-    if is_function
-        && (attrs.through.is_some()
-            || attrs.minima.is_some()
-            || attrs.maxima.is_some()
-            || attrs.extrema.is_some())
-    {
+    if is_function && is_interpolated(&attrs) {
         return plan_interpolated(ctx, wiring, attrs, xscale, yscale);
     }
     let domain_ports = [
@@ -1195,10 +1302,16 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
-    let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, 1, 1);
+    let symbolic = attrs.symbolic
+        && !(applying.is_some() && {
+            let (toks, _) = ctx.math_tokens(&nodes)?;
+            is_ode_solution(ctx, &toks)
+        });
+    let mut ev = Evaluates::of(&attrs, symbolic, at.expr, 1, 1);
     if let Some(applying) = applying {
         ev.eval_expr = applying.into();
     }
+    let mut spline = [Wire::absent(), Wire::absent()];
     if let Some(of) = of_evaluated {
         // Its `symbolic` is that function's unless it writes its own, as
         // the current core's.
@@ -1209,6 +1322,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             {
                 ev.symbolic = symbolic.into();
             }
+        }
+        if is_function && let Some(of) = of.spline {
+            spline = of.map(Wire::from);
         }
         ev.eval_expr = if is_function {
             of.eval.into()
@@ -1225,6 +1341,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
             }
         };
     }
+    let [knots, coefficients] = spline;
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1245,8 +1362,8 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         globalSupremum: extrema.global_supremum,
         yscale,
         pieces: Wire::absent(),
-        splineKnots: Wire::absent(),
-        splineCoefficients: Wire::absent(),
+        splineKnots: knots,
+        splineCoefficients: coefficients,
         derivVariablesExpr: deriv_expr,
         symbolic: ev.symbolic,
         symbolicExpr: ev.symbolic_expr,
@@ -1340,30 +1457,63 @@ fn given_points(
     Ok(points)
 }
 
-/// A `<function>` given by points (ADR 0061): the spline through them,
-/// its pieces made by one instruction (`SymKind::Interpolate`) from the
-/// points given, each a coordinate or none, and sampled, evaluated and
-/// searched for its extrema as a piecewise function's (ADR 0049). It has
-/// no formula.
-fn plan_interpolated(
+/// Whether a `<function>` is given by points it passes through, maxima,
+/// minima or extrema: a spline (ADR 0061), whatever its content.
+pub(crate) fn is_interpolated(attrs: &Attrs) -> bool {
+    attrs.through.is_some()
+        || attrs.minima.is_some()
+        || attrs.maxima.is_some()
+        || attrs.extrema.is_some()
+}
+
+/// The ports of an interpolated function's spline: its pieces as one
+/// value, which an evaluation reads, its knots, its coefficients, and each
+/// piece's cells.
+pub(crate) struct Spline {
+    pub(crate) pieces: Port,
+    pub(crate) knots: Port,
+    pub(crate) coefficients: Port,
+    outs: Vec<Port>,
+}
+
+/// The spline of the `<function>` of attributes `attrs`, given by points
+/// ([`is_interpolated`]), of the ports `xscale`, `yscale` and `variable`.
+pub(crate) fn plan_spline(
     ctx: &mut PlanCtx<'_, '_>,
-    mut wiring: ElemWiring,
-    attrs: Attrs,
-    xscale: Wire,
-    yscale: Wire,
-) -> Result<ElemWiring> {
-    let at = Props::PORTS;
-    let written = written_variables(ctx, &attrs)?;
-    let var = n_variables(ctx, written, 1).remove(0);
-    let (domain, _) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    [xscale, yscale, variable]: [Port; 3],
+) -> Result<Spline> {
     let slopes = attrs.throughSlopes.clone();
-    let mut inputs = vec![at.xscale, at.yscale, at.variable];
+    let mut inputs = vec![xscale, yscale, variable];
     let mut n = 0usize;
-    for (nodes, kind) in given_kinds(&attrs) {
+    for (nodes, kind) in given_kinds(attrs) {
         let Some(nodes) = nodes else {
             continue;
         };
-        let points = given_points(ctx, &mut wiring, nodes)?;
+        // Brackets that don't balance are ignored, which leaves no point to
+        // read: an error at the attribute, read as not written (LISTS-1.6,
+        // #4691).
+        let name = match kind {
+            Kind::Maximum => "maxima",
+            Kind::Minimum => "minima",
+            Kind::Extremum => "extrema",
+            Kind::Point => "through",
+        };
+        if ctx.brackets_ignored(Some(name)) {
+            let tag = ctx.component_type().tag();
+            let message = format!(
+                "the brackets in the `{name}` of `<{tag}>` don't all match, so it gives no points: write each in brackets of its own, as in `(1, 2) (3, 4)`"
+            );
+            ctx.unusable_parameters(
+                "cells-bad-attribute-value",
+                Some(name),
+                &message,
+                &crate::diagnostics::unbalanced(name),
+            );
+            continue;
+        }
+        let points = given_points(ctx, wiring, nodes)?;
         for (k, [x, y]) in points.into_iter().enumerate() {
             let slope = (kind == Kind::Point)
                 .then(|| slopes.get(k).cloned())
@@ -1398,6 +1548,41 @@ fn plan_interpolated(
             )))
         })
         .collect();
+    Ok(Spline {
+        pieces: head,
+        knots,
+        coefficients,
+        outs,
+    })
+}
+
+/// A `<function>` given by points (ADR 0061): the spline through them,
+/// its pieces made by one instruction (`SymKind::Interpolate`) from the
+/// points given, each a coordinate or none, and sampled, evaluated and
+/// searched for its extrema as a piecewise function's (ADR 0049). It has
+/// no formula.
+fn plan_interpolated(
+    ctx: &mut PlanCtx<'_, '_>,
+    mut wiring: ElemWiring,
+    attrs: Attrs,
+    xscale: Wire,
+    yscale: Wire,
+) -> Result<ElemWiring> {
+    let at = Props::PORTS;
+    let written = written_variables(ctx, &attrs)?;
+    let var = n_variables(ctx, written, 1).remove(0);
+    let (domain, _) = plan_domain(ctx, &mut wiring, attrs.domain.as_deref())?;
+    let Spline {
+        pieces: head,
+        knots,
+        coefficients,
+        outs,
+    } = plan_spline(
+        ctx,
+        &mut wiring,
+        &attrs,
+        [at.xscale, at.yscale, at.variable],
+    )?;
     let domain_ports = [
         at.domainMin,
         at.domainMax,

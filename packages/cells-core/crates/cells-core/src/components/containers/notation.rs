@@ -15,13 +15,17 @@ use crate::program::{OpSpec, SymKind};
 /// An `<m>`'s LaTeX read as math (#3163), what a `<math>` reads of it: its
 /// LaTeX in a hidden port of its own, which no unread `latex` drops.
 pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<Wire> {
-    // Planned where something reads it: a math or a list of maths it is
-    // written in, or a reference naming it.
+    // Planned where something reads it: what it is written in, where that
+    // is no container, which only shows it (a math, a list of maths, an
+    // operator of maths), or a reference naming it.
     let in_maths = ctx
         .enclosing_type()
-        .is_some_and(|ty| ty.list_entry() == Some(crate::components::EntryKind::Math));
+        .is_some_and(|ty| !ty.container() && !ty.plays(crate::components::Role::Root));
+    // The one child of a `<choice>` is the math it records when chosen.
+    let in_choice = ctx.enclosing_type() == Some(crate::components::ComponentType::Choice);
     // A bare reference to it reads its math too (#4267).
-    if !ctx.written_as_value()
+    if !in_choice
+        && !ctx.written_as_value()
         && !in_maths
         && !crate::compile::reads_name("math")
         && !ctx.named_by_bare_reference()
@@ -86,7 +90,7 @@ pub(crate) fn latex_and_text(
         ctx.warn(
             "cells-unsupported",
             &format!(
-                "this <{tag}>'s LaTeX is not known: it holds what has no LaTeX or text (a block such as a <p>), or a row whose number is a reference"
+                "this <{tag}>'s LaTeX is not known: it holds what has no LaTeX or text (a block such as a <p>), rows from a conditional, a collect or a repeat holding more than rows, or a row whose number is a reference"
             ),
         );
         return Ok((Wire::absent(), Wire::absent()));

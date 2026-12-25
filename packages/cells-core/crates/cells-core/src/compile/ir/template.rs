@@ -132,6 +132,16 @@ pub(crate) struct Elem {
 }
 
 impl Elem {
+    /// Whether it is the index outlining made in an iteration, the only
+    /// component of that role it makes: not a clone of one an author wrote,
+    /// which has no node either.
+    pub(crate) fn is_iteration_index(&self) -> bool {
+        self.component_type.plays(crate::components::Role::Index)
+            && self.written() == NodeId::NONE
+            && !self.cloned
+            && self.extend.is_none()
+    }
+
     /// The DoenetML the element is written as: its own node, else, for a
     /// clone that stands for its original's DoenetML (a child of an
     /// `<answer>` copy that writes content of its own, ADR 0056), that
@@ -212,6 +222,10 @@ pub(crate) enum EntryOf {
     /// are is known as the document runs; each shows by the display
     /// settings of its own (LISTS-1.5, #4658).
     Piece(RefId),
+    /// A made row, a point a reference gives that may be none (a point of
+    /// a case, while it isn't shown): it has no coordinates then, so it is
+    /// the blank (VALUES-1.3, #4592).
+    MayBeNone,
     /// Not a row but an operand, by its place among them, of a list that
     /// puts its operands in an order of its own (a `<sort>`): the
     /// reference naming it. The row that shows it, which the order says as
@@ -224,6 +238,10 @@ pub(crate) enum EntryOf {
 pub(crate) struct RarePlan {
     settings: Option<SettingsOf>,
     capped: Vec<Capped>,
+    /// The piece each iteration's item is, of a repeat over a literal list
+    /// (`for="$m 2"`), where a reference gives it: whose display settings
+    /// it shows by (LISTS-1.5).
+    piece_of: Vec<Option<RefId>>,
 }
 
 /// Whose display settings fill in what an element does not write
@@ -305,9 +323,12 @@ impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
     /// points of the list prop it extends (`from`), or copies of the
     /// children of the point list it copies; else its entries are its
-    /// own, each a row (ADR 0041, decision 4).
-    pub(crate) fn points_from_elsewhere(&self) -> bool {
-        self.from.is_some() || self.extend.is_some()
+    /// own, each a row (ADR 0041, decision 4). A copy, `copy` the kind the
+    /// element is, holds the points it was planned with as its own: what
+    /// changes one doesn't reach its source (COPIES-1.1).
+    pub(crate) fn points_from_elsewhere(&self, copy: crate::dast::CopyKind) -> bool {
+        let holds = copy.unlinked() && self.list.count().is_some();
+        self.from.is_some() || self.extend.is_some() && !holds
     }
 
     /// The plan of a box, and of an element not planned: nothing.
@@ -355,6 +376,24 @@ impl ElemPlan {
         }
     }
 
+    /// The piece each iteration's item is, where a reference gives it
+    /// ([`RarePlan::piece_of`]).
+    pub(crate) fn piece_of(&self) -> &[Option<RefId>] {
+        self.rare.as_ref().map_or(&[], |r| &r.piece_of)
+    }
+
+    /// [`Self::piece_of`], to rewrite.
+    pub(crate) fn piece_of_mut(&mut self) -> &mut [Option<RefId>] {
+        self.rare.as_mut().map_or(&mut [], |r| &mut r.piece_of)
+    }
+
+    /// Sets [`Self::piece_of`].
+    pub(crate) fn set_piece_of(&mut self, pieces: Vec<Option<RefId>>) {
+        if pieces.iter().any(Option::is_some) || self.rare.is_some() {
+            self.rare.get_or_insert_default().piece_of = pieces;
+        }
+    }
+
     /// How many of the element's ports are public, for an element of
     /// `component_type`: its table's props and its list's points. None
     /// when only a build knows ([`ListLen::AsReferent`]).
@@ -378,11 +417,29 @@ impl ElemPlan {
     }
 }
 
+/// The display settings of which an element that writes one takes none of
+/// the other from elsewhere (`numberDisplay.js`), each with the other.
+pub(crate) const COUPLED_SETTINGS: [(&str, &str); 2] = [
+    ("displayDigits", "displayDecimals"),
+    ("displayDecimals", "displayDigits"),
+];
+
+/// The props of an answer, and of what may hold answers, that a copy made
+/// whole has from where it sits rather than from its referent, unless its
+/// source writes them (INHERITANCE-1.5; `correctness_where_shown`).
+pub(crate) const PLACED_SETTINGS: [&str; 4] = [
+    "showCorrectness",
+    "colorCorrectness",
+    "colorCorrectnessWritten",
+    "submitLabel",
+];
+
 /// The display props of a copy made whole from its referent
 /// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
 /// gives a source of their own rather than the referent's: a `hide` it is
 /// hidden by too (INHERITANCE-2.4, #3897), a setting it writes, a flag
-/// (`fixed`) it writes or the container it sits in does (#4746). None
+/// (`fixed`) it writes or the container it sits in does (#4746), one of
+/// [`PLACED_SETTINGS`] its place gives, and what is computed from such a setting (its `text`). None
 /// written as a text or echoed, which the views read as written; none that
 /// reads a port of the element's own past the referent's, which such a
 /// copy does not have, nor a value a change sets.
@@ -393,7 +450,8 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
         Source::Flow(Flow::Op(_, args)) => !args.iter().any(|a| matches!(a, Arg::Own(_))),
         _ => false,
     };
-    ty.prop_defs()
+    let mut own: Vec<usize> = ty
+        .prop_defs()
         .iter()
         .enumerate()
         .filter(|(pi, d)| {
@@ -405,7 +463,33 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
                 && plan.props.get(*pi).is_some_and(of_its_own)
         })
         .map(|(pi, _)| pi)
-        .collect()
+        .collect();
+    own.extend(PLACED_SETTINGS.iter().filter_map(|name| {
+        ty.prop_index(name).filter(|&pi| match plan.props.get(pi) {
+            Some(Source::Leaf(Leaf::GivenText(text))) => text.is_some(),
+            source => source.is_some_and(of_its_own),
+        })
+    }));
+    // Of digits and decimals, the one it does not write is its own too, not
+    // given: its source's would round it.
+    for (one, other) in COUPLED_SETTINGS {
+        if let (Some(one), Some(other)) = (ty.prop_index(one), ty.prop_index(other))
+            && own.contains(&other)
+            && !own.contains(&one)
+        {
+            own.push(one);
+        }
+    }
+    // What its table computes from one of those, planned as its own: its
+    // text and its LaTeX, rounded as it is.
+    let made: Vec<usize> = (ty.prop_defs().iter().enumerate())
+        .filter(|(pi, d)| {
+            d.computed_from(&own) && matches!(plan.props.get(*pi), Some(Source::Flow(Flow::Op(..))))
+        })
+        .map(|(pi, _)| pi)
+        .collect();
+    own.extend(made);
+    own
 }
 
 /// A stage of the compile, as recorded for the stage that made a box.
@@ -623,12 +707,22 @@ impl Template {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Checked {
     pub(crate) attrs: Vec<PortAttrs>,
-    /// The `numToSelect` of each select of the template, by element: a
-    /// document constant the check evaluated (ADR 0037).
-    pub(crate) picks: Vec<(ElemId, u32)>,
+    /// The `numToSelect` of each select of the template, by element, as the
+    /// check evaluated it (ADR 0037).
+    pub(crate) picks: Vec<(ElemId, PickCount)>,
     /// Which ports a build gives a slot (ADR 0123). Empty when it gives
     /// every port one, as an unpruned load does.
     pub(crate) kept: Kept,
+}
+
+/// How many options a select picks: as many everywhere, or up to `most`,
+/// which its scope and the document's variant decide (ADR 0129).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct PickCount {
+    pub(crate) most: u32,
+    /// Whether it may pick fewer: a build picks as many as the select's
+    /// `numItems` held in the build before.
+    pub(crate) varies: bool,
 }
 
 /// Which of a template's ports a build gives a slot (ADR 0123). A port
@@ -715,6 +809,15 @@ pub(crate) fn owner_node(node: NodeId, key: ElemKey) -> NodeId {
     if node != NodeId::NONE {
         node
     } else {
-        NodeId::new(0x8000_0000 | key.index() as u32)
+        NodeId::new(OWNER_BIT | key.index() as u32)
     }
+}
+
+/// Set on a node made of an element key ([`owner_node`]).
+const OWNER_BIT: u32 = 0x8000_0000;
+
+/// The key [`owner_node`] made `node` of; None for a node of the document.
+pub(crate) fn owner_key(node: NodeId) -> Option<ElemKey> {
+    (node != NodeId::NONE && node.get() & OWNER_BIT != 0)
+        .then(|| ElemKey::new(node.get() & !OWNER_BIT))
 }

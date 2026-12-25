@@ -140,8 +140,6 @@ pub(super) struct RandomProps {
     pub(super) probability: Wire,
 }
 
-/// How many values a sampler draws, from its literal count attribute
-/// `attr`: a whole number the list can hold.
 /// The most values a selection whose `numToSelect` is no literal holds:
 /// a capped list of this many, its live length the count (ADR 0129).
 pub(crate) const MAX_PICKS: usize = 32;
@@ -149,32 +147,53 @@ pub(crate) const MAX_PICKS: usize = 32;
 /// How many a selection draws from its count attribute `n`, a literal
 /// or a reference to a document constant (`Literal`): its count; or, for
 /// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
+/// (for a sampler, whose count may change after the load, as many as the
+/// document has had to read of a list, [`PlanCtx::live_cap`])
 /// and the attribute read as a value, the live length of a capped list,
 /// which the check makes sure is a constant of its scope (ADR 0129).
 pub(super) fn picks(
     ctx: &mut PlanCtx<'_, '_>,
     attr: &str,
     n: Result<f64>,
+    sampler: bool,
+    most: usize,
 ) -> Result<(usize, Option<Source>)> {
     match n {
-        Err(Error::Banned(why)) => match ctx.written_attr_nodes(attr) {
-            Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
-            None => Err(Error::Banned(why)),
-        },
-        n => Ok((draw_count(attr, n)?, None)),
+        Err(error @ (Error::Banned(_) | Error::BannedFor { .. })) => {
+            match ctx.written_attr_nodes(attr) {
+                Some(nodes) if sampler => Ok((ctx.live_cap(), Some(ctx.scalar_of(&nodes)?))),
+                Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
+                None => Err(error),
+            }
+        }
+        n => Ok((draw_count(attr, n, most)?, None)),
     }
 }
 
-pub(super) fn draw_count(attr: &str, n: Result<f64>) -> Result<usize> {
-    let n = n?;
-    if n < 0.0 || n.fract() != 0.0 || n > u8::MAX as f64 {
+/// How many values a sampler draws, from its literal count attribute
+/// `attr`, up to `most`, what the list can hold: one a reference gives is rounded
+/// as one written is (`Dast::round_counts`).
+pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usize> {
+    let n = crate::program::js_round(n?).max(0.0);
+    if n.is_nan() {
         return Err(Error::BadValue {
             attr: attr.into(),
             text: n.to_string(),
         });
     }
+    if n > most as f64 {
+        return Err(Error::Unsupported(format!("`{attr}` of more than {most}")));
+    }
     Ok(n as usize)
 }
+
+/// The most values one operator draws.
+pub(super) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
+
+/// The most values a `<sampleRandomNumbers>` draws, its count a literal:
+/// as many as its ports hold beside what else it plans
+/// ([`crate::limits::MAX_PORTS`]).
+pub(super) const MAX_SAMPLES: usize = 1000;
 
 /// The parameters of a sampler that some of its distributions read, each
 /// with those that do, as `type` spells them.
@@ -258,7 +277,35 @@ pub(super) fn plan_random(
         _ => None,
     };
     let mut reported = Vec::new();
-    let (dist, params, excludes) = match kind.as_deref().unwrap_or("uniform") {
+    // A parameter written as text that is no number: nothing can be drawn.
+    let of = kind.as_deref().unwrap_or("uniform");
+    let no_number = READ_BY
+        .iter()
+        .filter(|(name, kinds)| {
+            !matches!(
+                *name,
+                "means" | "standardDeviations" | "variances" | "weights" | "exclude"
+            ) && kinds.iter().any(|k| k.eq_ignore_ascii_case(of))
+        })
+        .find_map(|&(name, _)| Some((name, ctx.no_number_written(name)?)));
+    let (dist, params, excludes) = match of {
+        _ if let Some((at, (attr, text))) = no_number => {
+            ctx.unusable_parameters(
+                "cells-bad-attribute-value",
+                Some(at),
+                &format!("attribute '{attr}' cannot be '{text}': it takes a number, so nothing can be drawn"),
+                &[
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("wanted", "other".to_string()),
+                ],
+            );
+            (
+                Dist::Uniform,
+                vec![Source::absent(), Source::absent()],
+                Vec::new(),
+            )
+        }
         "uniform" => {
             let from = p.from.unwrap_or_else(|| Source::constant(0.0));
             let to = match p.to {
@@ -288,7 +335,7 @@ pub(super) fn plan_random(
                     &format!(
                         "<{tag} type=\"discreteUniform\">: its from, step, to and exclude leave no value to draw, so nothing can be drawn"
                     ),
-                    &[],
+                    &[("componentType", tag.to_string())],
                 );
                 // Draws of no distribution: blanks (DIAGNOSTICS-2.5).
                 (
@@ -567,16 +614,29 @@ pub(super) fn plan_draws_avoiding(
     // A count read from a math (a math input's) is the number it holds.
     let live = live.map(|source| {
         let source = ctx.as_number(&mut wiring, source);
-        wiring.hidden(source)
+        let count = wiring.hidden(source);
+        if on.resample.is_none() {
+            return count;
+        }
+        // A sampler's is rounded as a written one is (`draw_count`), and
+        // none where it is no number.
+        let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![count]));
+        let some = wiring.hidden(Source::computed_k(OpSpec::Max, whole, 0.0));
+        wiring.hidden(Source::computed_k(OpSpec::FiniteTo, some, 0.0))
     });
     if let Some(live) = live {
         wiring.set_live(live);
+        // More samples than it holds, and it is compiled to hold them, or
+        // the change that asked for them is refused.
+        if on.resample.is_some() {
+            wiring.caps(live, n, crate::components::operators::sort::MAX_READ_ITEMS);
+        }
     }
     if let Some(draw) = draw {
         let mut inputs = inputs.clone();
         inputs.extend(avoided);
         inputs.extend(live);
-        let op = VecOp::Draws {
+        let op = |n: usize| VecOp::Draws {
             dist,
             n: byte(n),
             n_exclude,
@@ -599,10 +659,20 @@ pub(super) fn plan_draws_avoiding(
                 draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, live]));
             }
         }
-        let mut args = vec![draw];
-        args.extend(&inputs);
-        let head = wiring.entry(0);
-        wiring.set_entries(ElemWiring::vector_from(head, op, args, &[]));
+        // As many at a time as one operator draws, each further lot from a
+        // seed of its own. (One of a live count reads at most a lot.)
+        let mut entries = Vec::with_capacity(n);
+        for (lot, from) in (0..n).step_by(DRAWS_AT_ONCE).enumerate() {
+            let seed = match lot {
+                0 => draw,
+                _ => wiring.hidden(Source::computed_k(OpSpec::Remix, draw, lot as f64)),
+            };
+            let mut args = vec![seed];
+            args.extend(&inputs);
+            let (head, op) = (wiring.entry(from), op((n - from).min(DRAWS_AT_ONCE)));
+            entries.extend(ElemWiring::vector_from(head, op, args, &[]));
+        }
+        wiring.set_entries(entries);
     }
     Ok((wiring, inputs))
 }
@@ -808,7 +878,7 @@ pub(super) use plan_random_sampler;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n)?;
+    let (n, live) = picks(ctx, "numToSelect", n, false, DRAWS_AT_ONCE)?;
     plan_random_sampler!(ctx, attrs, n, live, numToSelect, None)
 }
 
@@ -819,5 +889,5 @@ mod spec;
 /// How many numbers its record draws (`numToSelect`): a reference to it among
 /// a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count("numToSelect", Attrs::of(record).numToSelect).ok()
+    draw_count("numToSelect", Attrs::of(record).numToSelect, DRAWS_AT_ONCE).ok()
 }

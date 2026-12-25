@@ -42,7 +42,7 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // Its extrema (ADR 0061): its pieces', each on what of its domain
         // no earlier piece takes, and the ends between them.
-        xscale: by_planner,
+        xscale: by_planner { private },
         minima: by_planner { expr_when: minima },
         maxima: by_planner { expr_when: maxima },
         extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {
@@ -70,8 +70,10 @@ component! {
         // Its variable as one math cell, which `variables` lists.
         variablesExpr: by_planner,
         // What a numeric evaluation reads as its one piece: its pieces
-        // (`SymKind::PiecewisePieces`), an interpolated one's too.
-        evalExpr: by_planner,
+        // (`SymKind::PiecewisePieces`), an interpolated one's too, which
+        // its formula can't write. Rendered: the PreFigure conversion draws
+        // each on its domain.
+        evalExpr: by_planner { rendered },
         // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).

@@ -520,6 +520,10 @@ reference-no-referent = Ссылкэм ызыфигъазэрэр къэгъот
 
 reference-multiple-referents = Ссылкэм ызыфигъазэрэ зыбгъупш къэгъотыгъэ хъугъ: `{ $reference }`
 
+reference-names-nothing = Ссылкэм ызыфигъазэрэр къэгъотыгъэ хъугъэп: `{ $reference }`
+
+reference-names-several = Ссылкэм ызыфигъазэрэ зыбгъупш къэгъотыгъэ хъугъ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-м и { $attribute } атрибут иформат мытэрэз.

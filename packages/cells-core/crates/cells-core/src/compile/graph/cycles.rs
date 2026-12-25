@@ -53,6 +53,7 @@ pub(crate) fn check_cycles(
     check_loops(g, c)?;
     check_number_counts(g, c)?;
     check_gates(g, c)?;
+    check_copies(c)?;
     Ok(CycleFindings {
         // A case shown may decide another's: a pass each at most.
         structural_depth: findings.structural_depth + g.gates.len() as u32,
@@ -118,6 +119,190 @@ fn check_number_counts(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Re
         }
     }
     Ok(())
+}
+
+/// A copy of itself, by its name or through others
+/// (`<math name="a" copy="$a"/>`): it reads no cell of its own, since a
+/// copy holds what its source is given, so the graph has no loop.
+fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
+    let tpls = &c.plans.templates;
+    // What `e` is a copy of, where a name alone says it.
+    let source = |(t, e): (TemplateId, ElemId)| -> Option<(TemplateId, ElemId)> {
+        let p = &c.plans.refs[tpls[t.index()].plan(e).extend?.index()];
+        let mut at = t;
+        for _ in 0..p.hops {
+            at = tpls[at.index()].parent?.0;
+        }
+        match p.steps[..] {
+            [Step::Elem(x)] if p.entries.is_empty() && p.then.is_none() => Some((at, x)),
+            _ => None,
+        }
+    };
+    let mut done: crate::fx::HashSet<(TemplateId, ElemId)> = Default::default();
+    let mut chain = Vec::new();
+    for t in TemplateId::below(tpls.len()) {
+        for e in ElemId::below(tpls[t.index()].view().rows().count()) {
+            // Most are no copy, and end no chain of one.
+            if source((t, e)).is_none() {
+                continue;
+            }
+            chain.clear();
+            let mut at = Some((t, e));
+            while let Some(k) = at {
+                if let Some(from) = chain.iter().position(|&x| x == k) {
+                    let on_loop = &chain[from..];
+                    let rows = || on_loop.iter().map(|&(t, e)| tpls[t.index()].row(e));
+                    let written = |n: &NodeId| *n != NodeId::NONE;
+                    let mut boxes: Vec<NodeId> = rows().map(|r| r.node).filter(written).collect();
+                    let named = rows().find(|r| written(&r.node));
+                    let named = named.or_else(|| rows().next()).expect("a loop has one");
+                    let label = elem_label(c.dast, named);
+                    let reference = |&(t, e): &(TemplateId, ElemId)| {
+                        let p = tpls[t.index()].plan(e).extend?;
+                        Some(c.plans.refs[p.index()].node).filter(written)
+                    };
+                    let mut marks: Vec<NodeId> = on_loop.iter().filter_map(reference).collect();
+                    marks.order();
+                    marks.dedup();
+                    let node = (!boxes.is_empty()).then(|| boxes.remove(0));
+                    let error = if marks.is_empty() {
+                        Error::Cycle(label)
+                    } else {
+                        Error::CycleAt {
+                            label,
+                            marks,
+                            boxes,
+                        }
+                    };
+                    return Err(Failure { error, node });
+                }
+                if !done.insert(k) {
+                    break;
+                }
+                chain.push(k);
+                at = source(k);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The node the author wrote for component `k`: its own, else that of the
+/// nearest element around it that has one.
+pub(super) fn written_around(c: CompiledRef<'_>, g: &TemplateGraph, k: Comp) -> Option<NodeId> {
+    let mut at = Some(k);
+    while let Some(comp) = at {
+        let (t, e) = match comp {
+            Comp::Made(m) => {
+                let made = &g.made[m as usize];
+                at = made.owner.or_else(|| {
+                    let (t, e) = c.plans.templates[made.template.index()].parent?;
+                    Some(Comp::Elem(t, e))
+                });
+                continue;
+            }
+            Comp::Elem(t, e) => (t, e),
+        };
+        let tpl = &c.plans.templates[t.index()];
+        let row = tpl.row(e);
+        if !row.node.is_none() {
+            return Some(row.node);
+        }
+        at = match row.name_scope {
+            scope if scope != ROOT_SCOPE && scope != e => Some(Comp::Elem(t, scope)),
+            _ => tpl.parent.map(|(t, e)| Comp::Elem(t, e)),
+        };
+    }
+    None
+}
+
+/// Whatever reads the entries of a `<sort>` or a `<shuffle>` of components
+/// (LISTS-2.5) as values, its own copies aside: those are the positions the
+/// components are written at, which no author's value is. Refused at the
+/// element that reads them, whichever way it came to.
+pub(crate) fn check_component_orders(
+    g: &TemplateGraph,
+    c: CompiledRef<'_>,
+) -> std::result::Result<(), Failure> {
+    let orders = |k: Comp| match k {
+        Comp::Elem(t, e) => {
+            let tpl = &c.plans.templates[t.index()];
+            tpl.plan(e).keeps_children
+                && (tpl.row(e).component_type)
+                    .resolve_prop("componentOrder")
+                    .is_some()
+        }
+        Comp::Made(_) => false,
+    };
+    let shows = |k: Comp| match k {
+        Comp::Elem(t, e) => {
+            let ty = c.plans.templates[t.index()].row(e).component_type;
+            ty.container()
+        }
+        Comp::Made(_) => false,
+    };
+    // A repeat over one alone, which the plan lets by where each reference
+    // to its item goes on to a name (CHOICES-1.5).
+    let iterates = |k: Comp| {
+        written_around(c, g, k)
+            .and_then(|n| c.dast.attr_peek(n, "for"))
+            .is_some_and(|a| matches!(c.dast.attr_children(a), [one] if c.dast.is_macro(*one)))
+    };
+    let mut positions: Vec<bool> = Vec::new();
+    for comp in &g.comps {
+        let Some((t, e)) = comp.elem else { continue };
+        if !orders(Comp::Elem(t, e)) {
+            continue;
+        }
+        positions.resize(g.nodes.len(), false);
+        let (shape, n) = (comp.shape(), comp.n_public as usize);
+        for k in 1..=shape.list_len(n) {
+            if let Some(pi) = shape.list_slot(n, k, 0) {
+                positions[g.port(t, e, pi).index()] = true;
+            }
+        }
+    }
+    if positions.is_empty() {
+        return Ok(());
+    }
+    // A value a read goes through holds them too: found by going over the
+    // nodes until no more is.
+    loop {
+        let mut more = false;
+        for u in 0..g.nodes.len() {
+            let read = |v: &GraphNode| positions[v.index()];
+            if positions[u] || !g.reads(GraphNode::from_index(u)).iter().any(read) {
+                continue;
+            }
+            let owner = match g.nodes[u].kind {
+                NodeKind::Read => None,
+                NodeKind::Port { elem, .. } => Some(Comp::Elem(g.nodes[u].template, elem)),
+                NodeKind::Made { made, .. } => Some(Comp::Made(made)),
+            };
+            match owner {
+                Some(k) if !orders(k) && !shows(k) && !iterates(k) => {
+                    let error = Error::Unsupported(
+                        "a <sort> or <shuffle> of components read where values are".into(),
+                    );
+                    return Err(Failure {
+                        error,
+                        node: written_around(c, g, k),
+                    });
+                }
+                // Its own order, read from its entries.
+                Some(k) if orders(k) => {}
+                // What shows its content (a cell, a title) shows the
+                // components: refused where its text is read as a value.
+                _ => {
+                    positions[u] = true;
+                    more = true;
+                }
+            }
+        }
+        if !more {
+            return Ok(());
+        }
+    }
 }
 
 /// A cycle named by component `k`, failing on the node the author wrote
@@ -289,11 +474,15 @@ fn check_counts(
         };
         if !adj[ri].is_empty() && node != NodeId::NONE {
             let name = comp_label(c, g, Comp::Elem(rt, re));
-            findings.warnings.push(Diagnostic::warning(
+            let mut warning = Diagnostic::warning(
                 "cells-repeat-count-reads-iterations",
                 Some(node),
-                format!("repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"),
-            ));
+                format!(
+                    "repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"
+                ),
+            );
+            warning.args = crate::diagnostics::texts(vec![("depth", d.to_string())]);
+            findings.warnings.push(warning);
         }
     }
     Ok(findings)
@@ -435,7 +624,7 @@ fn loop_failure(g: &TemplateGraph, c: CompiledRef<'_>, members: &[GraphNode]) ->
     // The first member made that is a named component's port, else any
     // component's.
     let mut by_order = members.to_vec();
-    by_order.sort_unstable();
+    by_order.order();
     let comp = |n: GraphNode| comp_of_node(g, n);
     let named = |n: &&GraphNode| comp(**n).is_some_and(|(k, _)| comp_name(c, k).is_some());
     let at = by_order
@@ -504,7 +693,7 @@ fn loop_references(
             (Comp::Made(_), _) => None,
         })
         .collect();
-    elems.sort_unstable();
+    elems.order();
     elems.dedup();
     let d = c.dast;
     // Each macro node's plan.
@@ -669,14 +858,14 @@ fn loop_references(
         holders.retain(|&(d, _)| !d);
     }
     let mut marks: Vec<NodeId> = marks.into_iter().map(|(_, m)| m).collect();
-    marks.sort_unstable_by_key(|m| order.get(m).copied().unwrap_or(usize::MAX));
+    marks.order_by_key(|m| order.get(m).copied().unwrap_or(usize::MAX));
     marks.dedup();
     // Where the loop is marked, what the marks are written on is boxed,
     // and the rest renders (NAMES-1.7, DIAGNOSTICS-2.5): a section whose
     // number a case's condition reads is shown, the case boxed.
     if !marks.is_empty() {
         let mut holders: Vec<NodeId> = holders.into_iter().map(|(_, n)| n).collect();
-        holders.sort_unstable_by_key(|n| order.get(n).copied().unwrap_or(usize::MAX));
+        holders.order_by_key(|n| order.get(n).copied().unwrap_or(usize::MAX));
         holders.dedup();
         return (marks, holders);
     }

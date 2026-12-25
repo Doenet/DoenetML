@@ -46,7 +46,7 @@ mod rows;
 mod signature;
 mod walk;
 
-pub(crate) use cycles::{CycleFindings, check_cycles};
+pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
 pub(crate) use refuse::{refuse_warnings, written_maths};
@@ -451,8 +451,15 @@ pub(crate) struct TemplateGraph {
     /// reference elsewhere hides by, which the view reads wherever the
     /// list is ([`Stamp::view_reads_hides`]).
     pub(crate) view_reads: Vec<GraphNode>,
-    /// The binary operators lowered from the author's math, in the order
-    /// lowered, which define orients.
+    /// Each literal index a reference asks a pick of a select by, which
+    /// the check holds to the most the select picks (DIAGNOSTICS-2.7).
+    pub(crate) pick_indexes: Vec<(ChoiceId, i64, RefId)>,
+    /// Each literal index a reference asks an entry of a list of a live
+    /// length by, with the list and the node of its length: held so too
+    /// where a selection draws the list.
+    pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
+    /// The operators lowered from the author's math, in the order lowered,
+    /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.
@@ -665,6 +672,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
             ..Default::default()
         },
         iface: FxMap::default(),
+        index_stand_ins: Vec::new(),
         picks: FxMap::default(),
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
@@ -675,15 +683,16 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         pending: Vec::new(),
         collects: Vec::new(),
         point_lists: Vec::new(),
+        point_copies: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
         collects_done: false,
         waiting: Vec::new(),
+        rows_waiting: Vec::new(),
         picked: Vec::new(),
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
         entry_flags: Vec::new(),
-        step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
         missing: None,
         x: Arena::default(),
@@ -703,6 +712,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         engine: None,
         need: None,
         walk_need: (Vec::new(), false),
+        items: Items::default(),
     };
     // A node per port of every template stamped once, about the slots the
     // plans sealed, with a tenth to spare (the read nodes a reference makes
@@ -723,12 +733,24 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
     (s.g, s.failure)
 }
 
+/// How a stand-in chooses by an index from a value: the label of a read of
+/// the index, that of a read of an item, and whether it names none.
+#[derive(Clone, Copy)]
+struct IndexBy<'a> {
+    index_label: &'a [Coord],
+    label: &'a [Coord],
+    none: GraphNode,
+}
+
 /// The stamping's state.
 pub(super) struct Stamp<'c> {
     pub(super) c: CompiledRef<'c>,
     pub(super) g: TemplateGraph,
     /// Each interface stand-in, by (choice, position among the names used).
     pub(super) iface: FxMap<(ChoiceId, usize), u32>,
+    /// Each stand-in for whichever item an index from a value names, with
+    /// that index, the label of a read of it and that of a read of an item.
+    pub(super) index_stand_ins: Vec<(u32, GraphNode, Label, Label)>,
     /// Each whole pick's stand-in, by select.
     pub(super) picks: FxMap<ChoiceId, u32>,
     /// By the choose of what a cell indexes, a value of several symbolic
@@ -752,6 +774,9 @@ pub(super) struct Stamp<'c> {
     /// The collects and point lists to expand, in the order stamped.
     pub(super) collects: Vec<(TemplateId, ElemId)>,
     pub(super) point_lists: Vec<(TemplateId, ElemId)>,
+    /// Each made copy of a point list whose points are another's, and
+    /// that list, as the build's `point_copies`.
+    pub(super) point_copies: Vec<(u32, Comp, TemplateId)>,
     /// A collect's or point list's children, once expanded.
     pub(super) elem_children: FxMap<(TemplateId, ElemId), Vec<Comp>>,
     /// What each expanded collect gathered (its copies) and whether its
@@ -762,6 +787,9 @@ pub(super) struct Stamp<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
+    /// The lists with an entry that names an item a collect gathers
+    /// (`gathered_row_givers`).
+    pub(super) rows_waiting: Vec<(TemplateId, ElemId)>,
     /// The choices whose pick a `$ref` child names (`$s` of a select): the
     /// build hides the copy with the choice, so it reads its `hide`.
     pub(super) picked: Vec<Comp>,
@@ -772,9 +800,6 @@ pub(super) struct Stamp<'c> {
     /// Each flag a collect holds an entry it gathered by, with the
     /// entry's ports it spares ([`Plans::collect_flags`]).
     pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,
-    /// Each step of a type with a step gate (ADR 0062): the component
-    /// whose step it is, and its gate, as a build has them.
-    pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.
@@ -827,6 +852,19 @@ pub(super) struct Stamp<'c> {
     /// The walk being resolved: its conditions so far, and whether it
     /// went through a cell index.
     pub(super) walk_need: (Vec<Cond>, bool),
+    /// The items the walk being resolved names by an iteration's position.
+    pub(super) items: Items,
+}
+
+/// What a walk names by an iteration's position among things written one by
+/// one (a collect's), where one iteration stands for all.
+#[derive(Default)]
+pub(super) struct Items {
+    /// The one to walk to instead of the iteration's own, each in turn
+    /// (`Stamp::over_items`).
+    pub(super) at: Option<usize>,
+    /// How many the walk named one of.
+    pub(super) count: usize,
 }
 
 /// Stamping: every live template stamped once in the abstract, a node per port,
@@ -867,6 +905,10 @@ impl<'c> Stamp<'c> {
             let row = self.c.plans.templates[t.index()].row(e);
             if row.name != StrId::NONE {
                 return self.c.dast.strings.get(row.name).trim().to_string();
+            }
+            // The repeat over a select's picks is that select, to an author.
+            if row.node.is_none() && row.component_type == ComponentType::repeat_over_picks() {
+                return "<select>".to_string();
             }
         }
         format!(
@@ -974,7 +1016,69 @@ impl<'c> Stamp<'c> {
         start.push(list.len() as u32);
         g.read_start = start;
         g.read_list = list;
+        if let Some(failure) = self.gathers_itself() {
+            self.failure.get_or_insert(failure);
+            return;
+        }
         self.place_comps();
+    }
+
+    /// The failure at a collect that gathers what holds it (a `<collect
+    /// componentType="row">` in a table in one of those rows): a copy
+    /// holds copies of what its original does, the collect's again among
+    /// them, without end (NAMES-1.7).
+    fn gathers_itself(&self) -> Option<Failure> {
+        let whole = |c: Comp| self.component_type(c).def().flags.gathered_whole;
+        // From copy to copy, through what each holds.
+        let mut done: crate::fx::HashSet<Comp> = Default::default();
+        for &start in self.copy_origin.keys().filter(|&&c| whole(c)) {
+            // Each component on the way down, with what of it is left.
+            let mut path: Vec<(Comp, Vec<Comp>)> = Vec::new();
+            let mut next = Some(start);
+            loop {
+                if let Some(c) = next.take() {
+                    if let Some(from) = path.iter().position(|&(x, _)| x == c) {
+                        // A bare reference to a collect stands for it.
+                        let on_loop: Vec<&Elem> = (path[from..].iter().rev())
+                            .filter_map(|&(x, _)| match x {
+                                Comp::Made(m) => self.g.made[m as usize].gathers_of,
+                                x => Some(x),
+                            })
+                            .filter_map(|x| match x {
+                                Comp::Elem(t, e) => Some(self.c.plans.templates[t.index()].row(e)),
+                                Comp::Made(_) => None,
+                            })
+                            .collect();
+                        let row = (on_loop.iter())
+                            .find(|r| matches!(r.body, Body::Collect { .. }))
+                            .or(on_loop.first());
+                        return Some(Failure {
+                            error: Error::Cycle(
+                                row.map_or_else(String::new, |r| elem_label(self.c.dast, r)),
+                            ),
+                            node: row.map(|r| r.node).filter(|&n| n != NodeId::NONE),
+                        });
+                    }
+                    if done.insert(c) {
+                        let mut kids = self.children(c);
+                        if whole(c)
+                            && let Some(&of) = self.copy_origin.get(&c)
+                        {
+                            kids.extend(self.children(of));
+                        }
+                        path.push((c, kids));
+                    }
+                }
+                let Some((_, left)) = path.last_mut() else {
+                    break;
+                };
+                next = left.pop();
+                if next.is_none() {
+                    path.pop();
+                }
+            }
+        }
+        None
     }
 
     /// Every component, with where it is placed: rendered when the walk
@@ -986,8 +1090,8 @@ impl<'c> Stamp<'c> {
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
-        let mut stack = vec![(root, false, false)];
-        while let Some((c, in_graph, sticky)) = stack.pop() {
+        let mut stack = vec![(root, false, false, false)];
+        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not.
@@ -1005,17 +1109,19 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
-            if !in_graph && ty.def().flags.value_in_text {
+            if (!in_graph || notation) && ty.def().flags.value_in_text {
                 as_value.insert(c, true);
             }
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
+            // Math notation holds what a graph draws, by its value.
+            let notation = notation || ty.is_notation();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || notation;
             let sticky = sticky || ty.is_sticky_group();
             for k in self.children(c) {
-                stack.push((k, in_graph, sticky));
+                stack.push((k, in_graph, notation, sticky));
             }
             // A collect's copy of a container holds copies of what its
             // original does, which the build makes: they are drawn, reading
@@ -1024,7 +1130,7 @@ impl<'c> Stamp<'c> {
                 && let Some(&of) = self.copy_origin.get(&c)
             {
                 for k in self.children(of) {
-                    stack.push((k, in_graph, sticky));
+                    stack.push((k, in_graph, notation, sticky));
                 }
             }
         }
@@ -1107,34 +1213,52 @@ impl<'c> Stamp<'c> {
         self.g.comps = comps;
     }
 
-    /// The view reads the echoes of what is drawn that are given
-    /// (`ComponentType::echoes_sent_if_given`).
+    /// The view reads the echoes of what is drawn whose attribute the
+    /// document writes with a reference (`Plans::gives_setting`).
     fn view_reads_echoes(
         &mut self,
         placed: &FxMap<Comp, (bool, bool)>,
         as_value: &FxMap<Comp, bool>,
     ) {
         let plans = self.c.plans;
-        if plans.echoes.is_empty() {
+        if plans.given_settings.is_empty() {
             return;
         }
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
-            if !placed.contains_key(&c) && !as_value.contains_key(&c) {
+            // One boxed after it was planned has none of its ports.
+            if self.component_type(c).plays(Role::Refused) {
                 continue;
             }
             let node = plans.templates[t.index()].row(e).node;
-            for (op, when) in self.component_type(c).echoes_sent_if_given() {
+            for op in self.component_type(c).echoed_settings() {
                 if let Some(&port) = plans.echoes.get(&(node, op)) {
                     let echo = self.g.port(t, e, port.index());
-                    if when.is_output(match &self.g.defs[echo.index()] {
-                        Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
-                        _ => None,
-                    }) {
+                    if !matches!(self.g.defs[echo.index()], Def::Const(_)) {
                         self.g.view_reads.push(echo);
                     }
                 }
+            }
+            let ty = self.component_type(c);
+            // One in no table is read through a copy of what writes it too,
+            // drawn or not (`Document::attr_through`).
+            for (op, row) in crate::components::derived::echoes_of(ty) {
+                if plans.gives_setting(row.name)
+                    && let Some(&port) = plans.echoes.get(&(node, op))
+                {
+                    let echo = self.g.port(t, e, port.index());
+                    self.g.view_reads.push(echo);
+                }
+            }
+            if !placed.contains_key(&c) && !as_value.contains_key(&c) {
+                continue;
+            }
+            for pi in
+                (0..self.n_public(c)).filter(|&pi| ty.echoes_setting(pi, &plans.given_settings))
+            {
+                let echo = self.slot(c, pi);
+                self.g.view_reads.push(echo);
             }
         }
     }
@@ -1228,7 +1352,7 @@ impl<'c> Stamp<'c> {
                 Body::Choice(cid) => self.choice(t, e, cid),
                 Body::Collect { .. } => self.collects.push((t, e)),
                 _ if row.component_type.holds_list_points()
-                    && tpl.plan(e).points_from_elsewhere() =>
+                    && tpl.plan(e).points_from_elsewhere(row.copy) =>
                 {
                     self.point_lists.push((t, e))
                 }
@@ -1270,6 +1394,15 @@ impl<'c> Stamp<'c> {
     fn choice(&mut self, t: TemplateId, e: ElemId, cid: ChoiceId) {
         let def = &self.c.plans.choices[cid.index()];
         let (reactive, branches) = (def.reactive, def.branches.clone());
+        // A select whose count a value gives picks as many as the value is
+        // once built (`Structure::lengths`).
+        if !reactive
+            && def.num_to_select.is_none()
+            && let Some(pi) = self.component_type(Comp::Elem(t, e)).prop_index("numItems")
+        {
+            let count = self.g.port(t, e, pi);
+            self.g.view_reads.push(count);
+        }
         let mut cases = Vec::new();
         for b in branches {
             if reactive {
@@ -1371,20 +1504,10 @@ impl<'c> Stamp<'c> {
         members: Vec<Comp>,
         owner: Comp,
     ) -> u32 {
-        // Members of other types (a choice's cases joined, ADR 0076 §5)
-        // are read by prop name, so the stand-in has its type's props.
-        let n = if members
-            .iter()
-            .all(|&m| self.component_type(m) == component_type)
-        {
-            members
-                .iter()
-                .map(|&m| self.n_public(m))
-                .max()
-                .unwrap_or(component_type.prop_defs().len())
-        } else {
-            component_type.prop_defs().len()
-        };
+        let of: Vec<_> = (members.iter())
+            .map(|&m| (self.shape(m), self.n_public(m)))
+            .collect();
+        let n = ListShape::new(component_type, None).stand_in_props(&of);
         let first = members.first().copied();
         let w = self.make(component_type, t, n, MadeKind::StandIn { members });
         self.g.made[w as usize].owner = Some(owner);
@@ -1399,6 +1522,11 @@ impl<'c> Stamp<'c> {
     /// `choice`, a conditional content's, or with none only reads them
     /// (a select built with every option).
     pub(super) fn stand_in_sources(&mut self, w: u32, choice: Option<GraphNode>) {
+        self.stand_in_sources_by(w, choice.map(|c| (c, None)));
+    }
+
+    /// [`Self::stand_in_sources`], or by an index from a value (`by`).
+    fn stand_in_sources_by(&mut self, w: u32, choice: Option<(GraphNode, Option<IndexBy<'_>>)>) {
         let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
             unreachable!("a stand-in")
         };
@@ -1413,7 +1541,7 @@ impl<'c> Stamp<'c> {
                     // A symbolic stand-in's expression, from a member whose
                     // value is a number (a lowered math, or a number): that
                     // number as an expression, so a math leaf reading it
-                    // has the number.
+                    // has the number, or its text as written.
                     if symbolic && Some(port) == expr && !self.is_symbolic(m) {
                         let mt = self.component_type(m);
                         return match mt
@@ -1423,6 +1551,9 @@ impl<'c> Stamp<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
+                                if let Some(form) = self.lowered_form(value, t, &[]) {
+                                    return form;
+                                }
                                 self.op(
                                     t,
                                     OpSpec::Sym(SymKind::NumberAsMath {
@@ -1438,6 +1569,7 @@ impl<'c> Stamp<'c> {
                     match self.member_cell(Comp::Made(w), m, port) {
                         SameCell::At(q) => self.slot(m, q),
                         SameCell::PastHidden => self.constant(1.0),
+                        SameCell::Is(v) => self.constant(v as f64),
                         SameCell::Past => self.missing(),
                     }
                 })
@@ -1461,7 +1593,25 @@ impl<'c> Stamp<'c> {
                     self.g.select_reads.insert(s, branch.clone());
                     self.reading(&branch, t)
                 }
-                Some(choice) => {
+                // By an index from a value: in chunks where it chooses among
+                // more than one choose reads, and what it names nothing by.
+                Some((index, Some(by))) => {
+                    let chosen =
+                        self.choose_over(index, by.index_label, &branch, by.label, false, t);
+                    let c = Comp::Made(w);
+                    let hides = self.shape(c).hide_slots(self.n_public(c));
+                    Def::Alias(if ty.live_len() == Some(port) {
+                        let one = self.constant(1.0);
+                        let which = self.op(t, OpSpec::Add, vec![by.none, one]);
+                        self.choose_over(which, &[], &[chosen, one], &[], false, t)
+                    } else if hides.skip(1).any(|h| h == port) {
+                        let hidden = self.op(t, OpSpec::Truthy, vec![chosen]);
+                        self.op(t, OpSpec::Max, vec![hidden, by.none])
+                    } else {
+                        chosen
+                    })
+                }
+                Some((choice, None)) => {
                     let n = byte(members.len());
                     let inputs = std::iter::once(choice).chain(branch).collect();
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
@@ -1484,8 +1634,58 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The stand-ins of choices whose branches hold copies of a list, made
+    /// before a copy had its referent's length, as long as those are, as the
+    /// build has them (`<case><list extend="$l"/></case>`, #4273). Before
+    /// anything names one, as one that grows has other nodes.
+    fn size_choice_lists(&mut self) {
+        let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
+        stand_ins.order();
+        for (_, w) in stand_ins {
+            let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
+                continue;
+            };
+            let ty = self.g.made[w as usize].component_type;
+            let mut copies = false;
+            for &m in &members {
+                if let Comp::Elem(t, e) = m
+                    && self.component_type(m) == ty
+                {
+                    let tpl = &self.c.plans.templates[t.index()];
+                    if tpl.plan(e).list == ListLen::AsReferent {
+                        self.context = tpl.row(e).node;
+                        copies |= self.place_list_copy(t, e, &mut Vec::new());
+                    }
+                }
+            }
+            if !copies || members.iter().any(|&m| self.component_type(m) != ty) {
+                continue;
+            }
+            let n = members.iter().map(|&m| self.n_public(m)).max().unwrap_or(0);
+            let made = &self.g.made[w as usize];
+            if n > made.n_public {
+                let (t, base) = (made.template, GraphNode::from_index(self.g.nodes.len()));
+                for port in 0..n {
+                    let port = port as u32;
+                    self.node(t, NodeKind::Made { made: w, port });
+                }
+                let made = &mut self.g.made[w as usize];
+                let (old, len) = (made.base, made.n_public);
+                (made.base, made.n_public) = (base, n);
+                // What it had is read by nothing.
+                for port in 0..len {
+                    self.set(old.offset(port), Def::Alias(base.offset(port)));
+                }
+            }
+            if let Some(&first) = members.first() {
+                self.copy_shape(Comp::Made(w), first);
+            }
+        }
+    }
+
     /// Everything after stamping, in resolve's order.
     fn resolve_all(&mut self) {
+        self.size_choice_lists();
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
@@ -1516,10 +1716,16 @@ impl<'c> Stamp<'c> {
         for (t, id) in waiting_refs {
             self.place(t, id);
         }
+        self.gathered_row_givers();
         for i in 0..self.point_lists.len() {
             let (t, e) = self.point_lists[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
             self.expand_point_list(t, e);
+        }
+        for (m, list, t) in std::mem::take(&mut self.point_copies) {
+            let copies = self.children(list).into_iter();
+            let copies = copies.map(|orig| self.copy_of(orig, t)).collect();
+            self.g.made[m as usize].children = copies;
         }
         for &(t, id, _) in pending.iter().filter(|p| p.2) {
             self.place(t, id);
@@ -1540,7 +1746,7 @@ impl<'c> Stamp<'c> {
     /// content's choose by its choice.
     fn choice_sources(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort_unstable();
+        stand_ins.order();
         for ((cid, _), w) in stand_ins {
             let def = &self.c.plans.choices[cid.index()];
             let (t, e) = def.at;
@@ -1550,6 +1756,23 @@ impl<'c> Stamp<'c> {
                 .filter(|_| def.reactive)
                 .map(|pi| self.g.port(t, e, pi));
             self.stand_in_sources(w, choice);
+        }
+        for (w, index, index_label, label) in std::mem::take(&mut self.index_stand_ins) {
+            let MadeKind::StandIn { members } = &self.g.made[w as usize].kind else {
+                unreachable!("a stand-in")
+            };
+            let n = members.len();
+            let t = self.g.made[w as usize].template;
+            let ones = vec![self.constant(1.0); n];
+            let one = self.choose_over(index, &index_label, &ones, &[], false, t);
+            let some = self.op(t, OpSpec::IsFinite, vec![one]);
+            let none = self.op(t, OpSpec::Not, vec![some]);
+            let by = IndexBy {
+                index_label: &index_label,
+                label: &label,
+                none,
+            };
+            self.stand_in_sources_by(w, Some((index, Some(by))));
         }
     }
 
@@ -1797,6 +2020,10 @@ impl<'c> Stamp<'c> {
                         Def::Const(Known::of(f64::NAN))
                     }
                 }
+                Flow::WrittenEntry(id) => match self.sym_source(*id, Post::None, t) {
+                    Def::Const(k) if k.get().is_none() => Def::Given(Known::NONE),
+                    def => def,
+                },
                 // A tuple's entry: as the build places it.
                 Flow::MathEntry(id) => {
                     if self.port_type(t, e, pi) == PortType::Math {
@@ -1822,7 +2049,10 @@ impl<'c> Stamp<'c> {
                     } else if self.port_type(t, e, numeric.index()) == PortType::Text {
                         // As the build: the number a text writes.
                         let text = self.g.port(t, e, numeric.index());
-                        let op = SymKind::TextAsNumber { nan: false };
+                        let op = SymKind::TextAsNumber {
+                            nan: false,
+                            latex: false,
+                        };
                         Def::op(GraphOp::Spec(OpSpec::Sym(op)), vec![text])
                     } else {
                         Def::Alias(self.g.port(t, e, numeric.index()))
@@ -1897,10 +2127,11 @@ impl<'c> Stamp<'c> {
                 };
                 if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
-                    let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
+                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry), vec![expr, k]);
                     self.label(s, expr, &label);
-                    // A coordinate is a number.
-                    return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
+                    // Its number, or the symbol that shows it, as the build
+                    // reads it.
+                    return (self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![s]), None);
                 }
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first, as the build reads it.
@@ -1939,7 +2170,10 @@ impl<'c> Stamp<'c> {
                 if let &[Some(node)] = nodes.as_slice()
                     && let Some(expr) = self.math_target(node)
                 {
-                    return (self.op(t, OpSpec::Sym(SymKind::Count), vec![expr]), None);
+                    return (
+                        self.op(t, OpSpec::Sym(SymKind::CoordCount), vec![expr]),
+                        None,
+                    );
                 }
                 let n = self.constant(nodes.len() as f64);
                 (Some(n), label)
@@ -1950,21 +2184,60 @@ impl<'c> Stamp<'c> {
                 (node, label)
             }
             Arg::Ref(p, Sel::Port(k)) => {
-                let (at, _, label) = self.resolve(p, t);
                 // A referent without the port (one of another type, which
                 // its extend has failed for) gives the missing value.
-                let node = match at {
-                    walk::At::Missing => None,
-                    at => self
-                        .single_component(at)
-                        .filter(|&c| self.has_port(c, k as usize))
-                        .map(|c| self.slot(c, k as usize)),
-                };
-                (node, label)
+                self.over_items_one(t, &|this| {
+                    let (at, _, label) = this.resolve(p, t);
+                    let node = match at {
+                        walk::At::Missing => None,
+                        at => this
+                            .single_component(at)
+                            .filter(|&c| this.has_port(c, k as usize))
+                            .map(|c| this.slot(c, k as usize)),
+                    };
+                    (node, label)
+                })
             }
         };
         let target = self.or_missing(target);
         (target, Some(label))
+    }
+
+    /// `node`, which port `pi` of element `e` of template `t` reads with
+    /// `label`; or, where the port is the expression of a copy that may be
+    /// of one, and `node` that of a math that is a number: that number as an
+    /// expression, as the build has it (`Expander::as_expr`).
+    pub(super) fn as_expr(
+        &mut self,
+        node: GraphNode,
+        (t, e): (TemplateId, ElemId),
+        pi: usize,
+        label: &Label,
+    ) -> GraphNode {
+        let reader = Comp::Elem(t, e);
+        let expr = |this: &Self, c: Comp| this.component_type(c).prop_index("expr");
+        let Some((of, at)) = self.comp_of(node) else {
+            return node;
+        };
+        if expr(self, reader) != Some(pi)
+            || !self.is_symbolic(reader)
+            || expr(self, of) != Some(at)
+            || self.is_symbolic(of)
+        {
+            return node;
+        }
+        let ty = self.component_type(of);
+        let Some(value) = ty.default_prop().and_then(|dp| ty.prop_index(dp)) else {
+            return node;
+        };
+        let value = self.slot(of, value);
+        let spec = OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic: true,
+        });
+        let math = self.op(t, spec, vec![value]);
+        self.label(math, value, label);
+        math
     }
 
     /// The one node plan `p` names from template `t`, read by port `pi` of
@@ -2062,11 +2335,11 @@ impl<'c> Stamp<'c> {
         }
     }
 
-    /// Whether component `c` is an element that writes a `hide`.
-    pub(super) fn writes_hide(&self, c: Comp) -> bool {
+    /// Whether component `c` is an element that writes attribute `name`.
+    pub(super) fn writes(&self, c: Comp, name: &str) -> bool {
         let Comp::Elem(t, e) = c else { return false };
         let node = self.c.plans.templates[t.index()].row(e).node;
-        !node.is_none() && self.c.dast.attr_peek(node, "hide").is_some()
+        !node.is_none() && self.c.dast.attr_peek(node, name).is_some()
     }
 
     /// The layout of component `c`'s list: its type's, with the entries
@@ -2080,9 +2353,12 @@ impl<'c> Stamp<'c> {
     }
 
     /// Copy `referent`'s own entries, if it decides them, to `c`, which
-    /// takes its ports.
+    /// takes its ports. A stand-in of one value (of a selection of one)
+    /// has no entries to be of a kind.
     pub(super) fn copy_shape(&mut self, c: Comp, referent: Comp) {
-        if let Some(own) = self.shape(referent).own {
+        if let Some(own) = self.shape(referent).own
+            && crate::components::ListShape::decides(self.component_type(c))
+        {
             self.g.own_entries.insert(c, own);
         }
     }
@@ -2105,7 +2381,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// Whether component `c` has port `port`, public or not.
-    fn has_port(&self, c: Comp, port: usize) -> bool {
+    pub(super) fn has_port(&self, c: Comp, port: usize) -> bool {
         match c {
             Comp::Elem(t, e) => port < self.g.n_ports[t.index()][e.index()] as usize,
             Comp::Made(m) => port < self.g.made[m as usize].n_public,
@@ -2247,6 +2523,10 @@ impl<'c> Stamp<'c> {
             // What a made component computes: a number made a math (a row
             // of a list of maths), a gathered entry's text.
             Def::Op(op) => match **op {
+                GraphOp::Spec(OpSpec::Shown) => op
+                    .inputs()
+                    .first()
+                    .map_or(PortType::Num, |&a| s.value_type_within(a, depth - 1)),
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_text() => PortType::Text,
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_math() => PortType::Math,
                 _ => PortType::Num,
@@ -2274,7 +2554,19 @@ impl<'c> Stamp<'c> {
                     let mut kind = PortType::Num;
                     for &member in members {
                         if let SameCell::At(q) = self.member_cell(Comp::Made(m), member, pi) {
-                            match self.value_type_within(self.slot(member, q), depth - 1) {
+                            let held = match member {
+                                // One in a branch nothing reads has no
+                                // nodes: the type it is planned with.
+                                Comp::Elem(t, e) if !self.has_port(member, q) => {
+                                    let plan = self.c.plans.templates[t.index()].plan(e);
+                                    match q < plan.props.len() {
+                                        true => self.port_type(t, e, q),
+                                        false => PortType::Num,
+                                    }
+                                }
+                                _ => self.value_type_within(self.slot(member, q), depth - 1),
+                            };
+                            match held {
                                 PortType::Num => {}
                                 k => kind = k,
                             }
@@ -2291,7 +2583,8 @@ impl<'c> Stamp<'c> {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(
                         SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
+                        | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },
                     )) => PortType::Math,
@@ -2321,18 +2614,12 @@ impl<'c> Stamp<'c> {
     /// put it, as the build has it; of a member of another type, the prop
     /// of the same name ([`ComponentType::stand_in_prop`]).
     fn member_cell(&self, w: Comp, member: Comp, pi: usize) -> SameCell {
-        let (ty, of) = (self.component_type(w), self.component_type(member));
-        let n = self.n_public(member);
-        let cell = if ty == of {
-            (self.shape(w)).same_cell(self.n_public(w), pi, self.shape(member), n)
-        } else {
-            ty.stand_in_prop(of, pi)
-                .map_or(SameCell::Past, SameCell::At)
-        };
-        match cell {
-            SameCell::At(q) if q >= n => SameCell::Past,
-            cell => cell,
-        }
+        (self.shape(w)).cell_in(
+            self.n_public(w),
+            pi,
+            self.shape(member),
+            self.n_public(member),
+        )
     }
 
     /// Whether component `c`'s `expr` is a math cell.

@@ -445,3 +445,595 @@ fn places_and_texts_written_to_a_shuffled_input_of_several_choose() {
         assert_eq!(doc.rendered_text(p), "1", "seed {seed}");
     }
 }
+
+/// Each choice input's `inline` and `placeHolder`, as the view sends them.
+fn forms(source: &str) -> Vec<(bool, String)> {
+    let doc = cells_core::testing::test_utils::load(source).unwrap();
+    let flat = cells_core::view::View::new(
+        &doc,
+        cells_core::view::DisplayFlags::default(),
+        Default::default(),
+    )
+    .flat_dast(&doc);
+    let mut found = Vec::new();
+    fn walk(v: &serde_json::Value, out: &mut Vec<(bool, String)>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                if let (Some(i), Some(p)) = (m.get("inline"), m.get("placeHolder")) {
+                    out.push((i.as_bool().unwrap(), p.as_str().unwrap().to_string()));
+                }
+                m.values().for_each(|v| walk(v, out));
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    walk(&serde_json::to_value(&flat).unwrap(), &mut found);
+    found
+}
+
+/// An extend or a copy of a choice input, alone or in what holds it, is
+/// drawn in its source's form, unless it writes its own
+/// (choiceInput.inline).
+#[test]
+fn a_copied_choice_input_keeps_its_form() {
+    let c = r#"<choiceInput name="c" inline placeHolder="Pick"><choice>a</choice></choiceInput>"#;
+    let pick = (true, "Pick".to_string());
+    for copy in [
+        r#"<choiceInput extend="$c"/>"#,
+        r#"<choiceInput copy="$c"/>"#,
+        r#"<group extend="$g"/>"#,
+        r#"<group copy="$g"/>"#,
+    ] {
+        let source = format!(r#"<group name="g">{c}</group>{copy}"#);
+        assert_eq!(forms(&source), [pick.clone(), pick.clone()], "{copy}");
+    }
+    let source = format!(r#"{c}<choiceInput extend="$c" inline="false" placeHolder="Q"/>"#);
+    assert_eq!(forms(&source), [pick, (false, "Q".to_string())]);
+}
+
+/// The input in an inline answer is inline, and in a copy of the answer,
+/// which may write its own `inline`; an extend of the input alone sits
+/// elsewhere, and isn't.
+#[test]
+fn a_copied_answers_choice_input_takes_the_copys_form() {
+    let inline = |source: &str| -> Vec<bool> { forms(source).iter().map(|f| f.0).collect() };
+    for held in [
+        r#"<choiceInput name="k"><choice credit="1">a</choice></choiceInput>"#,
+        r#"<choice credit="1">a</choice>"#,
+    ] {
+        for (first, copy, want) in [
+            ("inline", r#"extend="$a""#, [true, true]),
+            ("inline", r#"copy="$a""#, [true, true]),
+            ("inline", r#"extend="$a" inline="false""#, [true, false]),
+            ("", r#"extend="$a" inline"#, [false, true]),
+        ] {
+            let source = format!(r#"<answer name="a" {first}>{held}</answer><answer {copy}/>"#);
+            assert_eq!(inline(&source), want, "{source}");
+        }
+    }
+    assert_eq!(
+        inline(
+            r#"<answer inline><choiceInput name="k"><choice>a</choice></choiceInput></answer><choiceInput extend="$k"/>"#
+        ),
+        [true, false]
+    );
+}
+
+/// The texts of choice input `c`'s choices, with `kids` its children.
+fn choice_texts(kids: &str) -> String {
+    let doc = load(&format!(
+        r#"<setup><list name="l">4 5 6</list></setup><choiceInput name="c">{kids}</choiceInput><p name="p">$c.choiceTexts</p>"#
+    ))
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{kids}"
+    );
+    common::text(&doc, "p")
+}
+
+/// A repeat over values written in it gives a choice for each, as if each
+/// were written (choiceInput.order, #3694).
+#[test]
+fn a_repeat_over_written_values_gives_its_choices() {
+    for (kids, want) in [
+        (
+            r#"<choice>z</choice><repeat for="b a" type="text" valueName="v"><choice>$v</choice></repeat><choice>c</choice>"#,
+            "z, b, a, c",
+        ),
+        (
+            r#"<repeat for="5 7" valueName="v" indexName="k"><choice>$v/$k</choice><choice>n$k</choice></repeat>"#,
+            "5/1, n1, 7/2, n2",
+        ),
+        (
+            r#"<repeatForSequence from="2" to="8" step="3" valueName="v"><choice>n$v</choice></repeatForSequence>"#,
+            "n2, n5, n8",
+        ),
+        (
+            r#"<repeatForSequence from="0" to="1" length="3" valueName="v"><choice>$v</choice></repeatForSequence>"#,
+            "0, 0.5, 1",
+        ),
+        (
+            r#"<sort sortByProp="text"><repeat for="b a" type="text" valueName="v"><choice>$v</choice></repeat></sort>"#,
+            "a, b",
+        ),
+        (
+            r#"<repeat for="1 3" valueName="v"><choice>$l[$v]</choice></repeat>"#,
+            "4, 6",
+        ),
+    ] {
+        assert_eq!(choice_texts(kids), want, "{kids}");
+    }
+}
+
+/// So does one over a list whose length is written, each choice reading its
+/// entry (#3694).
+#[test]
+fn a_repeat_over_a_list_of_written_length_gives_its_choices() {
+    let texts = |list: &str, choice: &str| {
+        let doc = load(&format!(
+            r#"<setup>{list}</setup><choiceInput name="c"><repeat for="$l" valueName="v" indexName="k"><choice credit="$k-1">{choice}</choice></repeat></choiceInput><p name="p">$c.choiceTexts</p>"#
+        ))
+        .unwrap();
+        common::text(&doc, "p")
+    };
+    for (list, choice, want) in [
+        (
+            r#"<list name="l" type="text">cat dog</list>"#,
+            "$v",
+            "cat, dog",
+        ),
+        (
+            r#"<list name="l" type="text">a cat, a dog</list>"#,
+            "$v",
+            "a cat, a dog",
+        ),
+        (
+            r#"<list name="l" type="math">x^2 y</list>"#,
+            "<m>$v+1</m>",
+            "x² + 1, y + 1",
+        ),
+        (
+            r#"<list name="l"><number>3</number> <number>4</number></list>"#,
+            "n$v",
+            "n3, n4",
+        ),
+        (
+            r#"<sequence name="l" from="2" to="6" step="2"/>"#,
+            "$k: $v",
+            "1: 2, 2: 4, 3: 6",
+        ),
+        (
+            r#"<selectFromSequence name="l" from="5" to="5"/>"#,
+            "$v",
+            "5",
+        ),
+        (
+            r#"<select name="l" type="text" numToSelect="2" withReplacement>cat</select>"#,
+            "$v",
+            "cat, cat",
+        ),
+    ] {
+        assert_eq!(texts(list, choice), want, "{list}");
+    }
+}
+
+/// A value stands for its name in an attribute too: the credit is each
+/// choice's own, and what is wrong with a choice is told once, where it is
+/// written.
+#[test]
+fn a_repeated_choice_has_its_own_attributes_and_one_diagnostic() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="c"><repeat for="0 0.5 1" valueName="v"><choice credit="$v" foo="1">$v</choice></repeat></choiceInput></answer>"#,
+    )
+    .unwrap();
+    let told = doc.diagnostics();
+    let foo = told.iter().filter(|d| d.message.contains("'foo'"));
+    assert_eq!(foo.count(), 1);
+    set(&mut doc, "c", "selectedIndex", 2.0);
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.5);
+}
+
+/// A repeat whose values a reference gives, whose choices are read by
+/// name, or whose value is read into is refused, never read as another.
+#[test]
+fn a_repeat_that_cannot_be_written_out_is_refused() {
+    for repeat in [
+        r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<number name="n">2</number><sequence name="l" to="$n"/><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<select name="l"><option><math>x</math><math>y</math></option></select><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<repeat for="1 2" valueName="l"><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput></repeat>"#,
+        r#"<repeat for="1 2"><list name="l">3 4</list></repeat><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
+        r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice><choice>k</choice></repeat></choiceInput>$r[1]"#,
+        r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,
+        r#"<choiceInput><repeat for="(1,2)" valueName="v"><choice>$v.x</choice></repeat></choiceInput>"#,
+        r#"<choiceInput><repeat for="1 2" valueName="v"><choice credit="0$v">$v</choice></repeat></choiceInput>"#,
+    ] {
+        let doc = load(repeat).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{repeat}"
+        );
+    }
+}
+
+/// A choice's text is its content's, whatever holds it (choiceInput.
+/// choice-content): maths notation holds, a block, a group, a list, a
+/// repeat of values. One only a build knows is a warning, not a blank.
+#[test]
+fn a_choices_text_is_all_its_contents() {
+    let load_choice = |content: &str| {
+        load(&format!(
+            r#"<setup><math name="z">x+1</math><text name="t">cat</text></setup><choiceInput name="c"><choice>{content}</choice></choiceInput><p name="p">$c.choiceTexts</p>"#
+        ))
+        .unwrap()
+    };
+    for (content, want) in [
+        ("<m>2$z</m>", "2 x + 1"),
+        ("f is <me>$z</me>", "f is x + 1"),
+        ("<p>a <m>$z</m></p>", "a x + 1"),
+        ("<group>hi $t</group>", "hi cat"),
+        ("x <list>4 5</list>", "x 4, 5"),
+        (
+            r#"<repeat for="1 2" valueName="v"><number>$v+1</number></repeat>"#,
+            "2, 3",
+        ),
+        (r#"<repeat for="1 2" valueName="v">q$v </repeat>"#, "q1, q2"),
+    ] {
+        assert_eq!(common::text(&load_choice(content), "p"), want, "{content}");
+    }
+    let doc = load_choice(
+        r#"<repeat for="1 2" valueName="v"><repeat for="1 2" valueName="w">$v$w </repeat></repeat>"#,
+    );
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("this <choice>'s text is not known"))
+    );
+}
+
+const WITH_A_CASE: &str = r#"<booleanInput name="b"/><choiceInput name="c"><choice>one</choice><conditionalContent condition="$b"><choice>two</choice></conditionalContent><choice>three</choice></choiceInput>"#;
+
+/// A `<conditionalContent>`'s choices are there while its case is shown:
+/// a place counts the choices shown, so the place chosen stays and its
+/// choice changes, a blank past the last one (choiceInput.order, #4447).
+#[test]
+fn a_cases_choices_are_there_while_it_is_shown() {
+    let mut doc = load(&format!(
+        r#"{WITH_A_CASE}<p name="p">$c.selectedValue|$c.numChoices|$c.choiceTexts|$c.choiceOrder</p>"#
+    ))
+    .unwrap();
+    let p = |doc: &cells_core::Document| common::text(doc, "p");
+    assert_eq!(p(&doc), "＿|2|one, three|1, 3");
+    set(&mut doc, "c", "selectedIndex", 2.0);
+    assert_eq!(p(&doc), "three|2|one, three|1, 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(p(&doc), "two|3|one, two, three|1, 2, 3");
+    set(&mut doc, "c", "selectedIndex", 3.0);
+    assert_eq!(p(&doc), "three|3|one, two, three|1, 2, 3");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(p(&doc), "＿|2|one, three|1, 3");
+    assert_eq!(v(&doc, "c", "selectedIndex"), 3.0);
+}
+
+/// The first case that holds is shown, else the `<else>`'s, and an input
+/// may have no choice at all.
+#[test]
+fn an_else_gives_its_choices_when_no_case_holds() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="0"/><choiceInput name="c"><conditionalContent><case condition="$n > 1"><choice>a</choice><choice>b</choice></case><case condition="$n > 0"><choice>c</choice></case><else><choice>d</choice></else></conditionalContent><conditionalContent condition="$n > 1"><choice>e</choice></conditionalContent></choiceInput><p name="p">$c.choiceTexts|$c.numChoices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "d|1");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(common::text(&doc, "p"), "c|1");
+    common::type_into(&mut doc, "n", "2");
+    assert_eq!(common::text(&doc, "p"), "a, b, e|3");
+
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="c"><conditionalContent condition="$b"><choice>a</choice></conditionalContent></choiceInput><p name="p">$c.choiceTexts|$c.numChoices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "|0");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "a|1");
+}
+
+/// A list, a count, a sort and a repeat over the choices' texts hold those
+/// shown now, of an extend of the input too.
+#[test]
+fn what_reads_a_cases_choices_holds_those_shown() {
+    let mut doc = load(&format!(
+        r#"{WITH_A_CASE}<choiceInput name="e" extend="$c"/><p name="p"><list extend="$c.choiceTexts"/>|$c.choiceTexts[3]|<count>$c.choiceTexts</count>|<list>$c.choiceTexts x</list>|<sort type="text">$c.choiceTexts</sort>|<repeat for="$c.choiceTexts" valueName="v">($v)</repeat>|<count>$e.choiceTexts</count></p>"#
+    ))
+    .unwrap();
+    let hidden = "one, three|＿|2|one, three, x|one, three|(one), (three)|2";
+    assert_eq!(common::text(&doc, "p"), hidden);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "one, two, three|three|3|one, two, three, x|one, three, two|(one), (two), (three)|3"
+    );
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), hidden);
+}
+
+/// What a case's choices can't do yet is refused, never read as another.
+#[test]
+fn a_cases_choices_the_core_cannot_place_are_refused() {
+    let case = r#"<conditionalContent condition="$b"><choice>two</choice></conditionalContent>"#;
+    for source in [
+        format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
+        format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
+        format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
+        r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput>"#.into(),
+        r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
+        r#"<choiceInput><conditionalContent condition="$b">two</conditionalContent></choiceInput>"#.into(),
+    ] {
+        let doc = load(&format!(r#"<booleanInput name="b"/>{source}"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells-unsupported")),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// What an answer records of a choice input whose choices come and go is
+/// the choice submitted: it, and what it earned, stay when others come or
+/// go, though the place chosen then shows another (#4447, ANSWERS-1.1).
+#[test]
+fn a_submitted_choice_stays_while_a_cases_choices_come_and_go() {
+    for award in ["", "<award><when>$c = one</when></award>"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/><answer name="a"><choiceInput name="c"><conditionalContent condition="$b"><choice>x</choice></conditionalContent><choice credit="1">one</choice><choice>two</choice></choiceInput>{award}</answer>
+            <p name="p">$a.creditAchieved|$a.submittedResponse|$a.currentResponse|$c.selectedIndex|$a.justSubmitted</p>"#
+        ))
+        .unwrap();
+        let [a, c] = ["a", "c"].map(|n| doc.resolve_path(n).unwrap());
+        doc.act(c, "updateSelectedIndices", &[2.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "1|one|one|2|true", "{award}");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), "1|one|two|2|false", "{award}");
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "0|two|two|2|true", "{award}");
+        assert_eq!(doc.submission(a)[0].text, "two", "{award}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(common::text(&doc, "p"), "0|two|one|2|false", "{award}");
+    }
+}
+
+/// Bound to a text, a choice input whose choices come and go chooses the
+/// one of those there that is that text, and none while it isn't there;
+/// choosing writes the text of the choice shown at the place (#4447).
+#[test]
+fn a_bound_choice_input_finds_its_choice_among_those_there() {
+    let mut doc = load(
+        r#"<textInput name="t" prefill="x"/><booleanInput name="b" prefill="true"/><choiceInput name="c" bindValueTo="$t"><conditionalContent condition="$b"><choice>x</choice></conditionalContent><choice>one</choice><choice>two</choice></choiceInput>
+        <p name="p">$t|$c.selectedIndex</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    assert_eq!(common::text(&doc, "p"), "x|1");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), "x|＿");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "x|1");
+    doc.act(c, "updateSelectedIndices", &[2.0]);
+    assert_eq!(common::text(&doc, "p"), "one|2");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), "one|1");
+    doc.act(c, "updateSelectedIndices", &[2.0]);
+    assert_eq!(common::text(&doc, "p"), "two|2");
+}
+
+/// With `selectMultiple`, the places chosen stay as choices come and go,
+/// each showing the choice there now, while what was submitted stays the
+/// choices it was; a right choice not shown when the answer is submitted
+/// is not asked for (#4447, ANSWERS-1.1).
+#[test]
+fn several_places_chosen_stay_while_a_cases_choices_come_and_go() {
+    for (partial, half) in [("", "0"), (" matchPartial", "0.5")] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/><answer name="a"><choiceInput name="c" selectMultiple{partial}><conditionalContent condition="$b"><choice credit="1">x</choice></conditionalContent><choice name="o">one</choice><choice name="t" credit="1">two</choice></choiceInput></answer>
+            <p name="p">$c.selectedIndices|$c.selectedValues|$o.selected $t.selected|$a.submittedResponses|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let [a, c] = ["a", "c"].map(|n| doc.resolve_path(n).unwrap());
+        let recorded = |doc: &cells_core::Document| doc.submission(a)[0].text.clone();
+        doc.act(c, "updateSelectedIndices", &[3.0, 1.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "3, 1|two, x|false true|two, x|1");
+        assert_eq!(recorded(&doc), "two, x");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), "3, 1|＿, one|true false|two, x|1");
+        doc.act(c, "updateSelectedIndices", &[2.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "2|two|false true|two|1");
+        assert_eq!(recorded(&doc), "two");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(common::text(&doc, "p"), "2|one|true false|two|1");
+        // Now that `x` is there, `two` alone is not all that is right.
+        doc.act(c, "updateSelectedIndices", &[3.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(
+            common::text(&doc, "p"),
+            format!("3|two|false true|two|{half}")
+        );
+    }
+}
+
+/// Shuffled choices keep the order drawn as one of a case comes and goes.
+#[test]
+fn shuffled_choices_keep_their_order_while_a_cases_choices_come_and_go() {
+    let case = r#"<conditionalContent condition="$b"><choice>x</choice></conditionalContent>"#;
+    for (choices, last) in [
+        (
+            format!(
+                "<choiceInput name=\"c\" shuffleOrder><choice>a</choice>{case}<choice>c</choice><choice>d</choice></choiceInput>"
+            ),
+            None,
+        ),
+        (
+            format!(
+                "<choiceInput name=\"c\" shuffleOrder preserveLastChoice><choice>a</choice>{case}<choice>c</choice><choice>d</choice></choiceInput>"
+            ),
+            Some("d"),
+        ),
+        (
+            format!(
+                "<choiceInput name=\"c\"><shuffle><choice>a</choice><choice>c</choice><choice>d</choice></shuffle>{case}</choiceInput>"
+            ),
+            Some("x"),
+        ),
+        (
+            format!(
+                "<choiceInput name=\"c\">{case}<sort><choice>d</choice><choice>a</choice><choice>c</choice></sort></choiceInput>"
+            ),
+            Some("d"),
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/>{choices}<p name="p">$c.choiceTexts</p><p name="q">$c.selectedValue</p>"#
+        ))
+        .unwrap();
+        let all = common::text(&doc, "p");
+        let mut sorted: Vec<&str> = all.split(", ").collect();
+        assert!(last.is_none_or(|l| sorted.last() == Some(&l)), "{all}");
+        let without: Vec<&str> = sorted.iter().copied().filter(|&t| t != "x").collect();
+        let without = without.join(", ");
+        sorted.sort_unstable();
+        assert_eq!(sorted, ["a", "c", "d", "x"], "{choices}");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), without, "{choices}");
+        set(&mut doc, "c", "selectedIndex", 3.0);
+        assert_eq!(
+            Some(common::text(&doc, "q").as_str()),
+            without.split(", ").last()
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(common::text(&doc, "p"), all, "{choices}");
+    }
+}
+
+/// A copy of a choice input holds its source's choices, its own to choose
+/// among, and then those written in it (COPIES-1.10, #4426).
+#[test]
+fn a_copy_holds_its_sources_choices_and_then_its_own() {
+    for setting in ["", " selectMultiple"] {
+        for how in ["copy", "copyWithState"] {
+            for (added, texts) in [("", "cat, bee"), ("<choice>dog</choice>", "cat, bee, dog")] {
+                let mut doc = load(&format!(
+                    r#"<text name="t">bee</text><choiceInput name="a"{setting}><choice name="x">cat</choice><choice preSelect>$t</choice></choiceInput><choiceInput name="b" {how}="$a">{added}</choiceInput><p name="p">$a.selectedValues|$b.choiceTexts|$b.selectedIndices|$b.selectedValues|$b.x.selected</p>"#
+                ))
+                .unwrap();
+                let at = format!("{setting} {how} {added}");
+                assert_eq!(
+                    common::text(&doc, "p"),
+                    format!("bee|{texts}|2|bee|false"),
+                    "{at}"
+                );
+                let b = doc.resolve_path("b").unwrap();
+                doc.act(b, "updateSelectedIndices", &[1.0]);
+                assert_eq!(
+                    common::text(&doc, "p"),
+                    format!("bee|{texts}|1|cat|true"),
+                    "{at}"
+                );
+                if !added.is_empty() {
+                    doc.act(b, "updateSelectedIndices", &[3.0]);
+                    assert_eq!(
+                        common::text(&doc, "p"),
+                        format!("bee|{texts}|3|dog|false"),
+                        "{at}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// An answer reads the settings a copy in it takes from its source: how
+/// many it selects, its order and each choice's credit (#4426).
+#[test]
+fn an_answer_grades_a_copied_choice_input_as_its_source_says() {
+    for setting in [
+        "",
+        " shuffleOrder",
+        " selectMultiple",
+        " selectMultiple shuffleOrder",
+        " selectMultiple matchPartial",
+    ] {
+        for choices in [
+            r#"<choice>cat</choice><choice credit="1">bee</choice><choice>cow</choice>"#,
+            r#"<sort><choice>cow</choice><choice credit="1">bee</choice><choice>cat</choice></sort>"#,
+        ] {
+            for added in ["", r#"<choice credit="1">dog</choice>"#] {
+                let mut doc = load(&format!(
+                    r#"<choiceInput name="a"{setting}>{choices}</choiceInput><answer name="q"><choiceInput name="b" copy="$a">{added}</choiceInput></answer><p name="t">$b.choiceTexts</p><p name="p">$b.selectedValues|$q.submittedResponses|$q.creditAchieved</p>"#
+                ))
+                .unwrap();
+                let at = format!("{setting} {choices} {added}");
+                let place = common::text(&doc, "t")
+                    .split(", ")
+                    .position(|t| t == "bee")
+                    .unwrap_or_else(|| panic!("{at}"));
+                let [b, q] = ["b", "q"].map(|n| doc.resolve_path(n).unwrap());
+                doc.act(b, "updateSelectedIndices", &[place as f64 + 1.0]);
+                doc.act(q, "submitAnswer", &[]);
+                let credit = match (setting.contains("Multiple"), added.is_empty()) {
+                    (true, false) if setting.contains("Partial") => "0.5",
+                    (true, false) => "0",
+                    _ => "1",
+                };
+                assert_eq!(common::text(&doc, "p"), format!("bee|bee|{credit}"), "{at}");
+                assert_eq!(doc.submission(q)[0].text, "bee", "{at}");
+            }
+        }
+    }
+}
+
+/// With nothing chosen, a choice input's value is a blank, not the empty
+/// text, wherever it is read (choiceInput.choose, #3722).
+#[test]
+fn with_nothing_chosen_the_value_is_a_blank() {
+    for attrs in ["", "shuffleOrder", "selectMultiple"] {
+        for (read, want) in [
+            ("$c|$c.selectedValue", "＿|＿"),
+            (
+                r#"<text extend="$c"/>|<text>[$c.selectedValue]</text>"#,
+                "＿|[＿]",
+            ),
+            (
+                r#"<boolean>$c = dog</boolean>|<boolean>$c != dog</boolean>|<boolean>$c = "" </boolean>"#,
+                "false|true|false",
+            ),
+            ("<m>x = $c</m>", "x = ＿"),
+            (
+                r#"<list type="text">a $c.selectedValue b</list>"#,
+                "a, ＿, b",
+            ),
+            (
+                r#"<text name="t" extend="$c" hide/>$t.numCharacters|$t.numWords"#,
+                "0|0",
+            ),
+        ] {
+            let doc = load(&format!(
+                r#"<choiceInput name="c" {attrs}><choice>dog</choice><choice>cat</choice></choiceInput><p name="p">{read}</p>"#
+            ))
+            .unwrap();
+            assert_eq!(common::text(&doc, "p"), want, "{attrs}: {read}");
+        }
+    }
+}

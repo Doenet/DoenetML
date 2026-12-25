@@ -1,12 +1,12 @@
 a copy's attribute is the content of the component of its name: cells 51 · essential 6 · constant 41 · instrs 4 · components 27
 a copy's attribute is read where the copy is written: cells 27 · essential 1 · constant 26 · instrs 0 · components 27
-a module copied inside a copied module reads its attribute in that copy: cells 26 · essential 0 · constant 26 · instrs 0 · components 27
-an unnamed module copy inside a module that is copied: cells 27 · essential 0 · constant 27 · instrs 0 · components 28
+a module copied inside a copied module reads its attribute in that copy: cells 27 · essential 0 · constant 27 · instrs 0 · components 27
+an unnamed module copy inside a module that is copied: cells 28 · essential 0 · constant 28 · instrs 0 · components 28
 an attribute of the same name on the module around a copy: cells 18 · essential 0 · constant 18 · instrs 0 · components 21
-a module copy inside a copied group: cells 14 · essential 0 · constant 14 · instrs 0 · components 18
-a copy of a module copy reads the attribute where it was written: cells 32 · essential 2 · constant 30 · instrs 0 · components 31
-an extend of a module copy, and copies of it: cells 15 · essential 0 · constant 15 · instrs 0 · components 29
-a copy of a copy keeps what the copy was given: cells 61 · essential 0 · constant 61 · instrs 0 · components 50
+a module copy inside a copied group: cells 15 · essential 0 · constant 15 · instrs 0 · components 18
+a copy of a module copy reads the attribute where it was written: cells 35 · essential 2 · constant 33 · instrs 0 · components 31
+an extend of a module copy, and copies of it: cells 18 · essential 0 · constant 18 · instrs 0 · components 29
+a copy of a copy keeps what the copy was given: cells 54 · essential 0 · constant 54 · instrs 0 · components 50
 the module's own attribute is the content too: cells 13 · essential 0 · constant 13 · instrs 0 · components 13
 a math, from a value its copy names: cells 47 · essential 18 · constant 23 · instrs 6 · components 14
 an extend of a module can't set its attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 6
@@ -19,5 +19,5 @@ a declared boolean written bare is true: cells 7 · essential 0 · constant 7 ·
 a declared number written empty keeps its default, with an error: cells 7 · essential 0 · constant 7 · instrs 0 · components 9
 a point and a boolean: cells 37 · essential 14 · constant 23 · instrs 0 · components 15
 the moduleAttributes are not shown, and a container among them takes no attribute: cells 20 · essential 12 · constant 8 · instrs 0 · components 11
-a copy in an iteration sets its attribute from the iteration's value: cells 33 · essential 0 · constant 33 · instrs 0 · components 27
-a module copy's list attribute replaces the default, and its list joins: cells 20 · essential 0 · constant 20 · instrs 0 · components 84
+a copy in an iteration sets its attribute from the iteration's value: cells 34 · essential 0 · constant 34 · instrs 0 · components 27
+a module copy's list attribute replaces the default, and its list joins: cells 26 · essential 0 · constant 26 · instrs 0 · components 84

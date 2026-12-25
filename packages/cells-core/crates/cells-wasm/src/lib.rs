@@ -504,18 +504,15 @@ impl Core {
     /// presentation a renderer reads by a component's node (style numbers,
     /// decimals, widths), which is not state.
     pub fn node_attrs_json(&self) -> String {
-        let map: serde_json::Map<String, serde_json::Value> = self
-            .doc
-            .literal_attrs()
-            .into_iter()
-            .map(|(n, attrs)| {
-                let obj: serde_json::Map<String, serde_json::Value> = attrs
-                    .into_iter()
-                    .map(|(k, v)| (k.to_string(), serde_json::Value::String(v)))
-                    .collect();
-                (n.to_string(), serde_json::Value::Object(obj))
-            })
-            .collect();
+        // Inserted one by one: `collect` compiles a sort for each iterator.
+        let mut map = serde_json::Map::new();
+        for (n, attrs) in self.doc.literal_attrs() {
+            let mut obj = serde_json::Map::new();
+            for (k, v) in attrs {
+                obj.insert(k.to_string(), serde_json::Value::String(v));
+            }
+            map.insert(n.to_string(), serde_json::Value::Object(obj));
+        }
         serde_json::Value::Object(map).to_string()
     }
 
@@ -746,6 +743,42 @@ impl Core {
             .collect()
     }
 
+    /// The responses an answer last submitted, for the event a host
+    /// records, in JSON: each its `response`, `text`, `componentType` and
+    /// `source`, read just after the submission.
+    pub fn answer_submission_json(&self, answer: u32) -> String {
+        if (answer as usize) >= self.doc.n_components() {
+            return "[]".into();
+        }
+        serde_json::to_string(&self.doc.submission(CompIdx::new(answer)))
+            .unwrap_or_else(|_| "[]".into())
+    }
+
+    /// The text a host records of the choice that choice input `input`
+    /// shows at `place`, from 1 (a `selected` event's `responseText`); none
+    /// for no such place.
+    pub fn choice_recorded_text(&self, input: u32, place: f64) -> Option<String> {
+        if (input as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.choice_recorded_text(CompIdx::new(input), place)
+    }
+
+    /// The text of the choice that choice input `input` shows at `place`,
+    /// from 1, as it is shown; none for no such place.
+    pub fn choice_shown_text(&self, input: u32, place: f64) -> Option<String> {
+        if (input as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.choice_shown_text(CompIdx::new(input), place)
+    }
+
+    /// Whether math input `input` takes a list (`<mathInput list>`, or the
+    /// input an answer whose content is a list makes).
+    pub fn takes_list(&self, input: u32) -> bool {
+        (input as usize) < self.doc.n_components() && self.doc.takes_list(CompIdx::new(input))
+    }
+
     /// An answer's submitted cells, one per response it records (a blank
     /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
@@ -761,7 +794,7 @@ impl Core {
 
     /// The submitted entries of an answer's own list response (a
     /// `<choiceInput selectMultiple>`'s places, in the order chosen, the
-    /// missing value past its length; ADR 0077, amended): its first
+    /// missing value past its length; ADR 0077, amended): its own
     /// response in `answer_submitted`. Empty when its response is one
     /// value.
     pub fn answer_submitted_list(&self, answer: u32) -> Vec<u32> {
@@ -772,6 +805,20 @@ impl Core {
             .answer_submitted_list(CompIdx::new(answer))
             .into_iter()
             .map(|c| c.get())
+            .collect()
+    }
+
+    /// What was submitted since this was last asked, in turn, three numbers
+    /// each: the answer or component scored as one block, or before its
+    /// answers the container whose check work was pressed; which of its
+    /// submissions it was, from 1; and the attempts it left, NaN where its
+    /// own submissions take none. Of an answer and its extends, the ones
+    /// pressed or submitted by a check work.
+    pub fn take_submitters(&mut self) -> Vec<f64> {
+        self.doc
+            .take_submitters()
+            .into_iter()
+            .flat_map(|s| [f64::from(s.comp.get()), s.number, s.left])
             .collect()
     }
 
@@ -1682,7 +1729,7 @@ mod tests {
         // A reference the DoenetML proves names nothing is an error at the
         // reference, which boxes nothing (DIAGNOSTICS-2.7).
         assert_eq!(err["kind"], "error");
-        assert_eq!(err["code"], "doenet-w0104");
+        assert_eq!(err["code"], "doenet-e0104");
         assert!(err["message"].as_str().unwrap().contains("nope"));
         assert!(err.get("level").is_none());
         assert_eq!(err["args"]["reference"], "$nope");

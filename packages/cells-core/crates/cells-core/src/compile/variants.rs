@@ -18,7 +18,6 @@
 use crate::compile::*;
 use crate::components::VariantDecl;
 use crate::program::texts::{letters, letters_number};
-use std::collections::BTreeMap;
 
 /// The most unique variants a document enumerates: past it, as in the
 /// current core, its variants draw independently.
@@ -694,7 +693,10 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
     // Every control's attributes are read, wherever it sits.
     for tpl in &settled.templates {
         for el in &tpl.elems {
-            if el.component_type.creates_variants() == Some(VariantDecl::Control) {
+            // A clone's are the attributes of what it copies.
+            if el.component_type.creates_variants() == Some(VariantDecl::Control)
+                && el.node != NodeId::NONE
+            {
                 let _ = a.control(el.node);
                 let found = a.control_diagnostics(el.node);
                 a.out.diagnostics.extend(found);
@@ -857,9 +859,9 @@ impl<'a> Analysis<'a> {
             "doenet-i0025" => "`selectWeight` or `selectForVariants` on its options".to_string(),
             _ => format!("its `{}`", stop.attribute),
         };
-        let mut args: BTreeMap<&'static str, String> = [("component", tag.clone())].into();
+        let mut args: crate::diagnostics::Values = [("component", tag.clone())].into();
         if stop.code == "doenet-i0027" {
-            args.insert("attribute", stop.attribute.to_string());
+            args.push(("attribute", stop.attribute.to_string()));
         }
         self.out.diagnostics.push(crate::Diagnostic {
             kind: crate::DiagnosticKind::Info,
@@ -900,7 +902,7 @@ impl<'a> Analysis<'a> {
                 code,
                 message,
                 node: Some(n),
-                args: crate::diagnostics::texts(args.iter().cloned()),
+                args: crate::diagnostics::texts(args.to_vec()),
                 attribute: Some(attribute.to_string()),
             }
         };
@@ -1074,7 +1076,10 @@ impl<'a> Analysis<'a> {
         let el = self.elem(t, e);
         // The choice input an answer makes of its `<choice>`s shuffles as
         // the answer's attributes say (ADR 0088).
-        let n = if el.node == NodeId::NONE && el.component_type.plays(Role::ImplicitChoiceInput) {
+        let n = if el.node == NodeId::NONE
+            && el.name_scope != ElemId::NONE
+            && el.component_type.plays(Role::ImplicitChoiceInput)
+        {
             self.elem(t, el.name_scope).node
         } else {
             el.node
@@ -1553,7 +1558,7 @@ impl<'a> Analysis<'a> {
                 .map(value)
                 .collect::<Option<_>>()
                 .ok_or_else(invalid)?;
-            xs.sort_by(f64::total_cmp);
+            xs.order_by(f64::total_cmp);
             xs.dedup();
             for x in xs {
                 if x < from {
@@ -1666,7 +1671,7 @@ impl<'a> Analysis<'a> {
 fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants {
     let specified_names = control.variant_names.clone().unwrap_or_default();
     let mut specified_unique = specified_names.clone();
-    specified_unique.sort_unstable();
+    specified_unique.order();
     specified_unique.dedup();
     let num_specified = control
         .num_variants

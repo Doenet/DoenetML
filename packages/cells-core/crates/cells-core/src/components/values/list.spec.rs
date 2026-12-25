@@ -82,18 +82,32 @@ spec! {
         expect { "tl.text" = "apple, banana", "nl.text" = "1, 2.5, 3" }
     }
 
+    case "the text of a list of a count only the run knows is its live entries" {
+        doenet r#"<mathInput name="n" prefill="2"/>
+                  <list type="boolean" name="b"><repeatForSequence length="$n" valueName="v"><boolean>$v > 1</boolean></repeatForSequence></list>
+                  <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>"#;
+        expect { "b.text" = "false, true", "k.text" = "2, 4" }
+    }
+
+    case "its text and older count name name nothing there either" {
+        doenet r#"<mathInput name="n" prefill="2"/>
+                  <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>
+                  <text name="t">$k.text</text><number name="c">$k.numComponents</number>"#;
+        diagnostics["doenet-e0106", "doenet-e0106"]
+    }
+
     // LISTS-2.3: a name after a list names its own property, and its
     // text is its entries', not its own; `numComponents` is the older
     // name of its count. Each names nothing, an error.
     case "a list's text names nothing" {
         doenet r#"<list name="l">x y</list><text name="t">$l.text</text>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
     }
 
     case "a list's older count name names nothing" {
         doenet r#"<list name="l">1 2 3</list><number name="n">$l.numComponents</number>"#;
         expect { "n.value" = M }
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
     }
 
     case "a type in another letter case is applied, with a warning" {
@@ -234,15 +248,14 @@ spec! {
         diagnostics []
     }
 
-    // After an index, a name inside an iteration's copy is not read through
-    // to the original (#4437): refused loudly until it is read through the
-    // iteration.
-    case "a name inside a copy in an iteration an index names is not the original's" {
+    // After an index, a name inside an iteration's copy is that copy's own
+    // component (COPIES-1.1, #4437, #4438).
+    case "a name inside a copy in an iteration an index names" {
         doenet r#"<list name="l" type="math"><number name="h">5</number> 2</list>
                   <repeatForSequence name="r" length="2"><list name="d" copy="$l"/></repeatForSequence>
                   <number name="b">$r[2].d.h</number>"#;
-        expect { "b.value" = crate::program::MISSING }
-        diagnostics ["cells-unknown-prop"]
+        expect { "b.value" = 5 }
+        diagnostics []
     }
 
     // Past the iterations the repeat makes there is no copy to name in.
@@ -281,5 +294,49 @@ spec! {
         doenet r#"<list type="text" displayDigits="3">a b</list><list displayDigits="3"><p>a</p><p>b</p></list>
                   <list displayDigits="3">1.23456 2</list><list displayDigits="2"><group><number>1.234</number></group></list>"#;
         diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+    }
+
+    // An object's tag, or `content`, is a list's type in any letter case,
+    // with a warning (LISTS-2.8, TYPES-2.5; #4692).
+    case "an object tag or content in another letter case" {
+        doenet r#"<list name="a" type="Atom"><atom symbol="H"/></list><list name="c" type="Content"><p>one</p></list>"#;
+        expect { "a.numItems" = 1, "c.numItems" = 1 }
+        diagnostics["doenet-w0197", "doenet-w0197"]
+    }
+
+    // A list of content takes no value and no object (#4692), and neither
+    // it nor a list of objects reads text (#4693).
+    case "what a list of content or of objects doesn't take" {
+        doenet r#"<list type="content"><p>one</p><math>x</math></list><list type="content"><p>a</p><atom symbol="H"/></list>
+                  <list type="atom"><atom symbol="H"/> hello</list><list type="line">a b</list>"#;
+        diagnostics["doenet-e0076", "doenet-e0076", "doenet-e0076", "doenet-e0076"]
+    }
+
+    // A list of objects read in another, by a reference, written in it or
+    // by an extend of it, is of its type, empty too (TYPES-2.1; #4694).
+    case "a list of objects read in another has its type" {
+        doenet r#"<list name="l" type="polygon"><triangle/></list><list name="ea" type="atom"/><list name="ee" extend="$ea"/>
+                  <list name="ok" type="polygon">$l <list type="triangle"><triangle/></list></list>
+                  <list name="h">$ea <atom symbol="H"/></list>"#;
+        expect { "ok.numItems" = 2, "h.numItems" = 1 }
+        diagnostics []
+    }
+
+    case "a list of objects read in one of another type" {
+        doenet r#"<list name="l" type="polygon"><triangle/></list><list name="ea" type="atom"/><list name="ee" extend="$ea"/>
+                  <list type="triangle">$l</list><list type="triangle"><list type="polygon"><triangle/></list></list>
+                  <list>$ea <p>a</p></list><list>$ee <p>a</p></list>"#;
+        diagnostics["doenet-e0076", "doenet-e0076", "doenet-e0076", "doenet-e0076"]
+    }
+
+    // A repeat over a list of texts, each read in a number: the text an
+    // iteration names is made, and writes no `isLatex`; the load panicked.
+    case "a text of a list read as a number in a repeat over it" {
+        doenet r#"<list name="r" type="text">1 ab</list>
+                  <repeat name="s" for="$r" valueName="q"><number name="k">$q+1</number></repeat>
+                  <repeatForSequence name="t" length="2" valueName="v"><text>$v</text></repeatForSequence>
+                  <repeat name="u" for="$t" valueName="q"><number name="k">2$q</number></repeat>
+                  <number name="a">$s[1].k</number><number name="b">$u[2].k</number>"#;
+        expect { "a.value" = 2, "b.value" = 4 }
     }
 }

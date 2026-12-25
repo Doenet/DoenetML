@@ -379,10 +379,9 @@ steps:
     - { do: typeMath, name: free, value: "7", expect: { shows: "5 7 [5] [7]" } }
 expectedFailures:
     cells:
-        ref: "#4026, #3178"
-        reason: "a change to a cell's math lands nowhere: the free cell doesn't change either, and the binding to the fixed one warns"
+        ref: "#3178"
+        reason: "the binding to the fixed cell warns that a change to it can never land, which the case doesn't list"
         fails:
-            - "after step 2 (typeMath): shows"
             - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"mi\"'
 ```
 
@@ -401,8 +400,7 @@ other change moves it, and everything else about it still takes a change.
 
 **Related.** INHERITANCE-1.1, INHERITANCE-2.1, INHERITANCE-1.3.
 
-**Status.** Known violation: #4237 (the cells core: in a graph, a text or a number with `fixLocation`
-is drawn as movable, and a drag moves it).
+**Status.** Holds.
 
 **Cases.**
 
@@ -790,11 +788,6 @@ expectedFailures:
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"iP\">$hP</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"ix\">$hx</mathInput>"'
             - 'after step 4 (typeMath): no warning at "<mathInput name=\"il\">$hl</mathInput>"'
-    cells:
-        ref: "#4166"
-        reason: "an entry through a math reading a whole line changes nothing"
-        fails:
-            - "after step 4 (typeMath): hk shows"
 ```
 
 ```yaml case
@@ -812,15 +805,6 @@ steps:
     - { do: typeMath, name: im, value: y, expect: { showsOf: [{ name: hm, shows: "y" }], renders: { m: { text: y } } } }
     - { do: typeMath, name: it2, value: b, expect: { showsOf: [{ name: ht2, shows: "b" }], renders: { t2: { text: b } } } }
     - { do: typeMath, name: im2, value: y, expect: { showsOf: [{ name: hm2, shows: "y" }], renders: { m2: { text: y } } } }
-expectedFailures:
-    cells:
-        ref: "#4267, #4452, #4237"
-        reason: "an m has no value where a math reads it, an entry back through a math to a text changes nothing, and a text with fixLocation is drawn as movable"
-        fails:
-            - "after step 2 (typeMath): hm shows"
-            - "after step 2 (typeMath): renders m: text"
-            - "after step 4 (typeMath): hm2 shows"
-            - "after step 4 (typeMath): renders m2: text"
 ```
 
 ### INHERITANCE-1.3: `draggable="false"`: the reader can't drag it
@@ -3764,13 +3748,6 @@ expect:
         - { ref: $P.styleDescriptionWithNoun, value: cuadrado rojo }
         - { ref: $t.textColor, value: rojo }
 expectedFailures:
-    js:
-        ref: "#4027"
-        reason: "the words stay English: the language a document declares is not loaded where the case runs"
-        fails:
-            - "after the load: $P.styleDescription is"
-            - "after the load: $P.styleDescriptionWithNoun is"
-            - "after the load: $t.textColor is"
     cells:
         ref: "#2983"
         reason: "the descriptions are made in English: the host gives the core no words for them yet (cells_core::words; the bridge's to render, ADR 0126 decision 2)"
@@ -4827,17 +4804,6 @@ steps:
       name: h
       value: false
       expect: { shows: "[false] 5 5 6" }
-expectedFailures:
-    cells:
-        ref: "#3861"
-        reason: "a number made by extend from a one-pick selection is refused (e0065): an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<number extend=\"$d\" hide=\"false\"/>"'
 ```
 
 ```yaml case
@@ -5493,8 +5459,7 @@ takes that value's settings: VALUES-2.1.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
-`functionSymbols` don't apply to a text it reads); #4277 (the cells core: a list of maths doesn't
-give its display settings to its entries); #4657 and #4658 (in a list, the usual default digits win
+`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default digits win
 over what a value brings: a tag's own digits on both cores, and its source's written setting on
 the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
@@ -5574,15 +5539,6 @@ expect:
         - { name: p3d, shows: "(3, 113)" }
         - { name: p3t, shows: "(3, 511)" }
         - { name: p3h, shows: "(5, 624)" }
-expectedFailures:
-    cells:
-        ref: "#3435"
-        reason: "a vector shows its displacement without its display settings"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p1d shows"
-            - "after the load: p3 shows"
-            - "after the load: p3d shows"
 ```
 
 ```yaml case
@@ -5917,12 +5873,6 @@ expect:
         - { ref: $uv.label, value: Add one }
         - { ref: $roll_dice.label, value: roll dice }
         - { ref: $go_now.label, value: go now }
-expectedFailures:
-    cells:
-        ref: "#3993"
-        reason: "a math in a button's label is shown as its LaTeX"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5978,12 +5928,10 @@ doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
 expectedFailures:
     cells:
-        ref: "#2984, #4358"
-        reason: "a point's label isn't a property, and a copy of an entry of a property is refused"
+        ref: "#2984"
+        reason: "a point's label isn't a property of an entry of a list"
         fails:
             - "after the load: p shows"
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case
@@ -6022,12 +5970,6 @@ expect:
     shows: 'false we have \prod_{i=1}^3 y_i'
     references:
         - { ref: $uv.label, value: 'we have \(\prod_{i=1}^3 y_i\)' }
-expectedFailures:
-    cells:
-        ref: "#2984, #3993"
-        reason: "an updateValue has no label property, and a math in a button's label is shown as its LaTeX"
-        fails:
-            - "after the load: shows"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

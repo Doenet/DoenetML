@@ -21,10 +21,12 @@ mod permission;
 pub use read::unkept;
 mod read;
 mod rest;
+mod submission;
 mod tree;
 mod values;
 
 use crate::fx::HashMap;
+use crate::order::Gather;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -37,6 +39,7 @@ use crate::{Diagnostic, DiagnosticKind, TickOutcome};
 
 pub use elements::ported_tags;
 use read::NO_ID;
+pub use submission::SubmittedResponse;
 
 /// The host's flags that decide what the view withholds (#2937): a hidden
 /// hint's, feedback's or solution's content is never sent, nor is the
@@ -311,7 +314,7 @@ impl View {
             let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
                 .into_iter()
                 .map(|(id, e)| (id, Some(e)))
-                .collect();
+                .gathered();
             // A rebuild renumbers the components: what was typed is let go.
             self.typed.clear();
             self.typed_changed.clear();
@@ -370,7 +373,7 @@ impl View {
         let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
             .into_iter()
             .map(|(id, e)| (id, Some(e)))
-            .collect();
+            .gathered();
         self.readers.clear();
         self.deps.clear();
         self.refs.clear();

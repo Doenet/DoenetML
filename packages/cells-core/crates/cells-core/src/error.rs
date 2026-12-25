@@ -2,6 +2,18 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+/// The [`Error::BadMath`] reason of a reference in math to several values.
+pub(crate) const NOT_ONE_CELL: &str = "a reference inside math must name one cell";
+/// The [`Error::BadMath`] reason of a reference in math whose values differ
+/// in shape.
+pub(crate) const MIXED_SHAPES: &str = "a reference inside math names values of different shapes";
+/// The [`Error::BadMath`] reason of a number written where a point is read.
+pub(crate) const NO_POINT: &str = "a number is no point";
+/// The [`Error::BadMath`] reason of an entry of a point list that is no pair.
+pub(crate) const NO_PAIR: &str = "a point list's entry is a pair, `(a, b)`";
+/// The [`Error::BadMath`] reason of a point written as no tuple.
+pub(crate) const NO_TUPLE: &str = "expected a tuple like (x, y)";
+
 /// An error the core reports.
 #[derive(Debug, Clone, Error)]
 pub enum Error {
@@ -130,9 +142,6 @@ pub enum Error {
         /// The attribute written.
         attr: String,
     },
-    /// Two siblings in one name scope carry the same `name`.
-    #[error("duplicate name '{0}'")]
-    DuplicateName(String),
     /// A reference's name matches several components visible where it stands.
     #[error("reference '${0}' is ambiguous: several components with that name are visible")]
     AmbiguousName(String),
@@ -146,6 +155,8 @@ pub enum Error {
         name: String,
         /// The prop it lacks.
         prop: String,
+        /// The component's tag.
+        tag: String,
     },
     /// `$name.prop` on a collection (a repeat's iterations, a collect's
     /// components) naming a prop of its items, not its own: a property
@@ -158,6 +169,8 @@ pub enum Error {
     CollectionHasNoProp {
         /// The collection the reference names.
         name: String,
+        /// Its tag.
+        tag: String,
         /// The prop it lacks.
         prop: String,
     },
@@ -171,6 +184,12 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// A collect of lists named whole where its items are read one by one, as
+    /// a `<sort>`'s, a `<sum>`'s or a repeat's (LISTS-2.11, REPEATS-2.1).
+    #[error(
+        "{0} would make a list of lists, which aren't supported yet: each component it gathers is a list. Name one by its index, as `{1}[1]`, or gather the values by their own type."
+    )]
+    CollectOfLists(String, String),
     /// A select of several named whole in a list, whose picks each hold a
     /// list (`cells-list-of-lists`, LISTS-2.11). The reference shows the
     /// blank.
@@ -219,13 +238,25 @@ pub enum Error {
     /// in the next compile, which what stands for them follows (ADR 0143);
     /// the error itself where one can't have one.
     #[error(
-        "unsupported: lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
+        "unsupported: lists of different lengths{} in the branches, read whole or by index: name each case's list, or give them the same number of items",
+        if name.is_empty() { String::new() } else { format!(" named '{name}'") }
     )]
     BranchListsDiffer {
         /// The name.
         name: String,
         /// The lists, none where one can't have a live length.
         cap: Vec<crate::dast::NodeId>,
+    },
+    /// Lists an index only the run knows names one of (`$c[$i]`), of
+    /// different lengths, or a collect gathers beside one of a live length:
+    /// those in `cap` get a live length in the next compile (ADR 0143), and
+    /// `otherwise` is the error where they have one already, or can't.
+    #[error("{otherwise}")]
+    NeedLiveLists {
+        /// The lists, none where one can't have a live length.
+        cap: Vec<crate::dast::NodeId>,
+        /// What is reported where the next compile can't help.
+        otherwise: Box<Error>,
     },
     /// Elements that read the first items of collections the DoenetML gives
     /// more, each with how many: the next compile has each read them all.
@@ -318,17 +349,23 @@ pub enum Error {
     /// `<textInput bindValueTo="$n"/>` of a number (ADR 0076 §4, ADR 0105).
     /// What a conversion would make of it is not run there.
     #[error(
-        "`${referent}` is {have}, and {place} takes {want}: it is not converted here, so it is refused"
+        "`${referent}` is {have}, and the `{prop}` of a <{tag}> takes {want}: it is not converted here, so it is refused"
     )]
     ValueDoesNotFit {
         /// The reference, as written.
         referent: String,
         /// Its type, in an author's words ("a `<number>`").
-        have: String,
-        /// The prop it is given to: "the `value` of a `<textInput>`".
-        place: String,
+        have: Box<str>,
+        /// Whether that is a list, where the prop takes one value.
+        list: bool,
+        /// Whether the prop takes a text.
+        wants_text: bool,
+        /// The prop it is given to.
+        prop: &'static str,
+        /// The tag of the component whose prop that is.
+        tag: &'static str,
         /// The prop's type, in an author's words.
-        want: String,
+        want: Box<str>,
     },
     /// A reference supplies a prop with a different number of cells than the prop
     /// takes.
@@ -366,6 +403,15 @@ pub enum Error {
         /// Its text, or the value it came to.
         text: String,
     },
+    /// An attribute that takes a reference holds a value written in place
+    /// (`bindValueTo="3"`).
+    #[error("attribute '{attr}' cannot be '{text}': it takes a reference, such as `$x`")]
+    BadReference {
+        /// The attribute.
+        attr: String,
+        /// Its text.
+        text: String,
+    },
     /// An attribute that takes a count, a number not below 0, holds one
     /// below it, or one that takes letters holds something else: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
@@ -375,8 +421,8 @@ pub enum Error {
         attr: String,
         /// Its text, as written.
         text: String,
-        /// What it takes ("a number 0 or more", "letters, such as `a`").
-        wanted: &'static str,
+        /// What it takes.
+        wanted: Wanted,
     },
     /// An attribute that takes one of a few keywords holds another: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8).
@@ -530,15 +576,21 @@ pub enum Error {
     /// entries, so the index names nothing, an error that says to name the
     /// component (LISTS-2.4, DIAGNOSTICS-2.7, #3811, #4713).
     #[error(
-        "'${written}' names nothing: {holds}, and an index does not pick one of them. Name the component you mean, as in '${instead}'"
+        "'${written}' names nothing: {} `<{tag}>` holds {count} components, and an index does not pick one of them. Name the component you mean, as in '${}.{}'", if *.iteration { "an iteration of the" } else { "the" }, before_index(.written), .child.as_deref().unwrap_or("x")
     )]
     IndexIntoSeveral {
         /// The reference as written.
         written: String,
-        /// What holds them: "the `<group>` holds 2 components".
-        holds: String,
-        /// The reference by a name.
-        instead: String,
+        /// The tag of the group, or of the repeat an iteration of which it
+        /// is.
+        tag: String,
+        /// Whether an iteration of a repeat holds them.
+        iteration: bool,
+        /// How many components it holds.
+        count: usize,
+        /// The name of the one the index would pick: none where that has
+        /// none.
+        child: Option<String>,
     },
     /// An index on a component whose entries are reached through a prop
     /// (`$s[1]` of a spreadsheet, whose cells are `$s.cells`): it names
@@ -558,8 +610,8 @@ pub enum Error {
         entry: i64,
         /// What it indexes, as written.
         referent: String,
-        /// How many entries that has: "has 2 entries", "has no entries".
-        has: String,
+        /// How many entries that has.
+        has: Holds,
     },
     /// A reference names one iteration of a repeat whose template has several
     /// component children, without naming which.
@@ -574,8 +626,24 @@ pub enum Error {
     /// no `function`), or whose function and initial value disagree in
     /// size (#4299): it is built all the same, with no iterates or blank
     /// ones (DIAGNOSTICS-2.8).
-    #[error("{0}")]
-    IteratesCannot(String),
+    #[error("{message}")]
+    IteratesCannot {
+        /// What is wrong.
+        message: String,
+        /// The values of the entry's message.
+        args: Vec<(&'static str, String)>,
+    },
+    /// A `<functionIterates>` whose function has as many inputs as outputs
+    /// it doesn't: `doenet-w0056`, as an error (#4299).
+    #[error(
+        "the function has {inputs} inputs and {outputs} outputs, so it can't be iterated: each iterate is a blank"
+    )]
+    IteratesSizes {
+        /// The function's inputs.
+        inputs: usize,
+        /// Its outputs.
+        outputs: usize,
+    },
     /// `error`, about attribute `attr` of the element it is reported at:
     /// a viewer marks that attribute (DIAGNOSTICS-1.1). Its code and its
     /// message are `error`'s.
@@ -601,7 +669,7 @@ pub enum Error {
     #[error("<collect> componentType '{0}' is not a known tag")]
     BadCollectType(String),
     /// A `<collect>` lacks its `from` reference or its `componentType`.
-    #[error("<collect> needs a 'from' reference and a 'componentType'")]
+    #[error("A `<collect>` needs a `from` reference and a `componentType`.")]
     BadCollect,
     /// A `<callAction>` names an action its target's tag does not have,
     /// where the DoenetML decides the tag: an action that can never act
@@ -630,6 +698,34 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// As [`Unsupported`](Self::Unsupported), one an author meets often
+    /// enough that its catalog entry advises: `reason` picks the advice.
+    #[error("unsupported: {message}")]
+    UnsupportedFor {
+        /// The branch of the entry `not-supported-yet`.
+        reason: &'static str,
+        /// What is refused, in the core's words.
+        message: String,
+    },
+    /// As [`Banned`](Self::Banned), with the branch of the entry
+    /// `not-allowed-here` that advises.
+    #[error("not allowed: {message}")]
+    BannedFor {
+        /// The branch of the entry.
+        reason: &'static str,
+        /// What is refused, in the core's words.
+        message: String,
+    },
+    /// A `<select>` without replacement that is to pick more than it has.
+    #[error(
+        "numToSelect={wanted} is more than the {options} options of a <select> without replacement"
+    )]
+    TooFewOptions {
+        /// How many it is to pick.
+        wanted: usize,
+        /// How many options it has.
+        options: usize,
+    },
     /// A point's constraint or attraction written with no object
     /// (`<constrainTo/>`): an error at it, and the point is made without
     /// it (DIAGNOSTICS-2.5, #4240).
@@ -651,6 +747,13 @@ pub enum Error {
         "Lists of lists aren't supported yet: this `<group>` holds several values, so it can't be one item of the list. Write the list, or the values, without the `<group>`."
     )]
     ListOfLists,
+    /// A conditional among a list's items, a case of which holds several
+    /// values (`cells-list-of-lists`, LISTS-2.4, LISTS-2.11). The item shows
+    /// the blank.
+    #[error(
+        "Lists of lists aren't supported yet: a case of this `<conditionalContent>` holds several values, so it can't be one item of the list. Write them in a `<list>` in the case."
+    )]
+    CaseOfSeveral,
     /// An input written as an item of a list, a sort or an operator, which
     /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
     /// input is shown where it is written. The item shows the blank.
@@ -670,7 +773,7 @@ pub enum Error {
     MathCommas(String),
     /// Places that each take their type from the next, in a cycle (ADR
     /// 0076 §4): the chain.
-    #[error("a type that depends on itself: {0}")]
+    #[error("The type of this depends on itself, so it can't be decided. It depends on: {0}")]
     TypeCycle(String),
     /// A cell of a spreadsheet by its address, read before the
     /// spreadsheet's grid is made (a container copy, `<cell
@@ -705,6 +808,9 @@ pub enum Error {
         tag: String,
         /// The types its items have, as named for an author.
         kinds: String,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("{}", list_type_unknown(.0))]
@@ -718,8 +824,17 @@ pub enum Error {
     ActionNeverActs(String),
     /// An action the DoenetML shows can never act, for the reason given
     /// (#4120, ACTIONS-1.3, ACTIONS-1.6): an error at load, boxing it.
-    #[error("{0}")]
-    ActionCannotAct(String),
+    #[error("this <{tag}> can never act: {why}")]
+    ActionCannotAct {
+        /// The action's tag.
+        tag: &'static str,
+        /// Why it can't, and what to write instead.
+        why: String,
+        /// The `reason` of the entry's message.
+        reason: &'static str,
+        /// The entry's other values.
+        args: Vec<(&'static str, String)>,
+    },
     /// An `<updateValue type>` that disagrees with its target's type
     /// (`doenet-e0096`): the target's is used.
     #[error(
@@ -840,6 +955,12 @@ pub enum Error {
         tag: String,
         /// Why the choice cannot be made.
         reason: String,
+        /// The values of its parameters for which it can't be shown to be
+        /// made, such as "`from` ∈ [1, 3], `to` = 5", in no language.
+        when: String,
+        /// Where every parameter is one number, how many values it has to
+        /// select from, and how many it selects.
+        left: Option<(f64, f64)>,
     },
     /// A sampler's or a selection's parameters, written as literals,
     /// describe no distribution: an error at the attribute that makes
@@ -857,16 +978,6 @@ pub enum Error {
         /// writes it (`not-set` for a parameter not written, as the
         /// current core sends it).
         args: Vec<(&'static str, String)>,
-    },
-    /// An attribute whose value the element cannot honor: an error at the
-    /// attribute, and the element made as if it were not written
-    /// (DIAGNOSTICS-2.8).
-    #[error("{message}")]
-    AttributeIgnored {
-        /// The attribute.
-        attr: String,
-        /// Why, and what the element is made as.
-        message: String,
     },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.
@@ -893,16 +1004,21 @@ pub enum Error {
     #[error("`{written}` can't be used: {reason}")]
     NameMissingInBranch {
         /// The reference, as written (`$cc.x[1].value`).
-        written: String,
+        written: Box<str>,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
         /// Which branch lacks it, and why that is an error, as the current
         /// core says it.
-        reason: String,
+        /// A `Box<str>`, as `written` is, to keep every `Error` short
+        /// (`an_error_is_no_longer_than_104_bytes`).
+        reason: Box<str>,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A reference that reads an answer's responses, whose types what is
     /// written doesn't decide: of more than one type, in places known only
@@ -923,15 +1039,20 @@ pub enum Error {
     #[error("`{written}` can't be used: {reason}")]
     NameTypeChangesWithBranch {
         /// The reference, as written (`$cc.x[1].value`).
-        written: String,
+        written: Box<str>,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
         /// Which branches give it which types, and why that is an error.
-        reason: String,
+        /// A `Box<str>`, as `written` is, to keep every `Error` short
+        /// (`an_error_is_no_longer_than_104_bytes`).
+        reason: Box<str>,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A tag that makes its content itself (a `<repeat>`) made from what
     /// a choice shows, which is no one such tag written in the source
@@ -950,12 +1071,18 @@ pub enum Error {
     /// error at the reference, decided at load whatever is shown.
     #[error("`{written}` can't be used: {reason}")]
     IndexIntoBranches {
+        /// Its code: `doenet-e0095`, or `doenet-w0191` for a property or an
+        /// index after what several components may stand in.
+        code: &'static str,
         /// The reference, as written (`$cc[2]`).
         written: String,
         /// Which cases hold what, and what to do.
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A property after a `<group>` or an iteration that holds several
     /// components, which stands for none of them (LISTS-2.4, #4514).
@@ -983,6 +1110,9 @@ pub enum Error {
         /// (`doenet-e0094`), rather than a branch lacking it
         /// (`doenet-e0093`).
         types_differ: bool,
+        /// The values that fill the code's message but the reference,
+        /// where they are known: boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
 }
 
@@ -992,6 +1122,53 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Error {
         Error::Json(Arc::new(e))
+    }
+}
+
+/// What an attribute takes that was given something else
+/// ([`Error::BadParameter`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wanted {
+    /// A number not below 0.
+    NotNegative,
+    /// Letters, as a sequence of them starts or ends with.
+    Letters,
+    /// A whole number from the first to the second.
+    Whole(usize, usize),
+    /// A row's or a column's place.
+    Place,
+    /// The step of a sequence of letters.
+    LetterStep,
+    /// The length of a sequence of letters from one to another.
+    LetterLength,
+}
+
+impl Wanted {
+    /// Its name in the message's entry.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Wanted::NotNegative => "notNegative",
+            Wanted::Letters => "letters",
+            Wanted::Whole(..) => "whole",
+            Wanted::Place => "place",
+            Wanted::LetterStep => "letterStep",
+            Wanted::LetterLength => "letterLength",
+        }
+    }
+}
+
+impl std::fmt::Display for Wanted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Wanted::NotNegative => "a number 0 or more",
+            Wanted::Letters => "letters, such as `a` or `AB`",
+            Wanted::Whole(least, most) => {
+                return write!(f, "a whole number from {least} to {most}");
+            }
+            Wanted::Place => "a whole number from 1, or letters (A is 1)",
+            Wanted::LetterStep => "a whole number other than 0, once rounded",
+            Wanted::LetterLength => "a length that a whole step makes from `from` to `to`",
+        })
     }
 }
 
@@ -1041,6 +1218,55 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
     }
 }
 
+/// Reference `written` before its last index.
+pub(crate) fn before_index(written: &str) -> &str {
+    written.rfind('[').map_or(written, |at| &written[..at])
+}
+
+/// How many things something an index reads into holds
+/// ([`Error::NoEntry`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Holds {
+    /// It is one value.
+    OneValue,
+    /// Entries it is written with.
+    Entries(usize),
+    /// Items of a list or a collect.
+    Items(usize),
+    /// Iterations a repeat makes.
+    Iterations(usize),
+    /// Picks a select makes.
+    Picks(usize),
+}
+
+impl Holds {
+    /// How many.
+    pub(crate) fn count(self) -> usize {
+        match self {
+            Holds::OneValue => 0,
+            Holds::Entries(n) | Holds::Items(n) | Holds::Iterations(n) | Holds::Picks(n) => n,
+        }
+    }
+}
+
+impl std::fmt::Display for Holds {
+    /// "has 2 entries", "makes no iterations".
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (verb, one, many) = match self {
+            Holds::OneValue => return f.write_str("is one value, with no entries"),
+            Holds::Entries(_) => ("has", "entry", "entries"),
+            Holds::Items(_) => ("has", "item", "items"),
+            Holds::Iterations(_) => ("makes", "iteration", "iterations"),
+            Holds::Picks(_) => ("makes", "pick", "picks"),
+        };
+        match self.count() {
+            0 => write!(f, "{verb} no {many}"),
+            1 => write!(f, "{verb} 1 {one}"),
+            n => write!(f, "{verb} {n} {many}"),
+        }
+    }
+}
+
 /// `, so `$name.prop` names nothing`, quoting the reference as written,
 /// for a name an author wrote (DIAGNOSTICS-2.3); nothing for a component
 /// with none (`<collect>#14`).
@@ -1073,4 +1299,21 @@ fn list_type_unknown(written: &str) -> String {
     format!(
         "`type=\"{written}\"` names no type of list: a `<list>`'s `type` is one of \"math\", \"number\", \"text\", \"boolean\" and \"content\", or the tag of an object, such as `point` or `atom`.{meant} It is ignored, and the list's type is decided from what it holds."
     )
+}
+
+#[cfg(test)]
+mod tests {
+    /// An `Error` is as long as its longest variant, and a load holds many
+    /// (about ten for each element of the perf gate's `refs` cases), so 8
+    /// bytes more in one variant is 80 more for each element at the load's
+    /// peak. A variant with more to say keeps it in a `Box` (or a
+    /// `Box<str>` for a text that is not changed once made).
+    #[test]
+    fn an_error_is_no_longer_than_104_bytes() {
+        assert!(
+            std::mem::size_of::<super::Error>() <= 104,
+            "Error is {} bytes",
+            std::mem::size_of::<super::Error>()
+        );
+    }
 }

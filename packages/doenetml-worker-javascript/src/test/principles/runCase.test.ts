@@ -1402,7 +1402,7 @@ for (const core of ["js", "cells"] as CoreName[]) {
 
             it("a graph itself, and a legend in it", async () => {
                 const doenetML =
-                    '<graph name="g" xMin="-5" displayXAxis="false"><line>y=x</line><legend name="lg"><label>a</label><label>b</label></legend></graph>';
+                    '<graph name="g" xMin="-5" displayXAxis="false"><line>y=x</line><legend name="lg"><label>a</label></legend></graph>';
                 const renders = (g: RendersCheck, lg: RendersCheck) =>
                     failures(
                         { doenetML, expect: { renders: { g, lg } } },

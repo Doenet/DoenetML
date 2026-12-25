@@ -279,17 +279,6 @@ steps:
     - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "( -10, 6 ), ( 28, 14 )" }] } }
     - { do: typeMath, name: u, value: "(-8,9)", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 )" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "( 14, 28 ), ( -112, 126 ), ( 196, 392 )" }] } }
-expectedFailures:
-    cells:
-        ref: "#4404"
-        reason: "one variable is read from the two references"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - 'unexpected error cells-iterates-cannot at "function=\"$f\"'
 ```
 
 ## Read as numbers
@@ -528,18 +517,6 @@ steps:
     - { do: typeMath, name: u, value: "\\langle -8,9 \\rangle", expect: { showsOf: [{ name: p, shows: "(-42, 28), (-182, 70)" }] } }
     - { do: typeMath, name: a, value: "-4", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126)" }] } }
     - { do: typeMath, name: n, value: "3", expect: { showsOf: [{ name: p, shows: "(14, 28), (-112, 126), (196, 392)" }] } }
-expectedFailures:
-    cells:
-        ref: "#4401"
-        reason: "a vector in angle brackets is refused"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - 'unexpected error cells-iterates-cannot at "function=\"$f\"'
-            - 'unexpected error cells-iterates-cannot at "function=\"$g\"'
 ```
 
 ## Attributes
@@ -863,9 +840,7 @@ expectedFailures:
         reason: "one variable is read from the reference, and the iterates are blank with no info"
         fails:
             - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - "after step 2 (typeMath): p shows"
             - 'after step 2 (typeMath): no info at "function=\"$f\""'
             - "after step 3 (typeMath): p shows"
 ```

@@ -197,20 +197,14 @@ fn an_inputs_edit_bookkeeping_is_no_prop() {
         for prop in ["immediateEdit", "immediateBase"] {
             let src = format!(r#"<{tag} name="i"/><p>$i.{prop}</p>"#);
             let doc = load(&src).unwrap();
-            let unknown = doc
-                .diagnostics()
-                .iter()
-                .any(|d| d.code == "cells-unknown-prop");
+            let unknown = doc.diagnostics().iter().any(|d| d.code == "doenet-e0106");
             assert!(unknown, "{src}: {:?}", doc.diagnostics());
         }
         let src = format!(
             r#"<{tag} name="i"/><p>$i.immediateValue $i.immediateValueChanged $i.value $i.valueChanged</p>"#
         );
         let doc = load(&src).unwrap();
-        let unknown = doc
-            .diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unknown-prop");
+        let unknown = doc.diagnostics().iter().any(|d| d.code == "doenet-e0106");
         assert!(!unknown, "{src}: {:?}", doc.diagnostics());
     }
 }
@@ -291,4 +285,47 @@ fn an_edit_typed_into_a_blank_input_is_copied_as_typed() {
     enter(&mut doc, "n");
     assert_eq!(shown(&doc, "was"), "1");
     assert_eq!(shown(&doc, "iv"), "1");
+}
+
+/// Type `latex` in the math input `name` and don't enter it.
+fn edit(doc: &mut cells_core::Document, name: &str, typed: &str) {
+    let c = doc.resolve_path(name).unwrap();
+    let h = doc.parse_math_for(c, typed).unwrap();
+    doc.act(c, "updateImmediateValue", &[h]);
+}
+
+/// An edit goes on while the input typed in is in sight: also where an
+/// extend of it sits in a case not shown, or comes and goes (#4445), and
+/// where what is typed makes content (#4436). It is entered once that input
+/// is not (SAVING-2.4).
+#[test]
+fn an_edit_goes_on_while_its_input_is_in_sight() {
+    let mut doc = load(
+        r#"<mathInput name="a" prefill="1"/><mathInput name="e" extend="$a"/><booleanInput name="b"/><booleanInput name="h"/>
+           <conditionalContent><case condition="$b"><mathInput name="f" extend="$a"/></case></conditionalContent>
+           <conditionalContent name="cc"><case condition="not $h"><mathInput name="g" extend="$a"/></case></conditionalContent>
+           <p name="p">$a</p>"#,
+    )
+    .unwrap();
+    edit(&mut doc, "e", "4");
+    assert_eq!(common::text(&doc, "p"), "1");
+    for shown in [1.0, 0.0, 1.0, 0.0] {
+        common::set(&mut doc, "b", "value", shown);
+        assert_eq!(common::text(&doc, "p"), "1");
+    }
+    // The one typed in goes, `a` still shown.
+    edit(&mut doc, "cc.g", "5");
+    assert_eq!(common::text(&doc, "p"), "1");
+    common::set(&mut doc, "h", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "5");
+
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="1"/>
+           <conditionalContent><case condition="$mi.immediateValue > 3"><mathInput name="other" prefill="2"/></case></conditionalContent>
+           <repeatForSequence name="r" length="$mi.immediateValue"><mathInput/></repeatForSequence><p name="p">$mi</p><p name="n"><count>$r</count></p>"#,
+    )
+    .unwrap();
+    edit(&mut doc, "mi", "4");
+    assert_eq!(common::text(&doc, "p"), "1");
+    assert_eq!(common::text(&doc, "n"), "4");
 }

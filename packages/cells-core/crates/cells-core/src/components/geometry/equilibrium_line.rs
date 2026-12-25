@@ -68,7 +68,6 @@ component! {
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
-        variables: by_planner,
     }
     list {
         names: [points, endpoints],
@@ -76,6 +75,7 @@ component! {
         points: [[x1, y1], [x2, y2]],
         // A whole-line drag requests both points.
         interactive: true,
+        sequences: [variables],
     }
     // Whether a click switches it: read by the renderer from the literal
     // attribute.
@@ -133,9 +133,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let stable = Wire::scalar(stable, GivenId::Attr(attr::stable, 0));
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let mut wiring = super::line::plan_as(ctx, ComponentType::EquilibriumLine, vec![stable])?;
+    let (mut wiring, _) = super::line::plan_as(ctx, ComponentType::EquilibriumLine, vec![stable])?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
-    super::line::plan_variables(ctx, &mut wiring, Props::PORTS.variables);
     Ok(wiring)
 }
 

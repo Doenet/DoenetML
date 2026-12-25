@@ -1,5 +1,5 @@
 pieces of text are the points, by every name: cells 33 · essential 10 · constant 23 · instrs 0 · components 6
-a list named whole as a shape's points gives one per entry: cells 49 · essential 14 · constant 30 · instrs 2 · components 13
+a list named whole as a shape's points gives one per entry: cells 51 · essential 14 · constant 32 · instrs 2 · components 13
 a constraint in the list constrains each point: cells 41 · essential 8 · constant 21 · instrs 4 · components 5
 a drag of an entry lands on the list's own piece: cells 29 · essential 8 · constant 21 · instrs 0 · components 5
 an authored point is its own entry, and a reference's entry is its source's: cells 34 · essential 10 · constant 24 · instrs 0 · components 7
@@ -10,3 +10,7 @@ a click on an entry presses what names it, the authored point and the list: cell
 a click on one made entry is not a click on another: cells 33 · essential 9 · constant 23 · instrs 1 · components 9
 a callAction on an entry calls the row's action; one past the end is an error and does nothing: cells 34 · essential 9 · constant 24 · instrs 1 · components 12
 an extend of a repeat of points is over them: an entry's drag writes the repeat's point (ADR 0091): cells 31 · essential 10 · constant 21 · instrs 0 · components 13
+a list of points among an operator's operands is its points: cells 46 · essential 10 · constant 21 · instrs 12 · components 11
+points written after a list of points of a live length follow its count: cells 867 · essential 53 · constant 113 · instrs 484 · components 59
+pieces that are no pairs, with a reference, a symbol and sums: cells 129 · essential 7 · constant 32 · instrs 90 · components 16
+a point and a vector of a list of several dimensions keep their symbols: cells 78 · essential 2 · constant 24 · instrs 52 · components 8

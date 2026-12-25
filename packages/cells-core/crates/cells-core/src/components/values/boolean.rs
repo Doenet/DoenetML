@@ -21,9 +21,9 @@ component! {
         value: children { rendered },
         // Shown neither drawn nor in its parent's text, as a `<text>`'s.
         hide: display,
-        // The word it is shown with, `true` or `false` (boolean.text,
-        // #3535).
-        text: computed(OpSpec::Sym(crate::program::SymKind::Join { n: 1, kinds: 0, booleans: true }), [value]) { text },
+        // The word it is shown with, `true` or `false`, in the document's
+        // language (boolean.text, #3535, #3537).
+        text: computed(OpSpec::Sym(crate::program::SymKind::BooleanWord { local: true }), [value]) { text },
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),
@@ -47,8 +47,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
     let mut wiring = ElemWiring::of(ComponentType::Boolean);
     // A group written in it, or an extend of one, is its content, a
-    // condition (PLACEMENT-1.1).
-    if let Some(tag) = children.element.as_ref().filter(|t| *t != "group") {
+    // condition (PLACEMENT-1.1); an evaluation, `$$f(2)`, is read in one.
+    if let Some(tag) = children
+        .element
+        .as_ref()
+        .filter(|t| *t != "group" && *t != "evaluate")
+    {
         // A value alone that is not true or false is a type mix (VALUES-1.4), reported, and false (VALUES-1.3).
         let lone = ctx.lone_element(&children.nodes);
         let kind = match lone.as_deref() {
@@ -99,7 +103,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         (None, ChildValue::Reference(p)) => referenced(ctx, p, &children.nodes, &mut wiring)?,
         // A condition: comparisons and connectives.
-        (None, _) => Wire::own(ctx.condition(&children.nodes, &mut wiring)?),
+        (None, _) => match ctx.condition(&children.nodes, &mut wiring) {
+            // Content that doesn't parse (`x = `) is false, with a warning,
+            // as math that doesn't parse is a blank (boolean.content).
+            Err(error @ Error::BadMath { .. }) => {
+                ctx.warn_with(error.code(), &error.to_string(), &error.args());
+                Source::constant(0.0).into()
+            }
+            port => Wire::own(port?),
+        },
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)
@@ -148,11 +160,18 @@ pub(crate) fn referenced(
         // An answer's response, missing before the first submission, is
         // false until then: a boolean is never blank (VALUES-1.3,
         // ANSWERS-1.2).
-        // So is a conditional's with no `<else>` while no case is shown.
-        _ if ctx.reads_response(p) || ctx.shows_nothing_at_times(p) => {
+        _ if ctx.reads_response(p) => {
             ctx.compares_nothing();
             let read = wiring.hidden(Source::reference(p));
             Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
+        }
+        // So is one that may name nothing (`$b[$v]` past the end, a
+        // conditional's while no case is shown); a write reaches what it
+        // names (#4455).
+        _ if ctx.may_be_missing(p) => {
+            ctx.compares_nothing();
+            let read = wiring.hidden(Source::reference(p));
+            Source::computed_k(crate::program::OpSpec::BlankTo, read, 0.0).into()
         }
         _ => {
             ctx.compares_nothing();

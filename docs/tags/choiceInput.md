@@ -176,28 +176,15 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
 expectedFailures:
     cells:
-        ref: "#4279, #3984"
-        reason: "a text list in a math is refused (#4279), and an indexOf whose target is a list is an arity error (#3984)"
+        ref: "#3984"
+        reason: "an indexOf whose target is a list is an arity error"
         fails:
-            - "after the load (variant 1): p shows"
-            - 'unexpected error cells-unsupported at "<boolean>$ci.selectedValues = $ci.choiceTexts</boolean>'
             - 'unexpected error cells-arity-mismatch at "<indexOf type=\"text\" target=\"$ci.selectedValues\">'
-            - "after step 1 (choose) (variant 1): p shows"
-            - "after step 2 (choose) (variant 1): p shows"
             - "after step 2 (choose) (variant 1): q shows"
-            - "after step 3 (reload) (variant 1): p shows"
             - "after step 3 (reload) (variant 1): q shows"
-            - "after the load (variant 2): p shows"
-            - "after step 1 (choose) (variant 2): p shows"
-            - "after step 2 (choose) (variant 2): p shows"
             - "after step 2 (choose) (variant 2): q shows"
-            - "after step 3 (reload) (variant 2): p shows"
             - "after step 3 (reload) (variant 2): q shows"
-            - "after the load (variant 3): p shows"
-            - "after step 1 (choose) (variant 3): p shows"
-            - "after step 2 (choose) (variant 3): p shows"
             - "after step 2 (choose) (variant 3): q shows"
-            - "after step 3 (reload) (variant 3): p shows"
             - "after step 3 (reload) (variant 3): q shows"
 ```
 
@@ -354,14 +341,6 @@ steps:
       name: r
       text: cat
       expect: { shows: "[cat] mouse, dog, cat, none|3|cat" }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is an error, and there is no choice input; choiceTexts is not a property (#2995)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"r\">'
-            - 'after step 1 (choose): Error: "r" is a <_error>: a choose step chooses'
 ```
 
 ### choiceInput.shuffle: `shuffleOrder` shows the choices in an order drawn from the variant, kept through a reload

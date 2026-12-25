@@ -44,7 +44,7 @@ spec! {
     case "more picks than options is refused" {
         doenet r#"<number name="n">3</number>
                   <select numToSelect="$n"><option><number>1</number></option><option><number>2</number></option></select>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0035"]
     }
 
     case "options all of weight 0 are refused" {
@@ -57,11 +57,12 @@ spec! {
         diagnostics["doenet-e0070"]
     }
 
-    case "a numToSelect that differs between iterations is refused" {
-        doenet r#"<repeatForSequence length="3" indexName="i">
+    // One that differs and that its options cover picks as many (ADR 0129).
+    case "a numToSelect that some iteration can't draw is refused" {
+        doenet r#"<repeatForSequence length="4" indexName="i">
                     <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
                   </repeatForSequence>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0073"]
     }
 
     // LISTS-2.4: a pick holding one component stands for it (#3894).
@@ -80,7 +81,7 @@ spec! {
                     <option><number name="v">2</number><number>4</number></option>
                   </select>
                   <number>$s[1][1]</number>"#;
-        diagnostics["doenet-e0095"]
+        diagnostics["doenet-w0191"]
     }
 
     case "a name through it needs one pick" {
@@ -89,7 +90,7 @@ spec! {
                     <option><number name="v">2</number></option>
                   </select>
                   <number>$s.v</number>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-w0200"]
     }
 
     case "with one pick, a name through it is the pick's" {
@@ -107,7 +108,7 @@ spec! {
     case "with several picks, a bare name stays private" {
         doenet r#"<select numToSelect="2"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
                   <number name="c">$v</number>"#;
-        diagnostics["doenet-w0104"]
+        diagnostics["doenet-e0104"]
     }
 
     case "pieces written in it are options of math" {
@@ -237,6 +238,6 @@ spec! {
     case "a styleNumber that isn't a number is an error, read as not written" {
         doenet r#"<p styleNumber="3"><text name="t" styleNumber="two">a</text></p>"#;
         expect { "t.styleNumber" = 3 }
-        diagnostics["cells-bad-number"]
+        diagnostics["doenet-i0051"]
     }
 }

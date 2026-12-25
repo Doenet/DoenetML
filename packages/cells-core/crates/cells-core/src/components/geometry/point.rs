@@ -14,7 +14,7 @@ use crate::tick::snap::Shape;
 component! {
     /// `<point>`. `coords` combines `x` and `y`.
     tags: ["point"],
-    flags: [copyable, located, hide_condition],
+    flags: [copyable, located],
     roles: [ListPoint],
     // Its coordinates, as many as it has (#2989).
     text: Coords(numDimensions, x, y, z),
@@ -155,6 +155,10 @@ pub(super) fn warn_valueless_content(
     let [Token::Cell(p)] = toks[..] else {
         return Ok(false);
     };
+    // A boolean, which the math text warned of and made a blank (#4541).
+    if ctx.is_nothing(p) {
+        return Ok(true);
+    }
     let Some(ty) = ctx
         .reference_type(p)?
         .filter(|&ty| crate::components::values::boolean::valueless_but_in_math(ty))
@@ -230,6 +234,10 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
+    if let Some(p) = lone {
+        let attribute = attrs.coords.as_ref().map(|_| "coords");
+        referent_not_coordinates(ctx, component_type, attribute, p)?;
+    }
     // Coordinates with a list among them whose count follows a value
     // (`($s, 7)`, #4315): as many as the math they make has in the tick.
     let live = match (&attrs.coords, &attrs.children) {
@@ -437,6 +445,8 @@ pub(super) fn plan_as(
                 None => Wire::own(dims),
             };
             let z = if overrides_given[2] {
+                // Read all the same: a triple is read at its three.
+                wiring.hidden(Source::coord(p, 2));
                 z
             } else {
                 Wire::from(Source::coord(p, 2))
@@ -453,10 +463,26 @@ pub(super) fn plan_as(
             _ => (z, Wire::constant(n as f64)),
         },
     };
+    // One made whole from what is no point written with coordinates (a
+    // list's entry, a choice's value, a spreadsheet's place) has none, and
+    // is the blank, while that has none (VALUES-1.3, #4592).
+    let num_dimensions = match lone {
+        Some(p)
+            if any_dims
+                && follows.is_none()
+                && live_expr.is_none()
+                && (n, last_given) == (2, 0)
+                && ctx.may_have_no_coords(p) =>
+        {
+            let coords = vec![Props::PORTS.x, Props::PORTS.y];
+            let either = wiring.hidden(Source::computed(OpSpec::BlankTo, coords));
+            Source::computed_k(OpSpec::BlankWith, either, 2.0).into()
+        }
+        _ => num_dimensions,
+    };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
-    // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3), which the record
-    // passes on (`hide_condition`).
+    // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3).
     let hide = match ctx.condition_attr_nodes("hide") {
         Some(nodes) => Wire::own(ctx.condition(&nodes, &mut wiring)?),
         None => Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
@@ -465,8 +491,7 @@ pub(super) fn plan_as(
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),
     );
-    // Constraints sit directly under the point or in <constraints>, the
-    // element's own or, when it has none, its referent's. They are made for
+    // Constraints sit directly under the point, the element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate; the third of a
     // point of three is `constrain_third`'s.
     // Angles about a center are of a point in the plane: a point of
@@ -594,6 +619,25 @@ pub(super) fn warn_not_coordinates(
     kind: &'static str,
     suggestion: Option<String>,
 ) {
+    let (message, args) = says_not_coordinates(component_type, attribute, text, kind, suggestion);
+    match attribute {
+        Some(a) => {
+            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
+        }
+        None => {
+            ctx.warn_decided("doenet-i0053", &message, &args);
+        }
+    }
+}
+
+/// What `doenet-i0053` says, and its arguments.
+fn says_not_coordinates(
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    text: &str,
+    kind: &'static str,
+    suggestion: Option<String>,
+) -> (String, [(&'static str, String); 8]) {
     let tag = component_type.tag();
     let value = text.trim();
     let what = match kind {
@@ -631,14 +675,31 @@ pub(super) fn warn_not_coordinates(
         ("source", attribute.unwrap_or_default().to_string()),
         ("sourceType", "math".to_string()),
     ];
-    match attribute {
-        Some(a) => {
-            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
-        }
-        None => {
-            ctx.warn_decided("doenet-i0053", &message, &args);
-        }
+    (message, args)
+}
+
+/// `doenet-i0053` as an info, where `p`, all that gives the coordinates,
+/// names a math or a math input that is written as what isn't coordinates
+/// (`prefill="[5,6]"`): said at the load, since a value decides it
+/// (DIAGNOSTICS-2.2, #3371).
+pub(super) fn referent_not_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    p: RefId,
+) -> Result<()> {
+    if matches!(
+        ctx.reference_type(p)?,
+        Some(ComponentType::MathInput | ComponentType::Math)
+    ) && ctx.ref_kind(p) == Some(ValueKind::Math)
+        && let Some(text) = ctx.text_written_at(p)
+        && let Some((kind, suggestion)) = not_coordinates(&text)
+    {
+        let (message, args) =
+            says_not_coordinates(component_type, attribute, &text, kind, suggestion);
+        ctx.info_at_attribute(attribute, "doenet-i0053", &message, &args);
     }
+    Ok(())
 }
 
 pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
@@ -937,9 +998,8 @@ fn constrained(wiring: &mut ElemWiring, args: Vec<Arg>, axis: u8) -> Result<Vec<
 }
 
 /// The most iterations of a repeat of objects written in a constraint
-/// (#3380), its count written literally: forty lines read 200 values,
-/// within a program's cap (`MAX_WIDE_VEC_IN`). A count that follows a
-/// value is refused, as is one above this.
+/// (#3380): forty lines read 200 values, within a program's cap
+/// (`MAX_WIDE_VEC_IN`). A count above this is refused.
 const REPEAT_OBJECTS: usize = 40;
 
 /// A constraint program's inputs as planned so far
@@ -1254,6 +1314,20 @@ impl Program {
             };
             match ctx.constrain_target(p) {
                 Ok(target) => resolved.push(Resolved::Target(p, target)),
+                // A list of points of a live length (an `<intersection>`):
+                // each point it holds a target, the nearest one winning, and
+                // a place past its end none.
+                Err(Error::Unsupported(_))
+                    if ctx.names_live_points(p)
+                        && let read = ctx.live_cap()
+                        && let Some((count, items)) = ctx.capped_items(p, read) =>
+                {
+                    let count = count.port(wiring);
+                    let most = crate::components::operators::sort::MAX_READ_ITEMS;
+                    wiring.caps(count, read, most);
+                    let points = items.into_iter().map(GivenPoint::Ref).collect();
+                    resolved.push(Resolved::Points(points));
+                }
                 Err(error @ Error::Unsupported(_)) => {
                     let points = ctx
                         .point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)
@@ -1264,30 +1338,39 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if spliced {
+                    // Or one point of a shape or of a list (`$i[2]`,
+                    // `$s.vertices[1]`).
+                    let one = matches!(points[..], [GivenPoint::Ref(_)])
+                        && ctx.ref_kind(p) == Some(ValueKind::Point);
+                    if spliced || one {
                         resolved.push(Resolved::Points(points));
                         continue;
                     }
                     // A repeat of objects (`<repeatForSequence to="3"><line
                     // …/></repeatForSequence>`, #3380): each iteration's
-                    // object a target. A count that follows a value, or
-                    // more than `REPEAT_OBJECTS`, is refused: a program's
-                    // inputs are fixed when it is planned, and no target
-                    // may be left out unseen.
+                    // object a target. Of one whose count follows a value,
+                    // as many as it may have, one past its count no target.
                     let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
-                        return Err(error);
+                        return Err(no_target(error));
                     };
-                    let Some(objects) = objects else {
-                        return Err(Error::Unsupported(format!(
-                            "a repeat in a constraint whose count follows a value, or is more than {REPEAT_OBJECTS}: a constraint reads a count of objects fixed when the document loads"
-                        )));
+                    let objects = match objects {
+                        Some(objects) => objects,
+                        None => {
+                            let read = ctx.live_cap().min(REPEAT_OBJECTS);
+                            let Some((count, objects)) = ctx.live_repeat_objects(p, read) else {
+                                return Err(no_target(error));
+                            };
+                            let count = wiring.hidden(Source::reference(count));
+                            wiring.caps(count, read, REPEAT_OBJECTS);
+                            objects
+                        }
                     };
                     let Some(target) = ty
                         .def()
                         .constrain_target
                         .filter(|t| !matches!(t, ConstrainTarget::ByElement(_)))
                     else {
-                        return Err(error);
+                        return Err(no_target(error));
                     };
                     resolved.extend(objects.into_iter().map(|q| Resolved::Target(q, target)));
                 }
@@ -1482,7 +1565,8 @@ fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Re
     Ok(Targets { fixed, cases: None })
 }
 
-/// A point riding the graph of what its one `<constrainTo>` names, when
+/// A point riding the graph of what its one `<constrainTo>` (or
+/// `<constrainToInterior>`) names, when
 /// that is a function or a curve given by one (`constrain_target { graph:
 /// expr }`): `x` is what was asked and `y` the expression there (a
 /// function's, held in its domain, ADR 0049; the other way round for a
@@ -1496,6 +1580,15 @@ fn ride_graph(
     let (p, attract) = match c.component_type {
         ComponentType::ConstrainTo => {
             let a = super::constrain_to::Attrs::of(&c.record);
+            match a.children.value {
+                ChildValue::Reference(p) => (p, false),
+                _ => return Ok(None),
+            }
+        }
+        // In a region, or at a graph, which has no inside, as
+        // `<constrainTo>` holds it, as in the current core.
+        ComponentType::ConstrainToInterior => {
+            let a = super::constrain_to_interior::Attrs::of(&c.record);
             match a.children.value {
                 ChildValue::Reference(p) => (p, false),
                 _ => return Ok(None),
@@ -1645,28 +1738,31 @@ fn on_graph(
     // Flipped (ADR 0092), the function is of `y`: `y` is what was asked,
     // held in the domain, and `x` the function there.
     let of = crate::components::values::curve::one_piece(wiring, f[0], f[1], domain);
-    let along = if let Some(scales) = scales {
-        let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
-        args.extend(scales);
-        let range = if flipped {
-            ["ymin", "ymax"]
-        } else {
-            ["xmin", "xmax"]
-        };
-        match graph_props(ctx, range) {
-            Some(range) => args.extend(range.map(|s| Arg::Own(wiring.hidden(s)))),
-            None => args.extend([Arg::Const(NO_VALUE); 2]),
-        }
-        args.extend(of.iter().map(|&port| Arg::Own(port)));
-        wiring.hidden(Source::op(
-            OpSpec::Sym(SymKind::NearestAlong { flipped }),
-            args,
-        ))
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    args.extend(scales.unwrap_or([Arg::Const(1.0); 2]));
+    let range = if flipped {
+        ["ymin", "ymax"]
     } else {
-        let mut held = vec![if flipped { raw_y } else { raw_x }];
-        held.extend(domain);
-        wiring.hidden(Source::vector(VecOp::IntoDomain, held))
+        ["xmin", "xmax"]
     };
+    match graph_props(ctx, range) {
+        Some(range) => args.extend(range.map(|s| Arg::Own(wiring.hidden(s)))),
+        None => args.extend([Arg::Const(NO_VALUE); 2]),
+    }
+    args.extend(of.iter().map(|&port| Arg::Own(port)));
+    // Over the point asked, where the function has a value there.
+    if scales.is_none() {
+        let on = OpSpec::Sym(SymKind::OnFunction { flipped });
+        let x = wiring.hidden(Source::op(on, args));
+        return Ok([
+            Wire::own(x),
+            Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(x, 1)))),
+        ]);
+    }
+    let along = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::NearestAlong { flipped }),
+        args,
+    ));
     let mut eval = vec![along];
     eval.extend(of);
     let across = Wire::computed(OpSpec::Sym(SymKind::EvalFunction), eval);
@@ -1681,3 +1777,14 @@ fn on_graph(
 #[cfg(all(test, feature = "testing"))]
 #[path = "point.spec.rs"]
 mod spec;
+
+/// The error of a constraint whose target holds no point: one that advises.
+fn no_target(error: Error) -> Error {
+    match error {
+        Error::Unsupported(message) => Error::UnsupportedFor {
+            reason: "constrainTarget",
+            message,
+        },
+        other => other,
+    }
+}

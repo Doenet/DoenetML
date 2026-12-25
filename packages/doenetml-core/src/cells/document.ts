@@ -31,8 +31,8 @@ import {
 } from "./bridge/properties";
 import {
     answerNumbers,
-    submissionCounts,
     submittedEvents,
+    type EventBody,
 } from "./bridge/events";
 import {
     referenceSites,
@@ -43,7 +43,11 @@ import { stateReport } from "./bridge/stateReport";
 import { boundToNumber, numberTyped, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
-import { resolveRendererAction, withValueChanged } from "./bridge/actions";
+import {
+    ANCHOR_MOVES,
+    resolveRendererAction,
+    withValueChanged,
+} from "./bridge/actions";
 import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
@@ -265,11 +269,18 @@ export class CellsDocument implements DoenetDocument {
      * node. */
     _answerNumbers = new Map<number, number>();
     /** Each answer as last reported, as JSON, by id; the document's credit
-     * as last reported; each answer's submissions as last reported, by
-     * component. */
+     * as last reported. */
     _reportedAnswers = new Map<number, string>();
     _reportedScore: number | undefined;
-    _reportedCounts = new Map<number, number>();
+    /** The `submitted` events of containers' check work (a section's, the
+     * document's) since last taken: no answer's, so in no `CallResult`. */
+    _checkWorkEvents: EventBody[] = [];
+
+    /** The `submitted` events of containers' check work since last asked,
+     * in turn, each to go before its answers'. */
+    takeCheckWorkEvents(): EventBody[] {
+        return this._checkWorkEvents.splice(0);
+    }
     /** The writable props of each component's type that its cells allow,
      * before holds and `readOnly`, by component: they change only with a
      * rebuild. */
@@ -677,13 +688,15 @@ export class CellsDocument implements DoenetDocument {
     submit(answer?: ComponentIdx): CallResult {
         return this._verb((bridge) => {
             if (answer === undefined) {
-                // Every answer, one tick each, as the bridge's
-                // `submitAllAnswers`.
-                for (let c = 0; c < bridge.table.length; c++) {
-                    if (bridge.table.componentType(c) === "answer") {
-                        this._tick(bridge, bridge.core.submit(c));
-                    }
-                }
+                // Every answer not just submitted, as the document's
+                // check-work button.
+                this._tick(
+                    bridge,
+                    bridge.core.act_by_name(
+                        bridge.table.root(),
+                        "submitAllAnswers",
+                    ),
+                );
                 return true;
             }
             const c = this._componentOf(bridge, answer);
@@ -864,6 +877,12 @@ export class CellsDocument implements DoenetDocument {
                 !this._readOnly() &&
                 core.comp_disabled(c)
             ) {
+                return;
+            }
+            // A value drawn at its anchor that its `draggable`, `fixed` or
+            // `fixLocation` holds: its drag moves nothing, wherever its
+            // anchor's coordinates are kept (INHERITANCE-1.1 to 1.3).
+            if (ANCHOR_MOVES.has(action.actionName) && !core.movable(c)) {
                 return;
             }
             let changed: Uint32Array;
@@ -1461,6 +1480,14 @@ export class CellsDocument implements DoenetDocument {
         if (guard === undefined) return undefined;
         const core = bridge.core;
         if (!core.is_writable_prop(c, guard)) return "notWritable";
+        // A value's drag by its anchor, which its `draggable` may forbid
+        // (INHERITANCE-1.3), as any property's (`_write`).
+        if (
+            guard === "anchorX" &&
+            core.is_drag_refused(c, "anchor", false, true)
+        ) {
+            return "notWritable";
+        }
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
             // As a write's (`_write`): a location by a fixLocation, any
@@ -1679,16 +1706,18 @@ export class CellsDocument implements DoenetDocument {
     _reportCredit(bridge: CellsBridge, result?: CallResult) {
         const submitted = new Map<number, AnswerChange["submitted"]>();
         if (result) {
-            for (const event of submittedEvents(
-                bridge,
-                this._reportedCounts,
-                this._answerNumbers,
-            )) {
+            for (const event of submittedEvents(bridge, this._answerNumbers)) {
+                if (!("answerNumber" in event.object)) {
+                    this._checkWorkEvents.push(event);
+                    continue;
+                }
                 const {
                     response,
                     responseText,
                     responseSources,
                     componentTypes,
+                    numSubmissions,
+                    numAttemptsLeft,
                 } =
                     event.result as unknown as Required<AnswerChange>["submitted"];
                 submitted.set(event.object.componentIdx as number, {
@@ -1696,6 +1725,8 @@ export class CellsDocument implements DoenetDocument {
                     responseText,
                     responseSources,
                     componentTypes,
+                    numSubmissions,
+                    numAttemptsLeft,
                 });
             }
         }
@@ -1732,6 +1763,14 @@ export class CellsDocument implements DoenetDocument {
             if (!answer) continue;
             const json = JSON.stringify(answer);
             const sub = submitted.get(answer.component);
+            // Said of the submission only where another of the same answer
+            // followed it in this call.
+            if (sub?.numSubmissions === answer.numSubmissions) {
+                delete sub.numSubmissions;
+                delete sub.numAttemptsLeft;
+            } else if (sub?.numAttemptsLeft === null) {
+                delete sub.numAttemptsLeft;
+            }
             if (json !== this._reportedAnswers.get(answer.component) || sub) {
                 changes.push(sub ? { ...answer, submitted: sub } : answer);
                 this._reportedAnswers.set(answer.component, json);
@@ -1743,7 +1782,6 @@ export class CellsDocument implements DoenetDocument {
             if (score !== this._reportedScore) result.score = score;
         }
         this._reportedScore = score;
-        this._reportedCounts = submissionCounts(bridge);
     }
 
     // --- Internals ------------------------------------------------------
@@ -2245,7 +2283,10 @@ function targetProp(
     // circle's `center` is its numerical center).
     const written = core.write_prop(c, name);
     if (written !== name) return written;
-    if (name === "value" && property.type === "math") {
+    if (
+        name === "value" &&
+        (property.type === "math" || property.type === "coords")
+    ) {
         const [expr] = core.prop_cells(c, "expr") as Uint32Array;
         if (
             expr !== undefined &&

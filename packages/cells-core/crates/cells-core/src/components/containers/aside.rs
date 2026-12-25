@@ -53,7 +53,7 @@ component! {
         creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems) { rendered },
         weight: aggregate(CarriedWeight, ScoredItems),
         weightWritten: by_planner { private },
-        aggregateScores: by_planner { boolean },
+        aggregateScores: by_planner { boolean, rendered },
         sectionWideCheckWork: by_planner { boolean },
         numSubmissions: by_planner { written_by_action, read_by_action, rendered },
         maxNumAttempts: by_planner,
@@ -72,6 +72,8 @@ component! {
         completedColorRequiresCredit: by_planner { boolean, derived },
     }
     presentation {
+        // Its heading's depth (aside.depth).
+        level,
         postponeRendering,
         // Whether its heading bar shows its credit rather than its progress.
         completedColorRequiresCredit,
@@ -80,8 +82,6 @@ component! {
         submitLabelNoCorrectness,
     }
     attributes {
-        // Its heading's depth, as written (aside.depth); the view reads it.
-        level: Text,
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
         includeParentNumber: LiteralFlag,
@@ -101,6 +101,8 @@ component! {
         aggregateScores: LiteralFlag,
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`nearest_attr`, #3221).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
     }

@@ -89,7 +89,7 @@ spec! {
     case "an invalid type is reported and dropped" {
         doenet r#"<sort name="s" type="bad">3 1 2</sort>"#;
         expect { "s.values" = [1, 2, 3] }
-        diagnostics["cells-invalid-type"]
+        diagnostics["cells-bad-keyword"]
     }
 
     // A sorted point is read-only: the operand it shows decides its place,
@@ -228,5 +228,49 @@ spec! {
                   <text name="p">$sa | $sb | $sc | $sd | $se</text>"#;
         expect { "p.value" = "(1, 2), (3, 4) | 9, 10, x | apple, banana | a, b | a, b" }
         diagnostics[]
+    }
+
+    // #4405: a pair written beside a point is a point, one beside a vector
+    // a vector from the origin.
+    case "pairs written beside points and vectors" {
+        doenet r#"<sort name="a"><point>(3,4)</point> ⟨1,2⟩ (1,1)+(1,2)</sort>
+                  <sort name="b" sortByComponent="2"><point>(3,4)</point> (1,7) <point>(1,5)</point></sort>
+                  <sort name="c" sortVectorsBy="tail"><vector tail="(5,5)">(3,4)</vector> (6,2)</sort>
+                  <sortIndices name="d"><point>(3,4)</point> (1,7)</sortIndices>
+                  <text name="e">$a[1] $a[2] $a[3]</text><text name="f">$b[1] $b[2] $b[3]</text>
+                  <text name="g">$c[1] $c[2]</text><text name="h">$d</text>"#;
+        expect {
+            "e.value" = "(1, 2) (2, 3) (3, 4)", "f.value" = "(3, 4) (1, 5) (1, 7)",
+            "g.value" = "(6, 2) (3, 4)", "h.value" = "2, 1"
+        }
+    }
+
+    // #4389: a list of points takes angle brackets and arithmetic.
+    case "a list of points written in angle brackets and as a sum" {
+        doenet r#"<text name="a"><list type="point">(1,2)+(1,1) ⟨5,6⟩</list></text>
+                  <text name="b"><list><point>(3,4)</point> ⟨1,2⟩</list></text>"#;
+        expect { "a.value" = "(2, 3), (5, 6)", "b.value" = "(3, 4), (1, 2)" }
+    }
+
+    // Its points read in a text, by an index, and by a sort of the sort.
+    case "a sort of points read in a text" {
+        doenet r#"<text name="a"><sort><point>(3,4)</point><point>(1,2)</point></sort></text>
+                  <sort name="s"><point>(3,4)</point><point>(1,2)</point></sort><text name="b">$s</text>"#;
+        expect { "a.value" = "(1, 2), (3, 4)", "b.value" = "(1, 2), (3, 4)" }
+    }
+
+    // The outer waits for what the inner orders. A write through both
+    // reaches a point along two paths, and is refused.
+    case "a sort of a sort of points and a pair" {
+        doenet r#"<sort name="s"><point>(3,4)</point><point>(1,2)</point></sort>
+                  <sort name="u">$s (0,0)</sort><text name="c">$u; $u[1]</text>"#;
+        diagnostics["cells-request-reaches-its-source-twice"]
+        expect { "c.value" = "(0, 0), (1, 2), (3, 4); (0, 0)" }
+    }
+
+    case "a sort of points of three coordinates, one by an index" {
+        doenet r#"<sort name="s"><point>(3,4,1)</point><point>(1,2,7)</point></sort>
+                  <text name="a">$s</text><text name="b">$s[1]</text>"#;
+        expect { "a.value" = "(1, 2, 7), (3, 4, 1)", "b.value" = "(1, 2, 7)" }
     }
 }

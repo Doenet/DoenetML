@@ -144,16 +144,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $pw.text is"
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3837"
-        reason: "the text of a paragraph that holds a collect isn't known: a blank, with a warning"
-        fails:
-            - "after the load: $pd.text is"
-            - "after the load: $pw.text is"
-            - "after the load: $pa.text is"
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pd\"><collect componentType=\"text\" from=\"$p\"/></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pw\"><collect componentType=\"text\" from=\"$p\" displayWithCommas=\"false\"/></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\"><collect componentType=\"text\" from=\"$p\" asList=\"false\"/></p>"'
 ```
 
 ```yaml case
@@ -485,11 +475,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'no warning at "asList=\"false\""'
-    cells:
-        ref: "#4681"
-        reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -636,16 +621,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: $d.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number>1</number><number>2</number></group>|<group><number>1</number>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><group><number>1</number><number>2</number></group><number>3</number>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"d\"><repeatForSequence from=\"1\" to=\"2\" valueName=\"v\"><list>$v 9</list>'
 ```
 
 ```yaml case
@@ -676,16 +651,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $a.text is'
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><sequence length=\"0\"/><number>2</number></group>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number hide>1</number><number>2</number><number>3</number></group>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group>'
 ```
 
 ```yaml case
@@ -710,16 +675,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $a.text is'
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><number>2</number><me>x</me></group></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><list>1 2</list><me>x</me></group></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">lead <group asList><list>1 2</list><me>x</me></group></p>"'
 ```
 
 ```yaml case
@@ -747,14 +702,10 @@ expectedFailures:
             - 'after the load: no warning at "asList"'
     cells:
         ref: "#3837, #4689"
-        reason: "a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        reason: "a paragraph holding a list has no text"
         fails:
-            - 'after the load: shows'
             - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$rr[1]"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">$g|<group extend=\"$g\"/>|<list extend=\"$cs\"/>|<group asList><differences>'
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries
@@ -1601,12 +1552,6 @@ expectedFailures:
     js:
         ref: "#3241"
         reason: "`$M.x` is the whole matrix, with no error, and `$M[1]` is a 1×n matrix, equal to neither the vector nor the interval: false|false"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$M.x"'
-    cells:
-        ref: "#3241"
-        reason: "`$M.x` is the first row, with no error, and the row is the tuple `(1, 2)`, not a vector, so it equals the open interval: true|true"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
@@ -3959,7 +3904,7 @@ expectedFailures:
         ref: "#4716, #4714"
         reason: "a collect of groups is refused"
         fails:
-            - 'after step 3 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
+            - 'after step 3 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4111,15 +4056,13 @@ expectedFailures:
             - 'after step 9 (load): no error at "$h[5]"'
             - 'after step 9 (load): unexpected warning doenet-w0181 at "$h[5]"'
     cells:
-        ref: "#3853, #4716, #4546, #4584"
-        reason: "a collect of groups is refused, a sort of lists or groups shows blanks where its items are read by index, and an index into a sort's math is a silent blank"
+        ref: "#3853"
+        reason: "a collect of groups is refused"
         fails:
             - "after step 4 (load): p shows"
-            - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
+            - 'after step 4 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
-            - "after step 8 (load): q shows"
-            - 'after step 8 (load): no error at "$sh[1][2]"'
 ```
 
 ```yaml case
@@ -4706,11 +4649,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3163"
-        reason: "an index into the shuffle reads one component of a group, a shuffle of references to groups shows nothing, and a repeat whose iterations hold two is an error at the shuffle (cells-no-default-prop)"
+        reason: "an index into the shuffle is refused (cells-unsupported), a shuffle of references to groups shows nothing, and a repeat whose iterations hold two is an error at the shuffle (cells-no-default-prop)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
+            - 'after the load: unexpected error cells-unsupported at "$sh[1]"'
             - 'after step 1 (load): shows'
+            - 'after step 1 (load): unexpected error cells-unsupported at "$sh[1]"'
             - 'after step 1 (load): unexpected error cells-no-default-prop at "<shuffle name=\"r\">'
 ```
 
@@ -4720,11 +4665,6 @@ doenetML: <list><group><math>1</math><math>x</math></group><group><math>1</math>
 expect: { shows: "1 x, 1 x" }
 expectedFailures:
     js:
-        ref: "#3312"
-        reason: "no commas between the groups: `1x1x`"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#3312"
         reason: "no commas between the groups: `1x1x`"
         fails:
@@ -5070,22 +5010,12 @@ expectedFailures:
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
     cells:
-        ref: "#4180, #1965, #4535, #4624"
-        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
+        ref: "#1965"
+        reason: "a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: po1 shows'
-            - 'after the load: po2 shows'
-            - 'after the load: no info at "<tally categories=\"$e\">x $e</tally>"'
-            - 'after the load: no info at "<tally categories=\"x $e\">x $e x</tally>"'
-            - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): po1 shows'
-            - 'after step 1 (reload): po2 shows'
-            - 'after step 1 (reload): no info at "<tally categories=\"$e\">x $e</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"x $e\">x $e x</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
 ```
 
@@ -5144,18 +5074,6 @@ expectedFailures:
             - 'after step 1 (reload): ps shows'
             - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
-    cells:
-        ref: "#4342, #4624"
-        reason: "a blank goes before NaN and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
-        fails:
-            - 'after the load: pm shows'
-            - 'after the load: pi shows'
-            - 'after the load: pt shows'
-            - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
-            - 'after step 1 (reload): pm shows'
-            - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): pt shows'
-            - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
 ```
 
 ```yaml case
@@ -5293,13 +5211,6 @@ expect:
         - { level: error, marks: <tally><list type="text"/><number>3</number></tally>, code: doenet-e0076 }
         - { level: error, marks: for="$tl 3", code: doenet-e0081 }
         - { level: error, marks: <shuffle><atom symbol="C"/><list/></shuffle>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4396"
-        reason: "an empty list of texts beside a number in a tally is no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<tally><list type=\"text\"/><number>3</number></tally>"'
 ```
 
 ```yaml case
@@ -5435,12 +5346,9 @@ expectedFailures:
             - 'after the load: no warning at "$k3"'
     cells:
         ref: "#3826, #3539"
-        reason: "a repeat of type text over a math with an item in error shows a box where the blank converts, and a list or a math compared with true gives no warning"
+        reason: "a repeat of type text over a math with an item in error shows a box where the blank converts"
         fails:
             - "after the load: d2 shows"
-            - 'after the load: no warning at "$k1"'
-            - 'after the load: no warning at "$k2"'
-            - 'after the load: no warning at "$k3"'
 ```
 
 
@@ -5459,8 +5367,8 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -5495,8 +5403,8 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -5532,8 +5440,8 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -5550,13 +5458,6 @@ name: a repeat over an empty list of maths makes no iterations, and a list made 
 principle: LISTS-2.5
 doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
 expect: { shows: "0 0" }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -5719,13 +5620,12 @@ expect:
         - { level: warning, marks: '<list type="point" name="pl">( $x 2</list>', code: doenet-i0058 }
 expectedFailures:
     cells:
-        ref: "#3445, #4389"
-        reason: 'unsupported: a <list type="vector">; a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
+        ref: "#4389"
+        reason: 'a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list type=\"vector\" name=\"vl\">⟨$x, 2⟩ ⟨3, $x⟩</list>"'
 ```
 
 ```yaml case
@@ -5824,17 +5724,6 @@ expect:
         - { level: warning, marks: '<and>true (false</and>', quotes: ["<and>"], code: doenet-i0058 }
         - { level: warning, marks: '<bezierControls>(1, 1) (2, 2</bezierControls>', quotes: ["<bezierControls>"], code: doenet-i0058 }
         - { level: warning, marks: '<list name="l">(1, 2) (3, 4</list>', quotes: ["<list>"], code: doenet-i0058 }
-expectedFailures:
-    cells:
-        ref: "#4691"
-        reason: "an operator's operands with unbalanced brackets are refused, and bezierControls give no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<sum>1 2)</sum>"'
-            - 'after the load: no warning at "<and>true (false</and>"'
-            - 'after the load: no warning at "<bezierControls>(1, 1) (2, 2</bezierControls>"'
-            - 'after the load: unexpected error cells-bad-math at "<sum>1 2)</sum>"'
-            - 'after the load: unexpected error cells-unsupported at "<and>true (false</and>"'
 ```
 
 ```yaml case
@@ -5876,17 +5765,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(1 2) (2 1\""'
             - 'after the load: unexpected warning doenet-i0058 at "excludeCombinations=\"(2 3) (3 2\""'
             - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(2 3) (3 2\""'
-    cells:
-        ref: "#3072, #4691"
-        reason: "no diagnostic for unbalanced brackets in an attribute; minima an error at the whole function, and excludeCombinations an error that doesn't name its tag"
-        fails:
-            - 'after the load: no info at "variantNames=\"(a b\""'
-            - 'after the load: no error at "minima=\"(1, 2) (3, 4\""'
-            - 'after the load: no error at "excludeCombinations=\"(1 2) (2 1\""'
-            - 'after the load: no error at "excludeCombinations=\"(2 3) (3 2\""'
-            - 'after the load: unexpected error cells-bad-math at "<function minima=\"(1, 2) (3, 4\" />"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "excludeCombinations=\"(1 2) (2 1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "excludeCombinations=\"(2 3) (3 2\""'
 ```
 
 ```yaml case
@@ -5901,14 +5779,6 @@ expect:
         - { level: info, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
         - { level: warning, marks: '<select name="t" numToSelect="2">(a b</select>', quotes: ["<select>"], code: doenet-i0058 }
         - { level: warning, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
-expectedFailures:
-    cells:
-        ref: "#4691"
-        reason: "a select of maths adds a parse warning at the piece, and a repeat's for of maths is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected warning cells-bad-math at "(a"'
-            - 'after the load: unexpected error cells-bad-math at "<repeat for=\"(1, 2\" valueName=\"v\">[$v]</repeat>"'
 ```
 
 ```yaml case
@@ -6390,13 +6260,6 @@ expect:
     shows: "32 | 32 | 32 | 44 | 32 | 44 | ＿ | 32"
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3847, #3822, #4534"
-        reason: "a collect, a repeat, a select of several and a group given to a function are refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$$f($sel)": not allowed: ''$sel'' needs an '
 ```
 
 ```yaml case
@@ -6455,6 +6318,12 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `12, 34` for the list of groups and `a, b` for the list of labels, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6503,6 +6372,12 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `x, y` for the list of m's, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6590,16 +6465,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
         - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4534"
-        reason: "an iteration of several given to a function is an error that the math can't be parsed, not a blank with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$r2[1]" quoting ["$r2[1]"]'
-            - 'after the load: no warning at "$r2[1]" quoting ["$r2[1]"]'
-            - 'after the load: unexpected error cells-bad-math at "$$f($r2[1])"'
-            - 'after the load: unexpected error cells-bad-math at "<evaluate function=\"$f\" input=\"$r2[1]\"/>"'
 ```
 
 ```yaml case
@@ -6642,12 +6507,6 @@ doenetML: |
     <setup><list name="l">3 4</list><list name="one">5</list><point name="P" xs="1 2"/><function name="f" variables="a b">a + 10b</function></setup>
     <p><math>($l) + 1</math>|<math>($one) + 1</math>|<math>{$l, 7}</math>|<math>$$f($l)</math>|<math>$l[1] + 1</math>|<math>($P.xs)</math>|<math>g($l)</math>|<point>($l, 7)</point>|<sum>$l</sum>|<product>$l</product></p>
 expect: { shows: "(3, 4) + 1|5 + 1|\\{3, 4, 7\\}|43|3 + 1|(1, 2)|g(3, 4)|(3, 4, 7)|7|12" }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation given a list shows its formula, 3 + 10 4, not 43"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6705,9 +6564,8 @@ expectedFailures:
             - 'no warning at "<sum>$mi</sum>"'
     cells:
         ref: "#4458, #4315"
-        reason: "an empty list input is a blank, a list input in a math outside brackets is its items with no warning, and in brackets it shows no brackets"
+        reason: "a list input in a math outside brackets is its items with no warning, and in brackets it shows no brackets"
         fails:
-            - "after the load: p shows"
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
             - "after step 2 (typeMath): p shows"
@@ -6730,14 +6588,11 @@ steps:
     - { do: typeMath, name: mi, value: "1, 2", expect: { shows: "[1, 2] 21" } }
 expectedFailures:
     cells:
-        ref: "#4681"
-        reason: "unsupported: an evaluation inside a math given a list"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a list input may give a wrong number of arguments is decided at compile and kept"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f($mi)</math>"'
-            - "after step 1 (typeMath): shows"
-            - 'no info at "$$f($mi)"'
-            - "after step 2 (typeMath): shows"
+            - 'after the load: unexpected info doenet-w0249 at "$$f($mi)"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0249 at "$$f($mi)"'
 ```
 
 ```yaml case
@@ -6759,14 +6614,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$$f($mi)"'
     cells:
-        ref: "#4681"
-        reason: "unsupported: an evaluation inside a math given a list"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a list input may give a wrong number of arguments is decided at compile and kept"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$$f($mi)"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($mi)</math>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math>$$f($mi)</math>"'
+            - 'after step 1 (typeMath): unexpected info doenet-w0249 at "$$f($mi)"'
 ```
 
 ```yaml case
@@ -6777,13 +6628,6 @@ expect: { shows: "[1, 2] [1, 2] [1, 2] [1, 2] 1, 2|1, 2|2" }
 steps:
     - { do: typeMath, name: e2, value: "x, y, z", expect: { shows: "[x, y, z] [x, y, z] [1, 2] [x, y, z] x, y, z|1, 2|3" } }
     - { do: typeMath, name: c, value: "4", expect: { shows: "[x, y, z] [x, y, z] [4] [x, y, z] x, y, z|4|3" } }
-expectedFailures:
-    cells:
-        ref: "#4680"
-        reason: "an entry typed into an extend of a list input empties the input"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -7161,23 +7005,6 @@ steps:
           shows: "c a b d true false (1, 2) (3, 4) e f"
           diagnostics:
               - { level: warning, marks: <textList>e <list name="t3"/></textList>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4536"
-        reason: "an empty list written in a list stays a list of maths, an error at each list of texts or booleans; in a list of points an arity error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
-            - 'after the load: unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
-            - 'after the load: unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
-            - 'after step 1 (reload): unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
 ```
 
 ```yaml case
@@ -7233,15 +7060,6 @@ expect:
         - { level: error, marks: <list>$m1 <text>q</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$u1 <text>q</text></list>, code: doenet-e0076 }
         - { level: warning, marks: <list name="m1"/>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4332"
-        reason: "an empty list written in a list of objects or content stays a list of maths, and a sort or a shuffle of a text and an empty list gives no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sort>$a <list/></sort>"'
-            - 'after the load: no error at "<shuffle>$a <list/></shuffle>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list>$l1 <atom symbol=\"H\"/></list>"'
 ```
 
 ```yaml case
@@ -7285,12 +7103,6 @@ expect:
         - { level: warning, marks: <numberList/>, code: doenet-w0267 }
         - { level: warning, marks: <numberList name="nl"/>, code: doenet-w0267 }
         - { level: warning, marks: <mathList name="ml"/>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4580"
-        reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -7343,14 +7155,6 @@ expect:
         - { level: error, marks: <list type="triangle">$eq</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="content">$ea</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="atom">$ec</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4692, #4694"
-        reason: '`type="content"` is e0099, so the empty list of content is one of maths, and a reference to an empty list of atoms is read as a `<group>`'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$ea <p>a</p></list>"'
-            - 'after the load: no error at "<list type=\"content\">$ea</list>"'
 ```
 
 ```yaml case
@@ -7364,13 +7168,6 @@ doenetML: |
     <list>$ec <p>a</p></list>
     <graph><list name="l3" type="polygon"><list/><triangle/></list></graph><p>$l3.numItems</p>
 expect: { shows: "[] [] 0 0 \\text{H} a [graph: triangle] 1" }
-expectedFailures:
-    cells:
-        ref: "#4692, #4694, #4332"
-        reason: '`type="content"` is e0099, a reference to an empty list of atoms is read as a `<group>`, and an empty list written in a list of polygons stays a list of maths'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list>$ea <atom symbol=\"H\"/></list>"'
 ```
 
 ```yaml case
@@ -7393,8 +7190,8 @@ expect:
         - { level: error, marks: for="$e 1", code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#4692, #4698"
-        reason: '`type="content"` is e0099, so the empty lists are of maths, and a sort of paragraphs by sortByProp holding one is refused'
+        ref: "#4698"
+        reason: "a sort holding an empty list of content is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s2\" sortByProp=\"text\">$ec</sort>"'
@@ -8134,8 +7931,8 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: no error at "$v.width'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -8153,8 +7950,8 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -8183,14 +7980,6 @@ expect:
         - { level: error, marks: <list type="atom">$H hello</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="line"><point/></list>, code: doenet-e0076 }
         - { level: error, marks: <list type="line">a b</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4580, #4693"
-        reason: "a list of atoms shows no commas, and text in a list of atoms or of lines is left out, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"atom\">$H hello</list>"'
-            - 'after the load: no error at "<list type=\"line\">a b</list>"'
 ```
 
 ```yaml case
@@ -8209,14 +7998,6 @@ expect:
     diagnostics:
         - { level: error, marks: <list type="triangle">$l</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="triangle"><list type="polygon"><triangle/></list></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4694"
-        reason: "a reference to a list of an object type is read as a `<group>`, and a typed list written in another is not compared with it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"triangle\"><list type=\"polygon\"><triangle/></list></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"ok\" type=\"polygon\">$l <list type=\"triangle\"><triangle/></list></list>"'
 ```
 
 ```yaml case
@@ -8229,13 +8010,6 @@ expect:
     shows: "one S two three four 3 one S ⟦e0076⟧ c"
     diagnostics:
         - { level: error, marks: <list type="content"><p>one</p><math>x</math></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4692"
-        reason: '`type="content"` is e0099'
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<list type=\"content\"><p>one</p><math>x</math></list>'
 ```
 
 ```yaml case
@@ -8253,14 +8027,6 @@ expect:
     diagnostics:
         - { level: warning, marks: type="Atom", code: doenet-w0197 }
         - { level: warning, marks: type="Content", code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#4692"
-        reason: "a type in another letter case is applied only for a value type: `Atom` and `Content` are e0099"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "type=\"Atom\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"Atom\""'
 ```
 
 ```yaml case
@@ -8690,10 +8456,9 @@ steps:
     - { do: typeMath, name: mi, value: "1, 2", expect: { shows: "[1, 2] ( 1, 2 )|[ 1, 2 ]|\\{ 1, 2 \\}|( 1, 2, 7 )|\\{ 1, 2, 7 \\}|\\langle 1, 2 \\rangle|\\langle 1, 2, 7 \\rangle" } }
 expectedFailures:
     cells:
-        ref: "#3796"
-        reason: "a repeat in a math is refused"
+        ref: "#4315"
+        reason: "no info while the input is empty, which it is until something is entered (decided 2026-12-21; ADR 0013)"
         fails:
-            - "after the load: shows"
             - 'no info at "$l"'
 ```
 
@@ -9370,15 +9135,6 @@ expectedFailures:
             - "after step 4 (reload): no error"
             - "after step 5 (setBoolean): shows"
             - "after step 5 (setBoolean): no error"
-    cells:
-        ref: "#4273, #3822"
-        reason: "a conditional among a list's items is an error at the list (cells-no-default-prop), and a repeat whose iterations each make several has no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: ptl shows'
-            - 'after the load: no error'
-            - 'after the load: unexpected error cells-no-default-prop'
-            - 'after step 1 (typeText)'
 ```
 
 ```yaml case
@@ -9690,11 +9446,10 @@ expectedFailures:
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected warning doenet-w0200 at "$c.styleNumber"'
     cells:
-        ref: "#3850"
-        reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
+        ref: "#4809"
+        reason: "the expected text has a second b, which the collect of maths doesn't gather"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$c.styleNumber"'
 ```
 
 ```yaml case
@@ -9787,13 +9542,9 @@ steps:
     - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
 expectedFailures:
     cells:
-        ref: "#4568, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a bare reference to an entry of a list of points at an index from an input is refused; and the info at an index from an input, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input, decided at compile and kept (#3949)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$pts[$i]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pts[$i]"'
             - 'after the load: unexpected info doenet-i0054 at "$pts[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pts[$i]"'
 ```
@@ -9875,13 +9626,6 @@ expectedFailures:
     js:
         ref: "#2674"
         reason: "a literal index past a fixed end is silent"
-        fails:
-            - 'after the load: no error at "$pl[5]"'
-            - 'after step 1 (click): no error at "$pl[5]"'
-            - 'after step 2 (click): no error at "$pl[5]"'
-    cells:
-        ref: "#4696"
-        reason: "a literal index past a fixed end in an attribute is silent"
         fails:
             - 'after the load: no error at "$pl[5]"'
             - 'after step 1 (click): no error at "$pl[5]"'
@@ -10155,9 +9899,8 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
-(both cores: an extend's display settings override an entry's own), #4277 (the cells core: a list of
-maths doesn't give its display settings to its entries), #4278 (the cells core: a hidden list shows
+an item written in it), #4283
+(both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
 
 **Cases.**
@@ -10276,12 +10019,6 @@ doenetML: |
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
     shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10295,12 +10032,6 @@ doenetML: |
     <p><collect componentType="number" from="$sec" avoidScientificNotation /></p>
 expect:
     shows: "1.2345678901234569 * 10^23 1.23 * 10^(-14) 123456789012345690000000, 0.0000000000000123"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's avoidScientificNotation isn't given to its entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10521,14 +10252,6 @@ steps:
       name: pz
       value: true
       expect: { shows: "[4] [true] 9.123, 10.02, 10.12|2.00, 3.00, 7.00|5, 9.123, 10.02, 10.12|8, 9.5, 10|3, 1, 2|10.02 10.02|2.000|10.02|9.123, 10.02, 10.12" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a sort by a property of a list operator's results keeps their order"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -10676,12 +10399,6 @@ expect:
         - { ref: $ch20.text, value: " r" }
         - { ref: $ch21.text, value: " r" }
         - { ref: $ch22.text, value: " r" }
-expectedFailures:
-    cells:
-        ref: "#2982, #3015, #4278"
-        reason: "a paragraph's text holding a group (`$g`) is not known at load"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<p>4: $g r</p>"'
 ```
 
 ```yaml case
@@ -10736,35 +10453,21 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
         fails:
             - 'after the load: shows'
-            - 'after the load: $ch1.text is'
             - 'after the load: $ch3.text is'
-            - 'after the load: $ch4.text is'
             - 'after the load: $ch9.text is'
             - 'after the load: $ch14.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m7[1]|$m7|$g7|$m7[1].hide $m7[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p>"'
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hidden"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m3[1]|$m3|$g3|$m3[1].hide $m3[1].hidden</p>"'
             - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
 ```
 
@@ -10781,11 +10484,10 @@ expect:
         - { ref: $ch11.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -10802,11 +10504,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch12.text is'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```
@@ -10822,12 +10523,6 @@ expect:
     shows: "13: 21|2|2|false true2[]"
     references:
         - { ref: $ch13.text, value: "2" }
-expectedFailures:
-    cells:
-        ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load"
-        fails:
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -10846,11 +10541,10 @@ expect:
         - { ref: $ch16.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
+        ref: "ADR 0037, ADR 0085"
+        reason: "the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -11013,12 +10707,12 @@ expect:
         - { level: warning, marks: '<mathList><math hide>1</math></mathList>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#4378"
-        reason: "a group of several in a list is an error"
+        ref: "#4822"
+        reason: "a group of several in a typed list is an error, as LISTS-2.11 says, where the case expects its entries"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-list-of-lists at "<group><number hide>1</number><number>2</number></group>"'
-            - 'after the load: unexpected error cells-bad-index at "$l11[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$l11[2]"'
 ```
 
 ```yaml case

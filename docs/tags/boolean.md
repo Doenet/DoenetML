@@ -102,16 +102,6 @@ expectedFailures:
             - 'after the load: no warning at "<boolean>and true</boolean>"'
             - 'after the load: no warning at "<boolean>(true</boolean>"'
             - 'after the load: no warning at "<boolean>true or</boolean>"'
-    cells:
-        ref: "#3540"
-        reason: "an error cells-bad-math, not a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>x = </boolean>"'
-            - 'after the load: no warning at "<boolean>and true</boolean>"'
-            - 'after the load: no warning at "<boolean>(true</boolean>"'
-            - 'after the load: no warning at "<boolean>true or</boolean>"'
-            - "after the load: unexpected error cells-bad-math"
 ```
 
 ```yaml case
@@ -405,12 +395,6 @@ expectedFailures:
         reason: "plain text that reads as an expression is a math turned into text: false|true|true|false|true"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3541"
-        reason: "a text in a membership is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -424,12 +408,6 @@ expectedFailures:
         reason: "texts side by side don't equal the text they join into: false|false|false|true|false|false"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3541"
-        reason: "a text side by side with another is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -437,12 +415,6 @@ name: runs of spaces in a text or in plain text beside it are one space, and a t
 doenetML: |
     <p><boolean><text>hello there</text> = hello  there</boolean>|<boolean><text>hello  there</text> = hello there</boolean>|<boolean><text>hello  there</text> = hello  there</boolean>|<boolean><text>hellothere</text> = <text><text>hello</text><text>there</text></text></boolean>|<boolean><text>hello there</text> = <text><text>hello</text><text>there</text></text></boolean></p>
 expect: { shows: "true|true|true|true|false" }
-expectedFailures:
-    cells:
-        ref: "#21"
-        reason: "false|false|true|true|false: the spaces are kept"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -471,13 +443,6 @@ doenetML: |
     <p><boolean>b elementof <text>abc</text></boolean>|<boolean>ab elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof <text>abc</text></boolean>|<boolean><text>b</text> elementof abc</boolean>|<boolean>abc elementof <text>abc</text></boolean>|<boolean>ac elementof <text>abc</text></boolean>|<boolean>d elementof <text>abc</text></boolean>|<boolean>b notelementof <text>abc</text></boolean>|<boolean>d notelementof <text>abc</text></boolean></p>
     <p><boolean>B elementof <text>abc</text></boolean>|<boolean caseInsensitiveMatch>B elementof <text>abc</text></boolean>|<boolean caseInsensitiveMatch>B notelementof <text>abc</text></boolean>|<boolean caseInsensitiveMatch>D elementof <text>abc</text></boolean>|<boolean><text>b</text> subset <text>abc</text></boolean>|<boolean><text>abc</text> superset <text>b</text></boolean>|<boolean><text>b</text> notsubset <text>abc</text></boolean></p>
 expect: { shows: "true|true|true|true|true|false|false|false|true false|true|false|false|false|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3541"
-        reason: "a text in a membership or a containment is unsupported: an error"
-        fails:
-            - "after the load: shows"
-            - "after the load: unexpected error cells-unsupported at"
 ```
 
 ```yaml case
@@ -681,12 +646,6 @@ name: caseInsensitiveMatch ignores letter case in maths and texts
 doenetML: |
     <p><boolean>a/B = A/b</boolean>|<boolean caseInsensitiveMatch>a/B = A/b</boolean>|<boolean><math>a/B</math> = <math>A/b</math></boolean>|<boolean caseInsensitiveMatch><math>a/B</math> = <math>A/b</math></boolean>|<boolean><text>one Word</text> = <text>One word</text></boolean>|<boolean caseInsensitiveMatch><text>one Word</text> = <text>One word</text></boolean>|<boolean>2x elementof {x+X, y/2}</boolean>|<boolean caseInsensitiveMatch>2x elementof {x+X, y/2}</boolean></p>
 expect: { shows: "false|true|false|true|false|true|false|true" }
-expectedFailures:
-    cells:
-        ref: "#3535"
-        reason: "caseInsensitiveMatch is not read on a boolean: an error, and case counts"
-        fails:
-            - "after the load: shows"
 ```
 
 ### boolean.match-blanks: `matchBlanks` lets a blank match a blank
@@ -829,11 +788,6 @@ expectedFailures:
         reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#374"
-        reason: "the allowed error is a part of the smaller number, so 99.005 doesn't match 100"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -843,11 +797,6 @@ doenetML: |
 expect: { shows: "true|true|true|true|true|false|false|false" }
 expectedFailures:
     js:
-        ref: "#374"
-        reason: "the allowed error is a part of the number on the left, so x = 1.0101x and 99.005x = 100x don't hold: true|false|false|true|true|false|false|false"
-        fails:
-            - "after the load: shows"
-    cells:
         ref: "#374"
         reason: "the allowed error is a part of the number on the left, so x = 1.0101x and 99.005x = 100x don't hold: true|false|false|true|true|false|false|false"
         fails:
@@ -1054,17 +1003,6 @@ expect:
     references:
         - { ref: $t, value: true }
         - { ref: $f, value: false }
-expectedFailures:
-    js:
-        ref: "#3537"
-        reason: "the words stay true and false in a document whose lang is es"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#3537"
-        reason: "the text is English: the words for true and false are not among the words the core takes"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Changes
@@ -1247,15 +1185,4 @@ steps:
       expect:
           references:
               - { ref: $b, value: true }
-expectedFailures:
-    js:
-        ref: "#3543"
-        reason: "verdadero is refused: the words don't follow lang (#3537)"
-        fails:
-            - "after step 2 (typeText): $b is"
-    cells:
-        ref: "#3537"
-        reason: "verdadero is refused: the words don't follow lang"
-        fails:
-            - "after step 2 (typeText): $b is"
 ```

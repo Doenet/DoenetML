@@ -9,8 +9,8 @@
 //! A category is compared with the operands the way they are read: as a
 //! number when they are numbers or math and it is written as one (`1/2`
 //! names a half), as true or false when they are booleans, else as text
-//! ([`SymKind::Tally`]). A value that is no number by kind (a
-//! `<number>x</number>`) equals no category. Two written categories that
+//! ([`SymKind::Tally`]). A blank equals no category; `NaN` (a
+//! `<number>x</number>`) equals another and a category `NaN`. Two written categories that
 //! compare equal are the current core's warning.
 //!
 //! Its list is capped (ADR 0041 decision 2, ADR 0086): with declared
@@ -24,10 +24,11 @@ use super::sort::{
     Mode, Operand, live_count, live_operands, mode_of, none_past_cap, one_type, operand_ports,
     operands_of, pieces_of, real_number,
 };
+use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::limits::byte;
+use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{OpSpec, SymKind, VecOp};
 
 component! {
@@ -95,7 +96,7 @@ fn one_each(record: &Record, n: usize) -> Option<usize> {
 
 /// What a piece of text written among maths is compared by: its number,
 /// else the math as the engine prints it, as the tick compares it; None
-/// for text that is no math.
+/// for text that is no math, or a blank.
 fn math_key(text: &str) -> Option<Written> {
     let mut engine = crate::sym::Engine::new();
     let h = engine.parse(text.trim()).ok()?;
@@ -130,6 +131,7 @@ enum Written {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
+    let empty = ctx.empty_list_kinds(&attrs.children);
     let entries = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // A collection whose count only the run knows: its items past the
     // count are the missing value, which equals no category and is no
@@ -137,6 +139,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (entries, live, _) = live_operands(ctx, entries);
     let n = entries.len();
     if attrs.categories.is_empty() && n == 0 {
+        if attrs.r#type.is_none() {
+            one_type(ty, &mut [], &empty, false)?;
+        }
         // No operands: nothing to count, and no category.
         let mut wiring = ElemWiring::with_list(ty, 0);
         wiring.set_sequence("categories", Vec::new());
@@ -148,20 +153,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Plain text is maths, as a sort reads it (TYPES-2.6, #4180).
     let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, true);
-    // Every item written as text: what the compile can compare with the
-    // categories (`doenet-i0050`).
-    let literal: Option<Vec<String>> = entries
+    // Every item written as text, or as a `<number>`, `<math>` or `<text>`
+    // of text alone: what the compile can compare with the
+    // categories (`doenet-i0050`), and whether its text is as written (a
+    // number's is its value's).
+    let literal: Option<Vec<(bool, String)>> = entries
         .iter()
         .map(|e| match e {
-            ListEntry::Text(_, text) => Some(text.trim().to_string()),
-            _ => None,
+            ListEntry::Text(_, text) => Some((true, text.trim().to_string())),
+            ListEntry::Ref(p) => ctx.child_written_text(*p),
+            ListEntry::Math(_) => None,
         })
         .collect();
     let mut ops = operands_of(ctx, entries, pieces)?;
     // Its operands have one type, decided at load (LISTS-2.5); a written
     // `type` types every one of them.
     if attrs.r#type.is_none() {
-        one_type(ty, &mut ops, false)?;
+        one_type(ty, &mut ops, &empty, false)?;
     }
     let mode = mode_of(ty, &ops)?;
     if mode == Mode::Point {
@@ -176,10 +184,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
     let k = cats.len();
     let any_text = cats.iter().any(|c| matches!(c, ListEntry::Text(..)));
-    if n + k > 64 {
+    if k >= MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
-            "<{}> of more than 64 operands and categories together",
-            ty.tag()
+            "<{}> of more than {} categories",
+            ty.tag(),
+            MAX_VEC_IN - 1
         )));
     }
     let mut wiring = ElemWiring::with_list(ty, k);
@@ -189,6 +198,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut shown = Vec::with_capacity(k);
     let mut keys = Vec::with_capacity(k);
     let mut written = Vec::with_capacity(k);
+    // Those that name a number, a math or a text written elsewhere.
+    let mut named = Vec::new();
     for (j, c) in cats.into_iter().enumerate() {
         match c {
             ListEntry::Text(_, text) => {
@@ -229,6 +240,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let s = wiring.hidden(Source::reference(p));
                 keys.push(s);
                 written.push(None);
+                named.extend(ctx.child_written_text(p).map(|w| (j, w)));
                 // Beside one written, which is a text, it is listed as its
                 // text: its entries are read as of one kind.
                 let kind = ctx.entry_kind(&c).filter(|_| any_text);
@@ -259,38 +271,57 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // DoenetML decides it, every item and category written as numbers or
     // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
     if let Some(items) = &literal {
-        let key = |text: &str| match mode {
-            Mode::Number => real_number(text).map(Written::Number),
-            Mode::Math => math_key(text),
-            Mode::Text => Some(Written::Text(text.to_string())),
+        // What each is compared by, a number with no value `NaN` (#4342);
+        // None inside for a blank, which equals nothing, and None where it
+        // can't be told.
+        let key = |as_written: bool, text: &str| match mode {
+            Mode::Number | Mode::Math if text.is_empty() => Some(None),
+            Mode::Number => Some(Some(
+                real_number(text).map_or_else(|| Written::Text("NaN".into()), Written::Number),
+            )),
+            Mode::Math => math_key(text).map(Some),
+            Mode::Text if as_written => Some(Some(Written::Text(text.to_string()))),
             _ => None,
         };
-        let items: Option<Vec<Written>> = items.iter().map(|t| key(t)).collect();
-        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
-        if let (Some(items), Some(cats)) = (items, cats)
-            && items.iter().any(|x| !cats.contains(&x))
+        let mut cats: Vec<Option<Option<Written>>> =
+            written.into_iter().map(|w| w.map(Some)).collect();
+        for (j, (as_written, text)) in named {
+            cats[j] = key(as_written, &text);
+        }
+        let items: Option<Vec<Option<Written>>> = items.iter().map(|(w, t)| key(*w, t)).collect();
+        if cats.iter().all(Option::is_some)
+            && items.is_some_and(|items| {
+                items
+                    .into_iter()
+                    .any(|x| x.is_none() || !cats.contains(&Some(x)))
+            })
         {
             ctx.info_at_attribute(
                 None,
                 OUTSIDE,
                 "Some values matched none of the declared categories, so they were not counted.",
+                &[],
             );
         }
     }
-    let counts: Vec<Wire> = if n == 0 {
+    // No operand, or no category (a list that holds nothing): none to count.
+    let counts: Vec<Wire> = if n == 0 || k == 0 {
         (0..k).map(|_| Wire::constant(0.0)).collect()
     } else {
-        let mut args = values;
-        args.extend(keys);
-        let head = wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::Tally {
-                n: byte(n),
-                k: byte(k),
-                kinds: 0,
-            }),
-            args,
-        ));
-        wiring.outputs(head, k).into_iter().map(Wire::own).collect()
+        counted_in_parts(&mut wiring, &values, &keys, &|wiring, part| {
+            let head = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Tally {
+                    n: byte(part.len()),
+                    k: byte(k),
+                    kinds: 0,
+                }),
+                part.iter().chain(&keys).copied().collect(),
+            ));
+            wiring.outputs(head, k)
+        })
+        .into_iter()
+        .map(Wire::own)
+        .collect()
     };
     // More items than it reads: no count, not that of some.
     let counts = if live.is_empty() {
@@ -309,6 +340,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// What `count` counts among `values`, by `keys` (categories, or cut
+/// points): in parts of as many as one operator reads beside the keys,
+/// each output the sum of the parts'.
+pub(super) fn counted_in_parts(
+    wiring: &mut ElemWiring,
+    values: &[Port],
+    keys: &[Port],
+    count: &dyn Fn(&mut ElemWiring, &[Port]) -> Vec<Port>,
+) -> Vec<Port> {
+    let most = MAX_VEC_IN - keys.len();
+    let mut parts = values.chunks(most);
+    let mut sums = count(wiring, parts.next().unwrap_or_default());
+    for part in parts {
+        let more = count(wiring, part);
+        for (sum, more) in sums.iter_mut().zip(more) {
+            *sum = wiring.hidden(Source::computed(OpSpec::Add, vec![*sum, more]));
+        }
+    }
+    sums
+}
+
 /// A tally with no declared categories (ADR 0086): a capped list, one
 /// entry per operand, of [`SymKind::TallyDistinct`]'s outputs: as many
 /// live as there are distinct values, each counting one in order, its
@@ -318,7 +370,7 @@ fn plan_distinct(
     ctx: &mut PlanCtx<'_, '_>,
     ops: Vec<Operand>,
     mode: Mode,
-    live: &[RefId],
+    live: &[LiveCount],
 ) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let n = ops.len();

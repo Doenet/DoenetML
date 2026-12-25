@@ -78,16 +78,21 @@ impl<'c> Stamp<'c> {
         *math = !self.c.plans.coord_maths.is_empty()
             && (self.value_type(target) == PortType::Text || self.math_target(target).is_some());
         if self.value_type(target) == PortType::Text {
-            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // A text read as LaTeX, or by the math's settings (VALUES-2.7,
+            // #4336, #4049): the number the math
             // it writes evaluates to.
-            let number = if self.c.plans.latex_texts.contains(&p) {
-                let math = self.op(t, OpSpec::Sym(SymKind::LatexAsMath), vec![target]);
+            let number = if self.c.plans.text_reads.contains_key(&p) {
+                let parse = self.c.plans.parse_of_text(p);
+                let math = self.op(t, parse, vec![target]);
                 self.label(math, target, &label);
                 self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![math])
             } else {
                 self.op(
                     t,
-                    OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: true,
+                        latex: false,
+                    }),
                     vec![target],
                 )
             };
@@ -127,7 +132,7 @@ impl<'c> Stamp<'c> {
             _ => {
                 self.fail(Error::BadMath {
                     text: self.c.ref_display(p),
-                    reason: "a reference inside math must name one cell".into(),
+                    reason: crate::error::NOT_ONE_CELL.into(),
                 });
                 self.or_missing(None)
             }
@@ -198,7 +203,7 @@ impl<'c> Stamp<'c> {
                     args.iter().map(|&a| self.lower_shared(a, t)).collect();
                 match f {
                     Func::Round => self.math_op(OpSpec::RoundMath, xs, t),
-                    Func::Floor => self.math_op(OpSpec::Floor, xs, t),
+                    Func::Floor => self.math_op(OpSpec::SnapFloor, xs, t),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), xs, t),
                     Func::Mod => self.math_op(OpSpec::Mod, xs, t),
                     Func::Atan2 => self.math_op(OpSpec::Atan2, xs, t),
@@ -251,14 +256,11 @@ impl<'c> Stamp<'c> {
         n
     }
 
-    /// An operator node lowered from the author's math: a binary one is
-    /// listed for orientation.
+    /// An operator node lowered from the author's math, listed for
+    /// orientation.
     fn math_op(&mut self, spec: OpSpec, inputs: Vec<GraphNode>, t: TemplateId) -> GraphNode {
-        let binary = inputs.len() == 2;
         let n = self.op(t, spec, inputs);
-        if binary {
-            self.g.author_ops.push(n);
-        }
+        self.g.author_ops.push(n);
         n
     }
 
@@ -402,10 +404,13 @@ impl<'c> Stamp<'c> {
                             .iter()
                             .any(|&(n, _)| self.value_type(n) == PortType::Text)
                         {
-                            self.fail(Error::Unsupported(format!(
-                                "a text value (${}) inside math",
-                                self.c.ref_display(p)
-                            )));
+                            self.fail(Error::UnsupportedFor {
+                                reason: "textInMath",
+                                message: format!(
+                                    "a text value (${}) inside math",
+                                    self.c.ref_display(p)
+                                ),
+                            });
                         }
                         targets
                     }
@@ -451,6 +456,9 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         label: &[Coord],
     ) -> Option<GraphNode> {
+        if let Some(&chosen) = self.chosen_exprs.get(&target) {
+            return Some(chosen);
+        }
         let inputs = self.lowered_ports(target, MAX_FORMS)?;
         let form = self.op(
             t,
@@ -481,17 +489,32 @@ impl<'c> Stamp<'c> {
     fn lowered_ports(&mut self, target: GraphNode, depth: u32) -> Option<[GraphNode; 3]> {
         let (c, pi) = self.comp_of(target)?;
         let ports = form_ports(self.component_type(c))?;
-        let Comp::Elem(t, e) = c else { return None };
         if depth == 0 || !ports.contains(&pi) || self.is_symbolic(c) {
             return None;
         }
+        let (t, e) = match c {
+            Comp::Elem(t, e) => (t, e),
+            // What a conditional shows has one where a case's math does.
+            Comp::Made(w) => {
+                let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
+                    return None;
+                };
+                let has = members.iter().any(|&m| {
+                    form_ports(self.component_type(m)).is_some_and(|[value, ..]| {
+                        let value = self.slot(m, value);
+                        self.lowered_ports(value, depth - 1).is_some()
+                    })
+                });
+                return has.then(|| ports.map(|pi| self.slot(c, pi)));
+            }
+        };
         let plan = self.c.plans.templates[t.index()].plan(e);
         let has = match written_form(self.component_type(c), self.c.plans, &plan.props) {
             WrittenForm::Own => true,
             WrittenForm::None => false,
             WrittenForm::Of(p) => {
                 let (of, _) = self.one_ref(p, t);
-                self.lowered_ports(of, depth - 1).is_some()
+                self.chosen_exprs.contains_key(&of) || self.lowered_ports(of, depth - 1).is_some()
             }
         };
         has.then(|| ports.map(|pi| self.slot(c, pi)))
@@ -501,6 +524,21 @@ impl<'c> Stamp<'c> {
     /// `SymKind::LiveList` node over its live length and its entries,
     /// `width` cells each; the missing node when it names no capped list.
     fn live_list(
+        &mut self,
+        p: RefId,
+        t: TemplateId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> (GraphNode, Label) {
+        let (node, label) = self.over_items_one(t, &|this| {
+            let (node, label) = this.live_list_of_one(p, t, width, bracket);
+            (Some(node), label)
+        });
+        (self.or_missing(node), label)
+    }
+
+    /// [`Self::live_list`] in one iteration.
+    fn live_list_of_one(
         &mut self,
         p: RefId,
         t: TemplateId,
@@ -522,6 +560,14 @@ impl<'c> Stamp<'c> {
         else {
             return (self.or_missing(None), label);
         };
+        // Whether it is in angle brackets, where a flag says (#3428).
+        let (flag, label) = match (bracket, of.angle_position()) {
+            (Bracketed::Angled, Some(k)) => {
+                let (flag, label) = self.part_of(p, &at, of, k, label, t);
+                (Some(flag), label)
+            }
+            _ => (None, label),
+        };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
         let (entries, live, label) = match sel {
@@ -541,6 +587,7 @@ impl<'c> Stamp<'c> {
         let mut inputs = Vec::with_capacity(1 + entries.len());
         inputs.push(self.or_missing(live));
         inputs.extend(entries.into_iter().map(|e| self.or_missing(e)));
+        inputs.extend(flag.map(|f| self.or_missing(f)));
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
@@ -570,13 +617,27 @@ impl<'c> Stamp<'c> {
             .map(|&pi| usize::from(pi))
             .chain([live_at])
         {
-            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
-            let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
-            nodes.push(one.first().copied().flatten());
+            let (one, l) = self.part_of(p, at, of, pi, label, t);
+            nodes.push(one);
             label = l;
         }
         let live = nodes.pop().flatten();
         (nodes, live, label)
+    }
+
+    /// The prop at table position `pi` of what `at`, of type `of`, names.
+    fn part_of(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        of: crate::components::ComponentType,
+        pi: usize,
+        label: Label,
+        t: TemplateId,
+    ) -> (Option<GraphNode>, Label) {
+        let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+        let (one, label) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
+        (one.first().copied().flatten(), label)
     }
 
     /// The coordinates of a point or a vector whose count follows a value,
@@ -599,6 +660,37 @@ impl<'c> Stamp<'c> {
         Some(self.coords_of(p, at, ty, sel, live_at, label, t))
     }
 
+    /// What makes the coordinates of a point or a vector whose count, or
+    /// whose brackets, follow a value, and over what,
+    /// where `prop` of `at` is them, as the build finds them
+    /// (`Expander::made_coords`).
+    pub(super) fn made_coords(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        prop: RefProp,
+        label: Label,
+        t: TemplateId,
+    ) -> Option<(SymKind, Vec<Option<GraphNode>>, Label)> {
+        let c = self.component_named(at)?;
+        let ty = self.component_type(c);
+        let sel = prop
+            .sel_on(ty)
+            .filter(|s| matches!(s, PropSel::Parts { .. }))?;
+        let props = crate::aggregate::AggregateTree::plan_props(self, c);
+        let (live_at, flag) = ty.made_parts(sel, props)?;
+        let (parts, live, mut label) = self.coords_of(p, at, ty, sel, live_at, label, t);
+        let kind = SymKind::live_coords(parts.len(), flag.is_some());
+        let mut inputs = vec![live];
+        inputs.extend(parts);
+        if let Some(k) = flag {
+            let (one, l) = self.part_of(p, at, ty, k, label, t);
+            inputs.push(one);
+            label = l;
+        }
+        Some((kind, inputs, label))
+    }
+
     /// The type of the component `at` names, as a build finds it: an
     /// iteration's, its one component's; one an index chooses, any of them.
     fn type_named(&self, at: &super::walk::At) -> Option<crate::components::ComponentType> {
@@ -606,7 +698,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// The component [`type_named`](Self::type_named) reads the type of.
-    fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
+    pub(super) fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
         use super::walk::At;
         match at {
             At::Comp(c) => Some(*c),

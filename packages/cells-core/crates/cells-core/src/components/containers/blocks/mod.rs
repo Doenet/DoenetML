@@ -295,7 +295,7 @@ pub(crate) mod proof {
             creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems) { rendered },
             weight: aggregate(CarriedWeight, ScoredItems),
             weightWritten: by_planner { private },
-            aggregateScores: by_planner { boolean },
+            aggregateScores: by_planner { boolean, rendered },
             sectionWideCheckWork: by_planner { boolean },
             numSubmissions: by_planner { written_by_action, read_by_action, rendered },
             maxNumAttempts: by_planner,
@@ -314,6 +314,8 @@ pub(crate) mod proof {
             completedColorRequiresCredit: by_planner { boolean, derived },
         }
         presentation {
+            // Its heading's depth (proof.depth).
+            level,
             boxed,
             postponeRendering,
             // Whether its heading bar shows its credit rather than its
@@ -324,8 +326,6 @@ pub(crate) mod proof {
             submitLabelNoCorrectness,
         }
         attributes {
-            // Its heading's depth, as written (proof.depth); the view reads it.
-            level: Text,
             // The digits its credit shows where a reference reads it.
             displayDigitsForCreditAchieved: Text,
             collapsible: Flag(true),
@@ -343,6 +343,8 @@ pub(crate) mod proof {
             aggregateScores: LiteralFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            // Read by the answers in it (`nearest_attr`, #3221).
+            disableAfterCorrect: LiteralFlag,
             showCorrectness: OptFlag,
             colorCorrectness: OptFlag,
         }

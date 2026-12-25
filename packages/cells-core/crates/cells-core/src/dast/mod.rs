@@ -10,9 +10,15 @@
 //! (`$r[3].p`, `$r[$i-2]`) whose value nodes live in `children` like any
 //! other node list.
 
+mod answer_runs;
+mod answer_values;
 mod attrs;
 mod binary;
+mod case_lists;
+pub(crate) mod choice_cases;
+pub(crate) mod choice_repeats;
 mod json;
+mod math_cases;
 mod parse_errors;
 
 pub use crate::limits::MAX_DAST_DEPTH;
@@ -75,6 +81,8 @@ pub(crate) enum Rejected {
     Letters,
     /// No type of a sequence.
     Type,
+    /// No boolean, where it takes one.
+    Boolean,
 }
 
 /// What an element is made from its referent as (ADR 0056).
@@ -162,6 +170,12 @@ impl StringTable {
         }
     }
 
+    /// The length of string `id`, in bytes.
+    #[inline(always)]
+    fn len_of(&self, id: StrId) -> usize {
+        (self.offsets[id.index() + 1] - self.offsets[id.index()]) as usize
+    }
+
     /// The number of strings.
     pub fn len(&self) -> usize {
         self.offsets.len() - 1
@@ -242,6 +256,9 @@ struct Rare {
     /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
     /// for a document of one source.
     source_docs: Vec<(NodeId, u32)>,
+    /// The DoenetML the content of an element that shows or edits it was
+    /// written as ([`Dast::content_source`]), in node order.
+    contents: Vec<(NodeId, StrId)>,
     /// The attributes written empty that are read as not written
     /// ([`Dast::hide_empty_values`]), each with its element, in node
     /// order: each stands just past its element's attributes.
@@ -250,11 +267,29 @@ struct Rare {
     /// written and standing as the emptied ones do ([`Dast::take_out`]),
     /// each with its element and why.
     rejected: Vec<(NodeId, AttrId, Rejected)>,
+    /// The text nodes of the boolean attributes loading settled to `true`
+    /// or `false`, each with what it was written as
+    /// ([`Dast::settle_conditions`]).
+    settled: Vec<(NodeId, StrId)>,
+    /// Those attributes that hold a type mix, each with its element.
+    mixed: Vec<(NodeId, AttrId)>,
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
     /// with its element, in node order: taken out of what the element
     /// writes, as the emptied ones are, and read by nothing.
     bookkeeping: Vec<(NodeId, AttrId)>,
+    /// The lists that read a collection every case names
+    /// ([`Dast::append_case_lists`]).
+    case_lists: Option<Box<case_lists::CaseLists>>,
+    /// The lists made around conditionals among a list's items, each with
+    /// what it holds ([`Dast::with_shown_items`]).
+    shown_lists: Vec<(NodeId, NodeId)>,
+    /// The choices written for repeats that give a choice input choices
+    /// ([`Dast::write_choice_repeats`]).
+    choice_copies: Option<Box<choice_repeats::ChoiceCopies>>,
+    /// The `<boolean>`s made of boolean attributes written as expressions
+    /// ([`Dast::write_conditions`]), each with its element, in node order.
+    conditions: Vec<(NodeId, NodeId)>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -304,10 +339,29 @@ impl Dast {
         &self.sites
     }
 
+    /// Have child `old` of element `n` be `new`.
+    fn replace_child(&mut self, n: NodeId, old: NodeId, new: NodeId) {
+        let at = self.c_start[n.index()] as usize;
+        let kids = &mut self.children[at..at + self.c_count[n.index()] as usize];
+        if let Some(k) = kids.iter_mut().find(|k| **k == old) {
+            *k = new;
+        }
+    }
+
+    /// Take child `kid` out of element `n`.
+    fn remove_child(&mut self, n: NodeId, kid: NodeId) {
+        let at = self.c_start[n.index()] as usize;
+        let kids = &mut self.children[at..at + self.c_count[n.index()] as usize];
+        if let Some(k) = kids.iter().position(|&k| k == kid) {
+            kids[k..].rotate_left(1);
+            self.c_count[n.index()] -= 1;
+        }
+    }
+
     /// The site node `n` is of, by its place in [`Dast::sites`]: each
     /// site's nodes follow the one before's.
     pub fn site_of_node(&self, n: NodeId) -> Option<usize> {
-        if !self.is_site_node(n) {
+        if !self.is_site_node(n) || self.is_case_list_node(n) || self.shown_list_item(n).is_some() {
             return None;
         }
         self.sites
@@ -317,7 +371,7 @@ impl Dast {
 
     /// Whether `n` is a node of a site, not of the document.
     pub fn is_site_node(&self, n: NodeId) -> bool {
-        self.document.is_some_and(|part| n.index() >= part.nodes)
+        self.document.is_some_and(|part| n.index() >= part.nodes) && self.original(n) == n
     }
 
     /// Append `sites`, each its reference and the path to where it stands
@@ -408,6 +462,9 @@ impl Dast {
         ] {
             h = words(h, xs.iter().copied());
         }
+        for &(n, s) in self.contents() {
+            h = words(h, [n.index() as u32, s.index() as u32].into_iter());
+        }
         // What the parser's error nodes say is part of the source.
         for e in self.parse_errors() {
             let text = format!("{:?}", e);
@@ -474,9 +531,7 @@ impl Dast {
     /// Whether any element writes attribute `name`; DoenetML attribute
     /// names ignore case. Records no read.
     pub fn writes_attr(&self, name: &str) -> bool {
-        self.attr_name
-            .iter()
-            .any(|&s| self.strings.get(s).eq_ignore_ascii_case(name))
+        self.attr_name.iter().any(|&s| self.is_named(s, name))
     }
 
     /// The name of attribute `a`, as written.
@@ -489,6 +544,34 @@ impl Dast {
     #[inline]
     pub fn attr_name_id(&self, a: AttrId) -> StrId {
         self.attr_name[a.index()]
+    }
+
+    /// Whether node `n` is in what element `o` writes: its content, its
+    /// attributes or an index of a reference there.
+    pub(crate) fn holds(&self, o: NodeId, n: NodeId) -> bool {
+        let mut todo = vec![o];
+        while let Some(at) = todo.pop() {
+            if at == n {
+                return true;
+            }
+            match self.kind(at) {
+                NodeKind::Element => {
+                    todo.extend(self.children(at));
+                    for a in self.attrs(at) {
+                        todo.extend(self.attr_children(a));
+                    }
+                }
+                NodeKind::Macro => {
+                    for part in self.macro_parts(at) {
+                        for index in self.part_indices(part) {
+                            todo.extend(index);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
     }
 
     /// The value of attribute `a`: its text and macro nodes.
@@ -514,21 +597,49 @@ impl Dast {
     /// its old name too, the new one first ([`RENAMED_ATTRS`]). `extend` finds the attribute an
     /// element is made from by any of its spellings ([`EXTEND_ATTRS`]):
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
+    /// A component the core made (`n` none) writes no attribute.
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
-        if name.eq_ignore_ascii_case("extend") {
-            return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        if n == NodeId::NONE || self.kind(n) != NodeKind::Element {
+            return None;
         }
-        if let Some(&(new, old)) = renamed(name) {
-            return self
-                .attrs(n)
-                .find(|&a| self.attr_name(a).eq_ignore_ascii_case(new))
-                .or_else(|| {
-                    self.attrs(n)
-                        .find(|&a| self.attr_name(a).eq_ignore_ascii_case(old))
-                });
+        // Asked of each element for many names, so over the names at once,
+        // and first whether there are any: most elements write none.
+        let start = self.a_start[n.index()];
+        let names = &self.attr_name[start as usize..][..self.a_count[n.index()] as usize];
+        if names.is_empty() {
+            return None;
         }
-        self.attrs(n)
-            .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
+        // Few names have another spelling, and their lengths say which can.
+        let at = if OTHER_SPELLINGS >> name.len().min(63) & 1 == 0 {
+            self.named_among(names, name)
+        } else if name.eq_ignore_ascii_case("extend") {
+            names
+                .iter()
+                .position(|&s| is_extend_attr(self.strings.get(s)))
+        } else if let Some(&(new, old)) = renamed(name) {
+            self.named_among(names, new)
+                .or_else(|| self.named_among(names, old))
+        } else {
+            self.named_among(names, name)
+        };
+        Some(AttrId::from_index(start as usize + at?))
+    }
+
+    /// Where among `names` the first is `name`, ignoring case.
+    fn named_among(&self, names: &[StrId], name: &str) -> Option<usize> {
+        for (i, &s) in names.iter().enumerate() {
+            if self.is_named(s, name) {
+                return Some(i);
+            }
+        }
+        None
+    }
+
+    /// Whether string `id` is `name`, ignoring case. The lengths are
+    /// compared first, which settles most without reading the string.
+    #[inline(always)]
+    fn is_named(&self, id: StrId, name: &str) -> bool {
+        self.strings.len_of(id) == name.len() && self.strings.get(id).eq_ignore_ascii_case(name)
     }
 
     /// What element `n` is made from its referent as (ADR 0056): an
@@ -640,9 +751,7 @@ impl Dast {
     /// nothing of the document.
     pub fn mentions_part(&self, name: &str) -> bool {
         let end = self.document.map_or(self.path.len(), |part| part.path);
-        self.path[..end]
-            .iter()
-            .any(|&p| self.strings.get(p).eq_ignore_ascii_case(name))
+        self.path[..end].iter().any(|&p| self.is_named(p, name))
     }
 
     /// A macro's path parts joined by `.`, without the `$` or indices: for
@@ -690,9 +799,27 @@ impl Dast {
         out
     }
 
+    /// The DoenetML the content of element `n`, one whose content is
+    /// source and not components (a `<codeEditor>`'s, a
+    /// `<displayDoenetML>`'s), was written as: from its first child's
+    /// start to its last one's end, as the current core's
+    /// `childrenPosition` reads it, invalid markup and comments included.
+    /// None where the parser's sources aren't at hand, as in a DAST sent
+    /// without positions.
+    pub(crate) fn content_source(&self, n: NodeId) -> Option<&str> {
+        let contents = self.contents();
+        let i = contents.binary_search_by_key(&n, |&(m, _)| m).ok()?;
+        Some(self.strings.get(contents[i].1))
+    }
+
+    /// The elements whose content's source is at hand, each with it.
+    fn contents(&self) -> &[(NodeId, StrId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.contents)
+    }
+
     // inputs-ode group
-    /// `nodes` written back as DoenetML (a `<codeEditor>`'s content, ADR
-    /// 0118): elements with their attributes, text with `&` and `<`
+    /// `nodes` written back as DoenetML (a `<codeEditor>`'s content whose
+    /// source isn't at hand, [`Dast::content_source`]; ADR 0118): elements with their attributes, text with `&` and `<`
     /// escaped, references as written. The tree keeps no source, so this
     /// is a spelling of it, not the text the author typed: an element with
     /// no children is written `<tag/>`, an attribute's value in double
@@ -707,7 +834,9 @@ impl Dast {
         let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;");
         for &n in nodes {
             match self.kind(n) {
-                NodeKind::Text => out.push_str(&escape(self.str(n))),
+                NodeKind::Text => {
+                    out.push_str(&escape(self.strings.get(self.written_id(n))));
+                }
                 NodeKind::Macro => {
                     out.push('$');
                     out.push_str(&self.macro_written(n));
@@ -792,6 +921,14 @@ impl Dast {
         self.kind(n) == NodeKind::Macro && self.function_macro_input(n).is_some()
     }
 
+    /// Whether element `ev` is an `<evaluate>` a function macro (`$$f(2)`)
+    /// stands for, its `input` the arguments between commas alone.
+    pub(crate) fn is_from_function_macro(&self, ev: NodeId) -> bool {
+        self.attr_peek(ev, "function")
+            .and_then(|a| self.attr_children(a).first())
+            .is_some_and(|&m| self.is_function_macro(m))
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()
@@ -811,10 +948,9 @@ impl Dast {
                 + self.idx_c_start.capacity()
                 + self.idx_c_count.capacity())
             + self.attr_read.heap_bytes()
-            + self
-                .rare
-                .as_ref()
-                .map_or(0, |r| 8 * r.source_docs.capacity())
+            + self.rare.as_ref().map_or(0, |r| {
+                8 * (r.source_docs.capacity() + r.contents.capacity())
+            })
     }
 
     /// The source document element `n` came from: 0 for the document
@@ -883,7 +1019,132 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
+        self.settle_conditions();
+        self.round_counts();
         self.gather_table_rows();
+        self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Writes a count of a selection or a sampler that is a number and not
+    /// a whole one as the nearest whole number, a half up, and one below 0
+    /// as 0 (CHOICES-2.5, sampleRandomNumbers.num-samples), so every stage
+    /// reads the count it draws.
+    fn round_counts(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let count = match self.str(n) {
+                tag if tag.starts_with("select") => "numToSelect",
+                tag if tag.starts_with("sample") => "numSamples",
+                _ => continue,
+            };
+            let Some(a) = self.attr_peek(n, count) else {
+                continue;
+            };
+            if let &[text] = self.attr_children(a)
+                && self.kind(text) == NodeKind::Text
+                && let Ok(v) = self.str(text).trim().parse::<f64>()
+                && v.is_finite()
+                && (v < 0.0 || v.fract() != 0.0)
+            {
+                let whole = crate::program::js_round(v).max(0.0) + 0.0;
+                self.str_[text.index()] = self.intern_late(&whole.to_string());
+            }
+        }
+    }
+
+    /// Each boolean attribute `is_flag` names, by its element's tag and its
+    /// name, that is written as an expression (`draggable="!$b"`) becomes
+    /// one holding a `<boolean>` of it, whose value it reads
+    /// (ATTRIBUTES-1.3, ADR 0113). Its node comes after the document's.
+    fn write_conditions(&mut self, is_flag: impl Fn(&str, &str) -> bool) {
+        let expression = |d: &Dast, a: AttrId| {
+            let kids = d.attr_children(a);
+            let read = |k: &&NodeId| match d.kind(**k) {
+                NodeKind::Macro => true,
+                NodeKind::Element => d.str(**k) == "evaluate",
+                _ => false,
+            };
+            let text = |k: &NodeId| d.kind(*k) == NodeKind::Text && !d.str(*k).trim().is_empty();
+            kids.iter().any(|k| read(&k)) && kids.iter().any(text)
+        };
+        let found: Vec<(NodeId, AttrId)> = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .flat_map(|n| self.attrs(n).map(move |a| (n, a)))
+            .filter(|&(n, a)| expression(self, a) && is_flag(self.str(n), self.attr_name(a)))
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        let mut w = DastWriter::resume(std::mem::take(self));
+        let tag = w.intern("boolean");
+        let mut made = Vec::with_capacity(found.len());
+        for (n, a) in found {
+            let kids = w.dast.attr_children(a).to_vec();
+            let b = w.element(tag, Vec::new(), &kids);
+            let doc = w.dast.source_doc(n);
+            w.set_source_doc(b, doc);
+            made.push((b, n));
+            let d = &mut w.dast;
+            d.attr_c_start[a.index()] = d.children.len() as u32;
+            d.attr_c_count[a.index()] = 1;
+            d.children.push(b);
+        }
+        *self = w.dast;
+        self.rare_mut().conditions = made;
+    }
+
+    /// Each boolean attribute written as a condition of constants (`hide="2
+    /// > 1"`, `hide="not 1"`) is read as the `true` or `false` it says, by
+    /// every reader (ATTRIBUTES-1.3). One holding a type mix is listed for
+    /// the lint to warn at ([`Dast::mixed`], VALUES-1.4, #4485).
+    fn settle_conditions(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            for i in 0..self.a_count[n.index()] as usize {
+                let a = AttrId::from_index(self.a_start[n.index()] as usize + i);
+                let &[text] = self.attr_children(a) else {
+                    continue;
+                };
+                if self.kind(text) != NodeKind::Text
+                    || matches!(self.str(text), "" | "true" | "false")
+                    || !crate::components::attr_is_boolean(self.str(n), self.attr_name(a))
+                {
+                    continue;
+                }
+                let written = self.str(text).trim();
+                if written.eq_ignore_ascii_case("true") || written.eq_ignore_ascii_case("false") {
+                    continue;
+                }
+                let Some(says) = crate::compile::constant_condition(written) else {
+                    continue;
+                };
+                let was = self.str_id(text);
+                self.str_[text.index()] =
+                    self.intern_late(if says.holds { "true" } else { "false" });
+                let rare = self.rare_mut();
+                rare.settled.push((text, was));
+                if says.mixed {
+                    rare.mixed.push((n, a));
+                }
+            }
+        }
+    }
+
+    /// The boolean attributes written as a condition of constants that
+    /// holds a type mix, each with its element.
+    pub(crate) fn mixed(&self) -> &[(NodeId, AttrId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.mixed)
+    }
+
+    /// The text node `n` as written, where loading settled it
+    /// ([`Dast::settle_conditions`]).
+    fn written_id(&self, n: NodeId) -> StrId {
+        let settled = self.rare.iter().flat_map(|r| &r.settled);
+        (settled.copied().find(|&(m, _)| m == n)).map_or_else(|| self.str_id(n), |(_, was)| was)
     }
 
     /// The `<row>`s written directly in a `<table>` become the children of
@@ -913,6 +1174,19 @@ impl Dast {
             w.set_children(table, &rest);
         }
         *self = w.dast;
+    }
+
+    /// Whether node `n` is the `<boolean>` a boolean attribute written as an
+    /// expression holds ([`Dast::write_conditions`]).
+    pub(crate) fn is_condition(&self, n: NodeId) -> bool {
+        self.condition_owner(self.original(n)).is_some()
+    }
+
+    /// The element whose attribute holds condition `n`.
+    pub(crate) fn condition_owner(&self, n: NodeId) -> Option<NodeId> {
+        let made = &self.rare.as_ref()?.conditions;
+        let i = made.binary_search_by_key(&n, |&(c, _)| c).ok()?;
+        Some(made[i].1)
     }
 
     /// The attributes the parser's external expansion writes for its own
@@ -1020,6 +1294,59 @@ impl Dast {
             && !starts(&self.idx_c_start, &self.idx_c_count)
     }
 
+    /// Writes each reference to a `<shortDescription>` that stands directly
+    /// in what `takes` one, or in what holds content and takes none, as the
+    /// `<shortDescription extend="$sd"/>` it acts as (shortDescription.setup,
+    /// shortDescription.stray, #4222), at the reference's own node. The
+    /// version hash stays the document's.
+    pub(crate) fn write_short_description_refs(
+        &mut self,
+        refs: &crate::fx::HashSet<NodeId>,
+        takes: impl Fn(&str) -> bool,
+    ) {
+        if refs.is_empty() {
+            return;
+        }
+        let found: Vec<NodeId> = NodeId::below(self.len())
+            .filter(|&p| self.kind(p) == NodeKind::Element && takes(self.str(p)))
+            .flat_map(|p| self.children(p).iter().copied())
+            .filter(|c| refs.contains(c))
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        if self.document.is_none() {
+            self.document = Some(DocumentPart {
+                nodes: self.len(),
+                path: self.path.len(),
+                hash: self.hash_all(),
+            });
+        }
+        let (tag, extend) = (
+            self.intern_late("shortDescription"),
+            self.intern_late("extend"),
+        );
+        for n in found {
+            let i = n.index();
+            let m = NodeId::from_index(self.len());
+            self.kind.push(NodeKind::Macro as u8);
+            self.str_.push(self.str_[i]);
+            self.a_start.push(self.a_start[i]);
+            self.a_count.push(self.a_count[i]);
+            self.c_start.push(0);
+            self.c_count.push(0);
+            self.kind[i] = NodeKind::Element as u8;
+            self.str_[i] = tag;
+            self.a_start[i] = self.attr_name.len() as u32;
+            self.a_count[i] = 1;
+            self.attr_name.push(extend);
+            self.attr_read.push();
+            self.attr_c_start.push(self.children.len() as u32);
+            self.attr_c_count.push(1);
+            self.children.push(m);
+        }
+    }
+
     /// The id of `s` in the string table, written there if it is new: a
     /// walk of the table, for the few strings loading changes.
     fn intern_late(&mut self, s: &str) -> StrId {
@@ -1110,6 +1437,36 @@ impl std::fmt::Debug for ReadFlags {
 pub(crate) struct DastWriter {
     dast: Dast,
     intern: HashMap<String, StrId>,
+    /// Where each node with a position stands in its source, in node
+    /// order: read from JSON alone, to slice an element's content from
+    /// ([`DastWriter::slice_contents`]).
+    spans: Vec<(NodeId, Span)>,
+}
+
+/// A node's place in the source document it came from: its start and end
+/// in UTF-16 units, as the parser counts them.
+#[derive(Clone, Copy)]
+struct Span {
+    doc: u32,
+    start: usize,
+    end: usize,
+}
+
+/// `s` from UTF-16 unit `start` to unit `end`; None when it holds no such
+/// range.
+fn slice_utf16(s: &str, start: usize, end: usize) -> Option<&str> {
+    let mut unit = 0;
+    let mut from = None;
+    for (at, c) in s.char_indices().chain([(s.len(), '\0')]) {
+        if unit == start {
+            from = from.or(Some(at));
+        }
+        if unit == end {
+            return s.get(from?..at);
+        }
+        unit += c.len_utf16();
+    }
+    None
 }
 
 impl DastWriter {
@@ -1121,6 +1478,7 @@ impl DastWriter {
                 ..Default::default()
             },
             intern: HashMap::default(),
+            spans: Vec::new(),
         };
         let empty = w.intern("");
         w.push_node(NodeKind::Element, empty);
@@ -1194,7 +1552,11 @@ impl DastWriter {
                 (dast.strings.get(id).to_string(), id)
             })
             .collect();
-        DastWriter { dast, intern }
+        DastWriter {
+            dast,
+            intern,
+            spans: Vec::new(),
+        }
     }
 
     /// Records that element `n`, the last written, came from source
@@ -1202,6 +1564,42 @@ impl DastWriter {
     pub(crate) fn set_source_doc(&mut self, n: NodeId, doc: u32) {
         if doc != 0 {
             self.dast.rare_mut().source_docs.push((n, doc));
+        }
+    }
+
+    /// Records the source each element whose content is source was written
+    /// with ([`Dast::content_source`]), from the parser's `sources`: the
+    /// same `scripts/cdast-encode.mjs` writes (`contentSource`).
+    pub(crate) fn slice_contents(&mut self, sources: &[String]) {
+        for n in NodeId::below(self.dast.len()) {
+            if self.dast.kind(n) != NodeKind::Element
+                || !crate::components::ComponentType::from_tag(self.dast.str(n)).is_some_and(|t| {
+                    let flags = &t.def().flags;
+                    flags.source_content || flags.shows_source
+                })
+            {
+                continue;
+            }
+            let doc = self.dast.source_doc(n);
+            let placed: Vec<Span> = (self.dast.children(n).iter())
+                .filter_map(|c| {
+                    let i = self.spans.binary_search_by_key(c, |&(m, _)| m).ok()?;
+                    Some(self.spans[i].1)
+                })
+                .collect();
+            let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
+                continue;
+            };
+            if placed.iter().any(|s| s.doc != doc) {
+                continue;
+            }
+            let content = (sources.get(doc as usize))
+                .and_then(|s| slice_utf16(s, first.start, last.end))
+                .map(str::to_owned);
+            if let Some(content) = content {
+                let content = self.intern(&content);
+                self.dast.rare_mut().contents.push((n, content));
+            }
         }
     }
 
@@ -1253,6 +1651,18 @@ pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
 /// (LISTS-1.1). The `<asList>` tag, and the `asList` prop a renderer
 /// reads, change with the current core's rename (#2845).
 pub const RENAMED_ATTRS: &[(&str, &str)] = &[("displayWithCommas", "asList")];
+
+/// The lengths of the names [`Dast::attr_peek`] finds by another spelling
+/// too, `extend` and [`RENAMED_ATTRS`]', a bit each.
+const OTHER_SPELLINGS: u64 = {
+    let mut lengths = 1 << "extend".len();
+    let mut i = 0;
+    while i < RENAMED_ATTRS.len() {
+        lengths |= 1 << RENAMED_ATTRS[i].0.len() | 1 << RENAMED_ATTRS[i].1.len();
+        i += 1;
+    }
+    lengths
+};
 
 /// The rename attribute name `name` is either spelling of, if any.
 pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {

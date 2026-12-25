@@ -64,6 +64,15 @@ point at `($a, 0)` is drawn at 2.5).
    so ADR 0139's rule stands: no arithmetic result carries a payload, and
    a symbolic number is still NaN to what computes.
 
+7. **As typed, where it lands on a math** (amended 2026-12-25). A math
+   shows what is entered as it was entered (math.content), so the map keeps
+   two maths beside a number: the one typed (`1+1`, `2/4`) and its
+   simplified number. The state of a `<math>` or of its tuple's entry shows
+   the first, and gives it to a math that reads it. Arithmetic (3), a
+   point's coordinate and a `<number>` read the second. An entry that runs
+   back through a formula lands simplified, as in (2). What is saved is the
+   math typed; its number is made again on load.
+
 ## Consequences
 
 - The six #4371/#4353 cases need (2) through (4). A point's coordinate
@@ -181,9 +190,11 @@ where point.properties has the point's coordinates shown as a math is:
   does; one that comes to a decimal (`1.5/2`) has none.
 - A `<number>` that aliases such a coordinate has a cell of its own, as one
   of a written coordinate does.
-- An entry of a math written as a tuple, `(1/3, 2)`, has its exact number
-  beside it, for what reads the entry. It is simplified there: `$m[1]` of
-  `(6/4, 2)` shows `3/2`, where the current core shows `6/4`.
+- An entry of a math written as a tuple that is a constant and more than a
+  number, `(6/4, 2e)`, is a math cell of its own holding the math as written
+  (`Flow::WrittenEntry`), which a drag through it writes. `$m[1]` shows
+  `6/4`; a point of it simplifies, `3/2`. In a math that simplifies, it is
+  its number with the exact one beside it.
 - A coordinate written with a named constant, `2e`, is a number given, which
   a drag writes; it was a constant that took none.
 - A circle's center is a decimal however it is given

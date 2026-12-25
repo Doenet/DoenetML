@@ -57,6 +57,14 @@ pub(crate) mod paginator;
 
 pub use section::SECTION_TAGS;
 
+/// The children that describe what holds them, one written in a group there
+/// included (PLACEMENT-1.1).
+pub(crate) const DESCRIBED_THROUGH: &[super::ComponentType] = &[
+    super::ComponentType::Title,
+    super::ComponentType::Caption,
+    super::ComponentType::ShortDescription,
+];
+
 #[cfg(all(test, feature = "testing"))]
 #[path = "document.spec.rs"]
 mod document_spec;
@@ -147,6 +155,8 @@ pub mod document {
             colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            // Read by the answers in it (`nearest_attr`, #3221).
+            disableAfterCorrect: LiteralFlag,
             lang: Text,
             // A document type identifier, which the current core keeps
             // and nothing reads: accepted, with no effect.
@@ -501,7 +511,7 @@ pub(crate) mod display_math {
         /// `<mrow>`. Its `latex` is the LaTeX it draws, and its `text` that
         /// LaTeX's text, a row's number after it (#4266).
         tags: ["md", "me"],
-        flags: [container, gathered_whole],
+        flags: [container, gathered_whole, tags_rows],
         encloses: Notation,
         // Read where a value is, it is its text (#4267); written where
         // math is read (an answer's content), its math (#3666).
@@ -548,12 +558,16 @@ containers! {
         // read (ADR 0127), as its labels are its entries.
         props {
             label: display { text, derived },
+            // The corner it is drawn in, lower-cased as the current core's
+            // legend reads it.
+            position: choice(&["upperright", "upperleft", "lowerright", "lowerleft"]) { rendered },
         }
-        // Where it sits, a box behind it, and a rectangle swatch for a
-        // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
-        // row 21): the renderer reads the first two, the view the third.
-        // A reference reads each as its echo (`derived.rs`).
-        presentation { position, boxed, displayClosedSwatches, maskLabel, applyStyleToLabel }
+        // A box behind it, and a rectangle swatch for a closed shape, as
+        // the current core's `Legend.js` (CORE-REQUESTS row 21): the
+        // renderer reads the first, the view the second. A reference reads
+        // each as its echo (`derived.rs`), as the view does where one is
+        // written as a reference.
+        presentation { boxed, displayClosedSwatches, maskLabel, applyStyleToLabel }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }

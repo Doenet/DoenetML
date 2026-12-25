@@ -118,6 +118,17 @@ pub(crate) struct Assume<'a> {
     pub(crate) expand: bool,
 }
 
+/// The math an attribute written as `nodes` says (`assumptions`,
+/// `valueOnBlank`), read as the element reads its own text: with `splitSymbols="false"`, `xy` is one symbol
+/// (ATTRIBUTES-1.1, #4428).
+pub(crate) fn attr_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Result<ExprId> {
+    let opts = operand_reading(ctx).unwrap_or_default();
+    ctx.math_read_with(nodes, opts)
+}
+
 /// Its `assumptions` (ADR 0102), as a `<math>`'s: its expression `expr`
 /// simplified under them where it simplifies fully, as the current core's
 /// operators normalize their value (`normalizeMathExpression`), and the
@@ -134,7 +145,7 @@ pub(crate) fn assuming(
     expr: Wire,
 ) -> Result<(Wire, Wire)> {
     let assumed = match assumptions {
-        Some(nodes) => Some(Source::sym_expr(ctx.lenient_math(nodes)?, Post::None)),
+        Some(nodes) => Some(Source::sym_expr(attr_math(ctx, nodes)?, Post::None)),
         None => None,
     };
     let prop = match (&assumed, ctx.reads_prop("assumptions")) {
@@ -435,7 +446,11 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
         Some(ValueKind::Boolean) => &blank,
         _ => entry,
     };
-    ctx.entry_math(read).ok_or_else(|| match entry {
+    let id = match ctx.entry_math(read) {
+        None if ctx.brackets_ignored(None) => ctx.entry_math(&blank),
+        id => id,
+    };
+    id.ok_or_else(|| match entry {
         ListEntry::Text(_, text) => Error::BadMath {
             text: text.clone(),
             reason: format!(
@@ -463,6 +478,8 @@ pub(crate) fn one_value(
     };
     match ctx.entry_kind(entry) {
         Some(ValueKind::Math) => Some(*p),
+        // A point's coordinates as a list (`$r[2].a.xs`), not the point.
+        Some(ValueKind::Point) if !known && ctx.ref_list_parts(*p) => Some(*p),
         None if !known => Some(*p),
         _ => None,
     }
@@ -595,7 +612,7 @@ pub(crate) fn simplify_of(
         ctx.error_not_boxing(&Error::BadKeyword {
             attr: "simplify".into(),
             text: text.trim().into(),
-            allowed: "none, full, numbers, numbersPreserveOrder or normalizeOrder".into(),
+            allowed: "none, full, numbers, numbersPreserveOrder, normalizeOrder".into(),
         });
         Simplify::None
     })

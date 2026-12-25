@@ -38,7 +38,11 @@ impl<'c> Builder<'c> {
                 || (self.components.component_type[comp.index()].holds_list_points()
                     && self.compiled.plans.templates[inst.template.index()]
                         .plan(inst.elem)
-                        .points_from_elsewhere())
+                        .points_from_elsewhere(
+                            self.compiled.plans.templates[inst.template.index()]
+                                .row(inst.elem)
+                                .copy,
+                        ))
                 || self.compiled.plans.templates[inst.template.index()]
                     .plan(inst.elem)
                     .keeps_children
@@ -54,30 +58,68 @@ impl<'c> Builder<'c> {
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
                     EntryOf::StyleOf(_)
+                    | EntryOf::MayBeNone
                     | EntryOf::HiddenWith(_)
                     | EntryOf::Piece(_)
                     | EntryOf::Operand(_) => None,
                 })
                 .collect();
-            self.rows_of(comp, &rows);
-            // The place of a row among the entries its reference gives:
-            // how many rows before it the same reference gave in a run.
-            let mut run: Option<(RefId, u32, u32)> = None;
-            for &(k, x) in &elems {
-                match x {
-                    EntryOf::StyleOf(p) => self.row_style(comp, k as usize, p, inst.scope),
-                    EntryOf::HiddenWith(p) => {
-                        let j = match run {
-                            Some((q, last, j)) if q == p && last + 1 == k => j + 1,
-                            _ => 0,
-                        };
-                        run = Some((p, k, j));
-                        self.row_hidden_with(comp, k as usize, j, p, inst.scope);
-                    }
-                    EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
-                    EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
-                    EntryOf::Elem(_) => {}
+            let none: Vec<u32> = elems
+                .iter()
+                .filter(|(_, x)| *x == EntryOf::MayBeNone)
+                .map(|&(k, _)| k)
+                .collect();
+            self.rows_of(comp, &rows, &none);
+            self.row_givers(inst, false);
+        }
+    }
+
+    /// What gives the rows of the lists that name an item a collect gathers
+    /// (`<list>$c[1] 7</list>`), once the collects have gathered.
+    pub(in crate::build) fn gathered_row_givers(&mut self) {
+        for inst in std::mem::take(&mut self.rows_waiting) {
+            self.row_givers(inst, true);
+        }
+    }
+
+    /// The style, the hide, the pieces and the operands of the rows of
+    /// `inst`, a list, by the references its entries are: those naming what
+    /// a collect gathers (`gathered`), or the others, the list then kept
+    /// where it has any of those.
+    fn row_givers(&mut self, inst: Instance, gathered: bool) {
+        let comp = inst.comp;
+        let elems = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .entry_elems
+            .clone();
+        // The place of a row among the entries its reference gives:
+        // how many rows before it the same reference gave in a run.
+        let mut run: Option<(RefId, u32, u32)> = None;
+        for &(k, x) in &elems {
+            if let EntryOf::StyleOf(p)
+            | EntryOf::HiddenWith(p)
+            | EntryOf::Piece(p)
+            | EntryOf::Operand(p) = x
+                && self.compiled.plans.refs[p.index()].names_gathered() != gathered
+            {
+                if !gathered && self.rows_waiting.last().is_none_or(|w| w.comp != comp) {
+                    self.rows_waiting.push(inst);
                 }
+                continue;
+            }
+            match x {
+                EntryOf::StyleOf(p) => self.row_style(comp, k as usize, p, inst.scope),
+                EntryOf::HiddenWith(p) => {
+                    let j = match run {
+                        Some((q, last, j)) if q == p && last + 1 == k => j + 1,
+                        _ => 0,
+                    };
+                    run = Some((p, k, j));
+                    self.row_hidden_with(comp, k as usize, j, p, inst.scope);
+                }
+                EntryOf::Piece(p) => self.list_piece(comp, k as usize, p, inst.scope),
+                EntryOf::Operand(p) => self.operand(comp, k as usize, p, inst.scope),
+                EntryOf::Elem(_) | EntryOf::MayBeNone => {}
             }
         }
     }
@@ -252,8 +294,14 @@ impl<'c> Builder<'c> {
 
     /// Make the rows of list `comp`, its children from now on: entry `k`
     /// (0-based) is the component `elems` pairs with it, else a made row
-    /// of the list's entry type whose entry ports alias the entry's slots.
-    pub(in crate::build) fn rows_of(&mut self, comp: CompIdx, elems: &[(u32, CompIdx)]) {
+    /// of the list's entry type whose entry ports alias the entry's slots. The rows
+    /// `none` names (0-based) are points that may be none.
+    pub(in crate::build) fn rows_of(
+        &mut self,
+        comp: CompIdx,
+        elems: &[(u32, CompIdx)],
+        none: &[u32],
+    ) {
         let shape = self.components.shape(comp);
         let Some(row) = shape.entry_row() else {
             return;
@@ -305,8 +353,18 @@ impl<'c> Builder<'c> {
                             None => BuiltSource::Const(0.0),
                         }
                     } else if Some(pi) == row.prop_index("numDimensions") {
-                        // A point of two coordinates (#2989).
-                        BuiltSource::Const(2.0)
+                        // A point of two coordinates (#2989), or none
+                        // (`EntryOf::MayBeNone`).
+                        if none.contains(&(k as u32 - 1))
+                            && let [x, y] = ports[..]
+                        {
+                            let coords = [self.slot(m, x), self.slot(m, y)];
+                            let either = self.op_slot(OpSpec::BlankTo, &coords, scope);
+                            let two = self.const_slot(2.0);
+                            self.op_source(OpSpec::BlankWith, &[either, two])
+                        } else {
+                            BuiltSource::Const(2.0)
+                        }
                     } else if let Some(j) = ["headX", "headY"]
                         .iter()
                         .position(|&h| row.prop_index(h) == Some(pi))

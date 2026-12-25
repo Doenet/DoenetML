@@ -204,19 +204,6 @@ expectedFailures:
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (reload): shows"
-    cells:
-        ref: "#3840, #3881"
-        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load); an extend of a <conditionalContent> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
 ```yaml case
@@ -239,17 +226,6 @@ steps:
       expect: { shows: "[false] t: [hi] t: [hi]" }
     - do: reload
       expect: { shows: "[false] t: [hi] t: [hi]" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load), so cc2 shows nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -423,16 +399,6 @@ steps:
     - { do: setBoolean, name: b2, value: true, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][zz][true][[3, 4]]" } }
     - { do: typeMath, name: i2, value: "(7,8)", expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
     - { do: reload, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
-expectedFailures:
-    cells:
-        ref: "#4438, #3462"
-        reason: "a value typed into an entry of the copy that is a component written in the list reaches the source too, and those typed into pieces are lost on reload"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
 ```
 
 ```yaml case
@@ -796,12 +762,9 @@ steps:
     - { do: reload, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
 expectedFailures:
     cells:
-        ref: "#4439, #4438, #3462"
-        reason: "a copyWithState of a list of maths or of texts shows nothing; the one made at load follows a value typed into the sources <math>; the value typed into a piece is lost on reload"
+        ref: "#4439"
+        reason: "a copyWithState of a list of maths or of texts made after the load shows nothing"
         fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeMath): shows"
             - "after step 5 (setBoolean): shows"
             - "after step 6 (reload): shows"
 ```
@@ -882,103 +845,6 @@ steps:
     - { do: setBoolean, name: bM, value: false, expect: { references: *made } }
     - { do: setBoolean, name: bN, value: false, expect: { references: *made } }
     - { do: setBoolean, name: a, value: true, expect: { shows: "[false] [true] [false] [false] [false] [graph: point, point] x, y 1 2 1, 2 [graph: point, point] x y 1 2", references: *made } }
-expectedFailures:
-    cells:
-        ref: "#4444, #4498"
-        reason: "a math made with state from a list entry has no hide (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
-        fails:
-            - 'after the load: $m1c.hide is'
-            - 'after the load: $m2c.hide is'
-            - 'after the load: $m3c.hide is'
-            - 'after the load: $c1.hide is'
-            - 'after the load: $c2.hide is'
-            - 'after the load: $c3.hide is'
-            - 'after step 1 (setBoolean): $p1.hide is'
-            - 'after step 1 (setBoolean): $m1c.hide is'
-            - 'after step 1 (setBoolean): $m2c.hide is'
-            - 'after step 1 (setBoolean): $m3c.hide is'
-            - 'after step 1 (setBoolean): $c1.hide is'
-            - 'after step 1 (setBoolean): $c2.hide is'
-            - 'after step 1 (setBoolean): $c3.hide is'
-            - 'after step 2 (setBoolean): $p1.hide is'
-            - 'after step 2 (setBoolean): $p2.hide is'
-            - 'after step 2 (setBoolean): $m1c.hide is'
-            - 'after step 2 (setBoolean): $m2c.hide is'
-            - 'after step 2 (setBoolean): $m3c.hide is'
-            - 'after step 2 (setBoolean): $c1.hide is'
-            - 'after step 2 (setBoolean): $c2.hide is'
-            - 'after step 2 (setBoolean): $c3.hide is'
-            - 'after step 3 (setBoolean): $p1.hide is'
-            - 'after step 3 (setBoolean): $p2.hide is'
-            - 'after step 3 (setBoolean): $m1c.hide is'
-            - 'after step 3 (setBoolean): $m2c.hide is'
-            - 'after step 3 (setBoolean): $m3c.hide is'
-            - 'after step 3 (setBoolean): $c1.hide is'
-            - 'after step 3 (setBoolean): $c2.hide is'
-            - 'after step 3 (setBoolean): $c3.hide is'
-            - 'after step 4 (setBoolean): $p1.hide is'
-            - 'after step 4 (setBoolean): $p2.hide is'
-            - 'after step 4 (setBoolean): $m1c.hide is'
-            - 'after step 4 (setBoolean): $m2c.hide is'
-            - 'after step 4 (setBoolean): $m3c.hide is'
-            - 'after step 4 (setBoolean): $c1.hide is'
-            - 'after step 4 (setBoolean): $c2.hide is'
-            - 'after step 4 (setBoolean): $c3.hide is'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 5 (setBoolean): $p1.hide is'
-            - 'after step 5 (setBoolean): $p2.hide is'
-            - 'after step 5 (setBoolean): $p3.hide is'
-            - 'after step 5 (setBoolean): $m1c.hide is'
-            - 'after step 5 (setBoolean): $m2c.hide is'
-            - 'after step 5 (setBoolean): $m3c.hide is'
-            - 'after step 5 (setBoolean): $c1.hide is'
-            - 'after step 5 (setBoolean): $c2.hide is'
-            - 'after step 5 (setBoolean): $c3.hide is'
-            - 'after step 6 (reload): shows'
-            - 'after step 6 (reload): $p1.hide is'
-            - 'after step 6 (reload): $p2.hide is'
-            - 'after step 6 (reload): $p3.hide is'
-            - 'after step 6 (reload): $m1c.hide is'
-            - 'after step 6 (reload): $m2c.hide is'
-            - 'after step 6 (reload): $m3c.hide is'
-            - 'after step 6 (reload): $c1.hide is'
-            - 'after step 6 (reload): $c2.hide is'
-            - 'after step 6 (reload): $c3.hide is'
-            - 'after step 7 (setBoolean): $p2.hide is'
-            - 'after step 7 (setBoolean): $p3.hide is'
-            - 'after step 7 (setBoolean): $m1c.hide is'
-            - 'after step 7 (setBoolean): $m2c.hide is'
-            - 'after step 7 (setBoolean): $m3c.hide is'
-            - 'after step 7 (setBoolean): $c1.hide is'
-            - 'after step 7 (setBoolean): $c2.hide is'
-            - 'after step 7 (setBoolean): $c3.hide is'
-            - 'after step 8 (setBoolean): $p3.hide is'
-            - 'after step 8 (setBoolean): $m1c.hide is'
-            - 'after step 8 (setBoolean): $m2c.hide is'
-            - 'after step 8 (setBoolean): $m3c.hide is'
-            - 'after step 8 (setBoolean): $c1.hide is'
-            - 'after step 8 (setBoolean): $c2.hide is'
-            - 'after step 8 (setBoolean): $c3.hide is'
-            - 'after step 9 (setBoolean): $p3.hide is'
-            - 'after step 9 (setBoolean): $m1c.hide is'
-            - 'after step 9 (setBoolean): $m2c.hide is'
-            - 'after step 9 (setBoolean): $m3c.hide is'
-            - 'after step 9 (setBoolean): $c1.hide is'
-            - 'after step 9 (setBoolean): $c2.hide is'
-            - 'after step 9 (setBoolean): $c3.hide is'
-            - 'after step 10 (setBoolean): $p3.hide is'
-            - 'after step 10 (setBoolean): $m1c.hide is'
-            - 'after step 10 (setBoolean): $m2c.hide is'
-            - 'after step 10 (setBoolean): $m3c.hide is'
-            - 'after step 10 (setBoolean): $c1.hide is'
-            - 'after step 10 (setBoolean): $c2.hide is'
-            - 'after step 10 (setBoolean): $c3.hide is'
-            - 'after step 11 (setBoolean): $m1c.hide is'
-            - 'after step 11 (setBoolean): $m2c.hide is'
-            - 'after step 11 (setBoolean): $m3c.hide is'
-            - 'after step 11 (setBoolean): $c1.hide is'
-            - 'after step 11 (setBoolean): $c2.hide is'
-            - 'after step 11 (setBoolean): $c3.hide is'
 ```
 
 ```yaml case
@@ -1231,13 +1097,6 @@ expect: { shows: "1, 1 1, 1 [1][1]" }
 steps:
     - { do: typeMath, name: mc, value: "7", expect: { shows: "1, 1 7, 7 [7][1]" } }
     - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
-expectedFailures:
-    cells:
-        ref: "#4438"
-        reason: "$c.h names the source's h, not the copy's own counterpart, so a value typed into either reaches both"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1263,7 +1122,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4419"
-        reason: "the point's displayDigits from a reference is ignored"
+        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -1329,13 +1188,6 @@ expectedFailures:
             - "after step 1 (typeMath): r shows"
             - "after step 2 (reload): p shows"
             - "after step 2 (reload): r shows"
-    cells:
-        ref: "#4477"
-        reason: "a number copied from a blank value is NaN"
-        fails:
-            - "after the load: r shows"
-            - "after step 1 (typeMath): r shows"
-            - "after step 2 (reload): r shows"
 ```
 
 ```yaml case
@@ -1351,18 +1203,6 @@ steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2;2.3, 1.2;3.46" }, { name: q, shows: "1.2;2.3, 1.2;3.46" }] } }
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "1.2;, 1.2;3.46" }, { name: q, shows: "1.2;, 1.2;3.46" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
-expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "the point's displayDigits from a reference is ignored"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): q shows"
-            - "after step 3 (setBoolean): s shows"
 ```
 
 ```yaml case
@@ -1420,7 +1260,7 @@ and `initialValue` says what the author means, whatever `x0` is written as.
 **Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.1, INTERACTION-1.3.
 
 **Status.** Known violations: #3244 (`initialValue` is not implemented on the value tags), #4260 (a
-slider follows the value until it is moved), #4232 (the cells core: a slider writes back to it).
+slider follows the value until it is moved).
 
 **Cases.**
 
@@ -1641,10 +1481,9 @@ steps:
     - { do: typeMath, name: mi, value: "9.87654321", expect: { showsOf: [{ name: q, shows: "9.87654321|1.23456789" }] } }
 expectedFailures:
     cells:
-        ref: "#4419, #3603, #4418"
-        reason: "the point's displayDigits from a reference is ignored, the input's value has the default rounding, and the copy follows the input"
+        ref: "#4418"
+        reason: "a copy of a math made from a property follows what the source reads"
         fails:
-            - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): q shows"
 ```
@@ -1741,7 +1580,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
+**Status.** Holds.
 
 **Cases.**
 
@@ -1764,12 +1603,6 @@ expect:
 name: a copy of a label doesn't take its for, and one written on the copy applies
 doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/></p><p><label copy="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
-expectedFailures:
-    cells:
-        ref: "#4649"
-        reason: "the label in the <setup> still labels the input, so it isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -1806,9 +1639,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
 `y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4543 (and drops the
-source's `convertBoolean`), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't
-added).
+error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a `<choice>` of words
+written in a copy of a `<choiceInput>` of maths is an error).
 
 **Cases.**
 
@@ -1897,15 +1729,10 @@ expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(9,8)|(7,8)|(1,2)" }] }
 expectedFailures:
     cells:
         ref: "#4358"
-        reason: "a copy of a property that is a point is refused"
+        reason: "a copy of a property that is a vector is refused"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\"'
             - 'after the load: unexpected error cells-unsupported at "<vector name=\"C\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"D\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"E\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"F\"'
 ```
 
 ```yaml case
@@ -1948,6 +1775,28 @@ doenetML: |
 expect: { renders: { a: { coords: [1, 3] }, b: { coords: [1, 3] }, c: { coords: [5, 6] }, d: { coords: [5, 6] }, P: { coords: [1.2, 3.4] } } }
 steps:
     - { do: drag, name: a, to: [4.4, 7.6], expect: { renders: { a: { coords: [4, 8] }, P: { coords: [1.2, 3.4] } } } }
+```
+
+```yaml case
+name: a copy in a case, an option or an iteration of what is written outside it holds what its source holds
+principle: COPIES-1.1
+doenetML: |
+    <mathInput name="mi" prefill="3"/><setup><text name="t">hi</text><text name="u">$t, <math>$mi^2</math></text><boolean name="b">true</boolean><boolean name="c">$mi > 2</boolean><list name="l" type="math">$mi 4</list><point name="P">(1,$mi)</point></setup>
+    <p name="p"><conditionalContent condition="true"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></conditionalContent></p>
+    <p name="q"><select><option><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></option></select></p>
+    <repeatForSequence name="r" length="1"><p name="s"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></p></repeatForSequence>
+expect: { showsOf: [{ name: p, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: q, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: "r[1].s", shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: q, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: "r[1].s", shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }] } }
+```
+
+```yaml case
+name: a copy or an extend with a style of its own, in an iteration, reads its source's references where they are written
+principle: [COPIES-1.1, NAMES-1.4]
+doenetML: |
+    <setup><number name="n">3</number><text name="t">n is $n</text><boolean name="c">$n = 3</boolean><list name="l" type="math">$n 4</list></setup>
+    <repeatForSequence name="r" length="1"><setup><number name="n">7</number></setup><p name="s"><text copy="$t" styleNumber="2"/>|<text extend="$t" styleNumber="2"/>|<boolean copy="$c" styleNumber="2"/>|<list copy="$l" maxNumber="1"/>|$n</p></repeatForSequence>
+expect: { showsOf: [{ name: "r[1].s", shows: "n is 3|n is 3|true|3|7" }] }
 ```
 
 ```yaml case
@@ -2009,12 +1858,6 @@ doenetML: |
     <piecewiseFunction name="pf"><function domain="(-10,0)">-x</function></piecewiseFunction><piecewiseFunction name="pfc" copy="$pf"><function domain="[0,10)">x</function></piecewiseFunction></setup>
     <p name="p">$fr.formula|$gr.formula|$fh.formula|$fl.formula $fl.label|$mp $mc|$$pf(-2) $$pfc(-2) $$pfc(2)</p>
 expect: { showsOf: [{ name: p, shows: "x^{3}|x^{3}|x^{2}|x^{2} L|true false|2 NaN 2" }] }
-expectedFailures:
-    cells:
-        ref: "#4296"
-        reason: "a piecewise function given an argument shows its cases, not evaluated"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2187,11 +2030,11 @@ expectedFailures:
         reason: "a valueName or indexName written on a copy leaves the source's $v unknown, an error box in each iteration of the source and of the copies"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -2304,8 +2147,8 @@ steps:
     - { do: reload, expect: { shows: "[b] b, q [q] b, q b, q b, w [w] [graph: point] 1, 2 9, 2 [9]" } }
 expectedFailures:
     cells:
-        ref: "#4438, #2989"
-        reason: "a copy of an extended list stays linked: a value typed into the list's <math> reaches the copy and one typed into the copy the list; a point has no xs property, so $P.xs extends as an entry too many, the last blank, and the copy of it and the input bound to its entry are empty"
+        ref: "#2989"
+        reason: "a point has no xs property, so $P.xs extends as an entry too many, the last blank, and the copy of it and the input bound to its entry are empty"
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
@@ -2564,11 +2407,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4795, #3250"
-        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (cells-unknown-prop)"
+        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (doenet-e0106)"
         fails:
             - 'after the load: q shows'
             - 'after step 3 (load): q shows'
-            - 'after step 3 (load): unexpected error cells-unknown-prop at "$c.numItems"'
+            - 'after step 3 (load): unexpected error doenet-e0106 at "$c.numItems"'
 ```
 
 ## Tier 3

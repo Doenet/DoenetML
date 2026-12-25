@@ -1,6 +1,6 @@
 //! A point's constraints as one operator, [`VecOp::Constrain`](crate::program::VecOp::Constrain) (ADR 0080):
 //! the constraints apply in document order, each to the previous one's
-//! result, as the current core applies a point's `<constraints>`; the
+//! result, as the current core applies a point's constraints; the
 //! operator also says whether any of them applied (`constraintUsed`).
 //!
 //! The operator reads the point's coordinates as asked (its first two
@@ -42,6 +42,7 @@
 
 use super::scalar::js_round;
 use crate::fmath;
+use crate::order::InOrder as _;
 
 /// The codes of a constraint program: a constraint's, then a target's.
 pub mod code {
@@ -593,7 +594,7 @@ fn cardano(b: f64, c: f64, d: f64, eps: f64) -> Vec<f64> {
             fmath::cos(arg / 3.0 + third),
             fmath::cos(arg / 3.0 - third),
         ];
-        r.sort_by(f64::total_cmp);
+        r.order_by(f64::total_cmp);
         return r.iter().map(|x| m * x - b / 3.0).collect();
     }
     let dd = (-disc / 108.0).sqrt();

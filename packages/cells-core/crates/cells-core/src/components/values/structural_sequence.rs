@@ -1,7 +1,7 @@
 //! A `<sequence>` whose count follows a value: a structural sequence (ADR
 //! 0041, decision 2), its definition, its planner and its item.
 
-use super::typed_sequence::{SeqKind, TypedParams, letter_run, letters_to_number};
+use super::typed_sequence::{SeqKind, TypedParams, letter_run_of_any, letters_to_number};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentDef, ComponentType, ItemDecl, prop};
@@ -146,9 +146,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let given = [attrs.from, attrs.to, attrs.step, attrs.length];
     if given.iter().all(Option::is_some) {
-        return Err(Error::Unsupported(
-            "<sequence> with from, to, step and length all given".into(),
-        ));
+        return Err(Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<sequence> with from, to, step and length all given".into(),
+        });
     }
     // Each reference to a static sequence among the excludes is its
     // entries (ADR 0041, decision 9).
@@ -320,7 +321,7 @@ fn letters_of(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Result<super::typed_seque
                 })?,
         ),
     };
-    letter_run(&TypedParams {
+    letter_run_of_any(&TypedParams {
         from: text("from", &attrs.from)?,
         to: text("to", &attrs.to)?,
         step: text("step", &attrs.step)?,

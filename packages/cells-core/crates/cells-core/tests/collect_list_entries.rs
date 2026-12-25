@@ -263,16 +263,17 @@ fn lists_gathered_whole_follow_their_values() {
     assert_eq!(shown(&doc, "p"), "y, 5, 1, y|2|y");
 }
 
-/// One among them whose length a value gives is an error, never left out.
+/// One among them whose length a value gives is gathered as long as it is,
+/// and followed.
 #[test]
-fn a_list_of_a_live_length_gathered_whole_is_an_error() {
-    let doc = load(
+fn a_list_of_a_live_length_is_gathered_whole() {
+    let mut doc = clean(
         r#"<mathInput name="n" prefill="2"/><section name="s"><list type="number"><sequence length="$n"/></list><list type="number">3 4</list></section>
-        <p name="p"><collect componentType="numberList" from="$s"/></p>"#,
-    )
-    .unwrap();
-    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-    assert!(codes.contains(&"cells-unsupported"), "{codes:?}");
+        <p name="p"><collect name="c" componentType="numberList" from="$s"/>|$c.numItems|$c[1]|$c[2]</p>"#,
+    );
+    assert_eq!(shown(&doc, "p"), "1, 2, 3, 4|2|1, 2|3, 4");
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(shown(&doc, "p"), "1, 2, 3, 3, 4|2|1, 2, 3|3, 4");
 }
 
 /// The tag in another case is applied, with a warning (NAMES-1.1).

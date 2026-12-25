@@ -33,6 +33,18 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    case "a reference and one word, the reference the number" {
+        doenet r#"<numberInput name="n" value="2"/><pluralize name="p">$n mouse</pluralize>"#;
+        expect { "p.value" = "2 mice" }
+        request { "n.value" = 1 }
+        expect { "p.value" = "1 mouse" }
+    }
+
+    case "a reference and more than one word is refused" {
+        doenet r#"<number name="n">2</number><pluralize>$n big dog</pluralize>"#;
+        diagnostics["cells-unsupported"]
+    }
+
     // Its text and its counts, as a `<text>`'s (#2988).
     case "its text and counts read back as a text's" {
         doenet r#"<pluralize name="p">two cherry</pluralize>

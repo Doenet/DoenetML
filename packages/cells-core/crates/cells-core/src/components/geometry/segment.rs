@@ -78,7 +78,7 @@ component! {
     // the current core's segment is not yet clamped here).
     constrain_target { ports: [x1, y1, x2, y2], shape: Segment }
     attributes {
-        endpoints: SpatialPoints,
+        endpoints: FirstPoints(2),
         midpoint: Point,
         slope: Scalar,
         length: Scalar,
@@ -171,9 +171,9 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     if n_ends > 2 {
         ctx.warn_at_attribute(
             "endpoints",
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             "only the first two endpoints are used: a segment has two",
-            &[("attribute", "endpoints".to_string())],
+            &crate::diagnostics::past_the("endpoints", 2),
         );
     }
 }
@@ -243,7 +243,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         &format!(
                             "a point of `{name}` has two coordinates beside one of three: its third is 0"
                         ),
-                        &[],
+                        &[("attribute", name.to_string())],
                     );
                 }
                 let mut z =
@@ -284,7 +284,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     &format!(
                         "a point of `{name}` has a third coordinate, which is dropped: a slope and a length place the segment in the plane"
                     ),
-                    &[],
+                    &[
+                        ("reason", "slope".to_string()),
+                        ("attribute", name.to_string()),
+                    ],
                 );
             }
             let slope_written = attrs.slope.is_some();
@@ -321,7 +324,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // In space (ADR 0137): three coordinates, its ends and its midpoint
     // held as math, and its length over all three.
     let xy = [[at.x1, at.y1], [at.x2, at.y2]];
-    let space = super::polygon::in_space(ctx, &mut wiring, &given, &xy, Some([at.mx, at.my]))?;
+    let space =
+        super::polygon::in_space(ctx, &mut wiring, &given, &xy, Some([at.mx, at.my]), None)?;
     if let Some(space) = &space {
         let (z1, z2) = (space.zs[0], space.zs[1]);
         let mut sum = None;

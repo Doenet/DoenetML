@@ -5,6 +5,7 @@
 use super::Planning;
 use crate::compile::*;
 use crate::components::ItemDecl;
+use crate::components::{DISABLED, HOLD_PROPS};
 
 /// What an item's function (`item: Number(item)`, ADR 0040) is given: the
 /// iteration's position and the repeat's own ports, one scope up, each as
@@ -16,12 +17,21 @@ pub(crate) struct ItemCtx<'p> {
     owner: (TemplateId, ElemId),
     /// Its type.
     owner_ty: ComponentType,
+    /// The item's.
+    item_ty: ComponentType,
     /// The item's wiring, whose hidden ports hold what the function makes.
     wiring: ElemWiring,
     /// The DoenetML, and the repeat's node in it (NONE for one outlining
     /// made), for what attributes it writes.
     dast: &'p crate::dast::Dast,
     owner_node: NodeId,
+    /// What makes the item: the repeat, or, for a row a type makes, the
+    /// element that makes it: its node, then those of what it is made from
+    /// (`extend`, `copy`) in turn.
+    maker_nodes: Vec<NodeId>,
+    /// The component the maker is the same as (`extend`), as read from
+    /// the maker, and how many bodies down from it the item is.
+    maker_source: Option<(RefId, u32)>,
 }
 
 impl ItemCtx<'_> {
@@ -42,6 +52,46 @@ impl ItemCtx<'_> {
     /// may take writes, which its hold decides (a sequence's, #3799).
     pub(crate) fn owner_writes(&self, name: &str) -> bool {
         self.owner_node != NodeId::NONE && self.dast.attr_peek(self.owner_node, name).is_some()
+    }
+
+    /// Whether attribute `name` of the element that makes the item, through
+    /// the rows it makes, has a reference in it (a matrix input's
+    /// `prefill="$A"`, which its boxes follow).
+    pub(crate) fn maker_reads(&self, name: &str) -> bool {
+        (self.maker_nodes.iter())
+            .find_map(|&n| self.dast.attr_peek(n, name))
+            .is_some_and(|a| {
+                (self.dast.attr_children(a).iter()).any(|&n| self.dast.kind(n) == NodeKind::Macro)
+            })
+    }
+
+    /// Prop `name` of the item in this one's place in the component that
+    /// what makes it is the same as (`extend`): an extend's items are its
+    /// source's, with no state of their own. None where it extends none.
+    pub(crate) fn source_item(&mut self, name: &str) -> Option<Source> {
+        let (source, depth) = self.maker_source?;
+        let mut plan = self.ar.refs[source.index()].clone();
+        plan.hops += depth;
+        plan.steps = plan.steps.iter().map(|s| s.shifted(depth)).collect();
+        for level in (0..depth).rev() {
+            plan.steps.push(Step::Iter(IndexPlan {
+                terms: vec![IndexTerm::Iter(level)],
+            }));
+            plan.steps.push(Step::Elem(ElemId::from_index(0)));
+        }
+        plan.prop = Some(RefProp::named(self.item_ty, name)?);
+        Some(Source::reference(self.ar.push_ref(plan)))
+    }
+
+    /// The value the item follows until one is written to it, port
+    /// `followed`, and then what was written, both `held` (a math of its
+    /// own) and whether one was, `entered`, saved (ADR 0012, amended).
+    pub(crate) fn following(&mut self, entered: Param, followed: Port) -> Source {
+        let entered = self.wiring.param(entered, 0.0);
+        let held = self
+            .wiring
+            .hidden_wire(Wire::given_math(GivenId::Children(0), None));
+        Source::vector(crate::program::VecOp::Follow, vec![entered, followed, held])
     }
 
     /// A given value `v` of the iteration, `id`, which a write sets and a
@@ -116,6 +166,7 @@ impl Planning<'_> {
         let owner_row = self.rd.own_row(t, e);
         let owner_ty = owner_row.component_type;
         let owner_node = owner_row.node;
+        let (maker_nodes, maker_source) = self.maker_of(t, e);
         let owner_writes_fixed =
             owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         let has_item = self.has_item(t, e);
@@ -136,9 +187,12 @@ impl Planning<'_> {
                         ar: &mut self.ar,
                         owner: (t, e),
                         owner_ty,
+                        item_ty,
                         wiring: ElemWiring::of(item_ty),
                         dast: self.rd.dast,
                         owner_node,
+                        maker_nodes: maker_nodes.clone(),
+                        maker_source,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
@@ -197,7 +251,78 @@ impl Planning<'_> {
                     self.tables[sub.index()].plans[i].hold = hold;
                 }
             }
+            // A box of a grid is the input's part a reader types into:
+            // disabled and fixed as the input is (INHERITANCE-1.4).
+            if i == 0 && ty.def().flags.internal && ty.draws_disabled() {
+                self.hold_as_maker(sub, ElemId::from_index(i));
+            }
         }
+    }
+
+    /// Hold box `x` of template `sub` by the `fixed` and `disabled` of the
+    /// input whose grid it is in, however that got them: written, from a
+    /// container, an answer or a source.
+    fn hold_as_maker(&mut self, sub: TemplateId, x: ElemId) {
+        let (mut t, mut e, mut hops) = (sub, x, 0);
+        loop {
+            let row = self.rd.own_row(t, e);
+            if row.node != NodeId::NONE || row.source != NodeId::NONE || row.extend.is_some() {
+                break;
+            }
+            let Some((up, maker)) = self.rd.outlined_parent(t) else {
+                return;
+            };
+            (t, e, hops) = (up, maker, hops + 1);
+        }
+        let ty = self.rd.own_row(sub, x).component_type;
+        for k in [0, DISABLED] {
+            // An input nothing fixes leaves its boxes no hold to read.
+            if k == 0 && self.static_flag(t, e, k, 0) == Some(0.0) {
+                continue;
+            }
+            if let Some(pi) = ty.hold_prop(k)
+                && let Some(p) = self.container_flag(t, e, hops, HOLD_PROPS[k])
+            {
+                self.tables[sub.index()].plans[x.index()].props[pi] = Source::reference(p);
+            }
+        }
+        // An error in a flag is the input's, which its own hold reports.
+        if let Ok(hold) = self.plan_holds(sub, x, true) {
+            self.tables[sub.index()].plans[x.index()].hold = hold;
+        }
+    }
+
+    /// What makes repeat `e`: itself, or the element that makes the row it
+    /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`]).
+    fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>) {
+        let made = |t: TemplateId, e: ElemId| {
+            let row = self.rd.own_row(t, e);
+            row.node == NodeId::NONE && row.source == NodeId::NONE && row.extend.is_none()
+        };
+        let (mut t, mut e, mut depth) = (t, e, 1);
+        while made(t, e) {
+            let Some((up, maker)) = self.rd.outlined_parent(t) else {
+                return (Vec::new(), None);
+            };
+            (t, e, depth) = (up, maker, depth + 1);
+        }
+        let row = self.rd.own_row(t, e);
+        let source = row.extend.filter(|&p| {
+            let plan = &self.ar.refs[p.index()];
+            !row.copy.unlinked()
+                && !plan.names_nothing()
+                && plan.prop.is_none()
+                && plan.entries.is_empty()
+        });
+        let mut nodes = Vec::new();
+        for _ in 0..64 {
+            let row = self.rd.referent_row(t, e);
+            nodes.extend((row.node != NodeId::NONE).then_some(row.node));
+            let next = (row.extend).and_then(|p| self.rd.static_target(&self.ar, t, p));
+            let Some(at) = next else { break };
+            (t, e) = at;
+        }
+        (nodes, source.map(|p| (p, depth)))
     }
 
     /// Whether repeat `e` has an item in its body, element 0: it names
@@ -213,5 +338,6 @@ impl Planning<'_> {
                 .attr_name_str(el.attr_node(self.rd.dast, "valueName"), "valueName")
                 .is_some())
             || (def.item.is_some() && !def.children.built())
+            || self.rd.repeats_picks_of(t, e).is_some()
     }
 }

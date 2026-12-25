@@ -7,12 +7,13 @@
 //! operators and answer are `symbolic`, planned as math cells.
 
 use super::define::*;
+use crate::compile::api::LiveCount;
 use crate::compile::api::{
     ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, Port, RefId, Source,
     ValueKind, Wire,
 };
-use crate::components::EntryKind;
-use crate::program::{Post, SymKind};
+use crate::components::{EntryKind, Limit};
+use crate::program::{OpSpec, Post, SymKind, VecOp};
 
 pub mod answer;
 pub mod award;
@@ -94,6 +95,7 @@ macro_rules! value_list {
         $(, settings: [$($setting:ident),*])?
         $(, over_value: $over:ident)?
         $(, live: $live:ident, flags: [$($flag:ident),*])?
+        , max: $max:ident $(($unlimited:expr))?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
         pub(crate) mod $module {
@@ -139,7 +141,7 @@ macro_rules! value_list {
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
                 attributes {
-                    maxNumber: Literal(f64::INFINITY),
+                    maxNumber: $max $(($unlimited))?,
                     $($($attrs)*)?
                 }
                 children: List,
@@ -150,12 +152,18 @@ macro_rules! value_list {
             /// text from its entries ([`joined_entries`]).
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
-                let max_number = attrs.maxNumber?;
-                let (mut wiring, n) = plan_list(ctx, attrs.children, max_number)?;
+                let max: Limit = attrs.maxNumber.map(Into::into)?;
+                let (mut wiring, n, max_number) =
+                    plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
+                let text = if ctx.component_type().live_len().is_some() {
+                    live_entries(&mut wiring, n, booleans, Props::PORTS.numComponents)
+                } else {
+                    joined_entries(&mut wiring, n, booleans)
+                };
                 wiring.set_planned(Planned {
-                    text: joined_entries(&wiring, n, booleans).into(),
-                    maxNumber: Wire::constant(max_number),
+                    text: text.into(),
+                    maxNumber: max_number,
                 });
                 Ok(wiring)
             }
@@ -173,6 +181,7 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     over_value: OverValueNumberList,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
@@ -186,12 +195,14 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     over_value: OverValueMathList,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
     /// `<textList>`: its entries are texts, `texts` (`text1`, ...).
     text_list: "textList", texts, text of Text,
     role: TextValues,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
@@ -199,6 +210,7 @@ value_list! {
     /// ...).
     boolean_list: "booleanList", booleans, boolean of Boolean,
     role: BooleanValues,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
@@ -213,6 +225,7 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 value_list! {
@@ -224,6 +237,7 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 value_list! {
@@ -232,6 +246,7 @@ value_list! {
     capped_text_list: "textList", texts, text of Text,
     role: CappedTextValues,
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 value_list! {
@@ -239,6 +254,7 @@ value_list! {
     capped_boolean_list: "booleanList", booleans, boolean of Boolean,
     role: CappedBooleanValues,
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:
@@ -274,6 +290,23 @@ pub(crate) fn plan_list_as(
     max: f64,
     intervals: bool,
 ) -> crate::error::Result<(ElemWiring, usize)> {
+    let (wiring, n, _) = plan_limited(ctx, pieces, Limit::Written(max), intervals)?;
+    Ok((wiring, n))
+}
+
+/// [`plan_list_as`] of at most `max` entries, which a capped list may
+/// follow as the document runs (list.max-number, #4284); and the
+/// `maxNumber` it has.
+fn plan_limited(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: Vec<ListPiece>,
+    max: Limit,
+    intervals: bool,
+) -> crate::error::Result<(ElemWiring, usize, Wire)> {
+    let (max, followed) = match max {
+        Limit::Written(max) => (max, None),
+        Limit::Live(source) => (f64::INFINITY, Some(source)),
+    };
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
     // How a list of maths reads its text, read even where none of its
@@ -282,13 +315,16 @@ pub(crate) fn plan_list_as(
     if kind == EntryKind::Math {
         ctx.list_read_opts();
     }
-    // A list whose whole content is a point's coordinates as a list
-    // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
-    // the list passes to the point whole.
-    let entries = match pieces[..] {
-        [ListPiece::Reference(p)] if ctx.ref_list_parts(p) => vec![ListEntry::Ref(p)],
-        _ => ctx.list_entries(pieces.clone(), max)?,
-    };
+    let entries = ctx.list_entries(pieces.clone(), max)?;
+    // Each is a value of its own.
+    if entries.len() > crate::limits::MAX_PORTS {
+        return Err(crate::error::Error::TooLarge(format!(
+            "this <{}> lists {} items, more than the {} one list holds; list fewer",
+            component_type.tag(),
+            entries.len(),
+            crate::limits::MAX_PORTS
+        )));
+    }
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).
@@ -319,7 +355,6 @@ pub(crate) fn plan_list_as(
             kind,
             EntryKind::Text | EntryKind::Boolean | EntryKind::Number | EntryKind::Math
         );
-        let packs = packs && (counts.len() == 1 || kind == EntryKind::Number);
         if !trailing && packs {
             packed = Some(at);
             trailing = true;
@@ -331,7 +366,7 @@ pub(crate) fn plan_list_as(
             // (#3691), nor is a list named in every case (ADR 0143).
             if entries_written
                 .iter()
-                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.names_capped(*p).is_some_and(|c| c.sequence || c.in_cases)))
+                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.ref_pieces(*p).is_some() || ctx.names_capped(*p).is_some_and(|c| c.sequence || c.in_cases)))
             {
                 return Err(crate::error::Error::Unsupported(
                     "a list whose length changes before other items of a <list>: write it last"
@@ -473,7 +508,8 @@ pub(crate) fn plan_list_as(
         Some(at) => packed_entries(&mut wiring, cap, entries, &at, &counts)?,
         None => entries,
     };
-    wiring.set_entries(entries);
+    let mut max_number = Wire::constant(max);
+    let mut entries = entries;
     if component_type.live_len().is_some() {
         // Entries past each collection's count are the missing value; its
         // rows hide past the live length, which counts them all.
@@ -484,12 +520,91 @@ pub(crate) fn plan_list_as(
         };
         let live =
             crate::components::operators::sort::live_count(&mut wiring, cap, others, &counts);
+        let mut varies = !counts.is_empty() || followed.is_some();
+        let most = match followed {
+            Some(source) => {
+                let (written, most) = limit_followed(&mut wiring, source);
+                max_number = Wire::own(written);
+                Some(most)
+            }
+            None if max.is_finite() && !counts.is_empty() => {
+                Some(wiring.hidden(Source::constant(max.max(0.0).floor())))
+            }
+            None => None,
+        };
+        let live = match most {
+            Some(most) => {
+                let live = wiring.hidden(Source::computed(OpSpec::Min, vec![live, most]));
+                entries = kept(&mut wiring, live, entries, 1);
+                live
+            }
+            None => live,
+        };
+        // A conditional alone in it, none of its cases shown: no items.
+        let live = match ctx.shown_at_times(&pieces) {
+            Some(choice) => {
+                varies = true;
+                let shown = wiring.hidden(Source::reference(choice));
+                let any = wiring.hidden(Source::computed_k(OpSpec::Min, shown, 1.0));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                let none = wiring.hidden(Source::constant(0.0));
+                let live = wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: 2 }),
+                    vec![pick, none, live],
+                ));
+                entries = kept(&mut wiring, live, entries, 1);
+                live
+            }
+            None => live,
+        };
         wiring.set_live(live);
-        if !counts.is_empty() {
+        if varies {
             wiring.length_varies();
         }
     }
-    Ok((wiring, n))
+    wiring.set_entries(entries);
+    Ok((wiring, n, max_number))
+}
+
+/// A `maxNumber` that follows `source` (list.max-number): its value, and
+/// how many entries it keeps, all of them while it is no number.
+pub(crate) fn limit_followed(wiring: &mut ElemWiring, source: Source) -> (Port, Port) {
+    let written = wiring.hidden(source);
+    let none = wiring.hidden(Source::constant(f64::INFINITY));
+    let most = wiring.hidden(Source::computed(OpSpec::NanTo, vec![written, none]));
+    let most = wiring.hidden(Source::computed(OpSpec::Floor, vec![most]));
+    let most = wiring.hidden(Source::computed_k(OpSpec::Max, most, 0.0));
+    (written, most)
+}
+
+/// `values`, `each` of them an entry's, those of the entries past the first
+/// `live` the missing value: a write to one kept goes through.
+pub(crate) fn kept(
+    wiring: &mut ElemWiring,
+    live: Port,
+    values: Vec<Wire>,
+    each: usize,
+) -> Vec<Wire> {
+    let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+    let picks: Vec<Port> = (1..=values.len().div_ceil(each))
+        .map(|at| {
+            // 1 for one kept, 2 for one past them.
+            let at = wiring.hidden(Source::constant(at as f64));
+            let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![live, at]));
+            wiring.hidden(Source::computed_k(OpSpec::Add, past, 1.0))
+        })
+        .collect();
+    values
+        .into_iter()
+        .enumerate()
+        .map(|(k, value)| {
+            let value = wiring.hidden_wire(value);
+            Wire::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![picks[k / each], value, missing],
+            )
+        })
+        .collect()
 }
 
 /// [`packed_entries`] of numbers, however many collections are among them:
@@ -500,9 +615,8 @@ pub(crate) fn packed_numbers(
     cap: usize,
     entries: Vec<Wire>,
     at: &[usize],
-    counts: &[RefId],
+    counts: &[LiveCount],
 ) -> crate::error::Result<Vec<Wire>> {
-    use crate::program::OpSpec;
     let n = entries.len();
     let most = crate::limits::MAX_WIDE_VEC_IN - 2 * counts.len();
     if n > most {
@@ -513,7 +627,7 @@ pub(crate) fn packed_numbers(
     let mut args = Vec::with_capacity(n + 2 * counts.len());
     for (&at, &count) in at.iter().zip(counts) {
         args.push(wiring.hidden(Source::constant(at as f64)));
-        args.push(wiring.hidden(Source::reference(count)));
+        args.push(count.port(wiring));
     }
     args.extend(entries.into_iter().map(|w| wiring.hidden_wire(w)));
     let head = wiring.hidden(Source::computed(
@@ -541,9 +655,8 @@ pub(crate) fn packed_entries(
     cap: usize,
     mut entries: Vec<Wire>,
     at: &[usize],
-    counts: &[RefId],
+    counts: &[LiveCount],
 ) -> crate::error::Result<Vec<Wire>> {
-    use crate::program::OpSpec;
     if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
             "a list of more than {MAX_PACKED} items, some after a collection whose count a value gives"
@@ -557,7 +670,7 @@ pub(crate) fn packed_entries(
             entries.append(&mut items);
             continue;
         }
-        let count = wiring.hidden(Source::reference(count));
+        let count = count.port(wiring);
         let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
         let slots = cap + after.len();
         let items = items
@@ -582,7 +695,6 @@ pub(crate) fn packed_entries(
 /// choice, or a choice of the first [`MAX_VEC_IN`](crate::limits::MAX_VEC_IN)
 /// or of the rest.
 fn chosen(wiring: &mut ElemWiring, pick: Port, mut among: Vec<Port>) -> Wire {
-    use crate::program::{OpSpec, VecOp};
     let choose = |pick, among: Vec<Port>| {
         let n = crate::limits::byte(among.len());
         let mut args = vec![pick];
@@ -651,7 +763,7 @@ pub(crate) fn texts_of_attribute(
 /// `live_operands_of`).
 pub(crate) struct AttributeNumbers {
     entries: Vec<ListEntry>,
-    counts: Vec<RefId>,
+    counts: Vec<LiveCount>,
     trailing: bool,
     at: Vec<usize>,
 }
@@ -751,19 +863,6 @@ fn entry_wire(
     intervals: bool,
     entry: ListEntry,
 ) -> Wire {
-    // A point's or a vector's coordinate, by its prop (`$P.xs`'s entry).
-    let coordinate = match entry {
-        ListEntry::Ref(p) if ctx.ref_prop_name(p).is_some() => ctx
-            .ref_of_elem(p)
-            .and_then(|whole| ctx.reference_type(whole).ok().flatten())
-            .is_some_and(|ty| {
-                matches!(
-                    ty.text_kind(),
-                    Some(crate::components::TextKind::Coords(..))
-                )
-            }),
-        _ => false,
-    };
     // A math the build lowers to numbers: as written, its number what a
     // write through the list lands on, or a symbolic number (ADR 0139,
     // amended). A template of it would leave the math no writer (#3610).
@@ -775,13 +874,12 @@ fn entry_wire(
     }
     {
         match entry {
-            // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
+            // A number (a `<number>`, a point's coordinate, #2989): its
             // number as math, which a write of a number through the list
             // lands on; a symbol it takes none of (a number is no math).
             ListEntry::Ref(p)
                 if kind == EntryKind::Math
-                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number)
-                    && coordinate =>
+                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number) =>
             {
                 Source::op(
                     OpSpec::Sym(SymKind::NumberAsMath {
@@ -900,7 +998,10 @@ pub(crate) fn fit_entry(
         // (REFERENCES-2.2; ADR 0064 §3).
         (EntryKind::Number, ValueKind::Text) => {
             let held = wiring.hidden(Source::reference(p));
-            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber { nan: false });
+            let op = crate::program::OpSpec::Sym(SymKind::TextAsNumber {
+                nan: false,
+                latex: false,
+            });
             Some(Source::computed(op, vec![held]))
         }
         // A text in a math list is the expression it writes, which the
@@ -934,44 +1035,68 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
     }
-    join(ports, booleans)
+    join_any(wiring, ports, booleans)
 }
 
-/// [`joined`], or with nothing between the entries when not `commas`, as a
-/// list written `displayWithCommas="false"` shows them (LISTS-1.1, #4311):
-/// each entry's text (a boolean's `true` or `false`), then their texts
-/// one after the other.
+/// The text of `entries`, each as a reader sees it (text.values): joined
+/// with commas, or with nothing between them when not `commas`, as a list
+/// written `displayWithCommas="false"` shows them (LISTS-1.1, #4311).
 pub(crate) fn joined_as(
+    ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     entries: Vec<ListEntry>,
-    booleans: bool,
     commas: bool,
 ) -> Source {
-    if commas {
-        return joined(wiring, entries, booleans);
+    let mut ports = Vec::with_capacity(entries.len());
+    for e in entries {
+        let ListEntry::Ref(p) = e else { continue };
+        let text = match ctx.entry_kind(&e) {
+            Some(kind) => text::shown(ctx, wiring, p, kind),
+            None => None,
+        };
+        ports.push(wiring.hidden(text.unwrap_or_else(|| Source::reference(p))));
     }
-    let ports: Vec<_> = entries
-        .into_iter()
-        .filter_map(|e| match e {
-            ListEntry::Ref(p) => {
-                let p = wiring.hidden(Source::reference(p));
-                Some(match booleans {
-                    true => wiring.hidden(join(vec![p], true)),
-                    false => p,
-                })
-            }
-            _ => None,
-        })
-        .collect();
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
     }
-    let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
-        n: crate::limits::byte(ports.len()),
-        kinds: 0,
-        sep: crate::program::texts::Sep::Empty,
-    });
-    Source::computed(op, ports)
+    if commas {
+        return join_any(wiring, ports, false);
+    }
+    in_chunks(wiring, ports, |ports, _| {
+        let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
+            n: crate::limits::byte(ports.len()),
+            kinds: 0,
+            sep: crate::program::texts::Sep::Empty,
+        });
+        Source::computed(op, ports)
+    })
+}
+
+/// [`join`] of any number of ports: of more than one operator reads, the
+/// text of each run of them, joined.
+fn join_any(wiring: &mut ElemWiring, ports: Vec<Port>, booleans: bool) -> Source {
+    in_chunks(wiring, ports, |ports, texts| {
+        join(ports, booleans && !texts)
+    })
+}
+
+/// `join` of `ports`, each run of as many as an operator reads made a
+/// hidden port first where there are more. `join` is told whether what it
+/// is given are such texts.
+fn in_chunks(
+    wiring: &mut ElemWiring,
+    ports: Vec<Port>,
+    join: impl Fn(Vec<Port>, bool) -> Source,
+) -> Source {
+    const MOST: usize = u8::MAX as usize;
+    if ports.len() <= MOST {
+        return join(ports, false);
+    }
+    let texts: Vec<Port> = ports
+        .chunks(MOST)
+        .map(|run| wiring.hidden(join(run.to_vec(), false)))
+        .collect();
+    join(texts, true)
 }
 
 /// `ports` joined into one text, as a list's text joins its entries.
@@ -986,23 +1111,46 @@ pub(crate) fn join(ports: Vec<Port>, booleans: bool) -> Source {
 
 /// A value list's `text`: its `n` entries joined, as [`joined`] joins
 /// them (the current core's `text` of a list).
-pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> Source {
+pub(crate) fn joined_entries(wiring: &mut ElemWiring, n: usize, booleans: bool) -> Source {
     if n == 0 {
         // No entries: the missing value (ADR 0041 decision 5).
         return Source::constant(crate::program::MISSING);
     }
-    join((0..n).map(|k| wiring.entry(k)).collect(), booleans)
+    let ports = (0..n).map(|k| wiring.entry(k)).collect();
+    join_any(wiring, ports, booleans)
+}
+
+/// The `text` of a value list of which only the first `count` of its `n`
+/// entries are live: those joined, as [`joined_entries`] joins them.
+pub(crate) fn live_entries(
+    wiring: &mut ElemWiring,
+    n: usize,
+    booleans: bool,
+    count: Port,
+) -> Source {
+    // More than one operator reads: as a list of a fixed count.
+    let Ok(inputs) = u8::try_from(n + 1) else {
+        return joined_entries(wiring, n, booleans);
+    };
+    let mut ports: Vec<Port> = (0..n).map(|k| wiring.entry(k)).collect();
+    ports.push(count);
+    let join = SymKind::JoinWith {
+        n: inputs,
+        kinds: 0,
+        sep: crate::program::texts::Sep::Live { booleans },
+    };
+    Source::computed(OpSpec::Sym(join), ports)
 }
 
 /// The count attribute `name` gives as `v`, rounded as an integer
-/// attribute is (a half up), when it is in `takes`; else None, an error at the attribute saying what it takes (`wanted`),
+/// attribute is (a half up), when it is in `takes`; else None, an error
+/// at the attribute saying what it takes,
 /// and the element is made as if it were not written (DIAGNOSTICS-2.8).
 pub(crate) fn whole_count(
     ctx: &mut PlanCtx<'_, '_>,
     name: &'static str,
     v: f64,
     takes: std::ops::RangeInclusive<usize>,
-    wanted: &'static str,
 ) -> Option<usize> {
     let n = crate::program::js_round(v);
     if n >= *takes.start() as f64 && n <= *takes.end() as f64 {
@@ -1015,7 +1163,7 @@ pub(crate) fn whole_count(
     ctx.error_not_boxing(&crate::Error::BadParameter {
         attr: name.into(),
         text,
-        wanted,
+        wanted: crate::error::Wanted::Whole(*takes.start(), *takes.end()),
     });
     None
 }
@@ -1456,7 +1604,7 @@ pub(crate) mod evaluate {
             ),
         ];
         if count.by_value {
-            ctx.info_at_attribute(None, "doenet-w0249", &message);
+            ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
         } else {
             ctx.warn_decided("doenet-w0249", &message, &args);
         }
@@ -1524,7 +1672,15 @@ pub(crate) mod evaluate {
                 "an <evaluate> of more than 200 inputs".into(),
             ));
         }
-        let ty = ctx.reference_type(p)?;
+        // A function a conditional or a select chooses, or one in a group
+        // of one: that one, by its own variables and domain (CHOICES-1.8).
+        let (p, chosen) = ctx.function_chosen(p)?;
+        // While the conditional shows no case there is no function: a blank.
+        let shown = chosen.and_then(|_| ctx.may_show_none(p));
+        let ty = match ctx.reference_type(p)? {
+            Some(ty) => Some(ty),
+            None => chosen,
+        };
         let target = ty.and_then(|ty| ty.def().constrain_target);
         let reference = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name| {
             Ok::<Port, crate::error::Error>(
@@ -1649,7 +1805,7 @@ pub(crate) mod evaluate {
         // While a conditional given shows nothing there is an input fewer
         // than the function takes: a blank, as of a function that is one.
         let mut f = f;
-        if miscounted || !count.at_times.is_empty() {
+        if miscounted || shown.is_some() || !count.at_times.is_empty() {
             let blank = wiring.hidden(match ctx.entry_math(&ListEntry::Text(0, String::new())) {
                 Some(id) => Source::sym_expr(id, Post::None),
                 None => Source::constant(crate::program::MISSING),
@@ -1657,7 +1813,7 @@ pub(crate) mod evaluate {
             if miscounted {
                 (f.expr, f.eval_expr) = (blank, blank);
             }
-            for (c, _) in &count.at_times {
+            for c in count.at_times.iter().map(|(c, _)| c).chain(&shown) {
                 let shown = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
                 let one = constant(&mut wiring, 1.0);
                 let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
@@ -1839,10 +1995,14 @@ pub mod response {
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
-            submitted: by_planner { written_by_action, expr_of: submitted },
+            submitted: by_planner { written_by_action, infinite, expr_of: submitted },
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },
+            // Of a value the answer records, no input's: the type a host
+            // is told it is, and the name of the component it is the value
+            // of, a space between.
+            recorded: by_planner { text, private, read_by_action },
         }
         actions { submit: submit }
         owner: Answer,

@@ -23,6 +23,32 @@ pub(crate) fn boxes_reading(
     }
 }
 
+/// The least width of each box of a fraction or a matrix input, in pixels
+/// (`minComponentWidth`): a whole number from 0, as the current core's
+/// integer clamped, 0 where none is written, and what a reference in it
+/// gives now.
+pub(crate) fn min_component_width(
+    wiring: &mut crate::compile::api::ElemWiring,
+    written: Option<crate::compile::api::Source>,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::{Leaf, Source, Wire};
+    use crate::program::OpSpec;
+    match written {
+        None => Wire::constant(0.0),
+        // `max` of a NaN and 0 is 0.
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            Wire::constant(v.round().max(0.0))
+        }
+        Some(source) => {
+            let raw = wiring.hidden(source);
+            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
+            let zero = wiring.hidden(Source::constant(0.0));
+            let number = wiring.hidden(Source::computed(OpSpec::NanTo, vec![rounded, zero]));
+            Source::computed_k(OpSpec::Max, number, 0.0).into()
+        }
+    }
+}
+
 /// Literal math `text`, read as `opts` say, at build time.
 pub(crate) fn literal_math(
     text: &str,
@@ -93,7 +119,7 @@ pub(crate) fn trigger_when(
     when: Option<crate::compile::api::ValueChildren>,
     wiring: &mut crate::compile::api::ElemWiring,
 ) -> crate::error::Result<crate::compile::api::Wire> {
-    use crate::compile::api::{ChildValue, Source, Wire};
+    use crate::compile::api::{ChildValue, Wire};
     let Some(when) = when else {
         return Ok(Wire::constant(0.0));
     };
@@ -113,7 +139,10 @@ pub(crate) fn trigger_when(
     };
     Ok(match (literal, when.value) {
         (Some(v), _) => Wire::constant(v),
-        (None, ChildValue::Reference(p)) => Source::reference(p).into(),
+        // Read as a `<boolean>` of it is: a text is not true or false.
+        (None, ChildValue::Reference(p)) => {
+            crate::components::values::boolean::referenced(ctx, p, &when.nodes, wiring)?
+        }
         (None, _) => Wire::own(ctx.condition(&when.nodes, wiring)?),
     })
 }
@@ -360,6 +389,9 @@ pub mod choice {
             // the current core reads it. Planned only where the document
             // names it (ADR 0127).
             math: by_planner { derived },
+            // The same, for the record a host keeps of a submission, where
+            // it is a math: absent where it is none.
+            recordedMath: by_planner { private, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
@@ -395,6 +427,11 @@ pub mod choice {
             // `selectedRank` as the answer last submitted it, which the
             // answer's submit copies (`submitChoice`, #3755); else 0.
             submittedRank: by_planner { written_by_action, read_by_action },
+            // Of a choice of a `selectMultiple` input whose choices come
+            // and go (#4447), where `selectedRank` is the rank of the
+            // choice shown at its place: its own rank there, 0 while not
+            // chosen and -1 while not shown. Absent for any other.
+            liveRank: by_planner { private, read_by_action },
             // Attributes read back as the current core shows them (ADR 0124).
         }
         attributes {
@@ -420,7 +457,12 @@ pub mod choice {
         _args: &[f64],
     ) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        let rank = view.value(at.selectedRank);
+        let live = view.value(at.liveRank);
+        let rank = if live.is_nan() {
+            view.value(at.selectedRank)
+        } else {
+            live
+        };
         // One that selects one holds no rank, and writes none.
         if rank == view.value(at.submittedRank) {
             return Vec::new();
@@ -453,21 +495,31 @@ pub mod choice {
         let mut wiring = ElemWiring::of(ComponentType::Choice);
         let text = match ctx.children_joined(&mut wiring)? {
             Some(source) => Wire::from(source),
-            None => Wire::absent(),
+            // Holding a block, a group or a list: as it shows in text.
+            None => match ctx.rendered_text(&mut wiring)? {
+                Some(source) => Wire::from(source),
+                None => {
+                    ctx.warn(
+                        "cells-unsupported",
+                        "this <choice>'s text is not known, so its choice input's value is blank when it is chosen: its content holds what only the document's build shows (an input, a repeat of several components, or a hide that is a reference)",
+                    );
+                    Wire::absent()
+                }
+            },
         };
         // A choice of an input that selects several holds its own flag.
-        let multiple = ctx
-            .parent_record()
-            .is_some_and(super::choice_input::selects_multiple);
+        let input = ctx.choice_input_record();
+        let input = input.as_ref();
+        let multiple = input.is_some_and(super::choice_input::selects_multiple);
         let chosen = ctx.ancestor_prop(
             |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
             "selectedChoice",
         );
         let mut rank = Wire::constant(0.0);
+        let mut live_rank = Wire::absent();
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
             (Some(Some(_)), Some(k)) if multiple => {
-                let bound = ctx
-                    .parent_record()
+                let bound = input
                     .is_some_and(super::choice_input::binds_multiple)
                     .then(|| {
                         ctx.ancestor_prop(
@@ -482,6 +534,7 @@ pub mod choice {
                     })
                     .flatten()
                     .flatten();
+                let bound_to_none = bound.is_none();
                 rank = match bound {
                     // Of an input bound to a text, its bit of the choices
                     // the text names (choiceInput.bind): chosen, all at
@@ -500,16 +553,35 @@ pub mod choice {
                     // (choiceInput.preselect, #3693), ranked by its place
                     // among those written so.
                     None => {
-                        let start = ctx
-                            .parent_record()
-                            .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
+                        let start =
+                            input.map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
                         Wire::param(param::SELECTED_RANK, start)
                     }
                 };
-                Wire::from(Source::op(
-                    OpSpec::Lt,
-                    vec![Arg::Const(0.0), Arg::Own(Props::PORTS.selectedRank)],
-                ))
+                let own = if bound_to_none && ctx.among_live_choices() {
+                    // Its digit of the input's `liveRanks`, less 1.
+                    let all = ctx
+                        .ancestor_prop(
+                            |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+                            "liveRanks",
+                        )
+                        .flatten()
+                        .unwrap_or(Source::constant(0.0));
+                    let all = wiring.hidden(all);
+                    let base = super::choice_input::LIVE_RANK_BASE;
+                    let shifted = wiring.hidden(Source::computed_k(
+                        OpSpec::Div,
+                        all,
+                        base.powi(k as i32 - 1),
+                    ));
+                    let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![shifted]));
+                    let digit = wiring.hidden(Source::computed_k(OpSpec::Mod, whole, base));
+                    live_rank = Source::computed_k(OpSpec::Sub, digit, 1.0).into();
+                    Props::PORTS.liveRank
+                } else {
+                    Props::PORTS.selectedRank
+                };
+                Wire::from(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(own)]))
             }
             (Some(Some(chosen)), Some(k)) => {
                 let chosen = wiring.hidden(chosen);
@@ -544,12 +616,7 @@ pub mod choice {
             Some(nodes) => Source::own(ctx.condition(&nodes, &mut wiring)?),
             None => attrs.credit.unwrap_or(Source::given(0.0)),
         };
-        let lo = wiring.hidden(Source::constant(0.0));
-        let hi = wiring.hidden(Source::constant(1.0));
-        let credit = Source::computed(
-            OpSpec::Vec(crate::program::VecOp::Clamp),
-            vec![Props::PORTS.writtenCredit, lo, hi],
-        );
+        let credit = wiring.held_credit(&written, Props::PORTS.writtenCredit);
         // Its feedback, read when compiled: literal text (a reference
         // gives none, with a warning).
         for (name, given) in [
@@ -557,11 +624,12 @@ pub mod choice {
             ("feedbackCodes", &attrs.feedbackCodes),
         ] {
             if given.is_none() && ctx.written_attr_nodes(name).is_some() {
-                ctx.warn(
+                ctx.warn_with(
                     "cells-unsupported-attribute",
                     &format!(
                         "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
                     ),
+                    &crate::diagnostics::given_by_reference(name, "choice"),
                 );
             }
         }
@@ -569,7 +637,11 @@ pub mod choice {
             attrs.feedbackCodes.as_deref(),
             attrs.feedbackText.as_deref(),
         );
-        let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
+        // Not written, a blank (VALUES-2.3, #4555).
+        let feedback_text = match &attrs.feedbackText {
+            Some(text) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))),
+            None => Source::constant(crate::program::MISSING),
+        };
         let reads_entries = crate::compile::reads_name("feedbacks");
         let (feedbacks, entries, num_feedbacks) = if texts.is_empty() {
             (
@@ -614,21 +686,24 @@ pub mod choice {
                 .map_or_else(|| Source::Leaf(Leaf::given_math(None)).into(), Wire::from),
             false => Wire::absent(),
         };
+        let recorded_math = ctx.only_child_math()?.map_or_else(Wire::absent, Wire::from);
         wiring.set_planned(Planned {
             credit: credit.into(),
             writtenCredit: written.into(),
             text,
             math,
+            recordedMath: recorded_math,
             selected,
             submitted,
             selectedRank: rank,
+            liveRank: live_rank,
             disabled: Wire::param(param::DISABLED, if attrs.disabled { 1.0 } else { 0.0 }),
             submittedRank: if multiple {
                 Wire::param(param::SUBMITTED_RANK, 0.0)
             } else {
                 Wire::constant(0.0)
             },
-            feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
+            feedbackText: feedback_text.into(),
             feedbacks,
             feedbackEntries: entries,
             numFeedbacks: num_feedbacks,
@@ -639,6 +714,48 @@ pub mod choice {
 
 pub(crate) mod slider {
     use super::*;
+
+    /// The most values a slider's `items` lists.
+    const MAX_ITEMS: f64 = 1000.0;
+
+    /// The values a slider steps through, by what its `from`, `to` and
+    /// `step` are `written` as; none where one written is no number (a
+    /// reference, whose value can change), where there is no such range,
+    /// and past [`MAX_ITEMS`].
+    pub(crate) fn range_items(written: impl Fn(&str) -> Option<String>) -> Option<Vec<f64>> {
+        let number = |name: &str, default: f64| match written(name) {
+            None => Some(default),
+            Some(t) => t.trim().parse::<f64>().ok().filter(|v| v.is_finite()),
+        };
+        let (from, to) = (number("from", 0.0)?, number("to", 10.0)?);
+        let step = Some(number("step", 1.0)?)
+            .filter(|&s| s > 0.0)
+            .unwrap_or(1.0);
+        let last = ((to - from) / step + 1e-10).floor();
+        (0.0..MAX_ITEMS).contains(&last).then(|| {
+            (0..=last as usize)
+                .map(|k| k as f64 * step + from)
+                .collect()
+        })
+    }
+
+    /// A slider's own state, given by attribute `id`, `written`: read once,
+    /// where the slider starts, and never written back (COPIES-1.7,
+    /// #4232); nothing until a move where it isn't written.
+    pub(super) fn starts_at(
+        wiring: &mut crate::compile::api::ElemWiring,
+        id: crate::compile::api::Attr,
+        written: Option<crate::compile::api::Source>,
+    ) -> crate::compile::api::Wire {
+        use crate::compile::api::*;
+        match written {
+            Some(start @ (Source::Flow(_) | Source::Specialize(..))) => {
+                let start = wiring.hidden(start);
+                Wire::seeded(GivenId::Attr(id, 0), Arg::Own(start))
+            }
+            start => Wire::attr(id, start).unwrap_or_else(|| Wire::given_by(id, NO_VALUE)),
+        }
+    }
 
     component! {
         /// `<slider>` in numeric mode. Its whole value chain is computed
@@ -659,6 +776,7 @@ pub(crate) mod slider {
         text: Number(value),
         needs: Label,
         default_prop: value,
+        sequence: [items] quiet [items],
         props {
             // Shown or not, a display setting (ADR 0071).
             hide: display,
@@ -755,6 +873,7 @@ pub(crate) mod slider {
                 .and_then(|t| t.trim().parse::<f64>().ok())
                 .filter(|v| v.is_finite())
         };
+        super::item_slider::warn_text(ctx)?;
         let step = ctx.written_attr_text("step").map(|t| t.trim().to_string());
         let step_ok = !literal(ctx, "step").is_some_and(|v| v <= 0.0);
         if !step_ok {
@@ -799,7 +918,19 @@ pub(crate) mod slider {
                 (Some(from), Some(to), Some(step)) => from <= to && (step > 0.0 || !step_ok),
                 _ => false,
             };
-        let mut wiring = ElemWiring::of(ctx.component_type());
+        // The values it steps through (slider.items), of a range written
+        // as numbers: constants, dropped where nothing reads them.
+        let items = if extends {
+            None
+        } else {
+            range_items(|name| match ctx.written_attr_text(name) {
+                None if ctx.written_attr_nodes(name).is_some() => Some(String::new()),
+                text => text,
+            })
+        }
+        .unwrap_or_default();
+        let mut wiring = ElemWiring::with_list(ctx.component_type(), items.len());
+        wiring.set_sequence("items", items.into_iter().map(Wire::constant).collect());
         let index = if always {
             Wire::own(Props::PORTS.indexOnRange)
         } else {
@@ -821,9 +952,9 @@ pub(crate) mod slider {
                 .and_then(|nodes| ctx.content_math(&nodes)),
         };
         let preliminary = match (attrs.bindValueTo, expression) {
-            (Some(p), _) => ctx.entry_number(&mut wiring, p).into(),
+            (Some(p), _) => super::item_slider::bound(ctx, &mut wiring, p).into(),
             (None, Some(id)) => Source::math(id).into(),
-            (None, None) => given(attr::initialValue, attrs.initialValue, NO_VALUE),
+            (None, None) => starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
         };
         wiring.set_planned(Planned {
             writtenFrom: given(attr::from, attrs.from, 0.0),

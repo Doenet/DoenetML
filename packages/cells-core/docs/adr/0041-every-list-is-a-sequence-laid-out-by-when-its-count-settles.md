@@ -626,7 +626,7 @@ otherwise.
      (`VecOp::SequenceParams`, the current core's
      `calculateSequenceParameters`, shared with the static planner as
      `program::sequence_parameters`), its count another
-     (`SequenceCount`, at most `MAX_SEQUENCE`), and entry `k` a third
+     (`SequenceCount`), and entry `k` a third
      (`SequenceEntry`). `$s[k]` is iteration `k`'s number, `$s.numComponents`
      the count, `<collect from="$s" componentType="number">` its numbers.
    - **Its `exclude` is a capped list** (decision 2): ten table ports
@@ -806,8 +806,11 @@ otherwise.
    the entries (`SymKind::Count`; 1 for a scalar, a number or the blank
    expression). `<repeat for="$mi">` has an iteration per entry: its
    count is `$mi.numDimensions`, so a change of the count is a rebuild,
-   and its item a math value, `$mi[i]` by the iteration's index. Tested
-   by `tests/dynamic_sequences.rs`. Departures, and what is not done:
+   and its item a math value, `$mi[i]` by the iteration's index. So has
+   one over the pieces of a text (`for="$ti.words"`, `list`,
+   `characters`) and over the values or the indices a choice input has chosen
+   (`for="$ci.selectedValues"`): as many iterations as there are now.
+   Tested by `tests/dynamic_sequences.rs`. Departures, and what is not done:
 
    - A list or an operator reading `$mi` as its entries (`<mathList>$mi
      </mathList>`, `<sum>$mi</sum>`, decision 5's projection) is not
@@ -914,7 +917,7 @@ otherwise.
      among maths make maths), and each item reads its piece by the
      iteration's index. Left: a group whose items are no values of one
      kind (points among numbers, composites written inside it), text
-     among its children, and `$g[k]` (still `cells-not-indexable`).
+     among its children, and `$g[k]` (`doenet-w0188`).
 7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.
 8. *2026-12-09 (sweep 7, ADR 0113):* the departure that every value but
@@ -934,11 +937,12 @@ is not `5`: an index after a scalar is `doenet-w0100`, "this value has no
 entries" (ADR 0064 §2, LISTS-1.3).
 
 2026-12-21 (#3078, decided on #2880: NAMES-1.3 over §3): an index is
-rounded to an integer, read live or written: `$l[$i]` with `i` = 2.4
-reads entry 2, as `$l[2.4]` does, on a component, on a prop and inside a
-value, and a write through it writes that entry. An index of 0, a
-negative one, one past the end, or one that is not a finite number still
-names nothing.
+rounded to an integer when it is computed: `$l[$i]` with `i` = 2.4
+reads entry 2, on a component, on a prop and inside a value, and a write
+through it writes that entry. An index of 0, a negative one, one past the
+end, or one that is not a finite number still names nothing, and so does
+one written as a number that is no whole number (`$l[2.4]`), an error at
+load (DIAGNOSTICS-2.7; until 2026-12-25 it was rounded too, #4416).
 
 2026-12-24 (#3816): the amendment above holds as the document runs too.
 An index an author writes (`$x[1]`, `$l[2][1]`, `$m.value[1]`), and `.x`,

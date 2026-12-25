@@ -1067,13 +1067,6 @@ steps:
               pg: { vertices: [[2, 0], [2, 2], [-1, 1]] }
               B: { coords: [2, 2] }
               C: { coords: [-1, 1] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: "the constrained vertices snap and the first goes where it is dropped: the polygon is deformed"
-        fails:
-            - "after step 1 (drag): renders pg: vertices"
-            - "after step 2 (drag): renders pg: vertices"
 ```
 
 ```yaml case
@@ -1100,12 +1093,6 @@ steps:
       expect:
           renders:
               b: { vertices: [[0, 0], [2, 0], [1, 3]] }
-expectedFailures:
-    cells:
-        ref: "#4142"
-        reason: 'b turns about the held vertex, a translation allowTranslation="false" refuses'
-        fails:
-            - "after step 2 (drag): renders b: vertices"
 ```
 
 ### polygon.reflect: the `reflectPolygon` action flips it across a vertical line through its center
@@ -1152,24 +1139,6 @@ steps:
           renders:
               g1.A: { coords: [6, 0] }
               g1.r: { vertices: [[6, 0], [0, 0], [0, 2], [6, 6]] }
-expectedFailures:
-    cells:
-        ref: "#4065"
-        reason: "reflectPolygon isn't an action of a polygon: a warning at each callAction, and nothing flips"
-        fails:
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - "after step 1 (click): renders g1.A: coords"
-            - "after step 1 (click): renders g1.pg: vertices"
-            - "after step 1 (click): renders g2.pg: vertices"
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after step 2 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - "after step 3 (click): renders g1.A: coords"
-            - "after step 3 (click): renders g1.r: vertices"
-            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipP\"'
-            - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
 ```
 
 ```yaml case
@@ -1209,22 +1178,18 @@ expectedFailures:
             - 'after the load: no error at "<callAction name=\"flipR\""'
             - 'after the load: no error at "<callAction name=\"flipS\""'
     cells:
-        ref: "#4065, #4120"
-        reason: "reflectPolygon isn't an action of a polygon: a warning at each callAction, no error, and nothing flips"
+        ref: "#4120"
+        reason: "the diagnostics are given, at the whole tag: `marks` here is only its start, which the runner compares whole"
         fails:
-            - "after the load: shows"
             - 'after the load: no error at "<callAction name=\"flipQ\""'
             - 'after the load: no error at "<callAction name=\"flipR\""'
             - 'after the load: no error at "<callAction name=\"flipS\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipS\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipFree\"'
-            - "after step 1 (click): renders free: vertices"
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipQ\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipR\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipS\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipFree\"'
+            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipQ\"'
+            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipR\"'
+            - 'after the load: unexpected error cells-action-never-acts at "<callAction name=\"flipS\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipQ\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipR\"'
+            - 'after step 1 (click): unexpected error cells-action-never-acts at "<callAction name=\"flipS\"'
 ```
 
 ```yaml case
@@ -1280,19 +1245,18 @@ expectedFailures:
             - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
     cells:
         ref: "#4189"
-        reason: "allowReflection written as a reference is an error at load: neither polygon is drawn, and each callAction is an error"
+        reason: "the diagnostics are given, at the whole tag: `marks` here is only its start, which the runner compares whole"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - "after step 1 (click): renders pg: it"
-            - 'after step 1 (click): no info at "<callAction'
-            - 'after step 1 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - "after step 2 (click): renders r: it"
-            - 'after step 2 (click): no info at "<callAction'
-            - 'after step 2 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - "after step 4 (click): renders pg: it"
-            - 'after step 4 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
-            - "after step 5 (click): renders r: it"
-            - 'after step 5 (click): unexpected error doenet-e0090 at "allowReflection=\"$b\""'
+            - 'after step 1 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 1 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 2 (click): no info at "<callAction name=\"flipP\""'
+            - 'after step 2 (click): no info at "<callAction name=\"flipR\""'
+            - 'after step 2 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 2 (click): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
+            - 'after step 3 (setBoolean): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 3 (setBoolean): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
+            - 'after step 4 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 4 (click): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
+            - 'after step 5 (click): unexpected info cells-action-refused at "<callAction name=\"flipP\"'
+            - 'after step 5 (click): unexpected info cells-action-refused at "<callAction name=\"flipR\"'
 ```

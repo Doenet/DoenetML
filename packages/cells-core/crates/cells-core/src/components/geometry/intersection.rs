@@ -11,6 +11,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::Result;
 use crate::program::{Figure, VecOp};
 
@@ -160,12 +161,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         match figure(ctx, piece)? {
             Ok(f) => figures.push(f),
             Err(what) => {
-                ctx.warn(
-                    "cells-intersection-unsupported",
+                ctx.warn_with(
+                    LIMIT,
                     &format!(
                         "an intersection of {what} is not supported: only of two lines, \
                          line segments, circles, polygons or polylines"
                     ),
+                    &limit_args(ctx.component_type().tag(), None),
                 );
                 return Ok(none(author_hide));
             }
@@ -178,14 +180,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let op = VecOp::Intersect { a, b };
     let cap = Figure::cap(a, b);
     if op.n_in() > crate::limits::MAX_VEC_IN || op.n_out() > crate::limits::MAX_VEC_IN {
-        ctx.warn(
-            "cells-intersection-unsupported",
+        ctx.warn_with(
+            LIMIT,
             "an intersection of figures this large is not supported",
+            &limit_args(ctx.component_type().tag(), None),
         );
         return Ok(none(author_hide));
     }
     let mut wiring = ElemWiring::with_list(ComponentType::Intersection, cap);
-    let author_hide = wiring.hidden_wire(author_hide);
+    // A condition (`hide="not $b"`) hides its points too.
+    let author_hide = match ctx.condition_attr_nodes("hide") {
+        Some(nodes) => ctx.condition(&nodes, &mut wiring)?,
+        None => wiring.hidden_wire(author_hide),
+    };
     let args = ca.into_iter().chain(cb).map(|s| wiring.hidden(s)).collect();
     let out = wiring.hidden_vector(op, args);
     let count = out[2 * cap];

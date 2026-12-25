@@ -342,11 +342,6 @@ expectedFailures:
         reason: "the number takes the blank as NaN"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3202"
-        reason: "the number takes the blank as NaN"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -713,19 +708,6 @@ steps:
     - { do: typeMath, name: ib, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ib, shows: "[2]" }] } }
     - { do: typeMath, name: ic, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ic, shows: "[9]" }] } }
     - { do: typeMath, name: ic, value: "7", expect: { showsOf: [{ name: p, shows: "2 2 2|7 7" }] } }
-expectedFailures:
-    cells:
-        ref: "#4452"
-        reason: "a change back through a number that reads a text does nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): ib shows"
-            - "after step 5 (typeMath): p shows"
-            - "after step 5 (typeMath): ic shows"
-            - "after step 6 (typeMath): p shows"
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -1645,18 +1627,6 @@ expectedFailures:
         fails:
             - 'no warning at "<mathInput list name=\"ils\">$ls</mathInput>"'
             - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-    cells:
-        ref: "#3847"
-        reason: "a list input bound to a list of a collect is refused (cells-arity-mismatch), an error box, so it has no warning"
-        fails:
-            - "after the load: shows"
-            - 'no warning at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<mathInput list name=\"ilc\">$lc</mathInput>"'
-            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1712,12 +1682,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a conditional among a list's items is an error: one written in the list, showing a list, names several values where an item is one (cells-unsupported), an error box no input can type into"
+        reason: "a list input bound to a list as long as what a conditional shows is refused (cells-arity-mismatch), and a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), an error box no input can type into"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list>'
-            - 'after the load: unexpected error doenet-w0104 at "$m2"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"iww\">$ww</mathInput>"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
@@ -1762,14 +1731,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273, #4531, #3903, #4802"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
+        reason: "a list input bound to a list as long as what a conditional shows is refused (cells-arity-mismatch); one bound to a list of empty groups, which no entry can change, has a warning; a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"icc\">$cc</mathInput>"'
             - 'after the load: unexpected error cells-unsupported at "<select/>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'after step 1 (typeMath)'
+            - 'after step 2 (typeMath)'
+            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
 ```yaml case
@@ -1786,17 +1757,6 @@ steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
     - { do: reload, expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
     - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation inside a math given a select is refused"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
-            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1821,12 +1781,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, is refused (cells-banned), an error box no input can type into"
+        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, and whose option holds a list, is a list of lists whatever the number is (cells-list-of-lists), and reads as a blank"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"wc\">$c</list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (reload): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - 'unexpected error cells-list-of-lists at "$sel"'
+            - 'unexpected error cells-list-of-lists at "$c"'
 ```
 
 ```yaml case
@@ -2171,9 +2138,6 @@ computed from them follows. Through a chain of inputs, it lands on the first inp
 ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
-
-**Status.** Known violations: #4548 (the cells core: a drag that writes two entries of a list's entry
-keeps one), #4452 (and a change back through a math that reads a text does nothing).
 
 **Cases.**
 
@@ -3341,20 +3305,6 @@ steps:
     - { do: drag, name: M2, to: [5, 6], expect: { renders: { M2: { coords: [5, 6] }, Q2: { coords: [7, 8] }, P: { coords: [3, 4] } } } }
     - { do: drag, name: M3, to: [5, 6], expect: { renders: { M3: { coords: [5, 6] }, Q3: { coords: [7, 8] }, c: { center: [3, 4] } } } }
     - { do: drag, name: M4, to: [5, 6], expect: { renders: { M4: { coords: [5, 6] }, Q4: { coords: [7, 8] }, l: { points: [[3, 4], [0, 0]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4449"
-        reason: "a circle's center or a line's point read in a point's expression is refused, and the point is an error"
-        fails:
-            - "after the load: renders M3: it is"
-            - "after the load: renders M4: it is"
-            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M3\"'
-            - 'after the load: unexpected error cells-unknown-prop at "<point name=\"M4\"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
-            - 'after step 1 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M3\"'
-            - 'after step 2 (drag): unexpected error cells-unknown-prop at "<point name=\"M4\"'
-            - "after step 3 (drag): Error"
 ```
 
 ```yaml case
@@ -3690,13 +3640,6 @@ steps:
           shows: "[3] [6] [-3] [2] [graph]"
           renders:
               Q: { coords: [-6, 6] }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "the product of two inputs is written: a becomes 2.5"
-        fails:
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): renders Q: coords"
 ```
 
 ```yaml case
@@ -4343,7 +4286,7 @@ expectedFailures:
             - "after step 1 (typeMath): shows"
     cells:
         ref: "#3220"
-        reason: "n takes 3.7 and keeps it; the slider snaps only what it shows"
+        reason: "n takes 3.7 and keeps it; a request names the value written, not which of the inputs bound to it was typed in, which decides whether the slider snaps it"
         fails:
             - "after step 1 (typeMath): shows"
 ```

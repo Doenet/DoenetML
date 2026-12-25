@@ -167,7 +167,7 @@ impl Outlining<'_> {
                     .iter()
                     .map(|ty| ty.map_or("content", |ty| ty.tag()))
                     .collect();
-                distinct.sort_unstable();
+                distinct.order();
                 distinct.dedup();
                 match types[..] {
                     [Some(first), ..]
@@ -221,6 +221,78 @@ impl Outlining<'_> {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
             };
+            // A list of points by an index (`$r[$i]`), or a shape's so
+            // (`$r[$i].P.vertices`): a point each.
+            if rd.names_points_by_index(&self.ar, t, p) {
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let it = &mut self.outlined_mut(sub).elems[0];
+                it.component_type = Role::ListPoint.ty();
+                it.planned_as = it.component_type;
+                self.index_beside_item(sub);
+                self.ar.forget_walks();
+                continue;
+            }
+            // One entry of a collection of values, by an index (`$so[2]`):
+            // one item, of its kind (#3858).
+            if rd.one_entry_kind(&self.ar, t, p).is_some() {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                }
+                continue;
+            }
+            // One list by an index, an iteration's or a gathered one
+            // (`$r[2]`): each of its entries, as beside others.
+            let plan = &self.ar.refs[p.index()];
+            let by_index = plan.prop.is_none()
+                && plan.entries.is_empty()
+                && plan.steps.iter().any(|s| {
+                    matches!(
+                        s,
+                        Step::Iter(_)
+                            | Step::Item(crate::components::Collection::Gathered, _)
+                            | Step::Iface(..)
+                    )
+                });
+            let listed = (by_index.then(|| rd.ref_target_type(&self.ar, t, p).ok().flatten()))
+                .flatten()
+                .filter(|&ty| crate::compile::stages::plan::is_value_list(ty, false));
+            // The coordinates of a point (`$P.xs`): each a math.
+            if listed.is_some() || rd.names_parts(&self.ar, p) {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                    // One of a live length is read by the iteration's index.
+                    if listed.is_some_and(|ty| ty.live_len().is_some()) {
+                        self.index_beside_item(sub);
+                    }
+                }
+                continue;
+            }
+            // The words of a text, the values a choice input has chosen
+            // (`$t.words`, `$ci.selectedValues`): each of its kind, or of
+            // the `type` written.
+            if let Some((.., kind)) = rd.counted_entries(&self.ar, t, p) {
+                let kind = (self.dast.attr(node, "type"))
+                    .and_then(|a| self.rd().attr_text(a))
+                    .map_or(kind, |w| match w.trim() {
+                        "number" => EntryKind::Number,
+                        "text" => EntryKind::Text,
+                        "boolean" => EntryKind::Boolean,
+                        _ => EntryKind::Math,
+                    });
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let item = crate::compile::stages::plan::item_type(kind);
+                let it = &mut self.outlined_mut(sub).elems[0];
+                it.component_type = item;
+                it.planned_as = item;
+                self.index_beside_item(sub);
+                continue;
+            }
             let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
                 continue;
             };
@@ -377,14 +449,17 @@ impl Outlining<'_> {
             // Over a named sequence with a live length of its own (a
             // cobweb's `iterateValues`), a math per entry, as the current
             // core makes one; a boolean or a text where the type says so
-            // (its `correctVertices`).
+            // (its `correctVertices`). A slider's `items` too, a number or
+            // a text each.
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
-                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => list
-                            .sequences
-                            .get(k)
-                            .is_some_and(|name| list.sequence_lives.iter().any(|(s, _)| s == name)),
+                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => {
+                            ty.item_values()
+                                || list.sequences.get(k).is_some_and(|name| {
+                                    list.sequence_lives.iter().any(|(s, _)| s == name)
+                                })
+                        }
                         _ => false,
                     }
                 }
@@ -441,6 +516,7 @@ impl Outlining<'_> {
             .then(|| {
                 let operands = self.list_refs(rt, re);
                 self.order_items(rt, re, &operands)
+                    .filter(|ty| !ty.plays(Role::Group))
             })
             .flatten();
             if ordered == Some(Role::ListPoint.ty()) {
@@ -459,6 +535,7 @@ impl Outlining<'_> {
                         match crate::components::PropType::Is(e).value_kind() {
                             Some(ValueKind::Boolean) => EntryKind::Boolean,
                             Some(ValueKind::Text) => EntryKind::Text,
+                            _ if ty.item_values() => EntryKind::Number,
                             _ => EntryKind::Math,
                         }
                     }
@@ -484,6 +561,12 @@ impl Outlining<'_> {
             };
             if let Some(item) = item {
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                // A list that holds nothing, and takes no more, makes no
+                // iterations: what a tag made from the item would be is
+                // nothing to check (#4577).
+                if whole && self.list_of_nothing(rt, re) {
+                    self.items_of_nothing.insert(sub);
+                }
                 let it = &mut self.outlined_mut(sub).elems[0];
                 it.component_type = item;
                 it.planned_as = item;
@@ -496,8 +579,8 @@ impl Outlining<'_> {
     }
 
     /// Whether one of `macros`, written in a `for` of template `t`, names
-    /// whole what counts its iterations (a `<sequence>`): one whose
-    /// length may follow a value, read by the iteration's index.
+    /// whole what counts its iterations (a `<sequence>`) or a list of a
+    /// live length: one whose length may follow a value, read by the iteration's index.
     fn names_counted(&mut self, t: TemplateId, scope: ElemId, macros: &[NodeId]) -> bool {
         macros.iter().any(|&m| {
             let rd = Reader::new(self.dast, &self.settled);
@@ -505,25 +588,24 @@ impl Outlining<'_> {
                 return false;
             };
             let plan = &self.ar.refs[q.index()];
-            plan.prop.is_none()
-                && plan.entries.is_empty()
-                && rd.static_target(&self.ar, t, q).is_some_and(|(rt, re)| {
-                    self.outlined(rt).elems[re.index()]
-                        .component_type
-                        .count_prop()
-                        .is_some()
-                })
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return false;
+            }
+            let ty = match rd.static_target(&self.ar, t, q) {
+                Some((rt, re)) => Some(self.outlined(rt).elems[re.index()].component_type),
+                // One list by an index (`$c[$i]`).
+                None => rd.ref_target_type(&self.ar, t, q).ok().flatten(),
+            };
+            ty.is_some_and(|ty| ty.count_prop().is_some() || ty.live_len().is_some())
         })
     }
 
     /// The iteration's index beside the item of body `sub`, a cell the
     /// item reads its entry by: the one `indexName` names, else one made.
     fn index_beside_item(&mut self, sub: TemplateId) {
-        let indexed = self.outlined(sub).elems[1..].iter().any(|x| {
-            x.node == NodeId::NONE
-                && x.source == NodeId::NONE
-                && x.component_type.plays(Role::Index)
-        });
+        let indexed = self.outlined(sub).elems[1..]
+            .iter()
+            .any(Elem::is_iteration_index);
         if !indexed {
             self.add_synthetic(sub, Role::Index.ty(), StrId::NONE);
         }
@@ -848,6 +930,7 @@ impl Outlining<'_> {
             el.planned_as = choice;
         }
         let mut branches = Vec::with_capacity(items.len());
+        let mut xs = Vec::with_capacity(items.len());
         for &q in items {
             let bt = self.push_template(Some((sub, it)));
             // The item, from two levels down: the repeat's iteration, then
@@ -861,6 +944,10 @@ impl Outlining<'_> {
                 .ok()
                 .flatten()
                 .unwrap_or(group);
+            // An item in error boxes the repeat, as what reads any other:
+            // the copy of it below has no node of its own to box.
+            self.rd()
+                .read_referent(&self.ar, self.boxes.visible(&self.tables), bt, rp)?;
             let r = self.add_synthetic(bt, ty, StrId::NONE);
             self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
             self.expand_container_copy(bt, r)?;
@@ -883,6 +970,7 @@ impl Outlining<'_> {
                     .or_insert(x);
             }
             branches.push(bt);
+            xs.push(r);
         }
         let n = branches.len();
         let id = self.settled.choices.len();
@@ -915,10 +1003,6 @@ impl Outlining<'_> {
         // A bare `$v` in the body shows the item again: a conditional
         // following it, case `k` linked to branch `k`'s component
         // (`copy_cases`, ADR 0140).
-        let xs: Vec<ElemId> = branches
-            .iter()
-            .map(|&b| self.rd().one_elem(b).expect("a branch holds one"))
-            .collect();
         let under = |this: &Self, mut x: TemplateId| loop {
             if x == sub {
                 return true;
@@ -1246,7 +1330,7 @@ impl Outlining<'_> {
                         ItemTy::Other(s, _) => s,
                     }))
                     .collect();
-                kinds.sort_unstable();
+                kinds.order();
                 kinds.dedup();
                 self.boxes.box_in_place(
                     &self.settled.templates,
@@ -1287,7 +1371,7 @@ impl Outlining<'_> {
                 ItemTy::Other(s, _) => s,
             })
             .collect();
-        distinct.sort_unstable();
+        distinct.order();
         distinct.dedup();
         // Values of one kind returned above (integer, number and math are
         // one type); anything else of more than one type is an error.
@@ -1331,6 +1415,11 @@ impl Outlining<'_> {
             return self.group_item_tys(rt, re, out);
         }
         let rd = Reader::new(self.dast, &self.settled);
+        // A point's coordinates (`$P.xs`), each a math.
+        if rd.names_parts(&self.ar, q) {
+            out.push(ItemTy::Value(crate::components::EntryKind::Math));
+            return true;
+        }
         match rd.ref_type(&self.ar, t, q) {
             Typed::Is(PropType::Is(x) | PropType::ListOf(x)) => match item_ty(x) {
                 Some(ty) => {
@@ -1339,8 +1428,32 @@ impl Outlining<'_> {
                 }
                 None => false,
             },
-            _ => false,
+            // An entry of a sort or a shuffle, of the kind of its operands.
+            _ => match rd.one_entry_kind(&self.ar, t, q) {
+                Some(kind) => {
+                    out.push(ItemTy::Value(kind));
+                    true
+                }
+                None => false,
+            },
         }
+    }
+
+    /// Whether element `x` of template `t` is a `<list>` written with
+    /// nothing in it, whose length no value gives.
+    fn list_of_nothing(&self, t: TemplateId, x: ElemId) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        !el.node.is_none()
+            && d.kind(el.node) == NodeKind::Element
+            && d.str(el.node) == "list"
+            && el.extend.is_none()
+            && ["extend", "copy", "copyWithState"]
+                .iter()
+                .all(|a| d.attr_peek(el.node, a).is_none())
+            && el.component_type.live_len().is_none()
+            && (d.children(el.node).iter())
+                .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
     }
 
     /// The types of the items a `<group>` `g` of template `t` is in a

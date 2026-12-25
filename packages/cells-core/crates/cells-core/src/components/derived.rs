@@ -70,6 +70,10 @@ pub(crate) struct Echo {
     /// Whether the attribute it names is written (`expandSpecified` of
     /// `expand`): `true` where it is, else the default, `false`.
     pub(crate) specified: Option<&'static str>,
+    /// What the renderer alone draws by (`placeHolder`): the current core
+    /// has no property of the name, or the type reads one of its own, so
+    /// no reference reads the echo.
+    pub(crate) drawn: bool,
 }
 
 impl Echo {
@@ -205,6 +209,18 @@ pub(crate) const TEXT_PIECED: &[ComponentType] = &[
     ComponentType::IntComma,
 ];
 
+/// What has a depth a `level` may set.
+const LEVELED: &[ComponentType] = &[
+    ComponentType::Ol,
+    ComponentType::List,
+    ComponentType::Section,
+    ComponentType::Aside,
+    ComponentType::Proof,
+];
+
+/// The lists of items a renderer marks.
+const LISTS: &[ComponentType] = &[ComponentType::Ol, ComponentType::List];
+
 /// What gives feedbacks (`$ans.feedbacks`, #2991, #2993).
 pub(crate) const FEEDBACK_GIVERS: &[ComponentType] = &[
     ComponentType::Answer,
@@ -247,6 +263,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             integer: false,
             words: false,
             specified: None,
+            drawn: false,
         }),
         up: None,
     }
@@ -304,6 +321,14 @@ const fn echo_specified(
     row
 }
 
+/// The row of what the renderer of `of` alone draws by ([`Echo::drawn`]).
+const fn drawn(mut row: Derived) -> Derived {
+    if let Some(echo) = row.echo.as_mut() {
+        echo.drawn = true;
+    }
+    row
+}
+
 /// The row of a keyword echo of `of` named `name`.
 const fn echo_choice(
     of: &'static [ComponentType],
@@ -321,6 +346,7 @@ const fn echo_choice(
             integer: false,
             words: false,
             specified: None,
+            drawn: false,
         }),
         up: None,
     }
@@ -1111,11 +1137,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: BOOLEAN_VALUED,
         name: "text",
-        spec: OpSpec::Sym(SymKind::Join {
-            n: 1,
-            kinds: 0,
-            booleans: true,
-        }),
+        spec: OpSpec::Sym(SymKind::BooleanWord { local: true }),
         args: &["value"],
         echo: None,
         up: None,
@@ -1134,11 +1156,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::When,
         ],
         name: "text",
-        spec: OpSpec::Sym(SymKind::Join {
-            n: 1,
-            kinds: 0,
-            booleans: true,
-        }),
+        spec: OpSpec::Sym(SymKind::BooleanWord { local: true }),
         args: &["value"],
         echo: None,
         up: None,
@@ -1422,6 +1440,14 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // The codes of an award's or a choice's feedback, and the credit of
+    // each attempt, as written (#2866).
+    echo_words(
+        &[ComponentType::Award, ComponentType::Choice],
+        "feedbackCodes",
+        "",
+    ),
+    echo_words(&[ComponentType::Answer], "creditByAttempt", ""),
     // Attributes read back as the current core shows them (ADR 0124), on
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
@@ -1691,18 +1717,36 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::CobwebPolyline], "allowRotation", "true"),
     echo(&[ComponentType::CobwebPolyline], "allowTranslation", "true"),
     echo(&[ComponentType::CobwebPolyline], "allowReflection", "true"),
+    drawn(echo(&[ComponentType::ChoiceInput], "placeHolder", "")),
+    drawn(echo(LISTS, "marker", "")),
+    drawn(echo(LEVELED, "level", "0")),
+    drawn(echo(&[ComponentType::Ref], "createButton", "false")),
+    drawn(echo(&[ComponentType::Cascade], "boxAll", "false")),
+    drawn(echo(
+        &[ComponentType::Figure],
+        "suppressFigureNameInCaption",
+        "false",
+    )),
+    drawn(echo(
+        &[ComponentType::Table],
+        "suppressTableNameInTitle",
+        "false",
+    )),
+    drawn(echo(&[ComponentType::Spreadsheet], "hiddenRows", "")),
+    drawn(echo(&[ComponentType::Spreadsheet], "hiddenColumns", "")),
+    drawn(echo(
+        &[ComponentType::PaginatorControls],
+        "previousLabel",
+        "",
+    )),
+    drawn(echo(&[ComponentType::PaginatorControls], "nextLabel", "")),
+    drawn(echo(&[ComponentType::PaginatorControls], "pageLabel", "")),
     echo(FOLDS, "forceSymbolic", "false"),
     echo(FOLDS, "forceNumeric", "false"),
     echo(
         &[ComponentType::Legend, ComponentType::AxisLabel],
         "maskLabel",
         "false",
-    ),
-    // Lower-cased, as the current core's legend reads it (`toLowerCase`).
-    echo_choice(
-        &[ComponentType::Legend],
-        "position",
-        &["upperright", "upperleft", "lowerright", "lowerleft"],
     ),
     echo(&[ComponentType::Legend], "boxed", "false"),
     echo(&[ComponentType::Legend], "displayClosedSwatches", "false"),
@@ -1770,6 +1814,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             integer: false,
             words: false,
             specified: None,
+            drawn: false,
         }),
         up: None,
     },
@@ -1882,6 +1927,97 @@ pub(crate) fn echo_of(op: u8) -> Option<Echo> {
     DERIVED[op as usize].echo
 }
 
+/// The echoes no view reads: what an input starts from, what a sampler
+/// draws from.
+const GIVEN_VALUES: &[&str] = &["prefill", "prefillLatex", "from", "to", "step", "type"];
+
+/// The settings of `ty` a prop of it holds (`PropDef::is_setting`, ADR
+/// 0124), by the prop's name, which the view draws by. An echo that is a
+/// value the type starts from or draws from ([`GIVEN_VALUES`]) is none,
+/// nor is how a value is read, which takes no reference (doenet-e0090).
+fn settings_of(ty: ComponentType) -> impl Iterator<Item = &'static str> {
+    (ty.prop_defs().iter())
+        .filter(|d| d.is_setting())
+        .map(|d| d.name)
+        .chain(echoes_of(ty).map(|(_, d)| d.name))
+        .filter(|name| {
+            !GIVEN_VALUES.contains(name)
+                && !crate::compile::ir::record::READING_SETTINGS.contains(name)
+        })
+}
+
+/// The settings ([`settings_of`]) of `dast` whose value the view reads
+/// from the prop that holds it, as what is written doesn't say it: each an
+/// element writes with a reference, by element, and, where the document
+/// writes to a prop (an `<updateValue>`, an input bound to one), each it
+/// names, under [`NodeId::NONE`](crate::dast::NodeId::NONE), as a write may
+/// change it on any element.
+pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::NodeId, &'static str)> {
+    use crate::dast::{NodeId, NodeKind, same_attr};
+    let is_macro = |c: &NodeId| dast.kind(*c) == NodeKind::Macro;
+    let mut given = Vec::new();
+    let mut writes = false;
+    let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
+    let by_reference = |a: &crate::dast::AttrId| dast.attr_children(*a).iter().any(is_macro);
+    for n in elements() {
+        // Most elements write no reference, and give nothing.
+        let holds_one = dast.children(n).iter().any(is_macro);
+        if !holds_one && !dast.attrs(n).any(|a| by_reference(&a)) {
+            continue;
+        }
+        let Some(ty) = ComponentType::from_tag(dast.str(n)) else {
+            continue;
+        };
+        writes |= ty.is_input() && holds_one;
+        for a in dast.attrs(n).filter(by_reference) {
+            let written = dast.attr_name(a);
+            writes |= ["target", "bindValueTo"]
+                .iter()
+                .any(|w| same_attr(w, written));
+            let held = settings_of(ty).find(|name| same_attr(name, written));
+            given.extend(held.map(|name| (n, name)));
+        }
+    }
+    if writes {
+        let mut types: Vec<ComponentType> = Vec::new();
+        for ty in elements().filter_map(|n| ComponentType::from_tag(dast.str(n))) {
+            if !types.contains(&ty) {
+                types.push(ty);
+            }
+        }
+        let mut named: Vec<&'static str> = Vec::new();
+        for n in NodeId::below(dast.len()).filter(is_macro) {
+            for &part in dast.macro_path(n) {
+                let part = dast.strings.get(part);
+                let held =
+                    (types.iter()).find_map(|&ty| settings_of(ty).find(|&name| name == part));
+                named.extend(held.filter(|name| !named.contains(name)));
+            }
+        }
+        given.extend(named.into_iter().map(|name| (NodeId::NONE, name)));
+    }
+    given
+}
+
+/// Whether the renderer reads setting `name` of `ty` as written, with no
+/// prop holding what a reference in it names: its `presentation` less its
+/// echoes, a style's settings (ADR 0089, `crate::style`), and a layout's,
+/// which `literal_layout` refuses.
+pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
+    use crate::dast::same_attr;
+    let def = ty.def();
+    (def.presentation.iter()).any(|p| same_attr(p, name))
+        && !def.flags.style_definition
+        // A palette's, which has its own warning (#4203).
+        && !same_attr("palette", name)
+        // Every type's, planned as its `hidden` (ADR 0133).
+        && !same_attr("hide", name)
+        && !crate::style::is_override(name)
+        && !crate::components::containers::layout::lays_out(ty)
+        && !(ty.prop_defs().iter()).any(|d| d.is_setting() && same_attr(d.name, name))
+        && !echoes_of(ty).any(|(_, d)| same_attr(d.name, name))
+}
+
 /// The rows that are echoes of `ty`, with their places.
 /// Planned for every element, so looked up once per type.
 pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static Derived)> {
@@ -1958,22 +2094,28 @@ pub(crate) fn derived_boolean(ty: ComponentType, name: &str) -> bool {
 
 /// The echo of `ty` named `name`, if it has one.
 pub(crate) fn echo_named(ty: ComponentType, name: &str) -> Option<Echo> {
-    echoes_of(ty).find(|(_, d)| d.name == name)?.1.echo
+    echoes_of(ty)
+        .find(|(_, d)| d.name == name)?
+        .1
+        .echo
+        .filter(|echo| !echo.drawn)
 }
 
 impl ComponentType {
     /// The derived prop `name` of this type, as a selection.
     pub fn derived_sel(self, name: &str) -> Option<PropSel> {
-        let (op, d) = DERIVED
-            .iter()
-            .enumerate()
-            .find(|(_, d)| d.of.contains(&self) && d.name == name)
-            .or_else(|| {
-                DERIVED
-                    .iter()
-                    .enumerate()
-                    .find(|(_, d)| d.of.is_empty() && d.name == name)
-            })?;
+        // The name first: few entries have it, and every name a document
+        // reads that is no prop of its own goes through the whole table.
+        let mut named = DERIVED.iter().enumerate().filter(|(_, d)| d.name == name);
+        let mut of_any = None;
+        let (op, d) = named
+            .find(|&(op, d)| {
+                if d.of.is_empty() {
+                    of_any = of_any.or(Some((op, d)));
+                }
+                d.of.contains(&self) && !d.echo.is_some_and(|echo| echo.drawn)
+            })
+            .or(of_any)?;
         let mut idx = [0u8; MAX_PARTS];
         for (slot, arg) in idx.iter_mut().zip(d.args) {
             *slot = self.prop_index(arg)? as u8;
@@ -2128,6 +2270,28 @@ pub(crate) const CLOSED: &[ComponentType] = {
 #[cfg(test)]
 mod anchored_tests {
     use super::*;
+
+    /// A name is this type's own derived prop, drawn echoes aside, before
+    /// one every type has: in each type, for each name of the table.
+    #[test]
+    fn a_name_is_the_types_own_before_every_types() {
+        for &t in ComponentType::ALL {
+            for name in DERIVED.iter().map(|d| d.name).chain(["noSuchProp"]) {
+                let own = |d: &Derived| d.of.contains(&t) && !d.echo.is_some_and(|echo| echo.drawn);
+                let named = |of: &dyn Fn(&Derived) -> bool| {
+                    DERIVED.iter().position(|d| d.name == name && of(d))
+                };
+                let want = named(&own)
+                    .or_else(|| named(&|d| d.of.is_empty()))
+                    .filter(|&op| DERIVED[op].args.iter().all(|a| t.prop_index(a).is_some()));
+                let got = t.derived_sel(name).map(|sel| match sel {
+                    PropSel::Derived { op, .. } => op as usize,
+                    _ => panic!("{name} of {t:?} is no derived prop"),
+                });
+                assert_eq!(got, want, "{name} of {t:?}");
+            }
+        }
+    }
 
     /// [`ANCHORED`] is each type a graph draws at its anchor that has no
     /// `draggable` of its own.

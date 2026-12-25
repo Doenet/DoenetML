@@ -1,6 +1,7 @@
 //! Math text: tokenizing it, planning its `$ref`s and parsing it.
 
 use crate::compile::*;
+use crate::program::TextRead;
 use crate::sym::Shape;
 
 /// What a reference in a math's content may name, for
@@ -50,9 +51,27 @@ impl SourceReader<'_> {
         if node == NodeId::NONE || depth == 0 {
             return false;
         }
-        // Its value is what it extends or copies, whatever it writes.
-        if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
-            return false;
+        // Its value is that of the `<math>` it extends or copies, named
+        // alone, where it adds no content.
+        if let Some(a) = d.attr_peek(node, "extend").or(d.attr_peek(node, "copy")) {
+            let blank = |&n: &NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+            let &[of] = d.attr_children(a) else {
+                return false;
+            };
+            if d.kind(of) != NodeKind::Macro || !d.children(node).iter().all(blank) {
+                return false;
+            }
+            let &[name] = d.macro_path(of) else {
+                return false;
+            };
+            let Ok(Some((hops, e))) = self.lookup(rt, scope, name) else {
+                return false;
+            };
+            let t = self.template_up(rt, hops);
+            let source = self.elem(t, e).node;
+            return source != NodeId::NONE
+                && d.str(source) == "math"
+                && self.content_one_number(t, e, source, numbers, depth - 1);
         }
         self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
     }
@@ -97,7 +116,8 @@ impl SourceReader<'_> {
                     names.len() == 1
                         && (crate::components::PropType::Is(ty).value_kind()
                             == Some(crate::compile::api::ValueKind::Number)
-                            || (d.str(row.node) == "math"
+                            || (row.node != NodeId::NONE
+                                && d.str(row.node) == "math"
                                 && self.content_one_number(t, e, row.node, numbers, depth - 1)))
                 }
             }
@@ -126,7 +146,7 @@ impl SourceReader<'_> {
         Ok(MathText {
             toks,
             macros,
-            nodes: nodes.into(),
+            nodes: self.math_nodes(nodes),
             read: None,
         })
     }
@@ -138,7 +158,7 @@ impl SourceReader<'_> {
         Ok(MathText {
             toks,
             macros,
-            nodes: nodes.into(),
+            nodes: self.math_nodes(nodes),
             read: None,
         })
     }
@@ -155,9 +175,27 @@ impl SourceReader<'_> {
         Ok(MathText {
             toks,
             macros,
-            nodes: nodes.into(),
+            nodes: self.math_nodes(nodes),
             read: Some(read),
         })
+    }
+
+    /// `nodes` as [`Self::tokenize_math`] reads them, without a `<label>`
+    /// or a description written among them: the engine's text has a plan
+    /// for each element left.
+    fn math_nodes(&self, nodes: &[NodeId]) -> Box<[NodeId]> {
+        let presentation =
+            |n: NodeId| self.dast.kind(n) == NodeKind::Element && self.is_presentation_child(n);
+        let content = spliced(self.dast, nodes);
+        if content.iter().any(|&n| presentation(n)) {
+            content
+                .iter()
+                .copied()
+                .filter(|&n| !presentation(n))
+                .collect()
+        } else {
+            nodes.into()
+        }
     }
 
     /// The tokens of `nodes`, each `$ref` a placeholder, and the `$ref`
@@ -377,11 +415,10 @@ impl SourceReader<'_> {
             }
             // An evaluation of a plain function is inlined; any other
             // was built as an `<evaluate>`, read as the value it is (ADR
-            // 0088, amended). In a condition every one takes the inlining
-            // path, which refuses it (PLACEMENT-1.1).
+            // 0088, amended).
             if self.dast.kind(m) == NodeKind::Element
                 && self.dast.str(m) == "evaluate"
-                && (ar.booleans_in_math || self.value_elem(t, m).is_none())
+                && self.value_elem(t, m).is_none()
             {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
                 ar.inlined_refs.extend(read.iter().copied());
@@ -554,6 +591,20 @@ impl SourceReader<'_> {
             // A repeat whose iterations each hold several is, in math, the
             // list of their products (ADR 0136).
             let products = self.read_products(ar, t, p);
+            // Several components given to a function are no value it takes:
+            // a blank in its place, with a warning at them (LISTS-1.7).
+            if self.dast.kind(m) == NodeKind::Macro
+                && placeholder_argument(around, k)
+                && let Some(what) = self
+                    .argument_not_a_value(ar, t, p)
+                    .filter(|what| what.item_type == "several")
+            {
+                let source = format!("${}", self.dast.macro_written(m));
+                let q = ar.mix_ref(p, &what.message(&source));
+                plans.push(q);
+                pieces.push(vec![Token::Cell(q)]);
+                continue;
+            }
             // A group of several is read as its content where it is read
             // (PLACEMENT-1.1): `2$s` of `<number>3</number> + <number>4</number>`
             // is `2 3 + 4`.
@@ -583,12 +634,17 @@ impl SourceReader<'_> {
                 && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 && (products
                     || self.names_a_list_value(ar, t, p)
+                    || self.names_a_list_prop(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
                     || self.names_iterations(ar, t, p, true)
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
                 && !placeholder_an_entry(around.toks, k)
             {
-                let display = self.dast.macro_display(m);
+                // By its index too (`$r[2]`), where a list is one item.
+                let display = match self.dast.is_macro(m) && self.dast.macro_has_index(m) {
+                    true => self.dast.macro_written(m).to_string(),
+                    false => self.dast.macro_display(m).to_string(),
+                };
                 ar.mix_ref(p, &list_in_math(&display))
             } else {
                 p
@@ -610,7 +666,12 @@ impl SourceReader<'_> {
                 );
             }
             if let Some(bracket) = placeholder_bracket(around, k) {
-                if self.names_list_input(ar, t, p) {
+                // A list input, or, by a path through an iteration
+                // (`$o[2].r`), a repeat in it.
+                if self.names_list_input(ar, t, p)
+                    || (self.static_target(ar, t, p).is_none()
+                        && self.names_what_holds_several(ar, t, p))
+                {
                     ar.list_maths.insert(p);
                 }
                 ar.list_brackets.insert(p, bracket);
@@ -642,7 +703,7 @@ impl SourceReader<'_> {
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
-                    std::collections::BTreeMap::from([
+                    Vec::from([
                         ("hasReference", "yes".to_string()),
                         ("reference", written(&display).to_string()),
                     ]),
@@ -815,10 +876,6 @@ impl SourceReader<'_> {
                  <evaluate> and write its value as a reference"
             ))
         };
-        // A condition reads no element (PLACEMENT-1.1).
-        if ar.booleans_in_math {
-            return Err(refuse("inside a condition".into()));
-        }
         if depth >= MAX_INLINED_DEPTH {
             return Err(refuse(format!(
                 "nested more than {MAX_INLINED_DEPTH} deep, or of a function that evaluates itself"
@@ -974,8 +1031,16 @@ impl SourceReader<'_> {
         let a = d
             .attr(ev, "input")
             .ok_or_else(|| refuse(format!("of {named} at no input")))?;
-        let entries =
-            self.evaluation_inputs(ar, t, scope, d.attr_children(a), vars.len(), depth, binds)?;
+        let entries = self.evaluation_inputs(
+            ar,
+            t,
+            scope,
+            ev,
+            d.attr_children(a),
+            vars.len(),
+            depth,
+            binds,
+        )?;
         // One group of several given for several variables is no value
         // of them: a type mismatch, the blank (LISTS-1.7).
         if entries.len() != vars.len()
@@ -1028,18 +1093,19 @@ impl SourceReader<'_> {
         Ok((out, plans))
     }
 
-    /// The inputs an evaluation inlined in math writes (`nodes`, its
+    /// The inputs evaluation `ev`, inlined in math, writes (`nodes`, its
     /// `input`), planned from `scope`: split at its top-level commas (a
     /// function macro writes `input="a, b"`), else, for a function of
     /// several variables, at its top-level spaces (`input="x 0 1"`), as
-    /// an `<evaluate>` reads its entries (ADR 0081); one tuple spread over
-    /// the variables. Each entry is its tokens, planned.
+    /// an `<evaluate>` reads its entries (ADR 0081). One tuple is one input
+    /// (LISTS-1.7). Each entry is its tokens, planned.
     #[allow(clippy::too_many_arguments)]
     fn evaluation_inputs(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
+        ev: NodeId,
         nodes: &[NodeId],
         n_vars: usize,
         depth: u32,
@@ -1047,7 +1113,7 @@ impl SourceReader<'_> {
     ) -> Result<Vec<Vec<Token>>> {
         let d = self.dast;
         let mut entries = split_input(d, nodes, false);
-        if entries.len() == 1 && n_vars > 1 {
+        if entries.len() == 1 && n_vars > 1 && !d.is_from_function_macro(ev) {
             let spaced = split_input(d, nodes, true);
             if spaced.len() == n_vars {
                 entries = spaced;
@@ -1087,15 +1153,7 @@ impl SourceReader<'_> {
             };
             out.push(toks);
         }
-        // One tuple over several variables is spread over them.
-        if let [one] = &out[..]
-            && n_vars > 1
-            && let Some(parts) = expr::tuple_entries(one)
-            && parts.len() == n_vars
-        {
-            return Ok(parts);
-        }
-        // So is one list (`$$f($l)`): its entries, the first `n_vars`
+        // One list (`$$f($l)`) is spread over several variables: its entries, the first `n_vars`
         // of them, one an argument (LISTS-1.7).
         if let [one] = &out[..]
             && n_vars > 1
@@ -1130,9 +1188,18 @@ impl SourceReader<'_> {
         // A text read as LaTeX (VALUES-2.7): a reference, or an element
         // written in it (a `<text isLatex>`, #4336).
         let latex = opts.as_ref().is_some_and(|o| o.latex);
+        // By the math's own settings, as if written there (#4049).
+        let settings = match &opts {
+            Some(o) => ar.text_read(self.dast, o),
+            None => TextRead::default(),
+        };
         for &p in &plans {
-            if self.reads_latex(ar, t, p, latex) {
-                ar.latex_texts.insert(p);
+            let read = TextRead {
+                latex: self.reads_latex(ar, t, p, latex),
+                ..settings
+            };
+            if read != TextRead::default() {
+                ar.text_reads.insert(p, read);
             }
         }
         // Text holding an evaluation is its inlined tokens (ADR 0088),
@@ -1149,7 +1216,9 @@ impl SourceReader<'_> {
                 .iter()
                 .any(|p| ar.group_refs.contains(p) || ar.inlined_refs.contains(p))
             && mt.macros.iter().all(|&m| {
-                d.kind(m) != NodeKind::Element || !(d.str(m) == "evaluate" || splices_in_math(d, m))
+                d.kind(m) != NodeKind::Element
+                    || self.value_elem(t, m).is_some()
+                    || !(d.str(m) == "evaluate" || splices_in_math(d, m))
             })
             && spliced(d, &mt.nodes)
                 .iter()
@@ -1205,10 +1274,22 @@ impl SourceReader<'_> {
             return Ok(id);
         }
         let constant = plans.is_empty();
-        let text = SymText::Nodes {
-            nodes: mt.nodes.clone(),
-            plans: plans.clone().into(),
-            opts: opts.clone().map(Box::new),
+        // One item of a list's text (`variances="$a+1 $b"`) has not all the
+        // references of its nodes: spelled as its tokens.
+        let is_whole = mt.read.is_some()
+            || spliced(d, &mt.nodes)
+                .iter()
+                .filter(|&&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element))
+                .count()
+                == plans.len();
+        let text = if is_whole {
+            SymText::Nodes {
+                nodes: mt.nodes.clone(),
+                plans: plans.clone().into(),
+                opts: opts.clone().map(Box::new),
+            }
+        } else {
+            SymText::Spelled(spelled(&toks))
         };
         // A `<math>` keeps `mod(a, b)` as written, as the current core does
         // (`mod(17, 3)`, no number): the engine's to read; where a number
@@ -1301,11 +1382,10 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if let Some(rp) = plan.prop
             && let PropSel::At(PropAt::Position(i)) = rp.sel
-            && rp
-                .of
-                .prop_defs()
-                .get(i)
-                .is_some_and(|def| def.name == "latex")
+            && rp.of.prop_defs().get(i).is_some_and(|def| {
+                def.name == "latex"
+                    || def.name == "value" && crate::components::values::text::holds_latex(rp.of)
+            })
         {
             return true;
         }
@@ -1316,9 +1396,10 @@ impl SourceReader<'_> {
                 .attributes
                 .iter()
                 .any(|k| k.name == "isLatex")
-            && let Some(a) = self
-                .dast
-                .attr_peek(self.outlined(ct).elems[e.index()].node, "isLatex")
+            && let Some(a) = self.dast.attr_peek(
+                self.outlined(ct).elems[e.index()].attr_node(self.dast, "isLatex"),
+                "isLatex",
+            )
         {
             let written = self.attr_text(a).unwrap_or_default();
             return !written.trim().eq_ignore_ascii_case("false");
@@ -1413,7 +1494,7 @@ impl SourceReader<'_> {
         let parts = expr::bracket_parts(&toks);
         let list_of = |ar: &Arenas, part: &[Token]| match part {
             [Token::Cell(p)]
-                if self.names_a_list(ar, t, *p)
+                if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
                     || self.names_live_list(ar, t, *p) =>
             {
@@ -1454,20 +1535,22 @@ impl SourceReader<'_> {
         if !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p).is_some_and(|(rt, re)| {
-            let el = self.elem(rt, re);
-            match plan.prop {
-                None => {
-                    el.component_type.live_len().is_some() || matches!(el.body, Body::Repeat { .. })
-                }
-                // A repeat whose iterations each hold several, read as
-                // their products (ADR 0136).
-                Some(prop) => {
-                    matches!(el.body, Body::Repeat { .. })
-                        && RefProp::named(el.component_type, "products") == Some(prop)
-                }
+        // Through an iteration (`$o[2].r`), a repeat or a list input in it.
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return self.names_what_holds_several(ar, t, p);
+        };
+        let el = self.elem(rt, re);
+        match plan.prop {
+            None => {
+                el.component_type.live_len().is_some() || matches!(el.body, Body::Repeat { .. })
             }
-        })
+            // A repeat whose iterations each hold several, read as their
+            // products (ADR 0136).
+            Some(prop) => {
+                matches!(el.body, Body::Repeat { .. })
+                    && RefProp::named(el.component_type, "products") == Some(prop)
+            }
+        }
     }
 
     /// Whether the `<math>` at `node` makes its tuples vectors or
@@ -1512,6 +1595,17 @@ impl SourceReader<'_> {
             }
         }
         let (toks, _) = self.resolve_tokens(ar, t, scope, &toks, &macros)?;
+        self.intervals_of_tokens(ar, &toks, MathSrc(nodes))
+    }
+
+    /// [`Self::plan_intervals`] of tokens, each reference planned; `src` is
+    /// for the error.
+    pub(in crate::compile) fn intervals_of_tokens(
+        &self,
+        ar: &mut Arenas,
+        toks: &[Token],
+        src: MathSrc<'_>,
+    ) -> Result<Option<Vec<IntervalAttr>>> {
         // Each interval: an opening bracket, its text, and the bracket that
         // closes it, which need not match (`[1, 2)`).
         let mut groups: Vec<(bool, &[Token], bool)> = Vec::new();
@@ -1550,7 +1644,6 @@ impl SourceReader<'_> {
         if groups.is_empty() {
             return Ok(None);
         }
-        let src = MathSrc(nodes);
         let mut endpoint = |toks: &[Token]| -> Result<Source> {
             let infinite = |name: &str| {
                 matches!(
@@ -1677,6 +1770,17 @@ impl SourceReader<'_> {
         let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
             return None;
         };
+        if self.choice(cid).num_to_select.is_none() {
+            let r = *self.settled.pick_repeats.get(&(t, x))?;
+            let mut q = RefPlan::made(
+                0,
+                vec![Step::Elem(r)],
+                None,
+                RefDisplay::Spelled("<select>".into()),
+            );
+            q.node = n;
+            return Some(vec![ar.push_ref(q)]);
+        }
         let k = self.choice(cid).num_to_select.filter(|&k| k > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
@@ -1770,7 +1874,7 @@ impl SourceReader<'_> {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
-        self.picks_of(ar, p, cid)
+        self.picks_of(ar, t, p, cid)
     }
 
     /// The picks of the select that reference `p` of template `t` names, one
@@ -1794,13 +1898,57 @@ impl SourceReader<'_> {
         if self.choice(cid).reactive || self.options_hold_text(cid) {
             return None;
         }
-        self.picks_of(ar, p, cid)
+        self.picks_of(ar, t, p, cid)
+    }
+
+    /// The first pick of select `cid`, which `p` names whole, when only the
+    /// check knows how many it picks and each option holds one list: picks
+    /// that can't be items of a list, whose error is at the first
+    /// (LISTS-2.11).
+    pub(in crate::compile) fn first_listed_pick(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+        cid: ChoiceId,
+    ) -> Option<RefId> {
+        let types = self.option_types(cid);
+        let lists = |ty: &Option<ComponentType>| {
+            ty.is_some_and(|ty| ty.entry_row().is_some() || ty.lists_items())
+        };
+        if self.choice(cid).num_to_select.is_some() || !types.iter().all(lists) {
+            return None;
+        }
+        let mut q = ar.refs[p.index()].clone();
+        q.steps.push(Step::Item(
+            crate::components::Collection::Picks,
+            IndexPlan::constant(1),
+        ));
+        Some(ar.push_ref(q))
     }
 
     /// A reference to each pick of select `cid`, which `p` names whole, when
     /// it picks a literal number of options, more than one, each holding one
-    /// component.
-    fn picks_of(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<Vec<RefId>> {
+    /// component. Of a count only the check knows, one reference, to the
+    /// repeat over its picks.
+    fn picks_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        cid: ChoiceId,
+    ) -> Option<Vec<RefId>> {
+        // As many as only the check knows: the repeat over them (#4531).
+        if self.choice(cid).num_to_select.is_none() {
+            let plan = &ar.refs[p.index()];
+            let &Step::Elem(x) = plan.steps.last()? else {
+                return None;
+            };
+            let at = (self.template_up(t, plan.hops), x);
+            let r = *self.settled.pick_repeats.get(&at)?;
+            let mut q = plan.clone();
+            *q.steps.last_mut()? = Step::Elem(r);
+            return Some(vec![ar.push_ref(q)]);
+        }
         let n = self.choice(cid).num_to_select.filter(|&n| n > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
@@ -1874,7 +2022,7 @@ impl SourceReader<'_> {
             .outlined(template)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)))
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(template, c))
             .count()
             > 1;
         if several && let Some(prop) = RefProp::named(el.component_type, "products") {
@@ -1953,7 +2101,7 @@ impl SourceReader<'_> {
                 return None;
             };
             let (hops, e) = self
-                .lookup_in_doc(rt, el.name_scope, *name, 0)
+                .lookup_in_doc(rt, el.name_scope, *name, 0, *m)
                 .ok()
                 .flatten()?;
             Some((self.template_up(rt, hops), e))
@@ -2066,7 +2214,10 @@ impl<'a> Around<'a> {
     /// Whether `f(` is a function's arguments, not a product.
     fn is_function(&self, f: &str) -> bool {
         expr::Func::named(f).is_some()
-            || matches!(f, "sum" | "prod")
+            || matches!(
+                f,
+                "sum" | "prod" | "mean" | "median" | "variance" | "std" | "count" | "gcd" | "lcm"
+            )
             || match self.functions {
                 Some(names) => names.iter().any(|n| n == f),
                 None => matches!(f, "f" | "g"),
@@ -2216,6 +2367,30 @@ fn placeholder_bracket(around: Around<'_>, k: usize) -> Option<Bracketed> {
     let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
     let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
     (before && after).then_some(Bracketed::Entry)
+}
+
+/// Whether placeholder `k` (0-based, in order) of the math tokens of
+/// `around` is an argument by itself of a function of several values:
+/// `sum($g)`, `mean(5, $g)`. One of one value (`sin($g)`) reads a group's
+/// content, as any brackets do (math.content).
+fn placeholder_argument(around: Around<'_>, k: usize) -> bool {
+    let toks = around.toks;
+    let hole = |t: &Token| matches!(t, Token::Cell(p) if *p == RefId::NONE);
+    let Some(i) = (0..toks.len()).filter(|&i| hole(&toks[i])).nth(k) else {
+        return false;
+    };
+    let Some((open, close)) = enclosing(toks, i) else {
+        return false;
+    };
+    open > 0
+        && toks[open] == Token::LParen
+        && matches!(&toks[open - 1], Token::Ident(f)
+            if expr::Func::named(f).is_none_or(|f| {
+                matches!(f, expr::Func::Min | expr::Func::Max | expr::Func::Mod)
+            }) && Around::of(toks).is_function(f)
+                && !matches!(f.as_str(), "f" | "g"))
+        && (open + 1 == i || toks[i - 1] == Token::Comma)
+        && (i + 1 == close || toks[i + 1] == Token::Comma)
 }
 
 /// Whether placeholder `k` (0-based, in order) of math tokens `toks` is

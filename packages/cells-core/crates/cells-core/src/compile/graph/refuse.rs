@@ -21,8 +21,8 @@ struct Cells<'a> {
     vec_outs: FxMap<GraphNode, Vec<(u8, GraphNode)>>,
     c: CompiledRef<'a>,
     /// The formulas asked about, each leaf numbered by its input, made as
-    /// they are (the compile has no engine).
-    engine: std::cell::RefCell<crate::sym::Engine>,
+    /// they are (the compile has no engine): most documents ask about none.
+    engine: std::cell::OnceCell<std::cell::RefCell<crate::sym::Engine>>,
     formulas: std::cell::RefCell<FxMap<u32, crate::sym::Handle>>,
 }
 
@@ -41,7 +41,7 @@ impl<'a> Cells<'a> {
         let vec_outs = outs
             .into_iter()
             .map(|(op, mut outs)| {
-                outs.sort_unstable();
+                outs.order();
                 (op, outs)
             })
             .collect();
@@ -71,11 +71,15 @@ impl<'a> Cells<'a> {
         if let Some(&h) = self.formulas.borrow().get(&k) {
             return Some(h);
         }
-        let mut engine = self.engine.borrow_mut();
+        let mut engine = self.engine().borrow_mut();
         let tree = template.tree(self.c, &mut engine, &mut |k| k)?;
         let h = engine.import(&tree);
         self.formulas.borrow_mut().insert(k, h);
         Some(h)
+    }
+
+    fn engine(&self) -> &std::cell::RefCell<crate::sym::Engine> {
+        self.engine.get_or_init(Default::default)
     }
 
     fn def(&self, cell: GraphNode) -> &Def {
@@ -191,7 +195,7 @@ impl Graph for Cells<'_> {
     fn joint(&self, node: GraphNode) -> bool {
         matches!(
             &self.g.defs[node.index()],
-            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. })))
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. }) | OpSpec::Sym(crate::program::SymKind::OnFunction { .. })))
         )
     }
 
@@ -199,7 +203,7 @@ impl Graph for Cells<'_> {
         let h = self.formula(node)?;
         let inputs: Vec<GraphNode> = self.inputs(node).collect();
         let reach = self
-            .engine
+            .engine()
             .borrow()
             .template_reach(h, &|k| lands(inputs[k as usize]));
         Some(reach.into_iter().map(|k| inputs[k as usize]).collect())
@@ -207,7 +211,7 @@ impl Graph for Cells<'_> {
 
     fn first_wins(&self, node: GraphNode) -> bool {
         self.formula(node)
-            .is_some_and(|h| self.engine.borrow().template_has_entries(h))
+            .is_some_and(|h| self.engine().borrow().template_has_entries(h))
             || matches!(
                 &self.g.defs[node.index()],
                 Def::Op(op) if matches!(
@@ -227,7 +231,7 @@ impl Graph for Cells<'_> {
             &self.g.defs[node.index()],
             Def::Op(op) if matches!(
                 **op,
-                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Count))
+                GraphOp::Spec(OpSpec::Sym(crate::program::SymKind::Count | crate::program::SymKind::CoordCount))
             )
         )
     }
@@ -547,7 +551,7 @@ pub(crate) fn refuse_warnings(
                         .expect("an action's cell is asked");
                 placed.push((at, cell, finding));
             }
-            placed.sort_by_key(|&(at, ..)| at);
+            placed.order_by_key(|&(at, ..)| at);
             findings = placed.into_iter().map(|(_, cell, f)| (cell, f)).collect();
         }
     }
@@ -737,18 +741,27 @@ pub(crate) fn refuse_warnings(
             None => who.clone(),
         };
         warnings.push(match finding {
-            Finding::Twice { source } => Diagnostic::warning(
-                "cells-request-reaches-its-source-twice",
-                node,
-                format!(
-                    "a request on '{prop}' is refused: the value it would write, '{}', reaches it along more than one path, so the request could not land where it asks",
-                    slot_label(g, c, d.def(source))
-                ),
-            ),
+            Finding::Twice { source } => {
+                let source = slot_label(g, c, d.def(source));
+                Diagnostic {
+                    args: crate::diagnostics::texts(vec![
+                        ("property", prop.clone()),
+                        ("source", source.clone()),
+                    ]),
+                    ..Diagnostic::warning(
+                        "cells-request-reaches-its-source-twice",
+                        node,
+                        format!(
+                            "a request on '{prop}' is refused: the value it would write, '{source}', reaches it along more than one path, so the request could not land where it asks"
+                        ),
+                    )
+                }
+            }
             Finding::Nowhere | Finding::Unwritable { drops: true } => {
                 // The reference the element is bound to, as written, which
                 // the message quotes.
                 // Its `bindValueTo`, else the reference that is its content.
+                let mut args = vec![("property", prop.clone()), ("component", who.clone())];
                 let quoted = node
                     .and_then(|n| {
                         let d = c.dast;
@@ -761,12 +774,23 @@ pub(crate) fn refuse_warnings(
                     })
                     .map(|m| {
                         let written = c.dast.macro_written(m);
+                        args.push(("reference", format!("${written}")));
                         match written_as(c.dast, &written) {
-                            Some(text) => format!("`${written}`, written as `{text}`, "),
-                            None => format!("`${written}` "),
+                            Some(text) => {
+                                args.push(("bound", "computed".to_string()));
+                                args.push(("text", text.clone()));
+                                format!("`${written}`, written as `{text}`, ")
+                            }
+                            None => {
+                                args.push(("bound", "reference".to_string()));
+                                format!("`${written}` ")
+                            }
                         }
                     })
-                    .unwrap_or_default();
+                    .unwrap_or_else(|| {
+                        args.push(("bound", "other".to_string()));
+                        String::new()
+                    });
                 let mut warning = Diagnostic::warning(
                     "cells-request-lands-nowhere",
                     node,
@@ -774,7 +798,16 @@ pub(crate) fn refuse_warnings(
                         "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back (a power, a comparison), so a change is undone; to change the value, bind to something that can change, and to only show it, make '{who}' disabled or fixed"
                     ),
                 );
-                if on_index && node.is_some_and(|n| c.dast.attr_peek(n, "bindValueTo").is_some()) {
+                warning.args = crate::diagnostics::texts(args);
+                // Marked at the binding where it is one the value can never
+                // take: an index, or an answer's response, which only a
+                // submission writes (answer.current-response).
+                let binding = node.and_then(|n| c.dast.attr_peek(n, "bindValueTo"));
+                if binding.is_some_and(|a| {
+                    on_index
+                        || (c.dast.attr_children(a).iter())
+                            .any(|m| c.plans.responses_shown.contains(m))
+                }) {
                     warning.attribute = Some("bindValueTo".to_string());
                 }
                 warning

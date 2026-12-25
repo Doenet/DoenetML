@@ -71,12 +71,15 @@ impl Seal<'_> {
             types: &mut types,
             walks: Default::default(),
             collects: Default::default(),
+            gathering: Vec::new(),
+            collect_loop: Vec::new(),
             math_rows: Default::default(),
             to_math_rows: Default::default(),
             has_symbol: Default::default(),
             reads: Default::default(),
             leaf_shapes: Default::default(),
         };
+        pass.check_collects().map_err(|f| vec![f])?;
         // Which element and port each template slot is, and who reads it.
         let mut owner: Vec<Vec<(ElemId, usize)>> = offs
             .iter()
@@ -104,7 +107,7 @@ impl Seal<'_> {
                     // Each once: an entry of a list by a live index
                     // reads every entry's port, and a running sum's many
                     // such entries the same ones.
-                    pass.reads.sort_unstable();
+                    pass.reads.order();
                     pass.reads.dedup();
                     for &(rt, rs) in &pass.reads {
                         readers[rt.index()][rs.index()].push((t, slot));
@@ -190,11 +193,22 @@ impl Seal<'_> {
                         }
                         let now = match &self.view(t).plan(e).props[pi] {
                             Source::Leaf(Leaf::Const(_)) => true,
-                            Source::Flow(Flow::Alias(Arg::Ref(..))) => {
+                            Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
+                            | Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_))) => {
                                 let r = &reads[t.index()][slot];
                                 // One that lands on no typed port (an item of
                                 // an empty list, a whole pick) reads none.
                                 r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
+                            }
+                            // A choice among such ports, after its place
+                            // (a text slider of missing texts).
+                            Source::Flow(Flow::Op(op, args))
+                                if matches!(**op, OpSpec::Vec(VecOp::Choose { .. })) =>
+                            {
+                                args.iter().skip(1).all(|a| {
+                                    matches!(a, Arg::Own(p) if missing[t.index()]
+                                    [offs[t.index()].0[e.index()].offset(p.index()).index()])
+                                })
                             }
                             _ => false,
                         };
@@ -253,8 +267,9 @@ impl Seal<'_> {
         };
         // An extend of a choice itself, not of its one component (no
         // interface step), is refused when it is outlined again (ADR 0076
-        // §5): its props alias the choice's by position and are not
-        // checked.
+        // §5), and one of a component of another type when it is stamped
+        // (doenet-e0065): its props alias the other's by position and are
+        // not checked.
         #[cfg(debug_assertions)]
         let refused = |t: TemplateId, e: ElemId| -> bool {
             let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
@@ -274,13 +289,11 @@ impl Seal<'_> {
                     None => return false,
                 }
             }
-            matches!(
-                self.templates[rt.index()]
-                    .elems
-                    .get(x.index())
-                    .map(|el| &el.body),
-                Some(Body::Choice(_))
-            )
+            let own = self.templates[t.index()].elems[e.index()].component_type;
+            self.templates[rt.index()]
+                .elems
+                .get(x.index())
+                .is_some_and(|el| matches!(el.body, Body::Choice(_)) || el.component_type != own)
         };
         // A reference to an element boxed after it was planned (a cell
         // with a reference in a layout attribute, ADR 0089) reads the
@@ -383,6 +396,11 @@ struct Types<'s, 'a> {
     walks: HashMap<(TemplateId, RefId), (Walk, bool)>,
     /// What each collect gathers, by (template, element).
     collects: HashMap<(TemplateId, ElemId), Collected>,
+    /// The collects whose items are being found, each reached from the one
+    /// before.
+    gathering: Vec<(TemplateId, ElemId)>,
+    /// The first loop of collects found.
+    collect_loop: Vec<(TemplateId, ElemId)>,
     /// The collects of maths that gather entries of a list of maths, which
     /// are no elements (`collect.list-entries`, #3849).
     math_rows: HashSet<(TemplateId, ElemId)>,
@@ -571,7 +589,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         PortType::Num
                     }
                 }
-                Flow::SymExpr(id, _) => {
+                Flow::SymExpr(id, _) | Flow::WrittenEntry(id) => {
                     if check {
                         self.check_leaves(t, e, *id, true)?;
                     }
@@ -595,9 +613,18 @@ impl<'s, 'a> Types<'s, 'a> {
                     // else a fallback, what both hold (a spreadsheet's cell
                     // typed over from a prefill of references).
                     let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
+                    // A value written over the one planned is of its type (a
+                    // letter drawn, #3861).
+                    let over = matches!(**spec, OpSpec::Vec(VecOp::SequenceWritten));
                     let mut branches = PortType::Num;
                     for (i, a) in args.iter().enumerate() {
                         let ty = self.arg_type(t, e, pi, *a, check)?;
+                        if over {
+                            if i == 0 {
+                                branches = ty;
+                            }
+                            continue;
+                        }
                         if (chooses && i > 0) || shown {
                             branches = branches.join(ty);
                             continue;
@@ -621,7 +648,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     match **spec {
                         OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
                         OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
-                        _ if chooses || shown => branches,
+                        _ if chooses || shown || over => branches,
                         _ => PortType::Num,
                     }
                 }
@@ -822,6 +849,19 @@ impl<'s, 'a> Types<'s, 'a> {
                     bracket: Bracketed::None,
                 }
             }
+            // A vertex's coordinates (`$pg.vertices[2].xs`), a list as a
+            // point's `xs` is (#2989), whose own shape says so.
+            LeafShape::Tuple { .. }
+                if !(self.seal.ar.refs[p.index()].prop)
+                    .is_some_and(|rp| rp.sel.is_list_parts())
+                    && Reader::new(self.seal.dast, self.seal.settled)
+                        .names_coordinates(self.seal.ar, p) =>
+            {
+                LeafShape::List {
+                    width: 1,
+                    bracket: Bracketed::None,
+                }
+            }
             shape => shape,
         };
         // A capped list read whole is always its live entries' value.
@@ -949,7 +989,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         // too, not items.
                         (
                             LeafShape::Live {
-                                bracket: Bracketed::Alone(_),
+                                bracket: Bracketed::Alone(_) | Bracketed::Angled,
                                 ..
                             },
                             _,
@@ -1104,6 +1144,9 @@ impl<'s, 'a> Types<'s, 'a> {
             if !cells.types.is_empty() {
                 cells.types = vec![if then.number {
                     PortType::Math
+                } else if then.hide || then.entry_hide.is_some() {
+                    // An entry's hide: true or false, as 1 or 0.
+                    PortType::Num
                 } else {
                     PortType::Text
                 }];
@@ -1322,6 +1365,16 @@ impl<'s, 'a> Types<'s, 'a> {
                         | crate::components::TextKind::Coords(n, ..),
                     ),
                 ) => match self.seal.view(ct).plan(ce).props.get(n) {
+                    // Made whole where a flag says which brackets (#3428).
+                    _ if ty
+                        .angle_flag(sel, Some(&self.seal.view(ct).plan(ce).props))
+                        .is_some() =>
+                    {
+                        Some(LeafShape::Live {
+                            width: 1,
+                            bracket: Bracketed::Angled,
+                        })
+                    }
                     Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
                         len: byte(*len as usize),
                     }),
@@ -1755,7 +1808,17 @@ impl<'s, 'a> Types<'s, 'a> {
         if let Some(found) = self.collects.get(&key) {
             return found.clone();
         }
+        // One that gathers from itself, or through another, is found as it
+        // is reached again ([`Self::check_collects`]).
+        if let Some(k) = self.gathering.iter().position(|&on| on == key) {
+            if self.collect_loop.is_empty() {
+                self.collect_loop = self.gathering[k..].to_vec();
+            }
+            return Collected::default();
+        }
+        self.gathering.push(key);
         let found = self.collected_uncached(t, e, component_type);
+        self.gathering.pop();
         self.collects.insert(key, found.clone());
         found
     }
@@ -1947,6 +2010,47 @@ impl<'s, 'a> Types<'s, 'a> {
         }
     }
 
+    /// No collect gathers from itself (`<collect name="c" from="$c"/>`, one
+    /// in the group or the repeat it gathers from), nor through another: a
+    /// loop, whose items would hold themselves, marked at each `from`
+    /// written on it and boxing the collects (NAMES-1.7).
+    fn check_collects(&mut self) -> std::result::Result<(), Failure> {
+        for t in self.seal.template_ids() {
+            for e in ElemId::below(self.seal.view(t).elems.len()) {
+                let tpl = self.seal.view(t);
+                let Body::Collect { component_type } = tpl.row(e).body else {
+                    continue;
+                };
+                if tpl.is_box(e) {
+                    continue;
+                }
+                self.collected(t, e, component_type);
+                let on = std::mem::take(&mut self.collect_loop);
+                let Some(&(lt, le)) = on.first() else {
+                    continue;
+                };
+                let mut marks = Vec::new();
+                for &(t, e) in &on {
+                    if let Some(from) = self.seal.view(t).plan(e).from {
+                        marks.push(self.seal.ar.refs[from.index()].node);
+                    }
+                }
+                marks.order();
+                marks.dedup();
+                let nodes = on.iter().map(|&(t, e)| self.row(t, e).node);
+                return Err(Failure {
+                    error: Error::CycleAt {
+                        label: elem_label(self.seal.dast, self.row(lt, le)),
+                        marks,
+                        boxes: nodes.skip(1).collect(),
+                    },
+                    node: Some(self.row(lt, le).node),
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// Every interface name a reference uses holds one kind of value per
     /// prop in every branch, and so does the one component of every option
     /// a whole pick names.
@@ -2007,8 +2111,14 @@ impl<'s, 'a> Types<'s, 'a> {
         };
         // A list's cells sit where its length puts them, another in each
         // branch where the lengths differ.
-        let shape =
-            |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).plan(me).shape(component_type);
+        // A selection of one read as its value is no list.
+        let shape = |m: &(TemplateId, ElemId)| {
+            if ty_of(m) == component_type {
+                self.seal.view(m.0).plan(m.1).shape(component_type)
+            } else {
+                component_type.shape()
+            }
+        };
         let whole = members
             .iter()
             .max_by_key(|m| n_public(m))
@@ -2023,7 +2133,7 @@ impl<'s, 'a> Types<'s, 'a> {
                             let n_m = n_public(m);
                             return match whole.same_cell(n, pi, shape(m), n_m) {
                                 SameCell::At(q) => Some(q).filter(|&q| q < n_m),
-                                SameCell::Past | SameCell::PastHidden => None,
+                                SameCell::Past | SameCell::PastHidden | SameCell::Is(_) => None,
                             };
                         }
                         component_type
@@ -2115,16 +2225,17 @@ impl LegacyCheck {
             LegacyCheck::TextAsNumber(display) => {
                 Error::Unsupported(format!("a text value (${display}) used as a number"))
             }
-            LegacyCheck::TextInMath(display) => {
-                Error::Unsupported(format!("a text value (${display}) inside math"))
-            }
+            LegacyCheck::TextInMath(display) => Error::UnsupportedFor {
+                reason: "textInMath",
+                message: format!("a text value (${display}) inside math"),
+            },
             LegacyCheck::MixedShapes(display) => Error::BadMath {
                 text: display,
-                reason: "a reference inside math names values of different shapes".into(),
+                reason: crate::error::MIXED_SHAPES.into(),
             },
             LegacyCheck::LeafCells(display) => Error::BadMath {
                 text: display,
-                reason: "a reference inside math must name one cell".into(),
+                reason: crate::error::NOT_ONE_CELL.into(),
             },
             LegacyCheck::Cells {
                 component_type,
@@ -2250,7 +2361,7 @@ fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>
 /// `<math>` of it, or an operator over it, is symbolic. A number literal
 /// (`3`, `-2.5`) is not, and text with a reference is decided by its
 /// leaves.
-fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
+pub(in crate::compile) fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
     if let Expr::Operator(args) = ar.arena.get(id) {
         return args.iter().any(|&a| written_math(ar, dast, a));
     }

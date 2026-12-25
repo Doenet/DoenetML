@@ -32,6 +32,7 @@
 //! (`sortByProp`, its spelling in any case), the missing value last.
 
 use super::operands;
+use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentType, EntryKind};
@@ -101,9 +102,6 @@ pub(crate) enum Order {
     /// Drawn at load: a `<shuffle>`'s.
     Drawn,
 }
-
-/// The diagnostic for a `type` that names no reading of bare text.
-pub(crate) const INVALID_TYPE: &str = "cells-invalid-type";
 
 /// What the operands are read as, decided once per element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,6 +211,7 @@ fn component_operands(
 ) -> Result<Option<Vec<RefId>>> {
     use crate::components::types::TypeKind;
     let mut written = Vec::with_capacity(children.len());
+    let mut text = false;
     for piece in children {
         match piece {
             ListPiece::Element(p) => written.push(*p),
@@ -221,12 +220,20 @@ fn component_operands(
                 Some(items) => written.extend(items),
                 None => written.push(*p),
             },
-            _ => return Ok(None),
+            _ => text = true,
         }
     }
     let mut refs = Vec::with_capacity(written.len());
+    // The tags of those with a value, and of content, where both are there.
+    let mut values: Vec<&'static str> = Vec::new();
+    let mut content: Vec<&'static str> = Vec::new();
     for p in written.iter() {
         let ty = ctx.reference_type(*p)?;
+        // Content is no value though it has one to read (an `<m>`'s math).
+        let is_content = ty.is_some_and(is_content);
+        if is_content {
+            content.extend(ty.map(|ty| ty.tag()));
+        }
         let component = ty.is_some_and(|ty| {
             ty.response().is_none()
                 && ty
@@ -241,16 +248,68 @@ fn component_operands(
             || (drawn
                 && ty.is_some_and(|ty| ty.choice_prop().is_some() && ty != ComponentType::Group));
         // A group of several is one component, kept whole (LISTS-2.5).
-        if drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p) {
+        let kept = drawn && ty == Some(ComponentType::Group) && ctx.names_group_of_several(*p);
+        if kept || component && (is_content || ctx.entry_kind(&ListEntry::Ref(*p)).is_none()) {
             refs.push(*p);
-            continue;
+        } else if let Some(kind) = ctx.entry_kind(&ListEntry::Ref(*p)).and_then(ItemType::of) {
+            values.push(kind.named());
         }
-        if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
-            return Ok(None);
+    }
+    if text {
+        values.push("text");
+    }
+    // Components beside an empty list of values, which has its own type
+    // (LISTS-1.8, #4396).
+    if !refs.is_empty() && refs.len() < written.len() {
+        let empty = ctx.empty_list_kinds(children);
+        let empty = empty.into_iter().filter_map(ItemType::of);
+        let empty: Vec<_> = empty.map(ItemType::named).collect();
+        if !empty.is_empty() {
+            values.extend(empty);
+            if content.is_empty() {
+                content.extend(ctx.reference_type(refs[0])?.map(|ty| ty.tag()));
+            }
         }
-        refs.push(*p);
+    }
+    // Content among values: items of more than one type.
+    if !content.is_empty() && !values.is_empty() {
+        let mut kinds = Vec::new();
+        for tag in values.into_iter().chain(content) {
+            let tag = format!("<{tag}>");
+            if !kinds.contains(&tag) {
+                kinds.push(tag);
+            }
+        }
+        return Err(Error::ListKindsMix {
+            tag: ctx.component_type().tag().into(),
+            kinds: kinds.join(", "),
+            args: Box::default(),
+        });
+    }
+    if text || refs.len() < written.len() {
+        return Ok(None);
     }
     Ok((!refs.is_empty()).then_some(refs))
+}
+
+/// Whether `ty` is content (LISTS-2.5), which a sort compares no value of,
+/// though one may be read of it (an `<m>`'s math).
+fn is_content(ty: ComponentType) -> bool {
+    ty.typing()
+        .is_some_and(|t| matches!(t.kind, crate::components::types::TypeKind::Content))
+        && ty.response().is_none()
+        && ty.list_entry().is_none()
+}
+
+/// The error of a `ty` of components without `sortByProp`.
+fn needs_a_prop(ty: ComponentType) -> Error {
+    Error::UnsupportedFor {
+        reason: "sortByProp",
+        message: format!(
+            "a <{}> of components without `sortByProp`: name the prop to sort them by",
+            ty.tag()
+        ),
+    }
 }
 
 /// A `<sort>` or `<shuffle>` of components (LISTS-2.5): no entries of
@@ -278,13 +337,10 @@ fn wire_components(
             .collect(),
         (false, Some(name)) => refs
             .iter()
-            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
-            .collect(),
+            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
+            .collect::<Result<_>>()?,
         (false, None) => {
-            return Err(Error::Unsupported(format!(
-                "a <{}> of components without `sortByProp`: name the prop to sort them by",
-                ty.tag()
-            )));
+            return Err(needs_a_prop(ty));
         }
     };
     if refs.len() > crate::limits::MAX_VEC_IN - 1 {
@@ -355,7 +411,7 @@ pub(crate) const MAX_READ_ITEMS: usize = crate::limits::MAX_WIDE_VEC_IN - 1;
 pub(crate) fn live_operands(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
-) -> (Vec<ListEntry>, Vec<RefId>, bool) {
+) -> (Vec<ListEntry>, Vec<LiveCount>, bool) {
     let (out, counts, trailing, _) = live_operands_of(ctx, entries, true);
     (out, counts, trailing)
 }
@@ -367,7 +423,7 @@ pub(crate) fn live_operands_of(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
     capped: bool,
-) -> (Vec<ListEntry>, Vec<RefId>, bool, Vec<usize>) {
+) -> (Vec<ListEntry>, Vec<LiveCount>, bool, Vec<usize>) {
     let cap = ctx.live_cap();
     let mut out = Vec::with_capacity(entries.len());
     let mut at = Vec::new();
@@ -392,13 +448,13 @@ pub(crate) fn live_operands_of(
                 last = false;
                 continue;
             }
-            counts.push(q);
+            counts.push(LiveCount::of(q));
             at.push(out.len());
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else if let ListEntry::Ref(p) = entry
             && capped
-            && let Some((q, items)) = ctx.capped_items(p, cap)
+            && let Some((q, items)) = ctx.capped_items(p, cap).or_else(|| ctx.piece_items(p, cap))
         {
             // A capped list: its live entries, the rest missing.
             counts.push(q);
@@ -417,14 +473,19 @@ pub(crate) fn live_operands_of(
 /// How many entries are live: the `n` operands other than collections',
 /// and each collection's count, `counts`; NaN when one is past the `cap`
 /// items read of each, so the list shows none rather than some.
-pub(crate) fn live_count(wiring: &mut ElemWiring, cap: usize, n: usize, counts: &[RefId]) -> Port {
+pub(crate) fn live_count(
+    wiring: &mut ElemWiring,
+    cap: usize,
+    n: usize,
+    counts: &[LiveCount],
+) -> Port {
     let read = cap;
     let cap = wiring.hidden(Source::constant(cap as f64));
     let nan = wiring.hidden(Source::constant(NO_VALUE));
     let one = wiring.hidden(Source::constant(1.0));
     let mut total = wiring.hidden(Source::constant(n as f64));
     for &q in counts {
-        let q = wiring.hidden(Source::reference(q));
+        let q = q.port(wiring);
         wiring.caps(q, read, MAX_READ_ITEMS);
         let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, q]));
         let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
@@ -526,12 +587,31 @@ pub(crate) fn wire_order(
             )));
         }
     }
+    let empty = ctx.empty_list_kinds(&how.children);
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
-    let (entries, counts, trailing) = live_operands(ctx, entries);
+    let (entries, counts, trailing, starts) = live_operands_of(ctx, entries, true);
     let n = entries.len();
     let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
+    // Positions of content (an `<m>`), which has no value to sort by.
+    if out == Out::Indices && by_prop.is_none() {
+        for e in &entries {
+            if let ListEntry::Ref(p) = e
+                && ctx.reference_type(*p)?.is_some_and(is_content)
+            {
+                return Err(needs_a_prop(ty));
+            }
+        }
+    }
     let mut ops = operands_of(ctx, entries, pieces)?;
+    // The entries of lists by `value` are what they sort by anyway.
+    let by_prop = by_prop.filter(|name| {
+        !name.eq_ignore_ascii_case("value")
+            || ops.iter().any(|o| match o.entry {
+                ListEntry::Ref(p) => ctx.ref_of_elem(p).is_some(),
+                _ => false,
+            })
+    });
     let converted = how
         .r#type
         .as_deref()
@@ -542,39 +622,49 @@ pub(crate) fn wire_order(
             counts.is_empty() || m != Mode::Math || !matches!(mode_of(ty, &ops), Ok(Mode::Number))
         });
     if converted.is_none() {
-        one_type(ty, &mut ops, written)?;
+        one_type(ty, &mut ops, &empty, written)?;
+    }
+    // A pair written beside a point is a point (#4405).
+    let mut pairs = Vec::new();
+    if !written && ops.iter().any(|o| o.kind == ValueKind::Point) {
+        for (i, o) in ops.iter_mut().enumerate() {
+            if let ListEntry::Text(_, text) = &o.entry
+                && let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
+                && let [GivenPoint::Tuple(xy)] = &points[..]
+            {
+                o.kind = ValueKind::Point;
+                pairs.push((i, xy.clone()));
+            }
+        }
     }
     let mode = match converted {
         Some(mode) => mode,
         None => mode_of(ty, &ops)?,
     };
     // A collection whose count only the run knows: its items are live
-    // entries of a capped list. Numbers alone, whose order puts the
-    // missing value after every number; a `<sortIndices>`'s positions only
+    // entries of a capped list, whose order puts the missing value after
+    // every other; texts only where each is one, as another's text of the
+    // missing value would be a word. A `<sortIndices>`'s positions only
     // where one collection comes last, so a position is its operand's.
-    if !counts.is_empty() && (mode != Mode::Number || (out == Out::Indices && !trailing)) {
+    // Points of two coordinates each, by one of them.
+    let spatial = mode == Mode::Point && of_other_dims(ctx, &ops);
+    let ordered = match mode {
+        Mode::Number => true,
+        Mode::Point => !spatial && by_prop.is_none(),
+        Mode::Text => by_prop.is_none() && all_texts(&ops),
+        Mode::Math | Mode::Boolean => by_prop.is_none(),
+    };
+    if !counts.is_empty() && (!ordered || (out == Out::Indices && !trailing)) {
         return Err(Error::Unsupported(format!(
             "a <{}> of a collection whose count a value gives, beside {}",
             ty.tag(),
-            if mode != Mode::Number {
-                "items that are no numbers: only numbers are ordered so"
+            if !ordered {
+                "`sortByProp`, points of other than two coordinates, or items read as texts that are none"
             } else {
                 "operands after it or another such collection: write one, last"
             }
         )));
     }
-    // Points of other than two coordinates among them (`(3,4,5)`, #2989,
-    // ADR 0137 amended): each entry is its point's value, a math, so it
-    // keeps its own dimension, ordered as points are.
-    let spatial = mode == Mode::Point
-        && ops.iter().any(|o| match o.entry {
-            ListEntry::Ref(p) => ctx
-                .reference_type(p)
-                .ok()
-                .flatten()
-                .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
-            _ => false,
-        });
     let mut wiring = match (out, mode) {
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
         (_, Mode::Point) if spatial => ElemWiring::with_entries(ty, n, EntryKind::Math),
@@ -612,20 +702,35 @@ pub(crate) fn wire_order(
             Mode::Point => {
                 let mut cells = Vec::with_capacity(n);
                 let mut keys = Vec::with_capacity(n);
-                for o in &ops {
-                    let ListEntry::Ref(p) = o.entry else {
-                        unreachable!("a point operand is a reference")
+                // A pair written beside vectors is one too, from the origin.
+                let beside = ops.iter().find_map(|o| match o.entry {
+                    ListEntry::Ref(p) => ctx.ref_of_elem(p),
+                    _ => None,
+                });
+                let from_origin =
+                    by_tail && beside.is_some_and(|v| ctx.ref_prop(v, "tail").is_some());
+                for (i, o) in ops.iter().enumerate() {
+                    let p = match o.entry {
+                        ListEntry::Ref(p) => Some(p),
+                        _ => None,
                     };
-                    let xy = [0, 1].map(|j| wiring.hidden(Source::coord(p, j)));
+                    let xy = match (p, pairs.iter().find(|(k, _)| *k == i)) {
+                        (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
+                        (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
+                        (None, None) => unreachable!("a point operand is a reference or a pair"),
+                    };
                     let key = match by_prop {
                         Some(_) => None,
+                        None if p.is_none() && from_origin => {
+                            Some(wiring.hidden(Source::constant(0.0)))
+                        }
                         None => point_key(ctx, &mut wiring, p, &xy, &by_component, by_tail),
                     };
                     keys.push(key);
                     if spatial {
                         let id = ctx
-                            .entry_math(&ListEntry::Ref(p))
-                            .expect("a reference is math");
+                            .entry_math(&o.entry)
+                            .expect("a reference or a pair is math");
                         cells.push(vec![
                             wiring.hidden(Source::sym_expr(id, crate::program::Post::None)),
                         ]);
@@ -644,47 +749,48 @@ pub(crate) fn wire_order(
         let keys: Vec<Port> = match &by_prop {
             Some(name) => ops
                 .iter()
-                .map(|o| prop_key(ctx, &mut wiring, &o.entry, name))
-                .collect(),
+                .map(|o| prop_key(ctx, &mut wiring, &o.entry, Some(o.kind), name))
+                .collect::<Result<_>>()?,
             None => keys
                 .into_iter()
                 .map(|k| k.unwrap_or_else(|| wiring.hidden(Source::constant(NO_VALUE))))
                 .collect(),
         };
-        let drawn = out == Out::Shuffled;
-        let mut order = order_ports(&mut wiring, drawn, &keys);
-        // A shuffle of live entries: those drawn holding a value first, in
-        // the order drawn (a sort's order puts the missing value last).
-        if drawn && !counts.is_empty() {
-            let zero = wiring.hidden(Source::constant(0.0));
-            let keys: Vec<Port> = order
-                .iter()
-                .enumerate()
-                .map(|(i, &o)| {
-                    let mut args = vec![o];
-                    args.extend(cells.iter().map(|c| c[0]));
-                    let v = wiring.hidden(Source::computed(
-                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
-                        args,
+        let mut keys = keys;
+        if mode == Mode::Point {
+            // A blank point comes before what is past the end of its list.
+            for (&q, &at) in counts.iter().zip(&starts) {
+                let q = q.port(&mut wiring);
+                let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                for (j, key) in keys[at..at + ctx.live_cap()].iter_mut().enumerate() {
+                    let k = wiring.hidden(Source::constant((j + 1) as f64));
+                    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![q, k]));
+                    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, over, 1.0));
+                    *key = wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: 2 }),
+                        vec![pick, *key, missing],
                     ));
-                    let z = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, v]));
-                    let k = wiring.hidden(Source::constant((i + 1) as f64));
-                    wiring.hidden(Source::computed(OpSpec::Add, vec![k, z]))
-                })
-                .collect();
-            let packed = order_ports(&mut wiring, false, &keys);
-            order = packed
-                .iter()
-                .map(|&o| {
-                    let mut args = vec![o];
-                    args.extend(order.iter().copied());
-                    wiring.hidden(Source::computed(
-                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
-                        args,
-                    ))
-                })
-                .collect();
+                }
+            }
         }
+        let drawn = out == Out::Shuffled;
+        let order = if drawn && !counts.is_empty() {
+            // Those within their collection's count first, in the order
+            // drawn: one past it comes after every number drawn.
+            let cap = ctx.live_cap();
+            let mut keys = live_draws(&mut wiring, n, cap, &starts);
+            for (&q, &at) in counts.iter().zip(&starts) {
+                let q = q.port(&mut wiring);
+                for (j, key) in keys[at..at + cap].iter_mut().enumerate() {
+                    let k = wiring.hidden(Source::constant((j + 1) as f64));
+                    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![q, k]));
+                    *key = wiring.hidden(Source::computed(OpSpec::Add, vec![*key, over]));
+                }
+            }
+            order_ports(&mut wiring, false, &keys)
+        } else {
+            order_ports(&mut wiring, drawn, &keys)
+        };
         if !counts.is_empty() {
             let live = {
                 let cap = ctx.live_cap();
@@ -803,6 +909,26 @@ pub(crate) fn wire_order(
     Ok((wiring, live_len))
 }
 
+/// Whether points of other than two coordinates are among `ops` (`(3,4,5)`,
+/// #2989, ADR 0137 amended): each entry is its point's value, a math, so it
+/// keeps its own dimension, ordered as points are.
+fn of_other_dims(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand]) -> bool {
+    ops.iter().any(|o| match o.entry {
+        ListEntry::Ref(p) => ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
+        _ => false,
+    })
+}
+
+/// Whether each of `ops` is a text as it is, none made one.
+pub(crate) fn all_texts(ops: &[Operand]) -> bool {
+    ops.iter()
+        .all(|o| o.blank || o.kind == ValueKind::Text || matches!(o.entry, ListEntry::Text(..)))
+}
+
 /// The type a `<sort>` or `<shuffle>` compares by, for LISTS-2.5: a number
 /// and a math are one (LISTS-2.5), a point and a vector one (a vector is read
 /// by its displacement).
@@ -840,14 +966,25 @@ impl ItemType {
 /// read as the type of the components beside it, so it changes `ops`
 /// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
 /// maths); when `type` is `written`, the pieces have that type and count
-/// among the types.
-pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
+/// among the types. With none written, so does what each list with no
+/// entries among them is of (`empty`, `PlanCtx::empty_list_kinds`).
+pub(crate) fn one_type(
+    ty: ComponentType,
+    ops: &mut [Operand],
+    empty: &[ValueKind],
+    written: bool,
+) -> Result<()> {
     let mut types: Vec<ItemType> = Vec::new();
     for o in ops.iter() {
         let counts = !o.blank && (written || !matches!(o.entry, ListEntry::Text(..)));
         if let Some(t) = ItemType::of(o.kind).filter(|_| counts)
             && !types.contains(&t)
         {
+            types.push(t);
+        }
+    }
+    for t in empty.iter().filter_map(|&k| ItemType::of(k)) {
+        if !written && !types.contains(&t) {
             types.push(t);
         }
     }
@@ -864,7 +1001,8 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
                     ItemType::Number => ValueKind::Math,
                     ItemType::Text => ValueKind::Text,
                     ItemType::Boolean => ValueKind::Boolean,
-                    // A piece of text is no point: `mode_of` refuses it.
+                    // Its reader takes a pair as one; `mode_of` refuses
+                    // other text.
                     ItemType::Point => return Ok(()),
                 };
                 for o in ops.iter_mut() {
@@ -882,6 +1020,8 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
                 .map(|t| format!("<{}>", t.named()))
                 .collect::<Vec<_>>()
                 .join(", "),
+            // The kinds are of the values compared, not the components'.
+            args: Box::default(),
         }),
     }
 }
@@ -947,13 +1087,11 @@ pub(crate) fn pieces_of(
         Some(t) if t == "boolean" => Pieces::Boolean,
         other => {
             if let Some(t) = other {
-                let tag = ctx.component_type().tag();
-                ctx.warn(
-                    INVALID_TYPE,
-                    &format!(
-                        "Invalid type {t} for {tag} component: reading the values as though no type had been given"
-                    ),
-                );
+                ctx.error_not_boxing(&Error::BadKeyword {
+                    attr: "type".into(),
+                    text: t,
+                    allowed: "number, math, text, boolean".into(),
+                });
             }
             let all_numbers = entries.iter().all(|e| match e {
                 ListEntry::Text(_, text) => {
@@ -1022,9 +1160,10 @@ pub(crate) fn operands_of(
                     None => ValueKind::Number,
                 },
                 Some(ValueKind::List) => {
-                    return Err(Error::Unsupported(format!(
+                    let error = Error::Unsupported(format!(
                         "a whole list as one operand of a <{tag}>: its entries are not spliced"
-                    )));
+                    ));
+                    return Err(ctx.need_live_lists(*p, error));
                 }
                 Some(k) => k,
             },
@@ -1040,14 +1179,15 @@ pub(crate) fn operands_of(
     Ok(ops)
 }
 
-/// The cell a point operand `p` (coordinates `xy`) is compared by: its
+/// The cell a point operand (coordinates `xy`; `p` where it is a reference,
+/// not a pair written) is compared by: its
 /// coordinate `component` (1-based), or its tail's when `tail` and it has
 /// one; None when it has no such coordinate, which compares as the
 /// missing value.
 fn point_key(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    p: RefId,
+    p: Option<RefId>,
     xy: &[Port; 2],
     component: &Source,
     tail: bool,
@@ -1055,7 +1195,7 @@ fn point_key(
     // The reference names the vector's displacement; its tail is the
     // vector's `tail`.
     let tail_of = tail
-        .then(|| ctx.ref_of_elem(p))
+        .then(|| ctx.ref_of_elem(p?))
         .flatten()
         .and_then(|v| ctx.ref_prop(v, "tail"));
     let mut coord = |j: usize| match tail_of {
@@ -1080,18 +1220,67 @@ fn point_key(
     }
 }
 
-/// The cell operand `e` is compared by under `sortByProp="name"`: its
+/// The cell operand `e`, of kind `kind`, is compared by under `sortByProp="name"`: its
 /// prop of that name when it names an element that has one cell so
-/// called, else the missing value.
-fn prop_key(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, e: &ListEntry, name: &str) -> Port {
-    let q = match e {
-        ListEntry::Ref(p) => ctx.ref_of_elem(*p).and_then(|v| ctx.ref_prop(v, name)),
-        _ => None,
+/// called, else the missing value. An entry of a list has its value, or a
+/// point's coordinates; by another prop it is refused, not left as it was
+/// written.
+fn prop_key(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    e: &ListEntry,
+    kind: Option<ValueKind>,
+    name: &str,
+) -> Result<Port> {
+    let missing = |wiring: &mut ElemWiring| Ok(wiring.hidden(Source::constant(NO_VALUE)));
+    let ListEntry::Ref(p) = *e else {
+        return missing(wiring);
     };
-    match q {
-        Some(q) if ctx.ref_cells(q) == Some(1) => wiring.hidden(Source::reference(q)),
-        _ => wiring.hidden(Source::constant(NO_VALUE)),
+    if let Some(v) = ctx.ref_of_elem(p) {
+        return match ctx.ref_prop(v, name) {
+            Some(q) if ctx.ref_cells(q) == Some(1) => Ok(wiring.hidden(Source::reference(q))),
+            _ => missing(wiring),
+        };
     }
+    let Some((kind, ty)) = kind.and_then(|k| Some((k, component_of(k)?))) else {
+        return missing(wiring);
+    };
+    let is = |prop: &str| prop.eq_ignore_ascii_case(name);
+    if kind == ValueKind::Point
+        && let Some(j) = ["x", "y"].iter().position(|c| is(c))
+    {
+        return Ok(wiring.hidden(Source::coord(p, j)));
+    }
+    if kind == ValueKind::Number && is("value") {
+        return Ok(wiring.hidden(Source::reference(p)));
+    }
+    if kind == ValueKind::Math
+        && is("number")
+        && let Some(id) = ctx.entry_math(e)
+    {
+        let m = wiring.hidden(Source::sym_expr(id, Post::None));
+        return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![m])));
+    }
+    if ty.prop_defs().iter().any(|d| is(d.name)) {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of the entries of a list of <{}>s by `sortByProp=\"{name}\"`",
+            ctx.component_type().tag(),
+            ty.tag()
+        )));
+    }
+    missing(wiring)
+}
+
+/// The component an entry of kind `kind` of a list is.
+fn component_of(kind: ValueKind) -> Option<ComponentType> {
+    Some(match kind {
+        ValueKind::Number => ComponentType::Number,
+        ValueKind::Math => ComponentType::Math,
+        ValueKind::Text => ComponentType::Text,
+        ValueKind::Boolean => ComponentType::Boolean,
+        ValueKind::Point => ComponentType::Point,
+        _ => return None,
+    })
 }
 
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
@@ -1107,12 +1296,7 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
         };
         let ty = match (elem, o.kind) {
             (Some(q), _) => ctx.ref_elem_type(q),
-            (None, ValueKind::Number) => Some(ComponentType::Number),
-            (None, ValueKind::Math) => Some(ComponentType::Math),
-            (None, ValueKind::Text) => Some(ComponentType::Text),
-            (None, ValueKind::Boolean) => Some(ComponentType::Boolean),
-            (None, ValueKind::Point) => Some(ComponentType::Point),
-            (None, _) => None,
+            (None, kind) => component_of(kind),
         };
         let has = match (elem, ty) {
             (_, None) => true,
@@ -1276,19 +1460,56 @@ fn text_of(booleans: bool) -> OpSpec {
     })
 }
 
+/// What decides the order a shuffle draws: how many operands there are,
+/// which the children give, and how bare text splits into them.
+const SHUFFLE_DRAW: DrawOn = DrawOn {
+    attrs: &[attr::r#type],
+    children: true,
+    resample: None,
+};
+
+/// A number drawn for each of a live shuffle's `n` operands, by which they
+/// are ordered: of the `cap` items of each collection, which start at
+/// `starts`, and of the operands beside them. An item's number depends on
+/// its collection and its place there, not on `cap`: the document compiled
+/// to read more items orders those it had alike (#3847).
+fn live_draws(wiring: &mut ElemWiring, n: usize, cap: usize, starts: &[usize]) -> Vec<Port> {
+    let bounds = [0.0, 1.0].map(|v| wiring.hidden(Source::constant(v)));
+    let stream = |wiring: &mut ElemWiring, seed: Port, n: usize| {
+        let op = VecOp::Draws {
+            dist: crate::program::Dist::Uniform,
+            n: byte(n),
+            n_exclude: 0,
+            counted: false,
+        };
+        wiring.hidden_vector(op, vec![seed, bounds[0], bounds[1]])
+    };
+    let draw = wiring.draw(SHUFFLE_DRAW);
+    // A seed for each collection and one for what is beside them, none of
+    // them the draw, which is the first of its own stream.
+    let seeds = stream(wiring, draw, starts.len() + 2);
+    let beside = n - starts.len() * cap;
+    let mut others = match beside {
+        0 => Vec::new(),
+        _ => stream(wiring, seeds[1], beside),
+    }
+    .into_iter();
+    let mut out = Vec::with_capacity(n);
+    for (&at, &seed) in starts.iter().zip(&seeds[2..]) {
+        out.extend(others.by_ref().take(at - out.len()));
+        out.extend(stream(wiring, seed, cap));
+    }
+    out.extend(others);
+    out
+}
+
 /// The order port: a hidden port per position, holding the 1-based
 /// operand that comes there. A sort compares the operands' keys; a
 /// shuffle shuffles the positions by a draw, a scope constant.
 fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port> {
     let n = keys.len();
     let spec = if drawn {
-        // What decides the order drawn: how many operands there are,
-        // which the children give, and how bare text splits into them.
-        let draw = wiring.draw(DrawOn {
-            attrs: &[attr::r#type],
-            children: true,
-            resample: None,
-        });
+        let draw = wiring.draw(SHUFFLE_DRAW);
         let mut args = vec![draw];
         args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));
         let head = wiring.hidden(Source::computed(

@@ -274,22 +274,15 @@ function gated(
             : { kind: "none" };
 }
 
-/** A polygon's reflection across the vertical line through the mean of
- * its vertices, every vertex asked for as one point group, as the current
- * core's reflectPolygon; nothing while `allowReflection` is false. */
-const reflect: Resolver = (t, c) => {
-    if (!allows(t, c, "allowReflection")) return { kind: "none" };
-    const vertices = listPoints(t, c);
-    if (vertices.length === 0) return { kind: "none" };
-    const xs = vertices.map(([x]) => t.value(x));
-    const mean = xs.reduce((a, x) => a + x, 0) / xs.length;
-    return movePoints(
-        vertices.map(([x, y], i): [Point, Point] => [
-            [x, y],
-            [2 * mean - xs[i], t.value(y)],
-        ]),
-    );
-};
+/** A shape's reflection: the core's own action (polygon.reflect,
+ * polyline.reflect), which mirrors the vertices across the vertical line
+ * through their mean, through a rigid shape's inputs too, and refuses
+ * while `allowReflection` is false. Each vertex asked for here would run
+ * a rigid shape's drag instead, which fits a rigid motion, and a mirror
+ * is none. */
+function reflect(action: "reflectPolygon" | "reflectPolyline"): Resolver {
+    return (_t, c) => ({ kind: "act", component: c, action });
+}
 
 /** A polygon's drag: as many parts as `pointCoords` names. */
 function polygonDrag(resolver: Resolver): Resolver {
@@ -498,14 +491,14 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
-        reflectPolygon: reflect,
+        reflectPolygon: reflect("reflectPolygon"),
     },
     // A polygon that is not closed (ADR 0075).
     polyline: {
         movePolyline: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
-        reflectPolyline: reflect,
+        reflectPolyline: reflect("reflectPolyline"),
     },
     // A ray's and a vector's drag asks for both points, the one not dragged
     // where it is, as the current core's moveRay and moveVector keep it.
@@ -591,7 +584,7 @@ export const RENDERER_ACTIONS: Record<string, Record<string, Resolver>> = {
         movePolygon: polygonDrag((t, c, { pointCoords }) =>
             movePoints(vertexMoves(listPoints(t, c), pointCoords)),
         ),
-        reflectPolygon: reflect,
+        reflectPolygon: reflect("reflectPolygon"),
     },
     // The core snaps and clamps (ADR 0003): a slider of values written in
     // it takes the value on what it is moved to, which its value is the
@@ -1286,7 +1279,7 @@ function coreActs(names: string[]): Record<string, Resolver> {
 /** A value's drag in a graph, as the current core's `moveText`, `moveMath`,
  * `moveNumber` and `moveImage`: its anchor, a point (`anchorX`,
  * `anchorY`), for every type that has one. */
-const ANCHOR_MOVES = new Set([
+export const ANCHOR_MOVES = new Set([
     "moveText",
     "moveMath",
     "moveNumber",
@@ -1378,7 +1371,7 @@ export function withValueChanged(
 /** The place written (from 1) of what a matching shows at `slot` (from 1),
  * by `order`, its place written for each place shown; none for a slot out
  * of range or an order not known. */
-function writtenPlace(
+export function writtenPlace(
     order: number[] | null,
     slot: unknown,
 ): number | undefined {

@@ -3,8 +3,8 @@
 //! is in the copied part naming that referent's clone. A reference whose
 //! referent is outside keeps it.
 
-use super::Planning;
-use crate::compile::read::{Rewriter, enters_template};
+use super::{Placing, Planning};
+use crate::compile::read::{Rewriter, enters_template, respelled};
 use crate::compile::*;
 
 /// The rewrite of what an original's planning made into its clone's: each
@@ -93,8 +93,16 @@ impl<'a> Remap<'a> {
         for k in 0..self.steps.len() {
             q = self.step(ar, k, q);
         }
+        if q != p {
+            ar.read_as(q, p);
+        }
         self.refs.insert(p, q);
         q
+    }
+
+    /// `refs` name what they name in the clone's template already.
+    fn keep(&mut self, refs: &[RefId]) {
+        self.refs.extend(refs.iter().map(|&p| (p, p)));
     }
 
     /// Reference `p` through copy `k` of the steps.
@@ -121,8 +129,10 @@ impl<'a> Remap<'a> {
             let Step::Elem(x) = plan.steps[i] else {
                 unreachable!("an element step")
             };
-            let mut steps = vec![Step::Elem(self.steps[k].elems[&x])];
+            let y = self.steps[k].elems[&x];
+            let mut steps = vec![Step::Elem(y)];
             steps.extend(plan.steps.drain(i + 1..));
+            self.choice_names(k, x, y, &mut steps);
             plan.steps = steps;
             for st in &mut plan.steps {
                 if let Step::Iter(ip) | Step::Item(_, ip) = st {
@@ -136,11 +146,13 @@ impl<'a> Remap<'a> {
         }
         let mut changed = false;
         let mut here = plan.hops == 0;
+        let mut choices = Vec::new();
         for st in &mut plan.steps {
             match st {
                 Step::Elem(x) if here => {
                     if let Some(&y) = self.steps[k].elems.get(x) {
                         changed = true;
+                        choices.push((*x, y));
                         *x = y;
                     }
                 }
@@ -153,10 +165,31 @@ impl<'a> Remap<'a> {
                 here = false;
             }
         }
+        for (x, y) in choices {
+            self.choice_names(k, x, y, &mut plan.steps);
+        }
         for entry in &mut plan.entries {
             changed |= self.index(ar, k, &mut entry.index);
         }
         if changed { ar.push_ref(plan) } else { p }
+    }
+
+    /// A name read of choice `x` in `steps` (`$W`, one a
+    /// `<conditionalContent>`'s case holds) is read of its clone `y`,
+    /// through copy `k`.
+    fn choice_names(&self, k: usize, x: ElemId, y: ElemId, steps: &mut [Step]) {
+        let CopyMap { from, to, .. } = self.steps[k];
+        let (Some(original), Some(clone)) = (self.rd.choice_at(from, x), self.rd.choice_at(to, y))
+        else {
+            return;
+        };
+        for st in steps {
+            if let Step::Iface(cid, _) = st
+                && *cid == original
+            {
+                *cid = clone;
+            }
+        }
     }
 
     /// An index's cells rewritten through copy `k`; whether one changed.
@@ -243,26 +276,8 @@ impl<'a> Remap<'a> {
     /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
     /// the plan rewritten; None when none changes.
     fn spelled(&mut self, ar: &mut Arenas, text: &str) -> Option<String> {
-        let mut out = String::with_capacity(text.len());
-        let mut changed = false;
-        let mut rest = text;
-        while let Some(i) = rest.find("cellN") {
-            let (before, after) = rest.split_at(i + "cellN".len());
-            out.push_str(before);
-            let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-            let (n, tail) = after.split_at(digits);
-            match n.parse::<usize>() {
-                Ok(k) if k < ar.refs.len() => {
-                    let q = self.reference(ar, RefId::from_index(k));
-                    changed |= q.index() != k;
-                    out.push_str(&q.index().to_string());
-                }
-                _ => out.push_str(n),
-            }
-            rest = tail;
-        }
-        out.push_str(rest);
-        changed.then_some(out)
+        let out = respelled(ar, text, &mut |ar, p| self.reference(ar, p));
+        (out != text).then_some(out)
     }
 
     /// Expressions `args` rewritten, when one changes.
@@ -319,6 +334,7 @@ impl<'a> Remap<'a> {
                 | Flow::Symbol(id)
                 | Flow::MathHandle(id, _)
                 | Flow::MathEntry(id)
+                | Flow::WrittenEntry(id)
                 | Flow::MathValue(id)
                 | Flow::SymExpr(id, _)
                 | Flow::MathWritten(id, _) => *id = self.expr(ar, *id),
@@ -335,15 +351,20 @@ impl<'a> Remap<'a> {
         }
     }
 
-    /// A record of the original's, as read by the clone.
-    pub(super) fn record(&mut self, ar: &mut Arenas, mut r: record::Record) -> record::Record {
+    /// A record of the original's, as read by the clone, and whether it
+    /// lost content ([`record::Record::rebase`]).
+    pub(super) fn record(
+        &mut self,
+        ar: &mut Arenas,
+        mut r: record::Record,
+    ) -> (record::Record, record::Lost) {
         let same_template = self.steps.iter().all(|m| m.path.is_none());
-        r.rebase(&mut Rewrite {
+        let lost = r.rebase(&mut Rewrite {
             remap: self,
             ar,
             same_template,
         });
-        r
+        (r, lost)
     }
 
     /// An element's plan, rewritten.
@@ -361,6 +382,9 @@ impl<'a> Remap<'a> {
                 *p = self.reference(ar, *p);
             }
         }
+        for p in plan.piece_of_mut().iter_mut().flatten() {
+            *p = self.reference(ar, *p);
+        }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
         }
@@ -370,6 +394,7 @@ impl<'a> Remap<'a> {
                 EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
+                EntryOf::MayBeNone => Some((k, EntryOf::MayBeNone)),
                 EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
                 EntryOf::Operand(p) => Some((k, EntryOf::Operand(self.reference(ar, p)))),
             })
@@ -398,9 +423,9 @@ impl Rewriter for Rewrite<'_, '_> {
         *id = self.remap.expr(self.ar, *id);
     }
 
-    fn text_only(&self, nodes: &[NodeId]) -> bool {
+    fn no_elements(&self, nodes: &[NodeId]) -> bool {
         let d = self.remap.rd.dast;
-        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+        nodes.iter().all(|&n| d.kind(n) != NodeKind::Element)
     }
 
     fn same_template(&self) -> bool {
@@ -418,8 +443,17 @@ impl Planning<'_> {
     /// one for one. One in another template is read through the path that
     /// names it.
     fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
-        let Some(&((mut ft, mut from), _)) = self.clones.of.get(&(t, to)) else {
-            return;
+        // A copy written in the source (`plan_with_extend`), of what is in
+        // another template, is of what its path names.
+        let (mut ft, mut from) = match self.clones.of.get(&(t, to)) {
+            Some(&(of, _)) => of,
+            None => match (self.rd.own_row(t, to).extend)
+                .and_then(|p| self.rd.static_target(&self.ar, t, p))
+                .filter(|&(ft, _)| ft != t)
+            {
+                Some(of) => of,
+                None => return,
+            },
         };
         while ft == t {
             let row = self.rd.own_row(t, from);
@@ -483,9 +517,16 @@ impl Planning<'_> {
         (wt, w): (TemplateId, ElemId),
         maps: Vec<CopyMap>,
     ) {
-        // What an owner plans, its clone's planning gives; a box is read
-        // as one by the clone, which linking boxes.
-        if self.rd.own_row(t, ne).planned_as.def().flags.owned || self.tables[wt.index()].is_box(w)
+        // What an owner plans, its clone's planning gives, as an answer's
+        // does the choice input its `<choice>`s are sugar for (ADR 0088);
+        // a box is read as one by the clone, which linking boxes.
+        let made = {
+            let row = self.rd.own_row(wt, w);
+            row.node == NodeId::NONE && row.component_type.plays(Role::ImplicitChoiceInput)
+        };
+        if made
+            || self.rd.own_row(t, ne).planned_as.def().flags.owned
+            || self.tables[wt.index()].is_box(w)
         {
             return;
         }
@@ -520,6 +561,11 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
+        let outer = self.placing.replace(Placing {
+            original: (wt, w),
+            clone: (t, ne),
+            refs: Vec::new(),
+        });
         let mut r = self.plan_elem_body(wt, w);
         // An owned element its owner leaves to plan itself (a bare
         // `<when>` in an answer, read as a boolean, #4591) is planned
@@ -533,6 +579,9 @@ impl Planning<'_> {
             {
                 r = self.plan_elem_body(wt, x);
             }
+        }
+        if let Some(placed) = std::mem::replace(&mut self.placing, outer) {
+            remap.keep(&placed.refs);
         }
         let produced: Vec<ElemPlan> = under
             .iter()

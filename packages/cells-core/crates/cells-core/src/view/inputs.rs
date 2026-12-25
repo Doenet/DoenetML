@@ -8,19 +8,21 @@ use serde_json::Value;
 use crate::dast::NodeId;
 use crate::document::{Child, CompIdx, Document};
 
-use super::elements::Props;
+use super::elements::{Props, props};
 use super::read::{
-    Reader, children_of_type, flag, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+    BLANK, Reader, children_of_type, described_by, hidden_by_hide, is_tag, kept_child, list_cells,
+    prop_cell,
 };
-use super::values::{is_display_math, js_number};
+use super::values::{embedded_input, is_display_math};
 
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
     let label = label(r, c);
+    let has_latex = label_has_latex(&label);
     let mut out = props([
         ("clickAction", click.into()),
         ("label", label.into()),
-        ("labelHasLatex", false.into()),
+        ("labelHasLatex", has_latex.into()),
         ("disabled", r.bool(c, "disabled").into()),
         // The style DoenetViewer fills it with (its `highContrastColor`).
         ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
@@ -47,8 +49,14 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Written `inline`, it flows with the sentence whatever input it holds,
     // as the current core's answer does (answerChecksTag: an inline answer
     // holding a block choice input).
-    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    out.insert("inline".into(), flag_through(r.doc, c, "inline").into());
     out
+}
+
+/// Flag `name` as written on `c`, else on what it shows again: an extend
+/// or a copy is drawn as its source is, unless it says otherwise.
+fn flag_through(doc: &Document, c: CompIdx, name: &str) -> bool {
+    super::graph::flag_or(doc, c, name, false)
 }
 
 /// The label an answer's button shows where correctness is hidden: its
@@ -58,8 +66,8 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 /// hiding correctness (a display flag) wants the other default.
 fn no_correctness_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     let label = r.text(c, "submitLabel");
-    let written = r.doc.attr_text(c, "submitLabel").is_some()
-        || r.doc.attr_text(c, "submitLabelNoCorrectness").is_some();
+    let written = r.doc.attr_through(c, "submitLabel").is_some()
+        || r.doc.attr_through(c, "submitLabelNoCorrectness").is_some();
     if !written && label == r.word("answer-submit-label", "Check Work") {
         r.word("answer-submit-label-no-correctness", "Submit Response")
     } else {
@@ -101,11 +109,11 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ),
         (
             "forceFullCheckWorkButton",
-            flag(r.doc, c, "forceFullCheckWorkButton").into(),
+            flag_through(r.doc, c, "forceFullCheckWorkButton").into(),
         ),
         (
             "forceSmallCheckWorkButton",
-            flag(r.doc, c, "forceSmallCheckWorkButton").into(),
+            flag_through(r.doc, c, "forceSmallCheckWorkButton").into(),
         ),
     ])
 }
@@ -128,7 +136,13 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // The values written in it (slider.items), in order, and where it is
     // among them, from 0 (where among its steps, for a slider of `from`,
     // `to` and `step`, which has none).
-    let items = super::matching::sequence(r, c, "items");
+    // Of a range, its values are the renderer's own, from its from, to and
+    // step, and no cells of a pruned load.
+    let items = if r.doc.component_type(c).item_child().is_some() {
+        super::matching::sequence(r, c, "items")
+    } else {
+        Vec::new()
+    };
     let doc = r.doc;
     let items: serde_json::Value = if texts {
         items
@@ -214,6 +228,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             Some(r.md_latex(k))
         } else if is_tag(r.doc, k, "math") {
             Some(r.math_latex(k))
+        } else if matches!(
+            r.doc.component_type(k).text_kind(),
+            Some(crate::components::TextKind::Text(_))
+        ) {
+            // A text's, as it is (`prefillLatex="$ti"`).
+            Some(r.text(k, "value"))
         } else {
             None
         }
@@ -250,6 +270,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
         d
     };
+    // Its box, and its LaTeX, leave a blank empty for the reader to fill
+    // (`()/x`), as an editor holds it.
+    let in_box = crate::sym::Display {
+        show_blanks: false,
+        ..display
+    };
     let editing = prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
         let v = r.cell(cell);
         !v.is_nan() && v.to_bits() != handle.to_bits()
@@ -269,19 +295,24 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             typed if !typed.is_empty() => (typed.clone(), typed),
             _ => (
                 r.doc.display_plain_text(cell, &display),
-                r.doc.display_latex(cell, &display),
+                r.doc.display_latex(cell, &in_box),
             ),
         },
         (_, Some(cell)) if !handle.is_nan() => (
             r.doc.display_plain_text(cell, &display),
-            r.doc.display_latex(cell, &display),
+            r.doc.display_latex(cell, &in_box),
         ),
         // NaN shows an empty box, unless `hideNaN` is false (#2996).
         _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {
             ("NaN".to_string(), "NaN".to_string())
         }
         _ if value.is_nan() => (String::new(), String::new()),
-        _ => (js_number(value), js_number(value)),
+        // Bound to a number: rounded as its own display settings ask, as
+        // a math is (mathInput.display).
+        _ => (
+            display.number_text(value),
+            r.number_shown_latex(value, &in_box),
+        ),
     };
     // Why the LaTeX typed did not parse, shown in its preview
     // (CORE-REQUESTS row 37).
@@ -414,7 +445,10 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = props([
         ("immediateValue", r.bool(c, "value").into()),
-        ("asToggleButton", flag(r.doc, c, "asToggleButton").into()),
+        (
+            "asToggleButton",
+            flag_through(r.doc, c, "asToggleButton").into(),
+        ),
     ]);
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
@@ -432,13 +466,8 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "selectMultiple".into(),
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
-    // The choice input an answer made takes the answer's `inline`.
-    let made_by = (r.doc.components.dast_node[c.index()] == NodeId::NONE)
-        .then(|| r.doc.parent(c))
-        .flatten()
-        .filter(|&a| r.doc.component_type(a).tag() == "answer");
-    let inline = flag(r.doc, c, "inline") || made_by.is_some_and(|a| flag(r.doc, a, "inline"));
-    out.insert("inline".into(), inline.into());
+    // Its own, its source's or its answer's (choiceInput.inline).
+    out.insert("inline".into(), r.bool(c, "inline").into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,
@@ -463,11 +492,17 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out.insert("choiceTexts".into(), texts.into());
     out.insert(
         "placeHolder".into(),
-        r.doc.attr_text(c, "placeHolder").unwrap_or_default().into(),
+        r.doc
+            .attr_through(c, "placeHolder")
+            .unwrap_or_default()
+            .into(),
     );
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
-    out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
+    out.insert(
+        "choiceOrder".into(),
+        (1..=shown.len()).collect::<Vec<usize>>().into(),
+    );
     // A disabled choice is drawn disabled (choiceInput.choice-disabled).
     let disabled: Vec<bool> = shown.iter().map(|&k| r.bool(k, "disabled")).collect();
     out.insert("choicesDisabled".into(), disabled.into());
@@ -478,15 +513,31 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
-/// The places selected among `n` choices: the selected indices, as many
-/// as are live, or the one selected index.
+/// The places selected among the choices of `c`: the selected indices, as
+/// many as are live, or the one selected index.
 pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
-    if r.num(c, "selectMultiple") == 1.0 {
-        let cells = list_cells(r.doc, c).to_vec();
+    places(r.doc, c, n, |cell| r.cell(cell))
+}
+
+/// [`selected_places`], read outside a view.
+pub(crate) fn selected_index_places(doc: &Document, c: CompIdx) -> Vec<f64> {
+    let n = children_of_type(doc, choice_source(doc, c), "choice").len();
+    places(doc, c, n, |cell| doc.cells[cell.index()])
+}
+
+fn places(
+    doc: &Document,
+    c: CompIdx,
+    n: usize,
+    mut read: impl FnMut(crate::document::CellIdx) -> f64,
+) -> Vec<f64> {
+    let mut num = |name: &str| prop_cell(doc, c, name).map_or(f64::NAN, &mut read);
+    if num("selectMultiple") == 1.0 {
+        let count = num("numSelectedIndices");
+        let cells = list_cells(doc, c);
         if cells.len() < 3 * n {
             return Vec::new();
         }
-        let count = r.num(c, "numSelectedIndices");
         let live = if count.fract() == 0.0 && count.is_finite() {
             (count.max(0.0) as usize).min(n)
         } else {
@@ -496,10 +547,10 @@ pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f
             .get(n..n + live)
             .unwrap_or(&[])
             .iter()
-            .map(|&cell| r.cell(cell))
+            .map(|&cell| read(cell))
             .collect();
     }
-    let selected = r.num(c, "selectedIndex");
+    let selected = num("selectedIndex");
     if selected.fract() == 0.0 && selected >= 1.0 {
         vec![selected]
     } else {
@@ -531,7 +582,7 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // is colored once it was just submitted (#3877).
     if let Some(at) = checking_container(r, a)
         && !doc
-            .attr_text(at, "colorAnswersSeparately")
+            .attr_through(at, "colorAnswersSeparately")
             .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
     {
         let for_check_work = r.num(at, "creditAchievedForCheckWork");
@@ -601,6 +652,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             Some(r.text(c, "labelPosition"))
         };
     let text = label(r, c);
+    let labeled = !text.trim().is_empty();
     // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122).
     out.insert("disabled".into(), r.bool(c, "disabled").into());
     out.insert("labelHasLatex".into(), label_has_latex(&text).into());
@@ -623,15 +675,18 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "labelPosition".into(),
         (if position == "start" { "start" } else { "end" }).into(),
     );
-    out.insert(
-        "shortDescription".into(),
-        input_short_description(r, c).into(),
-    );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
     // Read through the reader, so the input is described again when it
     // changes, as its own label is.
     let (external, element) = external_label(r, c);
+    let mut description = input_short_description(r, c);
+    // With no name of its own, one written in an equation is named by it:
+    // a label written apart would lose to a description (#4410).
+    if description.trim().is_empty() && !labeled && element.is_none() && external.is_empty() {
+        description = equation_around(r, c);
+    }
+    out.insert("shortDescription".into(), description.into());
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
     }
@@ -653,9 +708,15 @@ fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         .filter(|&parent| is_tag(doc, parent, "answer"))
 }
 
+/// Whether `c` is written in a `<setup>`, where it is never drawn.
+fn in_setup(doc: &Document, c: CompIdx) -> bool {
+    std::iter::successors(doc.parent(c), |&p| doc.parent(p)).any(|p| is_tag(doc, p, "setup"))
+}
+
 /// The text of a `<label for>` that names `c`, or the answer that made it
 /// (ADR 0077), written apart from it, and the element it is drawn as;
-/// empty and none when none does.
+/// empty and none when none does. One in a `<setup>` is never drawn and
+/// names none (#4649).
 fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
     let doc = r.doc;
     let mut targets = vec![c];
@@ -667,6 +728,7 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
                 .components
                 .link_target(k)
                 .is_some_and(|t| targets.contains(&t))
+            && !in_setup(doc, k)
         {
             return (label_value(r, k), r.id_of(k));
         }
@@ -841,7 +903,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             label_value(r, k)
         };
     }
-    if let Some(is_name) = doc.attr_text(c, "labelIsName")
+    if let Some(is_name) = doc.setting_written(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
         // The property, which a write changes; a clone's or a copy's
@@ -897,7 +959,7 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     }
     if doc.attr_text(c, "label").is_some()
         || doc
-            .attr_text(c, "labelIsName")
+            .setting_written(c, "labelIsName")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         || doc.components.referent(c).is_some()
     {
@@ -971,7 +1033,11 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
                 } else if is_tag(doc, k, "point") {
                     // Its coordinates as math (`$p.coords`), as the current
                     // core's label typesets them.
-                    format!("\\({}\\)", super::graph::point_latex(r, k))
+                    // One that is missing is a blank, as other values are.
+                    match super::graph::point_latex(r, k) {
+                        latex if latex == BLANK => latex,
+                        latex => format!("\\({latex}\\)"),
+                    }
                 } else if is_tag(doc, k, "mathValue")
                     && let Some(cell) = prop_cell(doc, k, "value")
                     && doc.value_types.get(cell.index()) == Some(&crate::program::ValueType::Math)
@@ -1010,17 +1076,67 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
     crate::program::text_ops::name_as_label(&name)
 }
 
+/// What names input `c` for a screen reader: its own short description,
+/// or its answer's, else that of the input it extends (REFERENCES-1.5).
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let own = own_short_description(r, c);
+    let doc = r.doc;
+    match doc.components.referent(c) {
+        Some(referent)
+            if own.is_empty() && doc.component_type(referent) == doc.component_type(c) =>
+        {
+            input_short_description(r, referent)
+        }
+        _ => own,
+    }
+}
+
+/// The equation input `c` is written in, read as text with `blank` where
+/// each of its inputs sits, the one of `c` numbered when there are several
+/// (DIAGNOSTICS-1.3, #4410): `x = blank + 3`. Empty for one that is drawn
+/// in no equation. A row of an `<md>` is its own equation.
+fn equation_around(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    let Some(math) = doc
+        .parent(c)
+        .filter(|&p| embedded_input(doc, c) && (is_display_math(doc, p) || is_tag(doc, p, "mrow")))
+    else {
+        return String::new();
+    };
+    let (Some(id), Some((template, ids))) = (r.id_of(c), r.children_template(math)) else {
+        return String::new();
+    };
+    let Some(place) = ids.iter().position(|&k| k == id) else {
+        return String::new();
+    };
+    let mut latex = template;
+    for k in &ids {
+        latex = latex.replace(&format!("\\doenetInputSlot{{{k}}}"), BLANK);
+    }
+    let spoken = doc.math.engine.spoken_equation(&latex);
+    let this = if ids.len() > 1 {
+        format!("blank {} of {}", place + 1, ids.len())
+    } else {
+        "blank".into()
+    };
+    let mut out = String::new();
+    for (k, piece) in spoken.trim().split(BLANK).enumerate() {
+        if k > 0 {
+            out.push_str(if k - 1 == place { &this } else { "blank" });
+        }
+        out.push_str(piece);
+    }
+    if out.is_empty() { this } else { out }
+}
+
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
-    // (#2927), else its attribute.
-    if let Some(&k) = children_of_type(doc, c, "shortDescription").last() {
-        return super::rest::shown_text(r, k);
-    }
-    if let Some(own) = doc.attr_text(c, "shortDescription") {
-        return own;
+    // (#2927).
+    if let Some(k) = described_by(r, c, "shortDescription") {
+        return super::rest::described_text(r, k);
     }
     // A fraction input's box is described by the part it is, "numerator"
     // or "denominator", as the current core's `_fractionInputComponent`.
@@ -1033,12 +1149,9 @@ fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
         .flatten()
         .filter(|&p| is_tag(doc, p, "answer"));
     if let Some(parent) = made.or_else(|| sole_input_of(doc, c)) {
-        return match kept_child(doc, parent, "shortDescription") {
-            Some(k) => super::rest::shown_text(r, k),
-            None => doc
-                .attr_text(parent, "shortDescription")
-                .unwrap_or_default(),
-        };
+        return described_by(r, parent, "shortDescription")
+            .map(|k| super::rest::described_text(r, k))
+            .unwrap_or_default();
     }
     String::new()
 }
@@ -1093,7 +1206,12 @@ pub(crate) fn shown_items(
                 .flatten()
         })
         .collect();
-    if shown.iter().all(Option::is_some) {
+    // Choices that come and go (#4447): those there are, then none; the
+    // first place 0 where there are none.
+    let there = shown.iter().take_while(|k| k.is_some()).count();
+    let rest_none = shown.iter().skip(there).all(Option::is_none);
+    let none_there = cells.first().is_some_and(|&cell| read(cell) == 0.0);
+    if rest_none && (there > 0 || none_there) {
         Some(shown.into_iter().flatten().collect())
     } else {
         Some(items)
@@ -1114,11 +1232,4 @@ pub(crate) fn parsons_blocks(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
         }
     }
     out
-}
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
 }

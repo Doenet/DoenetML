@@ -453,6 +453,10 @@ reference-no-referent = Tadâ' se etemmo se èdduduwagi rujuanna: `{ $reference 
 
 reference-multiple-referents = Bânnya' se etemmo se èdduduwagi rujuanna: `{ $reference }`
 
+reference-names-nothing = Tadâ' se etemmo se èdduduwagi rujuanna: `{ $reference }`
+
+reference-names-several = Bânnya' se etemmo se èdduduwagi rujuanna: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } e `<{ $componentType }>` ta' sah.

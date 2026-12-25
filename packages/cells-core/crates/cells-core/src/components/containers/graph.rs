@@ -34,8 +34,8 @@ component! {
         // Its layout, as an image's (ADR 0078, ADR 0100): a size preset,
         // its width in pixels, and how it aligns and displays. The
         // renderer draws all but the preset (#3345).
-        size: by_planner,
-        width: by_planner { rendered },
+        size: by_planner { text },
+        width: by_planner { text, rendered },
         horizontalAlign: choice(&["center", "left", "right"]) { rendered },
         displayMode: choice(&["block", "inline"]) { rendered },
         // What it shows, each a 0/1 value a reference may give (ADR 0100):
@@ -134,19 +134,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     prefigure_warnings(ctx);
     let mut wiring = ElemWiring::of(ComponentType::Graph);
-    let l = layout_following(ctx, &mut wiring, a.size, a.width, attr::size, MEDIUM)?;
-    // A setting given, else shown: nothing writes one not given.
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
+    // A setting given, else shown: a value of its own where the document
+    // reads a property of its name, which an input bound to it writes
+    // (ATTRIBUTES-2.1, #4076).
     let given = |source: &Option<Source>, id: Attr| {
         source
             .clone()
             .map(|s| Wire::scalar(s, GivenId::Attr(id, 0)))
     };
     let flag = |source: &Option<Source>, id: Attr| {
-        given(source, id).unwrap_or_else(|| Wire::constant(1.0))
+        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+            true => Wire::given_by(id, 1.0),
+            false => Wire::constant(1.0),
+        })
     };
-    // A tick label given, else as the axis's ticks.
-    let labels = |source: &Option<Source>, id: Attr, ticks: Port| {
-        given(source, id).unwrap_or_else(|| Wire::own(ticks))
+    // A tick label given, else as the axis's ticks, until a change sets it.
+    let labels = |wiring: &mut ElemWiring, source: &Option<Source>, id: Attr, ticks: Port| {
+        given(source, id).unwrap_or_else(|| match ctx.names_part(id.name()) {
+            true => {
+                let own = wiring.hidden_wire(Wire::given_by(id, NO_VALUE));
+                Wire::computed(OpSpec::NanTo, vec![own, ticks])
+            }
+            false => Wire::own(ticks),
+        })
     };
     let shows = Shows {
         size: l.size,
@@ -156,11 +167,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         x_ticks: flag(&a.displayXAxisTicks, attr::displayXAxisTicks),
         y_ticks: flag(&a.displayYAxisTicks, attr::displayYAxisTicks),
         x_labels: labels(
+            &mut wiring,
             &a.displayXAxisTickLabels,
             attr::displayXAxisTickLabels,
             at.displayXAxisTicks,
         ),
         y_labels: labels(
+            &mut wiring,
             &a.displayYAxisTickLabels,
             attr::displayYAxisTickLabels,
             at.displayYAxisTicks,
@@ -196,10 +209,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         ctx.info_at_attribute(
             Some(name),
-            "cells-bound-default",
+            "cells-setting-default",
             &format!(
                 "`{name}` is read from `{input}`, which a reader enters: while it isn't a number, the graph uses the default, {default}"
             ),
+            &crate::diagnostics::setting_default(name, Some(default.to_string())),
         );
         let read = wiring.hidden(source.clone());
         *bound = Some(Source::computed_k(OpSpec::NanTo, read, default));

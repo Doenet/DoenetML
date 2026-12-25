@@ -10,6 +10,7 @@
 //! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::InOrder as _;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -28,7 +29,7 @@ use math_expressions::Expr;
 /// components anew: its element and the scope it was made in, and for one
 /// the compile made (a list's row, ADR 0041; a `$ref` child), its place
 /// under the nearest component that has an element (0 for one that has).
-type Key = (NodeId, ScopeId, u64);
+pub(crate) type Key = (NodeId, ScopeId, u64);
 
 /// How deep one action may call another's (`<callAction>` naming a
 /// `<triggerSet>` naming a `<callAction>`...): a chain that deep is a
@@ -49,19 +50,24 @@ pub struct ActionView<'d> {
     /// cell (ADR 0118): stored in the engine when the call is done, each
     /// then a request for its handle.
     math: &'d RefCell<Vec<(CellIdx, Expr)>>,
+    /// The components whose call the one they called refused
+    /// ([`ActionDecl::only_if`]), with the action's name.
+    refused: &'d RefCell<Vec<(CompIdx, &'static str)>>,
 }
 
-/// What an action call collects: the actions carried out, and the
-/// expressions asked for.
+/// What an action call collects: the actions carried out, the
+/// expressions asked for, and the calls refused.
 type Collected = (
     RefCell<Vec<(CompIdx, Event)>>,
     RefCell<Vec<(CellIdx, Expr)>>,
+    RefCell<Vec<(CompIdx, &'static str)>>,
 );
 
 /// Where an action call collects them.
 type Sinks<'a> = (
     &'a RefCell<Vec<(CompIdx, Event)>>,
     &'a RefCell<Vec<(CellIdx, Expr)>>,
+    &'a RefCell<Vec<(CompIdx, &'static str)>>,
 );
 
 impl ActionView<'_> {
@@ -110,6 +116,21 @@ impl ActionView<'_> {
             "an action requests only what an action or a renderer may write"
         );
         self.math.borrow_mut().push((cells[prop], e));
+    }
+
+    /// In place of what `requests` ask of math prop `prop` of component
+    /// `comp`, expression `e`: a number an `<updateValue>` writes as what is
+    /// typed in a math input (#3592), stored as [`Self::request_math`]'s.
+    pub(crate) fn instead_as_math(
+        &self,
+        comp: CompIdx,
+        prop: usize,
+        e: Expr,
+        requests: &mut Vec<Request>,
+    ) {
+        let cell = self.doc.comp_cells(comp)[prop];
+        requests.retain(|r| r.cell != cell);
+        self.math.borrow_mut().push((cell, e));
     }
 
     /// A request for `value` on prop `prop` of the component, which must be
@@ -198,6 +219,51 @@ impl ActionView<'_> {
             .component_type(comp)
             .sequence_slots(cells.len(), i)
             .map(|pi| self.doc.cells[cells[pi].index()])
+            .collect()
+    }
+
+    /// The requests that mirror the component's points, its list prop
+    /// `list`, across the vertical line through their mean, as the current
+    /// core's `reflectPolygon`: of a rigid shape, on the points it holds
+    /// rigid, since its own inverse only moves and turns it. None while a
+    /// coordinate has no number.
+    pub fn mirror(&self, list: &str) -> Vec<Request> {
+        use crate::program::VecOp;
+        let doc = self.doc;
+        let cells = doc.prop_cells(self.comp, list).unwrap_or_default();
+        let value = |c: CellIdx| doc.cells[c.index()];
+        if cells.is_empty() || cells.iter().any(|&c| !value(c).is_finite()) {
+            return Vec::new();
+        }
+        let xs: Vec<f64> = cells.iter().step_by(2).map(|&c| value(c)).collect();
+        let mean = xs.iter().sum::<f64>() / xs.len() as f64;
+        // What a shape's output holds rigid, its input of the same place,
+        // through each shape that extends another.
+        // One a `fixed` holds takes no request, there as here.
+        let program = &doc.program;
+        let beneath = |mut c: CellIdx| {
+            while !program.holds.holds(c, &doc.cells)
+                && let Some(p) = program.producer_of(c)
+                && let instr = &program.instrs[p.index()]
+                && let Some(VecOp::Shape { .. }) = program.vec_op(&instr.op)
+                && let k = c.index() - instr.out.index()
+                && let Some(input) = program.needs(c).inputs().nth(k)
+            {
+                c = input;
+            }
+            c
+        };
+        cells
+            .iter()
+            .enumerate()
+            .map(|(k, &c)| Request {
+                cell: beneath(c),
+                value: if k % 2 == 0 {
+                    2.0 * mean - value(c)
+                } else {
+                    value(c)
+                },
+            })
             .collect()
     }
 
@@ -354,6 +420,12 @@ impl ActionView<'_> {
         self.doc.comp_disabled(self.comp)
     }
 
+    /// Whether what holds the component (its `fixed`) refuses a request on
+    /// its prop `prop` now.
+    pub fn holds(&self, prop: usize) -> bool {
+        self.doc.is_held(self.doc.comp_cells(self.comp)[prop])
+    }
+
     /// The component its `target` names (a `Component` attribute), when
     /// that resolved to one.
     pub fn target(&self) -> Option<CompIdx> {
@@ -370,7 +442,7 @@ impl ActionView<'_> {
                 &[],
                 self.depth + 1,
                 true,
-                (self.fired, self.math),
+                (self.fired, self.math, self.refused),
             )
             .unwrap_or_default()
     }
@@ -391,6 +463,11 @@ impl ActionView<'_> {
     /// The requests `comp`'s action `name` makes with `args` (a
     /// paginator's page): none when its type lists no such action.
     pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
+        if let Some(action) = self.doc.action(comp, name)
+            && self.doc.refuses(comp, action)
+        {
+            self.refused.borrow_mut().push((self.comp, action.name));
+        }
         self.doc
             .run_action(
                 comp,
@@ -398,7 +475,7 @@ impl ActionView<'_> {
                 args,
                 self.depth + 1,
                 true,
-                (self.fired, self.math),
+                (self.fired, self.math, self.refused),
             )
             .unwrap_or_default()
     }
@@ -455,18 +532,26 @@ impl Document {
         if let Some(children) = self.pressed_in_turn(comp, name) {
             return self.press_in_turn(comp, children);
         }
-        let (fired, math): Collected = Default::default();
-        let Some(requests) = self.run_action(comp, name, args, depth, checked, (&fired, &math))
-        else {
+        let (fired, math, refused): Collected = Default::default();
+        let sinks = (&fired, &math, &refused);
+        let Some(requests) = self.run_action(comp, name, args, depth, checked, sinks) else {
             return TickOutcome::default();
         };
+        let refusals = self.refusals(refused);
         let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
+        let requests = self.counted_together(requests, &fired);
+        if let Some(edit) = self.edit_cell(comp)
+            && requests.iter().any(|r| r.cell == edit)
+        {
+            self.editing = Some(self.key(comp));
+        }
         // Read before the tick, which may rebuild and number the
         // components anew.
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        out.warnings.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
         // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
         // document drops every write, which is no fault of the target.
@@ -552,6 +637,7 @@ impl Document {
         out.dropped.extend(refused);
         self.tick_depth -= 1;
         if self.tick_depth == 0 {
+            self.follow_styles(&mut out);
             self.math.engine.set_in_tick(false);
             // A quiet point: nothing but the document holds a handle.
             self.reclaim_math();
@@ -574,6 +660,8 @@ impl Document {
         // opening or closing a division or a hint.
         if self.read_only && !(groups.is_empty() && self.is_navigation(requests)) {
             self.drop_pending_typed();
+            // Nor did what asked submit.
+            self.submitters.get_mut().clear();
             return TickOutcome {
                 dropped: requests.to_vec(),
                 ..TickOutcome::default()
@@ -735,21 +823,24 @@ impl Document {
                 continue;
             }
             let before = self.conditions();
-            let (acted, math): Collected = Default::default();
+            let (acted, math, refused): Collected = Default::default();
+            let sinks = (&acted, &math, &refused);
             // A read-only document, drawn disabled throughout, presses a
             // button its navigation triggers only for more navigation: an
             // action that opens a hint acts, and what changes work is not
             // done (CORE-REQUESTS row 78, #4367).
             let checked = !self.read_only;
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, (&acted, &math))
-            else {
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, sinks) else {
                 continue;
             };
+            out.warnings.extend(self.refusals(refused));
             let requests = self.with_math(requests, math);
             if self.read_only && !self.is_navigation(&requests) {
                 continue;
             }
-            let acted = self.keyed(&acted.into_inner());
+            let acted = acted.into_inner();
+            let requests = self.counted_together(requests, &acted);
+            let acted = self.keyed(&acted);
             let mut tick = self.tick(&requests, &[], false);
             self.make_shown_copies(&mut tick);
             out.follow_ups += 1;
@@ -779,7 +870,7 @@ impl Document {
     }
 
     /// The component with key `key` now, if there is one.
-    fn find_key(&self, key: Key) -> Option<CompIdx> {
+    pub(super) fn find_key(&self, key: Key) -> Option<CompIdx> {
         CompIdx::below(self.n_components()).find(|&c| self.key(c) == key)
     }
 
@@ -871,10 +962,21 @@ impl Document {
             .map(|c| self.components.dast_node[c.index()])
             .filter(|n| !n.is_none());
         let message = format!("A change was refused, and the document was left as it was: {error}");
+        // The entry of one of these says that nothing changed.
+        let args = match error.code() {
+            "cells-too-large" | "cells-unsupported" | "cells-banned" => {
+                crate::diagnostics::texts(vec![("reason", "change".to_string())])
+            }
+            _ => crate::diagnostics::texts(error.args()),
+        };
         match error {
-            crate::Error::TooLarge(_) => crate::Diagnostic::warning(error.code(), node, message),
+            crate::Error::TooLarge(_) => crate::Diagnostic {
+                args,
+                ..crate::Diagnostic::warning(error.code(), node, message)
+            },
             _ => crate::Diagnostic {
                 message,
+                args,
                 ..crate::Diagnostic::error(node, error)
             },
         }
@@ -919,7 +1021,7 @@ impl Document {
                 c = self.parent(k);
             }
         }
-        out.sort_unstable_by_key(|&(c, _)| c);
+        out.order_by_key(|&(c, _)| c);
         out.dedup();
         out
     }
@@ -1006,7 +1108,7 @@ impl Document {
             }
         }
         out.retain(|&c| self.shown(c));
-        out.sort_unstable();
+        out.order();
         out.dedup();
         out.into_iter().map(|c| self.key(c)).collect()
     }
@@ -1022,12 +1124,15 @@ impl Document {
         args: &[f64],
         depth: u32,
         checked: bool,
-        (fired, math): Sinks<'_>,
+        (fired, math, refused): Sinks<'_>,
     ) -> Option<Vec<Request>> {
         if depth > MAX_ACTION_DEPTH || comp.index() >= self.n_components() {
             return None;
         }
         let action = self.action(comp, name)?;
+        if self.refuses(comp, action) {
+            return None;
+        }
         // A disabled component does not act (INHERITANCE-1.4, ADR 0122):
         // what a reader does to it, and a press of a button or a submit
         // of an answer from anywhere. An input's part in its answer's
@@ -1043,6 +1148,17 @@ impl Document {
         {
             return None;
         }
+        // An answer and its extends are one, whose submissions one press
+        // may be several of: each counts, and takes an attempt, after
+        // those before it.
+        let earlier = match action.name {
+            "submitAnswer" => self.submitted_with(comp, &fired.borrow()).count() as f64,
+            _ => 0.0,
+        };
+        let left = self.own_attempts_left(comp).map(|n| n - earlier);
+        if earlier > 0.0 && left.is_some_and(|n| n < 1.0) {
+            return None;
+        }
         let at = fired.borrow().len();
         fired.borrow_mut().push((comp, action.event));
         let n_math = math.borrow().len();
@@ -1052,8 +1168,25 @@ impl Document {
             depth,
             fired,
             math,
+            refused,
         };
-        let requests = (action.run)(&view, args);
+        let n_submitters = self.submitters.borrow().len();
+        let mut requests = (action.run)(&view, args);
+        // Before those it submits, a check work's answers. One with no
+        // attempt left submits nothing.
+        if matches!(action.name, "submitAnswer" | "submitAllAnswers") && !requests.is_empty() {
+            let count = ty
+                .prop_index("numSubmissions")
+                .map(|pi| self.comp_cells(comp)[pi]);
+            let mut number = f64::NAN;
+            for r in requests.iter_mut().filter(|r| Some(r.cell) == count) {
+                r.value += earlier;
+                number = r.value;
+            }
+            let left = left.map_or(f64::NAN, |n| n - 1.0);
+            let mut submitters = self.submitters.borrow_mut();
+            submitters.insert(n_submitters, (self.key(comp), number, left));
+        }
         // An input's act that changes nothing (a value entered again, the
         // blur after an Enter) is no act: nothing waiting on it is
         // pressed (CORE-REQUESTS row 145). A press is one whatever it
@@ -1068,6 +1201,34 @@ impl Document {
             fired.borrow_mut().truncate(at);
         }
         Some(requests)
+    }
+
+    /// Whether `comp` refuses its `action` now: what allows it is false
+    /// ([`ActionDecl::only_if`]), or has no value.
+    fn refuses(&self, comp: CompIdx, action: &ActionDecl) -> bool {
+        action
+            .only_if
+            .is_some_and(|pi| self.cells[self.comp_cells(comp)[pi].index()] != 1.0)
+    }
+
+    /// An info at each component whose call was refused: what refuses it
+    /// is a value, which may change (DIAGNOSTICS-2.2).
+    fn refusals(&self, refused: RefCell<Vec<(CompIdx, &'static str)>>) -> Vec<crate::Diagnostic> {
+        refused
+            .into_inner()
+            .into_iter()
+            .map(|(c, action)| {
+                let node = self.components.dast_node[c.index()];
+                crate::Diagnostic {
+                    args: crate::diagnostics::texts(vec![("action", action.to_string())]),
+                    ..crate::Diagnostic::info(
+                        "cells-action-refused",
+                        (node != NodeId::NONE).then_some(node),
+                        format!("{action} changed nothing: its target doesn't allow it now"),
+                    )
+                }
+            })
+            .collect()
     }
 
     /// `requests` and a request for each expression in `math`, stored in
@@ -1103,8 +1264,19 @@ impl Document {
             return;
         }
         self.drop_replaced_edits(&inputs, false);
+        // The input typed in, while it can still be: its edit goes on,
+        // also where an extend of it, which shares the edit, isn't shown
+        // (#4445), and where what was typed made something (#4436).
+        let typed_in = (self.editing)
+            .and_then(|key| self.find_key(key))
+            .filter(|&c| !self.out_of_sight(c));
+        if typed_in.is_none() {
+            self.editing = None;
+        }
+        let going_on = typed_in.and_then(|c| self.edit_cell(c));
         let pending: Vec<CompIdx> = inputs
             .into_iter()
+            .filter(|&c| going_on.is_none() || self.edit_cell(c) != going_on)
             .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
             .collect();
         for c in pending {
@@ -1113,6 +1285,13 @@ impl Document {
             let entered = self.act_at(c, "updateValue", &[], 1, true);
             fold(out, entered);
         }
+    }
+
+    /// The cell that holds what is typed in `c` and not entered; None for a
+    /// type that keeps none.
+    fn edit_cell(&self, c: CompIdx) -> Option<CellIdx> {
+        let at = self.component_type(c).prop_index("immediateEdit")?;
+        self.comp_cells(c).get(at).copied()
     }
 
     /// The inputs that keep an edit not entered.
@@ -1136,6 +1315,8 @@ impl Document {
     /// value now.
     pub(super) fn enter_restored_edits(&mut self) {
         let inputs = self.edit_inputs();
+        // Nothing is being typed in a document just loaded.
+        self.editing = None;
         self.drop_replaced_edits(&inputs, true);
         self.enter_edits(&mut TickOutcome::default(), true);
     }
@@ -1327,7 +1508,10 @@ impl Document {
     /// a reference written as a macro (`$t`), which a click on stands for
     /// a click on what it shows. An element of its own, an extend
     /// (`<point extend="$P"/>`), is a component a click on is its own
-    /// (REFERENCES-2.3), and the chain stops there.
+    /// (REFERENCES-2.3), and the chain stops there. So is one inside a
+    /// copied container (`<group copy="$g"/>`), which is apart from its
+    /// original (COPIES-1.1), while one inside an extended container
+    /// stands for its original.
     fn referents(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
         let mut at = Some(c);
         std::iter::from_fn(move || {
@@ -1336,10 +1520,26 @@ impl Document {
                 return None;
             }
             let next = self.components.referent(cur)?;
+            if self.in_unlinked_copy(cur) {
+                return None;
+            }
             at = Some(next);
             Some(next)
         })
         .take(64)
+    }
+
+    /// Whether `c`, made for no element of its own, was made for a copied
+    /// container (`copy`, `copyWithState`): the nearest around it that an
+    /// element made is one.
+    fn in_unlinked_copy(&self, c: CompIdx) -> bool {
+        let copies = &self.loaded.unlinked;
+        let node = |c: CompIdx| self.components.dast_node[c.index()];
+        !copies.is_empty()
+            && std::iter::successors(Some(c), |&c| self.parent(c))
+                .map(node)
+                .find(|&n| n != crate::dast::NodeId::NONE)
+                .is_some_and(|n| copies.binary_search(&n).is_ok())
     }
 }
 

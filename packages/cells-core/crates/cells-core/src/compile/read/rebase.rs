@@ -22,9 +22,9 @@ struct Rebaser<'r, 'a> {
 pub(in crate::compile) trait Rewriter {
     fn reference(&mut self, p: &mut RefId);
     fn expr(&mut self, id: &mut ExprId);
-    /// Whether `nodes` are text alone, no reference or element among
-    /// them: content that reads the same from any template.
-    fn text_only(&self, nodes: &[NodeId]) -> bool;
+    /// Whether `nodes` are text and references, no element among them:
+    /// content read where it is written ([`Arenas::written_at`]).
+    fn no_elements(&self, nodes: &[NodeId]) -> bool;
     /// Whether the record is read from the same template, so the nodes its
     /// children name mean what they did.
     fn same_template(&self) -> bool {
@@ -41,9 +41,9 @@ impl Rewriter for Rebaser<'_, '_> {
         *id = self.rd.rebase_expr(self.ar, self.path, self.down, *id);
     }
 
-    fn text_only(&self, nodes: &[NodeId]) -> bool {
+    fn no_elements(&self, nodes: &[NodeId]) -> bool {
         let d = self.rd.dast;
-        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+        nodes.iter().all(|&n| d.kind(n) != NodeKind::Element)
     }
 }
 
@@ -53,13 +53,14 @@ impl Rewriter for Rebaser<'_, '_> {
 impl<'a> SourceReader<'a> {
     /// Record `record`, the referent's, as read from the template the
     /// extend `path` is planned from: every reference in it composed with
-    /// `path` (`rebase_ref`), every math text's references too.
+    /// `path` (`rebase_ref`), every math text's references too; and whether
+    /// it lost content ([`record::Record::rebase`]).
     pub(in crate::compile) fn rebase_record(
         &self,
         ar: &mut Arenas,
         path: RefId,
         mut record: record::Record,
-    ) -> record::Record {
+    ) -> (record::Record, record::Lost) {
         let down = self.levels_entered(ar, path);
         let mut rw = Rebaser {
             rd: *self,
@@ -67,8 +68,8 @@ impl<'a> SourceReader<'a> {
             path,
             down,
         };
-        record.rebase(&mut rw);
-        record
+        let lost = record.rebase(&mut rw);
+        (record, lost)
     }
 
     /// Source `source`, planned where the referent sits, as read from the
@@ -139,10 +140,11 @@ impl<'a> SourceReader<'a> {
     }
 
     /// How many templates the steps of `path` enter: an index into a
-    /// repeat or a select, an interface name into a branch.
+    /// repeat or a select, an interface name into a branch. A name after a
+    /// pick (`$s[2].x`) is in the option the pick entered.
     fn levels_entered(&self, ar: &Arenas, path: RefId) -> u32 {
-        let plan = &ar.refs[path.index()];
-        plan.steps.iter().filter(|s| enters_template(s)).count() as u32
+        let steps = &ar.refs[path.index()].steps;
+        (0..steps.len()).filter(|&k| enters_at(steps, k)).count() as u32
     }
 
     /// Plan `inner`, planned from the referent's template `down` levels
@@ -167,15 +169,15 @@ impl<'a> SourceReader<'a> {
             let want = down - inner_plan.hops;
             let mut entered = 0;
             let mut prefix = Vec::new();
-            let mut steps = path_plan.steps.iter().peekable();
-            while let Some(step) = steps.next() {
+            let mut steps = path_plan.steps.iter().enumerate().peekable();
+            while let Some((k, step)) = steps.next() {
                 prefix.push(step.clone());
-                if enters_template(step) {
+                if enters_at(&path_plan.steps, k) {
                     entered += 1;
                     if entered == want {
                         // The pick as one option's goes with the pick
                         // (#3894).
-                        if let Some(&next @ Step::InOption(_)) = steps.peek() {
+                        if let Some(&(_, next @ Step::InOption(_))) = steps.peek() {
                             prefix.push(next.clone());
                         }
                         break;
@@ -189,14 +191,12 @@ impl<'a> SourceReader<'a> {
         // path's step gives, or above the path's start.
         let index_at_level = |level: u32| -> Option<IndexPlan> {
             let mut entered = 0;
-            for step in &path_plan.steps {
-                if let Step::Iter(ip) | Step::Item(Collection::Picks, ip) = step {
-                    entered += 1;
-                    if entered == level {
-                        return Some(ip.clone());
-                    }
-                } else if let Step::Iface(..) = step {
-                    entered += 1;
+            for (k, step) in path_plan.steps.iter().enumerate() {
+                entered += u32::from(enters_at(&path_plan.steps, k));
+                if let Step::Iter(ip) | Step::Item(Collection::Picks, ip) = step
+                    && entered == level
+                {
+                    return Some(ip.clone());
                 }
             }
             None
@@ -257,7 +257,7 @@ impl<'a> SourceReader<'a> {
             })
             .collect();
         let plan = RefPlan {
-            then: None,
+            then: inner_plan.then,
             hops,
             steps,
             prop: inner_plan.prop,
@@ -272,7 +272,9 @@ impl<'a> SourceReader<'a> {
             ),
             node: inner_plan.node,
         };
-        ar.push_ref(plan)
+        let new = ar.push_ref(plan);
+        ar.read_as(new, inner);
+        new
     }
 
     /// Expression `id`, its cell leaves rebased (`rebase_ref`), as a new
@@ -281,7 +283,7 @@ impl<'a> SourceReader<'a> {
         let e = ar.arena.get(id).clone();
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
-            Expr::Sym(s) => Expr::Sym(s),
+            Expr::Sym(s) => Expr::Sym(self.rebase_spelled(ar, path, down, &s)),
             Expr::Cell(p) => Expr::Cell(self.rebase_ref(ar, path, down, p)),
             Expr::Neg(a) => {
                 let a = self.rebase_expr(ar, path, down, a);
@@ -333,13 +335,30 @@ impl<'a> SourceReader<'a> {
                         .collect(),
                 },
                 SymText::Leaf(p) => SymText::Leaf(self.rebase_ref(ar, path, down, p)),
-                SymText::Spelled(s) => SymText::Spelled(s),
-                SymText::SpelledAs(s, opts) => SymText::SpelledAs(s, opts),
+                SymText::Spelled(s) => SymText::Spelled(self.rebase_spelled(ar, path, down, &s)),
+                SymText::SpelledAs(s, opts) => {
+                    SymText::SpelledAs(self.rebase_spelled(ar, path, down, &s), opts)
+                }
             };
             ar.sym_text.insert(new, text);
         }
         new
     }
+
+    /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
+    /// its plan rebased (`rebase_ref`).
+    fn rebase_spelled(&self, ar: &mut Arenas, path: RefId, down: u32, text: &str) -> String {
+        respelled(ar, text, &mut |ar, p| self.rebase_ref(ar, path, down, p))
+    }
+}
+
+/// Whether step `k` of `steps` enters a template the one before it has not
+/// ([`enters_template`]).
+fn enters_at(steps: &[Step], k: usize) -> bool {
+    enters_template(&steps[k])
+        && !(matches!(steps[k], Step::Iface(..))
+            && k > 0
+            && matches!(steps[k - 1], Step::Item(Collection::Picks, _)))
 }
 
 /// Whether a step enters another template: an index into a repeat or a
@@ -350,4 +369,31 @@ pub(in crate::compile) fn enters_template(step: &Step) -> bool {
         step,
         Step::Iter(_) | Step::Item(Collection::Picks, _) | Step::Iface(..)
     )
+}
+
+/// Text `text` spelled for the engine, each `cellN<plan>` leaf in it naming
+/// what `to` gives for its plan.
+pub(in crate::compile) fn respelled(
+    ar: &mut Arenas,
+    text: &str,
+    to: &mut dyn FnMut(&mut Arenas, RefId) -> RefId,
+) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find("cellN") {
+        let (before, after) = rest.split_at(i + "cellN".len());
+        out.push_str(before);
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        let (n, tail) = after.split_at(digits);
+        match n.parse::<usize>() {
+            Ok(k) if k < ar.refs.len() => {
+                let q = to(ar, RefId::from_index(k));
+                out.push_str(&q.index().to_string());
+            }
+            _ => out.push_str(n),
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
 }

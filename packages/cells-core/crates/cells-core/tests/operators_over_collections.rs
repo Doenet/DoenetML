@@ -266,7 +266,7 @@ fn a_count_past_the_first_items_at_load_is_read_whole() {
 }
 
 /// Such a reader keeps reading as many: a count that goes down comes back,
-/// and one past it is refused.
+/// and one past it is read too (`grown_list.rs`).
 #[test]
 fn a_count_read_whole_at_load_goes_down_and_back() {
     let mut doc = starting(40, REPEAT, "<sort>$r</sort>");
@@ -276,13 +276,8 @@ fn a_count_read_whole_at_load_goes_down_and_back() {
     type_into(&mut doc, "n", "40");
     assert_eq!(shown(&doc), whole);
     let tick = common::set(&mut doc, "n", "value", 41.0);
-    let failure = tick.rebuild_failure.unwrap();
-    assert!(
-        failure.message.contains("at most 40"),
-        "{}",
-        failure.message
-    );
-    assert_eq!(shown(&doc), whole);
+    assert!(tick.rebuild_failure.is_none());
+    assert_eq!(shown(&doc), format!("{whole}, 41"));
 }
 
 /// More than a reader can be compiled for is an error at load, wherever
@@ -310,11 +305,12 @@ fn more_items_at_load_than_a_reader_takes_is_an_error() {
 #[test]
 fn the_error_of_an_element_read_by_what_holds_it_is_reported() {
     let texts = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><text>t$v</text></repeatForSequence></setup>"#;
+    // Two of them are more items than a sort of texts takes.
     for body in [
-        "<sort>$r</sort>",
-        "<text><sort>$r</sort></text>",
-        "<sort><sort>$r</sort></sort>",
-        "<text><sort><sort>$r</sort></sort></text>",
+        "<sort>$r $r</sort>",
+        "<text><sort>$r $r</sort></text>",
+        "<sort><sort>$r $r</sort></sort>",
+        "<text><sort><sort>$r $r</sort></sort></text>",
     ] {
         assert_eq!(errors(&doc_of(texts, body)).len(), 1, "{body}");
     }
@@ -408,8 +404,8 @@ fn an_entry_past_the_64th_takes_a_change() {
     assert_eq!(shown(&doc), "89.5 89.5 100");
 }
 
-/// A change that would take a collection past what an element reads of it
-/// is refused where it is made, and the document stays as it was: never a
+/// A change that would take a collection past what an element can be made
+/// to read of it is refused where it is made, and the document stays as it was: never a
 /// blank.
 #[test]
 fn a_change_past_what_a_reader_takes_is_refused() {
@@ -420,12 +416,12 @@ fn a_change_past_what_a_reader_takes_is_refused() {
     ] {
         let mut doc = doc_of(REPEAT, body);
         let before = shown(&doc);
-        let tick = common::set(&mut doc, "n", "value", 40.0);
+        let tick = common::set(&mut doc, "n", "value", 400.0);
         let failure = tick
             .rebuild_failure
             .unwrap_or_else(|| panic!("{body}: {}", shown(&doc)));
         assert_eq!(failure.code, "cells-too-large", "{body}");
-        assert!(failure.message.contains("40 items"), "{}", failure.message);
+        assert!(failure.message.contains("400 items"), "{}", failure.message);
         assert_eq!(shown(&doc), before, "{body}");
         let tick = common::set(&mut doc, "n", "value", 32.0);
         assert!(tick.rebuild_failure.is_none(), "{body}");
@@ -462,7 +458,7 @@ fn the_text_of_a_live_repeat_is_its_items() {
     );
     type_into(&mut doc, "n", "0");
     println!("{}", shown(&doc));
-    let tick = common::set(&mut doc, "n", "value", 40.0);
+    let tick = common::set(&mut doc, "n", "value", 400.0);
     assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
     type_into(&mut doc, "n", "2");
     assert!(

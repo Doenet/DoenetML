@@ -1,9 +1,12 @@
 //! `<repeatForSequence>`, `<collect>`, indexed references and rebuilds.
 
+mod common;
+
 use cells_core::CellIdx;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error, load_via_binary};
 use cells_core::{Child, Document, Request};
+use common::{set, text, type_into};
 
 fn req(cell: CellIdx, value: f64) -> Request {
     Request { cell, value }
@@ -639,7 +642,7 @@ fn a_for_naming_nothing_gives_only_the_references_error() {
         let doc = load(src).unwrap();
         assert_eq!(shown(&doc, "p"), shows, "{src}");
         let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert_eq!(codes, ["doenet-w0104"], "{src}");
+        assert_eq!(codes, ["doenet-e0104"], "{src}");
     }
 }
 
@@ -802,7 +805,7 @@ fn an_index_past_an_iteration_or_into_a_group_of_it_says_what_it_holds() {
     let said = |at: &str| {
         doc.diagnostics()
             .iter()
-            .find(|d| d.code == "cells-not-indexable" && d.message.contains(at))
+            .find(|d| d.code == "doenet-w0188" && d.message.contains(at))
             .unwrap_or_else(|| panic!("{at}: {:?}", doc.diagnostics()))
             .message
             .clone()
@@ -935,9 +938,9 @@ fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
     assert_eq!(
         said,
         [
-            ("cells-bad-index", false),
             ("cells-no-entry", true),
-            ("cells-no-entry", true)
+            ("cells-no-entry", true),
+            ("doenet-e0104", false)
         ],
         "{:?}",
         doc.diagnostics()
@@ -949,7 +952,7 @@ fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
 #[test]
 fn a_vertex_after_a_symbol_is_not_past_the_end() {
     let doc = load(
-        r#"<graph shortDescription="g"><polygon name="pg" vertices="(1,2) A (5,6)"/></graph><p name="p"><math>$pg.vertices[3][1]</math></p>"#,
+        r#"<graph decorative><polygon name="pg" vertices="(1,2) A (5,6)"/></graph><p name="p"><math>$pg.vertices[3][1]</math></p>"#,
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
@@ -1071,7 +1074,7 @@ fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
         &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.width</repeat></p>"#),
         "p",
     );
-    assert_eq!(codes, ["cells-unknown-prop"]);
+    assert_eq!(codes, ["doenet-e0106"]);
     let (_, codes) = shows_and_codes(
         &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
         "p",
@@ -1128,4 +1131,187 @@ fn a_group_extends_the_iteration_a_cell_names() {
             .any(|d| d.code == "cells-uncopyable-type")
     );
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
+}
+
+/// `$r[$n]` is the one component iteration `n` holds, shown as `$r[2]` is
+/// (REPEATS-1.2, #3794): a formula as written, in a sentence and in math,
+/// and an input bound to it writes through it.
+#[test]
+fn an_iteration_a_cell_picks_shows_and_takes_writes_as_one_a_number_picks() {
+    for index in ["$n", "2"] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="2"/><math name="a">6</math>
+<repeat for="1 $a" valueName="v" name="r"><math>$v/3</math></repeat>
+<repeat for="1 2" name="w"><math>x</math></repeat>
+<repeat for="1 2" valueName="i" name="q"><repeat for="7 8" valueName="j"><math>$i$j</math></repeat></repeat>
+<p name="p">$r[{index}]|<math>$r[{index}]</math>|<m>$r[{index}]</m>|<number>$r[{index}]</number>|$q[2][{index}]|$q[{index}][1]</p><p name="p2">$w[1] $w[2]</p>
+<mathInput name="i">$w[{index}]</mathInput>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "6/3|6/3|6/3|2|2 * 8|2 * 7", "{index}");
+        type_into(&mut doc, "i", "9");
+        assert_eq!(text(&doc, "p2"), "x 9", "{index}");
+        if index == "$n" {
+            type_into(&mut doc, "n", "1");
+            assert_eq!(text(&doc, "p"), "1/3|1/3|1/3|0.333|2 * 7|1 * 7");
+        }
+    }
+}
+
+/// An iteration that holds a repeat, or a component with no value, is
+/// shown whole by its index (REPEATS-1.2, #3794); an index past what the
+/// repeats around it make is an error.
+#[test]
+fn an_iteration_holding_a_repeat_or_a_paragraph_is_shown_by_its_index() {
+    let doc = load(
+        r#"<repeat for="1 2" valueName="i" name="r"><repeat for="7 8" valueName="j"><repeat for="4 5" valueName="k"><math>$i$j$k</math></repeat></repeat></repeat>
+<repeat for="1 2 3" valueName="i" name="s"><p>a$i</p></repeat>
+<p name="p">$r[2][1]</p><section name="q">$s[3]</section>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 * 7 * 4, 2 * 7 * 5");
+    assert_eq!(text(&doc, "q"), "a3");
+    let doc = load(
+        r#"<repeat for="1 2" valueName="i" name="r"><repeat for="7 8" valueName="j"><repeat for="4 5" valueName="k"><math>$i$j$k</math></repeat></repeat></repeat><p name="p">$r[3][1]</p>"#,
+    )
+    .unwrap();
+    assert!(!doc.diagnostics().is_empty());
+    let sequence = r#"<repeatForSequence type="letters" from="a" to="c" valueName="i" name="r"><repeatForSequence type="letters" from="a" to="b" valueName="j"><text>$i$j</text></repeatForSequence></repeatForSequence>"#;
+    let doc = load(&format!(r#"{sequence}<p name="p">$r[2] $r[3][2]</p>"#)).unwrap();
+    assert_eq!(text(&doc, "p"), "ba, bb cb");
+    assert!(doc.diagnostics().is_empty());
+    let doc = load(&format!(r#"{sequence}<p name="p">$r[4]</p>"#)).unwrap();
+    assert!(!doc.diagnostics().is_empty());
+}
+
+/// An index a cell gives, then one within that iteration's own repeat: a
+/// blank where that repeat makes fewer (REPEATS-1.2), and the component's
+/// own display settings, by a name too.
+#[test]
+fn a_cell_index_reaches_into_repeats_of_different_lengths() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/>
+<repeatForSequence from="1" to="3" valueName="i" name="r"><repeatForSequence from="1" to="$i" valueName="j" name="q"><number name="m" displayDigits="5">$i+$j/7</number></repeatForSequence></repeatForSequence>
+<p name="p">[$r[$n].q[2]] [$r[$n][3]] [$r[$n][1].m]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[2.2857] [＿] [2.1429]");
+    type_into(&mut doc, "n", "3");
+    assert_eq!(text(&doc, "p"), "[3.2857] [3.4286] [3.1429]");
+    type_into(&mut doc, "n", "7");
+    assert_eq!(text(&doc, "p"), "[＿] [＿] [＿]");
+}
+
+/// A `<group>` made from an iteration, or from a group in one, shows nothing
+/// while the repeat is too short to have it, and follows it back (#3811).
+#[test]
+fn a_group_made_from_an_iteration_shows_nothing_while_it_is_withheld() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="3"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><group name="m"><text>$v!</text></group><group name="h" hide><text>h</text></group></repeatForSequence>
+<p name="p">[<group extend="$r[2].m"/>][<group extend="$r[2].h"/>][<group extend="$r[2]"/>]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[2!][][2!]");
+    set(&mut doc, "n", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "[][][]");
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(text(&doc, "p"), "[2!][][2!]");
+}
+
+/// The text of paragraph `p` of a document with `body` in it, and the codes
+/// of its errors.
+fn shown_with_errors(before: &str, body: &str) -> (String, Vec<&'static str>) {
+    let doc = load(&format!("{before}<p name=\"p\">{body}</p>")).unwrap();
+    let errors = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    (common::text(&doc, "p"), errors)
+}
+
+/// A repeat over one entry of a collection, or several, by an index goes
+/// over those values, typed as they are or as its `type` says, and values of
+/// two types are an error at it (REPEATS-2.1, #3858).
+#[test]
+fn a_repeat_goes_over_entries_by_an_index() {
+    let before = r#"<sort name="so">3 1 2</sort><list name="l">3 1 2</list><text name="t">hi</text><mathInput name="i" prefill="3"/>
+        <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle>
+        <repeat name="r" for="4 5" valueName="q"><math>$q</math></repeat>"#;
+    for (repeat, shown) in [
+        (r#"for="$so[2]""#, "[2]"),
+        (r#"for="$so[2]" type="text""#, "[2]"),
+        (r#"for="$so[$i]""#, "[3]"),
+        (r#"for="$so[3] $so[1] 7""#, "[3], [1], [7]"),
+        (r#"for="$l[2]""#, "[1]"),
+        (r#"for="$r[2]""#, "[5]"),
+        (r#"for="$sh[2] $sh[1]""#, "[true], [true]"),
+    ] {
+        let body = format!(r#"<repeat {repeat} valueName="v">[$v]</repeat>"#);
+        assert_eq!(
+            shown_with_errors(before, &body),
+            (shown.to_string(), vec![]),
+            "{repeat}"
+        );
+    }
+    let mixed = r#"<repeat for="$so[2] $t" valueName="v">$v</repeat>"#;
+    assert_eq!(shown_with_errors(before, mixed).1, ["doenet-e0081"]);
+}
+
+/// A repeat over a list written empty makes no iterations, and what its
+/// template would make of an item is no error (#4577); one over a list a
+/// list input writes reads its entries as its `type` says (repeat.type).
+#[test]
+fn a_repeat_over_an_empty_list_makes_nothing() {
+    for (list, ty) in [
+        (r#"type="text""#, r#"type="math""#),
+        (r#"type="math""#, r#"type="text""#),
+        ("", r#"type="text""#),
+        (r#"type="text""#, ""),
+    ] {
+        let before = format!(r#"<list name="e" {list}/>"#);
+        let body = format!(
+            r#"[<repeat for="$e" {ty} valueName="v"><point extend="$v"/><text>$v</text></repeat>]"#
+        );
+        assert_eq!(
+            shown_with_errors(&before, &body),
+            ("[]".to_string(), vec![]),
+            "{list} {ty}"
+        );
+    }
+    let before =
+        r#"<list name="m" type="math">1 x+1</list><mathInput list name="mi">$m</mathInput>"#;
+    let body = r#"<repeat for="$m" type="text" valueName="v"><text>$v</text></repeat>"#;
+    let shown = "1, x + 1".to_string();
+    assert_eq!(shown_with_errors(before, body), (shown, vec![]));
+}
+
+/// A list of a repeat's value is a list of texts or of booleans where the
+/// value is one, by its pieces, by its `type` or by what its `for` names: a
+/// text is not read as math there, nor a boolean a blank (LISTS-2.5).
+#[test]
+fn a_list_of_a_repeats_value_is_of_its_type() {
+    let before = r#"<list name="tl" type="text">hello!, 6*3 -2</list><list name="bl" type="boolean">true false</list><boolean name="b">true</boolean>
+        <repeat name="r" for="true false" type="boolean" valueName="q"><boolean>$q</boolean></repeat>
+        <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle>"#;
+    for (repeat, shown) in [
+        (r#"for="hello!" type="text""#, "hello!, hello!"),
+        (r#"for="$tl""#, "hello!, hello!, 6*3 -2, 6*3 -2"),
+        (
+            r#"for="true false" type="boolean""#,
+            "true, true, false, false",
+        ),
+        (r#"for="$bl""#, "true, true, false, false"),
+        (r#"for="$b $b""#, "true, true, true, true"),
+        (r#"for="$r""#, "true, true, false, false"),
+        (r#"for="$sh""#, "true, true, true, true"),
+        (r#"for="$sh[1]""#, "true, true"),
+        (r#"for="3 4""#, "3, 3, 4, 4"),
+    ] {
+        let body = format!(r#"<repeat {repeat} valueName="v"><list>$v $v</list></repeat>"#);
+        assert_eq!(
+            shown_with_errors(before, &body),
+            (shown.to_string(), vec![]),
+            "{repeat}"
+        );
+    }
 }

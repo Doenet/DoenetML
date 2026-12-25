@@ -82,11 +82,11 @@ impl Document {
         None
     }
 
-    /// Whether `c` is a choice input written `inline`, or made by an
-    /// answer written so.
+    /// Whether `c` is a choice input written `inline`, or an extend or a
+    /// copy of one, or made by an answer written so.
     fn written_inline(&self, c: CompIdx) -> bool {
         let on = |c: CompIdx| {
-            self.attr_text(c, "inline")
+            self.attr_through(c, "inline")
                 .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
         };
         // The input an `<answer inline>` makes is inline, as the view
@@ -106,7 +106,7 @@ impl Document {
             return None;
         }
         let boxed = self
-            .attr_text(c, "boxed")
+            .attr_through(c, "boxed")
             .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
         let collapsible = self
             .component_type(c)

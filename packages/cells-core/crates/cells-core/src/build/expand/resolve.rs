@@ -50,10 +50,10 @@ impl<'c> Builder<'c> {
                 if let Some(expr) = one {
                     self.coord_maths.insert((p, scope), expr);
                     let k = self.const_slot(f64::from(j) + 1.0);
-                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::CoordEntry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
-                    // A coordinate is a number.
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
+                    // Its number, or the symbol that shows it (`(a, 2)`).
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
                 }
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first.
@@ -89,7 +89,7 @@ impl<'c> Builder<'c> {
                 if let &[slot] = targets.as_slice()
                     && let Some(expr) = self.math_target(slot)
                 {
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::CoordCount), &[expr], scope));
                 }
                 self.const_slot(targets.len() as f64)
             }
@@ -113,6 +113,37 @@ impl<'c> Builder<'c> {
                 }
             }
         })
+    }
+
+    /// `slot`, which port `pi` of `comp` aliases; or, where the port is the
+    /// expression of a copy that may be of one, and `slot` that of a math
+    /// that is a number (a collect of both, an item at a time): that number
+    /// as an expression, as a stand-in reads one.
+    pub(in crate::build) fn as_expr(
+        &mut self,
+        slot: SlotId,
+        comp: CompIdx,
+        pi: usize,
+        scope: ScopeId,
+    ) -> SlotId {
+        let of = self.slot_comp[slot.index()];
+        let ty = self.components.component_type[comp.index()];
+        if of == CompIdx::NONE || ty.prop_index("expr") != Some(pi) || !self.is_symbolic(comp) {
+            return slot;
+        }
+        let ty = self.components.component_type[of.index()];
+        if ty.prop_index("expr") != Some(self.slots().port_of(of, slot)) || self.is_symbolic(of) {
+            return slot;
+        }
+        let Some(value) = ty.default_prop().and_then(|dp| ty.prop_index(dp)) else {
+            return slot;
+        };
+        let value = self.slot(of, value);
+        let spec = OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic: true,
+        });
+        self.op_slot(spec, &[value], scope)
     }
 
     /// Walk a plan from `scope`. Returns where it arrived and the port it
@@ -220,6 +251,13 @@ impl<'c> Builder<'c> {
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
+                    // One in error, reached through a pick, holds nothing
+                    // to index.
+                    Resolved::Comp(c)
+                        if self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        return Ok(Resolved::Missing);
+                    }
                     Resolved::Comp(c) => c,
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
@@ -228,13 +266,6 @@ impl<'c> Builder<'c> {
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {
                         let ri = self.comp_repeat[c.index()];
-                        // A repeat in error, reached through a pick, has no
-                        // iterations.
-                        if ri.is_none()
-                            && self.components.component_type[c.index()].plays(Role::Refused)
-                        {
-                            return Ok(Resolved::Missing);
-                        }
                         assert!(!ri.is_none(), "planning made an iteration step of a repeat");
                         let r = &self.repeats[ri.index()];
                         r.iter_scopes
@@ -384,10 +415,13 @@ impl<'c> Builder<'c> {
                 }
             }
             Resolved::Missing => Err(Error::UnknownName(self.compiled.ref_display(plan))),
-            Resolved::Chosen { .. } => Err(Error::Unsupported(format!(
-                "'${}' names a component by a cell, which only a value can be read through: name a prop of it",
-                self.compiled.ref_display(plan)
-            ))),
+            Resolved::Chosen { .. } => Err(Error::UnsupportedFor {
+                reason: "changingIndex",
+                message: format!(
+                    "'${}' names a component by a cell, which only a value can be read through: name a prop of it",
+                    self.compiled.ref_display(plan)
+                ),
+            }),
         }
     }
 
@@ -479,7 +513,7 @@ impl<'c> Builder<'c> {
                 // A collection whose items each hold a math or a number.
                 Some(sel)
                     if component_type.default_prop().is_some()
-                        || self.child_comps(comp).iter().all(|&k| {
+                        || self.shown_child_comps(comp).iter().all(|&k| {
                             let k = match self.components.referent[k.index()] {
                                 r if r != CompIdx::NONE => r,
                                 _ => k,
@@ -499,6 +533,7 @@ impl<'c> Builder<'c> {
             .and_then(|sel| self.sel_slots(comp, sel))
             .ok_or_else(|| Error::UnknownProp {
                 name: self.slots().comp_label(comp),
+                tag: component_type.tag().into(),
                 prop: match prop {
                     Some(p) => p.name().into_owned(),
                     None => component_type.default_prop().unwrap_or_default().into(),
@@ -518,6 +553,12 @@ impl<'c> Builder<'c> {
         expected: Option<usize>,
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
+        // Lists read whole, each with a live length: a shorter one is
+        // missing past its entries, as the template graph has it.
+        let live = items
+            .iter()
+            .filter_map(|item| self.component_named(item))
+            .all(|c| self.components.component_type[c.index()].lists_live(prop));
         let mut columns = Vec::with_capacity(items.len());
         for item in items {
             columns.push(self.targets_of(item, prop, plan, expected, scope)?);
@@ -533,7 +574,7 @@ impl<'c> Builder<'c> {
         for col in &mut columns {
             if col.len() != n {
                 // A missing item named `expected` slots: as many as the rest.
-                if col.iter().all(|&s| s == missing) {
+                if live || col.iter().all(|&s| s == missing) {
                     col.resize(n, missing);
                 } else {
                     return Err(Error::Unsupported(format!(
@@ -559,11 +600,14 @@ impl<'c> Builder<'c> {
     }
 
     /// The expression of each of `slots`, what a cell chooses among, when
-    /// one stands for an expression (a symbolic math's `value`): a number
-    /// is one. None when none does. As the template graph's
+    /// one stands for an expression (a symbolic math's `value`) or has a
+    /// text as written beside its number (`$v/3`): a number is one. None when none does. As the template graph's
     /// `as_expressions`.
     fn as_expressions(&mut self, slots: &[SlotId], scope: ScopeId) -> Option<Vec<SlotId>> {
-        let exprs: Vec<Option<SlotId>> = slots.iter().map(|&s| self.expr_target(s)).collect();
+        let exprs: Vec<Option<SlotId>> = slots
+            .iter()
+            .map(|&s| self.expr_target(s).or_else(|| self.lowered_form(s, scope)))
+            .collect();
         if exprs.iter().all(Option::is_none) {
             return None;
         }
@@ -591,7 +635,7 @@ impl<'c> Builder<'c> {
     /// `scope`: NaN past them. More items than one choose reads are read
     /// in chunks, a choose over the chunks by the index's chunk number.
     /// `second` for the second coordinates of points (`VecOp::ChooseY`).
-    fn choose_over(
+    pub(super) fn choose_over(
         &mut self,
         index: SlotId,
         items: &[SlotId],
@@ -647,9 +691,51 @@ impl<'c> Builder<'c> {
         self.port_targets(target, prop, plan, expected, scope)
     }
 
+    /// What a reference to a port names, an answer's response as no request
+    /// reaches back to it ([`Plans::responses_shown`]).
+    ///
+    /// [`Plans::responses_shown`]: crate::compile::ir::Plans::responses_shown
+    pub(in crate::build) fn port_targets(
+        &mut self,
+        target: Resolved,
+        prop: Option<RefProp>,
+        plan: RefId,
+        expected: Option<usize>,
+        scope: ScopeId,
+    ) -> Result<Vec<SlotId>> {
+        let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
+        let plans = &self.compiled.plans;
+        if plans
+            .responses_shown
+            .contains(&plans.refs[plan.index()].node)
+        {
+            for s in &mut slots {
+                *s = self.shown(*s, scope);
+            }
+        }
+        Ok(slots)
+    }
+
+    /// What `slot` holds, where no request reaches back to it, and the
+    /// expression it stands for, if it stands for one.
+    fn shown(&mut self, slot: SlotId, scope: ScopeId) -> SlotId {
+        let expr = self.expr_target(slot).filter(|&e| e != slot);
+        let shown = self.op_slot(OpSpec::Shown, &[slot], scope);
+        let kind = self.value_type(slot);
+        if kind != ValueType::Number {
+            self.derived.insert(shown, kind);
+            self.typed_slots.push((shown, kind));
+        }
+        if let Some(expr) = expr {
+            let expr = self.shown(expr, scope);
+            self.chosen_exprs.insert(shown, expr);
+        }
+        shown
+    }
+
     /// `targets_of`, then the plan's entry steps on the cells the port
     /// holds (ADR 0041): what a reference to a port names.
-    pub(in crate::build) fn port_targets(
+    fn port_targets_of(
         &mut self,
         target: Resolved,
         prop: Option<RefProp>,
@@ -709,20 +795,12 @@ impl<'c> Builder<'c> {
         // The coordinates of a point whose count follows a value: the tuple
         // of those it has (#2989), as the template graph makes it.
         let coords = match prop {
-            Some(prop) => self.live_coords(&target, prop, plan, scope)?,
+            Some(prop) => self.made_coords(&target, prop, plan, scope)?,
             None => None,
         };
         let slots = match coords {
-            Some((parts, live)) => {
-                let spec = OpSpec::Sym(SymKind::LiveList {
-                    n: crate::limits::byte(parts.len()),
-                    width: 1,
-                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
-                    kinds: 0,
-                });
-                let mut inputs = vec![live];
-                inputs.extend(parts);
-                let s = self.op_slot(spec, &inputs, scope);
+            Some((kind, inputs)) => {
+                let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
                 self.derived.insert(s, crate::program::ValueType::Math);
                 self.typed_slots.push((s, crate::program::ValueType::Math));
                 vec![s]
@@ -747,9 +825,11 @@ impl<'c> Builder<'c> {
         let nan = self.const_slot(f64::NAN);
         let (expr, node) = match slots[..] {
             [one] if one != missing => {
-                // Its expression where it is a math cell, else its number.
+                // Its expression where it is a math cell, a blank where the
+                // cell holds none (VALUES-1.3), else its number.
                 match self.value_type(one) {
-                    crate::program::ValueType::Math => (one, one),
+                    crate::program::ValueType::Math if then.number => (one, one),
+                    crate::program::ValueType::Math => (one, missing),
                     _ => (nan, one),
                 }
             }
@@ -1054,7 +1134,7 @@ impl<'c> Builder<'c> {
             return Ok(vec![s]);
         }
         // A number, a text or a boolean an author indexes has no entries.
-        if entry.width == EntryIndex::INSIDE {
+        if entry.authored() {
             return Ok(vec![self.missing_slot()]);
         }
         Ok(vec![match cell {

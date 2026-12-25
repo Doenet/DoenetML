@@ -435,13 +435,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "n=\"\""'
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with an error box, not a warning at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "n=\"\""'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n=\"\"/>"'
 ```
 
 ```yaml case
@@ -491,13 +484,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#4338"
-        reason: "an entry an award reads beside an input isn't counted as a response"
-        fails:
-            - "after step 3 (submit): q shows"
-            - "after step 6 (submit): q shows"
 ```
 
 ```yaml case
