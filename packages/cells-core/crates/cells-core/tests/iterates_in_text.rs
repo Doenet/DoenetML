@@ -55,10 +55,14 @@ fn each_iterate_is_a_math_of_its_own_as_the_count_changes() {
         r#"<functionIterates function="$f" initialValue="1" numIterates="$n" displayDigits="2"/>"#,
     ] {
         let mut doc = doc_of(body);
-        assert_eq!(shown(&doc), "0.25, 0.063, 0.016", "{body}");
-        assert_eq!(maths(&doc), ["0.25", "0.063", "0.016"], "{body}");
+        assert_eq!(shown(&doc), "1/4, 1/16, 1/64", "{body}");
+        assert_eq!(
+            maths(&doc),
+            ["\\frac{1}{4}", "\\frac{1}{16}", "\\frac{1}{64}"],
+            "{body}"
+        );
         type_into(&mut doc, "n", "1");
-        assert_eq!(shown(&doc), "0.25", "{body}");
+        assert_eq!(shown(&doc), "1/4", "{body}");
         type_into(&mut doc, "n", "0");
         assert_eq!(shown(&doc), "", "{body}");
     }
@@ -67,7 +71,7 @@ fn each_iterate_is_a_math_of_its_own_as_the_count_changes() {
 #[test]
 fn the_initial_value_one_iterate_and_tuples() {
     let doc = doc_of("$fi.allIteratesWithInitial|$fi[2]|$fi.numItems");
-    assert_eq!(shown(&doc), "1, 0.25, 0.063, 0.016|0.063|3");
+    assert_eq!(shown(&doc), "1, 1/4, 1/16, 1/64|1/16|3");
     assert_eq!(maths(&doc).len(), 5);
     let doc = doc_of("$gi|$gi.allIteratesWithInitial|$gi[1]");
     assert_eq!(

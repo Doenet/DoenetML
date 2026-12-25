@@ -250,6 +250,11 @@ impl Outlining<'_> {
                 format!("<{tag}> with no options: it has nothing to pick")
             }));
         }
+        // A case is no element of its own, so what its condition evaluates
+        // (`$$f(1) = 2`) is the choice's.
+        for condition in branches.iter().filter_map(|b| b.0) {
+            self.add_evaluations_in(t, d.attr_children(condition).to_vec(), e);
+        }
         // A case is made by its choice, not an element a name reaches: its
         // name keys its saved state (ADR 0017) and names no component. A
         // reference to it is the error, where it is written

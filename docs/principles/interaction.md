@@ -713,19 +713,6 @@ steps:
     - { do: typeMath, name: ib, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ib, shows: "[2]" }] } }
     - { do: typeMath, name: ic, value: x, expect: { showsOf: [{ name: p, shows: "2 2 2|9 9" }, { name: ic, shows: "[9]" }] } }
     - { do: typeMath, name: ic, value: "7", expect: { showsOf: [{ name: p, shows: "2 2 2|7 7" }] } }
-expectedFailures:
-    cells:
-        ref: "#4452"
-        reason: "a change back through a number that reads a text does nothing"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): p shows"
-            - "after step 4 (typeMath): p shows"
-            - "after step 4 (typeMath): ib shows"
-            - "after step 5 (typeMath): p shows"
-            - "after step 5 (typeMath): ic shows"
-            - "after step 6 (typeMath): p shows"
 ```
 
 ### INTERACTION-1.8: what is typed is an input's immediateValue; only what is entered becomes its value
@@ -1786,17 +1773,6 @@ steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
     - { do: reload, expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
     - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation inside a math given a select is refused"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
-            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2173,7 +2149,7 @@ ATTRIBUTES-2.2.
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
 **Status.** Known violations: #4548 (the cells core: a drag that writes two entries of a list's entry
-keeps one), #4452 (and a change back through a math that reads a text does nothing).
+keeps one).
 
 **Cases.**
 

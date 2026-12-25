@@ -56,11 +56,6 @@ fn an_evaluation_inlining_cannot_read_stays_refused() {
             r#"<function name="g" variables="t">t + x</function><function name="f">$$g(x)</function>"#,
             "free symbol 'x'",
         ),
-        // An attribute's condition builds no element.
-        (
-            r#"<function name="f" domain="[0,1]">x</function><p hide="$$f(1)=1">a</p>"#,
-            "a function with 'domain'",
-        ),
     ] {
         let m = refusal(src);
         assert!(m.contains(why), "{src}: {m}");
@@ -182,4 +177,20 @@ fn an_evaluation_of_a_function_no_formula_inlines_is_a_leaf() {
             "{src}"
         );
     }
+}
+
+/// A condition written in an attribute reads an evaluation of a function
+/// with a domain, or given by points, as `<boolean>` does: `hide`, a
+/// conditional's own `condition`, a case's, and a copy's.
+#[test]
+fn a_condition_attribute_reads_an_evaluation_of_any_function() {
+    let doc = load(
+        r#"<setup><function name="g" domain="[0,1]">x^2</function><function name="h" through="(0,0) (1,1) (2,4)"/></setup>
+           <p name="p"><text hide="$$g(1)=1">a</text>|<text hide="$$g(5)=25">b</text>|<conditionalContent name="c" condition="$$g(0.5)<4">c</conditionalContent>|<conditionalContent condition="$$g(5)=25">d</conditionalContent>|<conditionalContent><case condition="$$g(5)=25">e</case><case condition="$$h(2)=4">f</case><else>g</else></conditionalContent>|<conditionalContent copy="$c"/>|<conditionalContent copy="$c" condition="$$h(1)=2"/></p>
+           <repeat for="0 1" valueName="n"><p name="q"><conditionalContent condition="$$g($n)=1">$n</conditionalContent></p></repeat>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "|b|c||f|c|");
+    assert_eq!(reference::check(&doc), None);
 }

@@ -390,4 +390,19 @@ spec! {
                   <updateValue target="$n" newValue="$P+(1,1)"/><updateValue target="$P" newValue="$P-(1,1)"/><updateValue target="$n" newValue="$P.x+1"/>"#;
         diagnostics["cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts"]
     }
+
+    // ACTIONS-1.3 (#3592): a value into a text is as text shows it.
+    case "a value of another type written into a text is its text" {
+        doenet r#"<math name="m">x+1</math><number name="n">3</number><boolean name="b">true</boolean><text name="t">a</text>
+                  <updateValue name="um" target="$t" newValue="$m"/><updateValue name="un" target="$t" newValue="$n"/>
+                  <updateValue name="ub" target="$t" newValue="$b"/><updateValue name="uj" target="$t" newValue="$m and $n"/>"#;
+        act("um", "updateValue")
+        expect { "t.value" = "x + 1" }
+        act("un", "updateValue")
+        expect { "t.value" = "3" }
+        act("ub", "updateValue")
+        expect { "t.value" = "true" }
+        act("uj", "updateValue")
+        expect { "t.value" = "x + 1 and 3" }
+    }
 }

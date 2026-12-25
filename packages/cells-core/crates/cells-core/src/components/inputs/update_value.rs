@@ -475,11 +475,18 @@ fn new_value(
         Some("boolean") => return super::trigger_when(ctx, Some(v), wiring),
         Some("text") => {
             return match v.value {
-                ChildValue::Reference(p) => Ok(Source::reference(p).into()),
+                // As text shows it, a math its text (ACTIONS-1.3, #3592).
+                ChildValue::Reference(p) => {
+                    Ok(crate::components::values::text::text_of(ctx, wiring, p).into())
+                }
                 ChildValue::Text { id: Some(id), .. } => {
                     Ok(Wire::given_text(GivenId::Attr(attr::newValue, 0), id))
                 }
-                _ => match ctx.content_joined(&v, wiring, |_, _, p| Source::reference(p))? {
+                _ => match ctx.content_joined(
+                    &v,
+                    wiring,
+                    crate::components::values::text::text_of,
+                )? {
                     Some(joined) => Ok(joined.into()),
                     None => Err(crate::error::Error::Unsupported(
                         "<updateValue type=\"text\"> with an element in its new value".into(),

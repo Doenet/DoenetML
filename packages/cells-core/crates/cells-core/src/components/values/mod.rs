@@ -11,8 +11,8 @@ use crate::compile::api::{
     ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, Port, RefId, Source,
     ValueKind, Wire,
 };
-use crate::components::EntryKind;
-use crate::program::{Post, SymKind};
+use crate::components::{EntryKind, Limit};
+use crate::program::{OpSpec, Post, SymKind, VecOp};
 
 pub mod answer;
 pub mod award;
@@ -94,6 +94,7 @@ macro_rules! value_list {
         $(, settings: [$($setting:ident),*])?
         $(, over_value: $over:ident)?
         $(, live: $live:ident, flags: [$($flag:ident),*])?
+        , max: $max:ident $(($unlimited:expr))?
         $(, attributes { $($attrs:tt)* })? $(,)?
     ) => {
         pub(crate) mod $module {
@@ -139,7 +140,7 @@ macro_rules! value_list {
                 // Whether a renderer shows the entries separated by commas.
                 presentation { asList }
                 attributes {
-                    maxNumber: Literal(f64::INFINITY),
+                    maxNumber: $max $(($unlimited))?,
                     $($($attrs)*)?
                 }
                 children: List,
@@ -150,12 +151,13 @@ macro_rules! value_list {
             /// text from its entries ([`joined_entries`]).
             fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
                 let attrs = Attrs::of(ctx.record());
-                let max_number = attrs.maxNumber?;
-                let (mut wiring, n) = plan_list(ctx, attrs.children, max_number)?;
+                let max: Limit = attrs.maxNumber.map(Into::into)?;
+                let (mut wiring, n, max_number) =
+                    plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
                 wiring.set_planned(Planned {
                     text: joined_entries(&wiring, n, booleans).into(),
-                    maxNumber: Wire::constant(max_number),
+                    maxNumber: max_number,
                 });
                 Ok(wiring)
             }
@@ -173,6 +175,7 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     over_value: OverValueNumberList,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
@@ -186,12 +189,14 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     over_value: OverValueMathList,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
     /// `<textList>`: its entries are texts, `texts` (`text1`, ...).
     text_list: "textList", texts, text of Text,
     role: TextValues,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
@@ -199,6 +204,7 @@ value_list! {
     /// ...).
     boolean_list: "booleanList", booleans, boolean of Boolean,
     role: BooleanValues,
+    max: Literal(f64::INFINITY),
 }
 
 value_list! {
@@ -213,6 +219,7 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 value_list! {
@@ -224,6 +231,7 @@ value_list! {
         avoidScientificNotation, displayBlanks
     ],
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 value_list! {
@@ -232,6 +240,7 @@ value_list! {
     capped_text_list: "textList", texts, text of Text,
     role: CappedTextValues,
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 value_list! {
@@ -239,6 +248,7 @@ value_list! {
     capped_boolean_list: "booleanList", booleans, boolean of Boolean,
     role: CappedBooleanValues,
     live: numComponents, flags: [generated],
+    max: Limit,
 }
 
 /// Plans a value list's entries from its children (ADR 0041, decision 1:
@@ -274,6 +284,23 @@ pub(crate) fn plan_list_as(
     max: f64,
     intervals: bool,
 ) -> crate::error::Result<(ElemWiring, usize)> {
+    let (wiring, n, _) = plan_limited(ctx, pieces, Limit::Written(max), intervals)?;
+    Ok((wiring, n))
+}
+
+/// [`plan_list_as`] of at most `max` entries, which a capped list may
+/// follow as the document runs (list.max-number, #4284); and the
+/// `maxNumber` it has.
+fn plan_limited(
+    ctx: &mut PlanCtx<'_, '_>,
+    pieces: Vec<ListPiece>,
+    max: Limit,
+    intervals: bool,
+) -> crate::error::Result<(ElemWiring, usize, Wire)> {
+    let (max, followed) = match max {
+        Limit::Written(max) => (max, None),
+        Limit::Live(source) => (f64::INFINITY, Some(source)),
+    };
     let component_type = ctx.component_type();
     let kind = component_type.list_entry().expect("a value list");
     // How a list of maths reads its text, read even where none of its
@@ -473,7 +500,8 @@ pub(crate) fn plan_list_as(
         Some(at) => packed_entries(&mut wiring, cap, entries, &at, &counts)?,
         None => entries,
     };
-    wiring.set_entries(entries);
+    let mut max_number = Wire::constant(max);
+    let mut entries = entries;
     if component_type.live_len().is_some() {
         // Entries past each collection's count are the missing value; its
         // rows hide past the live length, which counts them all.
@@ -484,12 +512,74 @@ pub(crate) fn plan_list_as(
         };
         let live =
             crate::components::operators::sort::live_count(&mut wiring, cap, others, &counts);
+        let varies = !counts.is_empty() || followed.is_some();
+        let most = match followed {
+            Some(source) => {
+                let (written, most) = limit_followed(&mut wiring, source);
+                max_number = Wire::own(written);
+                Some(most)
+            }
+            None if max.is_finite() && !counts.is_empty() => {
+                Some(wiring.hidden(Source::constant(max.max(0.0).floor())))
+            }
+            None => None,
+        };
+        let live = match most {
+            Some(most) => {
+                let live = wiring.hidden(Source::computed(OpSpec::Min, vec![live, most]));
+                entries = kept(&mut wiring, live, entries, 1);
+                live
+            }
+            None => live,
+        };
         wiring.set_live(live);
-        if !counts.is_empty() {
+        if varies {
             wiring.length_varies();
         }
     }
-    Ok((wiring, n))
+    wiring.set_entries(entries);
+    Ok((wiring, n, max_number))
+}
+
+/// A `maxNumber` that follows `source` (list.max-number): its value, and
+/// how many entries it keeps, all of them while it is no number.
+pub(crate) fn limit_followed(wiring: &mut ElemWiring, source: Source) -> (Port, Port) {
+    let written = wiring.hidden(source);
+    let none = wiring.hidden(Source::constant(f64::INFINITY));
+    let most = wiring.hidden(Source::computed(OpSpec::NanTo, vec![written, none]));
+    let most = wiring.hidden(Source::computed(OpSpec::Floor, vec![most]));
+    let most = wiring.hidden(Source::computed_k(OpSpec::Max, most, 0.0));
+    (written, most)
+}
+
+/// `values`, `each` of them an entry's, those of the entries past the first
+/// `live` the missing value: a write to one kept goes through.
+pub(crate) fn kept(
+    wiring: &mut ElemWiring,
+    live: Port,
+    values: Vec<Wire>,
+    each: usize,
+) -> Vec<Wire> {
+    let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+    let picks: Vec<Port> = (1..=values.len().div_ceil(each))
+        .map(|at| {
+            // 1 for one kept, 2 for one past them.
+            let at = wiring.hidden(Source::constant(at as f64));
+            let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![live, at]));
+            wiring.hidden(Source::computed_k(OpSpec::Add, past, 1.0))
+        })
+        .collect();
+    values
+        .into_iter()
+        .enumerate()
+        .map(|(k, value)| {
+            let value = wiring.hidden_wire(value);
+            Wire::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![picks[k / each], value, missing],
+            )
+        })
+        .collect()
 }
 
 /// [`packed_entries`] of numbers, however many collections are among them:
@@ -502,7 +592,6 @@ pub(crate) fn packed_numbers(
     at: &[usize],
     counts: &[RefId],
 ) -> crate::error::Result<Vec<Wire>> {
-    use crate::program::OpSpec;
     let n = entries.len();
     let most = crate::limits::MAX_WIDE_VEC_IN - 2 * counts.len();
     if n > most {
@@ -543,7 +632,6 @@ pub(crate) fn packed_entries(
     at: &[usize],
     counts: &[RefId],
 ) -> crate::error::Result<Vec<Wire>> {
-    use crate::program::OpSpec;
     if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
             "a list of more than {MAX_PACKED} items, some after a collection whose count a value gives"
@@ -582,7 +670,6 @@ pub(crate) fn packed_entries(
 /// choice, or a choice of the first [`MAX_VEC_IN`](crate::limits::MAX_VEC_IN)
 /// or of the rest.
 fn chosen(wiring: &mut ElemWiring, pick: Port, mut among: Vec<Port>) -> Wire {
-    use crate::program::{OpSpec, VecOp};
     let choose = |pick, among: Vec<Port>| {
         let n = crate::limits::byte(among.len());
         let mut args = vec![pick];

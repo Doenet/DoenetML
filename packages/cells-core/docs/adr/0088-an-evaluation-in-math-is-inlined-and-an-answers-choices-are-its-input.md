@@ -204,11 +204,13 @@ for the maintainers to object to.
   there, its value a leaf. So a list is its inputs (#4681), a wrong number of
   them the blank with its warning, and it is read with `format`,
   `splitSymbols` or `functionSymbols` as a reference is.
-- Elsewhere (coordinates, a function's formula, an attribute) a plain one is
-  still inlined: its value shows simplified, and it costs no component.
-- PLACEMENT-1.1 is no longer on hold: a condition reads an evaluation, one in
-  an attribute (`condition="$$f(2)>4"`) inlined, so refused still where the
-  function is not a plain formula.
+- One written in an attribute is an `<evaluate>` built there too, of any
+  function (`radius="$$f(1)"`, `hide="$$f(1)=1"`), a case's condition's the
+  choice's.
+- Elsewhere (coordinates, a function's formula) a plain one is still inlined:
+  its value shows simplified, and it costs no component.
+- PLACEMENT-1.1 is no longer on hold: a condition reads an evaluation, of any
+  function.
 - A tuple is one input where an evaluation is inlined too (LISTS-1.7).
 - The cost, over 10,000 maths of one evaluation each, inlined and then built:
   a load 12.4 s and 2.2 s (inlining was quadratic), its peak 55 and 170 MB,
