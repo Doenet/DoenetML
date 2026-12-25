@@ -30,9 +30,9 @@ a type naming no object or content is an error, ignored: cells 6 · essential 0 
 items not of the type named are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a list's unordered: cells 14 · essential 0 · constant 14 · instrs 0 · components 7
 a label in a list of texts is its text: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
-a name inside a copy of a copy of a list, and from an iteration: cells 50 · essential 0 · constant 50 · instrs 0 · components 34
-a name inside a copy in an iteration an index names is not the original's: cells 23 · essential 0 · constant 23 · instrs 0 · components 13
-a name inside a copy in an iteration the repeat never makes: cells 23 · essential 0 · constant 23 · instrs 0 · components 13
+a name inside a copy of a copy of a list, and from an iteration: cells 52 · essential 0 · constant 52 · instrs 0 · components 38
+a name inside a copy in an iteration an index names: cells 23 · essential 0 · constant 23 · instrs 0 · components 15
+a name inside a copy in an iteration the repeat never makes: cells 23 · essential 0 · constant 23 · instrs 0 · components 15
 only a list of maths takes the settings that read its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 an index that is an entry of a list, and a product: cells 38 · essential 0 · constant 34 · instrs 4 · components 27
 a digits attribute on a list of no numbers is an error: cells 26 · essential 0 · constant 26 · instrs 0 · components 14

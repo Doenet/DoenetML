@@ -501,8 +501,11 @@ impl<'a> Planning<'a> {
                                 .map(|e| (p, e == crate::components::EntryKind::Text))
                         });
                     match list {
+                        Some((p, true)) => Side::List(p, true),
+                        // A text a response records, whose type alone may
+                        // hold a list, is one too.
+                        _ if self.rd.node_reads_text(t, scope, n) => Side::One(n),
                         Some((p, text)) => Side::List(p, text),
-                        None if self.rd.node_reads_text(t, scope, n) => Side::One(n),
                         None => return Ok(None),
                     }
                 }
@@ -710,11 +713,10 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         match tree {
             Clause::Leaf(s) => {
-                // The values chosen in a choice input that selects several,
-                // compared as they are alone (#3691).
-                if placeholders(s).any(|k| self.chosen_texts(c.t, c.scope, c.refs[k]).is_some())
-                    && let Some(port) =
-                        self.list_relation(c.t, c.scope, s.trim(), c.refs, c.compare, wiring)?
+                // A list of texts, the values chosen in a choice input
+                // among them, compared as it is alone (#3691).
+                if let Some(port) =
+                    self.list_relation(c.t, c.scope, s.trim(), c.refs, c.compare, wiring)?
                 {
                     return Ok(port);
                 }
@@ -1417,7 +1419,7 @@ impl<'a> Planning<'a> {
             if node == NodeId::NONE {
                 return Some(false);
             }
-            if row.component_type.def().flags.is_unordered {
+            if row.component_type.def().flags.compares_unordered {
                 return Some(true);
             }
             if let Some(a) = d.attr(node, "unordered") {

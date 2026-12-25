@@ -201,7 +201,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             && let Some(given) = fixed_count(ctx, attrs.newValue.as_ref())?
         {
             let list = ctx.ref_written(*p);
-            let why = if whole {
+            // One over a value whose items read others takes as many too.
+            let items = ctx.ref_written_items(*p).filter(|_| whole);
+            let why = if whole && items.is_none() {
                 (ctx.ref_written_text(*p, "maxNumber"))
                     .and_then(|max| max.trim().parse::<f64>().ok())
                     .filter(|&max| given as f64 > max.max(0.0).floor())
@@ -213,7 +215,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         )
                     })
             } else {
-                (ctx.reference_entries(*p).map(|entries| entries.len()))
+                items
+                    .or_else(|| ctx.reference_entries(*p).map(|entries| entries.len()))
                     .filter(|&takes| takes != given)
                     .map(|takes| {
                         let mut why =

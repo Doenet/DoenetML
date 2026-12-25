@@ -42,6 +42,8 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "xCriticalPoints",
     "yCriticalPoints",
     "curvatureChangePoints",
+    "controlVectors",
+    "controlPoints",
     // A best-fit line's.
     "data",
 ];
@@ -270,6 +272,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("xCriticalPoints", Is(C::Math)),
     ("yCriticalPoints", Is(C::Math)),
     ("curvatureChangePoints", Is(C::Math)),
+    ("controlVectors", Is(C::Math)),
+    ("controlPoints", Is(C::Math)),
     ("numXCriticalPoints", Is(C::Integer)),
     ("numYCriticalPoints", Is(C::Integer)),
     ("numCurvatureChangePoints", Is(C::Integer)),
@@ -539,10 +543,9 @@ impl ComponentType {
             | Point
             | Endpoint
             | EquilibriumPoint
-            | ConstrainToInterior
             | ConstrainToAngles
-            | AttractToAngles
-            | BezierControls => &[],
+            | AttractToAngles => &[],
+            BezierControls => &[("alwaysVisible", Is(Boolean))],
             ControlVectors => &[("direction", Is(Text)), ("pointNumber", Is(Number))],
             // parsons group
             Parsons => &[
@@ -1399,6 +1402,7 @@ impl ComponentType {
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             AddedChildren => &[("numAdded", Is(Integer))],
+            CaseCondition => &[("conditionSatisfied", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
                 ("to", Is(Number)),
@@ -1672,7 +1676,7 @@ impl ComponentType {
                 ("zOffset", Is(Number)),
                 ("zThreshold", Is(Number)),
             ],
-            ConstrainTo => &[("relativeToGraphScales", Is(Boolean))],
+            ConstrainTo | ConstrainToInterior => &[("relativeToGraphScales", Is(Boolean))],
             ConstrainToGrid => &[
                 ("dx", Is(Number)),
                 ("dy", Is(Number)),

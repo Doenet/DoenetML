@@ -38,7 +38,11 @@ impl<'c> Builder<'c> {
                 || (self.components.component_type[comp.index()].holds_list_points()
                     && self.compiled.plans.templates[inst.template.index()]
                         .plan(inst.elem)
-                        .points_from_elsewhere())
+                        .points_from_elsewhere(
+                            self.compiled.plans.templates[inst.template.index()]
+                                .row(inst.elem)
+                                .copy,
+                        ))
                 || self.compiled.plans.templates[inst.template.index()]
                     .plan(inst.elem)
                     .keeps_children

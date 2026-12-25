@@ -122,6 +122,10 @@ component! {
         numYCriticalPoints: by_planner { derived },
         curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
+        // Every control vector, and every control point: each through
+        // point's two sides in turn (ADR 0091, amended).
+        controlVectors: by_planner { derived, expr_when: controlVectors },
+        controlPoints: by_planner { derived, expr_when: controlPoints },
         // How a spline is drawn past its first and last through points,
         // as the current core's: "" where it is not, else `line`,
         // `parabolaVertical` or `parabolaHorizontal`.
@@ -210,9 +214,24 @@ pub(crate) mod bezier_controls_tag {
         flags: [owned, owner_reads_hide],
         // Its controls drawn even when the curve is not selected: its
         // curve's `bezierControlsAlwaysVisible` (CORE-REQUESTS row 22).
+        // Read back where it is named (`named_in_owner`).
+        props {
+            alwaysVisible: by_planner { boolean },
+        }
         attributes { alwaysVisible: LiteralFlag }
         children: Math { entries: [ControlVectors] },
         owner: Curve,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its curve.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let always = Attrs::of(ctx.record()).alwaysVisible.flatten() == Some(true);
+        let mut wiring = ElemWiring::of(ComponentType::BezierControls);
+        wiring.set_planned(Planned {
+            alwaysVisible: Wire::constant(f64::from(always)),
+        });
+        Ok(wiring)
     }
 }
 
@@ -238,6 +257,7 @@ pub(crate) mod control_vectors_tag {
             numItems: by_planner,
             numDimensions: computed(OpSpec::Copy, [(2.0)]),
         }
+        alternate_names { numVectors: numItems }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),
@@ -252,6 +272,11 @@ pub(crate) mod control_vectors_tag {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let a = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
+        // Those of its text, as its curve reads them, then its `<vector>`s.
+        let written = match a.children.as_deref() {
+            Some(nodes) => vectors_in(&ctx.math_tokens(nodes)?.0).len(),
+            None => 0,
+        };
         // `symmetric` unless it says, as its curve reads it.
         let direction = match a.direction {
             Some(OrRef::Ref(p)) => {
@@ -274,7 +299,7 @@ pub(crate) mod control_vectors_tag {
         wiring.set_planned(Planned {
             direction,
             pointNumber: Wire::constant(a.pointNumber.unwrap_or(super::super::NO_VALUE)),
-            numItems: Wire::constant(a.vectors.len() as f64),
+            numItems: Wire::constant((written + a.vectors.len()) as f64),
         });
         Ok(wiring)
     }
@@ -773,6 +798,9 @@ pub(crate) struct CurveWires {
     /// [`SymKind::SampleBezier`] inputs with `ends` (its flags then the
     /// graph's bounds last) and its form.
     pub(crate) ends: Option<(Vec<Port>, bool)>,
+    /// A spline's `controlVectors` and `controlPoints`, each where the
+    /// document reads it: x and y of each through point's two sides.
+    pub(crate) controls: [Vec<Port>; 2],
 }
 
 /// The cells of a curve's `extrapolateBackward` and `extrapolateForward`,
@@ -1016,6 +1044,15 @@ pub(crate) fn plan_curve(
             "vectorControlDirections",
             directions.into_iter().map(Wire::own).collect(),
         );
+        let controls = ["controlVectors", "controlPoints"].map(|name| {
+            if !ctx.reads_prop(name) {
+                return Vec::new();
+            }
+            let at = 2 * usize::from(name == "controlPoints");
+            let sides = sequences[at].chunks(2).zip(sequences[at + 1].chunks(2));
+            let both = sides.flat_map(|(previous, next)| previous.iter().chain(next));
+            both.map(|w| wiring.hidden_wire(w.clone())).collect()
+        });
         for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
             wiring.set_sequence(name, wires);
         }
@@ -1080,6 +1117,7 @@ pub(crate) fn plan_curve(
                 props,
                 points,
                 spline: Some((inputs, uniform)),
+                controls,
                 ends: ends.then_some((sampled, uniform)),
             },
         ));
@@ -1171,6 +1209,7 @@ pub(crate) fn plan_curve(
                     props,
                     points: Vec::new(),
                     spline: None,
+                    controls: Default::default(),
                     ends: None,
                 },
             ))
@@ -1229,6 +1268,7 @@ pub(crate) fn plan_curve(
                     props,
                     points: Vec::new(),
                     spline: None,
+                    controls: Default::default(),
                     ends: None,
                 },
             ))
@@ -1258,6 +1298,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::Curve)?;
     let at = Props::PORTS;
+    plan_controls(
+        ctx,
+        &mut wiring,
+        &mut wires.controls,
+        [at.controlVectors, at.controlPoints],
+    );
     let ends = wires.ends.take();
     plan_spline_extras(
         ctx,
@@ -1320,6 +1366,43 @@ pub(crate) fn plan_flags(
         periodic,
         Wire::scalar(written, GivenId::Attr(attr::periodic, 0)),
     );
+}
+
+/// Every control vector or control point of a curve, as one math: the
+/// list of `cells`, two each; none for a curve that is no spline, and where
+/// the document reads none.
+pub(crate) fn plan_controls(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    controls: &mut [Vec<Port>; 2],
+    at: [Port; 2],
+) {
+    for (k, (cells, at)) in controls.iter_mut().zip(at).enumerate() {
+        let reads = ctx.reads_prop(["controlVectors", "controlPoints"][k]);
+        let mut args = std::mem::take(cells);
+        let n = u8::try_from(args.len() / 2).expect("a curve is through far fewer points");
+        let wire = if n == 0 && !reads {
+            Wire::absent()
+        } else if n == 0 {
+            // No points of a spline of none.
+            let none = wiring.hidden_wire(Wire::constant(0.0));
+            let points = SymKind::BezierPoints {
+                kind: 0,
+                uniform: false,
+            };
+            Wire::computed(OpSpec::Sym(points), vec![none])
+        } else {
+            args.insert(0, wiring.hidden(Source::constant(f64::from(n))));
+            let list = SymKind::LiveList {
+                n: n.into(),
+                width: 2,
+                bracket: crate::sym::Bracketed::None,
+                kinds: 0,
+            };
+            Wire::computed(OpSpec::Sym(list), args)
+        };
+        wiring.set_prop(at, wire);
+    }
 }
 
 /// What a curve and an equilibrium curve hold beyond the table they

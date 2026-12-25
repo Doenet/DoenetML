@@ -735,6 +735,23 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
 
+    /// The text written after the one reference `v` begins with (`$n
+    /// mouse`), when that is all it holds.
+    pub(crate) fn text_after_one_reference(&self, v: &ValueChildren) -> Option<String> {
+        let dast = self.p.rd.dast;
+        let mut nodes = v
+            .nodes
+            .iter()
+            .copied()
+            .skip_while(|&n| dast.kind(n) == NodeKind::Text && dast.str(n).trim().is_empty());
+        if dast.kind(nodes.next()?) != NodeKind::Macro {
+            return None;
+        }
+        nodes
+            .map(|n| (dast.kind(n) == NodeKind::Text).then(|| dast.str(n)))
+            .collect()
+    }
+
     /// A reference to the one thing `v` holds, when that is a text written
     /// there (`<text><text>a</text></text>`).
     pub(crate) fn sole_text_child(&mut self, v: &ValueChildren) -> Option<RefId> {
@@ -4409,6 +4426,25 @@ impl<'a> PlanCtx<'_, 'a> {
         (elsewhere > 0).then_some(elsewhere + own)
     }
 
+    /// How many items the content of the list over a value that `p` names
+    /// writes, where a reference is in one (`(1,2) $a+1`: 2): None where a
+    /// piece is a reference alone, which may stand for any number.
+    pub(crate) fn ref_written_items(&self, p: RefId) -> Option<usize> {
+        self.ref_written_pieces(p)?;
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        let mut text = String::new();
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Text => text.push_str(d.str(k)),
+                NodeKind::Macro => text.push('\u{1}'),
+                _ => return None,
+            }
+        }
+        let pieces = crate::components::values::list::split_pieces(&text);
+        (!pieces.iter().any(|x| x.trim() == "\u{1}")).then_some(pieces.len())
+    }
+
     /// The references written among the content of the element reference `p`
     /// names, as [`Self::ref_written_pieces`] counts them, or of the one it
     /// extends, for a message: `$a`, `$P.x`.
@@ -4503,11 +4539,21 @@ impl<'a> PlanCtx<'_, 'a> {
     /// that is a number written takes a math that is no number too, as a
     /// symbolic number (ADR 0139, amended). None for any other referent.
     pub(crate) fn lowered_math(&mut self, p: RefId) -> Option<Source> {
-        if self.ref_written_tag(p) != Some("math") {
+        self.ref_written_row(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(e)) = r.steps.last() else {
+            return None;
+        };
+        // One a copy holds is lowered as the one it is a clone of (#4438).
+        let at = (self.p.rd.template_up(self.t, r.hops), e);
+        let (wt, we) = (self.p.clones.origin(at.0, at.1)).map_or(at, |(w, _)| w);
+        let node = self.p.rd.referent_row(wt, we).node;
+        if node == NodeId::NONE || self.p.rd.dast.str(node) != "math" {
             return None;
         }
-        let symbolic = self.ref_content_one_number(p, Numbers::Literal);
-        if !symbolic && !self.ref_content_one_number(p, Numbers::Lowered) {
+        let one = |numbers| self.p.rd.content_one_number(wt, we, node, numbers, 8);
+        let symbolic = one(Numbers::Literal);
+        if !symbolic && !one(Numbers::Lowered) {
             return None;
         }
         let whole = |p| Arg::Ref(p, crate::compile::ir::Sel::Whole);
