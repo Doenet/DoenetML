@@ -118,7 +118,7 @@ inputs can be out of order while it is being filled in, and `<searchSorted>{:dn}
 <sampleRandomNumbers name="u" type="discreteUniform"
   from="1" to="$total" numSamples="1" />
 
-<searchSorted name="which" target="$u">$cum</searchSorted>
+<searchSorted name="which" target="$u[1]">$cum</searchSorted>
 
 <p>Subpopulation sizes: $pop (total $total)</p>
 <p>Individual number $u was drawn.</p>
