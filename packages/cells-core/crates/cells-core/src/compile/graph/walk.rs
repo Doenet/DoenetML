@@ -1216,9 +1216,43 @@ impl<'c> Stamp<'c> {
                     .into_iter()
                     .map(|n| self.or_missing(n))
                     .collect();
-                Some(self.choose_over(index, &index_label, &nodes, &walk_label, false, t))
+                let chosen = self.choose_over(index, &index_label, &nodes, &walk_label, false, t);
+                // A symbolic math's own cell holds no number: a math that
+                // reads the choose reads the expression chosen.
+                if let Some(exprs) = self.as_expressions(&nodes, t) {
+                    let expr = self.choose_over(index, &index_label, &exprs, &walk_label, false, t);
+                    self.chosen_exprs.insert(chosen, expr);
+                }
+                Some(chosen)
             })
             .collect()
+    }
+
+    /// The expression of each of `nodes`, what a cell chooses among, when
+    /// one stands for an expression (a symbolic math's `value`): a number
+    /// is one. None when none does. As the build's `as_expressions`.
+    fn as_expressions(&mut self, nodes: &[GraphNode], t: TemplateId) -> Option<Vec<GraphNode>> {
+        let exprs: Vec<Option<GraphNode>> = nodes.iter().map(|&n| self.expr_target(n)).collect();
+        if exprs.iter().all(Option::is_none) {
+            return None;
+        }
+        let missing = self.missing();
+        let mut out = Vec::with_capacity(nodes.len());
+        for (&n, expr) in nodes.iter().zip(exprs) {
+            out.push(match expr {
+                Some(expr) => expr,
+                None if n == missing || self.value_type(n) != PortType::Num => n,
+                None => self.op(
+                    t,
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: false,
+                        symbolic: false,
+                    }),
+                    vec![n],
+                ),
+            });
+        }
+        Some(out)
     }
 
     /// A choose in template `t` among `items` by `index`, read with

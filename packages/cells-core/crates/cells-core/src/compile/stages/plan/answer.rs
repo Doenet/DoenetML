@@ -2419,6 +2419,7 @@ impl<'a> Planning<'a> {
                 partial: compare.partial,
                 unordered: compare.unordered,
                 exact: compare.exact_positions,
+                live: 0,
             }),
             args,
         ))))

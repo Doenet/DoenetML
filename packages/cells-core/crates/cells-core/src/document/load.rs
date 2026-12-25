@@ -366,7 +366,7 @@ impl Document {
         Ok(compiled)
     }
 
-    fn settle_load(
+    pub(crate) fn settle_load(
         compiled: Arc<crate::compile::Compiled>,
         options: LoadOptions,
     ) -> crate::Result<(Document, u32)> {
@@ -465,7 +465,33 @@ impl Document {
         result
     }
 
+    /// [`Self::rebuild`] for what a reader asks: refused, the document
+    /// left as it was, when it would take a collection past what an
+    /// element that reads its first items reads, which would then show
+    /// nothing. An element past it already (at load, or by a state
+    /// restored), one of `past`, refuses nothing.
+    pub(super) fn rebuild_for_request(
+        &mut self,
+        past: crate::fx::HashSet<crate::dast::NodeId>,
+    ) -> crate::Result<u32> {
+        self.rebuild_allowing(Some(past))
+    }
+
+    /// The elements past what they read of a collection now.
+    pub(super) fn past_cap(&self) -> crate::fx::HashSet<crate::dast::NodeId> {
+        self.built.past_cap().map(|(node, _)| node).collect()
+    }
+
     fn rebuild_passes(&mut self) -> crate::Result<u32> {
+        self.rebuild_allowing(None)
+    }
+
+    /// A rebuild; with `past`, one that takes no element past what it
+    /// reads but those written at `past`.
+    fn rebuild_allowing(
+        &mut self,
+        past: Option<crate::fx::HashSet<crate::dast::NodeId>>,
+    ) -> crate::Result<u32> {
         // Without a repeat the structure never changes: nothing to rebuild.
         let Some(compiled) = self.loaded.compiled.clone() else {
             return Ok(0);
@@ -484,6 +510,15 @@ impl Document {
         // may have added to and leaves valid: it only grows.
         let (built, mut session, passes) =
             settle(&compiled, &self.session, &mut self.math, counts, false)?;
+        if let Some(past) = past
+            && let Some((node, n)) = built.past_cap().find(|(node, _)| !past.contains(node))
+        {
+            return Err(crate::Error::TooLarge(format!(
+                "a <{}> of a collection of {n} items: it reads at most {} when their count is computed",
+                compiled.dast.str(node),
+                crate::components::operators::sort::MAX_LIVE_ITEMS
+            )));
+        }
         self.withhold(&built, &mut session);
         self.forget_dropped(&built, &mut session);
         // Replace what one build made; the session is the one the build
@@ -544,6 +579,24 @@ impl Document {
                 Arc::make_mut(&mut session.withheld).retain(|&(s, ..), _| s != scope);
             }
         }
+    }
+}
+
+impl Built {
+    /// The elements that read the first items of a collection holding more
+    /// than they read, each with the collection's count.
+    fn past_cap(&self) -> impl Iterator<Item = (crate::dast::NodeId, f64)> + '_ {
+        let most = crate::components::operators::sort::MAX_LIVE_ITEMS as f64;
+        self.structure
+            .capped
+            .iter()
+            .map(|&(cell, c)| {
+                (
+                    self.components.dast_node[c.index()],
+                    self.cells[cell.index()],
+                )
+            })
+            .filter(move |&(node, n)| n > most && !node.is_none())
     }
 }
 

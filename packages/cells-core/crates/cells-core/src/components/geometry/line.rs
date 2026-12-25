@@ -14,7 +14,7 @@ component! {
     /// Drawn in a graph, and in text as its equation, which a renderer
     /// writes from its two points.
     tags: ["line"],
-    flags: [copyable, located],
+    flags: [copyable, located, value_in_text],
     props {
         // The first four props are the line's own points (ADR 0006).
         // `basedOnDirection` is 1 when the second point is derived from a slope or

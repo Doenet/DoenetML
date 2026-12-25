@@ -526,9 +526,45 @@ impl<'c> Builder<'c> {
         let mut out = Vec::with_capacity(n);
         for j in 0..n {
             let slots: Vec<SlotId> = columns.iter().map(|col| col[j]).collect();
-            out.push(self.choose_over(index, &slots, false, scope));
+            let chosen = self.choose_over(index, &slots, false, scope);
+            // A symbolic math's own cell holds no number: a math that reads
+            // the choose reads the expression chosen.
+            if let Some(exprs) = self.as_expressions(&slots, scope) {
+                let expr = self.choose_over(index, &exprs, false, scope);
+                self.chosen_exprs.insert(chosen, expr);
+            }
+            out.push(chosen);
         }
         Ok(out)
+    }
+
+    /// The expression of each of `slots`, what a cell chooses among, when
+    /// one stands for an expression (a symbolic math's `value`): a number
+    /// is one. None when none does. As the template graph's
+    /// `as_expressions`.
+    fn as_expressions(&mut self, slots: &[SlotId], scope: ScopeId) -> Option<Vec<SlotId>> {
+        let exprs: Vec<Option<SlotId>> = slots.iter().map(|&s| self.expr_target(s)).collect();
+        if exprs.iter().all(Option::is_none) {
+            return None;
+        }
+        let missing = self.missing_slot();
+        let mut out = Vec::with_capacity(slots.len());
+        for (&s, expr) in slots.iter().zip(exprs) {
+            out.push(match expr {
+                Some(expr) => expr,
+                None if s == missing || self.value_type(s) != ValueType::Number => s,
+                None => {
+                    let math = OpSpec::Sym(crate::program::SymKind::NumberAsMath {
+                        writes: false,
+                        symbolic: false,
+                    });
+                    let e = self.op_slot(math, &[s], scope);
+                    self.typed_slots.push((e, ValueType::Math));
+                    e
+                }
+            });
+        }
+        Some(out)
     }
 
     /// A slot choosing among `items` by the 1-based value of `index`, in

@@ -256,6 +256,7 @@ component_types! {
     CappedTextList => values::capped_text_list::DEFINITION,
     CappedBooleanList => values::capped_boolean_list::DEFINITION,
     CappedMathList => values::capped_math_list::DEFINITION,
+    CappedPointList => geometry::capped_point_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
@@ -1268,6 +1269,25 @@ impl ComponentType {
         }
     }
 
+    /// How many points a shape has whatever it is given: a triangle's
+    /// three vertices, a rectangle's four.
+    pub(crate) fn fixed_points(self) -> Option<usize> {
+        match self {
+            ComponentType::Triangle => Some(3),
+            ComponentType::Rectangle => Some(4),
+            _ => None,
+        }
+    }
+
+    /// How many entries the type's list holds, the prop that says
+    /// (`numVertices`), where the list counts them itself.
+    pub(crate) fn list_len_prop(self) -> Option<&'static str> {
+        self.prop_defs()
+            .iter()
+            .find(|p| matches!(p.from, PropFrom::ListLen))
+            .map(|p| p.name)
+    }
+
     /// The points of the list `name` when they are the table's props
     /// ([`ListPoints::Table`]): each one's two prop names.
     pub fn table_list(self, name: &str) -> Option<&'static [[&'static str; 2]]> {
@@ -1535,10 +1555,15 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is an output of a component of this type drawn in
-    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    /// text as its value ([`Flags::value_in_text`]): its default prop, or
+    /// a line's equation.
     pub fn is_value_prop(self, pi: usize) -> bool {
         self.def().flags.value_in_text
-            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+            && self
+                .default_prop()
+                .and_then(|n| self.prop_index(n))
+                .or_else(|| self.prop_index("equation"))
+                == Some(pi)
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is one
@@ -2178,7 +2203,17 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ControlVectors
         )
+    }
+
+    /// Whether an element of the type is `holder`'s to read: `holder` owns
+    /// it, or owns what owns it (a `<curve>`'s `<controlVectors>`, in its
+    /// `<bezierControls>`).
+    pub fn owned_within(self, holder: ComponentType) -> bool {
+        self.def().owner.is_some_and(|owner| {
+            owner == holder || (owner.def().flags.owned && owner.owned_within(holder))
+        })
     }
 
     /// Why an element of an owned type standing free is refused: what owns
@@ -2229,12 +2264,15 @@ impl ComponentType {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
     }
 
-    /// Whether an element of the type holds the points of the list it
-    /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
+    /// Whether an index into an element of the type is one of the points
+    /// it holds as rows: a `<pointList>`, which may hold those of the list
+    /// it extends, made when built ([`ExtendValue::List`]).
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
             // A list of vectors' entries, by their displacements (row 70).
             || self == ComponentType::VectorList
+            // An intersection's points (`$i[1]`, CORE-REQUESTS row 231).
+            || self == ComponentType::Intersection
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).
@@ -2939,11 +2977,19 @@ mod tests {
         // in space (#2989).
         // `operand_rows`: a sort's operands, whose settings its rows show by
         // (#3857).
+        // `names_live_points`, `static_points`, `points_count`: whether a list
+        // of points has a live count, and how many it has (#4315).
         // `ref_elem_type`: the type of what a reference names, whose props
         // count the iterates it lists (#3645).
         // `shows_nothing_at_times`: a `<boolean>` of a conditional with no
         // else is false while no case is shown (VALUES-1.3, #3015).
-        const PLAN_CTX_METHODS: usize = 207;
+        // `held_by_group`: what a sort can't compare, a group of several,
+        // holds, for the error that says so (#3045).
+        // `written_items`: a repeat's items where the DoenetML fixes how
+        // many, in a list or a sort of any number of them (#3847).
+        // `lowered_math`: a math lowered to numbers, as written where a list
+        // or a math input reads it as math (ADR 0139, amended).
+        const PLAN_CTX_METHODS: usize = 213;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

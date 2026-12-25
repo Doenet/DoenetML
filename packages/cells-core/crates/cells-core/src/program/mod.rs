@@ -46,6 +46,14 @@ pub use vector::{
     MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
 };
 
+/// Whether the mask of what an operator's inverse may write
+/// ([`OpSpec::writes`]) has input `k`: its bit, or bit 63 for every input
+/// from the 64th on, since an operator that writes so many writes each
+/// the same way (a sort's entry, its operand; a math, its references).
+pub(crate) fn writes_input(mask: u64, k: usize) -> bool {
+    mask & (1 << k.min(63)) != 0
+}
+
 /// What a cell's `f64` means: a number, a string id into the document's string
 /// table, or an expression handle in the symbolic engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -1106,6 +1114,29 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 engine.num(v(0)).to_value()
             };
         }
+        SymKind::NumberAsWritten { symbolic } => {
+            let value = v(0);
+            let as_number = || {
+                (!is_missing(value)).then(|| {
+                    scalar::symbolic_handle(value)
+                        .filter(|_| symbolic)
+                        .map(f64::from)
+                })
+            };
+            let form = handle(v(1)).or_else(|| handle(v(2)));
+            // Its text no longer says its value once a value is written
+            // over a literal (`2/4` set to 7).
+            let form = form.filter(|&h| {
+                let of = engine.evaluate(h, None);
+                !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
+            });
+            out[0] = match (as_number(), form) {
+                (Some(Some(h)), _) => h,
+                (_, Some(h)) => h.to_value(),
+                (None, None) => MISSING,
+                (Some(None), None) => engine.num(value).to_value(),
+            };
+        }
         SymKind::MaskList => {
             let mask = v(0);
             let places: Vec<Handle> = if mask.is_finite() && mask >= 1.0 && mask.fract() == 0.0 {
@@ -1910,8 +1941,11 @@ fn run_text(
             partial,
             unordered,
             exact,
+            live,
         } => {
             let t = texts.as_deref();
+            // An entry past a live side's end is none.
+            let entry = |side: u8, i: usize| live & (1 << side) == 0 || !v(i).is_nan();
             let text_of = |x: f64| {
                 if is_missing(x) || x.is_nan() {
                     ""
@@ -1926,11 +1960,13 @@ fn run_text(
                     .collect()
             } else {
                 (0..given as usize)
+                    .filter(|&i| entry(0, i))
                     .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
                     .collect()
             };
             let at = given.max(1) as usize;
             let wanted: Vec<String> = (at..at + n as usize)
+                .filter(|&i| entry(1, i))
                 .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
                 .collect();
             out[0] = texts::list_match(&typed, &wanted, partial, unordered && !exact, exact);

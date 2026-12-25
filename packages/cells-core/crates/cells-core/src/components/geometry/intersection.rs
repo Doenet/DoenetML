@@ -55,6 +55,12 @@ const TOO_MANY: (&str, &str) = (
 /// two points, a circle's center and radius.
 const LINE_PROPS: [&str; 4] = ["x1", "y1", "x2", "y2"];
 const CIRCLE_PROPS: [&str; 3] = ["cx", "cy", "radius"];
+/// A regular polygon's center, first vertex and count.
+const REGULAR_PROPS: [&str; 5] = ["cx", "cy", "firstVertexX", "firstVertexY", "numVertices"];
+
+/// The most edges of a regular polygon there is room for with a circle:
+/// two points each and how many there are, among an operator's outputs.
+const MAX_REGULAR_EDGES: u8 = ((crate::limits::MAX_VEC_IN - 1) / 4) as u8;
 
 /// A child of an intersection read as a figure, with its cells; or what
 /// it is instead.
@@ -76,7 +82,7 @@ fn figure(
     };
     // A polygon's vertices, a static sequence: as many as it is given, a
     // triangle's three and a rectangle's four however they are given.
-    let fixed = match ctx.reference_type(r)? {
+    let (fixed, closed) = match ctx.reference_type(r)? {
         Some(ComponentType::Line) => {
             return Ok(Ok((
                 Figure::Line { segment: false },
@@ -92,35 +98,41 @@ fn figure(
         Some(ComponentType::Circle) => {
             return Ok(Ok((Figure::Circle, props(ctx, &CIRCLE_PROPS)?)));
         }
-        Some(ComponentType::Polygon) => None,
-        Some(ComponentType::Triangle) => Some(3),
-        Some(ComponentType::Rectangle) => Some(4),
+        // Its count may change, so its edges are found from it as it is
+        // read (ADR 0091); written as a number, it says how many meetings
+        // with a circle to make room for.
+        Some(ComponentType::RegularPolygon) => {
+            let count = ["numVertices", "numSides"]
+                .into_iter()
+                .find_map(|name| ctx.ref_written_text(r, name));
+            let edges = count
+                .and_then(|n| n.parse().ok())
+                .filter(|n| (1..=MAX_REGULAR_EDGES).contains(n))
+                .unwrap_or(MAX_REGULAR_EDGES);
+            return Ok(Ok((Figure::Regular { edges }, props(ctx, &REGULAR_PROPS)?)));
+        }
+        Some(ComponentType::Polygon) => (None, true),
+        Some(ComponentType::Polyline) => (None, false),
+        Some(ComponentType::Triangle) => (Some(3), true),
+        Some(ComponentType::Rectangle) => (Some(4), true),
         Some(t) => return Ok(Err(format!("<{}>", t.tag()))),
         None => return Ok(Err("what a reference names".to_string())),
     };
     let vertices = ctx.with_prop(r, "vertices")?;
-    let n = match fixed {
-        Some(n) => n,
-        None => ctx
-            .point_entries(vec![ListPiece::Reference(vertices)], f64::INFINITY)?
-            .len(),
+    let points: Vec<GivenPoint> = match fixed {
+        Some(n) => (0..n).map(|k| GivenPoint::Item(vertices, k)).collect(),
+        None => ctx.point_entries(vec![ListPiece::Reference(vertices)], f64::INFINITY)?,
     };
+    let n = points.len();
     if n < 2 || 2 * n > crate::limits::MAX_VEC_IN / 2 {
-        return Ok(Err(format!("a polygon of {n} vertices")));
+        let what = if closed { "polygon" } else { "polyline" };
+        return Ok(Err(format!("a {what} of {n} vertices")));
     }
-    let cells = (0..n)
-        .flat_map(|k| {
-            let p = GivenPoint::Item(vertices, k);
-            [p.coord(0), p.coord(1)]
-        })
+    let cells = points
+        .iter()
+        .flat_map(|p| [p.coord(0), p.coord(1)])
         .collect();
-    Ok(Ok((
-        Figure::Poly {
-            n: n as u8,
-            closed: true,
-        },
-        cells,
-    )))
+    Ok(Ok((Figure::Poly { n: n as u8, closed }, cells)))
 }
 
 /// Plans where the two figures its children name meet: none (no points)
@@ -152,7 +164,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     "cells-intersection-unsupported",
                     &format!(
                         "an intersection of {what} is not supported: only of two lines, \
-                         line segments, circles or polygons"
+                         line segments, circles, polygons or polylines"
                     ),
                 );
                 return Ok(none(author_hide));
