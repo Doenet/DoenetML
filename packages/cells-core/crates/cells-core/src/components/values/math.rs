@@ -68,12 +68,12 @@ component! {
         // Its text and its LaTeX, rounded and written as its display
         // settings ask (#2987).
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false, plain: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks, written]
         ) { text, derived },
@@ -524,7 +524,7 @@ fn with_entry_cells(
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
             Source::Flow(Flow::Math(id)) => entry_as(&mut wiring, id, post),
-            planned => planned.into(),
+            planned => ctx.exact_entry(planned, id).into(),
         });
     }
     wiring.set_sequence("entries", cells);
