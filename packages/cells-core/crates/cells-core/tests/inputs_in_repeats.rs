@@ -2,8 +2,11 @@
 //! values (REFERENCES-1.11, LISTS-2.5).
 
 mod common;
-use cells_core::Document;
+use cells_core::components::ComponentType;
+use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
+use cells_core::{Document, Request};
+use common::{text, type_into};
 
 /// What the paragraph `p` of `body` shows, and the codes of its errors.
 fn shown(body: &str) -> (String, Vec<String>) {
@@ -394,4 +397,63 @@ fn an_answer_grades_the_input_of_the_case_shown() {
             );
         }
     }
+}
+
+/// `$r[$k]` of a repeat of inputs is the input it names shown again, as
+/// `$r[2]` is (REFERENCES-1.3): what is typed in it is typed in that one,
+/// whichever it is by then, and nowhere where it names none.
+#[test]
+fn an_input_an_index_from_a_value_names_is_shown_again() {
+    let mut doc = load(
+        r#"<mathInput name="k" prefill="2"/>
+<p name="q"><repeatForSequence from="1" to="3" valueName="i" name="r"><mathInput prefill="$i"/></repeatForSequence></p>
+<p name="p">$r[$k]|<math>$r[$k] + 1</math></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let shown = (doc.children(p))
+        .find_map(|c| match c {
+            cells_core::Child::Component(k) => Some(k),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(doc.component_type(shown), ComponentType::MathInput);
+    assert_eq!(text(&doc, "p"), "2|2 + 1");
+    let typed = |doc: &mut cells_core::Document, s: &str| {
+        let value = doc.parse_math_for(shown, s).unwrap();
+        let cell = doc.prop_cells(shown, "expr").unwrap()[0];
+        doc.request(&[Request { cell, value }])
+    };
+    typed(&mut doc, "7");
+    assert_eq!(
+        (&*text(&doc, "q"), &*text(&doc, "p")),
+        ("1, 7, 3", "7|7 + 1")
+    );
+    type_into(&mut doc, "k", "3");
+    typed(&mut doc, "x");
+    assert_eq!(
+        (&*text(&doc, "q"), &*text(&doc, "p")),
+        ("1, 7, x", "x|x + 1")
+    );
+    type_into(&mut doc, "k", "5");
+    assert_eq!(typed(&mut doc, "y").dropped.len(), 1);
+    assert_eq!(text(&doc, "q"), "1, 7, x");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// An input that shows what is written in it (a choice input) isn't shown
+/// by its props alone: refused, not a blank.
+#[test]
+fn a_choice_input_an_index_from_a_value_names_is_refused() {
+    let doc = load(
+        r#"<mathInput name="k" prefill="1"/>
+<repeatForSequence from="1" to="2" valueName="i" name="r"><choiceInput><choice>a</choice></choiceInput></repeatForSequence>
+<p name="p">$r[$k]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
 }
