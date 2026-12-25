@@ -1217,3 +1217,101 @@ fn a_group_made_from_an_iteration_shows_nothing_while_it_is_withheld() {
     set(&mut doc, "n", "value", 2.0);
     assert_eq!(text(&doc, "p"), "[2!][][2!]");
 }
+
+/// The text of paragraph `p` of a document with `body` in it, and the codes
+/// of its errors.
+fn shown_with_errors(before: &str, body: &str) -> (String, Vec<&'static str>) {
+    let doc = load(&format!("{before}<p name=\"p\">{body}</p>")).unwrap();
+    let errors = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    (common::text(&doc, "p"), errors)
+}
+
+/// A repeat over one entry of a collection, or several, by an index goes
+/// over those values, typed as they are or as its `type` says, and values of
+/// two types are an error at it (REPEATS-2.1, #3858).
+#[test]
+fn a_repeat_goes_over_entries_by_an_index() {
+    let before = r#"<sort name="so">3 1 2</sort><list name="l">3 1 2</list><text name="t">hi</text><mathInput name="i" prefill="3"/>
+        <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle>
+        <repeat name="r" for="4 5" valueName="q"><math>$q</math></repeat>"#;
+    for (repeat, shown) in [
+        (r#"for="$so[2]""#, "[2]"),
+        (r#"for="$so[2]" type="text""#, "[2]"),
+        (r#"for="$so[$i]""#, "[3]"),
+        (r#"for="$so[3] $so[1] 7""#, "[3], [1], [7]"),
+        (r#"for="$l[2]""#, "[1]"),
+        (r#"for="$r[2]""#, "[5]"),
+        (r#"for="$sh[2] $sh[1]""#, "[true], [true]"),
+    ] {
+        let body = format!(r#"<repeat {repeat} valueName="v">[$v]</repeat>"#);
+        assert_eq!(
+            shown_with_errors(before, &body),
+            (shown.to_string(), vec![]),
+            "{repeat}"
+        );
+    }
+    let mixed = r#"<repeat for="$so[2] $t" valueName="v">$v</repeat>"#;
+    assert_eq!(shown_with_errors(before, mixed).1, ["doenet-e0081"]);
+}
+
+/// A repeat over a list written empty makes no iterations, and what its
+/// template would make of an item is no error (#4577); one over a list a
+/// list input writes reads its entries as its `type` says (repeat.type).
+#[test]
+fn a_repeat_over_an_empty_list_makes_nothing() {
+    for (list, ty) in [
+        (r#"type="text""#, r#"type="math""#),
+        (r#"type="math""#, r#"type="text""#),
+        ("", r#"type="text""#),
+        (r#"type="text""#, ""),
+    ] {
+        let before = format!(r#"<list name="e" {list}/>"#);
+        let body = format!(
+            r#"[<repeat for="$e" {ty} valueName="v"><point extend="$v"/><text>$v</text></repeat>]"#
+        );
+        assert_eq!(
+            shown_with_errors(&before, &body),
+            ("[]".to_string(), vec![]),
+            "{list} {ty}"
+        );
+    }
+    let before =
+        r#"<list name="m" type="math">1 x+1</list><mathInput list name="mi">$m</mathInput>"#;
+    let body = r#"<repeat for="$m" type="text" valueName="v"><text>$v</text></repeat>"#;
+    let shown = "1, x + 1".to_string();
+    assert_eq!(shown_with_errors(before, body), (shown, vec![]));
+}
+
+/// A list of a repeat's value is a list of texts or of booleans where the
+/// value is one, by its pieces, by its `type` or by what its `for` names: a
+/// text is not read as math there, nor a boolean a blank (LISTS-2.5).
+#[test]
+fn a_list_of_a_repeats_value_is_of_its_type() {
+    let before = r#"<list name="tl" type="text">hello!, 6*3 -2</list><list name="bl" type="boolean">true false</list><boolean name="b">true</boolean>
+        <repeat name="r" for="true false" type="boolean" valueName="q"><boolean>$q</boolean></repeat>
+        <shuffle name="sh"><boolean>true</boolean><boolean>true</boolean></shuffle>"#;
+    for (repeat, shown) in [
+        (r#"for="hello!" type="text""#, "hello!, hello!"),
+        (r#"for="$tl""#, "hello!, hello!, 6*3 -2, 6*3 -2"),
+        (
+            r#"for="true false" type="boolean""#,
+            "true, true, false, false",
+        ),
+        (r#"for="$bl""#, "true, true, false, false"),
+        (r#"for="$b $b""#, "true, true, true, true"),
+        (r#"for="$r""#, "true, true, false, false"),
+        (r#"for="$sh""#, "true, true, true, true"),
+        (r#"for="$sh[1]""#, "true, true"),
+        (r#"for="3 4""#, "3, 3, 4, 4"),
+    ] {
+        let body = format!(r#"<repeat {repeat} valueName="v"><list>$v $v</list></repeat>"#);
+        assert_eq!(
+            shown_with_errors(before, &body),
+            (shown.to_string(), vec![]),
+            "{repeat}"
+        );
+    }
+}

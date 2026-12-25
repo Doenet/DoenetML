@@ -1397,3 +1397,42 @@ fn an_untouched_list_input_is_a_list_of_no_items() {
         assert_eq!(common::text(&doc, "p"), none, "{attrs}");
     }
 }
+
+/// A list input bound to a repeat or to a sequence of a live length shows
+/// the list of its items, not one tuple of them, and an entry of as many
+/// writes each that can change; one bound to a list of a collect, or of
+/// either, does as one bound to it (#4273, #3847).
+#[test]
+fn a_list_input_bound_to_a_collection_is_a_list_of_its_items() {
+    let inputs = r#"<repeat name="c" for="1 2" valueName="v"><mathInput prefill="$v"/></repeat>"#;
+    let live = r#"<number name="k">2</number><sequence name="c" length="$k"/>"#;
+    let collect = r#"<group name="g"><math>1</math><math>2</math></group><collect name="c" componentType="math" from="$g"/>"#;
+    for (made, bound, typed) in [
+        (inputs, "$c", "8, 9"),
+        (inputs, "$w", "8, 9"),
+        (inputs, "$ww", "8, 9"),
+        (live, "$c", "1, 2"),
+        (live, "$w", "1, 2"),
+        (collect, "$w", "1, 2"),
+        (collect, "$ww", "1, 2"),
+    ] {
+        let mut doc = load(&format!(
+            r#"{made}<list name="w">$c</list><list name="ww"><list>$c</list></list><mathInput list name="i">{bound}</mathInput><p name="p">$i</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "1, 2", "{made} {bound}");
+        common::type_into(&mut doc, "i", "8, 9");
+        assert_eq!(common::text(&doc, "p"), typed, "{made} {bound}");
+        common::type_into(&mut doc, "i", "4, 5, 6");
+        common::type_into(&mut doc, "i", "7");
+        assert_eq!(common::text(&doc, "p"), typed, "{made} {bound}");
+    }
+    // Items that are lists join, and take no entry.
+    let mut doc = load(
+        r#"<repeat name="c" for="1 2" valueName="v"><mathInput list prefill="$v, 4"/></repeat><mathInput list name="i">$c</mathInput><p name="p">$i</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "1, 4, 2, 4");
+    common::type_into(&mut doc, "i", "8, 9");
+    assert_eq!(common::text(&doc, "p"), "1, 4, 2, 4");
+}

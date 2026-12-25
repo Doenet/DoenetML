@@ -1230,15 +1230,25 @@ fn roman(mut n: usize) -> String {
 /// The name of a text that is an atom's `orbitalDiagram` or
 /// `electronConfiguration` referred to by prop (`$o.orbitalDiagram`):
 /// the current core makes them an `<orbitalDiagram>` and an
-/// `<electronConfiguration>`, drawn as a diagram and as math.
+/// `<electronConfiguration>`, drawn as a diagram and as math. So are an
+/// orbital diagram's `value`, and an orbital diagram input's `value` and
+/// `rows`, an `<orbitalDiagram>` (CORE-REQUESTS row 62). A `<text>`
+/// written to extend a diagram is a text.
 pub(crate) fn atom_prop_name(doc: &Document, c: CompIdx) -> Option<&'static str> {
     let owner = *doc.components.settings_from.get(&c)?;
+    let written = doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE;
+    if is_tag(doc, owner, "orbitalDiagram") || is_tag(doc, owner, "orbitalDiagramInput") {
+        let cell = prop_cell(doc, c, "value")?;
+        let holds = |prop: &str| prop_cell(doc, owner, prop) == Some(cell);
+        return (!written && ["value", "rows"].iter().any(|p| holds(p)))
+            .then_some("orbitalDiagram");
+    }
     if !is_tag(doc, owner, "atom") {
         return None;
     }
     let cell = prop_cell(doc, c, "value")?;
     if prop_cell(doc, owner, "orbitalDiagram") == Some(cell) {
-        Some("orbitalDiagram")
+        (!written).then_some("orbitalDiagram")
     } else if prop_cell(doc, owner, "electronConfiguration") == Some(cell) {
         Some("math")
     } else {

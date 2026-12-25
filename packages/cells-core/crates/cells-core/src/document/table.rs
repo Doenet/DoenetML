@@ -970,7 +970,8 @@ impl Document {
             self.push_items_text(c, ty, out);
             return;
         }
-        let shown = |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value(cell));
+        let shown =
+            |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value_of(c, cell));
         match ty.text_kind() {
             // One whose text the load doesn't keep (an atom's, drawn from its
             // LaTeX) shows that: its text is none there, not empty.
@@ -1012,12 +1013,7 @@ impl Document {
                     && let Some(&h) = cells.get(pi).and_then(|cell| self.sym.exact.get(cell)) =>
             {
                 let (display, _) = self.display_settings(c);
-                out.push_str(
-                    &self
-                        .math
-                        .engine
-                        .display_text(crate::sym::Handle::new(h), &display),
-                );
+                out.push_str(&self.math.engine.display_text(h.typed(), &display));
             }
             Some(TextKind::Math(expr, pi)) if self.has_display_settings(c) => {
                 let (display, _) = self.display_settings(c);
