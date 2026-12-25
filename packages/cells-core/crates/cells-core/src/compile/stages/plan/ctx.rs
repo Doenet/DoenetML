@@ -1458,11 +1458,17 @@ impl<'a> PlanCtx<'_, 'a> {
     // Planning.
 
     /// Math text in the record as a scalar: a literal, a reference or
-    /// math (a test component's children).
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// math (an angle's measure), a reference to a text left as it is.
     pub(crate) fn scalar_of(&mut self, nodes: &[NodeId]) -> Result<Source> {
         let scope = self.scope_for(nodes);
-        self.p.rd.plan_scalar(&mut self.p.ar, self.t, scope, nodes)
+        self.p
+            .rd
+            .plan_scalar_as_held(&mut self.p.ar, self.t, scope, nodes)
+    }
+
+    /// `source`, a reference to a text the number the text writes.
+    pub(crate) fn number_of_text(&self, source: Source) -> Source {
+        self.p.rd.number_of_text_ref(&self.p.ar, self.t, source)
     }
 
     /// Math text that is a pair, `(a, b)`, as its two coordinates.

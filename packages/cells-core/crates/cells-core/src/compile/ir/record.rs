@@ -1925,7 +1925,20 @@ impl Reader<'_> {
         };
         Ok(match decl.kind {
             AttrKind::Scalar => {
-                let r = self.plan_scalar(ar, t, scope, d.attr_children(a));
+                // What an `<indexOf>` looks for among texts, and what a
+                // sequence of letters or maths runs from, by and to, are no
+                // numbers: their planners read the text. A coordinate is
+                // the math it writes, below.
+                let as_held = matches!(decl.name, "target" | "x" | "y" | "z")
+                    || matches!(decl.name, "from" | "to" | "step")
+                        && d.attr_peek(node, "type")
+                            .and_then(|a| self.attr_text(a))
+                            .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("number"));
+                let r = if as_held {
+                    self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))
+                } else {
+                    self.plan_scalar(ar, t, scope, d.attr_children(a))
+                };
                 let mut v = blank_on_bad_math(ar, r)?;
                 // A coordinate keeps the exact number it is written as
                 // (`x="1/2"`, ADR 0141).
@@ -2044,7 +2057,12 @@ impl Reader<'_> {
                     {
                         AttrValue::Absent
                     }
-                    r => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
+                    // An action's target is what it writes, no number.
+                    r if decl.name == "target" => AttrValue::Scalar(blank_on_bad_math(ar, r)?),
+                    r => {
+                        let v = blank_on_bad_math(ar, r)?;
+                        AttrValue::Scalar(self.number_of_text_ref(ar, t, v))
+                    }
                 }
             }
             AttrKind::Point => AttrValue::Point(match self.plan_point_attr(ar, t, scope, a) {
@@ -2082,7 +2100,7 @@ impl Reader<'_> {
             AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
                 // A reference is bound, where it fits (ADR 0076 §4).
                 Some(_) => {
-                    let source = self.plan_scalar(ar, t, scope, d.attr_children(a))?;
+                    let source = self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))?;
                     self.fitted(ar, t, decl, source)
                 }
                 // A literal: a bare attribute is true; text that is no
