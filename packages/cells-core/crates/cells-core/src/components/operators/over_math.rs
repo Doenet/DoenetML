@@ -435,7 +435,11 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
         Some(ValueKind::Boolean) => &blank,
         _ => entry,
     };
-    ctx.entry_math(read).ok_or_else(|| match entry {
+    let id = match ctx.entry_math(read) {
+        None if ctx.brackets_ignored() => ctx.entry_math(&blank),
+        id => id,
+    };
+    id.ok_or_else(|| match entry {
         ListEntry::Text(_, text) => Error::BadMath {
             text: text.clone(),
             reason: format!(

@@ -1705,6 +1705,9 @@ impl<'a> Planning<'a> {
                     continue;
                 }
                 let p = self.rd.plan_ref(&mut self.ar, t, name_scope, m)?;
+                // Past an end the DoenetML fixes, it names nothing to act on
+                // or wait for: an error at it (DIAGNOSTICS-2.7, #4696).
+                self.error_past_fixed_end(t, p);
                 links.push((i as u16, p));
                 if decl.kind == crate::components::AttrKind::Component {
                     break;

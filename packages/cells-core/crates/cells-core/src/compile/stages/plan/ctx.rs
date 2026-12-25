@@ -2633,6 +2633,24 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// Whether the brackets in the element's own text don't balance, so
+    /// they are ignored, which the lint says: a piece of it they leave
+    /// unreadable is a blank, with nothing more said (LISTS-1.6, #4691).
+    pub(crate) fn brackets_ignored(&self) -> bool {
+        let node = self.node();
+        let d = self.p.rd.dast;
+        node != NodeId::NONE
+            && crate::components::values::list::brackets_ignored(d, d.children(node))
+    }
+
+    /// The same of attribute `name`: whether it was split ignoring its
+    /// brackets.
+    pub(crate) fn attr_brackets_ignored(&self, name: &str) -> bool {
+        self.written_attr_nodes(name).is_some_and(|nodes| {
+            crate::components::values::list::brackets_ignored(self.p.rd.dast, &nodes)
+        })
+    }
+
     /// Whether attribute `name`, which takes a number, is written as
     /// literal text that is no number and no constant (`abc`): then it
     /// is an error at the attribute, boxing nothing, and the planner reads

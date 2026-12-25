@@ -49,6 +49,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_graphics(dast, &shown));
     list.extend(stray_labels_and_descriptions(dast, &shown));
     list.extend(math_in_short_descriptions(dast, &shown, &names));
+    list.extend(unbalanced_brackets(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
@@ -1108,6 +1109,52 @@ fn unpaired_legend_labels(
                 label,
                 "this `<label>` isn't drawn: the graph has no style left that no other label of its legend has taken",
             );
+        }
+    }
+    found
+}
+
+/// The brackets in a list written as text that don't balance, so they are
+/// ignored (`doenet-i0058`, LISTS-1.6, #4691): an operator's operands and a
+/// curve's control vectors, a warning at the tag, or an info where the
+/// operands are texts; and variant names, an info at the attribute. A
+/// `<list>`'s, a `<select>`'s and a repeat's `for` are told where they are
+/// read.
+fn unbalanced_brackets(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::components::values::list::brackets_ignored;
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        let Some(ty) = ComponentType::from_tag(tag) else {
+            continue;
+        };
+        let mut say = |attribute: Option<&str>, texts: bool| {
+            let message = format!(
+                "The brackets in the list of `<{tag}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets."
+            );
+            let mut w = if texts {
+                Diagnostic::info("doenet-i0058", Some(n), message)
+            } else {
+                Diagnostic::warning("doenet-i0058", Some(n), message)
+            };
+            w.attribute = attribute.map(str::to_string);
+            w.args = crate::diagnostics::texts([("componentType", tag.to_string())]);
+            found.push(w);
+        };
+        if tag != "list" && ty.operands_are_text_list() && brackets_ignored(d, d.children(n)) {
+            let texts = d.attr_peek(n, "type").is_some_and(|a| {
+                matches!(d.attr_children(a), &[t] if d.kind(t) == NodeKind::Text && d.str(t).trim().eq_ignore_ascii_case("text"))
+            });
+            say(None, texts);
+        }
+        if tag == "variantControl"
+            && let Some(a) = d.attr_peek(n, "variantNames")
+            && brackets_ignored(d, d.attr_children(a))
+        {
+            say(Some("variantNames"), true);
         }
     }
     found

@@ -612,6 +612,17 @@ pub(crate) fn split_pieces(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether the brackets in the text among `nodes`, a list's, don't
+/// balance, so that it is split ignoring them (LISTS-1.6).
+pub(crate) fn brackets_ignored(d: &crate::dast::Dast, nodes: &[crate::dast::NodeId]) -> bool {
+    !brackets_balance(
+        nodes
+            .iter()
+            .filter(|&&c| d.kind(c) == crate::dast::NodeKind::Text)
+            .flat_map(|&c| d.str(c).chars()),
+    )
+}
+
 /// Whether the brackets among `chars` balance: each closes one opened
 /// before it, and none is left open. Which bracket closes which is not
 /// asked: an interval's need not match (`[1, 2)`).

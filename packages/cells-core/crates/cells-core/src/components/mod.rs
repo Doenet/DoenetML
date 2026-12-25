@@ -1803,6 +1803,13 @@ impl ComponentType {
         self.def().flags.worked
     }
 
+    /// Whether text in it is a list of what it works on, split as a
+    /// `<list>`'s is (LISTS-1.6): an operator's operands, and a curve's
+    /// control vectors.
+    pub(crate) fn operands_are_text_list(self) -> bool {
+        self == ComponentType::BezierControls || self.def().children.kind == ChildrenKind::List
+    }
+
     /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
     pub(crate) fn reads_no_text(self) -> bool {
         self.def().flags.reads_no_text
