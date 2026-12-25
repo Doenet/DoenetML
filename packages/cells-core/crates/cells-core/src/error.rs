@@ -735,6 +735,9 @@ pub enum Error {
         tag: String,
         /// The types its items have, as named for an author.
         kinds: String,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
     #[error("{}", list_type_unknown(.0))]

@@ -879,6 +879,8 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
                 .map(|t| format!("<{}>", t.named()))
                 .collect::<Vec<_>>()
                 .join(", "),
+            // The kinds are of the values compared, not the components'.
+            args: Box::default(),
         }),
     }
 }
