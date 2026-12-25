@@ -97,7 +97,8 @@ impl SourceReader<'_> {
                     names.len() == 1
                         && (crate::components::PropType::Is(ty).value_kind()
                             == Some(crate::compile::api::ValueKind::Number)
-                            || (d.str(row.node) == "math"
+                            || (row.node != NodeId::NONE
+                                && d.str(row.node) == "math"
                                 && self.content_one_number(t, e, row.node, numbers, depth - 1)))
                 }
             }
