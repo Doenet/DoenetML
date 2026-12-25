@@ -736,14 +736,12 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
     cells:
-        ref: "#3837, #4689"
-        reason: "a paragraph holding a list has no text; a reference to an iteration holding a repeat is refused"
+        ref: "#3837"
+        reason: "a paragraph holding a list has no text"
         fails:
-            - 'after the load: shows'
             - 'after the load: $b.text is'
             - 'after the load: $c.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "$rr[1]"'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">$g|<group extend=\"$g\"/>|<list extend=\"$cs\"/>|<group asList><differences>'
 ```
 
@@ -9270,15 +9268,6 @@ expectedFailures:
             - "after step 4 (reload): no error"
             - "after step 5 (setBoolean): shows"
             - "after step 5 (setBoolean): no error"
-    cells:
-        ref: "#4273, #3822"
-        reason: "a conditional among a list's items is an error at the list (cells-no-default-prop), and a repeat whose iterations each make several has no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: ptl shows'
-            - 'after the load: no error'
-            - 'after the load: unexpected error cells-no-default-prop'
-            - 'after step 1 (typeText)'
 ```
 
 ```yaml case
